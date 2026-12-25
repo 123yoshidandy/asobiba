@@ -9,10 +9,10 @@ const PRECACHE = [
     'js/cpu-worker.js', 'js/duck-cpu.js', 'js/engine.js', 'js/fog-cpu.js', 'js/game-controller.js', 'js/game-view.js',
     'js/game.js', 'js/help-pictures.js', 'js/help-tabs/help-tabs.js', 'js/main.js', 'js/more-settings.js',
     'js/motion/motion.js', 'js/music.js', 'js/netplay/netplay-client.js', 'js/netplay/netplay-client.mjs',
-    'js/netplay/netplay-lobby.js', 'js/netplay/user-stats.js', 'js/online-config.js', 'js/pwa.js', 'js/pwa.mjs',
-    'js/random.js', 'js/reveal.js', 'js/review-kit.js', 'js/rules.js', 'js/safe-storage.js', 'js/sound/bgm.js',
-    'js/sound/effects.js', 'js/sound/engine.js', 'js/sound/engine.mjs', 'js/sw-core.js', 'js/tsume-data.js',
-    'js/tsume-progress.js', 'js/tsume-ui.js', 'js/tsume.js', 'js/turning-feed.js', 'js/turning-judge.js',
-    'js/turning-points.js', 'js/ui.js'
+    'js/netplay/netplay-lobby.js', 'js/netplay/user-stats.js', 'js/notation.js', 'js/online-config.js',
+    'js/progressive-cpu.js', 'js/pwa.js', 'js/pwa.mjs', 'js/random.js', 'js/record-copy.js', 'js/reveal.js',
+    'js/review-kit.js', 'js/rules.js', 'js/safe-storage.js', 'js/sound/bgm.js', 'js/sound/effects.js',
+    'js/sound/engine.js', 'js/sound/engine.mjs', 'js/sw-core.js', 'js/tsume-data.js', 'js/tsume-progress.js',
+    'js/tsume-ui.js', 'js/tsume.js', 'js/turning-feed.js', 'js/turning-judge.js', 'js/turning-points.js', 'js/ui.js'
 ];
 importScripts('js/sw-core.js');

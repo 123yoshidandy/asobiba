@@ -11,6 +11,7 @@
  * - 局面の指紋（Zobrist の 64 ビットを 32 ビット 2つで持つ）を、指すたびに差分で更新する
  * - アトミック（goal 'atomic'）：取ると、取った駒・取られた駒と、まわり8マスのポーン以外が消える。相手の王を消せば勝ち。
  *   自分の王が消える手は指せない（王は駒を取れない）。王どうしが隣り合っている間は、王手にならない
+ * - 王の競走（racing）：王手になる手（かける手・受けたままの手）は指せない。王が先に8段目に着けば勝ち（黒は、白の直後の番に着けば引き分け）
  * - 取った駒を打てる遊び方では、持ち駒（pocket）と、成った駒の印（promoted。取るとポーンに戻る）を持つ。打つ手は to と打つ駒の種類だけの整数（DROP の印）
  */
 
@@ -75,6 +76,9 @@ const INSIDE = Object.fromEntries([5, 6, 8].map(size => [size, Uint8Array.from({
 // 落とす側の1段目から外す駒（いちばん a 列に近いもの。ふつうの並びでは b のナイト、a のルーク、d のクイーン）。並びは手合の軽い順
 // ポーンの大軍：白はキングとポーン32個（2〜5段目）、黒はふつうの軍。白はキャスリングできない
 // 枚数は、CPU（ふつう）どうしで五分になる数（README）
+// 王の競走（Racing Kings）：ポーンはなく、両軍とも下の2段に並ぶ。白は右側、黒は左側
+export const RACING_FEN = '8/8/8/8/8/8/krbnNBRK/qrbnNBRQ w - - 0 1';
+
 export const HORDE_FEN = 'rnbqkbnr/pppppppp/8/PPPPPPPP/PPPPPPPP/PPPPPPPP/PPPPPPPP/4K3 w kq - 0 1';
 
 export const HANDICAPS = {
@@ -177,12 +181,18 @@ export class Position {
     // goal：'anti'（負けたほうが勝ち。取れる手は必ず取る。王はふつうの駒で、王手・詰み・キャスリングはなく、ポーンは王にも成れる）
     // drops：取った駒を持ち駒にして打てる
     // double：2手指し（マルセイユ）。最初の手番だけ1手で、あとは2手ずつ。1手目で王手をかけたら、そこで交代
-    constructor(fen = START_FEN, { goal = null, fog = false, drops = false, double = false, ducks = false } = {}) {
+    // progressive：プログレッシブ（1手・2手・3手…と増える。王手をかけたら、そこで交代）。手番の扱いは double と同じ所を使う
+    constructor(fen = START_FEN, { goal = null, fog = false, drops = false, double = false, ducks = false, racing = false, progressive = false } = {}) {
+        this.racing = racing;
         // ダックチェス：アヒルのいる升は塞がり、王手はなく王を取って勝つ（王手の扱いは霧と同じ）
         this.ducks = ducks;
         this.duck = -1;          // アヒルの升（まだ置いていなければ -1）。指し手には含めず、指した側が別に置く
-        this.double = double;
-        this.second = 1;        // 次の手で手番が終わる（最初の手番は1手だけなので 1 から）
+        this.progressive = progressive;
+        this.double = double || progressive;
+        this.second = progressive ? 0 : 1;   // 手番の2回目より後（2手指しの最初の手番は1手だけなので 1 から）
+        this.series = 1;        // プログレッシブ：何回目の手番か（指す手の数）
+        this.left = 1;          // プログレッシブ：この手番に残っている手の数
+        this.seriesUndo = [];
         this.epFiles = 0;       // 手番の1手目でアンパッサンできる、相手のポーンの列（ビット）
         this.nextFiles = 0;     // この手番で2マス進んだポーンの列
         this.goal = goal;
@@ -260,6 +270,8 @@ export class Position {
         }
         this.halfmove = Number(half) || 0;
         this.fullmove = Number(full) || 1;
+        this.series = (this.fullmove - 1) * 2 + this.turn + 1;
+        this.left = this.series;
         this.sp = 0;
         this.checks = [0, 0];
         this.pocket.forEach(counts => counts.fill(0));
@@ -379,7 +391,7 @@ export class Position {
             }
         }
         if (this.double) {
-            const key = turnKey(this.second, this.epFiles, this.nextFiles);
+            const key = this.turnHash(this.second, this.epFiles, this.nextFiles);
             lo ^= key;
             hi ^= key >>> 7;
         }
@@ -629,6 +641,11 @@ export class Position {
             this.unmake();
             return false;
         }
+        // 王の競走：相手に王手をかける手も指せない
+        if (this.racing && this.attacked(this.kings[mover ^ 1], mover)) {
+            this.unmake();
+            return false;
+        }
         return true;
     }
 
@@ -658,6 +675,7 @@ export class Position {
         u[s + 8] = this.checks[0] | (this.checks[1] << 8);
         u[s + 9] = this.drops ? this.promoted[from] | (this.promoted[capSq] << 1) : 0;
         if (this.double) u[s + 10] = this.second | (this.epFiles << 1) | (this.nextFiles << 9) | (us << 17);
+        if (this.progressive) this.seriesUndo[s / STACK] = this.left;
         this.sp = s + STACK;
 
         let lo = this.hashLo;
@@ -784,10 +802,11 @@ export class Position {
 
     // 2手指し：1手目で王手でなければ、同じ人がもう1手指す。before は指す前の状態
     endDouble(us, before, lo, hi) {
-        const oldKey = turnKey(before & 1, (before >> 1) & 255, (before >> 9) & 255);
-        const again = !this.second && !this.attacked(this.kings[us ^ 1], us);
+        const oldKey = this.turnHash(before & 1, (before >> 1) & 255, (before >> 9) & 255);
+        const again = (this.progressive ? this.left > 1 : !this.second) && !this.attacked(this.kings[us ^ 1], us);
         if (again) {
             this.second = 1;
+            if (this.progressive) this.left--;
             this.epFiles = 0;
         } else {
             if (us === BLACK) this.fullmove++;
@@ -804,10 +823,17 @@ export class Position {
             this.epFiles = files;
             this.nextFiles = 0;
             this.second = 0;
+            if (this.progressive) this.left = ++this.series;
         }
-        const newKey = turnKey(this.second, this.epFiles, this.nextFiles);
+        const newKey = this.turnHash(this.second, this.epFiles, this.nextFiles);
         this.hashLo = lo ^ oldKey ^ newKey;
         this.hashHi = hi ^ (oldKey >>> 7) ^ (newKey >>> 7);
+    }
+
+    // 手番の中の状態を指紋に足す値（2手指し・プログレッシブ）
+    turnHash(second, epFiles, nextFiles) {
+        const key = turnKey(second, epFiles, nextFiles);
+        return this.progressive ? key ^ Math.imul(this.left | (this.series << 16), 0x165667B1) : key;
     }
 
     // 手番を渡して、王手の回数と指紋を仕上げる
@@ -840,6 +866,10 @@ export class Position {
         if (this.double) {
             const before = u[s + 10];
             us = before >>> 17;
+            if (this.progressive) {
+                if (this.turn !== us) this.series--;
+                this.left = this.seriesUndo[s / STACK];
+            }
             this.second = before & 1;
             this.epFiles = (before >> 1) & 255;
             this.nextFiles = (before >> 9) & 255;
@@ -933,6 +963,34 @@ export class Position {
     }
 
     // ---- 局面の性質 ----
+
+    // 王の競走の決着：勝った色（0：白、1：黒）・'draw'（両方の王が着いた）・null（まだ続く）
+    raceResult() {
+        const white = (this.kings[WHITE] >> 4) === 7;
+        const black = (this.kings[BLACK] >> 4) === 7;
+        if (white && black) return 'draw';
+        if (black) return BLACK;
+        if (!white) return null;
+        // 白が着いた直後は、黒がこの1手で着けるなら続く
+        return this.turn === BLACK && this.canReachGoal() ? null : WHITE;
+    }
+
+    // 手番の王が、次の1手で8段目に着けるか
+    canReachGoal() {
+        const king = this.kings[this.turn];
+        if ((king >> 4) !== 6) return false;
+        for (const d of [15, 16, 17]) {
+            const to = king + d;
+            if (to & 0x88) continue;
+            const p = this.board[to];
+            if (p && colorOf(p) === this.turn) continue;
+            if (this.make(encodeMove(king, to))) {
+                this.unmake();
+                return true;
+            }
+        }
+        return false;
+    }
 
     // 勝ち方の条件を満たした色（なければ null）
     goalWinner() {
@@ -1032,6 +1090,7 @@ export class Position {
         }
         // 2手指し：手番の何手目かと、取れるアンパッサンの列も比べる
         if (this.double) ep = `${this.second}.${this.epFiles}.${this.nextFiles}`;
+        if (this.progressive) ep += `.${this.series}.${this.left}`;
         const checks = this.goal === 'threecheck' ? ` ${this.checks.join('+')}` : '';
         const hand = this.drops ? ` ${this.pocket.map(counts => counts.join('')).join('/')} ${this.promoted.reduce((list, on, sq) => (on ? [...list, sq] : list), []).join(',')}` : '';
         const duck = this.ducks ? ` @${this.duck}` : '';

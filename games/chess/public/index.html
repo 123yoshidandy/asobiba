@@ -64,6 +64,8 @@
                             <button type="button" role="radio" data-value="horde">大軍</button>
                             <button type="button" role="radio" data-value="marseillais">2手指し</button>
                             <button type="button" role="radio" data-value="duck">ダック</button>
+                            <button type="button" role="radio" data-value="racing">王の競走</button>
+                            <button type="button" role="radio" data-value="progressive">プログレッシブ</button>
                         </div>
                         <div class="clock-setting">
                             <span class="clock-caption">勝ち方</span>
@@ -186,7 +188,7 @@
     </dialog>
 
     <!-- 引き分けの提案（2人で遊ぶとき） -->
-    <dialog id="draw-offer" class="sheet small">
+    <dialog id="draw-offer" closedby="none" class="sheet small">
         <h2 tabindex="-1" autofocus>引き分けの提案</h2>
         <p id="draw-offer-text" class="center"></p>
         <div class="buttons">
@@ -196,7 +198,7 @@
     </dialog>
 
     <!-- 霧の2人対戦：端末を渡すまで盤を隠す -->
-    <dialog id="handoff" class="sheet small">
+    <dialog id="handoff" closedby="none" class="sheet small">
         <h2 tabindex="-1" autofocus>交代</h2>
         <p id="handoff-text" class="center"></p>
         <div class="buttons">
@@ -219,6 +221,10 @@
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <p id="result-text" class="result-text"></p>
         <p id="result-why" class="result-why"></p>
+        <div id="record-copy" class="record-copy" hidden>
+            <button type="button" class="btn secondary">棋譜をコピー</button>
+            <pre class="record-text selectable" tabindex="0" hidden></pre>
+        </div>
         <div class="buttons">
             <button id="again" class="btn primary">もう一度</button>
             <button id="result-board" class="btn secondary">盤を見る</button>

@@ -22,6 +22,7 @@ import { moveToUci } from './rules.js';
 import { cpuBudget } from './clock.js';
 import { chooseFogMove, fogWantsDraw } from './fog-cpu.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
+import { progressiveMove, progressiveWantsDraw } from './progressive-cpu.js';
 
 const DEFAULT_MAX_MS = 8000;
 const THINK_SHARE = 0.7;   // 1手の時間のうち、読みに使う割合（残りは手を見せる間と、やり取りの分）
@@ -35,6 +36,8 @@ export const LEVELS = {
 };
 // やさしいが、無作為ではなく読んで指す割合
 const EASY_SENSIBLE = 0.12;
+// 王の競走は王の安全を両方見るぶん1局面が重いので、読む局面の数を抑える（1手 300ms が目安）
+const RACE_NODES = 60000;
 // 旧い強さの id（保存した設定・遊びかけの対局・部屋の保存）を今の3段階に読み替える。知らない id は ふつう
 export const normalizeLevel = createNormalizeLevel({ aliases: { hard: 'strong', expert: 'strong', master: 'strong' } });
 // 引き分けの提案に答えるための読み
@@ -65,8 +68,10 @@ const thinkMs = (view, base = DEFAULT_MAX_MS) => {
 };
 
 export function think(view, level = 'normal') {
-    const opt = LEVELS[normalizeLevel(level)];
-    const { pos, keys } = positionFrom(view.startFen, view.uci, view.goal, view.drops, view.double);
+    let opt = LEVELS[normalizeLevel(level)];
+    const racing = view.variant === 'racing';
+    if (racing) opt = { ...opt, nodeLimit: Math.min(opt.nodeLimit, RACE_NODES) };
+    const { pos, keys } = positionFrom(view.startFen, view.uci, view.goal, view.drops, view.double, racing);
     return searchFor(view)(pos, { ...opt, maxMs: thinkMs(view) }, keys);
 }
 
@@ -80,6 +85,11 @@ export function chooseMove(view, level = 'normal', { slip = true } = {}) {
     const random = cpuRandom(view);
     if (view.fog) return chooseFogMove(view, level, random, { slip });
     if (view.variant === 'duck') return chooseDuckMove(view, level, random, { slip });
+    if (view.progressive) {
+        // ヒントは、つよいの読みで出す
+        const picked = progressiveMove(view, slip ? level : 'strong', random);
+        return picked ? moveOf(picked) : null;
+    }
     if (level === 'easy' && view.moves.length && random() >= EASY_SENSIBLE) {
         // 読まずに、合法手から無作為に選ぶ
         const m = view.moves[Math.floor(random() * view.moves.length)];
@@ -107,6 +117,11 @@ export function chooseMove(view, level = 'normal', { slip = true } = {}) {
             }
         });
     }
+    return moveOf(move);
+}
+
+// 読みの指し手を、操作の形にする
+function moveOf(move) {
     const uci = moveToUci(move);
     if (uci[1] === '@') return { from: uci.slice(0, 2).toLowerCase(), to: uci.slice(2), promo: null };
     return { from: uci.slice(0, 2), to: uci.slice(2, 4), promo: uci[4] ?? null };
@@ -116,7 +131,8 @@ export function chooseMove(view, level = 'normal', { slip = true } = {}) {
 export function wantsDraw(view, level = 'normal') {
     if (view.fog) return fogWantsDraw(view);
     if (view.variant === 'duck') return duckWantsDraw(view, normalizeLevel(level));
-    const { pos, keys } = positionFrom(view.startFen, view.uci, view.goal, view.drops, view.double);
+    if (view.progressive) return progressiveWantsDraw(view, normalizeLevel(level));
+    const { pos, keys } = positionFrom(view.startFen, view.uci, view.goal, view.drops, view.double, view.variant === 'racing');
     // 手番は提案した側なので、点を裏返して CPU から見た点にする
     const score = -searchFor(view)(pos, { ...DRAW_THINK, maxMs: thinkMs(view) }, keys).score;
     if (normalizeLevel(level) === 'easy') return score < 50;

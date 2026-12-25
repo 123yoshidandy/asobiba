@@ -162,6 +162,8 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         double: game.double,
         secondMove: game.double && game.ply > 0 && game.pos.second === 1,
         turns: game.double ? game.history.map(h => h.turn) : null,
+        progressive: game.progressive,
+        movesLeft: game.progressive ? game.pos.left : null,
         prevMove: game.double && game.history.length > 1 && game.history.at(-2).turn === game.history.at(-1).turn
             ? { from: game.history.at(-2).from, to: game.history.at(-2).to } : null,
         actor,

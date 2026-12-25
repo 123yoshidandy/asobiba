@@ -29,6 +29,8 @@ import { getServerUrl } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
+import { pgnText } from './notation.js';
+import { showRecordCopy } from './record-copy.js';
 
 const GAME = 'chess';
 const SETTINGS_KEY = 'chess.settings';
@@ -42,7 +44,8 @@ const DRAW_WHY = {
     stalemate: current => `${COLOR_NAME[current]}は指せる手がなく、チェックもされていないので引き分けです`,
     repetition: () => '同じ局面が3回現れたので、引き分けです',
     fifty: () => '50手の間、ポーンが動かず駒も取られなかったので引き分けです',
-    material: () => 'どちらもチェックメイトできる駒がないので引き分けです'
+    material: () => 'どちらもチェックメイトできる駒がないので引き分けです',
+    quietSeries: () => '10手番の間、ポーンが動かず駒も取られなかったので引き分けです'
 };
 const KINGS_ONLY_WHY = '残った駒がキングだけなので引き分けです';
 const ANTI_MATERIAL_WHY = '残ったビショップが別の色の升にいて、互いに取れないので引き分けです';
@@ -660,7 +663,7 @@ export default class UI {
         block('#fog', value => ({ fog: value === 'on' }));
         block('#drops', value => ({ drops: value === 'on' }));
         const noHandicap = ruleConflict({ ...rules, handicap: 'knight' });
-        if (noHandicap && (goal === 'anti' || variant === 'horde') && handicap === 'none') {
+        if (noHandicap && (goal === 'anti' || variant === 'horde' || variant === 'racing') && handicap === 'none') {
             $('#handicap [data-step="1"]').disabled = true;
             reasons.add(noHandicap);
         }
@@ -714,6 +717,8 @@ export default class UI {
             <p>短い時間で遊べる盤です。どちらも、<strong>キャスリングと、ポーンの2マス進み（アンパッサン）はありません</strong>。<strong>5×5</strong>の1段目は a 列から、ルーク・ナイト・ビショップ・クイーン・キング。<strong>6×6</strong>はルーク・ナイト・クイーン・キング・ナイト・ルークで、ビショップがありません。</p>
             <p>ポーンは、いちばん奥の段に着いたら必ず成ります（6×6 はビショップにはなれません）。持ち駒のポーンは、いちばん下と奥の段に打てません。引き分けの決まりは、ふつうと同じです（ステイルメイト・同じ局面が3回・50手・駒不足・合意）。勝ち方の「王を中央へ」は、中央の4マスがないので選べません。</p>
             <p><strong>2手指し（マルセイユ）</strong>：1回の手番で<strong>2回</strong>指します（同じ駒を2回動かしてもかまいません）。白の最初の手番だけは1回です。<strong>1回目で王手をかけたら</strong>、そこで相手の番になります。王手をされたら、1回目で逃れます。どちらの手でも、自分のキングを攻撃される形にはできません。アンパッサンは、相手が直前の手番で2マス進めたポーンを、自分の手番の<strong>1回目</strong>にだけ取れます。2回目に指せる手がなければ引き分け（ステイルメイト）です。勝ち方・霧・持ち駒は一緒に選べません。</p>
+            <p><strong>プログレッシブ</strong>：指す数が手番ごとに増えます（白1手、黒2手、白3手、黒4手…）。<strong>王手をかけたら</strong>、残りの手があってもそこで相手の番になります。王手をされたら、<strong>1手目で</strong>逃れます（逃れられなければ詰み）。どの手でも、自分のキングを攻撃される形にはできません。アンパッサンは、相手が直前の手番で2マス進めて残っているポーンを、手番の<strong>1手目</strong>にだけ取れます。手番の途中で指せる手がなくなったら引き分け（ステイルメイト）です。10手番続けて駒を取らずポーンも動かなければ引き分けです（50手と同一局面の決まりはありません）。勝ち方・霧・持ち駒は一緒に選べません。帯に、この手番の残りの手数が出ます。</p>
+            ${pic('progressive')}
             <p><strong>ダックチェス</strong>：駒を指したら、同じ手番で<strong>アヒル</strong>を別の空いた升へ動かします（駒の行き先を押したあと、アヒルの升を押します。動かした駒をもう一度押すと指し直せます）。アヒルの升には進めず、通り抜けることもできません（ナイトは飛び越えます）。王手はなく、<strong>相手のキングを取ったら勝ち</strong>です。指せる手が1つもなくなった人は勝ちです。引き分けは、キングだけが残る・同じ局面が3回・50手・合意。勝ち方は「ふつう」か「王を中央へ」で、駒落ちも選べます。</p>
             <h3 data-tab="特別ルール">駒落ち</h3>
             <p>強さに差があるときは、片方の駒を1つ外して始められます。CPU の強さとは別に選べます。<strong>ナイト落ち</strong>（b 列のナイト）・<strong>ルーク落ち</strong>（a 列のルーク。その側へのキャスリングはできません）・<strong>クイーン落ち</strong>の順に、外される側が不利になります。</p>
@@ -734,6 +739,8 @@ export default class UI {
             <p>自分のキングが消える手は指せないので、キングは駒を取れません。キングどうしが隣り合っている間は、取れば両方消えるので、王手になりません。チェス960・小さい盤・駒落ちとは一緒に遊べますが、霧・持ち駒・大軍とは一緒にできません。引き分けになる駒不足は、キング同士だけです。</p>
             <h3 data-tab="変わり種">ポーンの大軍</h3>
             <p>「遊び方」の<strong>大軍</strong>を選ぶと、白はキングと<strong>32個のポーン</strong>（2〜5段目）、黒はふつうの軍で始めます。先に指すのは大軍の白です。CPU 戦と2人で遊ぶときは「手番」で、オンラインはロビーで、大軍を持つ側を選びます。大軍のキングはキャスリングできません。駒の動きと勝ち負けはふつうのチェスと同じです。勝ち方・霧・持ち駒・駒落ちは一緒に選べません。</p>
+            <p><strong>王の競走</strong>：「遊び方」で選びます。ポーンはなく、両軍とも下の2段に並びます（白は右、黒は左）。<strong>自分のキングを先に8段目（印のついた段）へ運んだら勝ち</strong>です。<strong>王手をかける手も、キングが取られる升へ動く手も指せない</strong>ので、詰みはありません。白が着いた直後の番に黒も着いたら<strong>引き分け</strong>です。指せる手がない・同じ局面が3回・50手・合意でも引き分けです。勝ち方・霧・持ち駒・駒落ちは一緒に選べません。</p>
+            ${pic('race')}
             <h3 data-tab="変わり種">取った駒を打てる</h3>
             <p>取った駒は自分の<strong>持ち駒</strong>になり、自分の番に、動かす代わりに空いた升へ打てます。帯の持ち駒を押すと、打てる升が光ります。<strong>ポーンは1段目と8段目に打てません</strong>。成った駒は、取るとポーンに戻ります。打って王手やチェックメイトにしてもかまいません。</p>
             <p>棋譜では「N@f3」（ナイトを f3 に打つ）のように書きます。駒がなくならないので、駒不足の引き分けはありません。王手3回・王を中央へ・チェス960・駒落ちと一緒に遊べます。霧とは一緒にできません。</p>
@@ -743,9 +750,10 @@ export default class UI {
             <h3 data-tab="操作">操作</h3>
             <p>自分の駒を押すと動ける升が光ります。光る升を押すと動かします。相手の駒を押すと（相手の番はどの駒でも）、その駒の利きが紫で出ます。上のボタンは左から、ホーム・盤の向きを変える・待った（CPU 戦では自分の手と CPU の手をまとめて戻す）・引き分けの提案・投了・遊び方です。電球のボタンを押すと、おすすめの手の駒を選び、動かす先の升を光らせます。</p>
             <p>終局のあとは、棋譜の欄の両端の ‹ › で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。見返している間は、評価が大きく動いた手（分かれ目）を ◆ で示し、その局面では一番の手を盤に出します。霧の対局でも、終局のあとに調べます。</p>
+            <p>結果の窓の「棋譜をコピー」で、指した手順を PGN の文字でコピーできます（ふつうとチェス960。駒落ちも可。霧・持ち駒・ほかの勝ち方と遊び方には出ません）。</p>
             <h3 data-tab="操作">持ち時間</h3>
             <p>タイトル画面（オンラインはロビー）で選べます。<strong>切れ負け</strong>（3分・5分・10分）は、持ち時間を使い切ると負けです。<strong>3分+2秒</strong>・<strong>5分+5秒</strong>は、1手指すたびに2秒・5秒が足されます（フィッシャー方式）。</p>
-            <p>時計は、手番の人（引き分けの提案中は答える人）の分が減ります。残り10秒で時計が赤くなり、音で知らせます。時間切れでも、相手の駒がキングだけ（かキングと小駒1つ）でメイトできないときは引き分けです。CPU 戦では、アプリを閉じている間は時計が止まります（オンラインでは止まりません）。</p>
+            <p>時計は、手番の人（引き分けの提案中は答える人）の分が減ります。残り10秒で時計が赤くなり、音で知らせます。時間切れでも、ふつうのチェスでは、相手の駒がキングだけ（かキングと小駒1つ）でメイトできないときは引き分けです（王を中央へ・負けが勝ち・持ち駒・王の競走は、相手の勝ちです）。CPU 戦では、アプリを閉じている間は時計が止まります（オンラインでは止まりません）。</p>
             <h3 data-tab="操作">CPU の強さ</h3>
             <p>やさしい・ふつう・つよい の3つ。強いほど先の手まで読みます。ふつうは、ときどき見落とします。引き分けの提案は、CPU が形勢を読んで受けるか決めます。</p>`;
     }
@@ -857,7 +865,7 @@ export default class UI {
         // 2手指し：1回目を指したあと、もう1回指せることを知らせる
         if (view.secondMove && view.moving && !view.over && this.secondTold !== view.ply) {
             this.secondTold = view.ply;
-            this.toast('もう1回指せます');
+            this.toast(view.progressive ? `あと${view.movesLeft}回指せます` : 'もう1回指せます');
         }
         if (!view.over) this.resultShown = false;
         if (view.over && !$('#result').open && !this.resultTimer && !this.resultShown) {
@@ -898,10 +906,12 @@ export default class UI {
             const king = pieceSvg(seat === 0 ? 'K' : 'k', 'who');
             // 王手3回は、あと何回で勝ちかを出す
             const checks = view.goal === 'threecheck' ? `<span class="checks-left" title="王手の残り">王手あと${CHECKS_TO_WIN - view.checks[seat]}</span>` : '';
+            // プログレッシブは、この手番の残りの手数を出す
+            const series = view.progressive && active ? `<span class="checks-left">あと${view.movesLeft}手</span>` : '';
             const clock = view.clock ? `<span class="clock" data-clock-seat="${seat}"></span>` : '';
             return `<div class="side ${active ? 'active' : ''} ${thinking ? 'thinking' : ''} ${won ? 'won' : ''}" data-seat="${seat}">
                 ${king}<span class="name">${escapeHtml(this.seatLabel(view, seat))}</span>
-                ${view.drops ? `<span class="pocket" aria-label="持ち駒">${pocket}</span>` : `<span class="caps">${caps}</span>`}${lead > 0 ? `<span class="lead">+${lead}</span>` : ''}${checks}${clock}</div>`;
+                ${view.drops ? `<span class="pocket" aria-label="持ち駒">${pocket}</span>` : `<span class="caps">${caps}</span>`}${lead > 0 ? `<span class="lead">+${lead}</span>` : ''}${checks}${series}${clock}</div>`;
         };
         const bottom = this.bottomSeat();
         $('.play-area').classList.toggle('has-pockets', !!view.drops);
@@ -980,7 +990,7 @@ export default class UI {
                 if (sq === peek) cls.push('peek');
                 const hidden = visible !== null && !visible.has(indexOf(sq));
                 if (hidden) cls.push('fog');
-                if (view.goal === 'hill' && isHillSquare(sqOf(sq))) cls.push('hill');
+                if ((view.goal === 'hill' && isHillSquare(sqOf(sq))) || (view.variant === 'racing' && sq[1] === '8')) cls.push('hill');
                 if (view.lost?.at === sq) cls.push('lost');
                 let piece = '';
                 if (code) {
@@ -1119,6 +1129,7 @@ export default class UI {
         const odds = v.handicap ? `・${COLOR_NAME[v.handicapSeat]}の${handicapLabel(v.handicap)}` : '';
         $('#result-text').textContent = `${REASONS[reason]}${reason === 'resign' && winner !== null ? `（${this.seatLabel(v, 1 - winner)}）` : ''}・${moves}手${variant}${odds}`;
         $('#result-why').textContent = v.fog && reason === 'stalemate' ? '指せる手がないので引き分けです' : (v.variant === 'duck' && reason === 'material' ? KINGS_ONLY_WHY : v.goal === 'anti' && reason === 'material' ? ANTI_MATERIAL_WHY : DRAW_WHY[reason]?.(v.current) ?? '');
+        showRecordCopy($('#record-copy'), pgnText(v, { level: this.controller?.game?.players.find(p => p.isCPU)?.cpuLevel }));
         $('#result').showModal();
     }
 
