@@ -101,6 +101,8 @@ npm test -w games/xiangqi
 npm run cpu-match -w games/xiangqi
 ```
 
+引数の5番目に `hidden` を足すと、伏せ駒で測れる。伏せ駒でも、ふつうはやさしいに、つよいはふつうに勝ち越し、終わらない対局はなかった。
+
 | ファイル | 役割 |
 |---|---|
 | `public/js/rules.js` | 盤・駒の動き・王手の判定（DOM に依存しない） |
