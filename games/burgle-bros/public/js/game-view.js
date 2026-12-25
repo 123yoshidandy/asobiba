@@ -17,7 +17,7 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
         phase: game.phase,
         actors: game.actors(),
         actionsLeft: game.actionsLeft,
-        turn: { hawkFree: game.turn.hawkFree, motion: [...game.turn.motion] },
+        turn: { hawkFree: game.turn.hawkFree, motion: [...game.turn.motion], smoke: game.turn.smoke ?? null },
         hacks: { ...game.hacks },
         invisible: [...game.invisible],
         spotted: game.spotted ? { ...game.spotted } : null,

@@ -42,7 +42,7 @@ export const ROOMS = {
     foyer: { name: 'ロビー', short: 'ロビー', count: 3, text: 'となり（壁のない方）に見張りがいると見つかる' },
     keypad: { name: '暗証番号の扉', short: '暗証', count: 3, text: '入るにはダイスで6を出す。同じ手番の2回目は2個、3回目は3個振る。開けば開いたまま' },
     lab: { name: '研究室', short: '研究', count: 3, text: '最初に入った人が道具を1つ引く' },
-    laser: { name: 'レーザー', short: '光線', count: 3, alarm: 'laser', text: '入ると警報。アクションを1つ余分に使えば避けられる（ハックが先）' },
+    laser: { name: 'レーザー', short: '光線', count: 3, alarm: 'laser', text: '入ると、アクションを1つ余分に使ってよける。残っていなければハックで止め、それもなければ警報' },
     lavatory: { name: '洗面所', short: '洗面', count: 1, text: 'ここで見つかったときは、隠れ札（3枚）を代わりに使う' },
     motion: { name: '動体センサー', short: '動体', count: 3, alarm: 'motion', text: '入った手番のうちに出ると警報（ハックがあれば止める）' },
     secret: { name: '隠し扉', short: '隠扉', count: 2, text: 'この部屋の壁は、泥棒なら通り抜けられる' },
