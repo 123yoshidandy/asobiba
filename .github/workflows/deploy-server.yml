@@ -51,6 +51,9 @@ on:
       - '!games/*/public/js/result-hook.js'
       # public/js の直下の stages.js だけ（puzzles/ の下の stages.js はサーバーが読むので、除外しない）
       - '!games/*/public/js/stages.js'
+      # 競争の部屋がある次の2本は、サーバーも面を読む
+      - 'games/moon-landing/public/js/stages.js'
+      - 'games/rail-switch/public/js/stages.js'
       - '!games/*/public/js/clock-ui.js'
       - '!games/*/public/js/solo-race/solo-race-screen.js'
       - '!games/*/public/js/board-svg.js'
