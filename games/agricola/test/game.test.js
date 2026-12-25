@@ -11,8 +11,8 @@ describe('データ', () => {
         expect(STAGES.map(s => s.length)).toEqual([4, 3, 2, 2, 2, 1]);
     });
 
-    it('人数ごとの行動スペース（ボード10、3人は+3、4人は+5）', () => {
-        expect([1, 2, 3, 4].map(n => new Game(players(n), { seed: 1 }).spaces.length - 1)).toEqual([10, 10, 13, 15]);
+    it('人数ごとの行動スペース（ボード10、3人は+3、4人は+5、5人は+6）', () => {
+        expect([1, 2, 3, 4, 5].map(n => new Game(players(n), { seed: 1 }).spaces.length - 1)).toEqual([10, 10, 13, 15, 16]);
         expect(BOARD_SPACES.length).toBe(10);
         expect(PLAYER_CARDS[4].length).toBe(5);
     });
@@ -350,5 +350,42 @@ describe('終わり', () => {
             .forEach(c => expect(game.applyCommand(0, c)).toBe(false));
         expect(game.applyCommand(1, act('grain'))).toBe(false);
         expect(snapshot(game)).toBe(before);
+    });
+});
+
+describe('5人の行動カード', () => {
+    it('葦・石・木：たまった葦と、石1・木1', () => {
+        const game = newGame(5);
+        const before = { ...game.players[0].res };
+        const reed = game.goods.supply5.reed;
+        run(game, [[0, act('supply5')]]);
+        const { res } = game.players[0];
+        expect([res.reed - before.reed, res.stone - before.stone, res.wood - before.wood]).toEqual([reed, 1, 1]);
+    });
+
+    it('家畜の市：羊は食料1つき、牛は食料1を払う', () => {
+        const game = newGame(5);
+        expect(game.applyCommand(0, act('beasts5'))).toBe(false);
+        run(game, [[0, act('beasts5', { res: 'cattle' })]]);
+        expect(game.players[0].food).toBe(1);
+        expect(game.players[0].animals.cattle).toBe(1);
+    });
+
+    it('部屋は1つだけか、旅芸人の食料', () => {
+        const game = newGame(5);
+        setRes(game, 0, { wood: 10, reed: 4 });
+        expect(game.applyCommand(0, act('roomTravel5', { rooms: [0, 6] }))).toBe(false);
+        run(game, [[0, act('roomTravel5', { rooms: [0] })]]);
+        expect(game.players[0].farm.rooms).toEqual([5, 10, 0]);
+        expect(game.goods.roomTravel5.food).toBe(1);
+    });
+
+    it('家族を増やすのは5ラウンドから', () => {
+        const game = newGame(5);
+        game.players[0].farm.rooms.push(0);
+        expect(game.applyCommand(0, act('family5'))).toBe(false);
+        game.round = 5;
+        run(game, [[0, act('family5')]]);
+        expect(game.players[0].members).toBe(3);
     });
 });

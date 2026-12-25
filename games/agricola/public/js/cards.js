@@ -37,6 +37,13 @@ export const SPACES = {
     hollow4: { name: '土取り場', kind: 'acc', add: { clay: 2 }, text: 'レンガがたまる（毎ラウンド2）' },
     market4: { name: '市場', kind: 'take', take: { reed: 1, stone: 1, food: 1 }, text: '葦1・石1・食料1' },
     travel4: { name: '旅芸人', kind: 'acc', add: { food: 1 }, text: '食料がたまる（毎ラウンド1）' },
+    // 5人の行動カード
+    grove5: { name: '林', kind: 'acc', add: { wood: 4 }, text: '木がたまる（毎ラウンド4）' },
+    hollow5: { name: '土取り場', kind: 'acc', add: { clay: 3 }, text: 'レンガがたまる（毎ラウンド3）' },
+    supply5: { name: '葦・石・木', kind: 'accTake', add: { reed: 1 }, take: { stone: 1, wood: 1 }, text: 'たまった葦（毎ラウンド1）と、石1・木1' },
+    beasts5: { name: '家畜の市', kind: 'beasts', text: '羊1と食料1、猪1、食料1を払って牛1の、どれか' },
+    roomTravel5: { name: '部屋か旅芸人', kind: 'roomTravel', add: { food: 1 }, text: '部屋を1つ建てるか、たまった食料（毎ラウンド1）を取る' },
+    family5: { name: '家族を増やす', kind: 'family', from: 5, text: '5ラウンドから。部屋が家族より多ければ、家族が1人増える' },
     // ラウンドカード
     sheep: { name: '羊', kind: 'animal', add: { sheep: 1 }, text: '羊がたまる（毎ラウンド1）' },
     sowBake: { name: '種まき・パン', kind: 'sowBake', text: '種をまく、パンを焼く（どちらか、両方）' },
@@ -55,7 +62,9 @@ export const SPACES = {
 };
 
 export const BOARD_SPACES = ['build', 'start', 'grain', 'plow', 'storehouse', 'laborer', 'forest', 'clayPit', 'reedBank', 'fishing'];
-export const PLAYER_CARDS = { 1: [], 2: [], 3: ['grove3', 'hollow3', 'quarry3'], 4: ['copse4', 'grove4', 'hollow4', 'market4', 'travel4'] };
+export const PLAYER_CARDS = { 1: [], 2: [], 3: ['grove3', 'hollow3', 'quarry3'], 4: ['copse4', 'grove4', 'hollow4', 'market4', 'travel4'],
+    5: ['grove5', 'hollow5', 'supply5', 'beasts5', 'roomTravel5', 'family5']
+};
 
 // ラウンドカードの段階。段階の中の順番は、ゲームの初めにシャッフルする
 export const STAGES = [
@@ -108,6 +117,7 @@ export const SHORT = {
     build: '増築', start: 'スタート', grain: '穀物', plow: '耕す', storehouse: '貯蔵庫', laborer: '日雇い',
     forest: '森', clayPit: 'レンガ', reedBank: '葦', fishing: '漁',
     grove3: '林', hollow3: '土取り', quarry3: '石1', copse4: '雑木林', grove4: '林', hollow4: '土取り', market4: '市場', travel4: '旅芸人',
+    grove5: '林', hollow5: '土取り', supply5: '葦石木', beasts5: '家畜市', roomTravel5: '部屋・芸', family5: '5R〜家族',
     sheep: '羊', sowBake: '種・パン', major: '進歩', fences: '柵', family: '家族', stone1: '石', renoMajor: '改築進歩',
     veg: '野菜', boar: '猪', cattle: '牛', stone2: '石', plowSow: '耕す・種', urgent: '急な家族', renoFences: '改築・柵'
 };

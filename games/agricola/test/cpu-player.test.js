@@ -8,8 +8,8 @@ import { newGame, withSpace, run, act, finishRound } from './helpers.js';
 const viewOf = (game, seat) => JSON.parse(JSON.stringify(createGameView(game, seat)));
 
 describe('CPU どうしの試合', () => {
-    it('人数（1〜4）・強さ・シードを変えても、止まらずに最後まで進む', () => {
-        for (let count = 1; count <= 4; count++) {
+    it('人数（1〜5）・強さ・シードを変えても、止まらずに最後まで進む', () => {
+        for (let count = 1; count <= 5; count++) {
             for (const mix of [['normal'], ['easy'], ['strong'], ['easy', 'normal', 'strong']]) {
                 const levels = Array.from({ length: count }, (_, i) => mix[i % mix.length]);
                 for (let seed = 1; seed <= 8; seed++) {

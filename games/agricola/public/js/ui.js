@@ -28,10 +28,10 @@ import { cpuLevelSetting } from './cpu-levels.js';
 const GAME = 'agricola';
 const SETTINGS_KEY = 'agricola.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
-const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const HARVEST_LINE = /^収穫（|：畑から|：食料を\d+払いました|物乞いカード|が生まれた$/;
 
-export const COLORS = ['#d9473b', '#3d7dd8', '#9a5ad1', '#e2a52a'];
+export const COLORS = ['#d9473b', '#3d7dd8', '#9a5ad1', '#e2a52a', '#2bb3a3'];
 const RESULT_DELAY_MS = 900;
 
 // 動きの目印：行動スペースは「使われているか｜たまった資源」、数は欄ごとの何番目か、農場はマスの中身
@@ -50,11 +50,20 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 const costHtml = (cost) => Object.entries(cost).filter(([, n]) => n > 0).map(([k, n]) => amountHtml(k, n)).join('');
 const goodsHtml = (goods) => Object.entries(goods).filter(([, n]) => n > 0).map(([k, n]) => amountHtml(k, n)).join('');
 
+// 行動スペースのタイルに出すもの
+function spaceGoodsHtml({ id, goods }) {
+    const { kind, take } = SPACES[id];
+    const fixed = Object.entries(take ?? {}).map(([k, n]) => (n > 1 ? amountHtml(k, n) : sym(k))).join('');
+    if (kind === 'beasts') return ANIMALS.map(t => sym(t)).join('');
+    if (kind === 'accTake') return goodsHtml(goods) + fixed;
+    return take ? fixed : goodsHtml(goods);
+}
+
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const saved = loadJson(key, {});
         return {
-            count: [1, 2, 3, 4].includes(saved.count) ? saved.count : 2,
+            count: [1, 2, 3, 4, 5].includes(saved.count) ? saved.count : 2,
             level: normalizeLevel(saved.level)
         };
     } catch {
@@ -327,7 +336,10 @@ export default class UI {
             plowSow: { mode: 'plowSow', plow: null, crops: {} },
             fences: { mode: 'fence', current: [], list: [] },
             renoFences: { mode: 'fence', current: [], list: [], reno: true },
-            laborer: { mode: 'laborer' }
+            laborer: { mode: 'laborer' },
+            beasts: { mode: 'beasts' },
+            // 部屋は1つだけ。建てずに旅芸人の食料を取ることもできる
+            roomTravel: { mode: 'build', tool: 'room', rooms: [], stables: [], single: true }
         };
         this.sel = { space, ...(modes[kind] ?? { mode: 'simple' }) };
         this.render();
@@ -364,7 +376,7 @@ export default class UI {
         } else if (s.mode === 'build') {
             if (s.tool === 'room') {
                 if (s.rooms.includes(c)) s.rooms = s.rooms.filter(x => x !== c).filter((x, i, list) => canRoom(farm, x, list.slice(0, i)));
-                else if (canRoom(farm, c, s.rooms) && !s.stables.includes(c)) s.rooms.push(c);
+                else if (canRoom(farm, c, s.single ? [] : s.rooms) && !s.stables.includes(c)) s.rooms = s.single ? [c] : [...s.rooms, c];
                 else this.toast('部屋は、今の部屋の隣の空いたマスに建てます');
             } else if (s.stables.includes(c)) {
                 s.stables = s.stables.filter(x => x !== c);
@@ -594,7 +606,7 @@ export default class UI {
             const cls = ['space', s.isRound ? 'round' : '', legal.includes(s.id) ? 'can' : '', this.sel?.space === s.id ? 'sel' : '',
                 this.info === s.id ? 'info' : '', s.by !== null ? 'taken' : '', this.hintSpace === s.id && legal.includes(s.id) ? 'recommended' : ''].filter(Boolean).join(' ');
             const token = s.by !== null ? `<span class="tok" style="color:${COLORS[s.by]}">${sym('person')}</span>` : '';
-            return `<button type="button" class="${cls}" data-space="${s.id}"><span class="sp-name">${SHORT[s.id]}</span><span class="sp-goods">${SPACES[s.id].take ? Object.entries(SPACES[s.id].take).map(([k, n]) => (n > 1 ? amountHtml(k, n) : sym(k))).join('') : goodsHtml(s.goods)}</span>${token}</button>`;
+            return `<button type="button" class="${cls}" data-space="${s.id}"><span class="sp-name">${SHORT[s.id]}</span><span class="sp-goods">${spaceGoodsHtml(s)}</span>${token}</button>`;
         }).join('');
     }
 
@@ -612,7 +624,7 @@ export default class UI {
                 opts.sel = new Set(s.cell === null ? [] : [s.cell]);
                 opts.plowed = s.cell;
             } else if (s.mode === 'build') {
-                opts.can = new Set(all.filter(c => (s.tool === 'room' ? canRoom(farm, c, s.rooms) : canStable(farm, c) && !s.stables.includes(c)) && !s.rooms.includes(c)));
+                opts.can = new Set(all.filter(c => (s.tool === 'room' ? canRoom(farm, c, s.single ? [] : s.rooms) : canStable(farm, c) && !s.stables.includes(c)) && !s.rooms.includes(c)));
                 opts.sel = new Set([...s.rooms, ...s.stables]);
             } else if (s.mode === 'sow' || s.mode === 'plowSow') {
                 opts.can = new Set(all.filter(c => (fieldAt(farm, c) && !fieldAt(farm, c).crop) || (s.mode === 'plowSow' && canPlow(farm, c))));
@@ -669,6 +681,9 @@ export default class UI {
                 el.innerHTML = `${desc(escapeHtml(this.spaceDesc(v, s.space)))}${cancel}<button class="btn primary" data-act="go">置く</button>`;
             } else if (s.mode === 'laborer') {
                 el.innerHTML = `${desc('食料1と')}${BUILDING_RES.map(r => `<button class="res-btn" data-act="res" data-res="${r}" aria-label="${GOOD_NAME[r]}">${sym(r)}</button>`).join('')}${cancel}`;
+            } else if (s.mode === 'beasts') {
+                const animal = (t, label, off) => `<button class="res-btn" data-act="res" data-res="${t}" aria-label="${label}" title="${label}" ${off ? 'disabled' : ''}>${sym(t)}</button>`;
+                el.innerHTML = `${desc('羊+食1・猪・牛−食1')}${animal('sheep', '羊1と食料1')}${animal('boar', '猪1')}${animal('cattle', '食料1を払って牛1', me.food < 1)}${cancel}`;
             } else if (s.mode === 'plow') {
                 el.innerHTML = `${desc('畑にするマス')}${cancel}<button class="btn primary" data-act="go" ${s.cell === null ? 'disabled' : ''}>耕す</button>`;
             } else if (s.mode === 'build') {
@@ -677,7 +692,11 @@ export default class UI {
                 const ok = (s.rooms.length || s.stables.length) && hasAll(me.res, cost);
                 const tool = (t, label) => `<button type="button" role="radio" aria-checked="${s.tool === t}" data-act="tool" data-tool="${t}">${label}</button>`;
                 const short = (s.rooms.length || s.stables.length) && !hasAll(me.res, cost) ? '足りません ' : '';
-                el.innerHTML = `<span class="segmented small">${tool('room', '部屋')}${tool('stable', '厩')}</span>${desc(short + costHtml(cost) || '　')}${cancel}<button class="btn primary" data-act="go" ${ok ? '' : 'disabled'}>建てる</button>`;
+                const food = v.spaces.find(x => x.id === s.space)?.goods.food ?? 0;
+                const head = s.single
+                    ? `<button class="btn secondary small" data-act="res" data-res="food">旅芸人 食${food}</button>`
+                    : `<span class="segmented small">${tool('room', '部屋')}${tool('stable', '厩')}</span>`;
+                el.innerHTML = `${head}${desc(short + costHtml(cost) || '　')}${cancel}<button class="btn primary" data-act="go" ${ok ? '' : 'disabled'}>建てる</button>`;
             } else if (s.mode === 'sow' || s.mode === 'plowSow') {
                 const n = Object.keys(s.crops).length;
                 const canBake = s.mode === 'sow' && bakeFood(me.majors, 1) !== null;

@@ -93,6 +93,9 @@ export function fallbackCommands(view) {
     if (view.phase === 'feed') return [{ type: 'feed', convert: {}, crafts: [] }];
     const result = [];
     view.legalSpaces.forEach(space => {
+        // 5人の行動カードは、選ぶものを添える
+        if (SPACES[space].kind === 'beasts') result.push({ type: 'act', space, res: 'boar' }, { type: 'act', space, res: 'sheep' });
+        if (SPACES[space].kind === 'roomTravel') result.push({ type: 'act', space, res: 'food' });
         result.push({ type: 'act', space });
         result.push({ type: 'act', space, res: 'wood' });
         const plow = ALL.find(c => canPlow(me.farm, c));
@@ -228,6 +231,21 @@ function evaluate(ctx, space) {
     switch (info.kind) {
         case 'take': return { value: goodsValue(ctx, info.take), params: {} };
         case 'acc': return { value: goodsValue(ctx, goods), params: {} };
+        case 'accTake': return { value: goodsValue(ctx, goods) + goodsValue(ctx, info.take), params: {} };
+        case 'beasts': {
+            const options = ANIMALS.filter(t => t !== 'cattle' || me.food >= 1).map(t => {
+                const next = { ...me.animals, [t]: me.animals[t] + 1 };
+                const food = { sheep: 1, boar: 0, cattle: -1 }[t];
+                const animal = fits(me.farm, next) ? animalValue(ctx, t) : ctx.rates[t] * ctx.foodValue * 0.7;
+                return { value: animal + food * ctx.foodValue, params: { res: t } };
+            });
+            return options.sort((a, b) => b.value - a.value)[0];
+        }
+        case 'roomTravel': {
+            const travel = { value: goodsValue(ctx, goods), params: { res: 'food' } };
+            const room = evaluateBuild(ctx, 1);
+            return room?.params.rooms.length && room.value > travel.value ? { value: room.value, params: { rooms: room.params.rooms } } : travel;
+        }
         case 'start': return { value: 0.7 + goodsValue(ctx, goods), params: {} };
         case 'laborer': {
             const res = [...BUILDING_RES].sort((a, b) => resourceValue(ctx, b) - resourceValue(ctx, a))[0];
@@ -315,14 +333,15 @@ function choosePlowCell(ctx) {
     return cells.sort((a, b) => score(b) - score(a))[0];
 }
 
-function evaluateBuild(ctx) {
+// limit：一度に建てる部屋の上限
+function evaluateBuild(ctx, limit = MAX_FAMILY) {
     const { me } = ctx;
     const farm = me.farm;
     const cost = ROOM_COST[farm.house];
     const res = { ...me.res };
     const rooms = [];
     // 部屋：家族の数＋1まで（家族を増やせるように）。5部屋まで
-    while (farm.rooms.length + rooms.length < Math.min(MAX_FAMILY, me.members + 1) && hasAll(res, cost)) {
+    while (farm.rooms.length + rooms.length < Math.min(MAX_FAMILY, me.members + 1) && rooms.length < limit && hasAll(res, cost)) {
         const cells = ALL.filter(c => canRoom(farm, c, rooms));
         if (!cells.length) break;
         const pick = cells.sort((a, b) => colOf(a) - colOf(b) || rowOf(b) - rowOf(a))[0];
