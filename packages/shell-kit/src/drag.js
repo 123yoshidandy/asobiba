@@ -147,6 +147,7 @@ export default class Shell {
         $('result-main').textContent = `${formatScore(state.score)} 点`;
         $('result-list').innerHTML = info.rows.map(([name, value]) => `<dt>${name}</dt><dd>${value}</dd>`).join('');
         $('result-best').textContent = bestText(this.stats, state.level);
+        this.resultState = state;
         this.openDialog($('result'));
     }
 
@@ -300,6 +301,13 @@ export default class Shell {
         return true;
     }
 
+    // 結果の窓を Esc などで閉じたあと、もう一度開く。結果をまだ出していなければ false
+    reopenResult() {
+        if (!this.state || this.resultState !== this.state || this.state.phase === 'play') return false;
+        this.openDialog($('result'));
+        return true;
+    }
+
     pause(note = '') {
         if (this.holdGame()) this.openMenu(note);
     }
@@ -347,7 +355,7 @@ export default class Shell {
         $('resume').addEventListener('click', () => this.continueGame());
         $('again').addEventListener('click', () => { $('result').close(); this.startGame(); });
         $('result-home').addEventListener('click', () => this.showTitle());
-        $('pause').addEventListener('click', () => this.pause());
+        $('pause').addEventListener('click', () => { if (!this.reopenResult()) this.pause(); });
         $('resume-game').addEventListener('click', () => $('menu-dialog').close());
         $('new-game').addEventListener('click', () => { this.menuAction = 'new'; $('menu-dialog').close(); });
         $('menu-dialog').addEventListener('close', () => {
