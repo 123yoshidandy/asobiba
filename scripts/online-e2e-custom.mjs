@@ -26,7 +26,8 @@ const type = (page, selector, value) => page.eval(`(() => { const el = document.
 const typeWord = (page, word) => page.eval(`(() => {
     const { state } = window.__app;
     const key = (k) => [...document.querySelectorAll('#keyboard .key')].find((el) => el.dataset.key === k);
-    const bases = [...document.querySelectorAll('#keyboard .key[data-kana]')].map((el) => el.dataset.key);
+    // 空きのキーは押しても何も入らず、続く「゛゜小」や「消す」が前の文字に効いてしまうので除く
+    const bases = [...document.querySelectorAll('#keyboard .key[data-kana]:not(.spacer)')].map((el) => el.dataset.key);
     for (const ch of ${JSON.stringify([...word])}) {
         if (key(ch)) { key(ch).click(); continue; }
         const row = state.currentRow;
