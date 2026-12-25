@@ -186,7 +186,9 @@ export function testSoloRace({ definition, adapter }) {
             expect(end.ranking.map(r => r.seat)).toHaveLength(2);
             const room = await server.store.getRoom(clients.code);
             const result = definition.result(room.game, room);
-            expect(result.ranks.slice().sort()).toEqual([1, 2]);
+            // 点が同じなら、同じ順位でもよい（着陸のように、終わるまで点が付かないゲーム）
+            const tie = adapter.measure(better).score === adapter.measure(worse).score;
+            expect(tie ? [[1, 1], [1, 2]] : [[1, 2]]).toContainEqual(result.ranks.slice().sort());
             if (adapter.measure(better).score > adapter.measure(worse).score) expect(result.ranks).toEqual([1, 2]);
         });
 
