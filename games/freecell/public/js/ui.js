@@ -432,9 +432,8 @@ export default class UI {
     // 使わないフリーセルの枠は出さない。段の数が変わるので、置き場所も決め直す
     showCells(game) {
         for (let i = 0; i < EIGHT_CELLS; i++) this.slots[`c${i}`].hidden = i >= game.cells.length;
-        const [left, right] = document.querySelector('.zone-labels').children;
-        left.textContent = game.eightOff ? '置き場（上の段）' : 'フリーセル';
-        right.textContent = game.eightOff ? '組札（下の段）' : '組札';
+        $('cells-label').textContent = game.eightOff ? '置き場（上の段）' : 'フリーセル';
+        $('found-label').textContent = game.eightOff ? '組札（下の段）' : '組札';
         this.measure();
     }
 
