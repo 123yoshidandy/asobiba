@@ -19,8 +19,8 @@ describe('オンライン対戦のゲームの定義', () => {
 
     it('設定の既定と検証：知らない値は断り、古い強さの名前は読み替える', () => {
         const defaults = definition.settings.defaults();
-        expect(defaults).toEqual({ target: '100', level: 'normal', oklahoma: 'off' });
-        expect(definition.settings.validate({ level: 'hard', extra: 1 }, defaults)).toEqual({ target: '100', level: 'strong', oklahoma: 'off' });
+        expect(defaults).toEqual({ target: '100', level: 'normal', oklahoma: 'off', hollywood: 'off' });
+        expect(definition.settings.validate({ level: 'hard', extra: 1 }, defaults)).toEqual({ target: '100', level: 'strong', oklahoma: 'off', hollywood: 'off' });
         expect(() => definition.settings.validate({ target: '70' }, defaults)).toThrow();
         expect(() => definition.settings.validate({ level: 3 }, defaults)).toThrow();
         const game = create({ ...defaults, target: '150', level: 'strong' });
@@ -85,5 +85,19 @@ describe('オンライン対戦のゲームの定義', () => {
         const ctx = ctxFor(game, null, null);
         definition.onPlayerGone(ctx, { seat: 1, reason: 'disconnected' });
         expect(ctx.ignored).toBe(true);
+    });
+});
+
+describe('送る出来事', () => {
+    it('since がないときは全部、対戦の途中は新しい16件だけを送る', () => {
+        const players = Array.from({ length: 2 }, (_, i) => ({ name: `p${i}`, isCPU: true }));
+        let value = 7;
+        const random = () => (value = value * 16807 % 2147483647) / 2147483647;
+        const game = definition.create({ players, settings: definition.settings.defaults(), random, now: 0 });
+        for (let i = 0; i < 1000 && game.events.length < 30; i++) definition.cpu.step(game, { random, now: i });
+        const all = definition.view(game, 0, { since: null }).events;
+        expect(all.length).toBeGreaterThanOrEqual(30);
+        expect(definition.view(game, 0, { since: game.logTotal }).events).toEqual(all.slice(-16));
+        expect(definition.spectatorView(game, { since: game.logTotal }).events).toHaveLength(16);
     });
 });

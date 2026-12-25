@@ -34,6 +34,11 @@ const BANNER_MS = 1000;
 // ノックの上限の決め方
 const LIMITS = { off: '10点まで', on: '最初の札' };
 const limitOf = (state) => state.knockMax ?? KNOCK_MAX;
+const SCORING = { off: '1本勝負', on: 'ハリウッド' };
+// 席の点の表示。ハリウッド式は3本を並べ、取った勝負に★
+const scoreText = (games, seat, score) => (games
+    ? games.map(g => `${g.winner === seat ? '★' : ''}${g.scores[seat]}`).join(' / ')
+    : `${score}点`);
 const KIND_TEXT = { knock: 'ノック', gin: 'ジン', undercut: 'アンダーカット', draw: '流れた' };
 
 const $ = (selector) => document.querySelector(selector);
@@ -44,9 +49,9 @@ const withoutCard = (hand, card) => hand.filter(c => c !== card);
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const saved = JSON.parse(localStorage.getItem(key) ?? '{}');
-        return { level: normalizeLevel(saved.level), target: normalizeTarget(saved.target), sort: normalizeSort(saved.sort), oklahoma: saved.oklahoma === 'on' ? 'on' : 'off' };
+        return { level: normalizeLevel(saved.level), target: normalizeTarget(saved.target), sort: normalizeSort(saved.sort), oklahoma: saved.oklahoma === 'on' ? 'on' : 'off', hollywood: saved.hollywood === 'on' ? 'on' : 'off' };
     } catch {
-        return { level: 'normal', target: normalizeTarget(), sort: 'meld', oklahoma: 'off' };
+        return { level: 'normal', target: normalizeTarget(), sort: 'meld', oklahoma: 'off', hollywood: 'off' };
     }
 }
 
@@ -79,6 +84,7 @@ export default class UI {
             settings: [
                 { key: 'target', label: '目標点', options: TARGET_CHOICES.map(n => ({ value: String(n), label: `${n}点` })) },
                 { key: 'oklahoma', label: 'ノックの上限', options: Object.entries(LIMITS).map(([value, label]) => ({ value, label })) },
+                { key: 'hollywood', label: '点の付け方', options: Object.entries(SCORING).map(([value, label]) => ({ value, label })) },
                 { key: 'level', label: 'CPU の強さ', options: Object.entries(LEVELS).map(([value, label]) => ({ value, label })) }
             ],
             onStart: (controller) => this.beginGame(controller),
@@ -163,10 +169,10 @@ export default class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { target, level, oklahoma } = this.settings;
+        const { target, level, oklahoma, hollywood } = this.settings;
         const cpuName = CPU_NAMES[0];
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, { name: cpuName, isCPU: true }];
-        this.startGame({ players, options: { target, ...(oklahoma === 'on' ? { oklahoma: true } : {}) }, level });
+        this.startGame({ players, options: { target, ...(oklahoma === 'on' ? { oklahoma: true } : {}), ...(hollywood === 'on' ? { hollywood: true } : {}) }, level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -202,6 +208,7 @@ export default class UI {
         choose('#level', 'data-level', (b) => { this.settings.level = normalizeLevel(b.dataset.level); });
         choose('#target', 'data-target', (b) => { this.settings.target = normalizeTarget(b.dataset.target); });
         choose('#limit', 'data-limit', (b) => { this.settings.oklahoma = b.dataset.limit === 'on' ? 'on' : 'off'; });
+        choose('#scoring', 'data-scoring', (b) => { this.settings.hollywood = b.dataset.scoring === 'on' ? 'on' : 'off'; });
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
@@ -290,7 +297,9 @@ export default class UI {
         $('#level').innerHTML = Object.entries(LEVELS).map(([key, label]) => segment('level', key, label, key === s.level)).join('');
         $('#target').innerHTML = TARGET_CHOICES.map(n => segment('target', n, `${n}点`, n === s.target)).join('');
         $('#limit').innerHTML = Object.entries(LIMITS).map(([key, label]) => segment('limit', key, label, key === s.oklahoma)).join('');
-        $('.more-note').textContent = s.oklahoma === 'on' ? '：上限は最初の札' : '';
+        $('#scoring').innerHTML = Object.entries(SCORING).map(([key, label]) => segment('scoring', key, label, key === s.hollywood)).join('');
+        const notes = [s.oklahoma === 'on' ? '上限は最初の札' : '', s.hollywood === 'on' ? 'ハリウッド' : ''].filter(Boolean);
+        $('.more-note').textContent = notes.length ? `：${notes.join('・')}` : '';
     }
 
     renderTitleArt() {
@@ -653,7 +662,7 @@ export default class UI {
         const backs = Array.from({ length: p.count }, () => backHtml()).join('');
         const dealer = d.dealer === p.id ? '<span class="s-tag" title="このハンドの配る人">親</span>' : '';
         $('#seats').innerHTML = `<div class="seat ${active ? 'active' : ''}" data-seat="${p.id}">
-            <div class="s-line"><span class="s-name">${escapeHtml(p.name)}</span>${dealer}${this.thinkingHtml(p)}<span class="s-score">${p.score}点</span></div>
+            <div class="s-line"><span class="s-name">${escapeHtml(p.name)}</span>${dealer}${this.thinkingHtml(p)}<span class="s-score">${scoreText(d.games, p.id, p.score)}</span></div>
             <div class="opp-hand" aria-label="手札 ${p.count}枚">${backs}</div>
         </div>`;
     }
@@ -734,7 +743,7 @@ export default class UI {
         $('#me').className = `me ${active ? 'active' : ''}`;
         $('#me').innerHTML = `<span class="me-name">${escapeHtml(me.name)}</span>${dealer}${dead}
             <button type="button" class="sort-btn" aria-label="手札の並び">${SORT_MODES[this.settings.sort]}</button>
-            <span class="s-score">${me.score}点</span>`;
+            <span class="s-score">${scoreText(d.games, me.id, me.score)}</span>`;
     }
 
     // 手札を並べる（組順は、組ごとに間をあける）。{ rows: [[札...]...], gaps: 間をあけて始める札, melded: 組に入っている札 }
@@ -873,14 +882,16 @@ export default class UI {
             return `<li class="wrap ${seat === you ? 'mine' : ''} ${won ? 'winner' : ''}">
                 <span class="r-name">${escapeHtml(seat === you ? 'あなた' : p.name)}</span>${role ? `<span class="r-tag">${role}</span>` : ''}
                 <span class="${gain > 0 ? 'r-plus' : 'r-zero'}">${gain > 0 ? `+${gain}` : ''}</span>
-                <b class="r-score">${event.scores[seat]}</b>
+                <b class="r-score">${event.games ? '' : event.scores[seat]}</b>
+                ${event.games ? `<span class="r-games">3本の点 ${scoreText(event.games, seat)}</span>` : ''}
                 <span class="r-sub">デッドウッド ${arrangement.points}点${laid.size > 0 && seat !== event.knocker ? `（${laid.size}枚を足した）` : ''}</span>${this.miniHand(arrangement, laid)}</li>`;
         }).join('');
         const note = event.kind === 'draw' ? `山札が残り${VOID_STOCK}枚になったので、このハンドは点が動きません`
             : event.kind === 'gin' ? `相手のデッドウッドの点に、ジンのボーナス${GIN_BONUS}点が加わります`
                 : event.kind === 'undercut' ? `相手のデッドウッドが同じか少ないので、差の点にアンダーカットのボーナス${UNDERCUT_BONUS}点が加わります`
                     : 'ノックした人のデッドウッドと、相手の（レイオフしたあとの）デッドウッドとの差が、ノックした人の得点です';
-        $('#round-note').textContent = event.doubled ? `${note}。上札がスペードなので、点は2倍です` : note;
+        const lines = event.added?.length ? `。${event.added.map(i => i + 1).join('・')}本目に入ります` : '';
+        $('#round-note').textContent = (event.doubled ? `${note}。上札がスペードなので、点は2倍です` : note) + lines;
         $('#next-round').textContent = last ? '結果へ' : '次のハンドへ';
         $('#round-result').showModal();
     }
@@ -904,10 +915,13 @@ export default class UI {
         const you = this.view.you;
         const youWon = winners.includes(you);
         $('#result-title').textContent = youWon ? (winners.length > 1 ? '同点で勝ち' : 'あなたの勝ち') : `${winners.map(id => players[id].name).join('と')}の勝ち`;
-        const order = [...players.keys()].sort((a, b) => scores[b] - scores[a]);
+        const games = this.view.games;
+        const taken = (seat) => games?.filter(g => g.winner === seat).length ?? 0;
+        const order = [...players.keys()].sort((a, b) => (games ? taken(b) - taken(a) : scores[b] - scores[a]));
         $('#result-list').innerHTML = order.map((seat, i) => `<li class="${winners.includes(seat) ? 'winner' : ''} ${seat === you ? 'mine' : ''}">
             <span class="r-rank">${i + 1}</span><span class="r-name">${escapeHtml(players[seat].name)}</span>
-            <b class="r-score">${scores[seat]}</b></li>`).join('');
+            ${games ? `<span class="r-games">${scoreText(games, seat)}</span>` : ''}
+            <b class="r-score">${games ? `${taken(seat)}勝` : scores[seat]}</b></li>`).join('');
         $('#result').showModal();
     }
 

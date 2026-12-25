@@ -47,6 +47,9 @@
                         <div class="row"><span class="row-label">上限</span>
                             <div class="segment" id="limit" role="radiogroup" aria-label="ノックの上限"></div>
                         </div>
+                        <div class="row"><span class="row-label">採点</span>
+                            <div class="segment" id="scoring" role="radiogroup" aria-label="点の付け方"></div>
+                        </div>
                     </div>
                 </details>
                 <div class="buttons">
@@ -90,7 +93,7 @@
     </main>
 
     <!-- ハンドの結果 -->
-    <dialog id="round-result" class="sheet">
+    <dialog id="round-result" closedby="none" class="sheet">
         <h2 id="round-title" tabindex="-1" autofocus></h2>
         <ol id="round-list" class="result-list"></ol>
         <p id="round-note" class="muted note"></p>
@@ -98,7 +101,7 @@
     </dialog>
 
     <!-- 最後の結果 -->
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <ol id="result-list" class="result-list"></ol>
         <div class="buttons">
@@ -145,6 +148,7 @@
             <p><strong>ノック</strong>：ノックした人のデッドウッドが、相手より少なければ、その差の点をもらいます。<strong>ジン</strong>：相手のデッドウッドの点に、ボーナス25点が加わります。<strong>アンダーカット</strong>：相手のデッドウッドが、ノックした人と同じか少ないと、相手が、その差の点にボーナス25点を加えてもらいます。</p>
             <div data-pic="score"></div>
             <p>ゲームの終わりのボーナスはありません。先に目標の点に着いた人の勝ちです。</p>
+            <p><strong>ハリウッド式</strong>（くわしい設定の「採点」）は、3本の勝負を同時に数えます。自分の1回目の勝ちは1本目だけ、2回目は1・2本目、3回目からは3本すべてに入ります。目標に着いた勝負には、それ以上足しません。3本とも決まったら終わりで、多く取った人の勝ちです。点の欄は「1本目 / 2本目 / 3本目」で、★は取った勝負です。</p>
             <h3>操作</h3>
             <p>最初に「山札から引く」か「捨て札を取る」を押します（山札と捨て札を直接押しても取れます）。次に、捨てる札を押して選び、「捨てる」を押します。デッドウッドが10点以下になる札を選ぶと、「ノック」（0点なら「ジン」）が押せます。</p>
             <p>レイオフは、足す札を選んでから、足したい組を押します。手札の並びは「組順・数字順・マーク順」から選べます。電球のボタンで、おすすめの手が光ります。</p>
