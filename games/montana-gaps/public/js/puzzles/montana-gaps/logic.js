@@ -2,7 +2,7 @@
  * ギャップス（モンタナ）のロジック（DOM に触れない）
  *   札    suit * 13 + rank。suit は 0 ♠・1 ♥・2 ♦・3 ♣、rank は 0 が A
  *   問題  { ranks: 7|13, cells: [札か -1, …] } 段ごとに ranks マスを並べた1本の配列。-1 はすき間（A を抜いた跡）
- *   状態  { moves: '…' } 2文字で1手（元のマスと先のマス）。'!!' は配り直し
+ *   状態  { moves: '…' } 2文字で1手（元のマスと先のマス）。'--' は配り直し（オンラインで送れる文字だけを使う）
  *   入力  { from, to }（マスの番号）か { redeal: true } か { auto: true }（残りを自動で）か { back: true }
  * すき間には、左どなりと同じマークで1つ大きい札を入れる。段の先頭のすき間には、どの 2 でも入る。
  * いちばん大きい札（K）か、すき間の右には、何も入らない
@@ -12,7 +12,7 @@ import { createRandom, shuffle, hashSeed } from '../../random.js';
 
 export const MAX_REDEALS = 2;
 export const GAP = -1;
-const MAX_MOVES = 1500;
+const MAX_MOVES = 1000;   // オンラインで送れる長さ（2000字）に収める
 const CODE = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
 
 export const suitOf = (card) => Math.floor(card / 13);
@@ -93,8 +93,8 @@ export function playedState(puzzle, state) {
     let cells = puzzle.cells.slice();
     let used = 0;
     for (let i = 0; i < moves.length; i += 2) {
-        if (moves[i] === '!') {
-            if (moves[i + 1] !== '!' || used >= MAX_REDEALS || isDone(ranks, cells)) return null;
+        if (moves[i] === '-') {
+            if (moves[i + 1] !== '-' || used >= MAX_REDEALS || isDone(ranks, cells)) return null;
             cells = redealCells(ranks, cells, used++);
             continue;
         }
@@ -107,7 +107,7 @@ export function playedState(puzzle, state) {
     return { cells, used, count: moves.length / 2 };
 }
 
-export const encodeMove = (move) => (move.redeal ? '!!' : CODE[move.from] + CODE[move.to]);
+export const encodeMove = (move) => (move.redeal ? '--' : CODE[move.from] + CODE[move.to]);
 
 // 並びを伸ばす手だけを繰り返して上がれるなら、その手の列。上がれなければ null
 export function autoMoves(ranks, cells) {
@@ -139,7 +139,7 @@ export function applyMove(puzzle, state, input) {
     let added = '';
     if (input.auto === true) added = (autoMoves(ranks, now.cells) ?? []).map(encodeMove).join('');
     else if (input.redeal === true) {
-        if (now.used < MAX_REDEALS && !isDone(ranks, now.cells)) added = '!!';
+        if (now.used < MAX_REDEALS && !isDone(ranks, now.cells)) added = '--';
     } else if (Number.isInteger(input.from) && Number.isInteger(input.to) && canMove(ranks, now.cells, input.from, input.to)) {
         added = encodeMove(input);
     }

@@ -47,7 +47,7 @@ describe('配り直し', () => {
         state = applyMove(puzzle, state, { redeal: true });
         expect(playedState(puzzle, state).used).toBe(2);
         expect(applyMove(puzzle, state, { redeal: true })).toBe(state);
-        expect(playedState(puzzle, { moves: '!!!!!!' })).toBeNull();
+        expect(playedState(puzzle, { moves: '------' })).toBeNull();
     });
 });
 
