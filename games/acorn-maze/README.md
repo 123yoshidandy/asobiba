@@ -12,6 +12,7 @@
 
 ## 開発
 
+- 振動：当たりや失敗で短く振動する（`public/js/vibrate.js`）。タイトルと一時停止の画面で切れる。対応していない端末（iPhone など）では設定も出ない
 - `public/js/game.js`：ルール（DOM に触れない。固定の刻み。位置は整数）。`maze.js`：シードから迷路を作る
 - テスト：`npm test -w games/acorn-maze`
 - オンライン（2〜4人・CPU あり）：同じシード（同じ迷路）と難しさを全員に配り、結果を競う。時間は3分か5分。得点で並ぶ。記録はサーバーが game.js で再生して確かめる（`public/js/race-adapter.js`・solo-race-kit）。ひとりの記録・途中の保存には数えない

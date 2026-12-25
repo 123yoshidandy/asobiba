@@ -18,6 +18,9 @@ import { formatScore, formatTime, normalizeStats, recordGame, statsKey } from '.
 import { load, save } from './storage.js';
 import { music } from './music.js';
 import { recordResult } from './netplay/user-stats.js';
+import { initVibrate, vibrate, HIT, MISS } from './vibrate.js';
+
+initVibrate('pinball.vibrate');
 
 const GAME = 'pinball';
 const RESUME_SECONDS = 2;      // 一時停止から戻るとき、動き出すまでの数え
@@ -347,6 +350,7 @@ export default class UI {
             case 'bumper':
                 this.flash.bumpers[event.i] = 1;
                 music.play('select');
+                vibrate(10);
                 this.shake = Math.max(this.shake, 2);
                 break;
             case 'sling':
@@ -359,6 +363,7 @@ export default class UI {
             case 'target':
                 this.flash.targets[event.i] = 1;
                 music.play('capture');
+                vibrate(HIT);
                 break;
             case 'targetsAll':
                 music.play('gain', { delay: 0.12 });
@@ -376,6 +381,7 @@ export default class UI {
                 break;
             case 'drain':
                 music.play('pay');
+                vibrate(MISS);
                 this.shake = 12;
                 this.addLog(event.ballsLeft > 0 ? `ボールを失った（残り ${event.ballsLeft} 個）` : '最後のボールを失った');
                 break;

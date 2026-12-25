@@ -73,6 +73,7 @@ public/js/
 
 ## 開発
 
+- 振動：当たりや失敗で短く振動する（`public/js/vibrate.js`）。タイトルと一時停止の画面で切れる。対応していない端末（iPhone など）では設定も出ない
 ```bash
 npm test -w games/pinball                      # 物理・ルール・記録の再現・遊び方の図・オンライン・PWA
 npm run physics-bench -w games/pinball -- 10   # 簡単なボットで何ゲームか遊び、点の分かれ方を見る

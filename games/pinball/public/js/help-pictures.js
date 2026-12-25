@@ -109,7 +109,7 @@ const SCENES = {
         },
         lines: () => [
             `<b>ターゲット</b>は、当てると倒れて <b>+${POINTS.target}</b> 点（倒れた板は点線と ×）です。`,
-            `5つ全部を倒すと <b>+${fmt(POINTS.targetsAll)}</b> 点のボーナスで、板が起き上がります。`
+            `ターゲットを全部倒すと <b>+${fmt(POINTS.targetsAll)}</b> 点のボーナスで、板が起き上がります。`
         ]
     },
     lanes: {

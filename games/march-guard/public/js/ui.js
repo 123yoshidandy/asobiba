@@ -6,6 +6,9 @@ import * as rules from './game.js';
 import Shell, { $, fitCanvas, boardContext, artContext } from './shell.js';
 import { drawField } from './render.js';
 import { music } from './music.js';
+import { initVibrate, vibrate, MISS } from './vibrate.js';
+
+initVibrate('march-guard.vibrate');
 
 export default class UI extends Shell {
     constructor() {
@@ -100,9 +103,11 @@ export default class UI extends Shell {
             case 'hit':
                 if (!this.reduceMotion.matches) this.effects.push({ x: event.x, y: event.y, age: 0 });
                 music.play('capture', { volume: 0.6 });
+                vibrate(10);
                 break;
             case 'hurt':
                 music.play('error');
+                vibrate(MISS);
                 this.toast(`当たった！ 残り ${this.state.lives}`);
                 this.addLog('砲台に当たった');
                 break;

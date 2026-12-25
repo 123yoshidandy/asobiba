@@ -10,6 +10,9 @@ import { sceneNames, sceneHtml, drawScene, HELP_NUMBERS } from './help-pictures.
 import { load } from './storage.js';
 import { formatScore } from './stats.js';
 import { music } from './music.js';
+import { initVibrate, vibrate, HIT, MISS } from './vibrate.js';
+
+initVibrate('hedgehog-road.vibrate');
 
 const SWIPE = 20;
 const SPLASH_AGE = 40;
@@ -105,11 +108,13 @@ export default class UI extends Shell {
             case 'lose':
                 this.splash = { ...event, age: 0 };
                 music.play('pay');
+                vibrate(MISS);
                 this.addLog({ car: '車にぶつかった', water: '川に落ちた', away: '川で流された', time: '時間切れになった' }[event.cause]);
                 this.persist();
                 break;
             case 'stage':
                 music.play('gain');
+                vibrate(HIT);
                 this.toast('巣に着いた');
                 this.addLog(`${event.stage - 1} 本目を渡りきった`);
                 this.persist();

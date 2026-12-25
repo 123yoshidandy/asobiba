@@ -6,6 +6,9 @@ import * as rules from './game.js';
 import Shell, { $, artContext } from './shell.js';
 import { ART, drawTitle } from './render.js';
 import { music } from './music.js';
+import { initVibrate, vibrate, HIT, MISS } from './vibrate.js';
+
+initVibrate('whack-mole.vibrate');
 
 const NAMES = { mole: 'もぐら', gold: '王冠のもぐら', chick: 'ひよこ（たたかない）' };
 
@@ -49,6 +52,7 @@ export default class UI extends Shell {
         if (event.type === 'empty') music.play('cancel', { volume: 0.4 });
         if (event.type !== 'hit') return;
         this.marks[event.hole] = { text: event.points > 0 ? `+${event.points}` : `× ${event.points}`, until: this.state.frame + 30 };
+        vibrate(event.kind === 'chick' ? MISS : HIT);
         if (event.kind === 'chick') {
             music.play('error', { volume: 0.7 });
             this.toast('ひよこはたたかない！');

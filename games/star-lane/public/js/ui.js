@@ -15,6 +15,9 @@ import { guardStart } from './safe-storage.js';
 import { music, playSong } from './music.js';
 import { sendResult } from './send-result.js';
 import { MOVE_RANGE, moveStep } from './race-adapter.js';
+import { initVibrate, vibrate, HIT, MISS } from './vibrate.js';
+
+initVibrate('star-lane.vibrate');
 
 const DT = 1 / FPS;
 const MAX_STEPS = 6;
@@ -339,6 +342,7 @@ export default class UI {
             case 'hurt':
                 this.blast(event, 2.5);
                 music.play('pay');
+                vibrate(MISS);
                 this.addLog('弾に当たった');
                 break;
             case 'power':
@@ -352,6 +356,7 @@ export default class UI {
                 break;
             case 'bossdown':
                 this.blast(event, 5);
+                vibrate(HIT);
                 music.play('gain');
                 playSong('flight');
                 this.addLog(`${this.state.stage} 面の親玉を落とした`);

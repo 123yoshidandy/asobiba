@@ -13,6 +13,7 @@
 
 ## 開発
 
+- 振動：当たりや失敗で短く振動する（`public/js/vibrate.js`）。タイトルと一時停止の画面で切れる。対応していない端末（iPhone など）では設定も出ない
 - `public/js/game.js`：ルール（DOM に触れない。60分の1秒の固定の刻み。乱数は seed 付き）
 - テスト：`npm test -w games/march-guard`
 - オンライン（2〜4人・CPU あり）：同じシードと難しさを全員に配り、結果を競う。時間は3分か4分。得点で並ぶ。操作は1刻みおきに記録する。記録はサーバーが game.js で再生して確かめる（`public/js/race-adapter.js`・solo-race-kit）。ひとりの記録・途中の保存には数えない
