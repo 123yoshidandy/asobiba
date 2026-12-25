@@ -192,6 +192,13 @@ export default class UI {
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
     }
 
+    record() {
+        this.best = recordGame(this.stats, this.game).best;
+        save('stats', this.stats);
+        sendResult(this.game);
+        slot.clear();
+    }
+
     finish() {
         const game = this.game;
         // 結果の窓は、対戦の終わりに online.js が出す
@@ -199,10 +206,7 @@ export default class UI {
             this.toast('ほかの人を待っています');
             return;
         }
-        const { best } = recordGame(this.stats, game);
-        save('stats', this.stats);
-        sendResult(game);
-        slot.clear();
+        const best = this.best;
         const win = game.over === 'win';
         music.play(win || best ? 'win' : 'lose');
         $('result-title').textContent = win ? '面クリア！' : (game.mode === 'endless' && best ? '新記録！' : '線を超えました');
@@ -243,6 +247,8 @@ export default class UI {
         if (!event) return;
         // 撃った時点で保存する（飛んでいる間に閉じても、撃ち直せない）
         this.keep();
+        // 勝ち負けが決まる1発は、撃った時点で記録する（飛んでいる間にホームに戻っても残る）
+        if (this.game.over && !this.race) this.record();
         const lengths = event.points.slice(1).map((p, i) => Math.hypot(p.x - event.points[i].x, p.y - event.points[i].y));
         this.anim = { event, before, lengths, total: lengths.reduce((s, v) => s + v, 0), dist: 0 };
         music.play('place');
