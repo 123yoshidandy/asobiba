@@ -18,7 +18,7 @@
 
 import {
     CARDS, RESOURCES, RESOURCE_NAMES, BASIC_LOCATIONS, FOREST_LOCATIONS, BASIC_EVENTS, SPECIAL_EVENTS,
-    SPECIAL_EVENTS_IN_GAME, JOURNEY_SPOTS, buildDeck, locationName, gainText, TYPES
+    SPECIAL_EVENTS_IN_GAME, JOURNEY_SPOTS, buildDeck, locationName, gainText, TYPES, RULES, isOldRules, isUnique
 } from './cards.js';
 import { createSeed, nextRandom, shuffle } from './random.js';
 
@@ -63,14 +63,15 @@ export default class Game {
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
         const seed = (options.seed ?? createSeed()) >>> 0;
-        this.options = { seed };
+        this.rules = options.rules ?? RULES;
+        this.options = { seed, ...(isOldRules(this.rules) ? {} : { rules: this.rules }) };
         this.rng = seed;
         this.players = players.map((p, id) => ({
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU,
             hand: [], city: [], res: emptyRes(), points: 0, journey: 0,
             season: 0, workers: WORKERS_BY_SEASON[0], placed: [], passed: false, events: []
         }));
-        this.deck = shuffle(buildDeck(), this.random);
+        this.deck = shuffle(buildDeck(this.rules), this.random);
         this.discard = [];
         this.forest = shuffle(FOREST_LOCATIONS.map(l => l.id), this.random).slice(0, players.length === 2 ? 3 : 4);
         this.specials = shuffle(SPECIAL_EVENTS.map(e => e.id), this.random).slice(0, SPECIAL_EVENTS_IN_GAME);
@@ -237,6 +238,11 @@ export default class Game {
         }, ([v]) => then(this.players[Number(v)]));
     }
 
+    // カードや資源を渡す相手を選ぶ。終えた人には渡せない（みんな終えていれば null。渡す物は捨てる）
+    askReceiver(p, title, then) {
+        this.askOpponent(p, title, then, 'give', o => isOldRules(this.rules) || !o.passed);
+    }
+
     // 手札から選ぶ。then(選んだ手札の位置の配列)
     askHand(p, tag, title, min, max, then, filter = () => true) {
         const options = p.hand.map((id, i) => ({ value: `h${i}`, label: card(id).name, card: id, index: i })).filter(o => filter(o.card));
@@ -320,7 +326,7 @@ export default class Game {
 
     // その街にカードを足せるか（枠とユニーク）
     cityAccepts(p, id) {
-        if (card(id).unique && this.has(p, id)) return false;
+        if (isUnique(id, this.rules) && this.has(p, id)) return false;
         if (id === 'wanderer') return true;
         if (id === 'ruins') return p.city.some(c => isConstruction(c.id) && this.free(c));
         if ((id === 'wife' && this.unpaired(p, 'husband')) || (id === 'husband' && this.unpaired(p, 'wife'))) return true;
@@ -404,7 +410,7 @@ export default class Game {
         const def = card(id);
         if (this.targetsFor(p, id).length === 0) {
             if (id === 'fool') return '相手の街に置けません';
-            if (def.unique && this.has(p, id)) return '同じユニークなカードが街にあります';
+            if (isUnique(id, this.rules) && this.has(p, id)) return '同じユニークなカードが街にあります';
             if (id === 'ruins') return '捨てる建造物がありません';
             return '街がいっぱいです';
         }
@@ -534,7 +540,7 @@ export default class Game {
             case 'undertaker': return this.undertaker(p);
             case 'postalPigeon': {
                 const revealed = [this.drawFromDeck(), this.drawFromDeck()].filter(Boolean);
-                return this.chooseFreePlay(p, revealed, '伝書バト：無料で出すカードを選んでください');
+                return this.chooseFreePlay(p, revealed, '伝書バト：無料で出すカードを選んでください', 3);
             }
             case 'ranger': return this.ranger(p);
             case 'wanderer': {
@@ -608,9 +614,9 @@ export default class Game {
         });
     }
 
-    // めくったカードから、点数が3点以下のものを1枚無料で出す。残りは捨てる
-    chooseFreePlay(p, revealed, title) {
-        const ok = (id) => card(id).points <= 3 && this.targetsFor(p, id).length > 0;
+    // めくったカードから、点数が maxPoints 以下のものを1枚無料で出す。残りは捨てる
+    chooseFreePlay(p, revealed, title, maxPoints = Infinity) {
+        const ok = (id) => card(id).points <= maxPoints && this.targetsFor(p, id).length > 0;
         const options = revealed.map((id, i) => ({ value: `r${i}`, label: card(id).name, card: id, disabled: !ok(id) }));
         const finish = (chosen) => {
             revealed.forEach((id, i) => { if (i !== chosen) this.discard.push(id); });
@@ -716,21 +722,25 @@ export default class Game {
                 }, ([v]) => {
                     const keep = Number(v.slice(1));
                     this.receive(p, drawn[keep]);
-                    this.askOpponent(p, '先生：カードを渡す相手を選んでください', (o) => {
+                    this.askReceiver(p, '先生：カードを渡す相手を選んでください', (o) => {
+                        if (!o) {
+                            this.discard.push(drawn[1 - keep]);
+                            return;
+                        }
                         this.receive(o, drawn[1 - keep]);
                         this.log(`${p.name}が${o.name}にカードを1枚渡しました`);
-                    }, 'give');
+                    });
                 });
             }
             case 'monk':
                 return this.askNumber(p, 'monk', '修道士：ベリーをいくつ相手に渡しますか（1つ2点）', Math.min(2, p.res.berry), 'つ渡す', (n) => {
                     if (n === 0) return;
-                    this.askOpponent(p, '修道士：ベリーを渡す相手を選んでください', (o) => {
+                    this.askReceiver(p, '修道士：ベリーを渡す相手を選んでください', (o) => {
                         p.res.berry -= n;
-                        o.res.berry += n;
+                        if (o) o.res.berry += n;
                         p.points += 2 * n;
-                        this.log(`${p.name}が${o.name}にベリー${n}つを渡し、${2 * n}点を得ました`);
-                    }, 'give');
+                        this.log(`${p.name}が${o ? `${o.name}にベリー${n}つを渡し` : `ベリー${n}つを捨て`}、${2 * n}点を得ました`);
+                    });
                 });
             default:
         }
@@ -954,17 +964,19 @@ export default class Game {
                 });
             }
             case 'postOffice':
-                return this.askOpponent(p, '郵便局：カードを渡す相手を選んでください', (o) => {
-                    this.askHand(p, 'give-cards', `郵便局：${o.name}に渡すカードを2枚選んでください`, 2, 2, (indices) => {
-                        this.takeFromHand(p, indices).forEach(id => this.receive(o, id));
-                        this.log(`${p.name}が${o.name}にカードを2枚渡しました`);
+                return this.askReceiver(p, '郵便局：カードを渡す相手を選んでください', (o) => {
+                    this.askHand(p, 'give-cards', o ? `郵便局：${o.name}に渡すカードを2枚選んでください` : '郵便局：捨てるカードを2枚選んでください（渡せる相手がいません）', 2, 2, (indices) => {
+                        const given = this.takeFromHand(p, indices);
+                        if (o) given.forEach(id => this.receive(o, id));
+                        else this.discard.push(...given);
+                        this.log(`${p.name}が${o ? `${o.name}にカードを2枚渡しました` : 'カードを2枚捨てました'}`);
                         this.askHand(p, 'discard-refill', '郵便局：捨てるカードを選んでください（そのあと8枚まで引く）', 0, HAND_LIMIT, (more) => {
                             this.discard.push(...this.takeFromHand(p, more));
                             const got = this.draw(p, HAND_LIMIT);
                             this.log(`${p.name}が${more.length}枚捨てて${got}枚引きました`);
                         });
                     });
-                }, 'give');
+                });
             case 'cemetery': {
                 const reveal = (fromDiscard) => {
                     const revealed = [];
@@ -972,7 +984,7 @@ export default class Game {
                         const id = fromDiscard ? this.discard.pop() : this.drawFromDeck();
                         if (id) revealed.push(id);
                     }
-                    this.chooseFreePlay(p, revealed, '墓地：無料で出すカードを選んでください');
+                    this.chooseFreePlay(p, revealed, '墓地：無料で出すカードを選んでください', isOldRules(this.rules) ? 3 : Infinity);
                 };
                 if (this.discard.length === 0) return reveal(false);
                 return this.ask(p.id, {
@@ -992,11 +1004,12 @@ export default class Game {
                 }, ([v]) => this.activate(p, v));
             case 'monastery':
                 return this.payAny(p, 2, '修道院：相手に渡す資源を選んでください', (paid) => {
-                    this.askOpponent(p, '修道院：資源を渡す相手を選んでください', (o) => {
-                        paid.forEach(r => { o.res[r]++; });
+                    this.askReceiver(p, '修道院：資源を渡す相手を選んでください', (o) => {
+                        if (o) paid.forEach(r => { o.res[r]++; });
                         p.points += 4;
-                        this.log(`${p.name}が${o.name}に${paid.map(r => RESOURCE_NAMES[r]).join('と')}を渡し、4点を得ました`);
-                    }, 'give');
+                        const names = paid.map(r => RESOURCE_NAMES[r]).join('と');
+                        this.log(`${p.name}が${o ? `${o.name}に${names}を渡し` : `${names}を捨て`}、4点を得ました`);
+                    });
                 });
             case 'university': {
                 const list = p.city.filter(x => x !== c && this.free(x));
@@ -1075,10 +1088,10 @@ export default class Game {
                 return this.askNumber(p, 'event-give', '売り込み：資源をいくつ相手に渡しますか（1つ2点）', Math.min(3, resTotal(p.res)), 'つ渡す', (n) => {
                     if (n === 0) return done(0);
                     this.payAny(p, n, '売り込み：渡す資源を選んでください', (paid) => {
-                        this.askOpponent(p, '売り込み：資源を渡す相手を選んでください', (o) => {
-                            paid.forEach(r => { o.res[r]++; });
+                        this.askReceiver(p, '売り込み：資源を渡す相手を選んでください', (o) => {
+                            if (o) paid.forEach(r => { o.res[r]++; });
                             done(2 * paid.length);
-                        }, 'give');
+                        });
                     });
                 });
             case 's-performer':
@@ -1211,8 +1224,8 @@ export default class Game {
         const p = this.players[seat];
         let cards = 0;
         let bonus = 0;
-        const commons = (kind) => p.city.filter(c => card(c.id).kind === kind && !card(c.id).unique).length;
-        const uniques = (kind) => p.city.filter(c => card(c.id).kind === kind && card(c.id).unique).length;
+        const commons = (kind) => p.city.filter(c => card(c.id).kind === kind && !isUnique(c.id, this.rules)).length;
+        const uniques = (kind) => p.city.filter(c => card(c.id).kind === kind && isUnique(c.id, this.rules)).length;
         p.city.forEach(c => {
             cards += card(c.id).points;
             switch (c.id) {
@@ -1308,7 +1321,7 @@ export default class Game {
 
     // 操作の記録から同じゲームを作り直す
     static replay(players, options, commands) {
-        const game = new Game(players, options);
+        const game = new Game(players, { ...options, rules: options.rules ?? 1 });
         commands.forEach(({ playerId, command }, index) => {
             if (!game.applyCommand(playerId, command)) {
                 throw new Error(`操作 ${index} を再現できませんでした: ${game.lastError}`);

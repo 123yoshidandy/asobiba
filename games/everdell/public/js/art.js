@@ -50,7 +50,8 @@ export function cardHtml(id, opts = {}) {
 }
 
 // カードの説明（大きい札）
-export function cardDetailHtml(id) {
+// unique：遊びかけの古い対局では、今の表と違うことがある
+export function cardDetailHtml(id, unique = CARDS[id].unique) {
     const def = CARDS[id];
     const kind = def.kind === 'construction' ? '建造物' : '住民';
     const pair = def.kind === 'construction'
@@ -58,7 +59,7 @@ export function cardDetailHtml(id) {
         : `${CARDS[def.occupies].name}があれば無料で出せる`;
     return `<div class="big-card t-${def.type}">
         <div class="bc-head"><span class="bc-name">${def.name}</span><span class="bc-pts">${icon('point')}${def.points}点</span></div>
-        <div class="bc-tags"><span class="tag t-${def.type}">${TYPES[def.type].long}</span><span class="tag">${kind}</span><span class="tag">${def.unique ? 'ユニーク' : 'ふつう'}</span></div>
+        <div class="bc-tags"><span class="tag t-${def.type}">${TYPES[def.type].long}</span><span class="tag">${kind}</span><span class="tag">${unique ? 'ユニーク' : 'ふつう'}</span></div>
         <div class="bc-cost">費用 ${costHtml(def.cost)}</div>
         <p class="bc-text">${def.text}</p>
         <p class="bc-pair">${pair}</p>

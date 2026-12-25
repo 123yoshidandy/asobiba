@@ -26,7 +26,8 @@ cd public && python3 -m http.server 8000
 - 季節の準備：ワーカーは冬2人 → 春3人（緑の生産が動く）→ 夏4人（草原から2枚まで取る）→ 秋6人（緑の生産が動く）。修道院と墓地のワーカーは戻らない
 - 行事：基本の行事4つ（各色のカードの枚数。3点）と、特別な行事13種から4つ
 - 得点：カードの点、紫の繁栄の加点（妻の組の3点も含む）、点数トークン（時計塔・礼拝堂の上も含む）、行事、旅。同点なら行事の多い人、次に残った資源の多い人
-- カードは基本セットの48種、129枚（各カードの枚数は基本セットに合わせた）
+- カードは基本セットの48種、128枚（各カードの枚数は基本セットに合わせた）
+- 秋に終えた人には、カードや資源を渡せない。渡せる相手がいなければ捨てる（点はもらえる）
 
 ### 割り切った点・解釈した点
 
@@ -69,7 +70,7 @@ netplay-kit の「サーバーがゲームを進める型」。2〜4人で、足
 
 - 手元で遊ぶ：web-games の直下で `npm run dev:online`（全ゲームのテスト用サーバー。ws://localhost:8787）を起動し、`public/` を localhost で開いて「オンラインで遊ぶ」
 - 入口とロビーの画面は、netplay-kit の `netplay-lobby.js`（`public/js/netplay/` の写し。ここでは直さない）
-- 接続先は `public/js/online-config.js`。`DEPLOYED_SERVER_URL` が空のあいだは、公開したページで「オンラインで遊ぶ」を出さない（web-games のサーバーをデプロイしたら書く）
+- 接続先の URL は、サイトの直下の `online-url.js` に1か所だけ書く（`public/js/online-config.js` が読む）
 - サーバーの入口は `server/src/handler.js`（`createHandler(定義, { keyPrefix: 'everdell' })`。web-games の1つのスタックから `?game=everdell` で呼ばれる）
 - テストは `test/online.test.js`（test-kit の `testOnline` で、部屋の作成・開始・終局まで・再接続・退出を確かめる）
 
