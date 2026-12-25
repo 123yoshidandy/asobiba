@@ -117,7 +117,8 @@ export function replay(mode, level, puzzle, log) {
 }
 
 // 保存する形（問題そのものを持つので、言葉の表を直しても続きが開ける）
-export const toSave = ({ mode, level, puzzle, log, seconds }) => ({ mode, level, puzzle, log, seconds });
+// startedAt は画面が付ける局の目印（成績の id）。付いていれば保存にも残す
+export const toSave = ({ mode, level, puzzle, log, seconds, startedAt }) => ({ mode, level, puzzle, log, seconds, ...(startedAt ? { startedAt } : {}) });
 
 function validPuzzle(mode, level, puzzle) {
     const size = sizeOf(mode, level);
@@ -136,5 +137,6 @@ export function restore(saved) {
     if (!validPuzzle(mode, level, puzzle) || log.some((c) => !c || typeof c !== 'object')) return null;
     const state = replay(mode, level, puzzle, log);
     state.seconds = Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 0;
+    if (Number.isFinite(saved.startedAt)) state.startedAt = saved.startedAt;
     return state.done ? null : state;
 }

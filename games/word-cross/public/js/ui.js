@@ -110,6 +110,7 @@ export default class UI {
         const recent = normalizeRecent(load('recent'));
         const state = createGame({ mode, level, avoid: recent.flat() });
         save('recent', addRecent(recent, state.puzzle));
+        state.startedAt = Date.now();
         this.enter(state);
     }
 
