@@ -49,10 +49,12 @@ describe('オンライン対戦のゲームの定義', () => {
         expect(snapshot(game)).toBe(before);
     });
 
-    it('2人か3人で始める', () => {
+    it('2〜4人で始める', () => {
         expect(definition.canStart({ players: [{}, {}] })).toBe(null);
         expect(definition.canStart({ players: [{}, {}, {}] })).toBe(null);
-        expect(definition.canStart({ players: [{}, {}, {}, {}] })).toBeTruthy();
+        expect(definition.canStart({ players: [{}, {}, {}, {}] })).toBe(null);
+        expect(definition.canStart({ players: [{}] })).toBeTruthy();
+        expect(definition.canStart({ players: [{}, {}, {}, {}, {}] })).toBeTruthy();
     });
 
     it('設定で CPU の強さと神の力を受け取る。神は2人のときだけ', () => {

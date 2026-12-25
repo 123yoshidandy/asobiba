@@ -4,7 +4,7 @@
  *
  * 部屋には参加者・シード・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
  * 各プレイヤーには、そのプレイヤーから見える状態（ビュー）を送る。サントリーニには隠す情報がないが、選べる操作は手番の人にだけ付ける
- * 人数は2人か3人。神の力は2人のときだけ（部屋の設定で「なし」「おまかせ（true）」「ドラフト（'draft'）」）
+ * 人数は2〜4人（4人は2対2）。神の力は2人のときだけ（部屋の設定で「なし」「おまかせ（true）」「ドラフト（'draft'）」）
  */
 
 import Game, { PLAYER_COUNTS, COMMAND_FIELDS } from '../../public/js/game.js';
@@ -16,7 +16,7 @@ import { withClockDefinition, FISCHER_PRESETS } from '../../public/js/clock-kit.
 
 const definition = {
     minPlayers: 2,
-    maxPlayers: 3,
+    maxPlayers: 4,
     // 隠れた情報も先の乱数もない（乱数は先手と神を決めるだけで、どちらも全員に見える）
     perfectInformation: true,
     allowCpu: true,
@@ -30,7 +30,7 @@ const definition = {
         })
     },
 
-    canStart: (lobby) => PLAYER_COUNTS.includes(lobby.players.length) ? null : '2人か3人で始めます',
+    canStart: (lobby) => PLAYER_COUNTS.includes(lobby.players.length) ? null : '2〜4人で始めます',
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）。CPU の強さは記録とは別に持つ
     create: ({ players, random, settings }) => {
@@ -62,6 +62,9 @@ const definition = {
     },
 
     isOver: (game) => game.isOver(),
+
+    // 記録に使う結果：勝った席。2対2の game.winner はチームの番号なので、そのまま席の番号として読ませない
+    result: (game) => (game.winner === null ? null : { winners: game.players.map(p => p.id).filter(seat => game.isWinner(seat)) }),
 
     // CPU の手番なら、番の終わりまで進める
     cpu: {
