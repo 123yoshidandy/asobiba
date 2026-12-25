@@ -17,6 +17,8 @@ import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export { CPU_LEVELS };
 const DEPTH_STRONG = { 6: 6, 8: 5 };
+// 桂馬跳びは手が多いので、8×8 は1手浅くする（1手の時間を抑える）
+const DEPTH_KNIGHT = { 6: 6, 8: 4 };
 export const LEVELS = {
     easy: { depth: 1, noise: 30, sensible: 0.04 },
     // slip：読みの良し悪しを使わず、負けが決まらない手から無作為に選ぶ割合
@@ -35,12 +37,12 @@ const cpuRandom = (view) => {
 export const isCpuTurn = (game) => !game.isOver() && game.players[game.current]?.isCPU;
 
 // 読む深さ（つよいは盤が小さいほど深く）
-const depthFor = (level, size) => (level === 'strong' ? DEPTH_STRONG[size] ?? LEVELS.strong.depth : LEVELS[level].depth);
+const depthFor = (level, size, knight) => (level === 'strong' ? (knight ? DEPTH_KNIGHT : DEPTH_STRONG)[size] ?? LEVELS.strong.depth : LEVELS[level].depth);
 
 export function think(view, level = 'normal') {
     level = normalizeLevel(level);
     const opt = LEVELS[level];
-    return analyze(view.board, view.size, colorOf(view.current, view.orangeSeat ?? 0), { depth: depthFor(level, view.size), exact: opt.exact ?? true });
+    return analyze(view.board, view.size, colorOf(view.current, view.orangeSeat ?? 0), { depth: depthFor(level, view.size, view.knight), exact: opt.exact ?? true, knight: view.knight === true });
 }
 
 // 動かす手 { from, to }（なければ null）

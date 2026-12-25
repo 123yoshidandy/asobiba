@@ -12,7 +12,7 @@ const COLOR = { 1: '橙', 2: '紫' };
 
 export function judge(position, next) {
     const color = colorOf(position.current, position.orangeSeat ?? 0);
-    const { scored } = analyze(position.board, position.size, color, { depth: DEPTH });
+    const { scored } = analyze(position.board, position.size, color, { depth: DEPTH, knight: position.knight === true });
     const { from, to } = next.lastMove;
     const found = scored.find(s => s.from === from && s.to === to);
     if (!found) return null;

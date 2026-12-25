@@ -6,6 +6,7 @@
  * 橙の席は orangeSeat（既定は席0。オンラインでは create に渡される firstSeat で毎回ランダムに決まる）
  *
  * 動き：前か斜め前に1マス。前は空いているときだけ。斜め前は、空きか相手の駒（取る）。後ろや横には動けない
+* 桂馬跳び（ナイトスルー。knight）：駒の動きを、前向きの桂馬跳び（前2横1・前1横2）に差し替える。間の駒は跳び越え、相手の駒があれば取れる
  * 勝ち：相手の最奥の列（橙は r=0、紫は r=n-1）に駒を届けた方。相手の駒が全部なくなったときも勝ち。引き分けはない
  */
 
@@ -41,10 +42,23 @@ export function startBoard(n) {
 // 「C2」のような呼び名（列は A〜、行は橙の側の端を 1 とする）
 export const coordName = (sq, n) => `${'ABCDEFGH'[colOf(sq, n)]}${n - rowOf(sq, n)}`;
 
+// 桂馬跳びの（前へ進む行の数, 横の列の数）
+export const KNIGHT_STEPS = [[1, -2], [1, 2], [2, -1], [2, 1]];
+
 // 駒 sq（color の駒）が動ける先。[{ from, to, capture }]
-export function movesFrom(board, n, color, sq) {
+export function movesFrom(board, n, color, sq, knight = false) {
     const list = [];
     if (board[sq] !== color) return list;
+    if (knight) {
+        for (const [dr, dc] of KNIGHT_STEPS) {
+            const row = rowOf(sq, n) + rowStep(color) * dr;
+            const col = colOf(sq, n) + dc;
+            if (row < 0 || row >= n || col < 0 || col >= n) continue;
+            const to = cellOf(row, col, n);
+            if (board[to] !== color) list.push({ from: sq, to, capture: board[to] !== EMPTY });
+        }
+        return list;
+    }
     const r = rowOf(sq, n) + rowStep(color);
     if (r < 0 || r >= n) return list;
     const c = colOf(sq, n);
@@ -61,9 +75,9 @@ export function movesFrom(board, n, color, sq) {
     return list;
 }
 
-export function legalMoves(board, n, color) {
+export function legalMoves(board, n, color, knight = false) {
     const list = [];
-    for (let sq = 0; sq < board.length; sq++) if (board[sq] === color) list.push(...movesFrom(board, n, color, sq));
+    for (let sq = 0; sq < board.length; sq++) if (board[sq] === color) list.push(...movesFrom(board, n, color, sq, knight));
     return list;
 }
 

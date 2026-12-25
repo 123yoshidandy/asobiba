@@ -6,6 +6,7 @@
  * - 駒の数：1個 100
  * - 前進度：進んだ列ほど加点（最奥の1つ手前は大きく）。自陣の最後列の駒は、守りとして少し加点
  * - 守り：自分の駒の斜め後ろに味方がいれば加点。取られうる数が守りの数より多ければ減点（取り返せない駒）
+ * - 桂馬跳び（knight）では、守り・取られうる数・抜けた駒を桂馬の利きで数え、最奥に一跳びで届く2列を大きく加点する
  * - 脅威：前に相手の駒が（左右1列を含めて）1つもいない駒は、止めにくい「抜けた駒」として、進んだ分だけ加点
  *
  * 探索：アルファベータ法（ネガマックス）。最奥に届く手は最優先、次に取る手。葉では、取る手だけをさらに読む（静止探索）。
@@ -13,27 +14,30 @@
  * 読む量は深さで決まり、時間は使わない（端末の速さで手が変わらないように）
  */
 
-import { ORANGE, VIOLET } from './rules.js';
+import { ORANGE, VIOLET, KNIGHT_STEPS } from './rules.js';
 
 export const WIN = 100000;
 const PIECE = 100;
 
 export const toBoard = (board) => Int8Array.from(board);
 
-const advanceTable = (n) => Array.from({ length: n }, (_, a) => (a === 0 ? 6 : a >= n - 2 ? 140 : 4 * a + a * a));
+const advanceTable = (n, reach = 2) => Array.from({ length: n }, (_, a) => (a === 0 ? 6 : a >= n - reach ? 140 : 4 * a + a * a));
 
 // 評価の準備：盤の大きさごとの表
 const tables = new Map();
 function tableOf(n) {
-    if (!tables.has(n)) tables.set(n, { advance: advanceTable(n) });
+    if (!tables.has(n)) tables.set(n, { advance: advanceTable(n), knight: advanceTable(n, 3) });
     return tables.get(n);
 }
 
 const stepOf = (p) => (p === ORANGE ? -1 : 1);
 
 // p から見た静的な評価
-export function evaluate(b, n, p) {
-    const { advance } = tableOf(n);
+export function evaluate(b, n, p, knight = false) {
+    const table = tableOf(n);
+    const advance = knight ? table.knight : table.advance;
+    const offsets = knight ? KNIGHT_STEPS : [[1, -1], [1, 1]];   // （前の行数, 横）
+    const side = knight ? 2 : 1;   // 抜けた駒を見る、左右の列の幅
     let score = 0;
     for (let sq = 0; sq < n * n; sq++) {
         const c = b[sq];
@@ -46,9 +50,9 @@ export function evaluate(b, n, p) {
         // 守りと、取られうる数
         let def = 0;
         let att = 0;
-        const rb = r - fw;
-        const rf = r + fw;
-        for (const dc of [-1, 1]) {
+        for (const [dr, dc] of offsets) {
+            const rb = r - fw * dr;
+            const rf = r + fw * dr;
             const cc = col + dc;
             if (cc < 0 || cc >= n) continue;
             if (rb >= 0 && rb < n && b[rb * n + cc] === c) def++;
@@ -59,7 +63,7 @@ export function evaluate(b, n, p) {
         // 抜けた駒：前に相手の駒が、左右1列を含めて1つもいない
         let free = true;
         for (let rr = r + fw; rr >= 0 && rr < n && free; rr += fw) {
-            for (let cc = Math.max(0, col - 1); cc <= Math.min(n - 1, col + 1); cc++) {
+            for (let cc = Math.max(0, col - side); cc <= Math.min(n - 1, col + side); cc++) {
                 if (b[rr * n + cc] === 3 - c) {
                     free = false;
                     break;
@@ -73,7 +77,7 @@ export function evaluate(b, n, p) {
 }
 
 // p の手を、最奥に届く手・取る手・ほかの順に並べて返す（capsOnly：取る手だけ）
-export function genMoves(b, n, p, capsOnly = false) {
+export function genMoves(b, n, p, capsOnly = false, knight = false) {
     const goal = [];
     const caps = [];
     const quiet = [];
@@ -86,6 +90,18 @@ export function genMoves(b, n, p, capsOnly = false) {
         if (b[sq] !== p) continue;
         const r = (sq / n) | 0;
         const col = sq - r * n;
+        if (knight) {
+            for (const [dr, dc] of KNIGHT_STEPS) {
+                const row = r + fw * dr;
+                const cc = col + dc;
+                if (row < 0 || row >= n || cc < 0 || cc >= n) continue;
+                const to = row * n + cc;
+                const v = b[to];
+                if (v === p || (capsOnly && !v)) continue;
+                (row === goalRow ? goal : v ? caps : quiet).push((sq << 6) | to);
+            }
+            continue;
+        }
         const rr = r + fw;
         if (rr < 0 || rr >= n) continue;
         const base = rr * n;
@@ -110,7 +126,8 @@ const fromOf = (mv) => mv >> 6;
 const toOf = (mv) => mv & 63;
 
 class Search {
-    constructor(b, n) {
+    constructor(b, n, knight = false) {
+        this.knight = knight;
         this.b = b;
         this.n = n;
         this.nodes = 0;
@@ -142,6 +159,7 @@ class Search {
     threatens(q) {
         const { b, n } = this;
         const fw = stepOf(q);
+        if (this.knight) return genMoves(b, n, q, false, true).some(mv => this.reachesGoal(mv, q));
         const row = q === ORANGE ? 1 : n - 2;   // 最奥の1つ手前の列
         const goal = row + fw;
         for (let col = 0; col < n; col++) {
@@ -160,7 +178,7 @@ class Search {
     quiesce(p, alpha, beta, ply, qd) {
         this.nodes++;
         const q = 3 - p;
-        const moves = genMoves(this.b, this.n, p, false);
+        const moves = genMoves(this.b, this.n, p, false, this.knight);
         if (moves.length && this.reachesGoal(moves[0], p)) return WIN - ply;
         if (!moves.length) return -(WIN - ply);
         let list;
@@ -169,7 +187,7 @@ class Search {
             if (!list.length) return -(WIN - ply - 1);
             if (qd < -4) return -(WIN - ply - 1);
         } else {
-            const stand = evaluate(this.b, this.n, p);
+            const stand = evaluate(this.b, this.n, p, this.knight);
             if (stand >= beta) return stand;
             if (stand > alpha) alpha = stand;
             if (qd <= 0) return stand;
@@ -184,14 +202,14 @@ class Search {
             if (best > alpha) alpha = best;
             if (alpha >= beta) break;
         }
-        return best === -Infinity ? evaluate(this.b, this.n, p) : best;
+        return best === -Infinity ? evaluate(this.b, this.n, p, this.knight) : best;
     }
 
     search(p, depth, alpha, beta, ply) {
         if (depth <= 0) return this.quiesce(p, alpha, beta, ply, 3);
         this.nodes++;
         const q = 3 - p;
-        const moves = genMoves(this.b, this.n, p, false);
+        const moves = genMoves(this.b, this.n, p, false, this.knight);
         if (!moves.length) return -(WIN - ply);
         if (this.reachesGoal(moves[0], p)) return WIN - ply;
         let best = -Infinity;
@@ -209,10 +227,10 @@ class Search {
 
 // color の番の局面を読んで、手の点を出す。{ scored: [{ from, to, score }], nodes }
 // opt: depth（読む手数。0 なら静的な評価だけ）、exact（true なら、すべての手を同じ窓で読み、点を正確に出す）
-export function analyze(board, n, color, { depth = 1, exact = true } = {}) {
+export function analyze(board, n, color, { depth = 1, exact = true, knight = false } = {}) {
     const b = Int8Array.from(board);
-    const s = new Search(b, n);
-    const moves = genMoves(b, n, color);
+    const s = new Search(b, n, knight);
+    const moves = genMoves(b, n, color, false, knight);
     const other = 3 - color;
     let alpha = -Infinity;
     const scored = moves.map(mv => {

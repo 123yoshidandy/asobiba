@@ -56,6 +56,10 @@
                             <button type="button" role="radio" data-value="6">6×6</button>
                             <button type="button" role="radio" data-value="8">8×8</button>
                         </div>
+                        <div id="move" class="segmented" role="radiogroup" aria-label="駒の動き" data-default="ふつう" data-name="動き">
+                            <button type="button" role="radio" data-value="pawn">ふつう</button>
+                            <button type="button" role="radio" data-value="knight">桂馬跳び</button>
+                        </div>
                     </div>
                 </details>
                 <div class="buttons">
@@ -71,7 +75,7 @@
         <section id="screen-game" class="screen" hidden>
             <header class="bar">
                 <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg></button>
-                <span class="spacer"></span>
+                <span class="spacer rule-note" id="rule-note"></span>
                 <button id="again-board" type="button" class="btn primary end-btn" hidden>もう一度</button>
                 <button id="result-open" type="button" class="btn secondary end-btn" hidden>結果</button>
                 <button id="undo" class="icon-btn" aria-label="待った" title="待った"><svg class="ico" aria-hidden="true"><use href="#i-undo"/></svg></button>
