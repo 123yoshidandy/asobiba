@@ -2,6 +2,7 @@
  * ローカルで遊ぶときのゲームコントローラー（あなた＝席0、CPU＝席1）
  * 画面には getView() でビューを渡し、操作は send(seat, command) で受け取る（オンライン対戦のコントローラーと同じ形）
  * 始めるときに、あなたの編成と CPU の編成を送ってから対戦に入る
+ * ジムめぐりは、相手の決まった手持ち（foeTeam）を先に送る。記録に残るので、「続きから」もそのまま再現できる
  * 操作のたびに { players, options, commands } を保存し、「続きから」で記録から再現する
  * 待ったはない（命中と乱数の幅を見たあとに戻すと、有利になるため）
  */
@@ -38,6 +39,7 @@ export default class LocalGameController {
         } else {
             this.game = new Game(setup.players, setup.options);
             if (!this.game.applyCommand(this.humanSeat, { type: 'team', team: setup.team })) throw new Error(this.game.lastError);
+            if (setup.foeTeam && !this.game.applyCommand(1 - this.humanSeat, { type: 'team', team: setup.foeTeam })) throw new Error(this.game.lastError);
         }
         // 編成の段階は CPU もすぐに済ませる
         while (this.game.phase === 'setup' && runCpuStep(this.game));
@@ -47,6 +49,11 @@ export default class LocalGameController {
     // 対戦の印（結果を二重に数えないため）
     get seed() {
         return this.game.options.seed;
+    }
+
+    // ジムめぐりの対戦なら、相手の番号
+    get gym() {
+        return this.game.options.gym ?? null;
     }
 
     getView() {

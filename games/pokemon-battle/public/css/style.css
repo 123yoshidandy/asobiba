@@ -397,3 +397,22 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 .panel.v2.picking .act:not(.move) { min-height: 34px; }
 @media (min-height: 760px) { .panel.v2 { height: 220px; } }
 @media (orientation: landscape) and (max-height: 520px) { #screen-game .panel.v2 { height: auto; } }
+
+/* ---- ジムめぐり ---- */
+.setup .pair { display: flex; gap: 8px; }
+.setup .pair .btn { flex: 1; min-width: 0; padding: 0 6px; }
+.gym-total { margin: 0 4px; font-size: 13px; font-weight: 800; color: var(--accent); }
+.gym-row { flex: none; justify-content: space-between; min-height: 52px; }
+.gym-row:disabled { opacity: .45; cursor: default; }
+.gym-state { flex: none; font-size: 15px; color: var(--accent); white-space: nowrap; }
+.foe-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 0 12px 8px; font-size: 13px; line-height: 1.5; }
+.foe-body h3 { margin: 10px 0 4px; font-size: 13px; color: var(--muted); }
+.foe-body p { margin: 2px 0; }
+.foe-title { font-weight: 800; color: var(--accent); }
+.foe-goals { margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.6; }
+.foe-team { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.foe-team li { padding: 5px 8px; border-radius: 8px; background: var(--panel); }
+.foe-name { font-weight: 800; }
+.foe-moves { display: block; font-size: 11px; color: var(--muted); }
+.foe-buttons { flex: none; margin: 0; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); flex-wrap: nowrap; }
+.foe-buttons .btn { flex: 1; min-width: 0; }
