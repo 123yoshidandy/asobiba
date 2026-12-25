@@ -22,8 +22,8 @@ function solvedLog() {
 
 describe('オンライン（同じ配牌で上がりの早さを競う）の定義', () => {
     it('ロビーの設定はマークの種類・時間・CPU の強さ。知らない値は断る', () => {
-        expect(definition.settings.defaults()).toEqual({ suits: 1, minutes: 20, open: 0, small: 0, cpuLevel: 'normal' });
-        expect(definition.settings.validate({ suits: 4, minutes: 10 }, definition.settings.defaults())).toEqual({ suits: 4, minutes: 10, open: 0, small: 0, cpuLevel: 'normal' });
+        expect(definition.settings.defaults()).toEqual({ rule: 'spider', suits: 1, minutes: 20, open: 0, small: 0, cpuLevel: 'normal' });
+        expect(definition.settings.validate({ suits: 4, minutes: 10 }, definition.settings.defaults())).toEqual({ rule: 'spider', suits: 4, minutes: 10, open: 0, small: 0, cpuLevel: 'normal' });
         expect(() => definition.settings.validate({ suits: 3 }, definition.settings.defaults())).toThrow(GameError);
         expect(() => definition.settings.validate({ minutes: 5 }, definition.settings.defaults())).toThrow(GameError);
     });

@@ -26,7 +26,8 @@ function toNode(game) {
         stock: game.stock.map(code),
         stockN: game.stock.length,
         sets: game.sets.length,
-        total: setsOf(game) // そろえる組の数
+        total: setsOf(game), // そろえる組の数
+        scorpion: game.scorpion === true
     };
 }
 
@@ -74,11 +75,38 @@ function applyTo(node, command) {
 
 const cardCount = (node) => node.cols.reduce((sum, col, i) => sum + col.length + node.downN[i], 0);
 
+// スコーピオン：札は1枚ずつなので、重ねられる先は「同じマークの1つ大きい札」が一番上の列だけ（K は空いた列）
+function scorpionMoves(node) {
+    const moves = [];
+    const emptyIndex = node.cols.findIndex(col => !col.length);
+    const tops = new Map();
+    node.cols.forEach((col, i) => { if (col.length) tops.set(col[col.length - 1], i); });
+    for (let from = 0; from < node.cols.length; from++) {
+        const col = node.cols[from];
+        for (let count = 1; count <= col.length; count++) {
+            const head = col[col.length - count];
+            const reveals = col.length === count && node.downN[from] > 0;
+            const clears = col.length === count && node.downN[from] === 0;
+            if (rank(head) === KING) {
+                if (emptyIndex < 0 || clears) continue;
+                moves.push({ command: { type: 'move', from, to: emptyIndex, count }, value: reveals ? 90 : 30 });
+                continue;
+            }
+            const to = tops.get(head + 1);
+            if (to === undefined || to === from) continue;
+            moves.push({ command: { type: 'move', from, to, count }, value: (reveals ? 100 : clears ? 60 : 40) + runOf(node.cols[to]) });
+        }
+    }
+    if (node.stockN > 0) moves.push({ command: { type: 'deal' }, value: 0 });
+    return moves.sort((a, b) => b.value - a.value);
+}
+
 /**
  * 調べる手を、よさそうな順に並べて返す（{ command, value }）
  * 価値の目安：同じマークにつなぐ > 伏せた札をめくる・列を空ける > ほかのマークに重ねる > 空いた列へ > 配る
  */
 export function orderedMoves(node) {
+    if (node.scorpion) return scorpionMoves(node);
     const moves = [];
     const runs = node.cols.map(runOf);
     const emptyIndex = node.cols.findIndex(col => !col.length);

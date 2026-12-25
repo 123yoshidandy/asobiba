@@ -5,6 +5,7 @@
  * 「札を全部見せる」（open: 1）は見た目だけで、配牌・手・順位は変わらない
  * 全員が同じシード・同じマークの種類の数（1・2・4）の配牌を、制限時間のあいだ遊ぶ。上がった人を早い順に、上がれなかった人はそろえた組の数の多い順（同じなら、表にした札の多い順）に並ぶ
  * 小型版（small: 1。7列・52枚・4組）も部屋の設定で選べる
+ * 種類（rule）はスパイダーかスコーピオン。スコーピオンは、マークの種類・場の設定を使わず、上がれると確かめた番号（scorpion-deals.js）から seed で選ぶ。rule がない古い部屋はスパイダー
  * 記録は操作の列を短い文字にした配列：山札から配る 'd'、札を動かす '<元の列><先の列>[枚数]'（'37'・'052'・'9013'。列は 0〜9 の1桁で、枚数があれば末尾に付く）
  * 伏せた札と山札の並びは、シードから端末で分かる（不正は防がない。docs/online-solo-race.md）
  * ヒント・元に戻す・今日の問題は、オンラインでは使わない（全員に同じ条件で配るため）
@@ -14,10 +15,12 @@
 
 import { createGame, applyCommand, legalCommands, normalizeSuits, setsOf, SETS } from './game.js';
 import { solve, firstChoice } from './solver.js';
+import { scorpionDeal } from './scorpion-deals.js';
 
 export const RACE_MINUTES = [10, 20, 30];
 
 export const raceSettingsOptions = [
+    { key: 'rule', label: '種類', options: [{ value: 'spider', label: 'スパイダー' }, { value: 'scorpion', label: 'スコーピオン' }] },
     { key: 'suits', label: 'マークの種類', options: [1, 2, 4].map(n => ({ value: n, label: `${n}種類` })) },
     { key: 'small', label: '場', options: [{ value: 0, label: '10列' }, { value: 1, label: '7列（小型）' }] },
     { key: 'open', label: '伏せ札', options: [{ value: 0, label: '伏せる' }, { value: 1, label: '見せる' }] },
@@ -47,7 +50,7 @@ export function decodeCommand(token) {
 const hiddenCount = (game) => game.tableau.reduce((n, pile) => n + pile.down.length, 0);
 // 進み：そろえた組を大きく、表にした札を小さく数える（1組 = 100、伏せた札を表にするごとに 1）
 const progressOf = (game) => game.sets.length * 100 - hiddenCount(game);
-const startHidden = (game) => (game.small ? 21 : 44); // はじめに伏せてある札の数
+const startHidden = (game) => (game.scorpion ? 12 : game.small ? 21 : 44); // はじめに伏せてある札の数
 
 // CPU の手順を探すときに調べる局面の数の上限（同じ局面なら、どの端末でも同じ答えになる）
 const CPU_SOLVE_NODES = 30000;
@@ -57,20 +60,23 @@ const adapter = {
     maxLogChars: 16000,
 
     settings: {
-        defaults: () => ({ suits: 1, minutes: 20, open: 0, small: 0 }),
+        defaults: () => ({ rule: 'spider', suits: 1, minutes: 20, open: 0, small: 0 }),
         validate(next) {
             const suits = Number(next.suits);
             if (![1, 2, 4].includes(suits)) throw new Error('マークの種類は 1・2・4 から選んでください');
             const minutes = Number(next.minutes);
             if (!RACE_MINUTES.includes(minutes)) throw new Error(`時間は ${RACE_MINUTES.join('・')} 分から選んでください`);
             // open・small がない古い部屋は、伏せる・10列
-            return { suits: normalizeSuits(suits), minutes, open: Number(next.open) === 1 ? 1 : 0, small: Number(next.small) === 1 ? 1 : 0 };
+            const rule = next.rule === 'scorpion' ? 'scorpion' : 'spider';
+            return { rule, suits: normalizeSuits(suits), minutes, open: Number(next.open) === 1 ? 1 : 0, small: Number(next.small) === 1 ? 1 : 0 };
         }
     },
 
     timeLimitMs: (settings) => settings.minutes * 60000,
 
-    create: ({ seed, settings }) => Object.assign(createGame({ seed, suits: settings.suits, small: settings.small === 1 }), settings.open === 1 ? { open: true } : {}),
+    create: ({ seed, settings }) => Object.assign(settings.rule === 'scorpion'
+        ? createGame({ seed: scorpionDeal(seed), scorpion: true })
+        : createGame({ seed, suits: settings.suits, small: settings.small === 1 }), settings.open === 1 ? { open: true } : {}),
 
     // 正しくない手（動かせない手・配れないとき・上がったあとの手・知らない文字）が混じった記録は、投げる
     replay({ seed, settings, log }) {
@@ -90,7 +96,7 @@ const adapter = {
     measure: (game) => ({
         score: game.sets.length * 100 + (startHidden(game) - hiddenCount(game)),
         sets: game.sets.length,
-        ...(game.small && { total: setsOf(game) }),
+        ...((game.small || game.scorpion) && { total: setsOf(game) }),
         done: game.won || !legalCommands(game).length,
         cleared: game.won,
         moves: game.commands.length

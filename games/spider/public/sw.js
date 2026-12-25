@@ -8,7 +8,7 @@ const PRECACHE = [
     'js/game.js', 'js/help-pictures.js', 'js/help-tabs/help-tabs.js', 'js/hint.js', 'js/main.js', 'js/motion/motion.js',
     'js/music.js', 'js/netplay/netplay-client.js', 'js/netplay/netplay-client.mjs', 'js/netplay/netplay-lobby.js',
     'js/netplay/user-stats.js', 'js/online-config.js', 'js/online.js', 'js/pwa.js', 'js/pwa.mjs', 'js/race-adapter.js',
-    'js/random.js', 'js/solo-race/solo-race-definition.js', 'js/solo-race/solo-race-screen.js',
+    'js/random.js', 'js/scorpion-deals.js', 'js/solo-race/solo-race-definition.js', 'js/solo-race/solo-race-screen.js',
     'js/solo-race/solo-race.js', 'js/solver.js', 'js/sound/bgm.js', 'js/sound/effects.js', 'js/sound/engine.js',
     'js/sound/engine.mjs', 'js/stats.js', 'js/storage.js', 'js/sw-core.js', 'js/ui.js'
 ];

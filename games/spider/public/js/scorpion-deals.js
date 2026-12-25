@@ -1,0 +1,11 @@
+/**
+ * スコーピオンで「解ける配置だけ」のときと、オンラインで配る番号（シード）。DOM に触れない
+ * どれも、ソルバー（solver.js の solve・30,000 局面まで）で上がれる手順が見つかった番号（番号の小さい順に 500 個。36進数）
+ * 見つかる配置は8つに1つほどなので、その場で探して待たせないように、あらかじめ集めてある
+ */
+
+export const SCORPION_DEALS = '4 e j n q 1e 1j 1l 1n 1u 1y 2b 2v 2w 2z 3m 47 5c 5h 61 65 66 69 6a 6k 6s 6w 72 74 75 7m 7u 7y 80 8a 8l 8y 92 93 97 9a 9m 9t 9u 9y a6 aq b3 bf c3 cq cw d4 d5 dz e1 e2 eh er et f5 f8 f9 fa fe fi fk fw fx gb gg gl gu hj hl ho hs hx id ij it ix ja jg js k8 ka l4 lb ld m0 m1 m4 mq n4 n5 n6 o2 oa ok op p7 pb pi pz q4 q6 ql qt qz r3 r8 rf s0 s5 sf sh sp t5 ta tg tq tx u4 uo v4 v7 vt w3 w5 wj ww x0 x5 x9 xa xi xj xl xm xx xy y1 ya yp z4 z8 zf zg zl zv zw zy 10c 10f 10t 10x 10y 116 11b 11c 11e 11l 11r 11w 11x 12h 12k 12n 12r 13l 13v 142 144 14a 14b 14c 14e 14o 14x 157 15p 15w 160 165 16n 16p 16v 170 171 179 17n 17u 17w 18m 18n 18t 18v 190 199 19b 19p 1a4 1ah 1b2 1bm 1bo 1c4 1ca 1cd 1ch 1cj 1cl 1ct 1di 1dk 1dv 1e2 1e6 1e7 1eo 1f3 1ff 1fm 1fn 1fo 1fx 1g5 1ga 1ge 1gl 1gv 1gx 1hd 1hm 1hn 1is 1iy 1j0 1j8 1ja 1jp 1jq 1k7 1k9 1kj 1kk 1lf 1ln 1lx 1mm 1ms 1n5 1nm 1nw 1oc 1oe 1op 1ov 1ow 1p0 1p2 1pb 1po 1qc 1qm 1qt 1qw 1r9 1rh 1ri 1rm 1sc 1sv 1sw 1sx 1tk 1tp 1tq 1tu 1u4 1u8 1ud 1uq 1uw 1v4 1v5 1v9 1w0 1w2 1ww 1x9 1xj 1yk 1yl 1z2 1z5 1zd 1zl 1zp 1zs 20d 20e 20v 20w 21c 21z 223 226 22n 22r 239 23c 23p 240 24b 24n 24w 253 257 25y 25z 26a 26p 26r 26t 26x 276 279 27p 27t 27v 29b 29l 29o 29q 29s 29u 2a1 2a4 2ab 2ac 2aj 2ak 2ap 2av 2az 2b9 2bd 2bi 2bs 2bw 2c9 2cp 2cy 2dq 2dv 2e0 2ek 2ev 2f6 2f7 2fd 2fp 2g0 2g6 2gn 2gz 2ht 2ic 2ir 2is 2j0 2jc 2jm 2js 2jx 2jy 2k2 2k6 2k8 2kc 2kf 2kp 2kx 2l2 2l6 2lf 2lk 2lo 2lv 2me 2mh 2mn 2n3 2ng 2nj 2nm 2np 2oa 2oh 2oq 2ow 2p2 2p5 2pe 2pr 2pw 2q2 2qy 2r4 2re 2rg 2rn 2rs 2s6 2si 2sl 2st 2t2 2ta 2tb 2tx 2u2 2u8 2uh 2ui 2uv 2uw 2v2 2v7 2vb 2vc 2vz 2w3 2wr 2x0 2x4 2x6 2xe 2xo 2xs 2xt 2y8 2y9 2yl 2yp 2yu 2yy 2yz 2zk 2zl 30m 30o 30y 317 31m 31u 329 32b 32o 332 338 33c 33d 33e 33f 33i 34c 34u 34v 358 35a 35g 35r 35s 36b 36j 36m 36y 371 377 37g 37z 383 38r 38s 38v 39b 39w 3a1 3a6 3a8 3an 3aq 3ax 3b2 3bi 3bm 3bu'
+    .split(' ').map(text => parseInt(text, 36));
+
+// seed から配る番号を決める
+export const scorpionDeal = (seed) => SCORPION_DEALS[(seed >>> 0) % SCORPION_DEALS.length];
