@@ -34,14 +34,15 @@ export const cellOf = (row, col) => row * N + col;
 export const DIRS = [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [-1, 1], [1, -1], [1, 1]];
 export const DIR_AXIS = [0, 0, 1, 1, 2, 3, 3, 2];
 
-// 始めの並び
-export function startBoard() {
+// 始めの並び。scrambled（スクランブルドエッグ）は、同じ24マスを、外周をひと回りするとおりに黒と白が交互に並ぶ置き方にする
+export function startBoard(scrambled = false) {
     const b = Array(CELLS).fill(EMPTY);
     for (let i = 1; i < N - 1; i++) {
-        b[cellOf(0, i)] = FIRST;
-        b[cellOf(N - 1, i)] = FIRST;
-        b[cellOf(i, 0)] = SECOND;
-        b[cellOf(i, N - 1)] = SECOND;
+        const odd = i % 2 === 1;
+        b[cellOf(0, i)] = scrambled ? (odd ? SECOND : FIRST) : FIRST;
+        b[cellOf(N - 1, i)] = scrambled ? (odd ? FIRST : SECOND) : FIRST;
+        b[cellOf(i, 0)] = scrambled ? (odd ? FIRST : SECOND) : SECOND;
+        b[cellOf(i, N - 1)] = scrambled ? (odd ? SECOND : FIRST) : SECOND;
     }
     return b;
 }

@@ -51,7 +51,12 @@
                 <details class="more-settings" data-move-clock>
                     <summary>くわしい設定<span class="more-note"></span></summary>
                     <!-- 持ち時間の選択（clock-ui.js が作る）は、more-settings.js がここに移す -->
-                    <div class="more-body"></div>
+                    <div class="more-body">
+                        <div id="setup" class="segmented" role="radiogroup" aria-label="始めの並び" data-default="ふつう" data-name="並び">
+                            <button type="button" role="radio" data-value="normal">ふつう</button>
+                            <button type="button" role="radio" data-value="scrambled">交互の並び</button>
+                        </div>
+                    </div>
                 </details>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>

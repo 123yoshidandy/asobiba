@@ -12,21 +12,28 @@ import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-playe
 import { levelSettings } from 'netplay-kit/server/level-settings.js';
 import { withClockDefinition, FISCHER_PRESETS } from '../../public/js/clock-kit.js';
 
-const level = levelSettings(normalizeLevel);
+// 始めの並び（'normal'・'scrambled'）。設定がない古い部屋は normal
+const setupOf = (value) => (value === 'scrambled' ? 'scrambled' : 'normal');
+const level = levelSettings(normalizeLevel, {
+    base: {
+        defaults: () => ({ setup: 'normal' }),
+        validate: (patch, current) => ({ setup: setupOf(patch && Object.hasOwn(patch, 'setup') ? patch.setup : current?.setup) })
+    }
+});
 
 const definition = {
     minPlayers: PLAYERS,
     maxPlayers: PLAYERS,
     allowCpu: true,
 
-    // ロビーで CPU の強さを選ぶ
+    // ロビーで CPU の強さと始めの並びを選ぶ
     settings: level,
 
     // 部屋の CPU の強さは、ロビーで選ぶ。乱数は使わない
     // 先手の席は beginMatch が決めた firstSeat（毎回ランダム）。席順は変えない
     create: ({ players, settings, firstSeat }) => new Game(
         level.players(players, settings),
-        { firstSeat: firstSeat ?? 0 }
+        { firstSeat: firstSeat ?? 0, ...(setupOf(settings?.setup) === 'scrambled' ? { scrambled: true } : {}) }
     ),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
