@@ -2,7 +2,7 @@
  * 遊び方の図：盤と同じ部品（board-svg.js のマス・art.js の駒）で、盤の一部分の場面を描く
  * 場面の盤は本物の盤（8×8）として組み、動ける先や勝ちは rules.js の関数で計算してから描く
  * ui.js の renderHelp の文字列に ${pic('goal')} の形で入れる（docs/help-pictures.md）
- *   場面：goal / move / block / capture / back / win / size
+ *   場面：goal / move / block / capture / back / win / size / swap
  */
 
 import { ORANGE, VIOLET, cellOf, movesFrom, startBoard, winnerOf } from './rules.js';
@@ -82,6 +82,18 @@ const SCENES = {
         return `<div class="pic">${panel(view(board, { rows: [0, 3], cols: [0, 7], win: result?.sq ?? -1, label: '最奥に届いた駒' }))}${caption([
             `${who(ORANGE, '橙')}の駒が、<b>上の端の列</b>に届いた`,
             '届いた瞬間に、橙の勝ち'
+        ])}</div>`;
+    },
+
+    // 先後の入れ替え：盤はそのままで、色の持ち主が入れ替わる
+    swap: () => {
+        const board = startBoard(6);
+        const move = movesFrom(board, 6, ORANGE, cellOf(4, 1, 6))[0];
+        board[move.to] = ORANGE;
+        board[move.from] = 0;
+        return `<div class="pic">${panel(boardSvg({ n: 6, board, width: 130, className: 'pic-board', label: '1手目のあとの盤', last: move }))}${caption([
+            `先手が${who(ORANGE, '橙')}で1手打った`,
+            `後手は、打つかわりに<b>橙をもらう</b>こともできる。そのときは、元の先手が${who(VIOLET, '紫')}で打つ`
         ])}</div>`;
     },
 

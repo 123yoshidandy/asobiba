@@ -12,6 +12,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         you: seat ?? null,
         size: game.size,
         ...(game.knight ? { knight: true } : {}),
+        ...(game.swapEnabled ? { swapEnabled: true, swapped: game.swapped, canSwap: game.canSwap() } : {}),
         players: game.players.map(p => ({ id: p.id, name: p.name, isCPU: p.isCPU })),
         board: [...game.board],
         current: game.current,
