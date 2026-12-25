@@ -3,7 +3,7 @@
  * オンラインでも、届いたビューだけで作れる
  */
 
-import { colorOf, popColumn } from './rules.js';
+import { colorFor, popColumn } from './rules.js';
 
 // 打った順の手。出来事がそろっていなければ null（見直しを出さない）
 export function reviewMoves(view) {
@@ -18,7 +18,7 @@ export function reviewView(view, index) {
     let board = view.board.map(() => 0);
     moves.slice(0, index).forEach(({ type, seat, col, sq }) => {
         if (type === 'pop') board = popColumn(board, col);
-        else board[sq] = colorOf(seat, view.redSeat ?? 0);
+        else board[sq] = colorFor(seat, view.redSeat ?? 0, view.three);
     });
     const last = moves[index - 1];
     return { ...view, board, lastMove: last ? { seat: last.seat, col: last.col, row: last.row ?? null, sq: last.sq ?? null } : null, winLine: null };

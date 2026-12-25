@@ -7,6 +7,7 @@
  * - ふつう：4手読み。残り6マスから読み切る。ただし見落としがある（自分の4つ目は必ず置く。相手の4つ目はときどき止めそこなう。
  *   ほかの場面でも、ときどき読まずに、すぐには負けない列から無作為に選ぶ）
  * - つよい：必ず6手、局面の上限まで深く（10手まで）。残り12マスから読み切る
+ * 3人（three）は別の読み（three.js）
  * ミゼール（4つ並べたら負け）は、同じ強さのまま、読みの勝ち負けと見立てを反転する（engine.js）
  * 下から抜ける（pop）は、抜く手も含めて別に読む（analyzePop）。勝てる手は必ず指す。ふつうは、ときどき読まずに、すぐには負けない手を選ぶ
  * 局面の上限は、スマホで1手1秒ほどに収まるように決めた（README に測った値を書く）
@@ -15,7 +16,8 @@
 import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
 import { analyze, analyzePop, analyzeSides, WIN } from './engine.js';
-import { colorOf, applyDrop, winLineAt, legalColumns, canPop, popColumn, lineOf } from './rules.js';
+import { chooseColumn } from './three.js';
+import { colorOf, colorFor, applyDrop, winLineAt, legalColumns, canPop, popColumn, lineOf } from './rules.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export { CPU_LEVELS };
@@ -198,6 +200,10 @@ function decideSides(view, level) {
 }
 
 export function decide(view, level = 'normal') {
+    if (view.three) {
+        const col = chooseColumn(view.board, view.cols, view.rows, colorFor(view.current, view.redSeat, true), normalizeLevel(level), cpuRandom(view));
+        return col === null ? null : { type: 'drop', col };
+    }
     if (view.sides) return decideSides(view, normalizeLevel(level));
     if (view.pop) return decidePop(view, normalizeLevel(level));
     const col = chooseMove(view, level);

@@ -9,6 +9,9 @@
  * ゲームの席 0・1 は部屋の席と同じ。部屋を出た人の席は CPU が引き継ぐ（相手の CPU も引き継ぐ CPU も、ロビーで選んだ強さ）。記録は、ふたりに同じ結果が付く。
  * 協力の先手は first（random・team・cpu。対戦では使わない）
  *
+ * 3人（ロビーの遊び方が three）：協力と同じく、部屋は人2人のままで、3人目の CPU をゲームの3つ目の席に足す（部屋の人数の上限は設定で変えられないため）。
+ * 盤の大きさと協力は使わない
+ *
  * ロビーの設定：盤の大きさ（size。'5x4'・'7x6'・'8x7'。既定 '7x6'）と遊び方（rule。'normal'・'misere'・'pop'・'sides'。既定 normal）
  * どちらも options に入れて記録し、記録から同じゲームを再現する（既定のままなら options に入れない）
  */
@@ -24,12 +27,17 @@ import { withClockDefinition, FISCHER_PRESETS } from '../../public/js/clock-kit.
 const level = levelSettings(normalizeLevel, {
     base: {
         defaults: () => ({ size: DEFAULT_SIZE, rule: 'normal', team: 'versus', first: 'random' }),
-        validate: (patch, current) => ({
-            size: Object.hasOwn(BOARD_SIZES, patch?.size) ? patch.size : current?.size ?? DEFAULT_SIZE,
-            rule: Object.hasOwn(RULES, patch?.rule) ? patch.rule : current?.rule ?? 'normal',
-            team: ['versus', 'coop'].includes(patch?.team) ? patch.team : current?.team ?? 'versus',
-            first: ['random', 'team', 'cpu'].includes(patch?.first) ? patch.first : current?.first ?? 'random'
-        })
+        validate: (patch, current) => {
+            const rule = Object.hasOwn(RULES, patch?.rule) ? patch.rule : current?.rule ?? 'normal';
+            const team = ['versus', 'coop'].includes(patch?.team) ? patch.team : current?.team ?? 'versus';
+            return {
+                size: Object.hasOwn(BOARD_SIZES, patch?.size) ? patch.size : current?.size ?? DEFAULT_SIZE,
+                rule,
+                // 3人は協力にできない
+                team: rule === 'three' ? 'versus' : team,
+                first: ['random', 'team', 'cpu'].includes(patch?.first) ? patch.first : current?.first ?? 'random'
+            };
+        }
     }
 });
 
@@ -44,6 +52,10 @@ const definition = {
     // 部屋の CPU の強さは、ロビーで選ぶ（強さのない部屋は「ふつう」）。乱数は使わない
     // 先手（赤）の席は beginMatch が決めた firstSeat（毎回ランダム）。席順は変えない
     create: ({ players, firstSeat, settings }) => {
+        const three = settings?.rule === 'three';
+        if (three) {
+            return new Game(level.players([...players, { name: 'CPU', isCPU: true }], settings), { firstSeat: firstSeat ?? 0, three });
+        }
         const coop = settings?.team === 'coop';
         const options = {
             firstSeat: (coop ? { team: 0, cpu: 1 }[settings.first] : undefined) ?? firstSeat ?? 0,
@@ -83,6 +95,8 @@ const definition = {
     result: (game) => {
         if (!game.isOver()) return null;
         if (!Number.isInteger(game.winner)) return { draw: true };
+        // 3人：部屋にいない3人目（CPU）が勝ったら、ふたりとも負け。席が部屋にないと順位を作れず、記録に残らない
+        if (game.three && game.winner === 2) return { coop: true, won: false };
         return game.coop ? { coop: true, won: game.winner === 0 } : { winners: [game.winner] };
     },
 
@@ -92,8 +106,8 @@ const definition = {
         progress: (game) => game.commands.length
     },
 
-    // 対戦中に自分で部屋を出たら負け（部屋の側で終える）。協力では、CPU が席を引き継ぐ
-    leaveEffect: (settings) => (settings?.team === 'coop' ? 'cpu' : 'lose'),
+    // 対戦中に自分で部屋を出たら負け（部屋の側で終える）。協力と3人では、CPU が席を引き継ぐ
+    leaveEffect: (settings) => (settings?.team === 'coop' || settings?.rule === 'three' ? 'cpu' : 'lose'),
 
     // 協力で部屋を出た人の席と、切断したまま替えられた席は、CPU（ロビーで選んだ強さ）が代わりに続ける（ルールは CPU かどうかに関係しないので、記録の再現はずれない）
     // 切断は戻ってくるかもしれないので待つ

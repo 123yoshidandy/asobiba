@@ -18,7 +18,7 @@ const CPU_MOVE_MS = 700;    // 前の手のコマが落ちる動きが見える�
 const SAVE_KEY = 'connect-four.save';
 
 const saveSlot = createSaveSlot(SAVE_KEY, {
-    validate: (saved) => Array.isArray(saved?.players) && saved.players.length === (saved.options?.coop ? 3 : 2) && Array.isArray(saved.commands), replay: (saved) => Game.replay(saved.players, saved.options ?? {}, saved.commands)
+    validate: (saved) => Array.isArray(saved?.players) && saved.players.length === (saved.options?.coop || saved.options?.three ? 3 : 2) && Array.isArray(saved.commands), replay: (saved) => Game.replay(saved.players, saved.options ?? {}, saved.commands)
 });
 
 export const loadSavedGame = () => saveSlot.load();
@@ -45,9 +45,9 @@ class LocalGameController {
         this.save();
     }
 
-    // ふたりで対戦する（協力は、人が2人でも CPU との対局）
+    // 同じ端末で交代に打つ（協力は、人が2人でも CPU との対局）
     get twoPlayers() {
-        return !this.game.coop && this.humanSeats.length === 2;
+        return !this.game.coop && this.humanSeats.length >= 2;
     }
 
     // 協力では、手番の人の目で見る（相手の番は先頭の人）

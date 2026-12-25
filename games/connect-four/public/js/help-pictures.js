@@ -2,14 +2,14 @@
  * 遊び方の図：盤と同じ部品（青い盤の穴・コマの絵）で、盤の一部分の場面を描く
  * 場面の盤は本物の盤（7×6）として組み、落ちる先・4つ並ぶかどうかは rules.js の関数で計算してから描く
  * ui.js の renderHelp の文字列に ${pic('drop')} の形で入れる（docs/help-pictures.md）
- *   場面：drop / full / lines / block / double
+ *   場面：drop / full / lines / block / double / three
  */
 
 import { discSvg } from './art.js';
-import { ROWS, RED, YELLOW, applyDrop, dropRow, winLineAt, cellOf } from './rules.js';
+import { ROWS, RED, YELLOW, GREEN, applyDrop, dropRow, winLineAt, cellOf } from './rules.js';
 
-// 6行の文字列（上の段から。R 赤・Y 黄・. 空き）から、盤（42マス）を作る
-const boardOf = (rows) => rows.flatMap(row => [...row].map(ch => (ch === 'R' ? RED : ch === 'Y' ? YELLOW : 0)));
+// 6行の文字列（上の段から。R 赤・Y 黄・G 緑・. 空き）から、盤（42マス）を作る
+const boardOf = (rows) => rows.flatMap(row => [...row].map(ch => (ch === 'R' ? RED : ch === 'Y' ? YELLOW : ch === 'G' ? GREEN : 0)));
 
 // 盤の一部（rows・cols は両端を含む範囲）を描く。win：金の輪、put：いま落としたコマ、goal：次に落とすと4つ並ぶ穴、heads：列の上の印
 function view(board, { rows: [r0, r1], cols: [c0, c1], win = [], put = [], goal = [], heads = {} }) {
@@ -76,6 +76,16 @@ const SCENES = {
         return `<div class="pic">${panel(`${view(before, { ...range, goal: winLineAt(threat.board, threat.sq) ? [threat.sq] : [], heads: { 4: '▼' } })}${arrow}${view(board, { ...range, put: [sq] })}`)}${caption([
             '赤が3つ並んだ。右に赤を落とすと4つになる',
             '黄が<b>先に落として止める</b>'
+        ])}</div>`;
+    },
+
+    // 3人：次の人（黄）が先に止める
+    three: () => {
+        const board = boardOf(['.......', '.......', '.......', '.......', '...G...', 'YRRRG..']);
+        const disc = (color) => `<span class="pic-slot">${discSvg(color)}</span>`;
+        return `<div class="pic">${panel(`<span class="pic-board" style="grid-template-columns: repeat(3, var(--pc))" aria-hidden="true">${disc(1)}${disc(2)}${disc(3)}</span>`)}${panel(view(board, { rows: [4, 5], cols: [0, 4] }))}${caption([
+            '<b>赤 → 黄 → 緑</b>の順に打つ',
+            '緑（四角のしるし）が、赤の4つ目を止めた'
         ])}</div>`;
     },
 
