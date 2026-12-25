@@ -349,6 +349,14 @@ a.link { display: inline-flex; align-items: center; min-height: 44px; color: var
     .commanding .controls .segmented { flex-basis: auto; }
 }
 
+/* ---------- 戦術の手ほどき ---------- */
+.lesson-link { padding: 4px 6px; min-height: 36px; color: var(--accent); margin: -6px 0 4px; }
+.lesson-entry { margin: 0 auto 10px; display: block; max-width: 520px; }
+.lesson-guide { flex: none; margin: 0 10px 8px; padding: 8px 10px; border-radius: 10px; background: rgba(232, 176, 74, .15); font-size: 13px; line-height: 1.5; max-height: 34dvh; overflow-y: auto; }
+.lesson-guide p { margin: 2px 0 0; }
+.lesson-guide .how { color: var(--accent); font-weight: 700; }
+.lesson-reason { margin: 6px 0 10px; font-size: 14px; line-height: 1.6; }
+
 /* title-bar（タイトル画面の上部バー。全ゲーム共通の書き方） */
 #screen-title:not([hidden]) { padding-top: 54px; }
 .title-bar { position: fixed; z-index: 30; top: calc(6px + env(safe-area-inset-top, 0px)); left: max(calc(8px + env(safe-area-inset-left, 0px)), calc(50vw - 320px)); right: max(calc(8px + env(safe-area-inset-right, 0px)), calc(50vw - 320px)); height: 44px; box-sizing: border-box; padding: 0 2px; border-radius: 12px; background: rgba(0, 0, 0, .25); display: flex; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none; }

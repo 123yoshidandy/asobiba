@@ -1,0 +1,56 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { LESSONS, LESSONS_KEY, passes, loadDone, markDone } from '../public/js/lessons.js';
+import { normalizeTactic } from '../public/js/rules.js';
+import { lineText } from '../public/js/rules-text.js';
+
+const data = new Map();
+globalThis.localStorage = {
+    getItem: (k) => data.get(k) ?? null,
+    setItem: (k, v) => data.set(k, String(v)),
+    removeItem: (k) => data.delete(k)
+};
+
+describe('戦術の手ほどき', () => {
+    it('5〜6課で、戦術はエディタで作れる形。課題の説明は短い', () => {
+        expect(LESSONS.length).toBeGreaterThanOrEqual(5);
+        expect(LESSONS.length).toBeLessThanOrEqual(6);
+        for (const lesson of LESSONS) {
+            for (const t of [lesson.start, lesson.foe, lesson.solution]) expect(normalizeTactic(t)).toEqual(t);
+            expect(lesson.task.length).toBeLessThanOrEqual(60);
+        }
+    });
+
+    it.each(LESSONS.map((l) => [l.id, l]))('%s：始めのままでは不合格、解の例で合格', (id, lesson) => {
+        expect(passes(lesson, lesson.start)).toBe(false);
+        expect(passes(lesson, lesson.solution)).toBe(true);
+    });
+
+    describe('終えた課', () => {
+        beforeEach(() => data.clear());
+
+        it('端末に残り、壊れた値は読み飛ばす', () => {
+            for (const text of ['{', 'null', '3', '{"done":5}', '{"done":["x"]}']) {
+                data.set(LESSONS_KEY, text);
+                expect(loadDone()).toEqual([]);
+            }
+            markDone(LESSONS[2].id);
+            markDone(LESSONS[0].id);
+            markDone(LESSONS[0].id);
+            markDone('nothing');
+            expect(loadDone()).toEqual([LESSONS[0].id, LESSONS[2].id]);
+        });
+    });
+});
+
+describe('出撃ルールの文', () => {
+    const text = (when, act) => lineText({ when, act });
+
+    it('組み合わせて読んで、意味が通る', () => {
+        expect(text([{ k: 'always' }], { k: 'spawn', unit: 'random', at: 'random' })).toBe('いつでも → ランダムな兵種をランダムな高さに');
+        expect(text([{ k: 'threat', cls: 'all', dist: 50, unless: ['tank'] }], { k: 'spawn', unit: 'tank', at: 'weakest' }))
+            .toBe('敵が自陣から50以内（戦車が迎えていない） → 戦車を味方の手薄な高さに');
+        expect(text([{ k: 'money', op: 'lt', n: 2000 }], { k: 'save' })).toBe('お金が2000未満 → 出さずにためる');
+        expect(text([{ k: 'count', who: 'enemy', cls: 'air', op: 'ge', n: 2 }, { k: 'near', cls: 'antiAir', has: false }], { k: 'formation', i: 1 }))
+            .toBe('敵の空の兵器が2体以上、対象の高さに空を撃てる敵がいない → 編成Bを出撃');
+    });
+});

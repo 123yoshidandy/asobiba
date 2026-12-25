@@ -176,7 +176,7 @@ export function createEditor({ onChange = () => {}, onSound = () => {} } = {}) {
             case 'money': return arg('比べ方', segmented('op', ['ge', 'lt'], c.op, (v) => OP_NAMES[v])) + arg('お金', stepper('n', c.n, MONEY_STEP, String(c.n), 5000));
             case 'threat': return arg('敵の種類', choices('cls', CLASSES, c.cls, armName))
                 + arg('自陣からの距離', segmented('dist', THREAT_DISTS, c.dist, (v) => `${v}以内`))
-                + arg('この兵種で迎撃していない（どれもなければ、いつでも）', `<div class="toggles">${ARM_TYPES.map((t) => `<button type="button" class="toggle" data-unless="${t}" aria-pressed="${c.unless.includes(t)}">${ARMS[t].name}</button>`).join('')}</div>`);
+                + arg('次の兵種が迎えていないときだけ（選ばなければ、いつでも）', `<div class="toggles">${ARM_TYPES.map((t) => `<button type="button" class="toggle" data-unless="${t}" aria-pressed="${c.unless.includes(t)}">${ARMS[t].name}</button>`).join('')}</div>`);
             case 'near': return arg('敵の種類', choices('cls', NEAR_CLASSES, c.cls, armName)) + arg('', segmented('has', [true, false], c.has, (v) => (v ? 'いる' : 'いない')));
             case 'count': return arg('どちら', segmented('who', ['own', 'enemy'], c.who, (v) => WHO_NAMES[v])) + arg('種類', choices('cls', CLASSES, c.cls, armName))
                 + arg('比べ方', segmented('op', ['ge', 'le'], c.op, (v) => OP_NAMES[v])) + arg('数', stepper('n', c.n, 1));

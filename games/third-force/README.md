@@ -38,6 +38,16 @@
 
 原作の JS の戦術3本は、`test/reference-tactics.js` に関数の戦術として移してあり、ルールで書いた版と勝率が近いことをテストで確かめている。
 
+## 戦術の手ほどき
+
+初めての人向けの6課（`public/js/lessons.js`）。1課で覚えることは1つだけで、始めの戦術を案内どおりに直して、決まったシードの対戦に勝てば合格（案内と違う直し方でも、勝てば合格）。
+
+1. 兵器を出す　2. 効く兵種を対象の高さに　3. お金をためる　4. 編成で攻める　5. 兵器の動き　6. 時間で切り替える
+
+- 入口は、遊び方の先頭と勝ち抜きの一覧の上。1課も終えていない人には、タイトルの説明文の所にも出す
+- どの課からでも始められ、いつでもやり直せる。終えた課は `thirdforce.lessons` に残す
+- 課で直している戦術は、下書きにも「自分の戦術」にも入れない。6課のあと、「手ほどきの戦術」として保存して勝ち抜きの1人目へ進める（20個あるときは保存しない）
+
 ## 勝ち抜き（ひとり用）
 
 タイトルの「勝ち抜き」。戦い方の違う 12 人（`public/js/stages.js`）を順に破る。「組む → 負ける → 理由が分かる → 直す → 勝つ」をくり返すのが目的。
@@ -121,6 +131,7 @@ node scripts/golden.mjs > test/golden.json # エンジンの版を上げたと�
 - `public/js/rules.js`：戦術の形・検証・評価。`public/js/codec.js`：共有コード
 - `public/js/match.js`：記録（`applyCommand`・`replay`）。記録は `{ engine, seed, tactics }` だけ
 - `public/js/stages.js`：勝ち抜きの相手・判定・保存。`report.js`：負けた理由。`stage-screen.js`：勝ち抜きの画面
+- `public/js/lessons.js`：手ほどきの課と合格の判定。`lesson-screen.js`：手ほどきの画面
 - `public/js/boost.js`：兵器の強化（値・点の上限・確かめ）
 - `public/js/command.js`：指揮の対戦（手の出撃の列）。`command-screen.js`：指揮の画面
 - `public/js/cpu-suggest.js`：ヒントと「試す」（画面からは `hint-worker.js` の Web Worker で回す）
