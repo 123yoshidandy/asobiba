@@ -8,6 +8,7 @@
  * - 親の札が表向きのときは、ディーラーの2枚の合計から決める（つよい・ヒントは期待値を計算、ふつうは簡単な決まり）
  * - 親が2人のとき：つよい・ヒントは、2人の親の最後の合計の出やすさを、賭けの重みで混ぜて期待値を計算する。
  *   ふつうは、強く見えるほうの親に合わせて簡易版で選ぶ
+ * - スパニッシュ21：つよい・ヒントは、48枚の組の出やすさと枚数の配当で期待値を計算する。ふつうは簡単な決まり
  *   基本戦略は、見せ札と自分の手から、長い目で見て損の少ない手を決めた表。ベットの額を変えても有利にはならないので、額は一定
  */
 
@@ -122,14 +123,17 @@ const cached = (key, make) => {
     return memo.get(key);
 };
 
+// スパニッシュ21 の組（10 の札がないので、10 と数える札は3枚ずつ）
+const SPANISH_DRAWS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(v => [v, (v === 10 ? 3 : 1) / 12]);
+
 // ディーラーが最後に持つ合計の出やすさ（Map。バストは 22）
-function dealerEnd(total, soft, soft17) {
-    return cached(`d${total},${soft},${soft17}`, () => {
+function dealerEnd(total, soft, soft17, draws = DRAWS) {
+    return cached(`d${total},${soft},${soft17},${draws === SPANISH_DRAWS}`, () => {
         if (total > 21) return new Map([[22, 1]]);
         if (!(total < 17 || (total === 17 && soft && soft17 === 'hit'))) return new Map([[total, 1]]);
         const result = new Map();
-        for (const [v, p] of DRAWS) {
-            for (const [end, q] of dealerEnd(...addValue(total, soft, v), soft17)) result.set(end, (result.get(end) ?? 0) + p * q);
+        for (const [v, p] of draws) {
+            for (const [end, q] of dealerEnd(...addValue(total, soft, v), soft17, draws)) result.set(end, (result.get(end) ?? 0) + p * q);
         }
         return result;
     });
@@ -192,13 +196,13 @@ const EXPOSED_STRATEGIES = { basic: exposedStrategy, simple: simpleExposedStrate
 
 // ---- 親が2人 ----
 // 伏せ札があるとき：見せ札 up から始まる、親の最後の合計の出やすさ（ブラックジャックは、のぞいたあとなので除く）
-function holeEnd(up, soft17) {
-    return cached(`u${up},${soft17}`, () => {
-        const holes = DRAWS.filter(([v]) => up + v !== 21);
+function holeEnd(up, soft17, draws = DRAWS) {
+    return cached(`u${up},${soft17},${draws === SPANISH_DRAWS}`, () => {
+        const holes = draws.filter(([v]) => up + v !== 21);
         const sum = holes.reduce((s, [, p]) => s + p, 0);
         const result = new Map();
         for (const [v, p] of holes) {
-            for (const [end, q] of dealerEnd(...addValue(up, up === 11, v), soft17)) result.set(end, (result.get(end) ?? 0) + (p / sum) * q);
+            for (const [end, q] of dealerEnd(...addValue(up, up === 11, v), soft17, draws)) result.set(end, (result.get(end) ?? 0) + (p / sum) * q);
         }
         return result;
     });
@@ -250,6 +254,69 @@ export function twoDealerStrategy({ cards, dealers, canDouble = false, canSplit 
     return values.reduce((best, item) => (item[1] > best[1] ? item : best))[0];
 }
 
+// ---- スパニッシュ21 ----
+
+// 枚数で変わる 21 の払い（6-7-8・7-7-7 は、まれなので数えない）
+const spanishPays = (n) => (n >= 7 ? 3 : n === 6 ? 2 : n === 5 ? 1.5 : 1);
+
+// dealers：[{ cards（伏せ札は null）, bet }]。期待値がいちばん高い手（親が1人でも2人でも）
+export function spanishStrategy({ cards, dealers, canDouble = false, canSplit = false, soft17 = 'stand' }) {
+    const mix = new Map();
+    let weight = 0;
+    for (const dealer of dealers) {
+        if (!isOpenDealer(dealer.cards) || !(dealer.bet > 0)) continue;
+        const ends = holeEnd(cardValue(dealer.cards[0]), soft17, SPANISH_DRAWS);
+        for (const [end, p] of ends) mix.set(end, (mix.get(end) ?? 0) + dealer.bet * p);
+        weight += dealer.bet;
+    }
+    // n：手の枚数。21 は必ず勝ち
+    const stand = (total, n) => {
+        if (total > 21) return -1;
+        if (total === 21) return spanishPays(n);
+        let value = 0;
+        for (const [end, p] of mix) value += (end > 21 || total > end ? 1 : total < end ? -1 : 0) * p;
+        return value / (weight || 1);
+    };
+    const hits = new Map();
+    const hit = (total, soft, n) => {
+        const key = `${total},${soft},${Math.min(n, 7)}`;
+        if (!hits.has(key)) {
+            hits.set(key, SPANISH_DRAWS.reduce((sum, [v, p]) => {
+                const [t, s] = addValue(total, soft, v);
+                if (t > 21) return sum - p;
+                return sum + p * (t === 21 ? stand(t, n + 1) : Math.max(stand(t, n + 1), hit(t, s, n + 1)));
+            }, 0));
+        }
+        return hits.get(key);
+    };
+    // ダブルした手には、特別な配当がない
+    const double = (total, soft) => 2 * SPANISH_DRAWS.reduce((sum, [v, p]) => {
+        const [t] = addValue(total, soft, v);
+        return sum + p * (t === 21 ? 1 : stand(t, 0));
+    }, 0);
+    const split = (v) => 2 * SPANISH_DRAWS.reduce((sum, [w, p]) => {
+        const [t, s] = addValue(v, v === 11, w);
+        if (v === 11 || t === 21) return sum + p * stand(t, 2);
+        return sum + p * Math.max(stand(t, 2), hit(t, s, 2), double(t, s));
+    }, 0);
+    const { total, soft } = handValue(cards);
+    const values = [['stand', stand(total, cards.length)], ['hit', hit(total, soft, cards.length)]];
+    if (canDouble) values.push(['double', double(total, soft)]);
+    if (canSplit) values.push(['split', split(cardValue(cards[0]))]);
+    return values.reduce((best, item) => (item[1] > best[1] ? item : best))[0];
+}
+
+// 簡易版：10 の札が少ないので、12 と、親が 7 以上のソフト18は引く
+export function simpleSpanishStrategy({ cards, up, canDouble = false, canSplit = false }) {
+    const d = upValue(up);
+    const { total, soft } = handValue(cards);
+    if (canSplit && cards.length === 2 && cards[0][0] === cards[1][0] && (cards[0][0] === 'A' || cards[0][0] === '8')) return 'split';
+    if (!soft && total === 11 && canDouble) return 'double';
+    if (soft) return total >= 19 || (total === 18 && d <= 8) ? 'stand' : 'hit';
+    if (total >= 17) return 'stand';
+    return total >= 13 && d <= 6 ? 'stand' : 'hit';
+}
+
 // ふつう・やさしいは、強く見えるほうの親に合わせる
 function harderDealer(dealers, exposed) {
     const open = dealers.filter(d => isOpenDealer(d.cards));
@@ -265,9 +332,17 @@ function twoDealerAction(view, strategy, hand) {
     const { legal, rules } = view;
     const dealers = [{ cards: view.dealer.cards, bet: hand.bet }, { cards: view.dealer2.cards, bet: hand.bet2 }];
     const input = { cards: hand.cards, canDouble: legal.double, canSplit: legal.split, soft17: rules.soft17, exposed: !!rules.exposed };
-    if (strategy === 'basic') return twoDealerStrategy({ ...input, dealers });
+    if (strategy === 'basic') return (rules.spanish ? spanishStrategy : twoDealerStrategy)({ ...input, dealers });
     const dealer = harderDealer(dealers, rules.exposed);
-    return (rules.exposed ? EXPOSED_STRATEGIES : STRATEGIES)[strategy]({ ...input, up: dealer[0], dealer });
+    return strategiesFor(rules)[strategy]({ ...input, up: dealer[0], dealer });
+}
+
+// ルールごとの、1人の親に対する戦略
+function strategiesFor(rules) {
+    if (rules.exposed) return EXPOSED_STRATEGIES;
+    if (!rules.spanish) return STRATEGIES;
+    const basic = (input) => spanishStrategy({ ...input, dealers: [{ cards: [input.up, null], bet: 1 }] });
+    return { basic, simple: simpleSpanishStrategy, dealer: dealerStrategy };
 }
 
 // ---- ビューから決める ----
@@ -303,7 +378,7 @@ function playCommand(view, strategy, random) {
     if (view.rules.dealers === 2) return { type: random ? randomAction(legal, random) : twoDealerAction(view, strategy, hand) };
     const action = random
         ? randomAction(legal, random)
-        : (view.rules.exposed ? EXPOSED_STRATEGIES : STRATEGIES)[strategy]({ cards: hand.cards, up: view.dealer.cards[0], dealer: view.dealer.cards, canDouble: legal.double, canSplit: legal.split, soft17: view.rules.soft17 });
+        : strategiesFor(view.rules)[strategy]({ cards: hand.cards, up: view.dealer.cards[0], dealer: view.dealer.cards, canDouble: legal.double, canSplit: legal.split, soft17: view.rules.soft17 });
     return { type: action };
 }
 

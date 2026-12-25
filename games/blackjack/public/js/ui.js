@@ -29,6 +29,7 @@ const ROUNDS = Object.fromEntries(ROUND_COUNTS.map(n => [n, `${n}回`]));
 const SOFT17 = { stand: 'スタンド', hit: 'ヒット' };
 const EXPOSED = { off: '1枚伏せる', on: '2枚見せる' };
 const DEALERS = { 1: '1人', 2: '2人' };
+const SPANISH = { off: 'ふつう', on: 'スパニッシュ21' };
 // ほかの席の狭い欄に出す、短い勝敗
 const SHORT_OUTCOME = { blackjack: 'BJ', win: '勝ち', push: '引分', lose: '負け', bust: 'バスト' };
 // 再生の間（ミリ秒）
@@ -40,7 +41,7 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '±0');
 
 function loadSettings(key = SETTINGS_KEY) {
-    const fallback = { count: 3, level: 'normal', decks: 6, rounds: 20, soft17: 'stand', exposed: 'off', dealers: 1 };
+    const fallback = { count: 3, level: 'normal', decks: 6, rounds: 20, soft17: 'stand', exposed: 'off', dealers: 1, spanish: 'off' };
     try {
         const saved = loadJson(key, {});
         return {
@@ -49,8 +50,9 @@ function loadSettings(key = SETTINGS_KEY) {
             decks: DECK_COUNTS.includes(saved.decks) ? saved.decks : fallback.decks,
             rounds: ROUND_COUNTS.includes(saved.rounds) ? saved.rounds : fallback.rounds,
             soft17: saved.soft17 === 'hit' ? 'hit' : 'stand',
-            exposed: saved.exposed === 'on' ? 'on' : 'off',
-            dealers: saved.dealers === 2 ? 2 : 1
+            exposed: saved.exposed === 'on' && saved.spanish !== 'on' ? 'on' : 'off',
+            dealers: saved.dealers === 2 ? 2 : 1,
+            spanish: saved.spanish === 'on' ? 'on' : 'off'
         };
     } catch {
         return fallback;
@@ -108,7 +110,8 @@ export default class UI {
                 { key: 'rounds', label: '回数', options: options(ROUNDS) },
                 { key: 'soft17', label: 'ソフト17', options: options(SOFT17) },
                 { key: 'exposed', label: '親の札', options: options(EXPOSED) },
-                { key: 'dealers', label: '親の人数', options: options(DEALERS) }
+                { key: 'dealers', label: '親の人数', options: options(DEALERS) },
+                { key: 'spanish', label: '遊び方', options: options(SPANISH) }
             ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onUpdate(),
@@ -190,9 +193,9 @@ export default class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { count, level, decks, rounds, soft17, exposed, dealers } = this.settings;
+        const { count, level, decks, rounds, soft17, exposed, dealers, spanish } = this.settings;
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true }))];
-        this.startGame({ players, options: { decks, rounds, soft17, ...(exposed === 'on' && { exposed: true }), ...(dealers === 2 && { dealers: 2 }) }, level });
+        this.startGame({ players, options: { decks, rounds, soft17, ...(exposed === 'on' && { exposed: true }), ...(dealers === 2 && { dealers: 2 }), ...(spanish === 'on' && { spanish: true }) }, level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -222,6 +225,9 @@ export default class UI {
             const button = event.target.closest('button[data-value]');
             if (!button) return;
             this.settings[key] = parse(button.dataset.value);
+            // スパニッシュ21 と、親の札を2枚見せるは、あとから選んだ方を残す
+            if (key === 'spanish' && this.settings.spanish === 'on') this.settings.exposed = 'off';
+            if (key === 'exposed' && this.settings.exposed === 'on') this.settings.spanish = 'off';
             saveSettings(this.settings);
             this.renderSetup();
         });
@@ -232,6 +238,7 @@ export default class UI {
         choose('#soft17', 'soft17', value => (value === 'hit' ? 'hit' : 'stand'));
         choose('#exposed', 'exposed', value => (value === 'on' ? 'on' : 'off'));
         choose('#dealers', 'dealers', Number);
+        choose('#spanish', 'spanish', value => (value === 'on' ? 'on' : 'off'));
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
@@ -298,6 +305,7 @@ export default class UI {
         segment('#soft17', SOFT17, this.settings.soft17);
         segment('#exposed', EXPOSED, this.settings.exposed);
         segment('#dealers', DEALERS, this.settings.dealers);
+        segment('#spanish', SPANISH, this.settings.spanish);
         // 自分だけの卓には CPU がいない
         $('#row-level').hidden = this.settings.count === 1;
     }
@@ -517,7 +525,7 @@ export default class UI {
     settleText(me) {
         const total = me.hands.reduce((sum, h) => sum + handNet(h), 0);
         const names = me.hands.map(h => (h.outcome2 === undefined
-            ? OUTCOME_TEXT[h.outcome]
+            ? (h.bonus ?? OUTCOME_TEXT[h.outcome])
             : [h.outcome, h.outcome2].map((o, i) => (o ? `親${i + 1}${OUTCOME_TEXT[o]}` : '')).filter(Boolean).join(' '))).join('・');
         return `${names}（${signed(total)}）`;
     }
@@ -619,8 +627,8 @@ export default class UI {
 
     // mine：自分の席は1行ずつ長い書き方、ほかの席は短い書き方。short は親が2人のときの呼び方
     outcomeHtml(hand, mine = true) {
-        const tag = (outcome, net, who) => (outcome ? `<span class="outcome ${outcome}">${who}${mine ? OUTCOME_TEXT[outcome] : SHORT_OUTCOME[outcome]} ${signed(net)}</span>` : '');
-        if (hand.outcome2 === undefined) return hand.outcome ? `<span class="outcome ${hand.outcome}">${OUTCOME_TEXT[hand.outcome]} ${signed(hand.net)}</span>` : '';
+        const tag = (outcome, net, who) => (outcome ? `<span class="outcome ${outcome}">${who}${mine ? (outcome === 'win' && hand.bonus) || OUTCOME_TEXT[outcome] : SHORT_OUTCOME[outcome]} ${signed(net)}</span>` : '');
+        if (hand.outcome2 === undefined) return hand.outcome ? `<span class="outcome ${hand.outcome}">${(mine && hand.bonus) || OUTCOME_TEXT[hand.outcome]} ${signed(hand.net)}</span>` : '';
         const both = tag(hand.outcome, hand.net, '親1 ') + tag(hand.outcome2, hand.net2, '親2 ');
         return both ? `<span class="outcomes">${both}</span>` : '';
     }

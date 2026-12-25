@@ -59,6 +59,9 @@
                         <div class="row"><span class="row-label">親の人数</span>
                             <div class="segment" id="dealers" role="radiogroup" aria-label="親の人数" data-default="1人" data-name="親"></div>
                         </div>
+                        <div class="row"><span class="row-label">遊び方</span>
+                            <div class="segment" id="spanish" role="radiogroup" aria-label="遊び方" data-default="ふつう" data-name="遊び方"></div>
+                        </div>
                     </div>
                 </details>
                 <div class="buttons">
@@ -94,7 +97,7 @@
     </main>
 
     <!-- 結果 -->
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <ol id="result-list" class="result-list"></ol>
         <div class="buttons">
@@ -151,6 +154,9 @@
             <h3 data-tab="表向き">親の札を2枚見せる</h3>
             <p>「親の札」を<strong>2枚見せる</strong>にすると、ディーラーの2枚が配ったときから見えます。そのかわり、<strong>同じ合計はディーラーの勝ち</strong>で、ブラックジャックの払いは<strong>等倍</strong>です（ディーラーのブラックジャックと重なったときだけ引き分け）。ダブルダウンは、合計が 9〜11（A を 11 と数えない）のときだけです。</p>
             <p>ディーラーが 17 以上なら、超える合計になるまで引くしかありません。12〜16 なら、ダブルやスプリットのチャンスです。</p>
+            <h3 data-tab="設定">スパニッシュ21</h3>
+            <p>「遊び方」を<strong>スパニッシュ21</strong>にすると、10 の札（J・Q・K は残る）を抜いた山で遊びます。あなたの <strong>21 は必ず勝ち</strong>で、ブラックジャックは親のブラックジャックと重なっても 3対2 です。</p>
+            <p>21 には特別な配当があります（ダブルした手にはありません）。<strong>5枚</strong>で 3対2、<strong>6枚</strong>で 2対1、<strong>7枚以上</strong>で 3対1。<strong>6-7-8</strong> と <strong>7-7-7</strong> は 3対2（同じマークなら 2対1、♠なら 3対1）。親の札を2枚見せる遊びとは組み合わせられません。</p>
             <h3 data-tab="設定">ヒント</h3>
             <p>電球のボタンで、<strong>基本戦略</strong>ではこの手、というおすすめが光ります。基本戦略は、見せ札と自分の手から、長い目で見て損の少ない手を決めた表です。</p>
         </div>

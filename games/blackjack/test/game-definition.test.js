@@ -14,9 +14,9 @@ describe('ゲームの定義', () => {
     });
 
     it('部屋の設定：既定はふつう・6デッキ・20回・ソフト17はスタンド。古い強さの名前や知らない値は読み替える', () => {
-        expect(definition.settings.defaults()).toEqual({ level: 'normal', decks: '6', rounds: '20', soft17: 'stand', exposed: 'off', dealers: '1' });
+        expect(definition.settings.defaults()).toEqual({ level: 'normal', decks: '6', rounds: '20', soft17: 'stand', exposed: 'off', dealers: '1', spanish: 'off' });
         const current = definition.settings.defaults();
-        expect(definition.settings.validate({ level: 'hard', decks: '2', rounds: '30', soft17: 'hit' }, current)).toEqual({ level: 'strong', decks: '2', rounds: '30', soft17: 'hit', exposed: 'off', dealers: '1' });
+        expect(definition.settings.validate({ level: 'hard', decks: '2', rounds: '30', soft17: 'hit' }, current)).toEqual({ level: 'strong', decks: '2', rounds: '30', soft17: 'hit', exposed: 'off', dealers: '1', spanish: 'off' });
         expect(definition.settings.validate({ level: 'x', decks: '3', rounds: '15', soft17: 'maybe' }, current)).toEqual(current);
     });
 
@@ -153,5 +153,19 @@ describe('時間切れ', () => {
         expect(restored.phase).toBe(game.phase);
         expect(restored.players.map(p => p.chips)).toEqual(game.players.map(p => p.chips));
         expect(restored.phaseSince).toBe(game.phaseSince);
+    });
+});
+
+describe('送る出来事', () => {
+    it('since がないときは全部、対戦の途中は新しい16件だけを送る', () => {
+        const players = Array.from({ length: 2 }, (_, i) => ({ name: `p${i}`, isCPU: true }));
+        const settings = definition.settings.defaults();
+        const random = () => 0.3;
+        const game = definition.create({ players, settings, random, now: 0 });
+        for (let i = 0; i < 400 && game.events.length < 30 && !game.isOver(); i++) definition.cpu.step(game, { settings, random, now: i });
+        const all = definition.view(game, 0, { since: null }).events;
+        expect(all.length).toBeGreaterThanOrEqual(30);
+        expect(definition.view(game, 0, { since: game.logTotal }).events).toEqual(all.slice(-16));
+        expect(definition.spectatorView(game, { since: game.logTotal }).events).toHaveLength(16);
     });
 });
