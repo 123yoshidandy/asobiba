@@ -6,7 +6,7 @@
  */
 
 import { cardHtml, backHtml, chipHtml } from './art.js';
-import { evaluate, evaluateBest, bestFive, bringInKey, upScore, ANTE, BRING_IN, BET_UNITS, MAX_RAISES, START_CHIPS } from './game.js';
+import { evaluate, evaluateBest, evaluateLow, bestFive, bringInKey, upScore, ANTE, BRING_IN, BET_UNITS, MAX_RAISES, START_CHIPS } from './game.js';
 
 const pic = (body) => `<div class="pic">${body}</div>`;
 const caption = (lines) => `<div class="pic-cap">${lines.map(line => `<div>${line}</div>`).join('')}</div>`;
@@ -26,10 +26,10 @@ const rows = (categories) => `<div class="pic-stack">${categories.map(category =
     return `<div class="pic-line">${row(ups(SAMPLES[category]))}<span class="pic-name">${ev.name}</span></div>`;
 }).join('')}</div>`;
 
-// 7枚の手：いちばん強い5枚の外を暗くして、役の名前を添える
-const sevenLine = (cards, { win = false } = {}) => {
-    const best = bestFive(cards);
-    const ev = evaluateBest(cards);
+// 7枚の手：役に使う5枚の外を暗くして、役の名前を添える
+const sevenLine = (cards, { win = false, razz = false } = {}) => {
+    const best = bestFive(cards, razz);
+    const ev = razz ? evaluateLow(cards) : evaluateBest(cards);
     return `<div class="pic-line ${win ? 'won' : ''}">${row(ups(cards, { dim: cards.filter(c => !best.cards.includes(c)) }))}<span class="pic-name">${ev.name}${win ? ' <b class="pic-mark ok">勝ち</b>' : ''}</span></div>`;
 };
 
@@ -69,8 +69,14 @@ const SCENES = {
         ['フォールド', 'この手を降りる。それまでに出した分は戻らない']
     ].map(([name, text]) => `<div class="pic-line"><b class="pic-act">${name}</b><span>${text}</span></div>`).join('')}</div>`),
 
-    // ショーダウン：7枚のうち、いちばん強い5枚の役で比べる
-    best: () => {
+    // ショーダウン：7枚のうち、いちばん強い5枚の役で比べる。ラズ（variant）は、いちばん低い5枚
+    best: (variant) => {
+        if (variant === 'razz') {
+            const a = ['8S', '6D', '4C', '2H', 'AS', 'KD', 'KC'];
+            const b = ['7S', '7H', '6C', '5H', '3S', '2D', '9C'];
+            const winner = evaluateLow(a).score > evaluateLow(b).score ? a : b;
+            return pic(`<div class="pic-stack">${sevenLine(a, { win: winner === a, razz: true })}${sevenLine(b, { win: winner === b, razz: true })}</div>${caption(['ラズは、低い5枚で比べる（外れた2枚は暗く）', 'いちばん高い札が低いほうが勝ち'])}`);
+        }
         const a = ['KS', 'KD', '4C', '4H', '9S', '2D', '7C'];
         const b = ['QS', 'QD', 'QC', '7H', '2S', 'JD', '3C'];
         const winner = evaluateBest(a).score > evaluateBest(b).score ? a : b;
@@ -91,5 +97,5 @@ const SCENES = {
 };
 
 export function renderHelpPictures(root = document) {
-    root.querySelectorAll('[data-pic]').forEach(el => { el.innerHTML = SCENES[el.dataset.pic](); });
+    root.querySelectorAll('[data-pic]').forEach(el => { el.innerHTML = SCENES[el.dataset.pic](el.dataset.variant); });
 }

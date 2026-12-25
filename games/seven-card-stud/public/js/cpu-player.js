@@ -5,6 +5,8 @@
  * - 手の強さ（strengthOf）：その手が、同じ枚数のランダムな手の何割に勝つか（0〜1）。役ごとの出やすさの表に、役の中の数字の大きさを足して出す
  * - 相手に勝つ確率（equity）は、ポットオッズ（コールに出す額 ÷ コールしたあとのポット）と比べて、降りる・続ける・上げるを決める
  *
+ * - ラズ（view.razz）では、良い（低い）手ほど強さが高い。役の表の代わりに、同じ枚数のランダムな手を固定の種で引いて比べる
+ *
  * - easy（やさしい）は、降りずについていき、強い手では上げず、弱い手で賭けることがある（表の札も、ポットオッズも見ない）。ときどきでたらめな手も打つ
  * - normal（ふつう）は、相手の表向きの札（ペアが見えているか・高い札が並ぶか）と、ポットオッズで判断する。自分の手には、これから来る札の伸びも少し見込む。判断に少し揺れがある
  * - strong（つよい）は、見えている札（自分の札・全員の表の札・降りた人の表の札）を除いた残りから、相手の伏せ札と、これから配られる札を何十回も引いて、
@@ -12,7 +14,7 @@
  *   ときどきブラフ（弱い手で、強そうな表の札を見せて賭ける）を使う。ヒントは、ブラフを使わない
  */
 
-import { DECK, CARDS_EACH, evaluateBest, rankValue, suitOf } from './game.js';
+import { DECK, CARDS_EACH, evaluateBest, evaluateLow, evaluatorFor, lowValue, rankValue, suitOf } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
@@ -85,8 +87,40 @@ export function strengthOf(ev, count) {
     return table.below[ev.category] + table.width[ev.category] * within(ev);
 }
 
+// ラズの手の強さ：同じ枚数のランダムな手の、何割より良いか。比べる手は、枚数ごとに1回だけ作る（固定の種）
+const LOW_SAMPLES = 2000;
+const lowTables = new Map();
+function lowStrength(cards) {
+    let table = lowTables.get(cards.length);
+    if (!table) {
+        const random = createRandom(0x52415A5A + cards.length);
+        const deck = [...DECK];
+        table = Array.from({ length: LOW_SAMPLES }, () => {
+            for (let i = 0; i < cards.length; i++) {
+                const j = i + Math.floor(random() * (deck.length - i));
+                [deck[i], deck[j]] = [deck[j], deck[i]];
+            }
+            return evaluateLow(deck.slice(0, cards.length)).score;
+        }).sort((a, b) => a - b);
+        lowTables.set(cards.length, table);
+    }
+    const score = evaluateLow(cards).score;
+    // score より小さい数と、以下の数の中ほど
+    const count = (test) => {
+        let lo = 0;
+        let hi = table.length;
+        while (lo < hi) {
+            const mid = (lo + hi) >> 1;
+            if (test(table[mid])) lo = mid + 1;
+            else hi = mid;
+        }
+        return lo;
+    };
+    return (count(v => v < score) + count(v => v <= score)) / 2 / table.length;
+}
+
 // いまの札（1〜7枚）の、役としての強さ
-export const madeStrength = (cards) => strengthOf(evaluateBest(cards), cards.length);
+export const madeStrength = (cards, razz = false) => (razz ? lowStrength(cards) : strengthOf(evaluateBest(cards), cards.length));
 
 // 「上位○%」（画面に出す）
 export const topPercent = (s) => Math.max(1, Math.round((1 - s) * 100));
@@ -130,9 +164,12 @@ function drawBonus(cards, street) {
 // 相手の強さは、表の札の組み合わせ（ペアが見えているか・高い札が並ぶか）から見込む。伏せ札・賭け方は読まない
 export function visibleEquity(view) {
     const cards = ownCards(view);
-    const s = 0.5 + (madeStrength(cards) - 0.5) * REALIZE[view.street] + drawBonus(cards, view.street);
+    const razz = !!view.razz;
+    const s = 0.5 + (madeStrength(cards, razz) - 0.5) * REALIZE[view.street] + (razz ? 0 : drawBonus(cards, view.street));
+    // 表が1枚のときの見込み：ふつうは高い札ほど強い。ラズは低い札ほど強い
+    const single = (card) => (razz ? (13 - lowValue(card)) / 12 : (rankValue(card) - 2) / 12);
     return opponentsOf(view).reduce((eq, p) => {
-        const showing = p.up.length >= 2 ? madeStrength(p.up) : 0.4 + 0.2 * ((rankValue(p.up[0]) - 2) / 12);
+        const showing = p.up.length >= 2 ? madeStrength(p.up, razz) : 0.4 + 0.2 * single(p.up[0]);
         const mu = clamp(0.5 + 0.4 * (showing - 0.5), 0.3, 0.8);
         return eq * beat(s, mu, 0.5);
     }, 1);
@@ -144,6 +181,7 @@ export function monteCarloEquity(view, random, samples, model = true) {
     const mine = ownCards(view);
     const foes = opponentsOf(view);
     if (foes.length === 0) return 1;
+    const evaluateHand = evaluatorFor(view.razz);
     const seen = new Set(mine);
     view.players.forEach(p => p.up.forEach(c => seen.add(c)));
     const base = DECK.filter(card => !seen.has(card));
@@ -166,7 +204,7 @@ export function monteCarloEquity(view, random, samples, model = true) {
             let holeScore = -1;
             for (let k = 0; k < tries; k++) {
                 const candidate = Array.from({ length: p.downCount }, draw);
-                const score = evaluateBest([...p.up, ...candidate]).score;
+                const score = evaluateHand([...p.up, ...candidate]).score;
                 if (score > holeScore) {
                     if (hole) hole.forEach(giveBack);
                     hole = candidate;
@@ -179,12 +217,12 @@ export function monteCarloEquity(view, random, samples, model = true) {
         });
         const mineFinal = [...mine];
         while (mineFinal.length < CARDS_EACH) mineFinal.push(draw());
-        const mineScore = evaluateBest(mineFinal).score;
+        const mineScore = evaluateHand(mineFinal).score;
         let best = -1;
         let ties = 0;
         finals.forEach(cards => {
             while (cards.length < CARDS_EACH) cards.push(draw());
-            const score = evaluateBest(cards).score;
+            const score = evaluateHand(cards).score;
             if (score > best) {
                 best = score;
                 ties = 1;
@@ -257,8 +295,8 @@ function showy(view, intent, profile, random) {
     if (intent !== 'passive' || view.street < 5 || !legal.check || legal.bet === null) return intent;
     const foes = opponentsOf(view);
     if (foes.length === 0 || foes.length > 2 || random() >= profile.bluff) return intent;
-    const mineUp = madeStrength(view.players[view.you].up);
-    const foeUp = Math.max(...foes.map(p => madeStrength(p.up)));
+    const mineUp = madeStrength(view.players[view.you].up, view.razz);
+    const foeUp = Math.max(...foes.map(p => madeStrength(p.up, view.razz)));
     return mineUp >= 0.6 && mineUp > foeUp + 0.1 ? 'aggressive' : intent;
 }
 
@@ -268,7 +306,7 @@ export function plan(view, random, profile = PROFILES.normal) {
     const { legal } = view;
     if (profile.random) return { command: randomMove(legal, random), equity: null };
     if (profile.wild && random() < profile.wild) return { command: randomMove(legal, random), equity: null };
-    if (profile.simple) return { command: finalize(legal, simpleBet(view, madeStrength(ownCards(view)), random)), equity: null };
+    if (profile.simple) return { command: finalize(legal, simpleBet(view, madeStrength(ownCards(view), view.razz), random)), equity: null };
     let equity = profile.model
         ? monteCarloEquity(view, random, profile.samples, true)
         : visibleEquity(view);
@@ -286,8 +324,8 @@ export function adviceFromView(view) {
     if (!view || view.phase === 'end' || view.you === null || view.turn !== view.you) return null;
     const random = cpuRandom(view.pot * 131 + view.down.length, view.moves ?? 0, view.you);
     const { command, equity } = plan(view, random, { ...PROFILES.strong, samples: 160, hint: true });
-    const ev = evaluateBest(ownCards(view));
-    return { command, label: ev.label, name: ev.name, equity, top: view.street === CARDS_EACH ? topPercent(strengthOf(ev, CARDS_EACH)) : null };
+    const ev = evaluatorFor(view.razz)(ownCards(view));
+    return { command, label: ev.label, name: ev.name, equity, top: view.street === CARDS_EACH ? topPercent(madeStrength(ownCards(view), view.razz)) : null };
 }
 
 export const suggestFromView = (view) => adviceFromView(view)?.command ?? null;

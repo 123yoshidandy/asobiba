@@ -12,11 +12,11 @@ describe('ゲームの定義', () => {
     });
 
     it('部屋の設定：既定はふつう・10回。古い強さの名前や知らない値は読み替える', () => {
-        expect(definition.settings.defaults()).toEqual({ level: 'normal', hands: '10' });
+        expect(definition.settings.defaults()).toEqual({ level: 'normal', hands: '10', rule: 'high' });
         const current = definition.settings.defaults();
-        expect(definition.settings.validate({ level: 'hard', hands: '30' }, current)).toEqual({ level: 'strong', hands: '30' });
-        expect(definition.settings.validate({ level: 'x', hands: '7' }, current)).toEqual({ level: 'normal', hands: '10' });
-        expect(definition.settings.validate({ hands: 20 }, current)).toEqual({ level: 'normal', hands: '20' });
+        expect(definition.settings.validate({ level: 'hard', hands: '30' }, current)).toEqual({ level: 'strong', hands: '30', rule: 'high' });
+        expect(definition.settings.validate({ level: 'x', hands: '7' }, current)).toEqual({ level: 'normal', hands: '10', rule: 'high' });
+        expect(definition.settings.validate({ hands: 20 }, current)).toEqual({ level: 'normal', hands: '20', rule: 'high' });
     });
 
     it('設定どおりにゲームを作る', () => {
@@ -85,5 +85,19 @@ describe('ゲームの定義', () => {
         definition.actions.command({ game, seat: game.turn, message: {}, reject });
         expect(errors).toHaveLength(3);
         expect(game.commands).toHaveLength(0);
+    });
+});
+
+describe('送る出来事', () => {
+    it('since がないときは全部、対戦の途中は新しい16件だけを送る', () => {
+        const players = Array.from({ length: 4 }, (_, i) => ({ name: `p${i}`, isCPU: true }));
+        let value = 7;
+        const random = () => (value = value * 16807 % 2147483647) / 2147483647;
+        const game = definition.create({ players, settings: definition.settings.defaults(), random, now: 0 });
+        for (let i = 0; i < 1000 && game.events.length < 30; i++) definition.cpu.step(game, { random, now: i });
+        const all = definition.view(game, 0, { since: null }).events;
+        expect(all.length).toBeGreaterThanOrEqual(30);
+        expect(definition.view(game, 0, { since: game.logTotal }).events).toEqual(all.slice(-16));
+        expect(definition.spectatorView(game, { since: game.logTotal }).events).toHaveLength(16);
     });
 });

@@ -6,7 +6,7 @@
  * ほかの人の席は上に1人1行で並べ（表の札は見え、伏せ札は裏向き）、真ん中にポットと場面の説明を出し、自分の7枚は下に置く
  */
 
-import { MAX_RAISES, HAND_COUNTS, STREET_NAMES, evaluateBest, splitResult } from './game.js';
+import { MAX_RAISES, HAND_COUNTS, STREET_NAMES, evaluatorFor, splitResult } from './game.js';
 import { LEVELS, normalizeLevel, adviceFromView } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -25,6 +25,7 @@ const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const COUNTS = { 2: '2人', 3: '3人', 4: '4人', 5: '5人' };
 const HANDS = Object.fromEntries(HAND_COUNTS.map(n => [n, `${n}回`]));
+const RULES = { high: '強い役', razz: 'ラズ' };   // ラズは弱い手が勝つ
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 1100, bringin: 800, first: 500, street: 900, check: 500, bet: 700, raise: 700, call: 650, fold: 600, showdown: 4600, win: 2200, out: 1200 };
 
@@ -38,10 +39,11 @@ function loadSettings(key = SETTINGS_KEY) {
         return {
             count: count >= 2 && count <= 5 ? count : 4,
             level: normalizeLevel(saved.level),
-            hands: HAND_COUNTS.includes(Number(saved.hands)) ? Number(saved.hands) : 10
+            hands: HAND_COUNTS.includes(Number(saved.hands)) ? Number(saved.hands) : 10,
+            rule: saved.rule === 'razz' ? 'razz' : 'high'
         };
     } catch {
-        return { count: 4, level: 'normal', hands: 10 };
+        return { count: 4, level: 'normal', hands: 10, rule: 'high' };
     }
 }
 
@@ -71,7 +73,8 @@ export default class UI {
             maxPlayers: 5,
             settings: [
                 { key: 'level', label: 'CPU の強さ', options: options(LEVELS) },
-                { key: 'hands', label: 'ハンド数', options: options(HANDS) }
+                { key: 'hands', label: 'ハンド数', options: options(HANDS) },
+                { key: 'rule', label: '勝ち方', options: options(RULES) }
             ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onUpdate(),
@@ -149,9 +152,9 @@ export default class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { count, level, hands } = this.settings;
+        const { count, level, hands, rule } = this.settings;
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true }))];
-        this.startGame({ players, options: { hands }, level });
+        this.startGame({ players, options: { hands, razz: rule === 'razz' }, level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -188,6 +191,7 @@ export default class UI {
         choose('#count', 'count', Number);
         choose('#level', 'level', normalizeLevel);
         choose('#hands', 'hands', Number);
+        choose('#rule', 'rule', String);
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
@@ -256,6 +260,7 @@ export default class UI {
         segment('#count', COUNTS, this.settings.count);
         segment('#level', LEVELS, this.settings.level);
         segment('#hands', HANDS, this.settings.hands);
+        segment('#rule', RULES, this.settings.rule);
     }
 
     renderTitleArt() {
@@ -599,7 +604,7 @@ export default class UI {
         if (d.phase === 'end') return '終了';
         if (d.reveal) return `第${d.handNo}/${d.handTotal}ハンド・ショーダウン`;
         const raise = d.betMade ? `・レイズあと${MAX_RAISES - d.raises}回` : '';
-        return `第${d.handNo}/${d.handTotal}ハンド・${STREET_NAMES[d.street]}（単位${d.unit}）${raise}`;
+        return `${d.razz ? 'ラズ・' : ''}第${d.handNo}/${d.handTotal}ハンド・${STREET_NAMES[d.street]}（単位${d.unit}）${raise}`;
     }
 
     // 真ん中：ポットと、場面に応じた表示（勝ち・ヒント・直前のハンドの結果）
@@ -677,7 +682,7 @@ export default class UI {
         const active = d.phase !== 'end' && d.turn === you;
         $('#me').className = `me ${active ? 'active' : ''}`;
         const all = this.myCards().map(c => c.card);
-        const ev = all.length > 0 ? evaluateBest(all) : null;
+        const ev = all.length > 0 ? evaluatorFor(d.razz)(all) : null;
         const label = ev && me.inHand ? `<span class="me-hand" title="いまの手">${escapeHtml(ev.label)}</span>` : '';
         const state = me.status === 'out' ? '<span class="badge out">脱落</span>' : d.phase === 'end' ? '' : !me.inHand ? '<span class="badge fold">降り</span>' : me.allIn ? '<span class="badge allin">オールイン</span>' : me.street > 0 && this.betting() ? `<span class="s-bet">賭け ${me.street}</span>` : '';
         $('#me').innerHTML = `<span class="me-name">${escapeHtml(me.name)}</span>${d.dealer === you ? '<span class="dealer" title="親">親</span>' : ''}${this.saysHtml(you)}
