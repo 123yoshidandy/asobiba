@@ -14,11 +14,12 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
         players: game.players.map(p => ({ id: p.id, name: p.name, isCPU: p.isCPU, taken: p.taken })),
         turn: over ? null : game.turn,
         round: game.round,
-        ply: game.commands.length,        // 打った手の数（終局のあとの見返しに使う）
+        ply: game.commands.filter(c => c.command.type !== 'timeout').length,   // 打った手の数（終局のあとの見返しに使う）
         config: { piles, layout, maxStones, rule, limit },
         misere: game.misere,
         odd: game.odd,
         wythoff: game.wythoff,
+        kayles: game.kayles,
         limit: game.limit,
         piles: [...game.piles],
         initial: [...game.initial],

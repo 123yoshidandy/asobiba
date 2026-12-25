@@ -12,6 +12,7 @@ import { addRecord } from './records.js';
 import * as Motion from './motion/motion.js';
 import { createSaveSlot } from './safe-storage.js';
 import { STALL_MESSAGE, createStallGuard } from './cpu-levels.js';
+import { withClockController } from './clock-kit.js';
 
 const CPU_DELAY_MS = [650, 900];    // CPU が石を取るまでの間（毎回少しずつ違う）
 const CPU_AFTER_TURN_MS = 450;      // 手番が CPU に移ったときは、前の人の結果を見せる分だけ長く待つ
@@ -25,7 +26,7 @@ export const loadSavedGame = () => saveSlot.load();
 export const peekSavedGame = () => saveSlot.peek();   // 再生せずに読む（タイトルで「続きから」を出すか決めるとき）
 export const clearSavedGame = () => saveSlot.clear();
 
-export default class LocalGameController {
+class LocalGameController {
     // CPU が進まないときに、次の予約をやめる
     stallGuard = createStallGuard();
 
@@ -156,3 +157,6 @@ export default class LocalGameController {
         this.cancelCpu();
     }
 }
+
+// 持ち時間（時間切れのタイマーと、隠れている間の一時停止）は clock-kit.js
+export default withClockController(LocalGameController);

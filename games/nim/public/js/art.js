@@ -28,3 +28,13 @@ export function titleArtSvg() {
     return `<div class="title-stones">${rows.map((n, r) => `<div class="title-row">${Array.from({ length: n }, (_, i) =>
         `<span class="title-stone${r === 2 && i >= 3 ? ' pick' : ''}">${stoneSvg(r * 5 + i)}</span>`).join('')}</div>`).join('')}</div>`;
 }
+
+// ケイレスのピン。色は石と同じ class で付ける（選んだ・おすすめの見た目が同じになる）
+export function pinSvg() {
+    return `<svg class="stone-svg pin-svg" viewBox="0 0 40 100" aria-hidden="true">
+        <ellipse class="stone-shadow" cx="20" cy="95" rx="15" ry="4"/>
+        <path class="stone-body" d="M20 4C28 4 30 14 27 23C24 32 25 37 29 46C35 58 37 68 35 79C33 90 29 94 28 95H12C11 94 7 90 5 79C3 68 5 58 11 46C15 37 16 32 13 23C10 14 12 4 20 4Z"/>
+        <path class="pin-band" d="M14.6 30H25.4M15 36H25"/>
+        <ellipse class="stone-shine" cx="13" cy="64" rx="3" ry="11"/>
+    </svg>`;
+}

@@ -1,12 +1,12 @@
 /**
  * 遊び方の図：画面と同じ石（art.js の stoneSvg・.stone）で、小さな場面を描く
  * index.html の [data-pic] の中に描く（docs/help-pictures.md）
- *   場面：goal / take / ng / limit / misere / nimsum / winmove
+ *   場面：goal / take / ng / limit / misere / kayles / nimsum / winmove
  * 数・勝ちの手は nim-math.js の関数で計算する
  */
 
-import { stoneSvg } from './art.js';
-import { nimSum, winningMoves, applyMove, legalMoves } from './nim-math.js';
+import { stoneSvg, pinSvg } from './art.js';
+import { nimSum, winningMoves, applyMove, legalMoves, kaylesApply, segmentsOf } from './nim-math.js';
 
 // 石1つ。kind：'' ふつう、pick（取る石：金色）、gone（取られたあと：うすい輪）、ng（取れない石）、last（最後の1個）
 const stone = (seed, kind = '') => `<span class="ps ${kind}">${stoneSvg(seed)}</span>`;
@@ -64,6 +64,18 @@ const SCENES = {
         return `<div class="pic">${panel(`<div class="pic-seq">${piles(start, (n, i) => (i === move.pile ? { take: move.count } : {}))}<span class="pic-arrow">→</span>${piles(after)}</div>`, 'ミゼアの終盤')}${caption([
             `山${move.pile + 1}から${move.count}個取って、1個の山を<b>${after.length}つ</b>残す`,
             '相手は1個ずつ取るしかなく、<b>最後の1個を取らされる</b>'
+        ])}</div>`;
+    },
+
+    // ケイレス：まん中の1本を倒して、左右を同じ長さに分ける
+    kayles: () => {
+        const start = Array(7).fill(1);
+        const move = { pile: 3, count: 1 };
+        const after = kaylesApply(start, move);
+        const row = (pins, pick = null) => `<span class="pic-pins">${pins.map((up, i) => `<span class="pp${!up ? ' gone' : pick && i >= pick.pile && i < pick.pile + pick.count ? ' pick' : ''}">${pinSvg()}</span>`).join('')}</span>`;
+        return `<div class="pic">${panel(`<div class="pic-seq">${row(start, move)}<span class="pic-arrow">→</span>${row(after)}</div>`, 'まん中の1本を倒す')}${caption([
+            `ピンが <b>${segmentsOf(after).join('本と')}本</b>の並びに分かれる`,
+            'あとは相手の手を反対側でまねると、<b>最後の1本は自分のもの</b>'
         ])}</div>`;
     },
 

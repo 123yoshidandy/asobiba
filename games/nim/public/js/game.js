@@ -10,6 +10,8 @@
  *   - misere（ミゼア）：最後の石を取った人の負け
  *   - odd（奇数で勝ち）：全部なくなったとき、取った数の合計が奇数の人の勝ち。石の総数は奇数にする
  *   - wythoff（ワイソフのゲーム）：山は2つ。1つの山から好きな数か、両方の山から同じ数を取る。最後の石を取った人の勝ち
+ *   - kayles（ケイレス）：1列に並んだピンから、1本か隣り合う2本を倒す。最後のピンを倒した人の勝ち（倒せなくなった人の負け）。
+ *     piles はピンの位置ごとの 1（立っている）・0（倒れた）。手は { pile: 左はしの位置, count: 1 か 2 }。山の数・石の数・上限の設定は使わない
  * - limit：1回に取れる数の上限（2〜4。0 は上限なし）
  * - 山の数（piles）は 3〜5。layout が standard なら、山の数ごとの決まった並び、random なら、各山が 1〜maxStones 個（シードから決まる）
  *
@@ -19,7 +21,8 @@
  */
 
 import { createRandom, createSeed } from './random.js';
-import { applyMove, maxTake, totalStones, BOTH } from './nim-math.js';
+import { applyMove, maxTake, totalStones, BOTH, kaylesApply } from './nim-math.js';
+import { withClock } from './clock-kit.js';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 2;
@@ -29,7 +32,9 @@ export const DEFAULT_PILES = 3;
 export const STONE_CHOICES = [5, 7, 9];        // ランダム配置で、1つの山に置く石の最大
 export const DEFAULT_MAX_STONES = 7;
 export const LIMIT_CHOICES = [0, 2, 3, 4];     // 1回に取れる数の上限（0 は上限なし）
-export const RULES = { normal: '最後を取ると勝ち', misere: '最後を取ると負け（ミゼア）', odd: '取った数が奇数の人の勝ち', wythoff: '2山・両方から同じ数も取れる（ワイソフ）' };
+export const RULES = { normal: '最後を取ると勝ち', misere: '最後を取ると負け（ミゼア）', odd: '取った数が奇数の人の勝ち', wythoff: '2山・両方から同じ数も取れる（ワイソフ）', kayles: '1列のピンを1本か隣り合う2本ずつ倒す（ケイレス）' };
+export const KAYLES_PINS = 13;                 // ケイレスの標準の本数
+export const KAYLES_RANDOM = [10, 16];         // ランダム配置の本数の幅（途中の1本が、初めから抜けている）
 export const WYTHOFF_LAYOUT = [7, 12];         // ワイソフの標準の並び（先手が勝てる）
 export const WYTHOFF_EXTRA = 5;                // ワイソフのランダム配置は、山が2つなので石を多めにする
 export const LAYOUTS = { standard: '標準', random: 'ランダム' };
@@ -58,13 +63,14 @@ export function normalizeOptions(options = {}) {
         layout: normalizeLayout(options.layout),
         maxStones: normalizeMaxStones(options.maxStones),
         rule: normalizeRule(options.rule),
-        // ワイソフに、取れる数の上限はない
-        limit: options.rule === 'wythoff' ? 0 : normalizeLimit(options.limit)
+        // ワイソフとケイレスに、取れる数の上限の設定はない
+        limit: options.rule === 'wythoff' || options.rule === 'kayles' ? 0 : normalizeLimit(options.limit)
     };
 }
 
 // 最初の山の並び
 export function initialPiles({ piles, layout, maxStones, rule }, seed) {
+    if (rule === 'kayles') return initialPins(layout, seed);
     if (layout === 'standard') return [...standardPiles(piles, rule)];
     const random = createRandom(seed);
     const two = rule === 'wythoff';
@@ -79,7 +85,17 @@ export function initialPiles({ piles, layout, maxStones, rule }, seed) {
     return list;
 }
 
-export default class Game {
+// ケイレスの最初の並び
+function initialPins(layout, seed) {
+    if (layout === 'standard') return Array(KAYLES_PINS).fill(1);
+    const random = createRandom(seed);
+    const [min, max] = KAYLES_RANDOM;
+    const pins = Array(min + Math.floor(random() * (max - min + 1))).fill(1);
+    pins[1 + Math.floor(random() * (pins.length - 2))] = 0;
+    return pins;
+}
+
+class Game {
     // players: [{ name, isCPU }]（2人）、options: { seed, piles, layout, maxStones, rule, limit }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}人です`);
@@ -88,6 +104,7 @@ export default class Game {
         this.misere = this.options.rule === 'misere';
         this.odd = this.options.rule === 'odd';
         this.wythoff = this.options.rule === 'wythoff';
+        this.kayles = this.options.rule === 'kayles';
         this.limit = this.options.limit;
         this.players = players.map((p, id) => ({
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, taken: 0
@@ -137,6 +154,7 @@ export default class Game {
 
     // { type: 'take', pile, count }：pile 番目の山（0 から）から count 個の石を取る
     take(seat, pile, count) {
+        if (this.kayles) return this.knock(seat, pile, count);
         const both = this.wythoff && pile === BOTH;
         if (!both && (!Number.isInteger(pile) || pile < 0 || pile >= this.piles.length)) return this.fail('その山はありません');
         if (!Number.isInteger(count) || count < 1) return this.fail('1個以上取ってください');
@@ -160,6 +178,23 @@ export default class Game {
         return { type: 'take', pile, count };
     }
 
+    // ケイレス：pile の位置から右へ count 本（1か2）のピンを倒す
+    knock(seat, pile, count) {
+        if (!Number.isInteger(pile) || pile < 0 || pile >= this.piles.length) return this.fail('そのピンはありません');
+        if (count !== 1 && count !== 2) return this.fail('倒せるのは1本か、隣り合う2本です');
+        if (pile + count > this.piles.length || !this.piles.slice(pile, pile + count).every(Boolean)) return this.fail('そこは、もう倒れています');
+        const player = this.players[seat];
+        this.piles = kaylesApply(this.piles, { pile, count });
+        player.taken += count;
+        this.lastMove = { seat, pile, count };
+        const left = totalStones(this.piles);
+        this.emit({ type: 'take', seat, pile, count, left });
+        this.log(`${player.name}：左から${pile + 1}本目${count === 2 ? `と${pile + 2}本目` : ''}のピンを倒した（残り${left}本）`);
+        if (left === 0) this.endGame([seat], seat);
+        else this.endTurn();
+        return { type: 'take', pile, count };
+    }
+
     // ---- 進行 ----
 
     endTurn() {
@@ -180,7 +215,9 @@ export default class Game {
         const results = this.results();
         this.emit({ type: 'end', winners: [...this.winners], results, lastSeat });
         const last = this.players[lastSeat].name;
-        this.log(this.odd
+        this.log(this.kayles
+            ? `${last}が最後のピンを倒した。${last}の勝ちです`
+            : this.odd
             ? `全部なくなった。取った数が奇数の${this.players[this.winners[0]].name}の勝ちです`
             : this.misere
             ? `${last}が最後の石を取ったので負け。${this.players[this.winners[0]].name}の勝ちです`
@@ -234,3 +271,12 @@ export default class Game {
         return game;
     }
 }
+
+// 持ち時間（options.clock。clock-kit.js）。時間切れは、手番の側の負け
+export default withClock(Game, {
+    finish: (game, winner) => {
+        game.phase = 'end';
+        game.winners = [winner];
+    },
+    endEvent: (game, winner) => ({ winners: [winner], results: game.results(), lastSeat: 1 - winner })
+});
