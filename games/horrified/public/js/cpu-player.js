@@ -1,16 +1,25 @@
 /**
  * CPU（ヒントと同じ関数で手を選ぶ）
  * - 英雄の番：残りのアクションの並びをビーム探索で試し、盤面の評価が一番高い並びの先頭を打つ。良くならなければ手番を終える
- * - 怪物の番の選択：標的は、防げる英雄 → 村人 → 英雄の順。防御は、いちばん要らないアイテムを捨てて必ず防ぐ
- * - 特典：夜更かし・差し入れ・探し物はすぐ使う。夜明けは、手番を終えるときに怪物のそばに人がいれば使う
+ * - 評価には、次の怪物の番の見込み（残りの怪物カードを1枚ずつ当てはめた、恐怖とアイテムの損の平均）を入れる
+ * - 怪物の番の選択：標的は、恐怖が上がりにくくアイテムを失いにくい相手。防御は、いちばん要らないアイテムを捨てて必ず防ぐ
+ * - 特典：夜更かし・差し入れ・探し物はすぐ使う。夜明けは、手番を終えるときに次の怪物の番の見込みが重ければ使う
  * 見てよい情報だけを使い（袋・山札の並びは見ない）、ゲームの乱数は使わない。同じ状態なら同じ手を打つ
  */
 
-import { LOCATIONS, NEIGHBORS, DIST, ITEMS, COLORS, MONSTER, VILLAGERS, PERK_CARDS, LOCATION_COUNT } from './data.js';
+import {
+    LOCATIONS, NEIGHBORS, DIST, stepToward, ITEMS, COLORS, MONSTER, MONSTER_CARDS, VILLAGERS, PERK_CARDS, LOCATION_COUNT, TERROR_MAX
+} from './data.js';
 import Game from './game.js';
 
-const BEAM = 6;
-const MAX_DEPTH = 5;
+// 読みの幅と深さ（時間ではなく数で打ち切る）
+const BEAM = 16;
+const MAX_DEPTH = 7;
+// 評価の重み。持っているアイテムと、目的への近さの釣り合いが崩れると、抱え込んで進まなくなる
+const RISK_WEIGHT = 160;      // 次の怪物の番の見込み
+const PROGRESS_WEIGHT = 1.4;  // 目的の進み
+const REACH_WEIGHT = 0.8;     // 目的に手が届く近さ
+const HELD_WEIGHT = 8;        // 要る色のアイテムを持っていること（強さ1あたり）
 
 // ---- 目的に要るもの ----
 
@@ -73,6 +82,108 @@ export function minimalSet(ids, need) {
 const strengthOf = (ids) => ids.reduce((s, id) => s + ITEMS[id].strength, 0);
 const ofColor = (items, color) => items.filter(id => ITEMS[id].color === color);
 
+// ---- 次の怪物の番の見込み ----
+// 怪物カードの中身と、めくられたカード（捨て札）は公開情報。残りのカードを1枚ずつ当てはめる（並びは見ない）
+
+// ダイス n 個の命中数の分布（p は1個が命中になる確率）
+function hitDist(n, p) {
+    let d = [1];
+    for (let k = 0; k < n; k++) {
+        const next = new Array(d.length + 1).fill(0);
+        d.forEach((v, h) => { next[h] += v * (1 - p); next[h + 1] += v * p; });
+        d = next;
+    }
+    return d;
+}
+const DISTS = [0, 1, 2, 3].map(n => [hitDist(n, 1 / 3), hitDist(n, 1 / 2)]);
+
+// 襲われた相手ごとの見込み：{ terror（恐怖が上がる確率）, items（捨てるアイテムの数の期待値） }
+export function strikeOdds(dice, golem, items) {
+    const d = DISTS[dice][golem ? 1 : 0];
+    let terror = 0, loss = 0;
+    for (let h = 1; h < d.length; h++) {
+        if (items === null || items < h) terror += d[h];
+        else loss += d[h] * h;
+    }
+    return { terror, items: loss };
+}
+
+const ITEM_COST = 0.12;   // アイテム1つを捨てる重さ（恐怖1つを1とする）
+const oddsCost = (o) => o.terror + o.items * ITEM_COST;
+
+// カード1枚ぶんの怪物の番で、増える恐怖とアイテムの損の見込み
+function cardCost(g, card) {
+    const locs = g.monsters.map(m => (m.defeated ? null : m.loc));
+    const villagers = [...g.villagers];
+    let frenzy = g.frenzy;
+    const nearest = (from) => {
+        let l = -1, best = Infinity, hero = false;
+        g.players.forEach(p => {
+            const d = DIST[from][p.loc];
+            if (d < best || (d === best && (!hero || p.loc < l))) { best = d; l = p.loc; hero = true; }
+        });
+        villagers.forEach(at => {
+            if (at === null) return;
+            const d = DIST[from][at];
+            if (d < best || (d === best && !hero && at < l)) { best = d; l = at; hero = false; }
+        });
+        return l;
+    };
+    const walk = (i, steps) => {
+        const to = nearest(locs[i]);
+        for (let k = 0; k < steps && locs[i] !== to; k++) locs[i] = stepToward(locs[i], to);
+    };
+    const put = (v, at) => { if (villagers[v] === null && VILLAGERS[v].home !== at) villagers[v] = at; };
+    const ev = card.event;
+    const target = ev.monster ? g.monsters.findIndex((m, i) => m.key === ev.monster && locs[i] !== null) : -1;
+    if (ev.type === 'villager') put(ev.villager, ev.at);
+    else if (ev.type === 'frenzy') {
+        for (let k = 1; k <= locs.length; k++) {
+            const i = (Math.max(frenzy, 0) + k) % locs.length;
+            if (locs[i] !== null) { frenzy = i; break; }
+        }
+    } else if (target >= 0 && ev.type === 'hunt') walk(target, ev.steps);
+    else if (target >= 0 && ev.type === 'call') put(ev.villager, locs[target]);
+    let cost = 0;
+    card.strike.icons.forEach(icon => {
+        const i = icon === 'frenzy' ? frenzy : g.monsters.findIndex(m => m.key === icon);
+        if (i < 0 || locs[i] === null) return;
+        walk(i, card.strike.steps);
+        const at = locs[i];
+        const key = g.monsters[i].key;
+        const dice = card.strike.dice;
+        let worst = null;
+        g.players.forEach(p => {
+            if (p.loc !== at) return;
+            const c = oddsCost(strikeOdds(dice, key === 'golem', p.items.length));
+            if (worst === null || c < worst) worst = c;
+        });
+        villagers.forEach(l => {
+            if (l !== at) return;
+            // 村人は倒れると、恐怖に加えて特典ももらえなくなる
+            const c = strikeOdds(dice, key === 'golem', null).terror * 1.25;
+            if (worst === null || c < worst) worst = c;
+        });
+        if (worst === null) return;
+        cost += worst;
+        if (key === 'werewolf') cost += dice / 6;
+    });
+    return cost;
+}
+
+// 残りの怪物カードで平均した、次の怪物の番の見込みの損
+export function forecast(g) {
+    if (g.skipMonster) return 0;
+    const used = new Set(g.cardsUsed);
+    let sum = 0, n = 0;
+    MONSTER_CARDS.forEach(card => {
+        if (used.has(card.id)) return;
+        sum += cardCost(g, card);
+        n++;
+    });
+    return n ? sum / n : 0;
+}
+
 // ---- 盤面の評価（チーム全体。大きいほど良い） ----
 
 export function evaluate(g) {
@@ -80,19 +191,20 @@ export function evaluate(g) {
     let score = 0;
     const reqs = requirements(g);
     const demand = demandOf(reqs);
-    const alive = g.monsters.filter(m => !m.defeated);
 
     // 進み具合
     g.monsters.forEach(m => {
         if (m.defeated) score += 1000;
-        else score += Game.taskProgress(m) * (m.key === 'invisible' ? 90 : 160);
+        else score += Game.taskProgress(m) * (m.key === 'invisible' ? 90 : 160) * PROGRESS_WEIGHT;
     });
     score -= g.terror * 120;
+    // 恐怖が限界に近いほど、次の怪物の番を重く見る
+    score -= forecast(g) * RISK_WEIGHT * (1 + 2 * g.terror / TERROR_MAX);
 
     // 持っているアイテム：要る色は強さの分、要らない分は少しだけ（防御に使える）
     const held = { red: 0, blue: 0, yellow: 0 };
     g.players.forEach(p => p.items.forEach(id => { held[ITEMS[id].color] += ITEMS[id].strength; }));
-    COLORS.forEach(c => { score += Math.min(held[c], demand[c] + 3) * 4 + Math.max(0, held[c] - demand[c] - 3) * 0.6; });
+    COLORS.forEach(c => { score += Math.min(held[c], demand[c] + 3) * HELD_WEIGHT + Math.max(0, held[c] - demand[c] - 3) * 0.6; });
 
     // 今進められる目的：揃えた英雄が近いほど高い
     reqs.forEach(r => {
@@ -111,7 +223,7 @@ export function evaluate(g) {
             }
             if (v > best) best = v;
         });
-        score += best;
+        score += best * REACH_WEIGHT;
     });
 
     // 村に置かれたアイテム：要る色のものに、近い英雄がいるほど高い
@@ -127,24 +239,12 @@ export function evaluate(g) {
     g.villagers.forEach((l, v) => {
         if (l === null) return;
         score -= 25 + DIST[l][VILLAGERS[v].home] * 7;
-        alive.forEach(m => { if (DIST[l][m.loc] <= 2) score -= 14 - DIST[l][m.loc] * 4; });
         let near = Infinity;
         g.players.forEach(p => { near = Math.min(near, DIST[p.loc][l]); });
         score -= near * 2;
     });
     g.players.forEach(p => { score += p.perks.length * 30; });
 
-    // 怪物のそばの英雄：アイテムが少ないほど危ない
-    g.players.forEach(p => {
-        alive.forEach((m, k) => {
-            const d = DIST[p.loc][m.loc];
-            if (d > 1) return;
-            const frenzy = g.monsters.indexOf(m) === g.frenzy ? 1.4 : 1;
-            const base = p.items.length >= 3 ? 6 : p.items.length >= 1 ? 14 : 30;
-            score -= base * (d === 0 ? 1.3 : 0.8) * frenzy;
-            void k;
-        });
-    });
     return score;
 }
 
@@ -246,6 +346,7 @@ function advanceOptions(g, seat, i) {
 
 function bestAction(game, seat) {
     const root = game.simClone();
+    root.cardsUsed = game.cardsUsed;
     const base = evaluate(root);
     let beam = [{ g: root, first: null, score: base }];
     let best = { first: null, score: base };
@@ -256,6 +357,7 @@ function bestAction(game, seat) {
             candidateActions(node.g, seat).forEach(command => {
                 const g = node.g.simClone();
                 g.result = node.g.result;
+                g.cardsUsed = game.cardsUsed;
                 if (!g.applyCommand(seat, command)) return;
                 const score = evaluate(g);
                 next.push({ g, first: node.first ?? command, score });
@@ -267,7 +369,7 @@ function bestAction(game, seat) {
         const seen = new Set();
         beam = [];
         for (const n of next) {
-            const key = n.g.players.map(p => `${p.loc}:${p.items.length}:${p.perks.length}`).join('|') + n.g.villagers.join(',') + n.g.monsters.map(m => `${m.defeated}${Game.taskProgress(m)}`).join('');
+            const key = n.g.players.map(p => `${p.loc}:${[...p.items].sort((a, b) => a - b)}:${p.perks.length}`).join('|') + n.g.villagers.join(',') + n.g.monsters.map(m => `${m.defeated}${m.task}`).join(';');
             if (seen.has(key)) continue;
             seen.add(key);
             beam.push(n);
@@ -276,17 +378,6 @@ function bestAction(game, seat) {
         if (beam[0].score > best.score + 0.01) best = beam[0];
     }
     return best.first;
-}
-
-// 盤面で怪物のそばにいる人の数（夜明けを使うかの目安）
-function threatened(game) {
-    let n = 0;
-    game.monsters.forEach(m => {
-        if (m.defeated) return;
-        game.players.forEach(p => { if (DIST[p.loc][m.loc] <= 1 && p.items.length < 2) n++; });
-        game.villagers.forEach(l => { if (l !== null && DIST[l][m.loc] <= 2) n++; });
-    });
-    return n;
 }
 
 // 探し物で取るアイテム：要る色の、いちばん強いもの
@@ -304,13 +395,16 @@ function searchPick(game) {
 function promptAnswer(game, seat) {
     const pr = game.prompt;
     if (pr.type === 'target') {
-        const heroes = pr.options.map((o, i) => ({ o, i })).filter(x => x.o.kind === 'hero');
-        const blockers = heroes.filter(x => game.players[x.o.id].items.length >= pr.dice).sort((a, b) => game.players[b.o.id].items.length - game.players[a.o.id].items.length);
-        if (blockers.length) return { type: 'target', choice: blockers[0].i };
-        const villager = pr.options.findIndex(o => o.kind === 'villager');
-        if (villager >= 0) return { type: 'target', choice: villager };
-        const most = heroes.sort((a, b) => game.players[b.o.id].items.length - game.players[a.o.id].items.length)[0];
-        return { type: 'target', choice: most.i };
+        // 恐怖が上がりにくく、アイテムを失いにくい相手を選ぶ
+        const golem = game.monsters[pr.monster].key === 'golem';
+        let best = null;
+        pr.options.forEach((o, i) => {
+            const items = o.kind === 'hero' ? game.players[o.id].items.length : null;
+            const odds = strikeOdds(pr.dice, golem, items);
+            const cost = o.kind === 'hero' ? oddsCost(odds) : odds.terror * 1.25;
+            if (!best || cost < best.cost - 1e-9 || (cost < best.cost + 1e-9 && items > best.items)) best = { i, cost, items };
+        });
+        return { type: 'target', choice: best.i };
     }
     // 防御：要らない順に捨てる
     const demand = demandOf(requirements(game));
@@ -340,7 +434,7 @@ export function chooseCommand(game, seat) {
     const action = bestAction(game, seat);
     if (action) return action;
     const dawn = perk('dawn');
-    if (dawn !== undefined && !game.skipMonster && threatened(game) >= 2) return { type: 'perk', card: dawn };
+    if (dawn !== undefined && !game.skipMonster && forecast(game) * (1 + 2 * game.terror / TERROR_MAX) >= 0.6) return { type: 'perk', card: dawn };
     return { type: 'end' };
 }
 

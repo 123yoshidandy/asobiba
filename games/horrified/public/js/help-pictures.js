@@ -95,7 +95,7 @@ const SCENES = {
         return row(`${map('142 -8 140 78', { monsters: [['塔', 'golem']], villagers: { 0: '地下牢' }, width: 190, extra: path })}${caption([
             '怪物がいちばん近い人へ近づき、同じ地点なら襲う',
             `ダイスの目 <span class="pic-dice">${faces}</span>`,
-            '命中1つごとに、英雄はアイテム1つを捨てて防ぐ。防げなければ病院へ、恐怖+1'
+            '英雄は命中の数だけアイテムを捨てて防ぐ。防げなければ病院へ、恐怖+1'
         ])}`, 'pic-stack');
     },
 
