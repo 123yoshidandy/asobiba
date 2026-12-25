@@ -12,14 +12,16 @@ import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, cpuActors, normalizeLevel, PROFILES } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 
-const defaults = () => ({ rounds: String(DEFAULT_ROUNDS), level: 'normal' });
+// rule：'bigtwo'（大老二）か 'tienlen'（ティエンレン）
+const defaults = () => ({ rounds: String(DEFAULT_ROUNDS), level: 'normal', rule: 'bigtwo' });
 
 // 設定を確かめて、決まった形に直す（知らない項目は捨てる）
 function validate(patch, current) {
     const next = { ...defaults(), ...current, ...patch };
     if (!ROUND_CHOICES.map(String).includes(String(next.rounds))) throw new Error('局の数が正しくありません');
     if (typeof next.level !== 'string') throw new Error('CPU の強さが正しくありません');
-    return { rounds: String(next.rounds), level: normalizeLevel(next.level) }; // 古い名前（hard など）は読み替える
+    const rule = next.rule === 'tienlen' ? 'tienlen' : 'bigtwo';
+    return { rounds: String(next.rounds), level: normalizeLevel(next.level), rule }; // 古い名前（hard など）は読み替える
 }
 
 const profileOf = (game) => PROFILES[normalizeLevel(game.options.cpuLevel)];
@@ -34,7 +36,7 @@ export default {
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
     create: ({ players, settings, random }) => {
         const s = validate({}, settings);
-        return new Game(players, { seed: Math.floor(random() * 2 ** 32), rounds: Number(s.rounds), cpuLevel: s.level });
+        return new Game(players, { seed: Math.floor(random() * 2 ** 32), rounds: Number(s.rounds), cpuLevel: s.level, ...(s.rule === 'tienlen' ? { tienlen: true } : {}) });
     },
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する

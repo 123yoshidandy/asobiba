@@ -16,6 +16,15 @@
  * - だれかが手札を出しきったら、その局は終わり。ほかの人は残り枚数が失点（10〜12枚は2倍、13枚は3倍）
  * - 局数（1・3・5）が終わったとき、失点の合計がいちばん少ない人が勝ち（同点なら全員）
  *
+ * 遊び方（options.tienlen）：ベトナムのティエンレン
+ * - 数字の強さは同じ（3 が最弱、2 が最強）。マークは ♠ < ♣ < ♦ < ♥
+ * - 出せるのは、1枚・同じ数字の2〜4枚・階段（3枚以上の続き番号。2は入れない）・連続ペア（3組以上の続き番号のペア。2は入れない）
+ * - 場と同じ形・同じ枚数で、いちばん強い札が上回るものを出す
+ * - 2を切る：2の1枚は、4枚そろいか3組の連続ペアで切れる。2のペアは4組、2の3枚は5組の連続ペアで切れる。切ったあとは、同じ形の上の手で返せる
+ * - パスした人は、場が流れるまで出せない（切る手も同じ）
+ * - 1局目は、配られた中でいちばん弱い札（4人なら ♠3）を持つ人が、その札を含めて始める。2局目からは、前の局で上がった人が好きな形から始める
+ * - だれかが出しきったら局が終わり、ほかの人は残り枚数がそのまま失点（倍はない）
+ *
  * 細かい所で決めたこと
  * - ストレートは、強さの順に5つ続く数字（3-4-5-6-7 が最も弱く、J-Q-K-A-2 が最も強い）。A-2-3-4-5 のような回り込みはない
  * - ストレート・ストレートフラッシュは、いちばん強い札（数字、次にマーク）で比べる
@@ -56,7 +65,8 @@ export const normalizeRounds = (rounds) => (ROUND_CHOICES.includes(Number(rounds
 
 export const KIND_NAMES = {
     single: '1枚', pair: 'ペア', triple: '3枚', straight: 'ストレート', flush: 'フラッシュ',
-    fullhouse: 'フルハウス', four: 'フォーカード', straightflush: 'ストレートフラッシュ'
+    fullhouse: 'フルハウス', four: 'フォーカード', straightflush: 'ストレートフラッシュ',
+    quad: '4枚', run: '階段', pairrun: '連続ペア'     // ティエンレンだけの形
 };
 // 5枚の役の強さの順
 export const FIVE_ORDER = ['straight', 'flush', 'fullhouse', 'four', 'straightflush'];
@@ -103,6 +113,8 @@ export function beats(play, field) {
 }
 
 export const shapeText = (play) => KIND_NAMES[play.kind];
+// 長さが決まらない形（階段・連続ペア）は、枚数を添える
+export const shapeLabel = (play) => (play.kind === 'run' || play.kind === 'pairrun' ? `${play.count}枚の${shapeText(play)}` : shapeText(play));
 
 // 出せない理由を返す（出せるなら null）。must は、最初の出し方に含める札
 export function whyNot(play, field, must = null) {
@@ -148,6 +160,84 @@ export function usableCards(hand, field, must = null) {
     return usable;
 }
 
+// ---- ティエンレンの役 ----
+
+export const TIEN_SUITS = ['S', 'C', 'D', 'H'];   // 弱い順
+export const tienPower = (card) => rankOf(card) * 4 + TIEN_SUITS.indexOf(card[1]);
+const TWO = 12;
+const CHOP_PAIRS = { 1: 6, 2: 8, 3: 10 };         // 2 の枚数 → 切るのに要る連続ペアの枚数
+const sortTien = (cards) => [...cards].sort((a, b) => tienPower(a) - tienPower(b));
+
+export function analyzeTien(cards) {
+    if (!Array.isArray(cards) || cards.length === 0 || cards.length > HAND_SIZE || !cards.every(c => DECK.includes(c)) || new Set(cards).size !== cards.length) return null;
+    const sorted = sortTien(cards);
+    const n = sorted.length;
+    const ranks = sorted.map(rankOf);
+    const make = (kind) => ({ kind, count: n, level: 0, key: tienPower(sorted[n - 1]), cards: sorted });
+    if (ranks[0] === ranks[n - 1]) return n <= 4 ? make([null, 'single', 'pair', 'triple', 'quad'][n]) : null;
+    if (ranks[n - 1] === TWO) return null;
+    if (n >= 3 && ranks.every((r, i) => r === ranks[0] + i)) return make('run');
+    if (n >= 6 && n % 2 === 0 && ranks.every((r, i) => r === ranks[0] + (i >> 1))) return make('pairrun');
+    return null;
+}
+
+// 2 を切る手か
+export function chops(play, field) {
+    if (!play || !field || !field.cards.every(c => rankOf(c) === TWO)) return false;
+    if (field.count === 1 && play.kind === 'quad') return true;
+    return play.kind === 'pairrun' && play.count === CHOP_PAIRS[field.count];
+}
+
+export function beatsTien(play, field) {
+    if (!play) return false;
+    if (!field) return true;
+    if (play.kind === field.kind && play.count === field.count) return play.key > field.key;
+    return chops(play, field);
+}
+
+export function whyNotTien(play, field, must = null) {
+    if (!play) return 'その組み合わせは出せる形になりません';
+    if (must && !play.cards.includes(must)) return `最初は ${cardText(must)} を含めて出します`;
+    if (!field || beatsTien(play, field)) return null;
+    if (play.kind !== field.kind || play.count !== field.count) return `場と同じ${shapeLabel(field)}で出します`;
+    return `場の${shapeText(field)}より弱いです`;
+}
+
+export function legalTien(hand, field, must = null) {
+    const byRank = RANKS.map(() => []);
+    for (const card of sortTien(hand)) byRank[rankOf(card)].push(card);
+    const plays = [];
+    const add = (cards) => {
+        if (must && !cards.includes(must)) return;
+        const play = analyzeTien(cards);
+        if (play && beatsTien(play, field)) plays.push(play);
+    };
+    for (const same of byRank) {
+        for (let size = 1; size <= same.length; size++) combos(same, size, add);
+    }
+    // 階段と連続ペア：始めの数字から、各数字の取り方を重ねていく
+    for (const [width, least] of [[1, 3], [2, 3]]) {
+        for (let start = 0; start < TWO; start++) {
+            let lines = [[]];
+            for (let rank = start; rank < TWO && byRank[rank].length >= width; rank++) {
+                const picks = [];
+                combos(byRank[rank], width, (picked) => { picks.push([...picked]); });
+                lines = lines.flatMap(line => picks.map(pick => [...line, ...pick]));
+                if (rank - start + 1 >= least) lines.forEach(add);
+            }
+        }
+    }
+    return plays;
+}
+
+// 遊び方ごとの決まりの道具。opts は options かビュー（tienlen があればティエンレン）
+const BIG_TWO = { analyze: analyzePlay, legal: legalPlays, why: whyNot, power: powerOf, sort: sortCards, sortBySuit, maxPick: 5 };
+const TIEN = {
+    analyze: analyzeTien, legal: legalTien, why: whyNotTien, power: tienPower, sort: sortTien, maxPick: HAND_SIZE,
+    sortBySuit: (cards) => [...cards].sort((a, b) => TIEN_SUITS.indexOf(suitOf(a)) - TIEN_SUITS.indexOf(suitOf(b)) || rankOf(a) - rankOf(b))
+};
+export const rulesFor = (opts) => (opts?.tienlen ? TIEN : BIG_TWO);
+
 // ---- 失点 ----
 
 export const penaltyMultiplier = (count) => (count >= 13 ? 3 : count >= 10 ? 2 : 1);
@@ -163,6 +253,8 @@ export default class Game {
         this.options = { seed, rounds: normalizeRounds(options.rounds) };
         // オンライン対戦の CPU の強さ（ルールには関わらない。保存して、読み込んだあとも同じ強さで続ける）
         if (typeof options.cpuLevel === 'string') this.options.cpuLevel = options.cpuLevel;
+        if (options.tienlen === true) this.options.tienlen = true;
+        this.rules = rulesFor(this.options);
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, hand: [], score: 0
@@ -173,6 +265,7 @@ export default class Game {
         this.field = null;           // 場の札（analyzePlay の形に seat を足したもの）
         this.opening = null;         // 最初の出し方に含める札（出したら null）
         this.passes = 0;             // 場の札が出てから続けたパスの数
+        this.passed = [];            // ティエンレンで、この場ではもう出せない人
         this.played = [];            // この局で表になった札
         this.winners = [];
         this.commands = [];
@@ -199,7 +292,7 @@ export default class Game {
 
     legalFor(seat) {
         if (this.phase !== 'play' || seat !== this.turn) return [];
-        return legalPlays(this.players[seat].hand, this.field, this.opening);
+        return this.rules.legal(this.players[seat].hand, this.field, this.opening);
     }
 
     // playerId のプレイヤーの操作を受け付ける。受け付けたら true、できなければ lastError に理由を入れて false
@@ -222,8 +315,8 @@ export default class Game {
         const player = this.players[seat];
         if (!Array.isArray(cards) || cards.length === 0 || new Set(cards).size !== cards.length) return this.fail('出す札を選んでください');
         if (!cards.every(c => player.hand.includes(c))) return this.fail('持っていない札です');
-        const play = analyzePlay(cards);
-        const why = whyNot(play, this.field, this.opening);
+        const play = this.rules.analyze(cards);
+        const why = this.rules.why(play, this.field, this.opening);
         if (why) return this.fail(why);
 
         player.hand = player.hand.filter(c => !cards.includes(c));
@@ -232,7 +325,7 @@ export default class Game {
         this.opening = null;
         this.passes = 0;
         const out = player.hand.length === 0;
-        if (!out) this.turn = (seat + 1) % this.count;
+        if (!out) this.turn = this.nextSeat(seat);
         this.emit({ type: 'play', seat, cards: [...play.cards], shape: play.kind, out });
         this.log(`${player.name}：${play.cards.map(cardText).join(' ')}（${shapeText(play)}）`);
         if (out) this.finishRound(seat);
@@ -243,30 +336,46 @@ export default class Game {
     pass(seat) {
         if (!this.field) return this.fail('場に札がないときは、パスできません');
         this.passes++;
-        this.turn = (seat + 1) % this.count;
+        if (this.options.tienlen) this.passed.push(seat);
+        this.turn = this.nextSeat(seat);
         this.emit({ type: 'pass', seat });
         this.log(`${this.players[seat].name}：パス`);
-        if (this.passes >= this.count - 1) this.flush();
+        const done = this.options.tienlen
+            ? this.players.every(p => p.id === this.field.seat || this.passed.includes(p.id))
+            : this.passes >= this.count - 1;
+        if (done) this.flush();
         return true;
+    }
+
+    // 次に番が回る席（パスして出せない人は飛ばす）
+    nextSeat(seat) {
+        for (let k = 1; k <= this.count; k++) {
+            const next = (seat + k) % this.count;
+            if (!this.passed.includes(next)) return next;
+        }
+        return seat;
     }
 
     // ---- 進行 ----
 
-    deal() {
+    // leader：前の局で上がった人（ティエンレンは、2局目からその人が好きな形で始める）
+    deal(leader = null) {
         this.round++;
         const deck = shuffle([...DECK], this.random);
-        this.players.forEach((p, i) => { p.hand = sortCards(deck.slice(i * HAND_SIZE, (i + 1) * HAND_SIZE)); });
+        this.players.forEach((p, i) => { p.hand = this.rules.sort(deck.slice(i * HAND_SIZE, (i + 1) * HAND_SIZE)); });
+        const free = this.options.tienlen && leader !== null;
         // 配られた中でいちばん弱い札の持ち主が始める
-        const holder = this.players.reduce((best, p) => (powerOf(p.hand[0]) < powerOf(best.hand[0]) ? p : best));
-        this.opening = holder.hand[0];
-        this.turn = holder.id;
+        const holder = this.players.reduce((best, p) => (this.rules.power(p.hand[0]) < this.rules.power(best.hand[0]) ? p : best));
+        this.opening = free ? null : holder.hand[0];
+        this.turn = free ? leader : holder.id;
         this.phase = 'play';
         this.field = null;
         this.passes = 0;
+        this.passed = [];
         this.played = [];
         this.log(`第${this.round}局`);
         this.emit({ type: 'deal', round: this.round, hands: this.hands() });
-        this.log(`${holder.name}が ${cardText(this.opening)} を持っているので始めます`);
+        this.log(free ? `${this.players[leader].name}が、前の局で上がったので始めます` : `${holder.name}が ${cardText(this.opening)} を持っているので始めます`);
     }
 
     hands() {
@@ -278,12 +387,13 @@ export default class Game {
         this.turn = this.field.seat;
         this.field = null;
         this.passes = 0;
+        this.passed = [];
         this.emit({ type: 'flush', leader: this.turn });
     }
 
     // seat が出し切って、局が終わった
     finishRound(seat) {
-        const delta = this.players.map(p => penaltyOf(p.hand.length));
+        const delta = this.players.map(p => (this.options.tienlen ? p.hand.length : penaltyOf(p.hand.length)));
         this.players.forEach(p => { p.score += delta[p.id]; });
         const result = { round: this.round, winner: seat, delta, scores: this.players.map(p => p.score), hands: this.hands() };
         this.phase = 'between';
@@ -294,7 +404,7 @@ export default class Game {
         this.log(`第${this.round}局：${this.players[seat].name}が出しきりました。失点 `
             + this.players.filter(p => p.id !== seat).map(p => `${p.name} ${delta[p.id]}`).join('、'));
         if (this.round >= this.options.rounds) this.endGame();
-        else this.deal();
+        else this.deal(seat);
     }
 
     endGame() {
@@ -317,6 +427,7 @@ export default class Game {
             field: this.field ? { ...this.field, cards: [...this.field.cards] } : null,
             opening: this.opening,
             passes: this.passes,
+            ...(this.options.tienlen ? { tienlen: true, passed: [...this.passed] } : {}),
             players: this.players.map(p => ({ id: p.id, name: p.name, isCPU: p.isCPU, count: p.hand.length, score: p.score }))
         };
     }

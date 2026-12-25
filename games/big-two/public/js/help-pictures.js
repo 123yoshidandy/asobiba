@@ -1,11 +1,11 @@
 /**
  * 遊び方の図：画面と同じトランプ（art.js の cardHtml）で、小さな場面を描く（docs/help-pictures.md）
- *   場面：strength / opening / follow / fives / score
+ *   場面：strength / opening / follow / fives / score / tienShapes / tienChop
  * 出せる・出せないの印や点は、ゲームの判定（analyzePlay・whyNot・penaltyOf）から計算する
  */
 
 import { cardHtml } from './art.js';
-import { analyzePlay, whyNot, shapeText, penaltyOf, penaltyMultiplier } from './game.js';
+import { analyzePlay, analyzeTien, whyNotTien, whyNot, shapeText, penaltyOf, penaltyMultiplier } from './game.js';
 
 const note = (text) => (text ? `<span class="pic-note">${text}</span>` : '');
 const row = (cards, cls = '') => `<span class="pic-row ${cls}">${cards.map(c => cardHtml(c, { cls: 'sm' })).join('')}</span>`;
@@ -37,6 +37,15 @@ const SCENES = {
         return pic(`${group(field, '場')}${arrow}${tryCards(field, ['9D', '9C'], '出せない')}${tryCards(field, ['7C', '7S'], '弱い')}${tryCards(field, ['5C', '5S'], '弱い')}${tryCards(field, ['KD'], '枚数が違う')}${caption(['同じ数字なら、♠ を含むペアが強い'])}`);
     },
     fives: () => pic(`${FIVES.map((cards, i) => `<div class="pic-card">${row(cards)}${note(`${i + 1}. ${shapeText(analyzePlay(cards))}${i === 0 ? '（弱い）' : i === FIVES.length - 1 ? '（強い）' : ''}`)}</div>`).join('')}`),
+    tienShapes: () => pic([['5S', '5H'], ['6D', '7C', '8S'], ['9S', '9C', 'TD', 'TH', 'JS', 'JD']].map(cards => `<div class="pic-card">${row(cards)}${note(shapeText(analyzeTien(cards)))}</div>`).join('')),
+    tienChop: () => {
+        const two = analyzeTien(['2H']);
+        const tries = [['8S', '8C', '8D', '8H'], ['4S', '4D', '5C', '5H', '6S', '6C'], ['AH']];
+        return pic(`${group(['2H'], '場')}${arrow}${tries.map(cards => {
+            const ok = whyNotTien(analyzeTien(cards), two) === null;
+            return `<div class="pic-card">${row(cards, ok ? '' : 'ng')}<span class="pic-mark ${ok ? 'ok' : 'ng'}">${ok ? '○ 切れる' : '✕ 弱い'}</span></div>`;
+        }).join('')}`);
+    },
     score: () => pic(`${[4, 10, 13].map(n => `<div class="pic-card"><span class="pic-chip">残り${n}枚</span>${note(`${penaltyOf(n)}点${penaltyMultiplier(n) > 1 ? `（${penaltyMultiplier(n)}倍）` : ''}`)}</div>`).join('')}`)
 };
 

@@ -9,6 +9,9 @@
   },
   "portal": {
     "playingCards": true,
+    "variants": [
+      "ティエンレン"
+    ],
     "original": "Big Two（大老二・鋤大D）",
     "aliases": ["びっぐつー", "大老二", "鋤大地"],
     "genres": [
