@@ -13,6 +13,7 @@ import { music } from './music.js';
 import { sendResult } from './send-result.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
+import { setupOnline } from './online.js';
 
 const TURN_MS = 190;
 const SWIPE_PX = 18;
@@ -28,7 +29,9 @@ const app = {
     turning: false,
     session: 0,
     hinted: null,
-    drag: null
+    drag: null,
+    race: null,      // 対戦中は solo-race-kit の SoloRaceSession
+    leave: null
 };
 const cube = new CubeView($('stage'));
 
@@ -50,6 +53,11 @@ function renderTitle() {
 }
 
 function showTitle() {
+    // 対戦中の「ホーム」は、確認してから部屋を出る
+    if (app.race) {
+        app.leave();
+        return;
+    }
     app.session += 1;
     app.game = null;
     closeDialogs();
@@ -88,7 +96,7 @@ function render() {
 
 // 手は順に回す。動きを減らす設定では、すぐ置き換える
 function turn(move) {
-    if (!app.game || app.game.solved || app.queue.length > 8) return;
+    if (!app.game || app.game.solved || app.queue.length > 8 || (app.race && !app.race.canPlay())) return;
     app.queue.push(move);
     pump();
 }
@@ -103,27 +111,38 @@ function pump() {
     const done = () => {
         if (app.session !== session) return;
         app.turning = false;
+        if (app.race && !app.race.canPlay()) return;
         game.applyCommand({ type: 'turn', move });
-        keep(game);
+        changed(game);
         render();
-        if (game.solved) finish();
-        else pump();
+        if (!game.solved) pump();
+        else if (app.race) {
+            app.queue = [];
+            music.play('win');
+            toast('そろいました。ほかの人を待っています');
+        } else finish();
     };
     if (reduceMotion.matches) done();
     else cube.animate(move, TURN_MS, done);
 }
 
+// 手を進めたあと：対戦なら記録を送り、ひとりなら途中の保存
+function changed(game) {
+    if (app.race) app.race.changed();
+    else keep(game);
+}
+
 function undo() {
-    if (app.turning || !app.game?.applyCommand({ type: 'undo' })) return;
+    if (app.turning || (app.race && !app.race.canPlay()) || !app.game?.applyCommand({ type: 'undo' })) return;
     app.hinted = null;
     music.play('cancel');
-    keep(app.game);
+    changed(app.game);
     render();
 }
 
 function hint() {
     const { game } = app;
-    if (app.turning || !game || game.solved) return;
+    if (app.race || app.turning || !game || game.solved) return;
     const solution = game.solution();
     if (!solution.length) return;
     game.applyCommand({ type: 'hint' });
@@ -230,15 +249,36 @@ $('log-button').addEventListener('click', () => {
 });
 for (const id of ['open-help-title', 'open-help-game']) $(id).addEventListener('click', () => openDialog($('help')));
 for (const dialog of document.querySelectorAll('dialog')) dialog.addEventListener('click', (event) => { if (event.target.closest('.close')) dialog.close(); });
-window.addEventListener('resize', () => {
+const relayout = () => {
     if (!app.game) return;
     cube.layout(app.game.n);
     cube.paint(app.game.colors);
-});
+};
+window.addEventListener('resize', relayout);
+if (globalThis.ResizeObserver) new ResizeObserver(() => { if (app.race && !app.turning) relayout(); }).observe($('stage'));
 
+// ---- オンライン（同じ混ぜ方の立体を、早くそろえる） ----
+
+const ui = {
+    closeDialogs,
+    toast,
+    beginOnline(game, race) {
+        app.race = race;
+        $('hint').hidden = true;
+        enter(game);
+    },
+    endOnline() {
+        app.race = null;
+        $('hint').hidden = false;
+        showTitle();
+    },
+    set onlineLeave(leave) { app.leave = leave; }
+};
 preventZoom();
 renderHelpPictures($('help'));
 showTitle();
+// ui の口を使ってオンラインをつなぐ（app.online は scripts/online-e2e.mjs が使う）
+app.online = setupOnline(ui);
 // 確かめるときに、ページの外から状態を見られるようにする
 window.__app = app;
 registerServiceWorker();
