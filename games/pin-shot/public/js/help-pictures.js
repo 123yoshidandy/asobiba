@@ -24,7 +24,7 @@ export const SCENES = {
     marks: () => `<span class="pic-panel" role="img" aria-label="${MARKS.map(([, name]) => name).join('、')}">${MARKS.map(([svg, name]) => `<span class="pic-mark"><span class="pic-art">${svg}</span><small>${name}</small></span>`).join('')}</span>`
         + '<span class="pic-cap">橙に星の印が的です。青いピンは消さなくてもかまいません。</span>',
     aim: () => `<span class="pic-panel" role="img" aria-label="上の発射台から、点線の向きに玉が飛ぶ">${aim}</span>`
-        + '<span class="pic-cap">点線は、はじめの道すじです。当たったあとの跳ね返りは、自分で読みます。</span>'
+        + '<span class="pic-cap">点線は、はじめの道すじです。当たったあとの跳ね返りは、自分で読みます（やさしいは少し先も見えます）。</span>'
 };
 
 export const SCENE_NAMES = Object.keys(SCENES);

@@ -6,6 +6,7 @@
  * 操作（applyCommand）：{ type: 'shoot', aim }（aim は 0.5 度きざみの整数。0＝真下、正が右）
  */
 
+import { sin, cos } from './det-math.js';
 import { createRandom } from './random.js';
 
 export const FPS = 60;
@@ -85,7 +86,7 @@ export const clampAim = (aim) => Math.max(-AIM_MAX, Math.min(AIM_MAX, Math.round
 export function launchVelocity(aim) {
     const rad = aim * Math.PI / 360;
     const round = (v) => Math.round(v * 1e6) / 1e6;
-    return { vx: round(Math.sin(rad)) * SPEED, vy: round(Math.cos(rad)) * SPEED };
+    return { vx: round(sin(rad)) * SPEED, vy: round(cos(rad)) * SPEED };
 }
 
 export function applyCommand(state, command) {
@@ -186,7 +187,7 @@ export function guidePoints(state, aim) {
         const x = ball.x;
         const y = ball.y;
         const hit = advance(ball, state.pegs);
-        const d = Math.sqrt((ball.x - x) ** 2 + (ball.y - y) ** 2);
+        const d = Math.sqrt((ball.x - x) * (ball.x - x) + (ball.y - y) * (ball.y - y));
         travelled += d;
         last += d;
         if (last >= 14) {
