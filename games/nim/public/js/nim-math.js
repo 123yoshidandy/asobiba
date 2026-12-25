@@ -112,6 +112,7 @@ export function solveOdd(piles, parity, limit = 0) {
 // 手番の人が、最善に打てば勝てる局面か
 export function isWinning(piles, rules = {}) {
     const { misere = false, limit = 0 } = rules;
+    if (rules.kayles) return kaylesSum(piles) !== 0;
     if (rules.wythoff) return !isCold(piles);
     if (rules.odd) return solveOdd(piles, rules.parity ?? 0, limit);
     return misere ? solveExact(piles, { misere, limit }) : nimSum(piles, limit) !== 0;
@@ -121,6 +122,7 @@ export function isWinning(piles, rules = {}) {
 export function winningMoves(piles, rules = {}) {
     // 奇数で勝ちは、打ったあとの局面を相手の偶奇で見る
     const after = rules.odd ? { ...rules, parity: otherParity(piles, rules.parity ?? 0) } : rules;
+    if (rules.kayles) return kaylesMoves(piles).filter(move => !isWinning(kaylesApply(piles, move), rules));
     return legalMoves(piles, rules.limit ?? 0, rules.wythoff).filter(move => !isWinning(applyMove(piles, move), after));
 }
 
@@ -129,4 +131,59 @@ export function stallingMove(piles) {
     let pile = 0;
     piles.forEach((n, i) => { if (n > piles[pile]) pile = i; });
     return { pile, count: 1 };
+}
+
+// ---- ケイレス（1列のピン）----
+// pins は左から順の 1（立っている）と 0（倒れた）。手は { pile: 左はしの位置, count: 1 か 2（隣り合う本数） }
+
+export function kaylesMoves(pins) {
+    const moves = [];
+    for (let count = 1; count <= 2; count++) {
+        for (let pile = 0; pile + count <= pins.length; pile++) {
+            if (pins.slice(pile, pile + count).every(Boolean)) moves.push({ pile, count });
+        }
+    }
+    return moves;
+}
+
+export const kaylesApply = (pins, { pile, count }) => pins.map((v, i) => (i >= pile && i < pile + count ? 0 : v));
+
+// 続いて立っているピンの本数の列（左から）
+export function segmentsOf(pins) {
+    const list = [];
+    let run = 0;
+    for (const v of [...pins, 0]) {
+        if (v) run++;
+        else if (run > 0) { list.push(run); run = 0; }
+    }
+    return list;
+}
+
+const grundy = [0];
+
+// n 本続きのグランディ数（1本か2本を抜くと、左右の2つの並びに分かれる）
+export function kaylesValue(n) {
+    for (let m = grundy.length; m <= n; m++) {
+        const seen = new Set();
+        for (let k = 1; k <= 2 && k <= m; k++) {
+            for (let a = 0; a <= m - k; a++) seen.add(grundy[a] ^ grundy[m - k - a]);
+        }
+        let g = 0;
+        while (seen.has(g)) g++;
+        grundy.push(g);
+    }
+    return grundy[n];
+}
+
+export const kaylesSum = (pins) => segmentsOf(pins).reduce((x, n) => x ^ kaylesValue(n), 0);
+
+// 負けの形で打つ手：いちばん長い並びの左はしを1本だけ倒す
+export function kaylesStalling(pins) {
+    let best = null;
+    let run = 0;
+    pins.forEach((v, i) => {
+        run = v ? run + 1 : 0;
+        if (v && (!best || run > best.run)) best = { run, pile: i - run + 1 };
+    });
+    return { pile: best.pile, count: 1 };
 }

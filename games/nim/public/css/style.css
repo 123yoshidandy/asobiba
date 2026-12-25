@@ -449,3 +449,32 @@ dialog h2:focus-visible { outline: none; }
 .actions .btn.both { flex: none; padding: 0 12px; }
 .actions .btn.both.on { color: var(--on-accent); background: var(--accent); }
 #rule button { min-width: 0; padding: 0 7px; font-size: 13px; }
+
+/* くわしい設定（持ち時間） */
+.more-settings { display: flex; flex-direction: column; align-items: center; gap: inherit; max-width: 100%; }
+.more-settings[hidden] { display: none; }
+.more-settings summary { display: block; max-width: 330px; margin: 0 auto; padding: 6px 12px; border-radius: 8px; color: var(--muted); font-size: 14px; font-weight: 800; line-height: 20px; text-align: center; cursor: pointer; }
+.more-settings summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
+/* 持ち時間があるとき：名前の行の右端に時計の列を足す */
+.prow:has(> .game-clock) { grid-template-columns: minmax(0, 1fr) auto auto 2.2em auto; gap: 6px; }
+.prow:has(> .p-parity):has(> .game-clock) { grid-template-columns: minmax(0, 1fr) auto auto 2.2em auto auto; }
+.prow > .game-clock { margin-left: 0; font-size: 13px; }
+
+/* ---- ケイレス：1列のピン ---- */
+.pin-band { fill: none; stroke: var(--red); stroke-width: 3; }
+.piles.kayles .pile { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
+.piles.kayles .pile-count { text-align: center; padding-bottom: 6px; }
+.piles.kayles .stones { justify-content: center; gap: 0; }
+.piles.kayles .stone, .piles.kayles .slot { flex: 1 1 0; min-width: 0; max-width: 40px; height: min(100%, 100px); aspect-ratio: auto; }
+.piles.kayles .slot { height: min(30%, 24px); }
+.prev-pins { display: flex; justify-content: center; }
+.prev-pins span { width: 17px; height: 40px; }
+.pic-pins { display: inline-flex; align-items: flex-end; }
+.pp { display: block; flex: none; width: 14px; height: 36px; }
+.pp.pick .stone-body { fill: var(--accent); stroke: var(--accent-deep); }
+.pp.gone { opacity: .18; }
+
+/* ルールは5つ。狭い画面でも1行に入るように、この行は見出しを出さずに詰める */
+#rule-row .row-label { display: none; }
+#rule button { min-width: 0; padding: 0 6px; font-size: 12px; }

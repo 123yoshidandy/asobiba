@@ -3,6 +3,7 @@
  * - ゲームの乱数は使わない。判断の揺れには、シードと手数と席から作った別の乱数を使う（記録の再現がずれないように）
  * - つよい：必ず勝てる手を打つ（ふつうのニムは、ニム和を 0 にする手。上限つきは n mod (L+1) の XOR。ミゼアは局面を全部数えて決める）。
  *   奇数で勝ちは、山と自分の取った数の偶奇を全部数える。
+ *   ケイレスは、続きの並びごとのグランディ数の XOR を 0 にする手を打つ。
  *   すでに負けの局面では、相手が間違えやすいように、いちばん大きい山から1個だけ取る
  * - ふつう：25% は「でたらめ」（合法手が無作為）。残り 75% は、つよいと同じ。負けの局面では、つよいと同じく1個ずつ取る
  * - やさしい：85% は「でたらめ」。残り 15% だけ、つよいと同じ
@@ -10,7 +11,7 @@
 
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
-import { legalMoves, winningMoves, stallingMove } from './nim-math.js';
+import { legalMoves, winningMoves, stallingMove, kaylesMoves, kaylesStalling } from './nim-math.js';
 
 export const PROFILES = {
     easy: { randomRate: 0.85 },
@@ -37,21 +38,22 @@ function cpuRandom(game, seat) {
 
 // ゲームから、判断に要る情報だけを取り出す
 export function stateOf(game, seat = game.turn) {
-    return { piles: [...game.piles], misere: game.misere, limit: game.limit, ...(game.wythoff ? { wythoff: true } : {}), ...(game.odd ? { odd: true, parity: game.players[seat].taken % 2 } : {}) };
+    return { piles: [...game.piles], misere: game.misere, limit: game.limit, ...(game.wythoff ? { wythoff: true } : {}), ...(game.kayles ? { kayles: true } : {}), ...(game.odd ? { odd: true, parity: game.players[seat].taken % 2 } : {}) };
 }
 
 const toCommand = ({ pile, count }) => ({ type: 'take', pile, count });
+const movesOf = (state) => (state.kayles ? kaylesMoves(state.piles) : legalMoves(state.piles, state.limit, state.wythoff));
 
 // 最善の手：勝てる手があればその1つ（複数なら無作為）、なければ1個だけ取る
 export function bestMove(state, random) {
     const wins = winningMoves(state.piles, state);
     if (wins.length > 0) return wins[Math.floor(random() * wins.length)];
-    return stallingMove(state.piles);
+    return state.kayles ? kaylesStalling(state.piles) : stallingMove(state.piles);
 }
 
 export function decide(state, random, profile = PROFILES.normal) {
     if (profile.randomRate && random() < profile.randomRate) {
-        const moves = legalMoves(state.piles, state.limit, state.wythoff);
+        const moves = movesOf(state);
         return toCommand(moves[Math.floor(random() * moves.length)]);
     }
     return toCommand(bestMove(state, random));
@@ -77,6 +79,6 @@ export function runCpuStep(game, seat, profile) {
         console.error(error);
     }
     if (command && game.applyCommand(seat, command)) return true;
-    const [move] = legalMoves(game.piles, game.limit, game.wythoff);
+    const [move] = movesOf(game);
     return move ? game.applyCommand(seat, toCommand(move)) : false;
 }

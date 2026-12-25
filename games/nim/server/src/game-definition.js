@@ -14,11 +14,12 @@ import Game, {
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, cpuActors, PROFILES, normalizeLevel } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
+import { withClockDefinition, FISCHER_PRESETS } from '../../public/js/clock-kit.js';
 
 // 設定の1項目：patch にあればそれを、なければ今の値を、決まった形にそろえる
 const pick = (key, normalize) => (patch, current) => normalize(patch?.[key] != null ? patch[key] : current[key]);
 
-export default {
+const definition = {
     minPlayers: MIN_PLAYERS,
     maxPlayers: MAX_PLAYERS,
     allowCpu: true,
@@ -38,7 +39,8 @@ export default {
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）。CPU の強さは記録とは別に持つ
     create: ({ players, random, settings, firstSeat }) => {
-        const { level, ...rules } = settings ?? {};
+        // 持ち時間（clock）は、下の withClockDefinition が受け持つ
+        const { level, clock, ...rules } = settings ?? {};
         const game = new Game(players, { seed: Math.floor(random() * 2 ** 32), ...rules, firstSeat });
         game.level = normalizeLevel(level);
         return game;
@@ -80,3 +82,6 @@ export default {
     // 切断は戻ってくるかもしれないので待つ
     onPlayerGone: cpuTakesOver()
 };
+
+// ロビーの設定に持ち時間を足し、サーバーの時計で判定する（clock-kit.js）
+export default withClockDefinition(definition, FISCHER_PRESETS);

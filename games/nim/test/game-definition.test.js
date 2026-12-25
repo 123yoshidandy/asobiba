@@ -18,7 +18,7 @@ describe('オンライン対戦のゲームの定義', () => {
     it('2人用。ロビーの設定の既定は、3山・標準・ふつう・上限なし・CPU ふつう', () => {
         expect(definition.minPlayers).toBe(2);
         expect(definition.maxPlayers).toBe(2);
-        expect(definition.settings.defaults()).toEqual({ piles: 3, layout: 'standard', maxStones: 7, rule: 'normal', limit: 0, level: 'normal' });
+        expect(definition.settings.defaults()).toEqual({ piles: 3, layout: 'standard', maxStones: 7, rule: 'normal', limit: 0, level: 'normal', clock: 'none' });
     });
 
     it('設定の検査：知らない値は今の値（なければ既定）に直し、古い強さの名前は読み替える', () => {
@@ -26,7 +26,7 @@ describe('オンライン対戦のゲームの定義', () => {
         expect(definition.settings.validate({ rule: 'misere', piles: 5, limit: 3 }, defaults)).toMatchObject({ rule: 'misere', piles: 5, limit: 3 });
         expect(definition.settings.validate({ level: 'hard' }, defaults).level).toBe('strong');
         expect(definition.settings.validate({ piles: 99, rule: 'zzz', limit: 7, layout: 1, level: 'zzz', maxStones: 3 }, { ...defaults, piles: 4 }))
-            .toEqual({ piles: 3, layout: 'standard', maxStones: 7, rule: 'normal', limit: 0, level: 'normal' });
+            .toEqual({ piles: 3, layout: 'standard', maxStones: 7, rule: 'normal', limit: 0, level: 'normal', clock: 'none' });
         expect(definition.settings.validate({}, { ...defaults, rule: 'misere', limit: 2 })).toMatchObject({ rule: 'misere', limit: 2 });
     });
 
