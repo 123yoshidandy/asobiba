@@ -719,6 +719,7 @@ export default class UI {
     render() {
         const v = this.view;
         if (!v || !this.controller) return;
+        $('panel').classList.toggle('v2', verOf(v) >= 2); // 下の欄の高さが決まってから、盤の大きさを決める
         this.fitBoard();
         $('auto').setAttribute('aria-pressed', String(this.settings.auto));
         const me = this.you;
@@ -799,7 +800,6 @@ export default class UI {
     renderPanel() {
         const v = this.view;
         const me = this.you;
-        $('panel').classList.toggle('v2', verOf(v) >= 2);
         let info = '';
         let actions = '';
         const unitInfo = (u, own) => `<div class="unit-head">${avatar(u.id)}<div><div class="uname">${own ? '' : '<span class="foe-tag">相手</span>'}${u.name} ${typeChips(u.types)}${own && u.acted && this.isMyTurn() ? '<small class="acted">行動ずみ</small>' : ''}</div>`
