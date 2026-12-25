@@ -82,6 +82,13 @@ export default class UI extends Shell {
         this.send();
     }
 
+    // 土台は entered より前に release で入力を送るので、前の回の狙いと指はここで忘れる
+    enter(state) {
+        this.aim = null;
+        this.drag = null;
+        super.enter(state);
+    }
+
     entered() {
         this.effects = [];
         this.aim = null;

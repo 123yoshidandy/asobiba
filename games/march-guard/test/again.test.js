@@ -16,3 +16,15 @@ describe('続きから遊んだあとの「もう一度」', () => {
         expect(ui.state).toMatchObject({ level: 'strong' });
     });
 });
+
+describe('次の回に入るとき', () => {
+    it('前の回の狙いと指を、土台が入力を送る前に忘れる', () => {
+        const base = Object.getPrototypeOf(UI.prototype);
+        let seen;
+        const spy = vi.spyOn(base, 'enter').mockImplementation(function enter() { seen = [this.aim, this.drag]; });
+        const ui = Object.assign(Object.create(UI.prototype), { aim: 40, drag: { x: 40 } });
+        ui.enter({});
+        expect(seen).toEqual([null, null]);
+        spy.mockRestore();
+    });
+});
