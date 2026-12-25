@@ -3,7 +3,7 @@
  * 画面はビューだけを見て描く。操作は controller.send() に送る
  */
 
-import { CARDS, STRUCTURES, STRUCTURE, ACTIONS, WAKE_ROWS, MAMAS, PAPAS, DECK_NAME, vineValue, orderText, WIN_VP } from './cards.js';
+import { CARDS, STRUCTURES, STRUCTURE, ACTIONS, WAKE_ROWS, MAMAS, PAPAS, DECK_NAME, vineValue, orderText, WIN_VP, isOldRules } from './cards.js';
 import { SEASON_NAME, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
@@ -539,7 +539,7 @@ export default class UI {
         const tiles = ACTIONS.filter(a => a.season === season).map(a => this.tileHtml(view, a, myTurn));
         if (me.structures.includes('yoke')) {
             const legal = view.placements.some(p => p.action === 'yoke');
-            const used = me.yokeUsed === season;
+            const used = isOldRules(view.rules) ? me.yokeUsed === season : me.yokeUsed !== null;
             tiles.push(`<button class="tile yoke${legal ? ' legal' : ''}${myTurn && !legal ? ' dim' : ''}" data-action="yoke">
 <span class="t-name">くびき</span><span class="t-text">ブドウを抜くか、畑を1つ収穫（自分だけ）</span>
 <span class="slots"><span class="slot${used ? ' on' : ''}" style="--c:${COLORS[view.you]}">${used ? sym('s-worker') : ''}</span></span></button>`);

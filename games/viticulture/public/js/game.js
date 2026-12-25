@@ -18,6 +18,7 @@
  * - 行動の場所の枠は、2人なら1つ、3〜4人なら2つ、5〜6人なら3つ。最初の枠に置くとおまけが付く。人は空いている最初の枠に入る
  * - 大きいワーカーは、枠が埋まっていても置ける（そのときおまけはない）。同じ季節に同じ場所へ自分の人を2人は置けない
  * - できない行動には置けない（植えるブドウがないのに「植える」など）
+ * - 点は −5 から 25 まで。−5 を下回る支払いがある効果は選べない。くびきは1年に1回
  * - ワインの価値が地下室に入らないときや、同じ価値のところが埋まっているときは、空いている一番近い下の価値に置く
  * - 注文に使うワインは、条件を満たすうちで価値の低いものを自動で選ぶ
  * - 最初の番は、年ごとに右隣（反時計回り）へ移る
@@ -25,7 +26,7 @@
 
 import {
     CARDS, DECKS, DECK_NAME, STRUCTURE, STRUCTURES, ACTION, ACTIONS, actionTasks, WAKE_ROWS, MAMAS, PAPAS,
-    FIELD_MAX, START_WORKERS, MAX_WORKERS, HAND_LIMIT, MAX_RESIDUAL, WIN_VP, SHORT_WIN_VP, WINE_MIN, WINE_NAME,
+    FIELD_MAX, START_WORKERS, MAX_WORKERS, HAND_LIMIT, MAX_RESIDUAL, MIN_VP, MAX_VP, RULES, isOldRules, WIN_VP, SHORT_WIN_VP, WINE_MIN, WINE_NAME,
     grapePrice, vineValue, cardTitle
 } from './cards.js';
 import { createSeed, nextRandom } from './random.js';
@@ -60,7 +61,8 @@ export default class Game {
         const seed = (options.seed ?? createSeed()) >>> 0;
         this.rng = seed;
         // short は短いときだけ持つ（ない古い保存は、ふつう）
-        this.options = { seed, ...(options.short === true ? { short: true } : {}) };
+        this.rules = options.rules ?? RULES;
+        this.options = { seed, ...(options.short === true ? { short: true } : {}), ...(isOldRules(this.rules) ? {} : { rules: this.rules }) };
         this.winVp = this.options.short ? SHORT_WIN_VP : WIN_VP;
         const n = players.length;
         this.players = players.map((pl, id) => ({
@@ -407,7 +409,9 @@ export default class Game {
         const p = this.players[seat];
         if (action === 'yoke') {
             if (!p.structures.includes('yoke')) return 'くびきを建てていません';
-            if (p.yokeUsed === this.season) return 'くびきはこの季節にもう使っています';
+            if (isOldRules(this.rules)) {
+                if (p.yokeUsed === this.season) return 'くびきはこの季節にもう使っています';
+            } else if (p.yokeUsed !== null) return 'くびきは今年もう使っています';
         } else {
             const info = ACTION[action];
             if (!info) return 'その場所はありません';
@@ -447,8 +451,9 @@ export default class Game {
     // 手順を列の先頭に積む（今の手順の続きとして、すぐに行う）
     // 点を加える（from：内訳の種類。order・visitor・building・other）
     addVp(p, n, from) {
-        p.vp += n;
-        p.vpFrom[from] += n;
+        const next = isOldRules(this.rules) ? p.vp + n : Math.max(MIN_VP, Math.min(MAX_VP, p.vp + n));
+        p.vpFrom[from] += next - p.vp;
+        p.vp = next;
     }
 
     pushTasks(seat, tasks) {
@@ -524,7 +529,7 @@ export default class Game {
                 p.lira -= task.cost;
                 p.workers += 1;
                 p.fresh += 1;
-                this.log(`${p.name}：${task.cost}リラで人を1人雇った（${p.workers + 1}人。次の季節から）`);
+                this.log(`${p.name}：${task.cost}リラで人を1人雇った（${p.workers + 1}人。次の${isOldRules(this.rules) ? '季節' : '年'}から）`);
                 return;
             case 'sell': {
                 const options = this.sellOptions(seat, false);
@@ -1037,8 +1042,46 @@ export default class Game {
     tasksFeasible(seat, tasks, exclude = null) {
         const p = this.players[seat];
         const pay = tasks.reduce((s, t) => s + (t.op === 'lira' && t.n < 0 ? -t.n : 0) + (t.op === 'train' ? t.cost : 0), 0);
-        if (p.lira < pay) return false;
-        return tasks.every(t => t.opt || this.taskFeasible(seat, t, exclude));
+        const loss = tasks.reduce((s, t) => s + (t.op === 'vp' && t.n < 0 ? -t.n : 0), 0);
+        const old = isOldRules(this.rules);
+        if (p.lira < pay || (!old && p.vp - loss < MIN_VP)) return false;
+        return tasks.every((t, i) => t.opt || this.taskFeasible(seat, t, exclude) || (!old && this.feasibleAfter(seat, tasks.slice(0, i), t, exclude)));
+    }
+
+    // 前の手順（収穫・建築・熟成）を行えば、できるようになる手順か。調べるあいだだけ持ち物を書き換えて戻す
+    feasibleAfter(seat, before, task, exclude = null) {
+        const p = this.players[seat];
+        const did = (op) => before.find(t => t.op === op);
+        const trial = (key, value, check) => {
+            const saved = p[key];
+            p[key] = value;
+            const ok = check();
+            p[key] = saved;
+            return ok;
+        };
+        if (task.op === 'make' && did('harvest')) {
+            return this.harvestOptions(seat).some(({ field }) => trial('crush', structuredClone(p.crush), () => {
+                ['red', 'white'].forEach(color => {
+                    const value = p.fields[field].vines.reduce((s, id) => s + CARDS[id][color], 0);
+                    if (value > 0) this.placeGrape(p, color, value);
+                });
+                return this.makeOptions(seat).length > 0;
+            }));
+        }
+        if (task.op === 'plant' && did('build')) {
+            return this.buildOptions(seat, did('build'))
+                .some(({ id }) => trial('structures', [...p.structures, id], () => this.plantOptions(seat, task, exclude).length > 0));
+        }
+        if (task.op === 'fill' && did('ageOne')) {
+            return this.wineOptions(seat, 1).some(({ kind, value }) => {
+                const to = this.ageTarget(p, kind, value);
+                if (to === null) return false;
+                const list = [...p.cellar[kind]];
+                list[list.indexOf(value)] = to;
+                return trial('cellar', { ...p.cellar, [kind]: list }, () => this.fillOptions(seat).length > 0);
+            });
+        }
+        return false;
     }
 
     taskFeasible(seat, task, exclude = null) {
@@ -1177,7 +1220,7 @@ export default class Game {
     }
 
     static replay(players, options, commands) {
-        const game = new Game(players, options);
+        const game = new Game(players, { ...options, rules: options.rules ?? 1 });
         commands.forEach(({ playerId, command }, index) => {
             if (!game.applyCommand(playerId, command)) {
                 throw new Error(`操作 ${index} を再現できませんでした: ${game.lastError}`);

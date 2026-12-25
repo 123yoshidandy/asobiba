@@ -20,6 +20,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
             : { id: game.pending.id, seat: game.pending.seat, title: game.pending.title })
         : null;
     return {
+        ...(game.options.rules ? { rules: game.options.rules } : {}),
         you: seat,
         year: game.year,
         winVp: game.winVp,
