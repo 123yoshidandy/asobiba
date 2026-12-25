@@ -439,7 +439,7 @@ export default class UI {
         this.openSheet({
             kind: 'slot',
             title: `${slot1(e.slot)}：${sp.name}`,
-            html: `<h3>ポケモン</h3><div class="species">${species}</div>
+            html: `<details class="species-fold"><summary>ポケモンを入れ替える（${SPECIES_IDS.length}種）</summary><div class="species">${species}</div></details>
                 <p class="ucond">特性 ${ability.name}：${ability.text}</p>
                 <h3>技（${MOVE_SLOTS2}つ。外してから選ぶ）</h3><div class="moves">${moves}</div>
                 <h3>持ち物</h3><div class="moves">${items}</div>
