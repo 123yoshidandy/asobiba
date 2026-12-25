@@ -22,7 +22,8 @@ import {
     CLEARINGS, adjacency, FORESTS, forestAdjacency, CARDS, ITEM_SUPPLY, RUIN_ITEMS, ITEM_NAMES, SUIT_NAMES, CORNERS,
     OPPOSITE_CORNER, FACTIONS, FACTION_INFO, MARQUISE_COST, MARQUISE_VP, MARQUISE_DRAW_AT, MARQUISE_WARRIORS, MARQUISE_WOOD,
     BUILDING_NAMES, EYRIE_WARRIORS, ROOST_VP, ROOST_DRAW_AT, DECREE, DECREE_NAMES, LEADERS, ALLIANCE_WARRIORS,
-    SYMPATHY_COST, SYMPATHY_VP, CHARACTERS, RELATION_NAMES, RELATION_STEPS, QUESTS, WIN_SCORE, SHORT_WIN_SCORE, HAND_LIMIT, MAX_ROUNDS
+    SYMPATHY_COST, SYMPATHY_VP, CHARACTERS, RELATION_NAMES, RELATION_STEPS, QUESTS, WIN_SCORE, SHORT_WIN_SCORE, HAND_LIMIT, MAX_ROUNDS,
+    RULES, isOldRules
 } from './data.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
@@ -69,7 +70,8 @@ export default class Game {
         // level：CPU の強さ（'easy'・'strong' のときだけ持つ。ふつうは省く）
         const level = normalizeLevel(options.level);
         // short は短いときだけ持つ（ない古い保存は、ふつう）
-        this.options = { seed, ...(level === 'normal' ? {} : { level }), ...(options.short === true ? { short: true } : {}) };
+        this.rulesVersion = options.rules ?? RULES;
+        this.options = { seed, ...(level === 'normal' ? {} : { level }), ...(options.short === true ? { short: true } : {}), ...(isOldRules(this.rulesVersion) ? {} : { rules: this.rulesVersion }) };
         this.winScore = options.short === true ? SHORT_WIN_SCORE : WIN_SCORE;
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({
@@ -377,7 +379,7 @@ export default class Game {
         const p = this.players[seat];
         const f = p.faction;
         const result = [];
-        if (!p.dominance && p.score >= 10 && !(f === 'vagabond' && this.players.length < 3)) {
+        if (!p.dominance && p.score >= 10 && !(f === 'vagabond' && this.players.length < (isOldRules(this.rulesVersion) ? 3 : 4))) {
             p.hand.filter(id => cardOf(id).kind === 'dominance').forEach(card => result.push({ type: 'dominance', card }));
         }
         this.dominancePool.forEach(card => {
@@ -586,16 +588,17 @@ export default class Game {
     }
 
     availableLeaders() {
-        const e = this.fs.eyrie;
-        const left = Object.keys(LEADERS).filter(l => !e.deposed.includes(l) && l !== e.leader);
-        return left.length > 0 ? left : Object.keys(LEADERS);
+        // 退いた人は turmoil で deposed に入る。4人とも退いたら空に戻り、いま退いた人も含めて全員から選べる
+        return Object.keys(LEADERS).filter(l => !this.fs.eyrie.deposed.includes(l));
     }
 
-    // 新しい止まり木：駒の一番少ない空き地（置ける所の中で）
+    // 新しい止まり木：兵（どの陣営でも）の一番少ない空き地（置ける所の中で）
     newRoostCandidates() {
         const ok = this.map.map((m, c) => c).filter(c => this.freeSlots(c) > 0 && this.canPlace('eyrie', c));
-        const min = Math.min(...ok.map(c => this.piecesIn(c)));
-        return ok.filter(c => this.piecesIn(c) === min);
+        // 版1は、兵だけでなく建物やトークンも数えた
+        const count = (c) => isOldRules(this.rulesVersion) ? this.piecesIn(c) : sum(Object.values(this.map[c].warriors));
+        const min = Math.min(...ok.map(count));
+        return ok.filter(c => count(c) === min);
     }
 
     // 今の列で、まだ実行していない布告のカード
@@ -617,7 +620,8 @@ export default class Game {
         const suits = new Set(remaining.map(e => e.suit));
         const fits = (c) => suits.has('bird') || suits.has(CLEARINGS[c].suit);
         if (column === 'recruit') {
-            if (this.supply('eyrie') <= 0) return [];
+            // 人望家は2体を置けないと徴兵できない（混乱になる）
+            if (this.supply('eyrie') < (!isOldRules(this.rulesVersion) && this.fs.eyrie.leader === 'charismatic' ? 2 : 1)) return [];
             return this.map.map((m, c) => c).filter(c => this.hasBuilding(c, 'eyrie', 'roost') && fits(c)).map(clearing => ({ type: 'recruit', clearing }));
         }
         if (column === 'move') return this.moveOptions('eyrie').filter(m => fits(m.from));
@@ -1078,7 +1082,7 @@ export default class Game {
         if (f === 'marquise') n += MARQUISE_DRAW_AT.filter(k => this.buildingCount('marquise', 'recruiter') >= k).length;
         if (f === 'eyrie') n += ROOST_DRAW_AT.filter(k => this.buildingCount('eyrie', 'roost') >= k).length;
         if (f === 'alliance') n += this.buildingCount('alliance', 'base');
-        if (f === 'vagabond') n += this.vbCount('coins', { damaged: false });
+        if (f === 'vagabond') n += isOldRules(this.rulesVersion) ? this.vbCount('coins', { damaged: false }) : this.vbTrack('coins');
         this.draw(seat, n);
         if (f === 'vagabond') this.vbCheckCapacity();
         if (this.isOver()) return;
@@ -1143,9 +1147,10 @@ export default class Game {
 
     vbMoveTo(clearing, forest) {
         const vb = this.fs.vagabond;
+        // 放浪者の駒は兵ではないので、同調している空き地に入っても憤激は起きない
         vb.clearing = clearing;
         vb.forest = forest;
-        if (clearing !== null) this.outrage(this.seatOf.vagabond, clearing);
+        if (isOldRules(this.rulesVersion) && clearing !== null) this.outrage(this.seatOf.vagabond, clearing);
     }
 
     // ---- 徴兵・建設 ----
@@ -1266,6 +1271,13 @@ export default class Game {
         }
     }
 
+    // 拠点がひとつもなくなったら、支持者は5枚まで（新しいものから捨てる）
+    trimSupporters() {
+        const a = this.fs.alliance;
+        if (isOldRules(this.rulesVersion) || this.buildingCount('alliance', 'base') > 0) return;
+        a.supporters.splice(5).forEach(id => this.discardToPile(id));
+    }
+
     addSupporter(card) {
         const a = this.fs.alliance;
         if (this.buildingCount('alliance', 'base') === 0 && a.supporters.length >= 5) {
@@ -1316,10 +1328,15 @@ export default class Game {
         item.damaged = false;
     }
 
+    // お茶・金貨・袋の置き場に表向きで並ぶ数（使用済み・傷んだものは数えない。各3つまで）
+    vbTrack(type) {
+        return Math.min(3, (this.fs.vagabond?.items ?? []).filter(i => i.type === type && !i.exhausted && !i.damaged).length);
+    }
+
     // 鳥の歌：使ったアイテムを 3＋お茶2つずつ 戻す（使えるアイテムから先に）
     vbRefresh() {
         const vb = this.fs.vagabond;
-        let n = 3 + 2 * this.vbCount('tea', { damaged: false });
+        let n = 3 + 2 * (isOldRules(this.rulesVersion) ? this.vbCount('tea', { damaged: false }) : this.vbTrack('tea'));
         const order = ['boot', 'sword', 'torch', 'hammer', 'crossbow', 'tea', 'coins', 'bag'];
         const exhausted = vb.items.filter(i => i.exhausted).sort((a, b) => (a.damaged - b.damaged) || (order.indexOf(a.type) - order.indexOf(b.type)));
         exhausted.forEach(i => {
@@ -1330,13 +1347,36 @@ export default class Game {
         });
     }
 
-    // 持てる数（6＋袋1つにつき2）を超えたら、価値の低いものから手放す
-    vbCheckCapacity() {
+    // 版1：お茶・金貨・袋は持てる数に数えず、手放すこともなかった
+    vbCheckCapacityV1() {
         const vb = this.fs.vagabond;
         const tracked = ['tea', 'coins', 'bag'];
         const capacity = 6 + 2 * this.vbCount('bag');
         const satchel = vb.items.filter(i => !tracked.includes(i.type));
         const order = ['crossbow', 'hammer', 'torch', 'boot', 'sword'];
+        while (satchel.length > capacity) {
+            satchel.sort((a, b) => (b.damaged - a.damaged) || (order.indexOf(a.type) - order.indexOf(b.type)));
+            const drop = satchel.shift();
+            vb.items.splice(vb.items.indexOf(drop), 1);
+            this.log(`${this.nameOf('vagabond')}が持ちきれない${ITEM_NAMES[drop.type]}を手放しました`);
+        }
+    }
+
+    // 持てる数（6＋置き場の袋1つにつき2）を超えたら、価値の低いものから手放す
+    // 置き場に並んでいないもの（使用済み・傷んだお茶・金貨・袋も含む）を数える
+    vbCheckCapacity() {
+        if (isOldRules(this.rulesVersion)) return this.vbCheckCapacityV1();
+        const vb = this.fs.vagabond;
+        const placed = { tea: this.vbTrack('tea'), coins: this.vbTrack('coins'), bag: this.vbTrack('bag') };
+        const capacity = 6 + 2 * placed.bag;
+        const satchel = vb.items.filter(i => {
+            if (placed[i.type] > 0 && !i.exhausted && !i.damaged) {
+                placed[i.type]--;
+                return false;
+            }
+            return true;
+        });
+        const order = ['tea', 'coins', 'bag', 'crossbow', 'hammer', 'torch', 'boot', 'sword'];
         while (satchel.length > capacity) {
             satchel.sort((a, b) => (b.damaged - a.damaged) || (order.indexOf(a.type) - order.indexOf(b.type)));
             const drop = satchel.shift();
@@ -1464,6 +1504,7 @@ export default class Game {
         this.removeFromHand(seat, id);
         p.dominance = id;
         if (p.faction === 'vagabond') {
+            // 連合（4人の対局だけ）
             const others = this.players.filter(o => o.id !== seat);
             const low = Math.min(...others.map(o => o.score));
             p.coalition = others.find(o => o.score === low).id;
@@ -1608,10 +1649,15 @@ export default class Game {
         const removedDef = this.applyHits(c, def, attHits + attExtra, att);
         const removedAtt = this.applyHits(c, att, defHits + defExtra, def);
         if (this.isOver()) return;
-        if (att === 'eyrie' && this.fs.eyrie.leader === 'despot' && removedDef.pieces > 0) this.scoreVP(attP.id, 1, '指導者');
-        if (def === 'eyrie' && this.fs.eyrie.leader === 'despot' && removedAtt.pieces > 0) this.scoreVP(defP.id, 1, '指導者');
-        // 悪名：敵対している陣営の駒を戦闘で除くと、1つにつき1点
-        if (att === 'vagabond' && hostile) this.scoreVP(attP.id, removedDef.warriors + removedDef.pieces, '撃破');
+        // 暴君：建物かトークンを除いたとき（放浪者のアイテムは数えない）
+        if (att === 'eyrie' && (def !== 'vagabond' || isOldRules(this.rulesVersion)) && this.fs.eyrie.leader === 'despot' && removedDef.pieces > 0) this.scoreVP(attP.id, 1, '指導者');
+        if (def === 'eyrie' && (att !== 'vagabond' || isOldRules(this.rulesVersion)) && this.fs.eyrie.leader === 'despot' && removedAtt.pieces > 0) this.scoreVP(defP.id, 1, '指導者');
+        // 悪名：敵対している陣営の駒を戦闘で除くと、1つにつき1点。この戦闘で敵対させた兵1体は数えない
+        if (att === 'vagabond') {
+            const infamy = removedDef.warriors + removedDef.pieces;
+            if (hostile) this.scoreVP(attP.id, infamy, '撃破');
+            else if (!isOldRules(this.rulesVersion) && removedDef.warriors > 0) this.scoreVP(attP.id, infamy - 1, '撃破');
+        }
         if (this.isOver()) return;
         this.finishBattle();
     }
@@ -1690,6 +1736,7 @@ export default class Game {
             a.supporters = a.supporters.filter(id => !matches(id, b.suit));
             lost.forEach(id => this.discardToPile(id));
             a.officers -= Math.ceil(a.officers / 2);
+            this.trimSupporters();
             this.log(`森林連合が支持者を${lost.length}枚失い、官吏が${a.officers}になりました`);
         }
     }
@@ -1701,9 +1748,10 @@ export default class Game {
         if (t.kind === 'sympathy' && by && by !== 'alliance') this.outrage(this.seatOf[by], c, true);
     }
 
-    // 暴動・恩寵：その空き地のほかの陣営の駒をすべて除く（放浪者の駒は残る）
+    // 暴動・恩寵：その空き地のほかの陣営の駒をすべて除く（放浪者の駒は残り、アイテムが3つ傷む）
     removeAllEnemies(c, by) {
         const m = this.map[c];
+        if (!isOldRules(this.rulesVersion) && by !== 'vagabond' && this.fs.vagabond?.clearing === c) this.applyHits(c, 'vagabond', 3, by);
         FACTIONS.filter(f => f !== by && f !== 'vagabond').forEach(f => {
             const w = m.warriors[f] ?? 0;
             if (w > 0) this.removeWarriors(c, f, w, by);
@@ -1867,7 +1915,7 @@ export default class Game {
     }
 
     static replay(players, options, commands) {
-        const game = new Game(players, options);
+        const game = new Game(players, { ...options, rules: options.rules ?? 1 });
         commands.forEach(({ playerId, command }, index) => {
             if (!game.applyCommand(playerId, command)) {
                 throw new Error(`操作 ${index} を再現できませんでした: ${game.lastError}`);
