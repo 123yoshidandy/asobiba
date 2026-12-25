@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { createGameView } from '../public/js/game-view.js';
 import { PROFILES, LEVELS, normalizeLevel, chooseCpuCommand, decide, moveValue, cpuActors } from '../public/js/cpu-player.js';
 import { createRandom } from '../public/js/random.js';
+import { TILES } from '../public/js/game.js';
 import { makeGame, setup, playToEnd, line } from './helpers.js';
 
 // levels[0] の強さの人が1位になった数（席を回して数える）
@@ -40,6 +41,31 @@ describe('CPU の強さ', () => {
 
     it('つよいは、ふつう3人を相手に、公平（4分の1）よりはっきり多く1位になる', () => {
         expect(firstPlaces(['strong', 'normal', 'normal', 'normal'], 150)).toBeGreaterThan(44);
+    });
+});
+
+describe('ふたりの対局', () => {
+    it('つよいは、ふつうに勝ち越す（席を入れ替えて数える）', () => {
+        expect(firstPlaces(['strong', 'normal'], 120)).toBeGreaterThan(62);
+    });
+
+    it('どの遊び方でも、つよいの手はできる手で、最後まで進む', () => {
+        for (const options of [{}, { spinner: true }, { fives: true }]) {
+            const game = playToEnd(makeGame(3, options, 2), ['strong', 'normal']);
+            expect(game.isOver()).toBe(true);
+        }
+    });
+
+    it('つよいは、相手の手札をのぞかない（違う手札でも、同じ手になる）', () => {
+        const game = makeGame(7, {}, 2);
+        for (let i = 0; i < 4; i++) game.applyCommand(game.turn, chooseCpuCommand(game, game.turn, PROFILES.normal));
+        const seat = game.turn;
+        const a = decide(createGameView(game, seat), createRandom(1), PROFILES.strong);
+        // 相手の手札を、使っていない牌と入れ替える
+        const used = new Set([...game.table.map(e => e.tile), ...game.players.flatMap(p => p.hand)]);
+        const rival = game.players[1 - seat];
+        rival.hand = TILES.filter(tile => !used.has(tile)).slice(0, rival.hand.length);
+        expect(decide(createGameView(game, seat), createRandom(1), PROFILES.strong)).toEqual(a);
     });
 });
 

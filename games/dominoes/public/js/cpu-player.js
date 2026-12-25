@@ -11,18 +11,20 @@
  * - easy（やさしい）は、値打ちのいちばん低い手（へたな手）を多めに選び、残りはほとんどでたらめ（5% だけふつうの決め方）
  * - normal（ふつう）は、手早い決め方に揺れと、ときどきの誤りを混ぜる
  * - strong（つよい）は、先を読む（ヒントにも使う）：見えていない牌を、パスで分かった情報に合わせて
- *   ほかの人に仮に配り直し、できる手ごとに、手早い決め方で最後まで打ってみて、順位の見込みがいちばんよい手を選ぶ
+ *   ほかの人に仮に配り直して比べる。3・4人は、できる手ごとに、手早い決め方で最後まで打ってみて、順位の見込みがいちばんよい手を選ぶ
+ *   ふたりの対局は、相手がこれまで出した手から「ありそうな手札」ほど重く見て、手ごとに局の終わりまで読み切る（solver.js）
  */
 
-import Game, { TILES, orient, pointsOf, isDouble, openEnds, endsTotal } from './game.js';
+import Game, { TILES, orient, pointsOf, isDouble, openEnds, endsTotal, legalMoves } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom, shuffle } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
+import { boardOf, maskOf, solveMove } from './solver.js';
 
 export const PROFILES = {
     easy: { sensible: 0.05, poor: 0.65 }, // 5% はふつう、65% は値打ちのいちばん低い手、残りはでたらめ
     normal: { noise: 2.2, blunder: 0.1 },
-    strong: { deals: 150 },    // 仮に配り直す回数（手ごとに、この回数だけ最後まで打つ）
+    strong: { deals: 150, solve: { deals: 300, nodes: 600000, temperature: 1.5 } }, // 仮に配り直す回数。ふたりの対局は、配り直すたびに最後まで読み切る（nodes：読む節の上限）
     random: { random: true }  // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
 };
 
@@ -51,7 +53,8 @@ function cpuRandom(seed, moves, seat) {
 }
 
 export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
-    const view = createGameView(game, seat, { since: game.logTotal, events: false });
+    // つよいは、これまでの手から相手の手札の見当をつけるので、イベントも見る
+    const view = createGameView(game, seat, { since: game.logTotal, events: Boolean(profile.solve) && game.players.length === 2 });
     return decide(view, cpuRandom(game.options.seed, game.commands.length, seat), profile);
 }
 
@@ -148,14 +151,14 @@ function imagine(view, hands) {
 }
 
 // 見えていない牌を、ほかの人の枚数に合わせて配る。パスした人が持っていないと分かっている目は、避けて配る
-function dealUnseen(view, random) {
+function dealUnseen(view, random, excluded = []) {
     const seen = new Set([...view.table, ...(view.arms?.U ?? []), ...(view.arms?.D ?? [])].map(entry => entry.tile).concat(view.hand));
     const unseen = shuffle(TILES.filter(tile => !seen.has(tile)), random);
     const hands = view.players.map(() => []);
     hands[view.you] = [...view.hand];
     const others = view.players.filter(p => p.id !== view.you && p.count > 0).sort((a, b) => b.missing.length - a.missing.length);
     for (const p of others) {
-        const fits = (tile) => !p.missing.some(pip => hasPip(tile, pip));
+        const fits = (tile) => !excluded.includes(tile) && !p.missing.some(pip => hasPip(tile, pip));
         while (hands[p.id].length < p.count && unseen.length > 0) {
             let i = unseen.findIndex(fits);
             if (i < 0) i = unseen.length - 1; // 合う牌が足りなければ、ほかの牌で埋める
@@ -205,6 +208,78 @@ function lookAhead(view, random, deals) {
     return toCommand(candidates[best]);
 }
 
+// ---- 相手の手札の見当 ----
+
+// この局の、相手が出した手と、そのときの場（新しい局の始まりからのイベントで分かる）
+function rivalPlays(view) {
+    const events = view.events ?? [];
+    const start = events.map(e => e.type).lastIndexOf('deal');
+    if (start < 0) return [];
+    const plays = [];
+    for (let i = start + 1; i < events.length; i++) {
+        const e = events[i];
+        if (e.type === 'play' && e.seat !== view.you) plays.push({ tile: e.tile, side: e.side, before: events[i - 1].state });
+    }
+    return plays;
+}
+
+// 始めの牌を出した人がいちばん大きいダブルを持つので、相手はそれより大きいダブルを持たない
+function impossibleTiles(view) {
+    const deal = (view.events ?? []).filter(e => e.type === 'deal').at(-1);
+    if (!deal?.opener) return [];
+    const top = isDouble(deal.opener) ? Number(deal.opener[0]) : -1;
+    return TILES.filter(tile => isDouble(tile) && Number(tile[0]) > top);
+}
+
+// 相手がこの手札だったら、これまでの手を選ぶのはどれくらいありそうか（手早い決め方で手を選ぶと考える）
+function likelihood(view, hand, plays, temperature) {
+    const rival = 1 - view.you;
+    let weight = 1;
+    const held = [...hand];
+    for (let i = plays.length - 1; i >= 0; i--) {
+        const { tile, side, before } = plays[i];
+        held.push(tile);
+        if (before.table.length === 0) continue;
+        const branch = branchOf(before);
+        const moves = legalMoves(held, before.table, null, branch);
+        if (moves.length <= 1) continue;
+        const values = moves.map(m => moveValue(before.table, held, m, before.players, rival, branch, Boolean(view.fives)) / temperature);
+        const top = Math.max(...values);
+        const odds = values.map(v => Math.exp(v - top));
+        const at = moves.findIndex(m => m.tile === tile && m.side === side);
+        weight *= 0.1 / moves.length + 0.9 * (at < 0 ? 0 : odds[at] / odds.reduce((a, b) => a + b, 0));
+    }
+    return weight;
+}
+
+// ふたりの対局：相手の手札を仮に配り直すたびに、手ごとの最後までを読み切り、結果がいちばんよい手を選ぶ
+function readAhead(view, random, { deals, nodes, temperature }) {
+    const candidates = view.legal.moves;
+    if (candidates.length <= 1) return candidates[0] ? toCommand(candidates[0]) : null;
+    const board = boardOf(view);
+    const mine = maskOf(view.hand);
+    const me = view.players[view.you];
+    const rival = view.players[1 - view.you];
+    const totals = candidates.map(() => 0);
+    const budget = { nodes };
+    const plays = rivalPlays(view);
+    const excluded = impossibleTiles(view);
+    for (let d = 0; d < deals && budget.nodes > 0; d++) {
+        const hand = dealUnseen(view, random, excluded)[rival.id];
+        const weight = likelihood(view, hand, plays, temperature);
+        const other = maskOf(hand);
+        candidates.forEach((move, i) => {
+            const value = solveMove(board, mine, other, move, budget);
+            // オールファイブは、目標に届くかどうかを大きく見る
+            const reach = view.fives ? (me.score + value >= view.fives.target ? 100 : 0) - (rival.score - value >= view.fives.target ? 100 : 0) : 0;
+            totals[i] += (value + reach) * weight;
+        });
+    }
+    let best = 0;
+    totals.forEach((total, i) => { if (total > totals[best]) best = i; });
+    return toCommand(candidates[best]);
+}
+
 // ビューから手を決める（その席から見える情報だけ）。できる手がなければ null
 export function decide(view, random, profile = PROFILES.normal) {
     const { moves } = view.legal;
@@ -215,7 +290,7 @@ export function decide(view, random, profile = PROFILES.normal) {
         const values = moves.map(move => moveValue(view.table, view.hand, move, view.players, view.you, branchOf(view), Boolean(view.fives)));
         return toCommand(moves[values.indexOf(Math.min(...values))]);
     }
-    if (profile.deals) return lookAhead(view, random, profile.deals);
+    if (profile.deals) return profile.solve && view.players.length === 2 ? readAhead(view, random, profile.solve) : lookAhead(view, random, profile.deals);
     if (random() < profile.blunder) return toCommand(moves[Math.floor(random() * moves.length)]);
     return quickMove(view.table, view.hand, moves, view.players, view.you, random, profile.noise, branchOf(view), Boolean(view.fives));
 }
@@ -229,5 +304,5 @@ export function suggestFromView(view) {
 
 export function suggest(game, seat) {
     if (game.isOver() || !game.actors().includes(seat)) return null;
-    return suggestFromView(createGameView(game, seat, { since: game.logTotal, events: false }));
+    return suggestFromView(createGameView(game, seat, { since: game.logTotal }));
 }
