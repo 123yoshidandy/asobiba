@@ -10,7 +10,9 @@ export const SCREENS = {
     'third-force': [
         { scene: '勝ち抜きの一覧', name: 'stages', click: '#open-stages' },
         { scene: '勝ち抜き：挑む前', name: 'stage-intro', click: '[data-stage]' },
-        { scene: '勝ち抜き：結果', name: 'stage-result', click: '#stage-instant' }
+        { scene: '勝ち抜き：結果', name: 'stage-result', click: '#stage-instant' },
+        { scene: '指揮：始める前', name: 'command-setup', click: '#open-command', restart: true },
+        { scene: '指揮：対戦', name: 'command', click: '#command-start' }
     ]
 };
 
