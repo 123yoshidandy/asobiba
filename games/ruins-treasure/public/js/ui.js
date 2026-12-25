@@ -343,7 +343,7 @@ export default class UI {
         case 'bust':
             return music.play(event.seats.includes(you) ? 'error' : 'notify');
         case 'end':
-            return music.play(this.view.winners.includes(you) ? 'win' : 'lose');
+            return music.play(you === null ? 'notify' : this.view.winners.includes(you) ? 'win' : 'lose');
         }
     }
 
@@ -520,7 +520,8 @@ export default class UI {
             html = `<button type="button" class="btn pass" data-go="0">戻る<span class="sub">手元の${me.held}を持ち帰る</span></button>
                 <button type="button" class="btn primary" data-go="1">進む<span class="sub">次の札をめくる</span></button>`;
         } else if (this.idle() && view.phase !== 'end') {
-            html = `<span class="act-label muted">${view.players[view.you]?.inside ? 'ほかの人を待っています' : '戻りました。ほかの人の探検を見ています'}</span>`;
+            const waiting = view.players[view.you]?.inside ? 'ほかの人を待っています' : '戻りました。ほかの人の探検を見ています';
+            html = `<span class="act-label muted">${view.you === null ? '観戦しています' : waiting}</span>`;
         }
         $('#actions').innerHTML = html;
         this.markHint();

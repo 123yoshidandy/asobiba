@@ -210,6 +210,8 @@ export default class Online {
         $('online-result-title').textContent = view.winner === 'draw' ? '引き分け' : won ? 'あなたの勝ち！' : `${this.nameOf(view.winner)}の勝ち`;
         $('online-result-main').textContent = `${view.goals[me]} - ${view.goals[1 - me]}`;
         $('online-result-note').textContent = `${this.nameOf(me)} - ${this.nameOf(1 - me)}`;
+        // 観戦している人には「もう一度」を出さない
+        $('online-again').hidden = view.you === null;
         if (view.you !== null) music.play(won ? 'win' : 'lose');
         this.ui.openDialog(dialog);
     }
