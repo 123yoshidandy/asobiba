@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { runCpuStep, cpuActors, PROFILES, LEVELS, paymentPlan, normalizeLevel } from '../public/js/cpu-player.js';
+import { runCpuStep, cpuActors, PROFILES, LEVELS, paymentPlan, normalizeLevel, chooseCpuCommands, evaluate, WEIGHTS } from '../public/js/cpu-player.js';
 import { FACTION_ORDER } from '../public/js/data.js';
 import { playMatch, runMatches } from '../scripts/cpu-match.mjs';
 import { players, snapshot, quickSetup, makeGame } from './helpers.js';
@@ -79,6 +79,18 @@ describe('CPU 同士の試合', () => {
 });
 
 describe('CPU の判断', () => {
+    it('つよいは、恩恵タイルを取ったあとの評価が一番高いものを選ぶ', () => {
+        const game = quickSetup(makeGame(['witches', 'giants']));
+        game.state.queue = [{ kind: 'favor', seat: 0 }];
+        const weights = { ...WEIGHTS, ...PROFILES.strong.w };
+        const value = (id) => {
+            const after = game.clone();
+            return after.applyCommand(0, { type: 'favor', id }) ? evaluate(after, 0, weights) : -Infinity;
+        };
+        const [{ id }] = chooseCpuCommands(game, 0, PROFILES.strong);
+        expect(value(id)).toBe(Math.max(...game.availableFavors(0).map(value)));
+    });
+
     it('足りない資源を、魔力の交換で補う手順を作る', () => {
         const game = quickSetup(makeGame(['witches', 'giants']));
         const p = game.players[0];

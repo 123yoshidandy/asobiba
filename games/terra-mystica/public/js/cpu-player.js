@@ -5,7 +5,7 @@
  *   一番上がるものを選ぶ。足りない資源は魔力などの交換で補う。どれも上がらなければパスする
  * - 選択（恩恵タイル・町タイル・魔力のもらい・鋤の使い道など）は、簡単な決まりで選ぶ
  * - easy（やさしい）は、約85%、打てる行動から無作為に選ぶ。残りはふつうと同じ。normal（ふつう）は揺れが小さい
- * - strong（つよい）は揺れがない
+ * - strong（つよい）は揺れがなく、自分の手を3手先まで読み、恩恵・町・教団の選択も打ったあとの評価で決める
  */
 
 import Game, { CONVERSIONS } from './game.js';
@@ -20,7 +20,9 @@ const NORMAL = { noise: 0.4, blunder: 0, passMargin: 0.3, depth: 2, width: 5 };
 export const PROFILES = {
     easy: { ...NORMAL, randomRate: 0.85, passRate: 0.08 },
     normal: NORMAL,
-    strong: { noise: 0, blunder: 0, passMargin: 0, depth: 2, width: 8, w: { income: 1.5, net: 1.4 } },
+    // 上位 width 手を、自分の手で depth 手先まで読む（2手目より先は、よい deepWidth 手だけ）。mix は先の評価を重く見る割合
+    // evalChoice：恩恵・町・教団の選択も、打ったあとの評価で決める
+    strong: { noise: 0, blunder: 0, passMargin: 0, depth: 3, width: 6, deepWidth: 2, mix: 0.8, evalChoice: true, w: { income: 1.5, net: 1.4 } },
     flat: { noise: 0, blunder: 0, passMargin: 0.3, depth: 1 }
 };
 
@@ -90,15 +92,32 @@ export function chooseCpuCommands(game, seat, profile = PROFILES.normal) {
     switch (w.kind) {
     case 'place': return [{ type: 'place', hex: choosePlacement(game, seat, random) }];
     case 'bonus': return [{ type: 'bonus', id: chooseBonus(game, seat) }];
-    case 'favor': return [{ type: 'favor', id: chooseFavor(game, seat) }];
-    case 'town': return [{ type: 'town', id: chooseTown(game, seat) }];
+    case 'favor': return [{ type: 'favor', id: (profile.evalChoice && pickByEval(game, seat, profile, game.availableFavors(seat).map(id => ({ type: 'favor', id }))))?.id ?? chooseFavor(game, seat) }];
+    case 'town': return [{ type: 'town', id: (profile.evalChoice && pickByEval(game, seat, profile, Object.keys(TOWN_TILES).map(id => ({ type: 'town', id }))))?.id ?? chooseTown(game, seat) }];
     case 'leech': return [{ type: 'leech', accept: chooseLeech(game, seat, w) }];
-    case 'cultist': return [{ type: 'cultist', track: bestCultTrack(game, seat, 1) }];
+    case 'cultist': return [(profile.evalChoice && pickByEval(game, seat, profile, CULTS.map(track => ({ type: 'cultist', track })))) || { type: 'cultist', track: bestCultTrack(game, seat, 1) }];
     case 'darklings': return [{ type: 'darklings', n: Math.min(3, game.players[seat].res.W) }];
     case 'spades': return chooseSpades(game, seat, w);
     case 'action': return chooseAction(game, seat, profile, random);
     default: return [];
     }
+}
+
+// 打ったあとの評価が一番高い答え（どれも通らなければ null）
+function pickByEval(game, seat, profile, commands) {
+    const weights = { ...WEIGHTS, ...profile.w };
+    let best = null;
+    let bestValue = -Infinity;
+    commands.forEach(command => {
+        const after = game.clone();
+        if (!after.applyCommand(seat, command)) return;
+        const value = evaluate(after, seat, weights);
+        if (value > bestValue) {
+            bestValue = value;
+            best = command;
+        }
+    });
+    return best;
 }
 
 // ---- 準備 ----
@@ -272,19 +291,15 @@ function chooseAction(game, seat, profile, random) {
     }
     const weights = { ...WEIGHTS, ...profile.w };
     const base = evaluate(game, seat, weights);
-    let scored = scorePlans(game, seat, weights, base);
-    // 上位の候補は、続けて自分がもう1手打った先まで読む（ほかの人の手は読まない）
+    let scored = scorePlans(game, seat, weights, base, profile);
+    // 上位の候補は、続けて自分が打った先まで読む（ほかの人の手は読まない）
     if (profile.depth > 1) {
         scored.sort((a, b) => b.value - a.value);
         scored.slice(0, profile.width).forEach(item => {
             if (item.plan.at(-1).type === 'pass' || !item.after) return;
-            const next = item.after;
-            if (next.isOver() || next.state.phase !== 'actions' || next.state.queue.length > 0) return;
-            next.state.current = seat;
-            next.state.turnDone = false;
-            const follow = scorePlans(next, seat, weights, base).filter(x => x.plan.at(-1).type !== 'pass');
-            const bestFollow = Math.max(-Infinity, ...follow.map(x => x.value));
-            if (bestFollow > item.value) item.value = item.value * 0.4 + bestFollow * 0.6;
+            const bestFollow = followValue(item.after, seat, weights, base, profile.depth - 1, profile);
+            const mix = profile.mix ?? 0.6;
+            if (bestFollow > item.value) item.value = item.value * (1 - mix) + bestFollow * mix;
         });
     }
     let best = null;
@@ -305,15 +320,30 @@ function chooseAction(game, seat, profile, random) {
     return best ?? [passCommand(game, seat)];
 }
 
+// 打ったあとの局面 next で、続けて depth 手打ったときの一番よい評価（ほかの人の手は読まない）
+function followValue(next, seat, weights, base, depth, profile) {
+    if (next.isOver() || next.state.phase !== 'actions' || next.state.queue.length > 0) return -Infinity;
+    next.state.current = seat;
+    next.state.turnDone = false;
+    const follow = scorePlans(next, seat, weights, base, profile).filter(x => x.plan.at(-1).type !== 'pass');
+    let best = Math.max(-Infinity, ...follow.map(x => x.value));
+    if (depth > 1) {
+        follow.sort((a, b) => b.value - a.value).slice(0, profile.deepWidth).forEach(item => {
+            best = Math.max(best, followValue(item.after, seat, weights, base, depth - 1, profile));
+        });
+    }
+    return best;
+}
+
 // 候補ごとに打ってみて、評価の増え方を出す
-function scorePlans(game, seat, weights, base) {
+function scorePlans(game, seat, weights, base, profile) {
     const scored = [];
     actionCandidates(game, seat).forEach(plan => {
         const after = game.clone();
         for (const c of plan) {
             if (!after.applyCommand(seat, c)) return;
         }
-        resolveOwn(after, seat);
+        resolveOwn(after, seat, profile);
         scored.push({ plan, value: evaluate(after, seat, weights) - base, after });
     });
     return scored;
@@ -325,11 +355,11 @@ function passCommand(game, seat) {
 }
 
 // 自分の続きの選択（鋤・恩恵・町など）を、簡単な決まりで最後まで進める（評価のための先読み）
-function resolveOwn(game, seat) {
+function resolveOwn(game, seat, profile) {
     for (let guard = 0; guard < 12; guard++) {
         const w = game.waiting();
         if (!w || w.seat !== seat || w.kind === 'action' || w.kind === 'leech') return;
-        const commands = chooseCpuCommands(game, seat, PROFILES.strong);
+        const commands = chooseCpuCommands(game, seat, profile);
         if (!commands.length || !game.applyCommand(seat, commands[0])) {
             if (!fallback(game, seat)) return;
         }
