@@ -245,7 +245,9 @@ export async function runScenes({ game, players = NAMES.length, rematch = true, 
                 await watcher.waitFor(`window.__app.online.controller.lobby.status === 'ended'`);
                 // 対戦を流して見せるゲームは、飛ばすボタンがあれば押す
                 await watcher.eval(`[...document.querySelectorAll('button')].find(b => b.offsetParent !== null && /結果へ|結果を見る|スキップ/.test(b.textContent))?.click(); true`);
-                const shown = await watcher.waitFor(RESULT_SHOWN, 60000).then(() => true, () => false);
+                // 最後の回のまとめの窓（「次へ」「続ける」で閉じる）が先に出るゲームでは、閉じて結果まで進む
+                const closeSummary = `([...document.querySelectorAll('dialog[open] button')].find(b => b.offsetParent !== null && /^(次へ|続ける)$/.test(b.textContent.trim()))?.click(), false)`;
+                const shown = await watcher.waitFor(`(${RESULT_SHOWN}) || ${closeSummary}`, 60000).then(() => true, () => false);
                 check.ok('観戦: 終局の結果が出る', shown);
                 await shoot(watcher, 'watch-result');
             }
