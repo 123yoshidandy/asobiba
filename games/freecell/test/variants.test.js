@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createGame, applyCommand, replay, undo, legalCommands, moveError, variantId, stacksOn, cardOf } from '../public/js/game.js';
+import { createGame, applyCommand, replay, undo, legalCommands, moveError, variantId, stacksOn, cardOf, maxMovable } from '../public/js/game.js';
 import { solve } from '../public/js/solver.js';
 import { variantDeals, dealNumber } from '../public/js/variant-deals.js';
 import adapter from '../public/js/race-adapter.js';
@@ -61,5 +61,40 @@ describe('ベイカーズとフリーセルの数', () => {
         expect(stats.free.played).toBe(0);
         expect(rowOf(normalizeStats(stats), 'suit-4').bestMoves).toBe(90);
         expect(rowOf(stats, 'color-2').played).toBe(0);
+    });
+});
+
+describe('エイト・オフ', () => {
+    const start = () => createGame({ number: 1, eightOff: true });
+
+    it('置き場は8つで、始めから4枚。どの列も6枚', () => {
+        const game = start();
+        expect(game.sameSuit).toBe(true);
+        expect(game.cells).toHaveLength(8);
+        expect(game.cells.filter(card => card >= 0).length).toBeGreaterThanOrEqual(1);
+        expect(game.cols.flat().length + game.cells.filter(card => card >= 0).length + game.found.reduce((a, b) => a + b, 0)).toBe(52);
+        expect(variantId({ eightOff: true })).toBe('eightoff');
+    });
+
+    it('空いた列には K だけ置け、まとめて動かせる枚数は空きの置き場 + 1', () => {
+        const game = { ...start(), cells: [cardOf(0, 11), cardOf(0, 12), -1, -1, -1, -1, -1, -1], cols: [[], ...Array.from({ length: 7 }, () => [])] };
+        expect(moveError(game, { from: 'c0', to: 't0' })).toContain('K だけ');
+        expect(moveError(game, { from: 'c1', to: 't0' })).toBeNull();
+        expect(maxMovable(game)).toBe(7);
+    });
+
+    it('一覧の番号は上がれて、操作の列から再現できる。オンラインの部屋でも配る', () => {
+        expect(variantDeals('eightoff')).toHaveLength(500);
+        const number = dealNumber('eightoff', 7);
+        const game = createGame({ number, eightOff: true });
+        for (const command of solve(game, { maxNodes: 20000 }).commands) expect(applyCommand(game, command).ok).toBe(true);
+        expect(game.won).toBe(true);
+        expect(replay({ number, eightOff: true, commands: game.commands }).won).toBe(true);
+        const race = adapter.create({ seed: 11, settings: { minutes: 10, rule: 'eight', cells: 4 } });
+        expect([race.eightOff, race.cells.length]).toEqual([true, 8]);
+        let steps = 0;
+        while (adapter.cpu.step(race, { level: 'strong', random: () => 0.5 }) !== false && steps < 2000) steps++;
+        expect(race.won).toBe(true);
+        expect(adapter.replay({ seed: 11, settings: { minutes: 10, rule: 'eight' }, log: adapter.logOf(race) }).won).toBe(true);
     });
 });

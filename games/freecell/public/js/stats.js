@@ -29,7 +29,7 @@ export function normalizeStats(raw) {
     const read = (row) => ({ played: count(row.played), won: count(row.won), bestMoves: best(row.bestMoves), bestMs: best(row.bestMs) });
     if (raw.free && typeof raw.free === 'object') stats.free = read(raw.free);
     for (const [id, row] of Object.entries(raw.variants ?? {})) {
-        if (/^(color-[23]|suit-[234])$/.test(id) && row && typeof row === 'object') (stats.variants ??= {})[id] = read(row);
+        if (/^(color-[23]|suit-[234]|eightoff)$/.test(id) && row && typeof row === 'object') (stats.variants ??= {})[id] = read(row);
     }
     for (const [key, day] of Object.entries(raw.daily ?? {})) {
         if (isDateKey(key) && day && best(day.ms) && best(day.moves)) stats.daily[key] = { moves: day.moves, ms: day.ms };

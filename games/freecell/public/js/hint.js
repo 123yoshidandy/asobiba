@@ -25,7 +25,7 @@ let planNumber = null;
 const positionOf = (game) => JSON.stringify([game.cells, game.found, game.cols]);
 const copyOf = (game) => ({ ...cloneState(game), number: game.number, commands: [], won: false });
 // 同じ番号でも、遊び方が違えば別の問題
-const variantOf = (game) => ({ number: game.number, sameSuit: game.sameSuit === true, cells: game.cells.length });
+const variantOf = (game) => ({ number: game.number, sameSuit: game.sameSuit === true, cells: game.cells.length, ...(game.eightOff && { eightOff: true }) });
 
 function remember(game, commands) {
     const sim = copyOf(game);

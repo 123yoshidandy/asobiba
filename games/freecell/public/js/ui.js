@@ -8,7 +8,7 @@
 
 import {
     createGame, applyCommand, replay, undo, cardsAt, moveError, tapCommand, legalCommands, runLength, normalizeNumber,
-    suitOf, cardOf, cellsOf, variantId, variantLabel, DEFAULT_VARIANT, COLUMNS, CELLS, SUITS, CARDS, MAX_NUMBER
+    suitOf, cardOf, cellsOf, EIGHT_CELLS, variantId, variantLabel, DEFAULT_VARIANT, COLUMNS, CELLS, SUITS, CARDS, MAX_NUMBER
 } from './game.js';
 import { variantDeals, dealNumber } from './variant-deals.js';
 import { solvableCandidates } from './solver.js';
@@ -37,14 +37,14 @@ const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 const randomNumber = () => 1 + Math.floor(Math.random() * MAX_NUMBER);
 // 設定・保存から遊び方を読む（ない項目は、今までの決まり）
-const pickVariant = (raw) => ({ sameSuit: raw?.sameSuit === true, cells: cellsOf(raw?.cells) });
+const pickVariant = (raw) => (raw?.eightOff === true ? { sameSuit: true, cells: EIGHT_CELLS, eightOff: true } : { sameSuit: raw?.sameSuit === true, cells: cellsOf(raw?.cells) });
 
 // 自由に遊んだ対局の「もう一度」は、始めたときの設定で始める（タイトルの選びは変えない）
 function startSame(ui) {
     const used = load('start');
     if (!used) return ui.startFree();
     const chosen = ui.settings;
-    ui.settings = { ...chosen, ...pickVariant(used), solvable: used.solvable !== false };
+    ui.settings = { ...chosen, ...pickVariant(used), eightOff: used.eightOff === true, solvable: used.solvable !== false };
     try {
         return ui.startFree();
     } finally {
@@ -64,7 +64,9 @@ export default class UI {
             result: $('result'), resultTitle: $('result-title'), resultSub: $('result-sub'), resultList: $('result-list'), resultBest: $('result-best'), again: $('again'),
             help: $('help'), toast: $('toast')
         };
-        this.settings = { solvable: load('settings')?.solvable !== false, ...pickVariant(load('settings')) };
+        const saved = load('settings');
+        // エイト・オフを選んでも、ほかの重ね方で使うフリーセルの数は残す
+        this.settings = { solvable: saved?.solvable !== false, sameSuit: saved?.sameSuit === true, cells: cellsOf(saved?.cells), eightOff: saved?.eightOff === true };
         this.stats = normalizeStats(load('stats'));
         this.game = null;
         this.session = null; // { mode: 'free' | 'daily' | 'online', number, elapsed, hints, done, ... }
@@ -94,7 +96,7 @@ export default class UI {
         const { board } = this.els;
         this.slots = {};
         const places = [
-            ...Array.from({ length: CELLS }, (_, i) => `c${i}`),
+            ...Array.from({ length: EIGHT_CELLS }, (_, i) => `c${i}`),
             ...Array.from({ length: SUITS }, (_, i) => `f${i}`),
             ...Array.from({ length: COLUMNS }, (_, i) => `t${i}`)
         ];
@@ -120,40 +122,43 @@ export default class UI {
     }
 
     // 場の大きさから、札の大きさと置き場所を決める（上の段は、左の4つがフリーセル、右の4つが組札）
+    // エイト・オフは置き場が8つなので、上の段を置き場、その下の段の右を組札にする
     measure() {
         const { board } = this.els;
         const W = board.clientWidth;
         const H = board.clientHeight;
         if (!W || !H) return;
         const gap = W < 430 ? 3 : 6;
+        const eight = this.game?.eightOff === true;
         let cw = Math.floor((W - gap * (COLUMNS - 1)) / COLUMNS);
         let ch = Math.round(cw * 1.42);
         // 高さが足りない画面では、札を小さくする
-        const maxCh = Math.floor(H * 0.2);
+        const maxCh = Math.floor(H * (eight ? 0.17 : 0.2));
         if (ch > maxCh) {
             ch = maxCh;
             cw = Math.round(ch / 1.42);
         }
         const left = Math.floor((W - (cw * COLUMNS + gap * (COLUMNS - 1))) / 2);
         const colX = (i) => left + i * (cw + gap);
-        this.metrics = { W, H, cw, ch, gap, colX, tableauY: ch + Math.max(8, Math.round(ch * 0.16)) };
+        const foundY = eight ? ch + gap : 0;
+        this.metrics = { W, H, cw, ch, gap, colX, foundY, tableauY: foundY + ch + Math.max(8, Math.round(ch * 0.16)) };
         board.style.setProperty('--cw', `${cw}px`);
         board.style.setProperty('--ch', `${ch}px`);
         const put = (place, x, y) => { this.slots[place].style.transform = `translate(${x}px, ${y}px)`; };
-        for (let i = 0; i < CELLS; i++) put(`c${i}`, colX(i), 0);
-        for (let i = 0; i < SUITS; i++) put(`f${i}`, colX(CELLS + i), 0);
+        for (let i = 0; i < EIGHT_CELLS; i++) put(`c${i}`, colX(i), 0);
+        for (let i = 0; i < SUITS; i++) put(`f${i}`, colX(CELLS + i), foundY);
         for (let i = 0; i < COLUMNS; i++) put(`t${i}`, colX(i), this.metrics.tableauY);
     }
 
     // 局面から、札ごとの位置を決める
     positions(game) {
-        const { ch, colX, tableauY, H } = this.metrics;
+        const { ch, colX, foundY, tableauY, H } = this.metrics;
         const out = new Array(CARDS);
         game.cells.forEach((card, i) => {
             if (card >= 0) out[card] = { x: colX(i), y: 0, z: 0, place: `c${i}`, index: 0 };
         });
         game.found.forEach((count, suit) => {
-            for (let rank = 0; rank < count; rank++) out[cardOf(suit, rank)] = { x: colX(CELLS + suit), y: 0, z: rank, place: `f${suit}`, index: rank };
+            for (let rank = 0; rank < count; rank++) out[cardOf(suit, rank)] = { x: colX(CELLS + suit), y: foundY, z: rank, place: `f${suit}`, index: rank };
         });
         const room = H - tableauY - ch;
         game.cols.forEach((col, i) => {
@@ -233,11 +238,14 @@ export default class UI {
     refreshTitle() {
         this.disarm();
         this.els.solvable.setAttribute('aria-checked', String(this.settings.solvable));
-        for (const [group, value] of [['suit-rule', this.settings.sameSuit ? 'suit' : 'color'], ['cell-count', String(this.settings.cells)]]) {
+        const { eightOff } = this.settings;
+        for (const [group, value] of [['suit-rule', eightOff ? 'eight' : this.settings.sameSuit ? 'suit' : 'color'], ['cell-count', eightOff ? '' : String(this.settings.cells)]]) {
             $(group).querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.value === value)));
         }
+        $('cell-count').querySelectorAll('button').forEach(button => { button.disabled = eightOff; });
         const variant = variantId(this.settings);
-        $('number-note').textContent = variant === DEFAULT_VARIANT ? '1〜1000000。空なら、おまかせで選びます' : '番号を入れると、解けるか確かめずに配ります';
+        $('number-note').textContent = variant === DEFAULT_VARIANT ? '1〜1000000。空なら、おまかせで選びます'
+            : eightOff ? '置き場は8つ。番号は確かめずに配ります' : '番号を入れると、解けるか確かめずに配ります';
         this.els.resume.hidden = !this.freeSave();
         this.els.start.className = this.els.resume.hidden ? 'btn primary' : 'btn secondary'; // 途中の対局があるときは「続きから」が主
         const key = jstDateKey();
@@ -421,9 +429,13 @@ export default class UI {
         if (commands.length && !game.won) this.startTimer();
     }
 
-    // 使わないフリーセルの枠は出さない
+    // 使わないフリーセルの枠は出さない。段の数が変わるので、置き場所も決め直す
     showCells(game) {
-        for (let i = 0; i < CELLS; i++) this.slots[`c${i}`].hidden = i >= game.cells.length;
+        for (let i = 0; i < EIGHT_CELLS; i++) this.slots[`c${i}`].hidden = i >= game.cells.length;
+        const [left, right] = document.querySelector('.zone-labels').children;
+        left.textContent = game.eightOff ? '置き場（上の段）' : 'フリーセル';
+        right.textContent = game.eightOff ? '組札（下の段）' : '組札';
+        this.measure();
     }
 
     // 局面を出す。deal なら、上の段のまん中に重ねてから、左の列から順に配る
@@ -457,12 +469,12 @@ export default class UI {
         this.locked = false;
         this.stopTimer();
         this.race = race;
-        this.session = { mode: 'online', online: true, number: game.number, sameSuit: game.sameSuit, cells: game.cells.length, elapsed: 0, hints: 0, done: game.won };
+        this.session = { mode: 'online', online: true, number: game.number, sameSuit: game.sameSuit, cells: game.cells.length, eightOff: game.eightOff === true, elapsed: 0, hints: 0, done: game.won };
         this.game = game;
         this.clearHint();
         this.where = null;
         this.showGame();
-        const label = variantLabel({ sameSuit: game.sameSuit, cells: game.cells.length });
+        const label = variantLabel({ sameSuit: game.sameSuit, cells: game.cells.length, eightOff: game.eightOff });
         this.els.modeLabel.textContent = label ? `オンライン・${label}` : `オンライン・問題 #${game.number}`;
         this.showCells(game);
         this.showDeal(game, !game.commands.length);
@@ -699,7 +711,7 @@ export default class UI {
 
     // つまんだ札（先頭の左上が x, y）を離した場所から、置き先を決める。重なりが大きい順に、置ける場所を選ぶ
     dropTarget(press, x, y) {
-        const { cw, ch, colX, tableauY, H } = this.metrics;
+        const { cw, ch, colX, foundY, tableauY, H } = this.metrics;
         const overlap = (l, t, r, b) => Math.max(0, Math.min(x + cw, r) - Math.max(x, l)) * Math.max(0, Math.min(y + ch, b) - Math.max(y, t));
         const candidates = [];
         for (let j = 0; j < COLUMNS; j++) {
@@ -711,7 +723,7 @@ export default class UI {
                 if (press.from[0] !== 'c') candidates.push({ to: this.game.cells[i] < 0 ? `c${i}` : 'c', area: overlap(colX(i), 0, colX(i) + cw, ch) });
             }
             let area = 0;
-            for (let suit = 0; suit < SUITS; suit++) area = Math.max(area, overlap(colX(CELLS + suit), 0, colX(CELLS + suit) + cw, ch));
+            for (let suit = 0; suit < SUITS; suit++) area = Math.max(area, overlap(colX(CELLS + suit), foundY, colX(CELLS + suit) + cw, foundY + ch));
             candidates.push({ to: 'f', area });
         }
         const hit = candidates.filter(c => c.area > 0).sort((a, b) => b.area - a.area);
@@ -878,11 +890,15 @@ export default class UI {
             music.play('select');
             this.refreshTitle();
         });
-        for (const [group, key, read] of [['suit-rule', 'sameSuit', value => value === 'suit'], ['cell-count', 'cells', Number]]) {
+        const choose = {
+            'suit-rule': (value) => Object.assign(this.settings, { eightOff: value === 'eight', sameSuit: value === 'suit' }),
+            'cell-count': (value) => { this.settings.cells = Number(value); }
+        };
+        for (const [group, apply] of Object.entries(choose)) {
             $(group).addEventListener('click', event => {
                 const button = event.target.closest('button');
                 if (!button) return;
-                this.settings[key] = read(button.dataset.value);
+                apply(button.dataset.value);
                 save('settings', this.settings);
                 music.play('select');
                 this.refreshTitle();
