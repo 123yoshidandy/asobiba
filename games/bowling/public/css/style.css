@@ -313,3 +313,8 @@ dialog h2:focus-visible { outline: none; }
 @media (max-width: 440px) {
     .turn-info { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; text-wrap: balance; word-break: auto-phrase; line-height: 1.2; font-size: 13px; }
 }
+
+/* 遊び方は4つあるので、2列に並べる */
+#mode { display: grid; grid-template-columns: 1fr 1fr; }
+#rack circle.red { stroke: #e0423a; stroke-width: 2; }
+#rack circle.up.red { fill: #e0423a; }

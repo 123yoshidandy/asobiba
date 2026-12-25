@@ -38,6 +38,8 @@
                     <div id="mode" class="segmented" role="radiogroup" aria-label="遊び方">
                         <button type="button" role="radio" data-mode="standard">ふつう</button>
                         <button type="button" role="radio" data-mode="pattern">1投勝負</button>
+                        <button type="button" role="radio" data-mode="candlepin">キャンドルピン</button>
+                        <button type="button" role="radio" data-mode="ninepin">ナインピン</button>
                     </div>
                 </div>
                 <div class="setup-row"><span class="setup-label">人数</span>
@@ -147,15 +149,20 @@
             <h3 data-tab="得点">得点</h3>
             <p><strong>ストライク（X）</strong>：1投目で10本すべてを倒す。10点に、<strong>次の2投</strong>で倒した本数を足します。</p>
             <div data-pic="strike"></div>
-            <p><strong>スペア（/）</strong>：2投で10本を倒す。10点に、<strong>次の1投</strong>で倒した本数を足します。残ったピンは、倒れたピンに動かされてもいっしょに倒れます。</p>
+            <p><strong>スペア（/）</strong>：2投で10本を倒す。10点に、<strong>次の1投</strong>で倒した本数を足します。倒れたピンが勢いよく当たると、ほかのピンも倒れます。押されて動いただけで立っているピンは、次の投げで元の場所に戻ります。</p>
             <div data-pic="spare"></div>
             <p>どちらでもなければ、倒した本数がそのまま得点です。ボーナスが決まるまで、そのフレームの合計は空欄です。</p>
             <div data-pic="score"></div>
             <h3 data-tab="10回目">10フレーム目</h3>
             <p>最後のフレームだけ、ストライクかスペアのとき、ピンを立て直して<strong>合計3投</strong>まで投げられます。全部ストライク（12投）のパーフェクトは<strong>300点</strong>です。</p>
             <div data-pic="tenth"></div>
-            <h3 data-tab="1投勝負">1投勝負</h3>
+            <h3 data-tab="別の形">1投勝負・キャンドルピン</h3>
             <p>ピンの並びが毎回変わり、<strong>1回に1投</strong>だけ投げます（10回）。倒した本数が得点で、置かれたピンを<strong>全部倒すと5点</strong>を足します。全員が同じ並びに投げます。残ったピンを取る練習にもなります。タイトルの「遊び方」で選びます。</p>
+            <p><strong>キャンドルピン</strong>は、手に乗る小さい球と細いピンで、<strong>1フレームに3投</strong>します。<strong>倒れたピンはレーンに残り</strong>、次の球で当てて使えます（手前の線まで戻ったピンは片付けます）。ストライクは次の2投、2投で倒しきるスペアは次の1投を足し、3投目で倒しきったときは10点だけです。10フレーム目は、いつも3投します。倒れにくいので、点は低めになります。</p>
+            <h3 data-tab="別の形">ナインピン</h3>
+            <p><strong>9本</strong>のピンを<strong>ひし形</strong>に並べます。真ん中の1本は<strong>赤いピン</strong>です。球とピンの大きさは10本の遊び方と同じです。10フレームで、1フレームは<strong>2投</strong>まで。1投目で9本を倒したら、そのフレームは終わりです。</p>
+            <p>得点は倒した本数です（次の投を足すボーナスはありません）。<strong>赤いピンだけを残すと12点</strong>で、そのフレームは終わります。全部倒すと9点なので、真ん中を残すほうが高くなります。満点は120点です。</p>
+            <div data-pic="ninepin"></div>
             <h3 data-tab="CPU">CPU の強さ</h3>
             <ul class="help-list">
                 <li><strong>やさしい</strong>：狙いが大きくぶれます。ガターも出ます</li>

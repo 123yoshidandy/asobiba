@@ -14,8 +14,7 @@ import { eventText, normalizeMode } from './game.js';
 import { normalizeLevel } from './cpu-player.js';
 import {
     DT, ANGLE_RANGE, X_RANGE, LANE_L, STAND, LYING, GONE, ABSENT, PIN_LAYOUT,
-    recordThrow, ballPath, listOf, normalizeParams
-} from './physics.js';
+    recordThrow, ballPath, listOf, normalizeParams, RED_PIN, layoutOf } from './physics.js';
 import { drawScene, pinsFromMask, sceneFromFrames, cameraTarget } from './render.js';
 import { scoreTableHtml } from './scoreboard.js';
 import { titleSvg } from './art.js';
@@ -29,7 +28,7 @@ import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, lo
 const GAME = 'bowling';
 const SETTINGS_KEY = 'bowling.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
-const BEST_KEYS = { standard: 'bowling.best', pattern: 'bowling.best.pattern' };
+const BEST_KEYS = { standard: 'bowling.best', pattern: 'bowling.best.pattern', candlepin: 'bowling.best.candlepin', ninepin: 'bowling.best.ninepin' };
 const GAUGE_SECONDS = 1.6;       // ゲージが 0 から 1 まで伸びる時間（往復で 2 倍）
 const MIN_HOLD_MS = 150;         // これより短い押し方は、投げない（うっかり押したとき）
 const SETTLE_SECONDS = 0.9;      // 投げ終わったあと、倒れたピンを見せている時間
@@ -85,6 +84,11 @@ export function readSwipe(dx, dy, dt) {
     };
 }
 
+// 出来事の投球を、同じ物理で作り直す。wood があるのはキャンドルピン、kind があるのはナインピン
+const replayThrow = ({ standing, params, noise, wood, kind }) =>
+    recordThrow({ standing, params, noise, ...(wood ? { kind: 'candle', wood } : {}), ...(kind ? { kind } : {}) });
+const kindOf = (mode) => (mode === 'ninepin' ? 'nine' : 'ten');
+
 // 0 → 1 → 0 のゲージ（秒 t）
 const triangle = (t) => { const u = (t / GAUGE_SECONDS) % 2; return u <= 1 ? u : 2 - u; };
 
@@ -119,7 +123,7 @@ export default class UI {
             minPlayers: 2,
             maxPlayers: 4,
             settings: [
-                { key: 'mode', label: '遊び方', options: [{ value: 'standard', label: 'ふつう' }, { value: 'pattern', label: '1投勝負' }] },
+                { key: 'mode', label: '遊び方', options: [{ value: 'standard', label: 'ふつう' }, { value: 'pattern', label: '1投勝負' }, { value: 'candlepin', label: 'キャンドルピン' }, { value: 'ninepin', label: 'ナインピン' }] },
                 { key: 'level', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] }
             ],
             onStart: (controller) => this.beginGame(controller),
@@ -572,12 +576,12 @@ export default class UI {
             scene = {
                 t: this.camT,
                 ball: v && !v.over && (aiming || v.current !== v.seat) ? { x: aiming ? this.aimState.x : 0, y: 0, gone: !aiming } : null,
-                pins: pinsFromMask(v?.standing ?? 1023),
+                pins: pinsFromMask(v?.standing ?? 1023, v?.wood, kindOf(v?.mode)),
                 aim: aiming ? { path: this.aimPath, ghost: this.hint?.path ?? null } : null,
                 shake
             };
         }
-        drawScene(ctx, w, h, scene);
+        drawScene(ctx, w, h, { ...scene, candle: this.view?.mode === 'candlepin' });
     }
 
     render({ still = false } = {}) {
@@ -614,7 +618,7 @@ export default class UI {
     }
 
     startAnim(event) {
-        const record = recordThrow({ standing: event.standing, params: event.params, noise: event.noise });
+        const record = replayThrow(event);
         const frames = record.frames;
         this.anim = { event, frames, k: 0, acc: 0, fast: false, downSeen: 0, lastHit: -99, ballY: 0, record };
         Motion.hold(Math.round((frames.length * DT / PLAYBACK + SETTLE_SECONDS) * 1000) + 500);
@@ -626,7 +630,7 @@ export default class UI {
 
     // 動きを再生せず、結果だけ出す
     skipTo(event) {
-        const record = recordThrow({ standing: event.standing, params: event.params, noise: event.noise });
+        const record = replayThrow(event);
         this.anim = { event, frames: record.frames, k: record.frames.length - 1, acc: 0, fast: true, downSeen: 99, lastHit: 0, ballY: LANE_L, record };
         this.finishAnim();
     }
@@ -639,14 +643,15 @@ export default class UI {
         const last = sceneFromFrames(frames, frames.length - 1);
         let mismatch = false;
         const pins = last.pins.map((pin, i) => {
-            if (!(event.standing & (1 << i))) return { ...pin, state: ABSENT };
+            // 前の投球で残ったピン（wood）は、そのまま描く
+            if (!(event.standing & (1 << i))) return event.wood?.some(w => w[0] === i) ? pin : { ...pin, state: ABSENT };
             const down = Boolean(event.down & (1 << i));
             const fallen = pin.state === LYING || pin.state === GONE;
             if (down === fallen) return pin;
             mismatch = true;
             return down
                 ? { ...pin, state: LYING, angle: 0 }
-                : { x: PIN_LAYOUT[i].x, y: PIN_LAYOUT[i].y, state: STAND, angle: 0 };
+                : { x: layoutOf(event.kind)[i].x, y: layoutOf(event.kind)[i].y, state: STAND, angle: 0 };
         });
         if (mismatch) this.mismatch++;
         this.settle = { event, pins, left: a.fast && this.queue.length >= BACKLOG - 1 ? 0.05 : SETTLE_SECONDS };
@@ -690,7 +695,7 @@ export default class UI {
         if (this.busy) return; // 投げている間は、前の得点のまま（終わってから更新する）
         $('score').innerHTML = scoreTableHtml(v.players, {
             current: v.over ? null : v.current, frame: v.frame, seat: v.seat, winners: v.over ? v.winners : [],
-            nameOf: (p, id) => this.nameOf(id)
+            nameOf: (p, id) => this.nameOf(id), three: v.mode === 'candlepin', two: v.mode === 'ninepin'
         });
     }
 
@@ -710,14 +715,16 @@ export default class UI {
     // 立っているピン（●）と倒れたピン（○）の小さな図
     setRack(mask) {
         const up = listOf(mask);
-        const circles = PIN_LAYOUT.map((_, i) => {
+        const nine = this.view?.mode === 'ninepin';
+        const layout = layoutOf(kindOf(this.view?.mode));
+        const circles = layout.map((spot, i) => {
             const row = i < 1 ? 0 : i < 3 ? 1 : i < 6 ? 2 : 3;
             const col = i - (row * (row + 1)) / 2;
-            const cx = 26 + (col - row / 2) * 13;
-            const cy = 36 - row * 10;
-            return `<circle class="${up[i] ? 'up' : 'down'}" cx="${cx}" cy="${cy}" r="4.4"/>`;
+            const cx = nine ? 26 + spot.x * 42 : 26 + (col - row / 2) * 13;
+            const cy = nine ? 37 - (spot.y - LANE_L) * 36 : 36 - row * 10;
+            return `<circle class="${up[i] ? 'up' : 'down'}${nine && i === RED_PIN ? ' red' : ''}" cx="${cx}" cy="${cy}" r="${nine ? 3.8 : 4.4}"/>`;
         }).join('');
-        const remaining = up.filter(Boolean).length;
+        const remaining = up.slice(0, layout.length).filter(Boolean).length;
         $('rack').innerHTML = `<svg viewBox="0 0 52 42" aria-hidden="true">${circles}</svg><span>残り${remaining}本</span>`;
     }
 
@@ -728,7 +735,8 @@ export default class UI {
         const who = this.nameOf(event.seat);
         let text;
         let kind = mine ? 'good' : 'info';
-        if (event.clear && !event.strike) text = mine ? '全部倒した！' : `${who}が全部倒した`;
+        if (event.ringer) text = `${mine ? '' : `${who}が`}${event.ringer === 12 ? '赤だけ残し！12点' : '9本全部！'}`;
+        else if (event.clear && !event.strike) text = mine ? '全部倒した！' : `${who}が全部倒した`;
         else if (event.strike) text = mine ? 'ストライク！' : `${who}がストライク`;
         else if (event.spare) text = mine ? 'スペア！' : `${who}がスペア`;
         else if (event.gutter) { text = mine ? 'ガター…' : `${who}はガター`; kind = mine ? 'bad' : 'info'; } else if (event.count === 0) { text = mine ? 'ミス…' : `${who}はミス`; kind = mine ? 'bad' : 'info'; } else { text = `${event.count}本`; kind = 'info'; }
@@ -741,7 +749,7 @@ export default class UI {
         this.calloutTimer = setTimeout(() => callout.classList.remove('show'), 1700);
         if (event.strike && Motion.speedScale() > 0) this.shakeLeft = SHAKE_SECONDS;
         // 音：ストライク・スペアは得点の音、ガター・ミスは取り消しの音
-        if (event.strike || event.spare || event.clear) music.play(mine ? 'gain' : 'notify', { delay: 0.1 });
+        if (event.strike || event.spare || event.clear || event.ringer) music.play(mine ? 'gain' : 'notify', { delay: 0.1 });
         else if (event.gutter || event.count === 0) music.play(mine ? 'cancel' : 'notify');
     }
 
@@ -841,7 +849,7 @@ export default class UI {
         const draw = v.winners.length > 1;
         const mine = v.players[v.seat ?? 0].total; // ひとりのときだけ使う
         $('result-title').textContent = solo ? `${mine}点` : draw && v.winners.length === v.players.length ? '引き分け' : won ? (draw ? '同点で1位' : 'あなたの勝ち') : `${v.winners.map(s => this.nameOf(s)).join('・')}の勝ち`;
-        $('result-score').innerHTML = `<div class="score" role="table" aria-label="結果の得点表">${scoreTableHtml(v.players, { seat: v.seat, winners: v.winners, nameOf: (p, id) => this.nameOf(id) })}</div>`;
+        $('result-score').innerHTML = `<div class="score" role="table" aria-label="結果の得点表">${scoreTableHtml(v.players, { seat: v.seat, winners: v.winners, nameOf: (p, id) => this.nameOf(id), three: v.mode === 'candlepin', two: v.mode === 'ninepin' })}</div>`;
         const ranking = v.players.map((p, id) => `${this.nameOf(id)} ${p.total}点`).join('・');
         $('result-detail').textContent = solo ? (this.newBest ? 'ベスト更新！' : `ベスト ${loadBest(v.mode)}点`) : `${ranking}${draw ? '（同点）' : ''}`;
         $('again').hidden = v.seat === null;

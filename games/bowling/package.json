@@ -9,7 +9,9 @@
   },
   "portal": {
     "variants": [
-      "1投勝負"
+      "1投勝負",
+      "キャンドルピン",
+      "ナインピン"
     ],
     "original": "Bowling",
     "aliases": [

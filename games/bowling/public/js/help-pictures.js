@@ -5,9 +5,9 @@
  * 点の数え方の数字は、scoring.js の計算から出す（遊び方の文の数字と食い違わない）
  */
 
-import { PIN_LAYOUT, STAND, LYING, ABSENT, ALL_STANDING, ballPath, solveAngle, listOf } from './physics.js';
-import { drawScene } from './render.js';
-import { scoreGame } from './scoring.js';
+import { PIN_LAYOUT, STAND, LYING, ABSENT, ALL_STANDING, ALL_NINE, NINE_LAYOUT, RED_PIN, ballPath, solveAngle, listOf } from './physics.js';
+import { drawScene, pinsFromMask } from './render.js';
+import { scoreGame, scoreNineGame } from './scoring.js';
 import { scoreTableHtml, playerFromScore } from './scoreboard.js';
 
 const W = 190;
@@ -68,6 +68,14 @@ const SCENES = {
                 <div class="pic-panel">${c(1)}<span class="pic-note">2投目：全部 <b>/</b></span></div>
                 <div class="pic-cap">10 + 次の1投（5）＝ <b>${s.frames[0].score}点</b></div></div>`;
         }
+    }),
+    ninepin: () => ({
+        scenes: [
+            { t: 1, ball: null, pins: pinsFromMask(ALL_NINE, [], 'nine') },
+            { t: 1, ball: null, pins: pinsFromMask(1 << RED_PIN, [], 'nine') }
+        ],
+        html: (c) => `<div class="pic"><div class="pic-panel">${c(0)}<span class="pic-note">${NINE_LAYOUT.length}本のひし形</span></div>
+            <div class="pic-panel">${c(1)}<span class="pic-note">赤だけ残し → <b>${scoreNineGame([12]).total}点</b></span></div></div>`
     }),
     score: () => ({
         scenes: [],

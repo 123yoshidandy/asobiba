@@ -26,6 +26,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         frame: turn ? turn.frame : null,      // 今の人の、何フレーム目か（0〜9）
         roll: turn ? turn.roll : null,        // 何投目か（0〜）
         players,
+        ...(game.mode === 'candlepin' ? { wood: game.wood.map(w => w.slice()) } : {}),
         over,
         winners: game.winners.slice(),
         events: game.events.filter(e => e.seq > since).map(e => ({ ...e, params: e.params ? { ...e.params } : undefined })),

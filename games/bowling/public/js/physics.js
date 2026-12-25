@@ -39,6 +39,13 @@ const HOOK_RANGE = 8;                   // ここまでかけて、曲がりが�
 const BALL_DRAG = 0.02;                 // 1 秒あたりに減る速さの割合
 const BALL_MASS = 6;
 const PIN_MASS = 1.5;
+
+// ボールとピンの大きさと重さ。candle はキャンドルピン（手に乗る小さい球と、細い円柱のピン）
+export const KINDS = {
+    ten: { ballR: BALL_R, ballMass: BALL_MASS, pinR: PIN_R, lyingR: PIN_LYING_R, pinMass: PIN_MASS },
+    candle: { ballR: 0.062, ballMass: 1.6, pinR: 0.037, lyingR: 0.075, pinMass: 1.1 },
+    nine: { ballR: BALL_R, ballMass: BALL_MASS, pinR: PIN_R, lyingR: PIN_LYING_R, pinMass: PIN_MASS } // ナインピン：球とピンは10本と同じ
+};
 const BALL_PIN_E = 0.6;                 // 反発係数
 const PIN_PIN_E = 0.5;
 const STAND_FRICTION = 6;               // 立ったまま押されたピンの減速（m/s²）
@@ -57,6 +64,11 @@ for (let row = 0; row < 4; row++) {
 }
 export const PIN_COUNT = PIN_LAYOUT.length;
 
+// ナインピンの並び：正方形を角が手前になるように置いた、ひし形（手前から 1・2・3・2・1 本）。真ん中（4 番）が赤いピン
+export const NINE_LAYOUT = [1, 2, 3, 2, 1].flatMap((n, row) => Array.from({ length: n }, (_, j) => ({ x: (j - (n - 1) / 2) * PIN_GAP * Math.SQRT2, y: LANE_L + row * PIN_GAP / Math.SQRT2 })));
+export const RED_PIN = 4;
+export const layoutOf = (kind) => (kind === 'nine' ? NINE_LAYOUT : PIN_LAYOUT);
+
 // ピンの状態
 export const ABSENT = 0;   // はじめから倒れている（置かれていない）
 export const STAND = 1;    // 立っている
@@ -64,6 +76,8 @@ export const LYING = 2;    // 倒れて、レーンの上にある
 export const GONE = 3;     // 倒れて、レーンの外かピットに出た
 
 export const ALL_STANDING = (1 << PIN_COUNT) - 1;
+export const ALL_NINE = (1 << NINE_LAYOUT.length) - 1;
+export const allOf = (kind) => (kind === 'nine' ? ALL_NINE : ALL_STANDING);
 
 // 立っているピンの印（ビット）。0 番が最下位ビット
 export const maskOf = (standing) => standing.reduce((m, on, i) => (on ? m | (1 << i) : m), 0);
@@ -94,7 +108,9 @@ const smooth = (t) => { const u = clamp(t, 0, 1); return u * u * (3 - 2 * u); };
  *   step() で 1 刻み（DT）進める。done が true になったら終わり
  *   ball：{ x, y, vx, vy, gutter, gone }、pins：[{ x, y, vx, vy, state, angle }]
  */
-export function createSim({ standing, params, noise }) {
+// wood は、前の投球で倒れてレーンに残ったピン [番号, x, y, 向き]（キャンドルピンだけ）
+export function createSim({ standing, params, noise, kind = 'ten', wood = [] }) {
+    const { ballR, ballMass, pinR, lyingR, pinMass } = KINDS[kind] ?? KINDS.ten;
     const random = createRandom(noise >>> 0);
     const p = normalizeParams(params);
     const speed = speedOf(p.power);
@@ -103,13 +119,14 @@ export function createSim({ standing, params, noise }) {
         vx: speed * Math.sin(p.angle), vy: speed * Math.cos(p.angle),
         gutter: false, gone: false
     };
-    const pins = PIN_LAYOUT.map((spot, i) => ({
+    const pins = layoutOf(kind).map((spot, i) => ({
         x: spot.x, y: spot.y, vx: 0, vy: 0,
         state: standing & (1 << i) ? STAND : ABSENT,
         angle: 0,
         // 倒れやすさ（ピンどうしの当たり）。立っているかどうかによらず、10 本分を決まった順に引く
         limit: FALL_PIN_SPEED * (1 + 0.7 * random())
     }));
+    for (const [i, x, y, angle] of wood) Object.assign(pins[i], { x, y, angle, state: LYING });
     const sim = { ball, pins, steps: 0, done: false, hook: p.hook, standing, step, finish };
 
     function topple(pin) {
@@ -128,7 +145,7 @@ export function createSim({ standing, params, noise }) {
     }
 
     function hitBallPin(pin) {
-        const rsum = BALL_R + (pin.state === STAND ? PIN_R : PIN_LYING_R);
+        const rsum = ballR + (pin.state === STAND ? pinR : lyingR);
         const dx = pin.x - ball.x;
         const dy = pin.y - ball.y;
         const d2 = dx * dx + dy * dy;
@@ -138,17 +155,17 @@ export function createSim({ standing, params, noise }) {
         const ny = dy / d;
         // めり込みを、質量の逆の比で押し戻す
         const push = rsum - d;
-        pin.x += nx * push * (BALL_MASS / (BALL_MASS + PIN_MASS));
-        pin.y += ny * push * (BALL_MASS / (BALL_MASS + PIN_MASS));
-        ball.x -= nx * push * (PIN_MASS / (BALL_MASS + PIN_MASS));
-        ball.y -= ny * push * (PIN_MASS / (BALL_MASS + PIN_MASS));
+        pin.x += nx * push * (ballMass / (ballMass + pinMass));
+        pin.y += ny * push * (ballMass / (ballMass + pinMass));
+        ball.x -= nx * push * (pinMass / (ballMass + pinMass));
+        ball.y -= ny * push * (pinMass / (ballMass + pinMass));
         const vn = (pin.vx - ball.vx) * nx + (pin.vy - ball.vy) * ny;
         if (vn >= 0) return;
-        const j = -(1 + BALL_PIN_E) * vn / (1 / BALL_MASS + 1 / PIN_MASS);
-        ball.vx -= j / BALL_MASS * nx;
-        ball.vy -= j / BALL_MASS * ny;
-        pin.vx += j / PIN_MASS * nx;
-        pin.vy += j / PIN_MASS * ny;
+        const j = -(1 + BALL_PIN_E) * vn / (1 / ballMass + 1 / pinMass);
+        ball.vx -= j / ballMass * nx;
+        ball.vy -= j / ballMass * ny;
+        pin.vx += j / pinMass * nx;
+        pin.vy += j / pinMass * ny;
         if (pin.state === STAND && -vn > FALL_BALL_SPEED) {
             jitter(pin);
             topple(pin);
@@ -156,8 +173,8 @@ export function createSim({ standing, params, noise }) {
     }
 
     function hitPinPin(a, b) {
-        const ra = a.state === STAND ? PIN_R : PIN_LYING_R;
-        const rb = b.state === STAND ? PIN_R : PIN_LYING_R;
+        const ra = a.state === STAND ? pinR : lyingR;
+        const rb = b.state === STAND ? pinR : lyingR;
         const rsum = ra + rb;
         const dx = b.x - a.x;
         const dy = b.y - a.y;
@@ -227,10 +244,10 @@ export function createSim({ standing, params, noise }) {
                 if (pin.state === STAND || pin.state === LYING) hitBallPin(pin);
             }
         }
-        for (let i = 0; i < PIN_COUNT; i++) {
+        for (let i = 0; i < pins.length; i++) {
             const a = pins[i];
             if (a.state !== STAND && a.state !== LYING) continue;
-            for (let k = i + 1; k < PIN_COUNT; k++) {
+            for (let k = i + 1; k < pins.length; k++) {
                 const b = pins[k];
                 if (b.state !== STAND && b.state !== LYING) continue;
                 if (a.vx === 0 && a.vy === 0 && b.vx === 0 && b.vy === 0) continue;
@@ -294,17 +311,26 @@ export function downMask(sim) {
 }
 
 // 動きを記録せずに最後まで進める。{ down（倒れたピンの印）, count, gutter, steps }
-export function simulateThrow({ standing, params, noise }) {
-    const sim = createSim({ standing, params, noise });
+export function simulateThrow(input) {
+    const sim = createSim(input);
     while (sim.step());
     const down = downMask(sim);
-    return { down, count: countOf(down), gutter: sim.ball.gutter, steps: sim.steps };
+    return { down, count: countOf(down), gutter: sim.ball.gutter, steps: sim.steps, ...(input.kind === 'candle' ? { wood: woodOf(sim) } : {}) };
+}
+
+// キャンドルピンの「デッドウッドの線」（1番ピンの 24 インチ手前）。ここに触れるか、手前にある倒れたピンは片付ける
+export const DEAD_WOOD_Y = LANE_L - 0.61;
+
+// レーンの上に残った倒れたピン。送っても変わらないように、丸めて -0 をなくす
+export function woodOf(sim) {
+    const round = (v) => Math.round(v * 1000) / 1000 || 0;
+    return sim.pins.flatMap((pin, i) => (pin.state === LYING && pin.y - KINDS.candle.lyingR > DEAD_WOOD_Y ? [[i, round(pin.x), round(pin.y), round(pin.angle)]] : []));
 }
 
 // 動きを 1 刻みずつ記録して、最後まで進める（画面の再生用）
-// frames[k] = [ボール x, y, gone(0/1), ピン 10 本ぶんの x, y, state, angle ×10]
-export function recordThrow({ standing, params, noise }) {
-    const sim = createSim({ standing, params, noise });
+// frames[k] = [ボール x, y, gone(0/1), ピンごとの x, y, state, angle]（10 本。ナインピンは 9 本）
+export function recordThrow(input) {
+    const sim = createSim(input);
     const frames = [];
     const snapshot = () => {
         const f = [sim.ball.x, sim.ball.y, sim.ball.gone ? 1 : 0];
