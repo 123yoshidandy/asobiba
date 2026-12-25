@@ -3,5 +3,5 @@ import { recordResult } from './netplay/user-stats.js';
 
 export function sendResult(state) {
     const outcome = state.phase === 'won' ? 'win' : 'loss';
-    return recordResult({ game: 'tower-road', id: `tower-road-${state.seed}`, outcome });
+    return recordResult({ game: 'tower-road', id: `tower-road-${state.startedAt ?? Date.now()}`, outcome });
 }
