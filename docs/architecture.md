@@ -73,6 +73,7 @@ games/azul/
 
 - ルールの乱数は、`packages/random` の `createRandom(seed)`（mulberry32）と `shuffle` を使う。`Math.random` は `createSeed()` でシードを決めるときだけ（標準の `seeded-rng`）
 - 計算式（mulberry32）は変えない。変えると、保存した途中経過と記録が再現できなくなる
+- 対局は「設定＋操作の記録」から作り直すので、規則・山札の中身・点の数え方を直すと、遊びかけの対局が開けなくなるか、黙って違う局面になる。直すときは、新しい対局の `options` に決まりの版（`rules: 2`）を入れ、版のない記録は前の決まりのまま最後まで遊べるようにする（everdell・viticulture・scythe など）。合法手・ヒント・CPU・得点の計算も版を見る。直す前の版で終局まで進めた記録を読み直し、最後の点と順位まで同じことを確かめる（途中の局面だけの比べでは、得点の違いを見落とす）。公開中の保存が開けるかは `scripts/save-samples.mjs` で確かめる（[testing.md](testing.md)）
 - **演出の乱数は、ルールの乱数と分ける。** 演出が乱数を消費すると、同じシードでも違う展開になる
 - **CPU の判断に、ルールの乱数を使わない。** CPU の手は記録に残らないので、消費すると再現がずれる。迷いが要るときは、ゲームの状態（シード・手数・席）から作ったシード付きの別の乱数を使う（azul の `cpuRandom`）
 - 受け付けた操作だけを `commands` に記録し、`Game.replay(players, options, commands)` で同じ状態を作り直す。CPU も人と同じ入口を通すので、CPU の手も記録される
@@ -111,6 +112,7 @@ games/azul/
 - 隠れた情報を使わない判断なら、ビューに入れても漏れない
 - オンラインでは、`OnlineGameController` の `hint()` が `null` を返し、ヒントのボタンを隠す。サーバーがビューにヒントを入れて配るなら、オンラインでも出せる（katan の作り）
 - 初心者向けの説明は、手だけでなく「目標 → 必要なもの → だからこうする」の流れで出す。説明の文は、ビューから作る DOM 非依存の関数にする（katan の `coach.js`）。出来事の演出は、ビューの差分から推測せず、ゲームが記録したイベントの番号つきの列から再生する（`animator.js`）
+- 出来事（`events`）に盤面の写しを持たせるゲームは、オンラインで対戦の途中（`view` の `since` が正）は新しい16件ほどだけを送る（手本は rummy の `game-view.js` の `RECENT_EVENTS`）。全部送ると、1手ごとに100KBを超える。`since` が 0 か null のときは全部返す。つなぎ直しと観戦も `since` が正（`joinMark`）で来るので、オンラインの画面が頼れるのは直近の分だけになる。1手で起きる出来事の数を測って、件数はその倍以上にする。終局の窓などで古い出来事を使うゲームは、その種類だけ残す
 - アシストは ON/OFF を付け、初めは ON、設定は localStorage に保存する（オンラインでも各自の設定で、相手には影響しない）。★はボタンと盤面の場所の両方に付け、説明の「だから」と同じ手にする
 - 狭い列に長い文を置かない（横画面の右の列では、1行は全角15字ほどまで）。★が背景に溶けないよう、縁や光を付ける。クラス名は既存のものとぶつけない
 - テスト：全員がおすすめの手だけを打って最後まで進むこと、操作する番でない人に出さないこと、説明の文（部品を文字列にして比べる）、イベントの記録と秘密が漏れないこと（katan の `test/assist.test.js`・`coach.test.js`・`events.test.js`）
@@ -129,7 +131,7 @@ games/azul/
 | storage | localStorage の安全な読み書き（`loadJson`・`saveJson`・`loadText`・`saveText`・`removeItem`。使えない・壊れているときも落ちない） | `public/js/safe-storage.js`（`storage.lock.json`） |
 | pwa | service worker の本体と手伝い | `public/js/`（`sw-core.js`・`pwa.js`・`pwa.mjs`） |
 | help-tabs | 遊び方のタブ | `public/js/help-tabs/help-tabs.js`（[help-tabs.md](help-tabs.md)） |
-| ui-parts | くわしい設定の見出し（`more-settings.js`）・前の番のまとめ（`round-recap.js`）・分かれ目の手（`turning-points.js`）・札が飛ぶ動き（`animator.js`）・CPU を裏で読む（`cpu-thread.js`）・はじめての1局の案内（`first-steps.js`）。持っているゲームだけに配る（[README](../packages/ui-parts/README.md)） | `public/js/`（`ui-parts.lock.json`） |
+| ui-parts | くわしい設定の見出し（`more-settings.js`）・前の番のまとめ（`round-recap.js`）・分かれ目の手（`turning-points.js`）・札が飛ぶ動き（`animator.js`）・CPU を裏で読む（`cpu-thread.js`）・はじめての1局の案内（`first-steps.js`）・大きな地図の拡大（`map-zoom.js`）・当たりや失敗の振動（`vibrate.js`）・画面の読み上げ（`announce.js`）・CPU を裏で動かす Web Worker（`cpu-worker.js`）・描き直しの差を動かす（`anim.js`）・駒の動き（`piece-motion.js`）・操作の記録と再現の土台（`record.js`）・目隠しの遊び方（`blind.js`）・棋譜のコピー（`record-copy.js`）・引き分けの申し出と投了（`draw-offer.js`・`draw-offer-ui.js`）。持っているゲームだけに配る（[README](../packages/ui-parts/README.md)） | `public/js/`（`ui-parts.lock.json`） |
 | clock | 対局時計（chess・shogi・go・gomoku） | `public/js/clock.js` |
 | puzzle-kit | 論理パズルの画面・早解き・CPU。種類は `records`（手数などの追加の記録欄）・`stages`（ステージ選択）を足せる（使わないゲームは変わらない。[README](../packages/puzzle-kit/README.md)） | `client/` を `public/` に写す（`npm run sw` で先読みの一覧を作り直す） |
 | review-kit | 終局のあとに手順を見返す（[README](../packages/review-kit/README.md)） | `public/js/review-kit.js` |
@@ -142,7 +144,7 @@ games/azul/
 - **写しは直さない。** 直すときは `packages/<部品>/` で直してテストし、全ゲームに同期する。写しの先頭に、元と版を書いた1行が付く
 - **元の変更と、全ゲームへの写し直しは、同じ流れでコミットする。** 元だけを先に入れると、CI の写しの確認が落ちる。ゲームを編集している最中のゲームには、写し直さない（同じファイルがぶつかる）
 - 写しを足したら、`sw.js` の `PRECACHE` に写しのファイルを足す（標準の `sw`。`node packages/pwa/tools/precache.mjs games/<ゲーム>` で作り直せる。食い違いは check-games.mjs が見る）。`const CACHE` の名前は変えない
-- CI は、写しを持つ全部品（`sound`・`motion`・`help-tabs`・`clock`・`random`・`cpu-level`・`storage`・`pwa`・`review-kit`・`ui-parts`・`puzzle-kit`・`netplay-kit`・`solo-race-kit`・`shell-kit`・`line-kit`）の写しを、`check-games.mjs` の1つのループで確かめる（部品の一覧は `COPIED_PARTS` の1か所。部品を足したらそこに足す）。部品を変えて写し直すと `games/` が変わるので、写しを持つゲームのテストも流れる
+- CI は、写しを持つ全部品（`sound`・`motion`・`help-tabs`・`clock`・`random`・`cpu-level`・`storage`・`pwa`・`review-kit`・`ui-parts`・`puzzle-kit`・`netplay-kit`・`solo-race-kit`・`shell-kit`・`line-kit`・`controller-kit`）の写しを、`check-games.mjs` の1つのループで確かめる（部品の一覧は `COPIED_PARTS` の1か所。部品を足したらそこに足す）。部品を変えて写し直すと `games/` が変わるので、写しを持つゲームのテストも流れる
 - netplay-kit のサーバー側は写さない。ゲームの `package.json` の `dependencies` に `"netplay-kit": "*"` を書き、`netplay-kit/server/*.js` として import する（esbuild でまとめる）。`test-kit`（`describePwa`・`testOnline`）も workspace の import で使い、写さない
 
 ## 新しいゲームを足す手順
@@ -170,6 +172,7 @@ games/azul/
    - ジャンル「トランプ」を付けるゲーム（標準の52枚で遊ぶもの）は、`package.json` の `portal.playingCards` を `true` にする（`portal.genres` には書かない）
 
 8. **登録。** 一覧のページと公開に、ゲームの一覧への登録はいらない（トランプの印は上の `portal.playingCards`）。`scripts/build-site.mjs` が `games/*/package.json` のあるフォルダをすべて拾う。main にコミットすると、`pages.yml` が公開する（標準の達成状況の表は、その Job summary に出る）。オンライン対戦は、サーバーの配備のあと、リポジトリ直下の `online-url.js`（全ゲームで1か所）に接続先を書く（空のあいだは、公開したページに「オンラインで遊ぶ」が出ない）
+   - 一覧の「時間」「難しさ」の並びのために、`scripts/portal/rank.json` に `"<名前>": { "difficulty": 0〜1未満（同じ weight の中の順）, "minutes": 分 }` を足す（載っていないと `portal.test.mjs` が落ちる）
 9. **追加日（「新着順」の並び）。** コミットしたあとに `node scripts/portal/update-added.mjs` を流し、`scripts/portal/added.json`（ゲーム名 → 追加日）に足してコミットする。追加日は、`games/<名前>/package.json` を最初にコミットした日（git の履歴から求める）。データにない新しいゲームは、一覧に出るが、「新着順」の最後になる（`build-site.mjs` が、追加日のないゲームを警告する）。「新着」の印は付けない（#128 でやめた）。ビルドは git を呼ばず、このファイルだけを読む（CI は浅い clone のため）。全部求め直すときは `--all`（浅い clone では流せない）
 
 ## ゲーム固有の設計メモ
