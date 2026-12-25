@@ -16,11 +16,14 @@ import { ALL_CARDS, ROCKET, SUITS, parseCard } from './missions.js';
 import { createRandom, shuffle } from './random.js';
 import { trickWinner, commPosition } from './game.js';
 
+// samples：配り直す回数の下限 / pool：1手で試す回数の目安（出せるカードが少ないときは、配り直しを増やす）
+// 打ち切りは時間ではなく回数で決める
 export const CPU_STYLES = {
     easy: { samples: 1, rollout: false },
-    normal: { samples: 12, rollout: true },
-    strong: { samples: 24, rollout: true }
+    normal: { samples: 12, pool: 400, rollout: true },
+    strong: { samples: 24, pool: 640, rollout: true }
 };
+const MAX_SAMPLES = 80;
 
 const INFO = Object.fromEntries(ALL_CARDS.map(id => [id, parseCard(id)]));
 const suitOf = c => INFO[c].suit;
@@ -285,7 +288,7 @@ function choosePlay(game, actor, style) {
     const legal = game.playable(seat);
     if (legal.length === 1) return legal[0];
     const random = cpuRandom(game, actor);
-    const samples = Math.max(1, style.samples);
+    const samples = Math.max(1, style.samples, style.pool ? Math.min(MAX_SAMPLES, Math.floor(style.pool / legal.length)) : 0);
     const totals = new Map(legal.map(c => [c, 0]));
     for (let i = 0; i < samples; i++) {
         const sim = determinize(game, actor, random);
@@ -316,7 +319,8 @@ function rollout(g) {
     if (g.result?.success) return 1;
     const tasks = g.tasks.length;
     const progress = tasks ? g.tasks.filter(t => t.done).length / tasks : (g.trickNumber - 1) / g.totalTricks;
-    return progress * 0.4;
+    // どれも失敗するときは、長く続くほうを選ぶ
+    return progress * 0.4 + 0.1 * Math.min(1, (g.trickNumber - 1) / g.totalTricks);
 }
 
 // 見えないカードを、分かっていることに合う形で配り直した写しを作る
@@ -603,7 +607,7 @@ export function policyPlay(g, seat) {
 export const CPU_HELP = [
     'CPU は、見えている情報（自分の手札・場・通信・出されたカード）だけで考えます。ほかの人の手札はのぞきません',
     '課題を選ぶとき：その色の大きいカードやロケットを持っていて、自分で取れそうな課題を選びます',
-    '通信：ほかの人の課題のカードを持っているとき、自分の課題の色で一番大きいカードを持っているときに伝えます',
+    '通信：ほかの人の課題のカードを持っているとき、自分の課題の色で課題より大きいカードを持っているときは、その一番上を伝えます',
     'あなたの通信を読みます：「一番上」ならそれより大きいカードはない、「唯一」ならその色はそれだけ、「一番下」ならそれより小さいカードはない、と考えます。色を出せなかった人はその色を持っていない、とも考えます',
     'カードを出すとき：見えないカードの配り方を何通りか想像し、出せるカードごとに、全員が課題のカードを持ち主に取らせるよう協力したとして最後まで進め、成功しやすいカードを選びます',
     '課題の持ち主が勝っているトリックには、その人の課題のカードを捨てます。持ち主でない人が勝つトリックには、課題のカードを出しません'

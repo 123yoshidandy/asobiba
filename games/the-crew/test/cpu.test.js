@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { runCpuStep, chooseCommunication, determinize, taskScore } from '../public/js/cpu.js';
+import { runCpuStep, chooseCommand, chooseCommunication, determinize, taskScore } from '../public/js/cpu.js';
 import { createRandom } from '../public/js/random.js';
 
 describe('CPU', () => {
@@ -53,6 +53,18 @@ describe('CPU の考え', () => {
             expect(sim.hands[seat].filter(c => c.slice(0, -1) === card.slice(0, -1))).toEqual([card]);
             expect(sim.hands.map(h => h.length)).toEqual(game.hands.map(h => h.length));
         }
+    });
+
+    it('持ち主が勝っているトリックに、その人の課題のカードを出す。見えないカードには左右されない', () => {
+        const game = new Game([{ name: 'A' }, { name: 'B', isCPU: true }, { name: 'C', isCPU: true }], { seed: 3, mission: 1 });
+        game.hands = [['pink1'], ['blue3', 'blue5'], ['blue1', 'pink2']];
+        game.tasks = [{ card: 'blue3', owner: 0, token: null, done: false, order: null }];
+        game.steps = [];
+        game.step = null;
+        game.phase = 'play';
+        game.totalTricks = 2;
+        game.trick = { leader: 0, plays: [{ seat: 0, card: 'blue9' }] };
+        expect(chooseCommand(game, 1, 'normal')).toEqual({ type: 'play', card: 'blue3' });
     });
 
     it('課題の取りやすさ：同じ色の大きいカードがあると高い', () => {
