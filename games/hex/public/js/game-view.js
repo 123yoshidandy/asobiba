@@ -20,6 +20,7 @@ export function createGameView(game, seat, { since = 0, reveal = false } = {}) {
         players: game.players.map(p => ({ id: p.id, name: p.name, isCPU: p.isCPU })),
         board,
         blind: !!game.blind,
+        rex: !!game.rex,
         current: game.current,
         redSeat: game.redSeat ?? 0,
         swapEnabled: !!game.options.swap,

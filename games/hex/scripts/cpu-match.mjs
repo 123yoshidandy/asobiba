@@ -11,8 +11,8 @@ import Game from '../public/js/game.js';
 import { runCpuStep } from '../public/js/cpu-player.js';
 import { createRandom } from '../public/js/random.js';
 
-export function playMatch({ levels, seed, opening = 2, swap = false }) {
-    const game = new Game(levels.map((level, i) => ({ name: `${level}${i}`, isCPU: true, cpuLevel: level })), { swap });
+export function playMatch({ levels, seed, opening = 2, swap = false, rex = false, size }) {
+    const game = new Game(levels.map((level, i) => ({ name: `${level}${i}`, isCPU: true, cpuLevel: level })), { swap, rex, ...(size ? { size } : {}) });
     const random = createRandom(seed);
     const times = [[], []];
     while (!game.isOver() && game.ply < opening) {

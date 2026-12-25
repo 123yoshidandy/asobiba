@@ -12,6 +12,8 @@
  *   スワップすると、2人の色が入れ替わる（1手目の石は盤に残り、それを打った人の色を後手が引き継ぐ）。次は、元の先手（青になる）が打つ
  *   先手は、後手がスワップしたくなるほど強くも、しなくてよいほど弱くもない1手目を選ぶことになり、先手の有利が薄まる
  *
+ * 逆ヘックス（options.rex。既定はなし）：自分の辺を先につないだ方が負け（つないだ道が winLine）
+ *
  * 目隠し（options.blind。既定はなし）：相手の石は見えない。相手の石があるマスに置こうとすると、そこに石があると分かり、
  * 番は移らずに選び直す（この操作も記録に残し、分かったマスは known に入れる）。スワップは使わない。終わったら全部見せる
  *
@@ -36,6 +38,7 @@ class Game {
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
         this.board = emptyBoard(options.size, options.shape);
         this.blind = !!options.blind;
+        this.rex = !!options.rex;
         this.known = [[], []];  // 目隠し：席ごとに、ぶつかって分かった相手の石のマス
         this.redSeat = options.firstSeat === 1 ? 1 : 0;
         this.current = this.redSeat;
@@ -128,7 +131,7 @@ class Game {
         this.log(`${this.players[seat].name}：${this.blind ? '石を置いた' : coordName(sq, geometryOf(this.board))}`);
         this.pushEvent({ type: 'place', seat, sq, color });
         const line = winPath(this.board, color);
-        if (line) this.finish(seat, line);
+        if (line) this.finish(this.rex ? 1 - seat : seat, line);
         else this.current = 1 - seat;
     }
 
@@ -145,7 +148,11 @@ class Game {
         this.phase = 'end';
         this.winner = winner;
         this.winLine = line;
-        this.log(`終わり：${this.players[winner].name}の勝ち（${line.length}個の石で、${geometryOf(this.board).shape === 'triangle' ? '3つ' : this.seatColor(winner) === RED ? '上下' : '左右'}の辺をつないだ）`);
+        // つないだ人（逆ヘックスでは、負けた方）
+        const maker = this.rex ? 1 - winner : winner;
+        const sides = geometryOf(this.board).shape === 'triangle' ? '3つ' : this.seatColor(maker) === RED ? '上下' : '左右';
+        const who = this.rex ? `${this.players[maker].name}が` : '';
+        this.log(`終わり：${this.players[winner].name}の勝ち（${who}${line.length}個の石で、${sides}の辺をつないだ）`);
         this.pushEvent({ type: 'end', winner, line });
     }
 

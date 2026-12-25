@@ -7,6 +7,7 @@
  *
  * ロビーの設定 swap：'off'（スワップなし。既定）・'on'（先手の1手目のあと、後手が色の入れ替えを選べる）
  * ロビーの設定 blind：'off'（既定）・'on'（目隠し。相手の石が見えない。スワップは使わない）
+ * ロビーの設定 rex：'off'（既定）・'on'（逆ヘックス。先につないだ方が負け）
  * ロビーの設定 size（'7'・'9'・'11'・'13'。既定は '11'）・shape（'rhombus'・'triangle'。既定はひし形）。ないときは 11 のひし形
  */
 
@@ -22,12 +23,13 @@ const SWAP_VALUES = ['off', 'on'];
 // ロビーの設定（CPU の強さは levelSettings が足す）
 const level = levelSettings(normalizeLevel, {
     base: {
-        defaults: () => ({ swap: 'off', blind: 'off', size: String(SIZE), shape: 'rhombus' }),
+        defaults: () => ({ swap: 'off', blind: 'off', size: String(SIZE), shape: 'rhombus', rex: 'off' }),
         validate: (patch, current) => ({
             swap: SWAP_VALUES.includes(patch?.swap) ? patch.swap : current?.swap ?? 'off',
             blind: SWAP_VALUES.includes(patch?.blind) ? patch.blind : current?.blind ?? 'off',
             size: SIZES.map(String).includes(String(patch?.size)) ? String(patch.size) : current?.size ?? String(SIZE),
-            shape: SHAPES.includes(patch?.shape) ? patch.shape : current?.shape ?? 'rhombus'
+            shape: SHAPES.includes(patch?.shape) ? patch.shape : current?.shape ?? 'rhombus',
+            rex: SWAP_VALUES.includes(patch?.rex) ? patch.rex : current?.rex ?? 'off'
         })
     }
 });
@@ -46,7 +48,8 @@ const definition = {
         {
             firstSeat: firstSeat ?? 0, swap: settings?.swap === 'on', ...(settings?.blind === 'on' ? { blind: true } : {}),
             ...(SIZES.includes(Number(settings?.size)) && Number(settings.size) !== SIZE ? { size: Number(settings.size) } : {}),
-            ...(settings?.shape === 'triangle' ? { shape: 'triangle' } : {})
+            ...(settings?.shape === 'triangle' ? { shape: 'triangle' } : {}),
+            ...(settings?.rex === 'on' ? { rex: true } : {})
         }
     ),
 

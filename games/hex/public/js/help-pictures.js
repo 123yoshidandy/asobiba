@@ -2,7 +2,7 @@
  * 遊び方の図：盤と同じ部品（board-svg.js の六角形のマス・石の絵）で、盤の一部分の場面を描く
  * 場面の盤は本物の盤（11×11）として組み、隣・ブリッジ・つながりは rules.js の関数で計算してから描く
  * ui.js の renderHelp の文字列に ${pic('goal')} の形で入れる（docs/help-pictures.md）
- *   場面：goal / neighbors / block / bridge / edge / win / swap
+ *   場面：goal / neighbors / block / bridge / edge / win / reverse / swap
  */
 
 import { SIZE, RED, BLUE, NEIGHBORS, BRIDGES, cellOf, rowOf, winPath, emptyBoard } from './rules.js';
@@ -90,6 +90,18 @@ const SCENES = {
         return `<div class="pic">${panel(boardSvg({ board, win: winPath(board, RED) ?? [], width: 200, className: 'pic-board', label: '赤が上から下までつながった盤' }))}${caption([
             '赤が、上の辺から下の辺まで<b>ひと続き</b>につながった',
             'つないだ石が金色に光って、赤の勝ち'
+        ])}</div>`;
+    },
+
+    // 逆ヘックス：つないでしまった方が負け
+    reverse: () => {
+        const reds = [[0, 5], [1, 4], [2, 4], [3, 3], [4, 3], [5, 2], [6, 2], [7, 1], [8, 1], [9, 0]];
+        const blues = [[1, 5], [2, 5], [3, 4], [4, 4], [5, 3], [6, 3], [7, 2], [4, 7], [6, 6], [8, 4]];
+        const after = boardOf([...reds, [10, 0]], blues);
+        const options = { rows: [7, 10], cols: [0, 3] };
+        return `<div class="pic">${panel(`${view(boardOf(reds, blues), { ...options, goal: [sq([10, 0])] })}${arrow}${view(after, { ...options, win: winPath(after, RED) ?? [] })}`)}${caption([
+            '<b>逆ヘックス</b>：赤が最後の1マスに置くと、上下がつながる',
+            'つないだ<b>赤の負け</b>。こういうマスは避ける'
         ])}</div>`;
     },
 

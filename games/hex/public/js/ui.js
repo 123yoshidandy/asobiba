@@ -13,6 +13,7 @@ import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } fro
 import Game from './game.js';
 import { createGameView } from './game-view.js';
 import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
+import { createTurningView } from './turning-feed.js';
 import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, stoneSvg, COLOR_NAME } from './art.js';
 import { boardSvg } from './board-svg.js';
@@ -37,7 +38,7 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 const reduceMotion = () => !Motion.enabled(); // 動きを減らす設定のとき
 
 function loadSettings() {
-    const defaults = { mode: 'cpu', level: 'normal', color: 1, swap: 'off', blind: 'off', size: SIZE, shape: 'rhombus' };
+    const defaults = { mode: 'cpu', level: 'normal', color: 1, swap: 'off', blind: 'off', size: SIZE, shape: 'rhombus', rex: 'off' };
     try {
         const saved = loadJson(SETTINGS_KEY, {});
         return {
@@ -47,7 +48,8 @@ function loadSettings() {
             swap: ['on', 'off'].includes(saved.swap) ? saved.swap : defaults.swap,
             blind: ['on', 'off'].includes(saved.blind) ? saved.blind : defaults.blind,
             size: normalizeSize(saved.size),
-            shape: normalizeShape(saved.shape)
+            shape: normalizeShape(saved.shape),
+            rex: ['on', 'off'].includes(saved.rex) ? saved.rex : defaults.rex
         };
     } catch {
         return defaults;
@@ -71,6 +73,14 @@ class UI {
         this.view = null;
         this.lastSeq = 0;
         this.review = createReview({ fields: ['board', 'current', 'lastMove', 'ply', 'counts', 'winLine', 'redSeat', 'swapped', 'canSwap'] });
+        // 分かれ目（終局のあとの見返し）
+        this.turning = createTurningView({
+            review: this.review,
+            root: () => $('#screen-game'),
+            fill: () => this.reviewFill(),
+            step: (delta) => this.stepReview(delta),
+            render: () => this.render()
+        });
         this.anim = -1;          // 置いたばかりの石
         this.rotated = false;    // 盤を回した向きで描いているか
         this.resultTimer = null;
@@ -84,7 +94,7 @@ class UI {
             cpuStepDelayMs: 700,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [clockSetting(FISCHER_PRESETS), { key: 'shape', label: '盤の形', options: [{ value: 'rhombus', label: 'ひし形' }, { value: 'triangle', label: '三角（3辺をつなぐ）' }] }, { key: 'size', label: '辺の長さ', options: [SIZE, ...SIZES.filter(n => n !== SIZE)].map(n => ({ value: String(n), label: `${n}` })) }, { key: 'swap', label: 'スワップ', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }] }, { key: 'blind', label: '目隠し', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり（スワップなし）' }] }, cpuLevelSetting()],
+            settings: [clockSetting(FISCHER_PRESETS), { key: 'rex', label: '勝ち方', options: [{ value: 'off', label: 'つないだら勝ち' }, { value: 'on', label: '逆（つないだら負け）' }] }, { key: 'shape', label: '盤の形', options: [{ value: 'rhombus', label: 'ひし形' }, { value: 'triangle', label: '三角（3辺をつなぐ）' }] }, { key: 'size', label: '辺の長さ', options: [SIZE, ...SIZES.filter(n => n !== SIZE)].map(n => ({ value: String(n), label: `${n}` })) }, { key: 'swap', label: 'スワップ', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }] }, { key: 'blind', label: '目隠し', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり（スワップなし）' }] }, cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),
@@ -169,6 +179,7 @@ class UI {
         this.controller = controller;
         this.view = null;
         this.review.reset();
+        this.turning.reset();
         this.anim = -1;
         this.resultShown = false;
         $('#screen-title').hidden = true;
@@ -184,12 +195,13 @@ class UI {
             ? [{ name: 'プレイヤー1', isCPU: false }, { name: 'プレイヤー2', isCPU: false }]
             : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
         if (mode === 'cpu' && color === 2) players.reverse();
-        const board = { ...(size !== SIZE ? { size } : {}), ...(shape === 'triangle' ? { shape } : {}) };
+        const board = { ...(size !== SIZE ? { size } : {}), ...(shape === 'triangle' ? { shape } : {}), ...(this.settings.rex === 'on' ? { rex: true } : {}) };
         this.startGame({ players, options: { startedAt: Date.now(), swap: swap === 'on' && !blind, ...(blind ? { blind: true } : {}), ...board } });
     }
 
     stopGame() {
         this.review.reset();
+        this.turning.reset();
         this.controller?.stop();
         this.controller = null;
         this.hintCmd = null;
@@ -217,6 +229,7 @@ class UI {
         pick('#swap-rule', 'swap');
         pick('#blind-rule', 'blind');
         pick('#shape', 'shape');
+        pick('#rex-rule', 'rex');
         pick('#size', 'size', Number);
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#resume').addEventListener('click', () => {
@@ -314,7 +327,7 @@ class UI {
     // ---- タイトル・遊び方 ----
 
     renderSetup() {
-        const { mode, level, color, swap, blind, size, shape } = this.settings;
+        const { mode, level, color, swap, blind, size, shape, rex } = this.settings;
         const mark = (selector, value) => document.querySelectorAll(`${selector} button`).forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === String(value))));
         mark('#mode', mode);
         mark('#cpu-level', level);
@@ -322,6 +335,7 @@ class UI {
         mark('#swap-rule', swap);
         mark('#blind-rule', blind);
         mark('#shape', shape);
+        mark('#rex-rule', rex);
         mark('#size', size);
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
         $('#swap-rule').classList.toggle('off', mode === 'cpu' && blind === 'on');   // 目隠しではスワップしない
@@ -339,6 +353,7 @@ class UI {
         $('#help-body').innerHTML = `
             <h3>目的</h3>
             <p>菱形の盤に、赤と青の石を交互に置きます。赤は<b>上の辺と下の辺</b>を、青は<b>左の辺と右の辺</b>を、自分の石の連なりでつなげた方が勝ちです。引き分けはありません。赤が先手です。</p>
+            <p><b>逆ヘックス</b>（くわしい設定の「逆」）は勝ち負けが反対で、自分の2つの辺を<b>先につないでしまった方が負け</b>です。相手につながせるように置きます。三角の盤では、3つの辺をつないだ方が負けです。盤の大きさ・スワップ・目隠し・持ち時間はそのまま使えます（見返しの分かれ目は出ません）。</p>
             ${pic('goal')}
             <h3>置き方</h3>
             <p>自分の番に、空いているマスを1つ選んで石を置きます。置いた石は動かせません。六角形のマスは、<b>6つの隣</b>と接しています。石がこの隣どうしでつながって、2つの辺に届けば勝ちです。</p>
@@ -353,6 +368,7 @@ class UI {
             <h3>終わり</h3>
             <p>2つの辺をつないだ瞬間に勝ちが決まり、つないだ石が金色に光ります。盤が埋まれば必ずどちらかがつながるので、引き分けはありません。</p>
             ${pic('win')}
+            ${pic('reverse')}
             <h3>盤の大きさと形</h3>
             <p>辺の長さは 7・9・11・13 から選べます（はじめは 11）。形を「三角」にすると、赤も青も<b>左・右・下の3つの辺すべて</b>を、ひとつながりの石でつないだら勝ちです。角のマスは、2つの辺に数えます。引き分けはありません。スワップと目隠しも使えます。</p>
             <h3>スワップ</h3>
@@ -362,7 +378,7 @@ class UI {
             <p>相手の石が見えない遊び方です（CPU 戦とオンライン）。相手の石があるマスに置こうとすると、<b>そこに石があると分かり</b>、番はそのままで選び直せます。分かった石は、そのあとも見えます。スワップと待ったはありません。終わると全部の石が見えます。CPU も、知っている石だけで考えます。</p>
             <h3>操作</h3>
             <p>置けるマスを押すと薄く置かれ、<b>同じマスをもう一度押す</b>と決まります（持ち時間がある CPU 戦・2人対戦は、1回で決まります）。最後に置いた石には白い点が付きます。上の帯の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。電球は、おすすめの手を教えます。盤は、画面が縦長のときは回して大きく表示します（そのとき、赤の辺は左右に、青の辺は上下に見えます。色のついた辺で確かめてください）。</p>
-            <p>終局のあとは、対局者の欄の両側の ‹ ›で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
+            <p>終局のあとは、対局者の欄の両側の ‹ ›で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。見返している間は、勝ち負けを分けた手（分かれ目）も示します（変わった遊び方の一部を除く）。</p>
             <h3>CPU の強さ</h3>
             <p>やさしい・ふつう・つよい の3つ。やさしいはほとんど思いつきで置きます。ふつうは、自分のつながりが進む手を選ぶこともありますが、たいていは道の近くに何となく置きます。つよいは、数手先まで読みます。</p>`;
     }
@@ -405,19 +421,26 @@ class UI {
         const review = this.review.status(view, !this.controller.isOnline);
         paintReviewButtons($('#screen-game'), review);
         if (review?.reviewing) $('#status').textContent = reviewLabel(review);
+        this.turning.update(view, review);
     }
 
     // delta 手進む（負なら戻る）。盤などの表示だけを変え、音や演出は出し直さない
     stepReview(delta) {
         const controller = this.controller;
         if (!controller || !this.view?.over) return;
-        this.review.step(delta, controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null, { reveal: true })));
+        this.review.step(delta, this.reviewFill());
         // 見返し始めたら、結果の窓はあとから出さない
         this.resultTimer?.();
         this.resultTimer = null;
         this.resultShown = true;
         this.hintCmd = null;
         this.render();
+    }
+
+    // 「続きから」の対局の、はじめの方の局面を作り直す（端末の中の対局だけ）
+    reviewFill() {
+        const controller = this.controller;
+        return !controller || controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null, { reveal: true }));
     }
 
     // 席の呼び名（CPU 戦は「あなた」「CPU」、2人で遊ぶときは「プレイヤー1」「プレイヤー2」）
@@ -427,8 +450,10 @@ class UI {
 
     // その色が、画面でどの辺をつなぐように見えるか（盤を回しているときは、上下と左右が入れ替わる）
     goalText(color) {
-        if (this.view && geometryOf(this.view.board).shape === 'triangle') return '3つの辺をつなぐ';
+        const rex = this.view?.rex;
+        if (this.view && geometryOf(this.view.board).shape === 'triangle') return rex ? '3辺つなぐと負け' : '3つの辺をつなぐ';
         const vertical = (color === RED) !== this.rotated;
+        if (rex) return vertical ? '上下つなぐと負け' : '左右つなぐと負け';
         return vertical ? '上と下をつなぐ' : '左と右をつなぐ';
     }
 
@@ -486,7 +511,9 @@ class UI {
     renderBoard(view) {
         view = this.review.apply(view);   // 見返しの間は、過去の局面
         const open = new Set(this.myTurn() ? view.moves : []);
-        const hint = this.hintCmd?.type === 'place' && this.myTurn() ? this.hintCmd.sq : -1;
+        // 分かれ目の手の前の局面では、よさそうな手を盤に示す
+        const turn = this.view?.over ? this.turning.markAt(view.ply) : null;
+        const hint = turn ? turn.to : this.hintCmd?.type === 'place' && this.myTurn() ? this.hintCmd.sq : -1;
         $('#board').innerHTML = boardSvg({
             board: view.board,
             rotated: this.rotated,
@@ -560,7 +587,10 @@ class UI {
         const title = twoPlayers ? `${this.nameOf(v.winner)}（${COLOR_NAME[winnerColor]}）の勝ち`
             : v.winner === v.you ? 'あなたの勝ち' : this.controller?.isOnline ? `${this.nameOf(v.winner)}の勝ち` : 'CPU の勝ち';
         $('#result-title').textContent = title;
-        $('#result-text').innerHTML = `<span class="score">${stoneSvg(winnerColor)}${v.winLine.length}個の石でつながった</span>`;
+        const reason = v.rex && v.winLine.length
+            ? `${stoneSvg(3 - winnerColor)}${v.winLine.length}個の石でつないで負け`
+            : `${stoneSvg(winnerColor)}${v.winLine.length}個の石でつながった`;
+        $('#result-text').innerHTML = `<span class="score">${reason}</span>`;
         $('#result').showModal();
     }
 

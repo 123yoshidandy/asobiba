@@ -1,5 +1,7 @@
 /**
  * CPU の判断（DOM に依存しない）
+ * 逆ヘックス（view.rex）は、rex.js の試し打ちで選ぶ
+ *
  * CPU は自分の席のビュー（盤・手番・スワップできるか）だけを見て決める。目隠しでは、ビューに相手の隠れた石がないので、知っている石だけで考える。乱数はゲームのものを使わず、ビューから作る
  *
  * 強さ（読みは engine.js。最短経路の距離の差で評価し、深さと候補の数で打ち切る。時間は使わない）
@@ -18,6 +20,7 @@ import { createGameView } from './game-view.js';
 import { analyze, evaluate, WIN } from './engine.js';
 import { RED, colorOf, legalMoves, isConnected, geometryOf } from './rules.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
+import { chooseRexMove, openingOrder } from './rex.js';
 
 export { CPU_LEVELS };
 export const LEVELS = {
@@ -64,6 +67,11 @@ function fairOpening(view, random) {
 export function shouldSwap(view, level = 'normal', random = cpuRandom(view)) {
     if (!view.canSwap) return false;
     if (normalizeLevel(level) === 'easy') return random() < 0.5;
+    // 逆ヘックスは、1手目のマスが良い方の半分ならスワップする
+    if (view.rex) {
+        const order = openingOrder(view.board, random);
+        return order.indexOf(view.board.findIndex(Boolean)) < order.length / 2;
+    }
     return advantageOf(view.board) >= SWAP_LINE;
 }
 
@@ -96,6 +104,14 @@ export function chooseMove(view, level = 'normal') {
     const opt = LEVELS[level];
     const random = cpuRandom(view);
     if (!view.moves?.length) return null;
+    if (view.rex) {
+        // スワップありの先手の1手目は、良さが真ん中あたりのマス
+        if (view.ply === 0 && view.swapEnabled && level !== 'easy') {
+            const order = openingOrder(view.board, random);
+            return order[Math.ceil(order.length / 2)];
+        }
+        return chooseRexMove(view.board, colorOf(view.current, view.redSeat ?? 0), level, random);
+    }
     if (view.ply === 0) return view.swapEnabled ? (level === 'easy' ? view.moves[Math.floor(random() * view.moves.length)] : fairOpening(view, random)) : geometryOf(view.board).center;
     if (level === 'easy' && random() >= opt.sensible) {
         // 読まずに、空きマスから無作為に選ぶ
