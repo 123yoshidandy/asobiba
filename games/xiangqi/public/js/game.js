@@ -20,13 +20,14 @@
 import { RED, BLACK, startBoard, legalMoves, legalMovesFrom, pseudoMovesFrom, inCheck, hasLegalMove, kingSquare, positionKey, pieceChar, coordName, SIDE_NAME, CELLS, KING } from './rules.js';
 import { createRandom, shuffle } from './random.js';
 import { withClock } from './clock-kit.js';
+import { withDrawOffer, OFFER_FIELDS } from './draw-offer.js';
 
 export const PLAYERS = 2;
 export const NO_CAPTURE_LIMIT = 120;
 const MAX_LOGS = 500;
 const MAX_EVENTS = 150;
 
-export const COMMAND_FIELDS = { move: ['from', 'to'] };
+export const COMMAND_FIELDS = { move: ['from', 'to'], ...OFFER_FIELDS };
 const DRAW_WARNING_MOVES = 10; // 駒を取らない引き分けまで、残りがこれ以下なら知らせる
 
 // 指せない手の理由（指せるなら null）。hidden は伏せ駒の印（ふつうは null）
@@ -65,6 +66,7 @@ class Game {
         this.lastMove = null;
         this.keys = [this.keyOf(this.board, RED)];  // 各手のあとの局面（千日手の数え上げ）
         this.gaveCheck = [];        // 各手が王手だったか
+        this.history = [];          // 指した手（棋譜用）
         this.commands = [];
         this.logs = [];
         this.logDropped = 0;     // 上限で前から捨てた行の数
@@ -165,6 +167,7 @@ class Game {
         this.board[to] = p;
         this.board[from] = 0;
         this.ply++;
+        this.history.push({ from, to });
         this.sinceCapture = capture ? 0 : this.sinceCapture + 1;
         const check = inCheck(this.board, 1 - side, Boolean(this.hidden));
         this.gaveCheck.push(check);
@@ -235,7 +238,9 @@ class Game {
             stalemate: '動ける手がない',
             perpetual: '連続王手の反則',
             repeat: '千日手',
-            norun: '駒を取らずに長く続いた'
+            norun: '駒を取らずに長く続いた',
+            resign: '投了',
+            agreement: '合意'
         }[reason];
         if (winner === null) this.log(`終わり：引き分け（${why}）`);
         else this.log(`終わり：${this.players[winner].name}（${SIDE_NAME[this.seatSide(winner)]}）の勝ち（${why}）`);
@@ -284,4 +289,4 @@ class Game {
 export { RED, BLACK };
 
 // 持ち時間（options.clock。clock-kit.js）。時間切れは、手番の側の負け
-export default withClock(Game);
+export default withDrawOffer(withClock(Game));

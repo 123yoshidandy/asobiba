@@ -269,3 +269,17 @@ dialog h2:focus-visible { outline: none; }
 #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { order: -1; box-sizing: border-box; flex: 0 0 auto; align-self: center; justify-self: center; grid-column: 1 / -1; width: 328px; max-width: 100%; min-height: 44px; }
 #screen-title :has(> :is(#resume, #resume-button, #continue):is(.primary, .btn-primary):not([hidden], .hidden)) > :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn, #start-round) { flex: 1 1 auto; align-self: auto; justify-self: stretch; grid-column: auto; width: auto; }
 @media (max-height: 500px) { #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { width: 200px; } }
+
+/* 引き分けの提案・投了 */
+.center { margin: 0; text-align: center; font-size: 15px; line-height: 1.6; }
+dialog.sheet.small { width: min(340px, calc(100% - 20px)); }
+/* ボタンが増えた分、狭い画面では帯を詰める */
+@media (max-width: 480px) {
+    .bar { gap: 4px; }
+    .bar .icon-btn { width: 34px; height: 34px; }
+}
+
+/* 終局の窓の「棋譜をコピー」 */
+.record-copy { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
+.record-copy[hidden], .record-text[hidden] { display: none; }
+.record-text { align-self: stretch; margin: 0; max-height: 30dvh; overflow: auto; overscroll-behavior: contain; touch-action: pan-y; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.5; text-align: left; -webkit-user-select: text; user-select: text; }
