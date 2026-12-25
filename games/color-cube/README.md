@@ -19,4 +19,4 @@
 - `public/js/cube.js`：形と回し方。`solver.js`：2×2×2 の最短。`game.js`：混ぜ方（seed）・手の記録と再現。`view3d.js`：CSS の 3D となぞる操作
 - 保存：`color-cube.save`・`color-cube.settings`・`color-cube.stats`
 - テスト：`npm test -w games/color-cube`
-- オンライン対戦はない（1人で遊ぶゲーム）。完成は入口の「記録」に送る
+- オンライン（2〜4人・CPU あり）：同じシード（同じ混ぜ方）の立体を、早くそろえる。大きさ・難しさ・時間（3・5・10分）を部屋で選ぶ。そろえていない人は色のまとまりで並ぶ。ヒントは使えない。記録はサーバーが再生して確かめる（`public/js/race-adapter.js`・solo-race-kit）。ひとりの記録・途中の保存には数えない。ひとりの完成は入口の「記録」に送る
