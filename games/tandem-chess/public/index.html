@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#1d2b45">
+    <title>タンデムチェス</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="タンデムチェス">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <main id="app">
+        <!-- タイトル画面 -->
+        <section id="screen-title" class="screen">
+            <div class="title-bar">
+                <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><img class="portal-logo" src="js/asobiba-logo.svg" alt="" width="32" height="32"></a>
+                <div class="title-tools">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn feedback-link" href="../feedback/?game=tandem-chess" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+                </div>
+            </div>
+            <div class="title-art" id="title-art" aria-hidden="true"></div>
+            <h1 data-title-size="m" class="logo">タンデムチェス</h1>
+            <p class="subtitle">2人1組・2面のチェス</p>
+            <div class="setup">
+                <p class="setup-note">あなたと相棒CPUの組 対 CPU2人の組。取った駒は相棒に渡る</p>
+                <div class="row"><span class="row-label">CPU</span>
+                    <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
+                </div>
+                <div class="buttons">
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="resume" class="btn primary" hidden>続きから</button>
+                    <!-- オンライン対戦の接続先がないとき（デプロイ前の公開ページ）は隠す -->
+                    <button type="button" id="online-button" class="btn secondary" hidden>オンラインで遊ぶ</button>
+                </div>
+                <div class="title-links">
+                    <button id="open-records" class="link">記録<span id="best-line" class="best-line"></span></button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ゲーム画面 -->
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg>
+                </button>
+                <span id="move-count" class="round-info"></span>
+                <button id="undo" type="button" class="icon-btn" aria-label="待った" title="待った"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+                <button id="hint" type="button" class="icon-btn" aria-label="ヒント" title="ヒント"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.1V16h5v-.1c0-.8.4-1.6 1.1-2.1A6 6 0 0 0 12 3z"/></svg></button>
+                <button id="open-log" type="button" class="icon-btn" aria-label="棋譜" title="棋譜"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg></button>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17.2v.1"/></svg>
+                </button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=tandem-chess" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div class="partner">
+                <button type="button" id="mini" class="mini"><span id="mini-board" class="board small"></span></button>
+                <div id="mini-info" class="mini-info"></div>
+            </div>
+            <div class="seat-row row-theirs"><span id="name-top"></span><span id="hand-theirs" class="hand"></span></div>
+            <div class="board-wrap"><div id="board" class="board"></div></div>
+            <div class="seat-row row-mine"><span id="name-bottom"></span><span id="hand-mine" class="hand"></span></div>
+            <div id="status" class="status" aria-live="polite"></div>
+        </section>
+    </main>
+
+    <!-- 最後の結果 -->
+    <dialog id="result" closedby="none" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <p id="result-reason" class="result-record"></p>
+        <ol id="result-list" class="result-list"></ol>
+        <div class="buttons">
+            <button id="again" class="btn primary">もう一度</button>
+            <button id="result-look" class="btn secondary">盤を見る</button>
+            <button id="result-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+
+    <!-- 記録 -->
+    <dialog id="records" class="sheet">
+        <h2 tabindex="-1" autofocus>記録</h2>
+        <ol id="records-list" class="records-list"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <!-- 棋譜 -->
+    <dialog id="log-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>棋譜</h2>
+        <ol id="log" class="log-list"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <!-- 成る駒を選ぶ -->
+    <dialog id="promotion" class="sheet">
+        <h2>成る駒</h2>
+        <div id="promotion-list" class="promotion-list"></div>
+        <div class="buttons"><button class="btn secondary close">やめる</button></div>
+    </dialog>
+
+    <!-- 遊び方 -->
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p>2人1組で、2面のチェスを指します。<strong>どちらかの面で詰ませた組の勝ち</strong>です。駒の動き・キャスリング・アンパッサン・成りは、ふつうのチェスと同じです。</p>
+            <h3 data-tab="番">番の順</h3>
+            <p>2面を交互に指します。自分の面が大きく、相棒の面が小さく出ます。小さい面を押すと入れ替わります。オンラインでは、部屋に入った順の1人目と3人目、2人目と4人目が組です。</p>
+            <div data-pic="order"></div>
+            <h3 data-tab="駒を渡す">取った駒は相棒へ</h3>
+            <p>相手の駒を取ると、相棒の持ち駒になります。自分の持ち駒は、相棒が取った駒です。</p>
+            <div data-pic="give"></div>
+            <h3 data-tab="打つ">駒を打つ</h3>
+            <p>持ち駒を押してから、空いた升を押します。ポーンは1段目と8段目には打てません。打ったルークでは、キャスリングできません。</p>
+            <div data-pic="drop"></div>
+            <h3 data-tab="詰み">詰みと待ち</h3>
+            <p>合駒を打てば守れる王手は、持ち駒がなくても詰みではありません。番を飛ばして駒を待てますが、続けて3回までで、4回目の番にも手がなければ詰みです。</p>
+            <div data-pic="mate"></div>
+            <h3 data-tab="終わり">終わり方</h3>
+            <p>王手でないのに指せる手がないときも番を飛ばして待ち、3回待っても手がなければ引き分けです。2面の合計が240手になったら、盤の上と持ち駒の点（ポーン1・ナイトとビショップ3・ルーク5・クイーン9）の多い組の勝ちで、差が3点より小さければ引き分けです。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>
