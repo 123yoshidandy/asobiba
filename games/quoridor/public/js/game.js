@@ -137,4 +137,11 @@ export function wallMessage(reason, players, viewerSeat = null) {
 }
 
 // 持ち時間（options.clock。clock-kit.js）。時間切れは、手番の側の負け
-export default withClock(Game, { finish: (game, winner) => { game.state = { ...game.state, result: { winner, reason: 'timeout' } }; } });
+const ClockedGame = withClock(Game, { finish: (game, winner) => { game.state = { ...game.state, result: { winner, reason: 'timeout' } }; } });
+
+// 時計は2人分なので、4人の対局では持ち時間を使わない
+export default class TimedGame extends ClockedGame {
+    setClock(value) {
+        if (this.players.length === 2) super.setClock(value);
+    }
+}

@@ -83,7 +83,7 @@ class UI {
             cpuStepDelayMs: CPU_STEP_DELAY_MS,
             minPlayers: 2,
             maxPlayers: 4,
-            settings: [clockSetting(FISCHER_PRESETS),
+            settings: [{ ...clockSetting(FISCHER_PRESETS), label: '持ち時間（2人のとき）' },
                 { key: 'board', label: '盤の広さと壁（4人は壁が半分）', options: [{ value: 'small', label: '7×7・壁8' }, { value: 'standard', label: '9×9・壁10' }, { value: 'large', label: '11×11・壁12' }] }, { key: 'level', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] }],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
@@ -225,6 +225,9 @@ class UI {
     renderSettings() {
         document.querySelectorAll('#board-size button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.board === this.settings.board)));
         document.querySelectorAll('#count button').forEach(b => b.setAttribute('aria-checked', String(Number(b.dataset.count) === this.settings.count)));
+        // 時計は2人分なので、持ち時間は2人のときだけ選べる
+        const clock = document.querySelector('#screen-title .clock-setting');
+        if (clock) clock.hidden = this.settings.count !== 2;
         document.querySelectorAll('#level button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.level === this.settings.level)));
     }
 
