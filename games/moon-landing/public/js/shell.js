@@ -1,4 +1,4 @@
-// packages/shell-kit 0.1.0 からコピーしたファイル。ここでは直さず、packages/shell-kit で直してから同期する
+// packages/shell-kit 0.1.1 からコピーしたファイル。ここでは直さず、packages/shell-kit で直してから同期する
 /**
  * 画面の流れの土台（タイトル・ゲーム・一時停止・結果・遊び方）と、固定の刻みのループ
  * 時間は 60 分の 1 秒の固定の刻みで進め、画面の速さには左右されない
@@ -175,6 +175,7 @@ export default class Shell {
             return [dt, dd];
         }));
         $('result-best').textContent = this.bestLine(state);
+        this.resultState = state;
         this.openDialog($('result'));
     }
 
@@ -302,6 +303,13 @@ export default class Shell {
         return true;
     }
 
+    // 結果の窓を Esc などで閉じたあと、もう一度開く。結果をまだ出していなければ false
+    reopenResult() {
+        if (!this.state || this.resultState !== this.state || this.state.phase === 'play') return false;
+        this.openDialog($('result'));
+        return true;
+    }
+
     pause(note = '') {
         if (this.holdGame()) this.openMenu(note);
     }
@@ -349,7 +357,7 @@ export default class Shell {
         $('resume').addEventListener('click', () => this.continueGame());
         $('again').addEventListener('click', () => this.again());
         $('result-home').addEventListener('click', () => this.leaveResult());
-        $('pause').addEventListener('click', () => this.pause());
+        $('pause').addEventListener('click', () => { if (!this.reopenResult()) this.pause(); });
         $('resume-game').addEventListener('click', () => $('menu-dialog').close());
         $('new-game').addEventListener('click', () => { this.menuAction = 'new'; $('menu-dialog').close(); });
         $('menu-dialog').addEventListener('close', () => {

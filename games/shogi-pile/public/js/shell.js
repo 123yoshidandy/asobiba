@@ -1,4 +1,4 @@
-// packages/shell-kit 0.1.0 からコピーしたファイル。ここでは直さず、packages/shell-kit で直してから同期する
+// packages/shell-kit 0.1.1 からコピーしたファイル。ここでは直さず、packages/shell-kit で直してから同期する
 /**
  * 画面の土台：タイトル・設定・続きから・オンライン・ダイアログ・履歴・知らせ・結果の記録
  * 盤の描き方と操作は ui.js（このクラスを継いで render などを書く）
