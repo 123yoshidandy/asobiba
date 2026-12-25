@@ -31,7 +31,8 @@
             <div class="title-head">
                 <div class="title-art" aria-hidden="true"><svg id="title-art" viewBox="0 0 240 96"></svg></div>
                 <h1 data-title-size="l" class="logo">3rd Force</h1>
-                <p class="logo-sub">戦術を組んで、自動の戦いに勝つ</p>
+                <p id="logo-sub" class="logo-sub">戦術を組んで、自動の戦いに勝つ</p>
+                <button id="lesson-link" type="button" class="link lesson-link" hidden>はじめての方は「戦術の手ほどき」</button>
             </div>
             <div class="panel">
                 <div class="row"><label class="row-label" for="my-tactic">戦術</label>
@@ -86,7 +87,10 @@
                 <h2 class="bar-title">勝ち抜き</h2>
                 <span id="stage-total" class="stage-total"></span>
             </header>
-            <div class="scroll"><ol id="stage-list" class="stage-list"></ol></div>
+            <div class="scroll">
+                <button id="stages-lessons" type="button" class="tertiary add-row lesson-entry">戦術の手ほどき（6課）</button>
+                <ol id="stage-list" class="stage-list"></ol>
+            </div>
         </section>
 
         <!-- エディタ -->
@@ -100,6 +104,11 @@
                     <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.01"/></svg>
                 </button>
             </header>
+            <div id="lesson-guide" class="lesson-guide" hidden>
+                <b id="lesson-title"></b>
+                <p id="lesson-task"></p>
+                <p id="lesson-how" class="how"></p>
+            </div>
             <div class="tabs" role="tablist">
                 <button type="button" role="tab" data-tab="rules" aria-selected="true">出撃ルール</button>
                 <button type="button" role="tab" data-tab="arms" aria-selected="false">兵器の動き</button>
@@ -112,6 +121,8 @@
                 <button id="hint" type="button" class="secondary">ヒント</button>
                 <button id="save-tactic" type="button" class="primary">保存</button>
                 <button id="challenge" type="button" class="primary" hidden>挑む</button>
+                <button id="lesson-reset" type="button" class="tertiary" hidden>最初に戻す</button>
+                <button id="lesson-try" type="button" class="primary" hidden>対戦で確かめる</button>
             </footer>
         </section>
 
@@ -204,6 +215,19 @@
             <button id="share-battle" type="button" class="secondary">共有</button>
         </div>
         <button id="result-home" type="button" class="link">タイトルへ</button>
+    </dialog>
+
+    <!-- 手ほどき：課の一覧と結果 -->
+    <dialog id="lesson-dialog" class="dialog">
+        <h2 class="dialog-title">戦術の手ほどき</h2>
+        <ol id="lesson-list" class="stage-list"></ol>
+        <button id="lesson-close" type="button" class="link stage-link">閉じる</button>
+    </dialog>
+    <dialog id="lesson-result-dialog" class="dialog result-dialog">
+        <h2 id="lesson-result-title" class="result-title"></h2>
+        <div id="lesson-result-body"></div>
+        <div id="lesson-result-buttons" class="buttons wrap"></div>
+        <button id="lesson-result-list" type="button" class="link stage-link">課の一覧へ</button>
     </dialog>
 
     <!-- 指揮：相手を選んで始める -->
