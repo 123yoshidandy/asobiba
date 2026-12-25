@@ -2,7 +2,7 @@
 // 記録の作り方と保存の開き方は scripts/end-check.mjs と同じ。対局の進行役がある（CPU だけで打てる）ゲームが対象
 // 進行役がないゲーム（パズル・ソリティアなど）は、始めた画面と、上の帯の時計・点数・手数を長くした画面を撮る
 // --scenes（空白かカンマ区切り）を付けると、指定の場面だけを撮り、縮めて並べた一覧（sheet*.png）も作る。
-//   title：タイトル（くわしい設定は閉じた状態と開いた状態） help：あそびかた lobby：部屋を作った直後 first：はじめての1局の案内 play：指定なしと同じ画面
+//   title：タイトル（くわしい設定は閉じた状態と開いた状態） help：あそびかた lobby：部屋を作った直後 first：はじめての1局の案内 screens：そのゲームだけの画面（play-shots-rules.mjs の SCREENS） play：指定なしと同じ画面
 // 使い方:
 //   node scripts/play-shots.mjs chess go --out shots              games/ から直接配る
 //   node scripts/play-shots.mjs chess --site _site --out shots    build-site.mjs で集めた _site/ を配る
@@ -17,7 +17,7 @@ import { gameConfig, resolveFile, startChrome, settle, call } from './layout-che
 import { SIZES } from './layout-check-rules.mjs';
 import { findSave, buildSave, titleSizes } from './end-check-rules.mjs';
 import { LEVELS, RESUME, FINAL, RESULT, NEXT_TEXT, STORAGE_EXPR, simulate, prepare, visibleExpr, clickExpr } from './end-check.mjs';
-import { RATIOS, parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, newMarks, needsSecondPress, hintNote, simulationNote, SHEET, sheetPages, PORTAL, cardProblems, screenSmallNote } from './play-shots-rules.mjs';
+import { RATIOS, SCREENS, parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, newMarks, needsSecondPress, hintNote, simulationNote, SHEET, sheetPages, PORTAL, cardProblems, screenSmallNote } from './play-shots-rules.mjs';
 import { measureSmallText, smallTextSummary, SMALL_TEXT_PX } from './layout-measure.mjs';
 import { listGames, publicDirOf } from './lib/games.mjs';
 import { startStaticServer } from './lib/static-server.mjs';
@@ -869,6 +869,17 @@ async function shootFirst(page, config, { add, shot, size }, game) {
     await record('案内（2手目）', 'first-2', advanced ? '' : '枠の所を押しても、2手目に進まなかった');
 }
 
+async function shootScreens(page, steps, { add, shot, size }) {
+    await page.open('');
+    await page.evaluate(call(settle, 4000));
+    for (const { scene, name, click } of steps) {
+        if (!await page.waitFor(() => page.evaluate(call(clickShown, click)), 5000)) return add(scene, `撮れない：${click} が見えていない`, { problems: page.takeErrors() });
+        await sleep(GUARD_MS);
+        await page.evaluate(call(settle, 3000));
+        await shot(scene, name, '', { measure: size });
+    }
+}
+
 // lobby の対戦サーバー（保存先はメモリ）。必要になったときに1つだけ立てる（scripts/online-e2e.mjs と同じ作り）
 async function startLobbyServer() {
     const [{ startMultiDevServer }, { loadDefinition }, { freePorts, CUSTOM_LOBBY }] = await Promise.all([
@@ -923,6 +934,7 @@ async function shootScenes(chrome, baseUrl, game, out, scenes, lobbyServer) {
     if (scenes.includes('first') && existsSync(join(publicDirOf(gamesDir, game), 'js', 'first-steps.js'))) {
         await run('はじめの案内', size, (page, tools) => shootFirst(page, config, tools, game));
     }
+    if (scenes.includes('screens') && SCREENS[game]) await run('そのゲームだけの画面', size, (page, tools) => shootScreens(page, SCREENS[game], tools));
     if (scenes.includes('play')) rows.push(...await shootGame(chrome, baseUrl, game, out));
     return rows;
 }
