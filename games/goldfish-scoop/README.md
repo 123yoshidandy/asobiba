@@ -13,6 +13,7 @@
 
 ## 開発
 
+- 振動：当たりや失敗で短く振動する（`public/js/vibrate.js`）。タイトルと一時停止の画面で切れる。対応していない端末（iPhone など）では設定も出ない
 - `public/js/game.js`：ルール。60分の1秒の固定の刻みで進み、操作は `[刻み, x, y, 種類]` で記録する。魚の動きは seed 付きの乱数で、同じ seed と操作なら同じ結果（`replay`）
 - `render.js`：描画。`ui.js`：操作。`shell.js`：画面の流れ（packages/shell-kit の写し）
 - 保存：`goldfish-scoop.save`・`goldfish-scoop.settings`・`goldfish-scoop.stats`。一時停止と画面を離れたときは、すくわずに紙を上げ、再開の前に3つ数える

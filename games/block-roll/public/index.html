@@ -80,7 +80,7 @@
         </section>
     </main>
 
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 tabindex="-1" autofocus>抜けました</h2>
         <p id="result-mode" class="muted note"></p>
         <p id="result-main" class="result-score"></p>
@@ -100,12 +100,14 @@
             <p>直方体を転がして、穴の上に<strong>まっすぐ立てる</strong>と落ちて、面を抜けます。</p>
             <h3>動かし方</h3>
             <p>盤を<strong>払う</strong>か、下の矢印を押すと、その向きに1回転がります。</p>
+            <div data-pic="roll"></div>
             <h3>床の外</h3>
             <p>床の外にはみ出すと落ちます。落ちたときは、転がす前の位置に戻ります。</p>
             <h3>薄い床</h3>
             <p>ひび割れた床は、寝て乗るのはだいじょうぶですが、<strong>立って乗ると落ちます</strong>。</p>
             <h3>スイッチと橋</h3>
             <p><strong>丸</strong>のスイッチはどこが触れても、<strong>四角</strong>は立って乗ったときに、同じ番号の橋が出たり消えたりします。</p>
+            <div data-pic="tiles"></div>
             <h3>ヒントと戻す</h3>
             <p>ヒントは、今の位置から穴に入れる最短の1手を教えます。何手でも戻せます。</p>
             <h3>記録</h3>

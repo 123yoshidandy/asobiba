@@ -5,6 +5,7 @@
 import UI from './ui.js';
 import * as Motion from './motion/motion.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
+import { renderHelpPictures } from './help-pictures.js';
 
 // 画面を拡大させない（ふつうは style.css の touch-action で止まる。古い iOS は2本指の操作を止める）
 preventZoom();
@@ -26,3 +27,6 @@ window.__app = ui;
 
 // ホーム画面に置いて、オフラインでも開けるようにする（PWA）
 registerServiceWorker();
+
+// 遊び方の図
+renderHelpPictures(document.getElementById('help'));

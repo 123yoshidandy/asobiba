@@ -53,7 +53,7 @@
         </section>
     </main>
 
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <p id="result-note" class="note"></p>
         <ol id="result-list" class="result-list"></ol>
@@ -74,14 +74,17 @@
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
             <p>味方と、紛れた<strong>裏切り者</strong>に分かれます。任務を3回成功させれば味方の勝ち、3回失敗させるか、班の提案が<strong>5回続けて否決</strong>されれば裏切り者の勝ちです。</p>
+            <div data-pic="track"></div>
             <h3>役目</h3>
             <p>裏切り者は、仲間がだれか分かります。味方は、自分のことしか分かりません。裏切り者の数は、5・6人で2人、7〜9人で3人、10人で4人です。</p>
             <h3>任務の人数</h3>
             <table class="sizes"><tbody><tr><th>人数</th><td>1</td><td>2</td><td>3</td><td>4</td><td>5</td></tr><tr><th>5人</th><td>2</td><td>3</td><td>2</td><td>3</td><td>3</td></tr><tr><th>6人</th><td>2</td><td>3</td><td>4</td><td>3</td><td>4</td></tr><tr><th>7人</th><td>2</td><td>3</td><td>3</td><td>4*</td><td>4</td></tr><tr><th>8〜10人</th><td>3</td><td>4</td><td>4</td><td>5*</td><td>5</td></tr></tbody></table><p>* 7人以上の4回目は、失敗が2枚ないと失敗になりません。</p>
             <h3>1回の流れ</h3>
             <p>リーダーが班を選びます。全員が賛成か反対かを投票し、賛成が半分より多ければ出発です（同数は否決）。否決なら次の人がリーダーになります。班の人は「成功」か「失敗」をひそかに出します。味方は成功しか出せません。</p>
+            <div data-pic="vote"></div>
+            <div data-pic="cards"></div>
             <h3>話す</h3>
-            <p>投票の前に、決まった言葉を1回だけ言えます（席を押して相手を選びます）。うそを言ってもかまいません。</p>
+            <p>投票の前に、提案ごとに1回だけ、決まった言葉を言えます（席を押して相手を選びます）。うそを言ってもかまいません。</p>
             <h3>明かされること</h3>
             <p>投票の内訳と、失敗の枚数は全員に見えます。だれが失敗を出したかと役目は、終わるまで分かりません。</p>
         </div>

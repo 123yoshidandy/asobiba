@@ -53,7 +53,7 @@
         </section>
     </main>
 
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <p id="result-note" class="note"></p>
         <ol id="result-list" class="result-list"></ol>
@@ -76,8 +76,10 @@
             <p>手札は4枚。「通報者」を持つ人から、順に1枚ずつ出します。<strong>犯人</strong>の札を持つ人は逃げ切りを、ほかの人は犯人を当てることを狙います。犯人の札は持ち主が変わります。</p>
             <h3>終わり方</h3>
             <p><strong>探偵</strong>か<strong>番犬</strong>が犯人を当てたら、当てた人の勝ち。犯人の持ち主が、最後の1枚になった<strong>犯人</strong>を出せたら、その人と共犯の勝ちです。</p>
+            <div data-pic="culprit"></div>
             <h3>当てる札</h3>
             <p><strong>探偵</strong>は1人を指します（手札が3枚以下のとき、つまり2回目の番から）。指された人がアリバイも持っていれば「違います」と答えます。<strong>番犬</strong>は相手の札を1枚選んでめくります。アリバイは効きません。</p>
+            <div data-pic="alibi"></div>
             <h3>知る札</h3>
             <p><strong>目撃</strong>は1人の手札を自分だけが見ます。<strong>夜回り</strong>は犯人の持ち主を自分だけが知ります。</p>
             <h3>動かす札</h3>

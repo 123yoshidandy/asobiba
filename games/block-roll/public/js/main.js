@@ -4,6 +4,7 @@
 
 import Game, { LEVEL_LABELS, DIR_LABELS, normalizeLevel, normalizeStage, stageCount } from './game.js';
 import { draw } from './view.js';
+import { renderHelpPictures } from './help-pictures.js';
 import { recordClear, bestText, firstOpen } from './stats.js';
 import { load, save, peekSaved, loadSaved, keep } from './storage.js';
 import { guardStart, notifyBrokenSave } from './safe-storage.js';
@@ -115,6 +116,8 @@ function pump() {
     if (!result) return;
     app.hinted = null;
     keep(game);
+    // 抜けた手で記録する（転がる動きの途中でホームに戻っても残る）
+    if (game.solved) app.record = record(game);
     const { from, to } = result;
     const rollFrame = (t) => ({ state: from, dir, angle: t * Math.PI / 2, bridges: from.bridges });
     const settle = () => {
@@ -167,12 +170,17 @@ function hint() {
     render();
 }
 
+function record(game) {
+    const result = recordClear(load('stats'), game);
+    save('stats', result.stats);
+    sendResult(game);
+    return result;
+}
+
 function finish() {
     const { game } = app;
     app.queue = [];
-    const { stats, better } = recordClear(load('stats'), game);
-    save('stats', stats);
-    sendResult(game);
+    const { stats, better } = app.record;
     music.play('win');
     $('result-mode').textContent = `${LEVEL_LABELS[game.level]}・面 ${game.stage + 1}`;
     $('result-main').textContent = `${game.moves} 手`;
@@ -246,11 +254,14 @@ $('hint').addEventListener('click', hint);
 $('again').addEventListener('click', () => { app.level = app.game.level; app.stage = app.game.stage; startGame(); });
 $('next').addEventListener('click', () => { app.level = app.game.level; app.stage = app.game.stage + 1; startGame(); });
 $('result-home').addEventListener('click', showTitle);
+// 結果の窓は閉じさせない（閉じると「もう一度」に戻れない）
+$('result').addEventListener('cancel', (e) => e.preventDefault());
 for (const id of ['open-help-title', 'open-help-game']) $(id).addEventListener('click', () => openDialog($('help')));
 for (const dialog of document.querySelectorAll('dialog')) dialog.addEventListener('click', (event) => { if (event.target.closest('.close')) dialog.close(); });
 new ResizeObserver(paint).observe(field);
 
 preventZoom();
+renderHelpPictures($('help'));
 showTitle();
 // 確かめるときに、ページの外から状態を見られるようにする
 window.__app = app;

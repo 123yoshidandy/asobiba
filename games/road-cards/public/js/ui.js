@@ -3,6 +3,7 @@
 import TableUI, { $, escapeHtml } from './table-ui.js';
 import { music } from './music.js';
 import { MIN_PLAYERS, MAX_PLAYERS, CARDS, canDrive } from './game.js';
+import { renderHelpPictures } from './help-pictures.js';
 
 const ICONS = {
     km: '<path d="M4 17h16M6 17l2-6h8l2 6M8 20h.01M16 20h.01M9 11V8h6v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
@@ -26,6 +27,7 @@ export default class UI extends TableUI {
             settings: [{ key: 'target', label: '距離', options: [['700', '700km'], ['1000', '1000km']], default: '700' }]
         });
         $('#title-art').innerHTML = ['d100', 'hStop', 'rSpare', 'sSiren'].map(id => cardHtml(id)).join('');
+        renderHelpPictures($('#help'), cardHtml);
     }
 
     resetSelection() {

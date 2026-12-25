@@ -6,6 +6,7 @@ import * as rules from './game.js';
 import Shell, { $, boardContext, artContext } from './shell.js';
 import { draw, pinPoints, heightOf, W } from './render.js';
 import { music } from './music.js';
+import { renderHelpPictures } from './help-pictures.js';
 
 const SPEED = 1 / 16;        // 1区間を16刻みで通る
 const REACH = 11;            // ピンを押せる半径（盤の単位）
@@ -14,6 +15,7 @@ const FAILS = { mix: '色が混ざりました', wrong: '違う色の器に落�
 export default class UI extends Shell {
     constructor() {
         super(rules);
+        renderHelpPictures(document.getElementById('help'));
         this.canvas = $('board');
         this.anim = null;
         this.hint = null;

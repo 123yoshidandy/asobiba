@@ -66,7 +66,7 @@
     </main>
 
     <!-- 結果 -->
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <p id="result-note" class="muted note"></p>
                 <div class="buttons">
@@ -89,11 +89,12 @@
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
             <p>重なった駒を指で引いて、<strong>ほかの駒を動かさずに</strong>盤の外へ出します。全部取り終えて、点の多い人の勝ちです。</p>
-            <div class="pic"><span>王・玉 10点</span><span>飛・角 5点</span><span>金 4点</span><span>銀 3点</span><span>桂・香 2点</span><span>歩 1点</span></div>
+            <div data-pic="points"></div>
             <h3>引き方</h3>
             <p>駒を押したまま、盤の外まで引きます。<strong>ゆっくり</strong>引くほど、ほかの駒は動きません。取れたら続けて引けます。外へ出る前に指を離すと、次の人の番です。</p>
+            <div data-pic="pull"></div>
             <h3>崩れ</h3>
-            <p>引いている駒のほかが、引き始めの位置からわずかでも大きく動くと<strong>崩れ</strong>です。動いた駒は<strong>点線の輪</strong>からずれて見え、下の「ゆれ」の帯が伸びます。帯がいっぱいになったら、次の人の番です。</p>
+            <p>引いている駒のほかが、引き始めの位置から少しの幅をこえて動くと<strong>崩れ</strong>です。動いた駒は<strong>点線の輪</strong>からずれて見え、下の「ゆれ」の帯が伸びます。帯がいっぱいになったら、次の人の番です。</p>
             <h3>コツ</h3>
             <p>上に何も乗っていない、端の駒から引きます。下の駒を引くと、乗っている駒が運ばれます。</p>
             <h3>ヒント</h3>

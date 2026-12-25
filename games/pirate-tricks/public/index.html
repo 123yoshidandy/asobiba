@@ -53,7 +53,7 @@
         </section>
     </main>
 
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <p id="result-note" class="note"></p>
         <ol id="result-list" class="result-list"></ol>
@@ -78,10 +78,12 @@
             <p>順に1枚ずつ出し、いちばん強い札の人が1回分を取ります。最初の色の札があれば、同じ色を出します。<strong>特別な札はいつでも出せます</strong>。色は、オウム・宝箱・海図と、切り札の<strong>黒旗</strong>。黒旗は色の3つに勝ちます。</p>
             <h3>特別な札</h3>
             <p><strong>白旗</strong>は必ず負けます。<strong>海賊</strong>は数の札に勝ち、<strong>大頭領</strong>は海賊に勝ち、<strong>人魚</strong>は大頭領に勝ちます。人魚は数の札にも勝ちますが、海賊には負けます。3つがそろったら人魚の勝ち。同じ札なら先に出した方が勝ちです。<strong>二枚舌</strong>は、出すときに海賊か白旗を選びます。全員が白旗なら、最初の人が取ります。</p>
+            <div data-pic="beats"></div>
             <h3>点数</h3>
             <p>1回以上を宣言して当てると「宣言×20」、外すと「ずれ×−10」。<strong>0を宣言</strong>して当てると「回戦×10」、外すと「回戦×−10」です。</p>
             <h3>足し点</h3>
             <p>宣言が当たったときだけ付きます。取った中の色の14は10点（黒旗の14は20点）、海賊で人魚を取ると20点、大頭領で海賊を1枚取るごとに30点、人魚で大頭領を取ると40点。</p>
+            <div data-pic="score"></div>
             <h3>操作</h3>
             <p>数のボタンで宣言します。札は、押して選び、もう一度押すか「出す」で出します。ヒント（電球）はおすすめを光らせます。</p>
         </div>

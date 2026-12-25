@@ -294,6 +294,8 @@ export default class TableUI {
         $('#result-list').innerHTML = rows.map(row => `<li class="${view.winners.includes(row.seat) ? 'winner' : ''} ${row.seat === view.you ? 'mine' : ''}">
                 <span class="r-name">${escapeHtml(nameOf(row.seat))}</span>
                 <span class="r-score"><b>${row.score}</b>${row.sub ? `<small>${row.sub}</small>` : ''}</span></li>`).join('');
+        // 観戦している人には「もう一度」を出さない
+        $('#again').hidden = view.you === null;
         $('#result').showModal();
     }
 

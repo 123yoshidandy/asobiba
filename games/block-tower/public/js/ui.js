@@ -9,6 +9,7 @@ import * as Board from './board.js';
 import { pullable } from './tower.js';
 import * as Motion from './motion/motion.js';
 import { music } from './music.js';
+import { renderHelpPictures } from './help-pictures.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
@@ -64,6 +65,7 @@ export default class UI {
         });
         this.bindStatic();
         $('#title-art').innerHTML = titleArt();
+        renderHelpPictures($('#help'));
     }
 
     onError(message) {
@@ -386,7 +388,7 @@ export default class UI {
         let actions;
         if (view.phase === 'end') {
             actions = view.you === null ? '<span class="act-label">終わりました</span>'
-                : '<button type="button" class="btn secondary" data-end="result">結果</button><button type="button" class="btn primary" data-end="again">もう一度</button>';
+                : '<button type="button" class="btn secondary" data-end="result" data-result-guard>結果</button><button type="button" class="btn primary" data-end="again" data-result-guard>もう一度</button>';
         } else if (ctx.can) actions = Board.renderActions(ctx);
         else actions = `<span class="act-label">${view.you === null ? '観戦しています' : 'ほかの人の番です'}</span>`;
         $('#actions').innerHTML = actions;

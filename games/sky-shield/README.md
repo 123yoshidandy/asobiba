@@ -12,6 +12,7 @@
 
 ## 開発
 
+- 振動：当たりや失敗で短く振動する（`public/js/vibrate.js`）。タイトルと一時停止の画面で切れる。対応していない端末（iPhone など）では設定も出ない
 - `public/js/game.js`：ルール。60分の1秒の固定の刻みで進み、操作は `[刻み, x, y]` で記録する。同じ seed と操作なら同じ結果（`replay`）
 - `render.js`：描画。`ui.js`：操作。`shell.js`：画面の流れ（packages/shell-kit の写し）。`test/bot.js`：テストの自動の操作
 - 保存：`sky-shield.save`・`sky-shield.settings`・`sky-shield.stats`

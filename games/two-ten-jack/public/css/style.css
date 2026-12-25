@@ -144,3 +144,15 @@ dialog .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 
 #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { order: -1; box-sizing: border-box; flex: 0 0 auto; align-self: center; justify-self: center; grid-column: 1 / -1; width: 328px; max-width: 100%; min-height: 44px; }
 #screen-title :has(> :is(#resume, #resume-button, #continue):is(.primary, .btn-primary):not([hidden], .hidden)) > :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn, #start-round) { flex: 1 1 auto; align-self: auto; justify-self: stretch; grid-column: auto; width: auto; }
 @media (max-height: 500px) { #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { width: 200px; } }
+
+/* ---- 遊び方の図（js/help-pictures.js） ---- */
+.pic { display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 100%; margin: 6px 0 12px; }
+.pic-panel { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; box-sizing: border-box; max-width: 100%; padding: 8px; border-radius: 10px; background: rgba(0, 0, 0, .28); }
+.pic-cap { max-width: 100%; font-size: 13px; line-height: 1.55; text-align: center; }
+.pic-note { font-size: 11px; line-height: 1.4; text-align: center; }
+.pic-group { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.pic-row { display: flex; align-items: center; gap: 4px; }
+.pic .card { --cw: 48px; --ch: 68px; }
+.pic .card .big { font-size: 20px; }
+.pic .card .suit { font-size: 16px; }
+.pic-tight { gap: 6px; padding: 6px; }

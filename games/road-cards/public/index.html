@@ -53,7 +53,7 @@
         </section>
     </main>
 
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <p id="result-note" class="note"></p>
         <ol id="result-list" class="result-list"></ol>
@@ -74,12 +74,14 @@
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
             <p>距離の札で走り、<strong>目標の距離ちょうど</strong>に最初に着いた人の勝ちです。超える札は出せません。</p>
+            <div data-pic="goal"></div>
             <h3>番のすすめ方</h3>
             <p>番のはじめに1枚引き、札を1枚<strong>使う</strong>か<strong>捨てる</strong>かします。走るには、まず<strong>青信号</strong>が必要です。200kmの札は1人2枚まで。</p>
             <h3>じゃまする札と直す札</h3>
             <p>走っている相手に<strong>赤信号・事故・ガス欠・パンク</strong>を出せます。直すのは、青信号・修理・給油・予備タイヤ。事故・ガス欠・パンクは、直したあとに青信号も必要です。<strong>速度制限</strong>を受けると、解除するまで50km以下しか出せません。</p>
             <h3>守る札</h3>
             <p>名ドライバー（事故）・大型タンク（ガス欠）・頑丈タイヤ（パンク）・緊急車両（赤信号と速度制限。青信号もいらない）。出すと、もう一度自分の番になります。手に持っているとき相手に出されたら、<strong>自動で出して防ぎ</strong>、番をもらえます。</p>
+            <div data-pic="pairs"></div>
             <h3>山札がなくなったら</h3>
             <p>1回だけ捨て札を切り直して山札にします。それもなくなったら手札だけで続け、全員の手札がなくなったら、いちばん遠くまで走った人の勝ちです。</p>
             <h3>操作</h3>

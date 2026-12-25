@@ -8,6 +8,7 @@ import { LEVELS, normalizeLevel } from './cpu-player.js';
 import * as Board from './board.js';
 import { COUNT } from './map.js';
 import { music } from './music.js';
+import { renderHelpPictures } from './help-pictures.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl } from './online-config.js';
@@ -62,6 +63,7 @@ export default class UI {
         });
         this.bindStatic();
         $('#title-art').innerHTML = titleArt();
+        renderHelpPictures($('#help'));
     }
 
     onError(message) {

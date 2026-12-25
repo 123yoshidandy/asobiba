@@ -3,6 +3,7 @@
 import TableUI, { $, escapeHtml } from './table-ui.js';
 import { music } from './music.js';
 import { MIN_PLAYERS, MAX_PLAYERS, kindOf, isStar, tileName, PICTURES, groupOf } from './game.js';
+import { renderHelpPictures } from './help-pictures.js';
 
 // 9種類の絵（24×24）
 const ART = [
@@ -30,6 +31,7 @@ export default class UI extends TableUI {
             settings: [{ key: 'rounds', label: '局数', default: '3', options: [['1', '1局'], ['3', '3局'], ['5', '5局']] }]
         });
         $('#title-art').innerHTML = ['a', 'd', 'g', 'I'].map(t => tileHtml(t)).join('');
+        renderHelpPictures($('#help'), tileHtml);
         const dialog = document.createElement('dialog');
         dialog.id = 'yaku';
         dialog.className = 'sheet';
