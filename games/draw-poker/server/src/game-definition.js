@@ -26,7 +26,8 @@ export default {
             const next = { ...current, ...patch };
             // 古い強さの名前（hard など）は読み替える
             const wild = normalizeWild(next.wild);
-            const lowball = next.lowball === 'on' ? 'on' : 'off';
+            const lowball = ['on', 'badugi'].includes(next.lowball) ? next.lowball : 'off';
+            if (lowball === 'badugi' && wild !== 'none') throw new GameError('バドゥーギは、ワイルドと一緒には選べません（どちらかを「なし」に）');
             if (lowball === 'on' && wild !== 'none') throw new GameError('弱い手が勝つ遊び方は、ワイルドと一緒には選べません（どちらかを「なし」に）');
             return { level: normalizeLevel(next.level), hands: String(normalizeHands(next.hands)), wild, lowball };
         }
@@ -35,7 +36,7 @@ export default {
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
     create: ({ players, settings, random }) => new Game(
         players.map(p => ({ name: p.name, isCPU: !!p.isCPU })),
-        { seed: Math.floor(random() * 2 ** 32), hands: normalizeHands(settings?.hands), wild: normalizeWild(settings?.wild), ...(settings?.lowball === 'on' ? { lowball: true } : {}), level: normalizeLevel(settings?.level) }
+        { seed: Math.floor(random() * 2 ** 32), hands: normalizeHands(settings?.hands), wild: normalizeWild(settings?.wild), ...(settings?.lowball === 'on' ? { lowball: true } : {}), ...(settings?.lowball === 'badugi' ? { badugi: true } : {}), level: normalizeLevel(settings?.level) }
     ),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する

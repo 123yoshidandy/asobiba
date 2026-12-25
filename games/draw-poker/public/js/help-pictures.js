@@ -2,11 +2,11 @@
  * 遊び方の図：画面と同じトランプとチップ（art.js の cardHtml・chipHtml）で、小さな場面を描く（docs/help-pictures.md）
  * 遊び方は index.html に直書きなので、節の中の [data-pic] に renderHelpPictures(root) で中身を入れる
  * 役の名前・勝ち負け・金額は、ゲームの判定（evaluate）と定数（ANTE・BET_UNITS など）から出す
- *   場面：flow / high / low / bet / draw / showdown / tie / end
+ *   場面：badugi / flow / high / low / bet / draw / showdown / tie / end
  */
 
 import { cardHtml, backHtml, chipHtml } from './art.js';
-import { evaluate, sortCards, ANTE, BET_UNITS, MAX_RAISES, MAX_DRAW, MAX_DRAW_WITH_ACE, START_CHIPS } from './game.js';
+import { evaluate, sortCards, sortBadugi, ANTE, BET_UNITS, MAX_RAISES, MAX_DRAW, MAX_DRAW_WITH_ACE, START_CHIPS } from './game.js';
 
 const pic = (body) => `<div class="pic">${body}</div>`;
 const note = (text) => (text ? `<span class="pic-note">${text}</span>` : '');
@@ -28,6 +28,12 @@ const rows = (categories) => `<div class="pic-stack">${categories.map(category =
 }).join('')}</div>`;
 
 const SCENES = {
+    // バドゥーギ：枚数の多い手が勝ち、同じ枚数なら小さいほうが勝ち
+    badugi: () => {
+        const rows4 = [['AS', '2H', '3D', '4C'], ['5S', '7H', '9D', 'KC'], ['AS', '2H', '3D', '4D'], ['AS', 'AH', '2D', '2C']];
+        return pic(`<div class="pic-stack">${rows4.map(cards => `<div class="pic-line"><span class="pic-row">${sortBadugi(cards).map(c => cardHtml(c)).join('')}</span><span class="pic-name">${evaluate(cards, 'badugi').label}</span></div>`).join('')}</div>${caption(['上ほど強い', '4枚そろった手（バドゥーギ）は、どんな3枚の手にも勝つ', '数やマークが重なる札は、数えない'])}`);
+    },
+
     // 流れ：アンテ → 配る → ベット → 交換 → ベット → ショーダウン
     flow: () => {
         const steps = [['アンテ', chips(ANTE)], ['配る', hand(['AS', 'KD', '7C', '7H', '2S'])], [`ベット`, chips(BET_UNITS[0])], ['交換', hand(['AS', 'KD', '2S'], { mark: ['AS', 'KD', '2S'] })], [`ベット`, chips(BET_UNITS[1])], ['勝負', hand(['7C', '7H', '7D', 'AS', 'KD'])]];

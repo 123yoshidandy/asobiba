@@ -14,7 +14,7 @@
  *   ときどきブラフ（弱い手での賭け）とスロー（強い手で、わざと控えめに見せる）を使う。ヒントは、ブラフとスローを使わない
  */
 
-import { HAND_SIZE, SUITS, deckFor, evaluate, isWild, maxDraw, rankValue, ruleKey, sortCards } from './game.js';
+import { BADUGI_DRAWS, BADUGI_HAND, HAND_SIZE, SUITS, bestBadugi, deckFor, evaluate, isWild, lowValue, maxDraw, rankValue, ruleKey, sortCards } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
@@ -98,6 +98,7 @@ function lowIndex(tiebreak) {
 }
 
 export function strengthOf(ev, wild = 'none') {
+    if (wild === 'badugi') return badugiStrength(ev);
     if (wild === 'low') {
         // 良い手（小さい手）ほど 1 に近い。役の出やすさは、ワイルドなしの表を使う
         const { below, width } = TABLES.none;
@@ -109,6 +110,17 @@ export function strengthOf(ev, wild = 'none') {
     }
     const { below, width } = TABLES[wild];
     return below[ev.category] + width[ev.category] * within(ev);
+}
+
+// バドゥーギの枚数ごとの割合（4枚の手の全270,725通りを数えた値）と、同じ枚数の中の順位（数の組を、小さいほうから数える）
+const BADUGI_BELOW = [0, 0.010612, 0.366146, 0.936615];
+const BADUGI_WIDTH = [0.010612, 0.355534, 0.570469, 0.063385];
+const choose = (n, k) => { let v = 1; for (let i = 1; i <= k; i++) v = v * (n - k + i) / i; return n < k ? 0 : v; };
+
+function badugiStrength(ev) {
+    const size = ev.tiebreak.length;
+    const index = ev.tiebreak.reduce((sum, v, i) => sum + choose(v - 1, size - i), 0);
+    return BADUGI_BELOW[size - 1] + BADUGI_WIDTH[size - 1] * (1 - (index + 0.5) / choose(13, size));
 }
 
 export const strength = (hand, wild = 'none') => strengthOf(evaluate(hand, wild), wild);
@@ -211,6 +223,50 @@ function lowDiscard(hand, ev) {
     return hand.filter(c => !keep.includes(c)).sort((a, b) => rankValue(b) - rankValue(a)).slice(0, maxDraw(hand));
 }
 
+// ---- バドゥーギの交換 ----
+
+// 残りの交換の回数（今の回を含む）ごとの、残してよい札の上限と、4枚そろった手をそのまま持つ上限
+const KEEP_TOP = { 3: 8, 2: 9, 1: 10 };
+const PAT_TOP = { 3: 9, 2: 11, 1: 13 };
+
+// 決まりきった交換：いちばん強い組のうち、小さい札を残す
+export function badugiDiscard(hand, left) {
+    const best = bestBadugi(hand);
+    if (best.cards.length === BADUGI_HAND && best.values[0] <= PAT_TOP[left]) return [];
+    const keep = best.cards.filter(c => lowValue(c) <= KEEP_TOP[left]);
+    return hand.filter(c => !keep.includes(c));
+}
+
+// つよい：残し方を全部試し、残りの交換まで引いてみて、勝つ確率の平均がいちばん高いものを選ぶ
+function planBadugi(hand, random, samples, left, n) {
+    const pool = deckFor('none').filter(card => !hand.includes(card));
+    const masks = Array.from({ length: 1 << BADUGI_HAND }, (_, mask) => mask).sort((a, b) => popcount(b) - popcount(a));
+    const keeps = masks.map(mask => hand.filter((_, i) => mask & (1 << i)));
+    const wins = masks.map(() => 0);
+    const need = BADUGI_HAND * left;
+    for (let s = 0; s < samples; s++) {
+        for (let i = 0; i < need; i++) {
+            const j = i + Math.floor(random() * (pool.length - i));
+            [pool[i], pool[j]] = [pool[j], pool[i]];
+        }
+        keeps.forEach((keep, k) => {
+            let used = BADUGI_HAND - keep.length;
+            let cards = [...keep, ...pool.slice(0, used)];
+            for (let rest = left - 1; rest > 0; rest--) {
+                const out = badugiDiscard(cards, rest);
+                cards = [...cards.filter(c => !out.includes(c)), ...pool.slice(used, used += out.length)];
+            }
+            wins[k] += beat(strength(cards, 'badugi'), BADUGI_MU[BADUGI_DRAWS], 0.16) ** n;
+        });
+    }
+    let best = 0;
+    wins.forEach((win, k) => { if (win > wins[best] + 1e-9) best = k; });
+    return hand.filter(card => !keeps[best].includes(card));
+}
+
+// バドゥーギで、交換を重ねたあとの相手の手の強さの見込み（交換の回数ごと）
+const BADUGI_MU = [0.5, 0.66, 0.76, 0.83];
+
 // ---- 賭け ----
 
 // 交換のあとの相手の手の強さの平均（何枚替えたかで見込む）と、交換の前の見込み
@@ -224,6 +280,7 @@ const opponentsOf = (view) => view.players.filter(p => p.id !== view.you && p.in
 // 勝つ確率（相手ごとに上回る確率の積）。s：自分のいまの強さ
 // model：つよいだけ。相手が何枚替えたか・賭けてきたかで、相手の強さを見込む。ほかは、交換のあとなら「ふつうの手」、交換の前ならランダムな手とみなす
 export function equityOf(view, s, model) {
+    if (view.rules.badugi) return badugiEquity(view, s, model);
     const drawn = view.phase === 'bet2';
     return opponentsOf(view).reduce((eq, p) => {
         let mu = drawn && model ? (MU_AFTER_DRAW[p.drew ?? 3] ?? MU_GENERIC) : drawn ? MU_GENERIC : 0.5;
@@ -236,6 +293,17 @@ export function equityOf(view, s, model) {
             w = Math.min(mu, 1 - mu, 0.4) + 0.08;
         }
         return eq * beat(s, mu, w);
+    }, 1);
+}
+
+function badugiEquity(view, s, model) {
+    return opponentsOf(view).reduce((eq, p) => {
+        let mu = BADUGI_MU[view.draws];
+        // つよいは、相手の交換の枚数（少ないほど強そう）と、賭け方を読む
+        if (model && p.drew !== null && p.drew !== undefined) mu += [0.14, 0.04, -0.05, -0.12, -0.2][p.drew] * (view.draws / BADUGI_DRAWS);
+        if (model && view.current > 0 && p.street > 0 && view.draws > 0) mu += 0.04 + 0.03 * view.raises;
+        mu = clamp(mu, 0.3, 0.96);
+        return eq * beat(s, mu, Math.min(mu, 1 - mu, 0.34) + 0.06);
     }, 1);
 }
 
@@ -298,7 +366,7 @@ function oddsBet(view, equity, profile) {
 function showy(view, s, equity, intent, profile, random) {
     const { legal } = view;
     const n = opponentsOf(view).length;
-    const late = view.phase === 'bet2';
+    const late = view.phase === 'bet2' && (!view.rules.badugi || view.draws === BADUGI_DRAWS);
     // スロー：とても強い手で、控えめに見せる（賭けずに待つ・上げずにコールする）
     if (s >= 0.97 && intent === 'aggressive' && random() < profile.slow) return 'passive';
     // ブラフ：誰も賭けていない場面で、弱い手でも賭ける。相手が少なく、替えた枚数が多い（弱そうな）ときだけ
@@ -313,6 +381,14 @@ export function decide(view, random, profile = PROFILES.normal) {
     const { legal, hand } = view;
     const key = ruleKey(view.rules);
     if (profile.random) return randomMove(legal, random);
+    if (legal.draw !== null && view.rules.badugi) {
+        const left = BADUGI_DRAWS - view.draws + 1;
+        if (profile.wild && random() < profile.wild) {
+            return { type: 'draw', cards: hand.slice(0, Math.floor(random() * (BADUGI_HAND + 1))) };
+        }
+        const cards = profile.ruleDraw ? badugiDiscard(hand, left) : planBadugi(hand, random, profile.samples * 3, left, Math.max(1, opponentsOf(view).length));
+        return { type: 'draw', cards };
+    }
     if (legal.draw !== null) {
         if (profile.ruleDraw) {
             // 決まりきった交換。やさしいは、ときどき適当に捨てる
@@ -327,7 +403,7 @@ export function decide(view, random, profile = PROFILES.normal) {
     if (profile.wild && random() < profile.wild) return randomMove(legal, random);
     if (profile.simple) return finalize(legal, simpleBet(view, strength(hand, key)));
     // 交換の前は、見込み（つよい）かいまの手の強さ（ふつう）。交換のあとは、いまの手の強さ
-    const foresee = view.phase === 'bet1' && !!profile.foresee;
+    const foresee = view.phase === 'bet1' && !!profile.foresee && !view.rules.badugi;
     const s = strength(hand, key);
     let equity = foresee
         ? planDraw(hand, random, profile.samples, undefined, opponentsOf(view).length, profile.foreMu, profile.foreW, key).equity
