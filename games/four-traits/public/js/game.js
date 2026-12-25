@@ -11,6 +11,7 @@
  */
 
 import { PIECES, CELLS, EMPTY, initialBoard, winningGroup, unusedPieces, emptyCells, cellName, pieceName, TRAITS } from './rules.js';
+import { withClock } from './clock-kit.js';
 
 export const PLAYERS = 2;
 const MAX_LOGS = 500;
@@ -20,7 +21,7 @@ export const COMMAND_FIELDS = { give: ['piece'], place: ['to'] };
 
 const isInt = (v, limit) => Number.isInteger(v) && v >= 0 && v < limit;
 
-export default class Game {
+class Game {
     // players: [{ name, isCPU, cpuLevel }]（先に駒を渡す席は options.firstSeat、既定は席0）。options.square：2×2 でも勝ち
     constructor(players, options = {}) {
         if (players.length !== PLAYERS) throw new Error('2人で遊びます');
@@ -160,3 +161,6 @@ export default class Game {
         return game;
     }
 }
+
+// 持ち時間（options.clock。clock-kit.js）。時間切れは、手番の側の負け
+export default withClock(Game, { timeoutFields: () => ({ winCells: null, winTraits: null }) });
