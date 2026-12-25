@@ -318,6 +318,11 @@ export default class UI {
         const state = this.state;
         if (!state) return;
         this.stopWalk();
+        // 跳ぶ先を選ぶ途中で開いたら、選びかけをやめる（持ち物の並びが変わると、別の道具が使われる）
+        if (this.aimSlot >= 0) {
+            this.aimSlot = -1;
+            this.render();
+        }
         const p = state.player;
         $('gear').textContent = `攻め ${attackOf(p)}・守り ${defenseOf(p)}　武器：${GEAR[p.weapon]?.name ?? 'なし'}　盾：${GEAR[p.shield]?.name ?? 'なし'}`;
         $('xp').textContent = `次のレベルまで ${nextXp(p.lv) - p.xp}`;
