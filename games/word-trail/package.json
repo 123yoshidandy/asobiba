@@ -1,0 +1,44 @@
+{
+  "name": "word-trail",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "portal": {
+    "original": "Word Grid",
+    "aliases": [
+      "ことばなぞり",
+      "言葉なぞり",
+      "言葉探し",
+      "ことばさがし",
+      "ひらがなつなぎ",
+      "言葉作り"
+    ],
+    "genres": [
+      "パズル"
+    ],
+    "players": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "minutes": [
+      3,
+      10
+    ],
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "cpu": "1人で言葉を探すパズルで、ローカルに CPU の相手はいない（オンラインの CPU は solo-race-kit が始めに結果の進みを決める。race-adapter.js の cpu）",
+      "undo": "言葉を見つけた数を増やすだけで、戻す手がない",
+      "log": "見つけた言葉の一覧がそのまま履歴になる"
+    }
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  }
+}

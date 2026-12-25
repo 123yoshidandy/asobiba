@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#1f3d34">
+    <title>ことばなぞり</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="ことばなぞり">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <main id="app">
+        <!-- タイトル画面 -->
+        <section id="screen-title" class="screen">
+            <div class="title-bar">
+                <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><img class="portal-logo" src="js/asobiba-logo.svg" alt="" width="32" height="32"></a>
+                <div class="title-tools">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn feedback-link" href="../feedback/?game=word-trail" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+                </div>
+            </div>
+            <div class="title-art" aria-hidden="true"><svg viewBox="0 0 64 64"><g class="art-tiles"><rect x="2" y="2" width="18" height="18" rx="4"/><rect x="23" y="2" width="18" height="18" rx="4"/><rect x="44" y="2" width="18" height="18" rx="4"/><rect x="2" y="23" width="18" height="18" rx="4"/><rect x="23" y="23" width="18" height="18" rx="4"/><rect x="44" y="23" width="18" height="18" rx="4"/><rect x="2" y="44" width="18" height="18" rx="4"/><rect x="23" y="44" width="18" height="18" rx="4"/><rect x="44" y="44" width="18" height="18" rx="4"/></g><polyline class="art-line" points="11,11 32,32 11,53"/><g class="art-chars"><text x="11" y="11">こ</text><text x="32" y="11">ら</text><text x="53" y="11">み</text><text x="11" y="32">ま</text><text x="32" y="32">と</text><text x="53" y="32">ぬ</text><text x="11" y="53">ば</text><text x="32" y="53">へ</text><text x="53" y="53">く</text></g></svg></div>
+            <h1 data-title-size="l" class="logo">ことばなぞり</h1>
+            <p class="subtitle">となりの字をつないで</p>
+            <div class="setup">
+                <div id="mode" class="segmented" role="radiogroup" aria-label="遊び方">
+                    <button type="button" role="radio" data-value="free">じっくり</button>
+                    <button type="button" role="radio" data-value="timed">3分</button>
+                </div>
+                <div id="size" class="segmented" role="radiogroup" aria-label="盤の大きさ">
+                    <button type="button" role="radio" data-value="small">4×4</button>
+                    <button type="button" role="radio" data-value="normal">5×5</button>
+                </div>
+                <p id="best" class="best"></p>
+                <div class="buttons">
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="resume" class="btn primary" hidden>続きから</button>
+                    <!-- オンライン対戦の接続先がないとき（デプロイ前の公開ページ）は隠す -->
+                    <button type="button" id="online" class="btn secondary" hidden>オンラインで遊ぶ</button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ゲーム画面 -->
+        <section id="screen-game" class="screen" hidden>
+            <header class="bar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg></button>
+                <span id="round-info" class="round-info"></span>
+                <button id="again-board" type="button" class="btn primary end-btn" hidden>もう一度</button>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="hint" type="button" class="icon-btn" aria-label="ヒント" title="ヒント"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.1V16h5v-.1c0-.8.4-1.6 1.1-2.1A6 6 0 0 0 12 3z"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"/><path d="M12 17h.01"/></svg></button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=word-trail" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </header>
+            <div id="race-hud" class="race-hud"></div>
+            <div class="status"><span id="count" class="count"></span><span id="current" class="current" role="status" aria-live="polite"></span></div>
+            <div class="stage">
+                <div id="board" class="board" aria-label="盤">
+                    <div id="cells" class="cells"></div>
+                    <svg id="line" class="line" aria-hidden="true"></svg>
+                </div>
+                <div class="actions">
+                    <button type="button" id="clear" class="btn secondary">消す</button>
+                    <button type="button" id="submit" class="btn primary">決定</button>
+                    <button type="button" id="finish" class="btn secondary">終わる</button>
+                </div>
+                <div id="words" class="words" aria-label="言葉の一覧"></div>
+            </div>
+        </section>
+    </main>
+
+    <!-- 結果 -->
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <p id="result-score" class="result-score"></p>
+        <p id="result-note" class="result-note"></p>
+        <div class="buttons">
+            <button id="again" class="btn primary">もう一度</button>
+            <button id="result-answers" class="btn secondary">答えを見る</button>
+            <button id="result-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+
+    <!-- 遊び方 -->
+    <dialog id="help" class="sheet help">
+        <h2 tabindex="-1" autofocus>遊び方</h2>
+        <div class="help-body" data-help-tabs>
+            <h3>目的</h3>
+            <p>ひらがなの盤で、<strong>となりの字をつないで</strong>言葉をたくさん見つけます。となりは、たて・よこ・ななめ。同じマスは1つの言葉で1回だけです。</p>
+            <div data-pic="path"></div>
+            <h3>言葉</h3>
+            <p>3文字以上。盤の字は清音だけで、濁点・半濁点・小さい字の言葉は、元の字でつなぎます。数えるのは、このゲームの一覧にある言葉です（固有名詞はありません）。</p>
+            <div data-pic="marks"></div>
+            <h3>操作</h3>
+            <p>指でなぞって離すと出せます。字を順に押して「決定」でも出せます。最後の字をもう一度押すと1字戻ります。電球で、見つけていない言葉の始めの2字を教えます。</p>
+            <h3>遊び方の種類</h3>
+            <p><strong>じっくり</strong>は時間の制限なし。<strong>3分</strong>は、ゲームの画面を開いている間だけ時間が進みます。「終わる」を2回押すと答え合わせになります。</p>
+            <h3>答え合わせ</h3>
+            <p>終わると、盤にあった言葉が全部出ます。薄い言葉は見つけられなかったものです。押すと、盤に道が出ます。</p>
+            <h3>みんなで</h3>
+            <p>「オンラインで遊ぶ」では、全員が同じ盤で、時間の中で見つけた語の数を競います。CPU も足せます。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary" data-close>閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>
