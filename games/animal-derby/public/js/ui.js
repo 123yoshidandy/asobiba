@@ -312,6 +312,8 @@ export default class UI {
     onUpdate() {
         if (!this.controller) return;
         this.view = this.controller.getView();
+        // 時間切れなどで番が移ったら、押せなくなった「最後の賭け」の窓は閉じる
+        if (!this.view.options && $('#final').open) $('#final').close();
         // 結果の窓が出る前に戻っても残るように、終局を受け取った時点で記録する
         this.recordLocalResult(this.view);
         const fresh = this.view.events.filter(e => e.seq > this.lastSeq);
@@ -552,7 +554,7 @@ export default class UI {
                 ? `<span class="f-used">${used.kind === 'win' ? '1位' : '最下位'}に賭けました</span>`
                 : ['win', 'lose'].map(kind => `<button type="button" class="btn small ${kind === 'win' ? 'primary' : 'secondary'}" data-animal="${animal}" data-kind="${kind}">${kind === 'win' ? '1位' : '最下位'}</button>`).join('')}</li>`;
         }).join('');
-        $('#final-note').textContent = `今の枚数：1位に${this.view.finals.win.length}枚・最下位に${this.view.finals.lose.length}枚。当てた人は置いた順に 8・5・3・2・1、外すと −1`;
+        $('#final-note').textContent = `今の枚数：1位に${this.view.finals.win.length}枚・最下位に${this.view.finals.lose.length}枚。当てた人は置いた順に 8・5・3・2・1・1、外すと −1`;
     }
 
     // 終局して結果の窓を閉じたあと（盤を見る）は、操作の欄に「結果」と「もう一度」を出す。出したら true
