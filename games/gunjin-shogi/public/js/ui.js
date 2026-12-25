@@ -7,6 +7,9 @@
  */
 
 import { TYPES, TYPE_IDS, COLS, ROWS, CELLS, ZONE_SIZE, zoneCells, normalizeLevel, isValidLayout } from './rules.js';
+import Game from './game.js';
+import { createGameView } from './game-view.js';
+import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { pieceSvg, MOVE_NOTE } from './art.js';
 import { makeLayout } from './cpu-player.js';
@@ -66,6 +69,7 @@ class UI {
         this.autoArmed = false;
         this.flash = null;        // ぶつかったマスの印 { sq, outcome }
         this.resultTimer = null;
+        this.review = createReview({ fields: ['pieces', 'board', 'lastMove', 'recent', 'clashes', 'events', 'ply', 'phase', 'current'] });   // 終局のあとの見返し
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。2人で、足りない席は CPU
         this.online = new NetplayLobby({
             title: '軍人将棋',
@@ -130,6 +134,7 @@ class UI {
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         this.controller = controller;
         this.view = null;
+        this.review.reset();
         this.draft = null;
         this.draftSel = null;
         this.arranged = false;
@@ -162,6 +167,7 @@ class UI {
     }
 
     stopGame() {
+        this.review.reset();
         this.controller?.stop();
         this.controller = null;
         this.resultTimer?.();
@@ -170,6 +176,10 @@ class UI {
     }
 
     bindStatic() {
+        $('#screen-game').addEventListener('click', (event) => {
+            const delta = reviewStepOf(event);
+            if (delta) this.stepReview(delta);
+        });
         $('#cpu-level').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-level]');
             if (!button) return;
@@ -381,7 +391,7 @@ class UI {
         }).join('');
         $('#help-body').innerHTML = `
             <h3>目的</h3>
-            <p><b>相手の軍旗を取る</b>か、<b>相手に動かせる駒をなくさせる</b>と勝ちです。相手の駒の種類は見えません。ぶつかると、審判が勝ち・負け・相打ちだけを告げるので、それをもとに相手の駒を推理します。</p>
+            <p><b>相手の軍旗を取る</b>か、<b>相手に動かせる駒をなくさせる</b>と勝ちです。相手の駒の種類は見えません。ぶつかると、審判が勝ち・負け・相打ちだけを告げるので、それをもとに相手の駒を推理します。終わったあとは、‹ › で1手ずつ見返せます（相手の駒の種類も開きます）。</p>
             ${pic('flag')}
             <h3>配置</h3>
             <p>盤は横7×縦8。自分の陣（手前の3段・21マス）に、21枚の駒を並べます。駒を2つ続けて押すと入れ替わります。「おまかせ」で並べ直せます。相手の配置は、ぶつかるまで分かりません。</p>
@@ -438,10 +448,15 @@ class UI {
         $('#hint').hidden = Boolean(this.controller?.isOnline) || view.over; // ヒントはローカル対戦だけ
         // 終局のあとは、使えなくなるヒントの代わりに「結果」を出す（結果を閉じて盤を見ても戻れる）
         $('#result-open').hidden = !view.over;
+        this.review.record(view);
         this.playEvents(view, prev);
+        const shown = this.shownView(view);
         this.renderStatus(view);
-        this.renderBoard(view);
-        this.renderRows(view);
+        this.renderBoard(shown);
+        this.renderRows(shown);
+        const review = this.review.status(view, !this.controller.isOnline);
+        paintReviewButtons($('#screen-game'), review);
+        if (review?.reviewing) $('#status').innerHTML = `<span>${reviewLabel(review)}</span>`;
         if ($('#log').open) this.renderLog();
         if (view.over) this.recordLocalResult(view.winner === null ? [0, 1] : [view.winner]); // 引き分けは両方の席を勝ちとして渡す
         if (view.over && !$('#result').open && !this.resultTimer && !this.resultShown) {
@@ -450,6 +465,25 @@ class UI {
                 this.showResult();
             }, RESULT_DELAY_MS);
         }
+    }
+
+    // 見返しの間は、過去の局面。終局しているので、隠していた駒の種類は開いて見せる
+    shownView(view) {
+        const past = this.review.apply(view);
+        if (past === view) return view;
+        return { ...past, pieces: past.pieces.map(p => ({ ...p, type: view.pieces[p.id].type })) };
+    }
+
+    // delta 手進む（負なら戻る）。盤などの表示だけを変え、音や演出は出し直さない
+    stepReview(delta) {
+        const controller = this.controller;
+        if (!controller || !this.view?.over) return;
+        this.review.step(delta, controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null)));
+        // 見返し始めたら、結果の窓はあとから出さない
+        this.resultTimer?.();
+        this.resultTimer = null;
+        this.resultShown = true;
+        this.render();
     }
 
     statusText(view) {
@@ -495,7 +529,7 @@ class UI {
                     piece = pieceSvg(layout[zoneIndex.get(sq)], { mine: true });
                 }
             } else {
-                const p = this.pieceAt(sq);
+                const p = view.board[sq] >= 0 ? view.pieces[view.board[sq]] : null;
                 if (p) {
                     mine = p.seat === me;
                     piece = pieceSvg(p.type, { mine, moved: p.moved, reach: p.reach });

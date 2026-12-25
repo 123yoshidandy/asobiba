@@ -149,7 +149,7 @@ export function helpHtml() {
         .map(c => ({ ...c, y: c.y - 2, kind: 'ok', rest: 0 }));
     const svg = boardSvg({ view: { track: { ...track, h: 6 }, cars: [car], legal, current: 0, over: false }, active: true, plain: true });
     return `<h3 data-tab="目的">目的</h3>
-        <p>方眼のコースを走り、先に<b>ゴール（市松の帯）</b>へ着いた人の勝ちです。1人で走るときは、少ない手数をねらいます。</p>
+        <p>方眼のコースを走り、先に<b>ゴール（市松の帯）</b>へ着いた人の勝ちです。1人で走るときは、少ない手数をねらいます。終わったあとは、‹ › で1手ずつ見返せます。</p>
         <h3 data-tab="動く">動き方</h3>
         <p>車は<b>前と同じ移動</b>をくり返そうとします。手番では、その先の点と、まわりの8点の合わせて9点から1つを選びます。急に止まったり曲がったりはできません。</p>
         <figure class="pic">${inert(svg)}<figcaption>上へ2進んだ次は、この9点のどれか</figcaption></figure>

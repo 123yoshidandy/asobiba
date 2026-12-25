@@ -22,6 +22,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         perPlayer: game.perPlayer,
         current: game.current,
         turnNumber: game.turnNumber,
+        commandCount: game.commands.length,
         phase: game.phase,
         answering: game.actors(),
         // 今の番の人ができること

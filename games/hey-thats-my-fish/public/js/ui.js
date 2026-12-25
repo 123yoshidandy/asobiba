@@ -4,6 +4,9 @@
  * 盤は1つの SVG。氷は毎回描き直し、ペンギンは同じ要素を動かして（CSS の transition で）滑らせる
  */
 
+import Game from './game.js';
+import { createGameView } from './game-view.js';
+import { createReview, replayViews, reviewStepOf, reviewButtonHtml, reviewLabel } from './review-kit.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
@@ -64,6 +67,8 @@ export default class UI {
         this.settings = loadSettings();
         this.controller = null;
         this.view = null;
+        // 終局のあとの見返し（番の段階は、終局のままにする）
+        this.review = createReview({ fields: ['players', 'fish', 'penguins', 'events', 'commandCount'], plyOf: (view) => view.commandCount });
         this.lastSeq = 0;
         this.selected = null;   // 選んでいるペンギン（番号）
         this.pendingCell = null; // オンラインで、1回目の押しで仮に選んだ氷
@@ -144,6 +149,7 @@ export default class UI {
         this.controller = controller;
         this.hint = null;
         this.view = null;
+        this.review.reset();
         this.selected = null;
         this.pendingCell = null;
         this.guardUntil = 0;
@@ -182,6 +188,7 @@ export default class UI {
     }
 
     stopGame() {
+        this.review.reset();
         this.controller?.stop();
         this.controller = null;
         this.cancelResult?.();
@@ -190,6 +197,10 @@ export default class UI {
     }
 
     bindStatic() {
+        $('#screen-game').addEventListener('click', (event) => {
+            const delta = reviewStepOf(event);
+            if (delta) this.stepReview(delta);
+        });
         $('#player-count').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-count]');
             if (!button) return;
@@ -370,10 +381,12 @@ export default class UI {
         const fresh = view.events.filter(e => e.seq > this.lastSeq);
         // 待ったで最初まで戻すと events が空になるので 0 に戻す（オンラインは待ったがないので、前の番号を残す）
         this.lastSeq = view.events.at(-1)?.seq ?? (this.controller?.isOnline ? this.lastSeq : 0);
-        this.renderScores(view);
-        this.renderTiles(view, prev ? fresh : []);
-        this.renderMarks(view);
-        this.renderPenguins(view);
+        this.review.record(this.reviewable(view));
+        const shown = this.review.apply(this.reviewable(view));   // 見返しの間は、過去の局面
+        this.renderScores(shown);
+        this.renderTiles(shown, prev ? fresh : []);
+        this.renderMarks(shown);
+        this.renderPenguins(shown);
         this.renderNote(view);
         if (prev) this.announce(view, fresh);
         if (prev) this.playSound(view, fresh);
@@ -397,6 +410,21 @@ export default class UI {
             id: `hey-thats-my-fish-${controller.game.options.seed}`,
             outcome: outcomeFromWinners(view.winners, view.you, view.players.length)
         });
+    }
+
+    // 見返しの部品に渡す形（終局したかを over で伝える）
+    reviewable(view) {
+        return { ...view, over: view.phase === 'end' };
+    }
+
+    // delta 手進む（負なら戻る）。表示だけを変え、音や演出は出し直さない
+    stepReview(delta) {
+        const controller = this.controller;
+        if (!controller || this.view?.phase !== 'end') return;
+        this.review.step(delta, controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => this.reviewable(createGameView(game, null))));
+        this.cancelResult?.();
+        this.cancelResult = null;
+        this.render();
     }
 
     renderScores(view) {
@@ -498,7 +526,11 @@ export default class UI {
         }
         if (!this.lookedAt || this.lookedAt !== this.controller) return false;
         const again = view.you === null ? '' : '<button type="button" class="btn primary small" data-end="again">もう一度</button>';
-        $('#note').innerHTML = `<span class="end-actions"><button type="button" class="btn secondary small" data-end="result">結果</button>${again}</span>`;
+        const status = this.review.status(this.reviewable(view), !this.controller?.isOnline);
+        const nav = (delta) => (status ? reviewButtonHtml(delta, status) : '');
+        // 見返している間は、「もう一度」の代わりに手数を出す
+        const middle = status?.reviewing ? `<span>${reviewLabel(status)}</span>` : again;
+        $('#note').innerHTML = `<span class="end-actions">${nav(-1)}<button type="button" class="btn secondary small" data-end="result">結果</button>${middle}${nav(1)}</span>`;
         return true;
     }
 

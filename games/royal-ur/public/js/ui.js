@@ -6,6 +6,9 @@
  * - 人の欄（#status）に、駒の色と模様・名前・上がりの数を出す
  */
 
+import Game from './game.js';
+import { createGameView } from './game-view.js';
+import { createReview, replayViews, reviewStepOf, reviewButtonHtml, reviewLabel } from './review-kit.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import * as Motion from './motion/motion.js';
 import { DONE, START, blockedReason, isRosette } from './rules.js';
@@ -40,6 +43,8 @@ export default class UI {
         this.settings = loadSettings();
         this.controller = null;
         this.view = null;
+        // 終局のあとの見返し（番の段階は、終局のままにする）
+        this.review = createReview({ fields: ['players', 'current', 'roll', 'dice', 'events', 'commandCount'], plyOf: (view) => view.commandCount });
         this.hint = null;         // ヒント { seq, key }
         this.resultShown = false;
         this.resultTimer = null;  // 結果の表示の予約（Motion.afterIdle の取り消し）
@@ -157,12 +162,17 @@ export default class UI {
             else if (b.dataset.act === 'result') this.showResult();
         });
         // 長押しのメニューを出さない
+        $('screen-game').addEventListener('click', (event) => {
+            const delta = reviewStepOf(event);
+            if (delta) this.stepReview(delta);
+        });
         document.addEventListener('contextmenu', e => e.preventDefault());
     }
 
     // ---- 画面の切り替え ----
 
     showTitle() {
+        this.review.reset();
         this.controller?.stop();
         this.controller = null;
         this.resultTimer?.();
@@ -229,6 +239,7 @@ export default class UI {
         this.controller = controller;
         const view = controller.getView();
         this.view = null;
+        this.review.reset();
         this.resultShown = view.over;
         this.lastSeq = view.eventSeq;
         this.hint = null;
@@ -267,10 +278,15 @@ export default class UI {
         this.collectLog(view);
         const fresh = view.events.filter(e => e.seq > this.lastSeq);
         this.lastSeq = view.eventSeq;
+        this.review.record(view);
+        this.reviewing = this.review.status(view, !this.controller.isOnline);
+        this.view = this.review.apply(view);   // 見返しの間は、過去の局面を描く
         this.renderTurn();
         this.renderPanels();
         this.renderBoard(!still && fresh.find(e => e.type === 'move'));
         this.renderBottom(!still && fresh.some(e => e.type === 'roll'));
+        this.view = view;
+        if (this.reviewing?.reviewing) $('turn-info').textContent = reviewLabel(this.reviewing);
         if (!still && fresh.length) {
             this.announce(fresh);
             if (fresh.some(e => e.type === 'move' || e.type === 'roll')) Motion.hold(fresh.some(e => e.type === 'move') ? 420 : 520);
@@ -282,6 +298,16 @@ export default class UI {
                 this.showResult();
             }, 1100);
         }
+    }
+
+    // delta 手進む（負なら戻る）。表示だけを変え、音や演出は出し直さない
+    stepReview(delta) {
+        const controller = this.controller;
+        if (!controller || !this.view?.over) return;
+        this.review.step(delta, controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null)));
+        this.resultTimer?.();
+        this.resultTimer = null;
+        this.render({ still: true });
     }
 
     renderTurn() {
@@ -332,7 +358,8 @@ export default class UI {
             actions.innerHTML = `<button class="btn primary big${hinted ? ' recommended' : ''}" data-act="roll">賽を振る</button>
                 <span class="aim">白い角が上の数だけ進みます</span>`;
         } else if (v.over) {
-            actions.innerHTML = '<button class="btn secondary big" data-act="result">結果</button>';
+            const nav = (delta) => (this.reviewing ? reviewButtonHtml(delta, this.reviewing) : '');
+            actions.innerHTML = `<div class="rv-actions">${nav(-1)}<button class="btn secondary big" data-act="result">結果</button>${nav(1)}</div>`;
         } else if (v.phase === 'move' && v.current === v.seat) {
             actions.innerHTML = `<span class="aim"><b>${v.roll}</b> が出た。光る駒か、行き先の丸を押そう</span>`;
         } else {

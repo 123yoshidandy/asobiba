@@ -65,7 +65,11 @@
             <div class="stage">
             <div id="row-top" class="info-row top"></div>
             <div class="board-wrap"><div id="board" class="board" aria-label="盤"></div></div>
-            <div id="referee" class="referee idle" role="status" aria-live="polite"><b>審判</b><span>ぶつかると、ここに結果が出ます</span></div>
+            <div class="rv-row">
+                <button type="button" class="rv-btn" data-review="-1" aria-label="前の手を見る" hidden>‹</button>
+                <div id="referee" class="referee idle" role="status" aria-live="polite"><b>審判</b><span>ぶつかると、ここに結果が出ます</span></div>
+                <button type="button" class="rv-btn" data-review="1" aria-label="次の手を見る" hidden>›</button>
+            </div>
             <div id="row-bottom" class="info-row bottom"></div>
             <div id="setup-actions" class="setup-actions" hidden>
                 <p class="setup-note">駒を2つ続けて押すと、入れ替わります</p>
