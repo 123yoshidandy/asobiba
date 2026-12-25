@@ -4,7 +4,7 @@
  *
  * ゲームごとに持つ部品が違うので、public/js に**もうあるファイルだけ**をコピーする（ない所には増やさない）。
  * 何をコピーしたかは lock（ui-parts.lock.json）に残る。部品を新しく使うゲームは、空のファイルを置いてから --force で同期する
- * animator.js は、同じ名前でゲーム独自の中身のものもあるので、空・写し・本体と同じ中身のときだけ配る
+ * 同じ名前でゲーム独自の中身のファイル（animator.js・cpu-worker.js・record.js など）もあるので、lock にある・空・写しの印がある・本体と同じ中身のときだけ配る
  *
  *   node scripts/sync.mjs <ゲーム> [--force]
  *     コピー先が手で直されていたら、上書きせずに止める（--force で上書きする。初めての同期で、もうファイルがあるときも --force が要る）
@@ -23,9 +23,7 @@ import { checkAllGames, createSync, readLock, resolveGame } from '../../../scrip
 const KIT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 export const LOCK_FILE = 'ui-parts.lock.json';
-export const CORE_FILES = ['animator.js', 'cpu-thread.js', 'first-steps.js', 'more-settings.js', 'round-recap.js', 'turning-points.js'];
-// 同じ名前で中身の違う、ゲーム独自のファイルもある部品
-const SHARED_NAMES = ['animator.js'];
+export const CORE_FILES = ['animator.js', 'announce.js', 'cpu-thread.js', 'first-steps.js', 'map-zoom.js', 'more-settings.js', 'round-recap.js', 'turning-points.js', 'vibrate.js', 'cpu-worker.js', 'anim.js', 'piece-motion.js', 'record.js', 'blind.js', 'base-ui.js', 'controller.js', 'core.js', 'turning-feed.js', 'turning-worker.js', 'record-copy.js', 'draw-offer.js', 'draw-offer-ui.js'];
 
 // ゲーム独自の同じ名前のファイルでないか（lock にある・空・写しの印がある・本体と同じ中身なら、この部品）
 const isPart = (repo, lock, dir, name, kitRoot) => {
@@ -39,7 +37,7 @@ const filesOf = (repo, kitRoot) => {
     const lock = readLock(repo, LOCK_FILE);
     const dir = lock?.dir ?? 'public/js';
     return CORE_FILES.filter((name) => fs.existsSync(path.join(repo, dir, name))
-        && (!SHARED_NAMES.includes(name) || isPart(repo, lock, dir, name, kitRoot)));
+        && isPart(repo, lock, dir, name, kitRoot));
 };
 
 // 仕組みは scripts/create-sync.mjs。コピーするファイルがゲームで違うので、ゲームごとに組み立てる
