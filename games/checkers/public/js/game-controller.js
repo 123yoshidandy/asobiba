@@ -8,6 +8,7 @@
 import Game from './game.js';
 import { createGameView } from './game-view.js';
 import { runCpuStep, isCpuTurn, suggest } from './cpu-player.js';
+import { isOfferCommand } from './draw-offer.js';
 import * as Motion from './motion/motion.js';
 import { createSaveSlot } from './safe-storage.js';
 import { withClockController } from './clock-kit.js';
@@ -84,8 +85,9 @@ class LocalGameController {
         if (!this.cancelHint) done(this.hint());
     }
 
+    // 投了は自分の席の操作。提案への答えは、答える側の席になる
     send(command) {
-        const seat = this.game.current;
+        const seat = command?.type === 'resign' ? this.viewSeat() : this.game.actors()[0];
         if (!this.humanSeats.includes(seat) || this.game.isOver()) return false;
         const before = this.game.persist();
         let ok;
@@ -109,7 +111,8 @@ class LocalGameController {
     undoLength() {
         const commands = this.game.commands;
         for (let i = commands.length - 1; i >= 0; i--) {
-            if (this.humanSeats.includes(commands[i].playerId)) return i;
+            // 引き分けの提案と返事は、手として数えない
+            if (this.humanSeats.includes(commands[i].playerId) && !isOfferCommand(commands[i].command)) return i;
         }
         return null;
     }

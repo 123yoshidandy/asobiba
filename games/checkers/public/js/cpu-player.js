@@ -38,7 +38,18 @@ const cpuRandom = (view) => {
     return createRandom(seed >>> 0);
 };
 
-export const isCpuTurn = (game) => !game.isOver() && game.players[game.current]?.isCPU;
+// 引き分けの提案の間は、答える側の番
+export const isCpuTurn = (game) => !game.isOver() && game.players[game.actors()[0]]?.isCPU;
+
+// 引き分けの提案を受けるか。view は、提案した側の番の局面。序盤は受けない。
+// 提案した側の形勢が、互角（DRAW_MARGIN 以内の不利まで。駒の価値は1つが約100）か良いとき＝CPU が互角か不利なときに受ける
+export const DRAW_MIN_PLY = 30;
+export const DRAW_MARGIN = 30;
+export function wantsDraw(view) {
+    if (view.ply < DRAW_MIN_PLY) return false;
+    const { scored } = think(view, 'normal');
+    return scored.length > 0 && Math.max(...scored.map(s => s.score)) >= -DRAW_MARGIN;
+}
 
 export function think(view, level = 'normal') {
     const opt = LEVELS[normalizeLevel(level)];
@@ -90,6 +101,11 @@ export function suggest(game, seat) {
 // CPU の番なら1手打つ。打てたら true
 export function runCpuStep(game) {
     if (!isCpuTurn(game)) return false;
+    // 引き分けの提案には、形勢を見て答える
+    if (game.drawOffer !== null) {
+        const seat = game.actors()[0];
+        return game.applyCommand(seat, { type: wantsDraw(createGameView(game, seat)) ? 'acceptDraw' : 'declineDraw' });
+    }
     const seat = game.current;
     const view = createGameView(game, seat);
     const command = decide(view, game.players[seat].cpuLevel ?? 'normal');

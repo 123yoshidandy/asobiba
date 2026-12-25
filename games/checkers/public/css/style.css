@@ -123,7 +123,13 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .bar { display: flex; align-items: center; gap: 6px; flex: none; height: 40px; }
 .bar .spacer { flex: 1; }
 .rule-badge { min-width: 0; padding-left: 4px; color: var(--muted); font-size: 12px; font-weight: 700; line-height: 1.25; }
-.rule-badge span { display: block; white-space: nowrap; }
+.rule-badge span { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* ルールの表示の幅を残すため、狭い画面では帯のボタンをさらに詰める */
+@media (max-width: 400px) {
+    #screen-game .bar { gap: 2px; }
+    #screen-game .bar .icon-btn { width: 32px; }
+    #screen-game .rule-badge { padding-left: 0; font-size: 11px; }
+}
 /* 駒の数の帯と盤をひとかたまりにして、残りの高さの真ん中に置く。盤は幅と高さの両方に収まる正方形 */
 .play-area {
     --players: 48px; --gap: 8px;
@@ -303,3 +309,17 @@ dialog h2:focus-visible { outline: none; }
     .player:has(.kings):has(.name) .kings { grid-column: 3; grid-row: 1; }
     .player:has(.kings):has(.name) .name { grid-column: 3; grid-row: 2; }
 }
+
+/* 引き分けの提案・投了 */
+.center { margin: 0; text-align: center; font-size: 15px; line-height: 1.6; }
+dialog.sheet.small { width: min(340px, calc(100% - 20px)); }
+/* ボタンが増えた分、狭い画面では帯を詰める */
+@media (max-width: 480px) {
+    .bar { gap: 4px; }
+    .bar .icon-btn { width: 34px; height: 34px; }
+}
+
+/* 終局の窓の「棋譜をコピー」 */
+.record-copy { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
+.record-copy[hidden], .record-text[hidden] { display: none; }
+.record-text { align-self: stretch; margin: 0; max-height: 30dvh; overflow: auto; overscroll-behavior: contain; touch-action: pan-y; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.5; text-align: left; -webkit-user-select: text; user-select: text; }
