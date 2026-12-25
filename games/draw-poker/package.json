@@ -10,7 +10,8 @@
   "portal": {
     "playingCards": true,
     "variants": [
-      "弱い手が勝つ"
+      "弱い手が勝つ",
+      "バドゥーギ"
     ],
     "original": "ドローポーカー",
     "genres": [

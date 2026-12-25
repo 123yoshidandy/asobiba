@@ -27,6 +27,11 @@
  * - A はいつも一番大きい数字（A-2-3-4-5 はストレートではなく、A のハイカード）。ストレートとフラッシュは役になる（＝不利）
  * - ワイルドとは併用できない。交換の枚数や賭け方は同じ
  *
+ * 設定（options.badugi）：バドゥーギ。4枚で、数もマークも違う札の「低い手」を争う
+ * - A はいつも一番小さい。数もマークも重ならない札の枚数が多いほど強く、同じ枚数なら大きい札から比べて小さいほうが勝ち。いちばん強いのは、マークの違う A-2-3-4
+ * - 交換は3回（0〜4枚）、ベットは4回（1・2回目は10枚、3・4回目は20枚の単位）。山札が足りなくなったら、捨てた札（降りた人の手札は除く）を混ぜ直して足す
+ * - ワイルド・弱い手が勝つ（2-7）とは併用できない
+ *
  * 公式のルールが1つに決まっていないので、次のように決めた
  * - オールインしたとき、本人が出した分までのポット（サイドポット）に分ける。オールインの人も、札の交換には加わる
  * - チップが足りないときは、あるだけでコール（オールイン）できる。ベット・レイズは、単位の分が足りなければできない（チェック・コールだけ）
@@ -46,6 +51,9 @@ export const MAX_RAISES = 3;
 export const HAND_SIZE = 5;
 export const MAX_DRAW = 3;
 export const MAX_DRAW_WITH_ACE = 4;
+export const BADUGI_HAND = 4;
+export const BADUGI_DRAWS = 3;
+export const handSize = (rules) => (rules?.badugi ? BADUGI_HAND : HAND_SIZE);
 export const HAND_COUNTS = [10, 20, 30];
 export const SUITS = ['S', 'H', 'D', 'C'];
 export const RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', 'T', 'J', 'Q', 'K', 'A'];
@@ -62,15 +70,39 @@ export const WILDS = { none: 'なし', joker: 'ジョーカー', deuces: '2の�
 // 知らない値と、項目のない古い保存は「なし」
 export const normalizeWild = (value) => (Object.hasOwn(WILDS, value) ? value : 'none');
 // 役の調べ方の区別：弱い手が勝つときは 'low'、ほかはワイルドの設定
-export const ruleKey = (rules) => (rules?.lowball ? 'low' : rules?.wild ?? 'none');
+export const ruleKey = (rules) => (rules?.badugi ? 'badugi' : rules?.lowball ? 'low' : rules?.wild ?? 'none');
 export const deckFor = (wild) => (wild === 'joker' ? [...DECK, JOKER] : [...DECK]);
 export const isWild = (card, wild) => (card === JOKER) || (wild === 'deuces' && card[0] === '2');
 export const isCard = (card) => typeof card === 'string' && (card === JOKER || DECK.includes(card));
-export const maxDraw = (hand) => (hand.some(c => c[0] === 'A') ? MAX_DRAW_WITH_ACE : MAX_DRAW);
+export const maxDraw = (hand) => (hand.length === BADUGI_HAND || hand.some(c => c[0] === 'A') ? MAX_DRAW_WITH_ACE : MAX_DRAW);
 
 // 手札の並び（強い札が左。同じ数ならスートの順）
 const order = (card) => (card === JOKER ? -999 : -(rankValue(card) * 4 - SUITS.indexOf(suitOf(card))));
 export const sortCards = (cards) => [...cards].sort((a, b) => order(a) - order(b));
+// バドゥーギでの数（A は 1）と、並び（大きい札が左）
+export const lowValue = (card) => (card[0] === 'A' ? 1 : rankValue(card));
+export const sortBadugi = (cards) => [...cards].sort((a, b) => lowValue(b) - lowValue(a) || SUITS.indexOf(suitOf(a)) - SUITS.indexOf(suitOf(b)));
+
+// 数もマークも重ならない、いちばん強い札の組（枚数が多く、大きい札から比べて小さい組）
+export function bestBadugi(cards) {
+    let best = null;
+    for (let mask = 1; mask < 1 << cards.length; mask++) {
+        const set = cards.filter((_, i) => mask & (1 << i));
+        if (new Set(set.map(suitOf)).size !== set.length || new Set(set.map(c => c[0])).size !== set.length) continue;
+        const values = set.map(lowValue).sort((a, b) => b - a);
+        let score = set.length;
+        for (let i = 0; i < BADUGI_HAND; i++) score = score * 15 + (i < values.length ? 14 - values[i] : 0);
+        if (!best || score > best.score) best = { cards: set, values, score };
+    }
+    return best;
+}
+
+function evaluateBadugi(cards) {
+    const { values, score } = bestBadugi(cards);
+    const name = values.length === BADUGI_HAND ? 'バドゥーギ' : `${values.length}枚の手`;
+    const text = values.map(v => (v === 1 ? 'A' : rankText(v))).join('-');
+    return { category: values.length - 1, name, tiebreak: values, score, label: `${name}（${text}）` };
+}
 
 // 正規化した回数（10・20・30のどれか。知らない値は10）
 export const normalizeHands = (value) => (HAND_COUNTS.includes(Number(value)) ? Number(value) : HAND_COUNTS[0]);
@@ -83,6 +115,10 @@ export const rankText = (value) => RANK_TEXT[value] ?? String(value);
 
 // 5枚の役を調べる。score が大きいほど強く、同じなら同点。category：0（ハイカード）〜9（ロイヤルフラッシュ）・10（ファイブカード。ワイルドがあるときだけ）
 export function evaluate(cards, wild = 'none') {
+    if (wild === 'badugi') {
+        if (cards.length !== BADUGI_HAND) throw new Error('手札は4枚です');
+        return evaluateBadugi(cards);
+    }
     if (cards.length !== HAND_SIZE) throw new Error('手札は5枚です');
     if (wild === 'low') return evaluateLow(cards);
     const naturals = wild === 'none' ? cards : cards.filter(c => !isWild(c, wild));
@@ -238,12 +274,15 @@ export function splitResult({ pots, payouts }, players) {
 }
 
 export default class Game {
-    // players: [{ name, isCPU }]、options: { seed, hands, wild, level }
+    // players: [{ name, isCPU }]、options: { seed, hands, wild, lowball, badugi, level }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
         const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { seed, hands: normalizeHands(options.hands), wild: normalizeWild(options.wild) };
-        if (options.lowball === true) {
+        if (options.badugi === true) {
+            this.options.badugi = true;
+            this.options.wild = 'none';
+        } else if (options.lowball === true) {
             this.options.lowball = true;
             this.options.wild = 'none';
         }
@@ -266,6 +305,8 @@ export default class Game {
         this.raises = 0;
         this.unit = BET_UNITS[0];
         this.drawQueue = [];
+        this.draws = 0;          // このハンドで始まった交換の回数
+        this.muck = [];          // バドゥーギで、交換で捨てた札
         this.lastHand = null;    // 直前のハンドの結果（全員に見せてよい分だけ）
         this.winners = [];
         this.result = null;      // 終わったら { standings: [{ seat, rank, chips }] }
@@ -398,8 +439,15 @@ export default class Game {
         if (new Set(cards).size !== cards.length || cards.some(c => !p.hand.includes(c))) return this.fail('持っていない札です');
         const limit = maxDraw(p.hand);
         if (cards.length > limit) return this.fail(`替えられるのは${limit}枚までです`);
+        // バドゥーギは交換が多いので、山札が足りなければ捨て札を混ぜて足す（今捨てる札は混ぜない）
+        if (this.options.badugi && this.deck.length < cards.length) {
+            this.deck.push(...shuffle(this.muck, this.random));
+            this.muck = [];
+            this.log('捨て札を混ぜて、山札に足した');
+        }
         const drawn = this.deck.splice(0, cards.length);
-        p.hand = sortCards([...p.hand.filter(c => !cards.includes(c)), ...drawn]);
+        if (this.options.badugi) this.muck.push(...cards);
+        p.hand = this.sort([...p.hand.filter(c => !cards.includes(c)), ...drawn]);
         p.drew = cards.length;
         this.drawQueue.shift();
         this.emit({ type: 'draw', seat, count: cards.length, drawn });
@@ -424,6 +472,8 @@ export default class Game {
         this.current = 0;
         this.raises = 0;
         this.unit = BET_UNITS[0];
+        this.draws = 0;
+        this.muck = [];
         this.dealer = this.dealer === null
             ? alive[Math.floor(this.random() * alive.length)].id
             : this.fromLeftOfDealer().map(i => this.players[i]).find(p => p.status === 'play').id;
@@ -432,8 +482,8 @@ export default class Game {
         });
         this.deck = shuffle(deckFor(this.options.wild), this.random);
         const seats = this.fromLeftOfDealer().filter(i => this.players[i].inHand);
-        for (let k = 0; k < HAND_SIZE; k++) seats.forEach(i => this.players[i].hand.push(this.deck.shift()));
-        seats.forEach(i => { this.players[i].hand = sortCards(this.players[i].hand); });
+        for (let k = 0; k < handSize(this.options); k++) seats.forEach(i => this.players[i].hand.push(this.deck.shift()));
+        seats.forEach(i => { this.players[i].hand = this.sort(this.players[i].hand); });
         const antes = {};
         seats.forEach(i => {
             const p = this.players[i];
@@ -452,7 +502,8 @@ export default class Game {
     // round：1（1回目）か2（2回目）。動ける人が2人に満たなければ、ベットは飛ばす
     startBetting(round) {
         this.phase = round === 1 ? 'bet1' : 'bet2';
-        this.unit = BET_UNITS[round - 1];
+        // バドゥーギは、2回の交換が終わるまでが小さい単位
+        this.unit = BET_UNITS[this.options.badugi ? Number(this.draws >= 2) : round - 1];
         this.current = 0;
         this.raises = 0;
         this.players.forEach(p => { p.street = 0; p.acted = false; });
@@ -490,12 +541,14 @@ export default class Game {
 
     endBetting() {
         if (this.players.filter(p => p.inHand).length === 1) return this.finishUncontested();
-        if (this.phase === 'bet1') return this.startDraw();
+        if (this.phase === 'bet1' || (this.options.badugi && this.draws < BADUGI_DRAWS)) return this.startDraw();
         this.showdown();
     }
 
     startDraw() {
         this.phase = 'draw';
+        this.draws++;
+        this.players.forEach(p => { p.drew = null; });
         this.drawQueue = this.fromLeftOfDealer().filter(i => this.players[i].inHand);
         this.turn = this.drawQueue[0];
     }
@@ -592,6 +645,10 @@ export default class Game {
 
     // ---- 道具 ----
 
+    sort(cards) {
+        return this.options.badugi ? sortBadugi(cards) : sortCards(cards);
+    }
+
     // 全員に見せてよい状態（イベントに付けて、画面がその時点の様子を描けるようにする）
     publicState() {
         return {
@@ -604,7 +661,8 @@ export default class Game {
             current: this.current,
             unit: this.unit,
             raises: this.raises,
-            rules: { ante: ANTE, units: BET_UNITS, maxRaises: MAX_RAISES, startChips: START_CHIPS, wild: this.options.wild, ...(this.options.lowball ? { lowball: true } : {}) },
+            rules: { ante: ANTE, units: BET_UNITS, maxRaises: MAX_RAISES, startChips: START_CHIPS, wild: this.options.wild, ...(this.options.lowball ? { lowball: true } : {}), ...(this.options.badugi ? { badugi: true } : {}) },
+            ...(this.options.badugi ? { draws: this.draws } : {}),
             lastHand: this.lastHand ? structuredClone(this.lastHand) : null,
             players: this.players.map(p => ({
                 id: p.id, name: p.name, isCPU: p.isCPU, chips: p.chips, count: p.hand.length,
