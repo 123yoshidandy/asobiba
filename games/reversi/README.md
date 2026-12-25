@@ -226,6 +226,8 @@ GitHub Pages では、リポジトリのルートの `index.html` が `public/` 
 | `server/src/handler.js`・`public/js/online-config.js`・`public/js/netplay/` | オンライン対戦のサーバーの入口・接続先・netplay-kit の写し |
 | `scripts/cpu-match.mjs` | CPU どうしの対戦と勝率・1手の時間 |
 
+引数の最後に遊び方（`misere`・`hex`・`gravity`・`three`・`coop`・`size=6` などをカンマ区切り）を足せる。全部の遊び方で、ふつうはやさしいに、つよいはふつうに勝ち越し、終わらない対局はなかった。
+
 ### テスト
 
 - `rules.test.js`：マスの名前、最初の配置の向き、最初の置けるマス、8方向をまとめて返す、はさめない列は返さない、盤の端で回り込まない、連鎖しない
