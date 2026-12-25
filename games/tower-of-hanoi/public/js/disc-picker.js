@@ -35,7 +35,7 @@ export function seedFor(saved, difficulty, variant = 'standard') {
 // タイトルで選んでいる盤の種類（main.js が保存する設定から読む）
 const currentVariant = () => {
     const id = store.loadJson('settings', null)?.variant;
-    return id === 'four' || id === 'adjacent' ? id : 'standard';
+    return ['four', 'adjacent', 'magnetic'].includes(id) ? id : 'standard';
 };
 
 function mount() {

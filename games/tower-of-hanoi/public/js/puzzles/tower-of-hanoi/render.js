@@ -6,7 +6,7 @@
  */
 
 import { injectStyle, el, svg, observeSize } from '../common/dom.js';
-import { stacksAfter, startStacks, canMove, optimalMoves, starsFor, pegName } from './logic.js';
+import { stacksAfter, startStacks, canMove, optimalMoves, starsFor, pegName, pegColor, RED } from './logic.js';
 
 const COL_W = 100; // 杭1本ぶんの幅（viewBox の単位）
 const HEIGHT = 230;
@@ -18,12 +18,18 @@ const MAX_STACK = BASE_Y - ROD_TOP - 2; // 円盤を積める高さ
 const LIFT_Y = 3; // 持ち上げた円盤の上端
 const DRAG_PX = 8; // これ以上動かしたら、なぞって動かしている扱い
 
+// 磁石の盤の色（面の 0 赤・1 青）
+const FACE_COLORS = ['#c93a35', '#2b66c4'];
+const FACE_NAMES = ['赤', '青'];
+
 const CSS = `
 .tower-of-hanoi { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 100%; }
 .tower-of-hanoi .area { flex: none; display: flex; align-items: center; justify-content: center; }
 .tower-of-hanoi svg { display: block; touch-action: none; cursor: pointer; user-select: none; -webkit-user-select: none; }
 .tower-of-hanoi .base { fill: #8a5d33; stroke: #55371c; stroke-width: 2; }
 .tower-of-hanoi .rod { fill: #b98a55; stroke: #6e4a26; stroke-width: 1.5; }
+.tower-of-hanoi .peg-color { stroke: #fff; stroke-width: 1; }
+.tower-of-hanoi .peg-label { fill: #fff; font-size: 11px; font-weight: 800; text-anchor: middle; pointer-events: none; }
 .tower-of-hanoi .zone { fill: transparent; pointer-events: none; transition: fill .12s; }
 .tower-of-hanoi .zone.target { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 2; stroke-dasharray: 5 4; }
 .tower-of-hanoi .zone.recommended { fill: var(--hint-fill); stroke: var(--hint); stroke-width: 3; }
@@ -49,7 +55,7 @@ const discColor = (disc, discs) => `hsl(${Math.round(8 + (discs === 1 ? 0 : (dis
 
 export function render(container, puzzle, initial, { onInput = () => {}, readOnly = false } = {}) {
     injectStyle('tower-of-hanoi', CSS);
-    const { pegs: pegCount, discs } = puzzle;
+    const { pegs: pegCount, discs, magnetic } = puzzle;
     const width = pegCount * COL_W;
     const discH = Math.min(26, Math.floor(MAX_STACK / discs));
     const optimal = readOnly ? 0 : optimalMoves(puzzle);
@@ -80,6 +86,13 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const zone = svg('rect', { class: 'zone', x: peg * COL_W + 4, y: 2, width: COL_W - 8, height: BASE_Y + 10, rx: 8, 'vector-effect': 'non-scaling-stroke' });
         zones.push(zone);
         board.append(zone);
+        if (magnetic) {
+            // 杭の色を、台の上に出す（中の杭は「自由」）
+            const color = pegColor(pegCount, peg);
+            const label = svg('text', { class: 'peg-label', x: cx, y: BASE_Y + 11 });
+            label.textContent = color === null ? '自由' : FACE_NAMES[color];
+            board.append(svg('rect', { class: 'peg-color', x: cx - 22, y: BASE_Y + 1, width: 44, height: 12, rx: 3, fill: color === null ? '#777' : FACE_COLORS[color] }), label);
+        }
     }
     const discWidth = (disc) => (discs === 1 ? MAX_DISC_W : MIN_DISC_W + ((MAX_DISC_W - MIN_DISC_W) * (disc - 1)) / (discs - 1));
     const discNodes = new Map();
@@ -92,7 +105,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         );
         if (discH >= 12) {
             const label = svg('text', { x: w / 2, y: (discH - 1) / 2, 'font-size': Math.min(13, discH * 0.62) });
-            label.textContent = String(disc);
+            label.textContent = magnetic ? `${FACE_NAMES[RED]}${disc}` : String(disc);
             group.append(label);
         }
         discNodes.set(disc, group);
@@ -118,6 +131,13 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             const node = discNodes.get(disc);
             node.classList.toggle('lifted', lifted);
             node.classList.remove('dragging');
+            if (magnetic) {
+                // 上の面の色と、色の名前（色だけに頼らない）
+                const face = stacks.faces[disc];
+                node.querySelector('rect').setAttribute('fill', FACE_COLORS[face]);
+                const label = node.querySelector('text');
+                if (label) label.textContent = `${FACE_NAMES[face]}${disc}`;
+            }
             setTransform(disc, placeX(peg, disc), lifted ? LIFT_Y : BASE_Y - (level + 1) * discH);
         }));
     };
@@ -181,6 +201,11 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         }
         if (puzzle.adjacent && Math.abs(from - to) !== 1) {
             flash('となりの杭にしか移せません');
+            return false;
+        }
+        const disc = stacks[from]?.at(-1);
+        if (magnetic && disc && !(stacks[to].at(-1) < disc)) {
+            flash(`裏返すと${FACE_NAMES[1 - stacks.faces[disc]]}になるので、${pegName(puzzle, to)}の杭には置けません`);
             return false;
         }
         flash(`${pegName(puzzle, to)}の杭には置けません（小さい円盤の上に、大きい円盤は置けません）`);

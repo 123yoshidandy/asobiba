@@ -10,6 +10,10 @@
  * 盤の種類（シードで決まる。variantSeed）：「4本」はどの難しさも4本杭。「となり」は問題に adjacent: true で、となりの杭へだけ移せる
  *   （3本杭の「となり」の最少手数は 3^n − 1。どちらも、下の距離の表で求める）
  *
+ * 「磁石」は問題に magnetic: true。円盤は表裏（赤・青）があり、動かすたびに裏返る。左の杭は赤、右の杭は青の面を上にしないと置けない。
+ *   中の杭は色がなく、空なら、どちらの面でも置ける。円盤の上には、上の面の色が同じ円盤だけ置ける（磁石なので、合わさる面が同じ色だと反発する）。
+ *   盤の積み（stacks）には、面の列 faces（faces[円盤]：0 赤 / 1 青）を付ける
+ *
  * 勝ち：全部の円盤が、いちばん右の杭に移る。解は何通りもある（4本杭は特に多い）ので、答えの一意性は求めない
  *
  * 最少手数とヒント：盤の局面は、円盤ごとの杭の番号を P 進数にした整数（円盤 1 が最下位の桁）で表せる（P^n 通り。4本・10枚で約105万）。
@@ -36,7 +40,12 @@ export const VARIANT_PLAN = {
         normal: { pegs: 4, min: 6, max: 10 },
         hard: { pegs: 4, min: 5, max: 10 }
     },
-    // となりだけは手数が急に増えるので、円盤は少なめ
+    // となりだけ・磁石は手数が急に増えるので、円盤は少なめ
+    magnetic: {
+        easy: { pegs: 3, min: 2, max: 3 },
+        normal: { pegs: 3, min: 4, max: 5 },
+        hard: { pegs: 4, min: 4, max: 7 }
+    },
     adjacent: {
         easy: { pegs: 3, min: 2, max: 3 },
         normal: { pegs: 3, min: 4, max: 5 },
@@ -49,9 +58,9 @@ export const planOf = (variant, difficulty) => {
 };
 
 // 盤の種類はシードの置き場で分ける。ふだんの乱数のシード（2^32 未満）はふつうの盤
-const VARIANT_BASE = { four: 2 ** 40, adjacent: 2 ** 41 };
+const VARIANT_BASE = { four: 2 ** 40, adjacent: 2 ** 41, magnetic: 2 ** 42 };
 export const variantSeed = (variant, seed) => (VARIANT_BASE[variant] ?? 0) + (seed >>> 0);
-export const variantOfSeed = (seed) => (Number(seed) >= VARIANT_BASE.adjacent ? 'adjacent' : Number(seed) >= VARIANT_BASE.four ? 'four' : 'standard');
+export const variantOfSeed = (seed) => (Number(seed) >= VARIANT_BASE.magnetic ? 'magnetic' : Number(seed) >= VARIANT_BASE.adjacent ? 'adjacent' : Number(seed) >= VARIANT_BASE.four ? 'four' : 'standard');
 
 export function generate(seed, difficulty) {
     const variant = variantOfSeed(seed);
@@ -59,7 +68,7 @@ export function generate(seed, difficulty) {
     const span = plan.max - plan.min + 1;
     const whole = Number.isFinite(seed) ? Math.abs(Math.trunc(seed)) : 0;
     const value = variant === 'standard' ? whole : whole >>> 0; // 置き場の分は、枚数の決め方から外す
-    return { pegs: plan.pegs, discs: plan.min + (value % span), ...(variant === 'adjacent' ? { adjacent: true } : {}) };
+    return { pegs: plan.pegs, discs: plan.min + (value % span), ...(variant === 'adjacent' ? { adjacent: true } : {}), ...(variant === 'magnetic' ? { magnetic: true } : {}) };
 }
 
 export const validPuzzle = (puzzle) => Boolean(puzzle) && (puzzle.pegs === 3 || puzzle.pegs === 4)
@@ -72,8 +81,21 @@ export const goalPeg = (puzzle) => puzzle.pegs - 1;
 export const startStacks = (puzzle) => {
     const stacks = Array.from({ length: puzzle.pegs }, () => []);
     for (let disc = puzzle.discs; disc >= 1; disc--) stacks[0].push(disc);
+    if (puzzle.magnetic) stacks.faces = Array(puzzle.discs + 1).fill(RED);
     return stacks;
 };
+
+export const RED = 0;
+export const BLUE = 1;
+// 磁石の盤の、杭の色（左は赤、右は青、中は色なし＝null）
+export const pegColor = (pegs, peg) => (peg === 0 ? RED : peg === pegs - 1 ? BLUE : null);
+// 裏返して置くとき、色が合うか（disc は動かす円盤）
+function colorFits(stacks, to, disc) {
+    const face = 1 - stacks.faces[disc];
+    const color = pegColor(stacks.length, to);
+    if (color !== null) return face === color;
+    return stacks[to].length === 0 || stacks.faces[stacks[to].at(-1)] === face;
+}
 
 // 手が打てるか（from の杭に円盤があり、to の杭が空か、いちばん上がそれより大きい。「となり」の盤は、となりの杭だけ）
 export function canMove(stacks, from, to, puzzle = null) {
@@ -82,7 +104,8 @@ export function canMove(stacks, from, to, puzzle = null) {
     const source = stacks[from];
     const target = stacks[to];
     if (!source || !target || source.length === 0) return false;
-    return target.length === 0 || target[target.length - 1] > source[source.length - 1];
+    if (target.length > 0 && target[target.length - 1] <= source[source.length - 1]) return false;
+    return !puzzle?.magnetic || colorFits(stacks, to, source[source.length - 1]);
 }
 
 export const topOf = (stacks, peg) => stacks[peg]?.[stacks[peg].length - 1] ?? 0;
@@ -90,7 +113,12 @@ export const topOf = (stacks, peg) => stacks[peg]?.[stacks[peg].length - 1] ?? 0
 // 手を当てた盤（stacks は書き換えない）
 export function moveStacks(stacks, from, to) {
     const next = stacks.map(stack => stack.slice());
-    next[to].push(next[from].pop());
+    const disc = next[from].pop();
+    next[to].push(disc);
+    if (stacks.faces) {
+        next.faces = stacks.faces.slice();
+        next.faces[disc] = 1 - next.faces[disc];
+    }
     return next;
 }
 
@@ -174,8 +202,56 @@ function distanceTable(pegs, discs, adjacent = false) {
     return dist;
 }
 
+// 磁石の盤：局面は「杭の番号の整数 + P^n × 面のビット列」。手は戻せる（戻すと、もう一度裏返って元の面になる）
+function magneticTable(pegs, discs) {
+    const key = `${pegs}:${discs}:m`;
+    if (tables.has(key)) return tables.get(key);
+    const places = pegs ** discs;
+    const dist = new Uint16Array(places * 2 ** discs).fill(UNSEEN);
+    const queue = new Int32Array(dist.length);
+    const power = powers(pegs, discs);
+    const tops = new Int8Array(pegs);
+    const goal = places - 1 + places * (2 ** discs - 1); // 全部が右の杭（P^n - 1）で、全部が青
+    dist[goal] = 0;
+    queue[0] = goal;
+    let tail = 1;
+    for (let head = 0; head < tail; head++) {
+        const code = queue[head];
+        const faces = Math.floor(code / places);
+        let rest = code % places;
+        tops.fill(-1);
+        for (let i = 0; i < discs; i++) {
+            const peg = rest % pegs;
+            rest = (rest - peg) / pegs;
+            if (tops[peg] < 0) tops[peg] = i;
+        }
+        for (let from = 0; from < pegs; from++) {
+            const disc = tops[from];
+            if (disc < 0) continue;
+            const face = 1 - ((faces >> disc) & 1);
+            for (let to = 0; to < pegs; to++) {
+                const under = tops[to];
+                if (to === from || (under >= 0 && under < disc)) continue;
+                const color = pegColor(pegs, to);
+                if (color !== null ? face !== color : under >= 0 && ((faces >> under) & 1) !== face) continue;
+                const other = code + (to - from) * power[disc] + places * (face ? 1 : -1) * (1 << disc);
+                if (dist[other] === UNSEEN) {
+                    dist[other] = dist[code] + 1;
+                    queue[tail++] = other;
+                }
+            }
+        }
+    }
+    tables.set(key, dist);
+    return dist;
+}
+
 // 今の盤から、目標までの最少手数
 export function movesLeft(puzzle, stacks) {
+    if (puzzle.magnetic) {
+        const faces = stacks.faces.reduce((bits, face, disc) => (disc ? bits | (face << (disc - 1)) : bits), 0);
+        return magneticTable(puzzle.pegs, puzzle.discs)[encode(puzzle.pegs, puzzle.discs, stacks) + puzzle.pegs ** puzzle.discs * faces];
+    }
     return distanceTable(puzzle.pegs, puzzle.discs, puzzle.adjacent)[encode(puzzle.pegs, puzzle.discs, stacks)];
 }
 
@@ -185,10 +261,9 @@ export const optimalMoves = (puzzle) => movesLeft(puzzle, startStacks(puzzle));
 // 目標へ近づく（最少手数が1つ減る）手の1つ。目標なら null。複数あるときは、打てる手の並びの先頭
 export function nextMove(puzzle, stacks) {
     if (isGoal(puzzle, stacks)) return null;
-    const dist = distanceTable(puzzle.pegs, puzzle.discs, puzzle.adjacent);
-    const here = dist[encode(puzzle.pegs, puzzle.discs, stacks)];
+    const here = movesLeft(puzzle, stacks);
     for (const move of legalMoves(stacks, puzzle)) {
-        if (dist[encode(puzzle.pegs, puzzle.discs, moveStacks(stacks, move.from, move.to))] === here - 1) return move;
+        if (movesLeft(puzzle, moveStacks(stacks, move.from, move.to)) === here - 1) return move;
     }
     return null;
 }
