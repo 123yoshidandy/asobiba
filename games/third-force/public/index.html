@@ -46,6 +46,7 @@
                 </div>
                 <div class="buttons">
                     <button id="open-stages" type="button" class="secondary">勝ち抜き</button>
+                    <button id="open-command" type="button" class="secondary">指揮する</button>
                 </div>
                 <div class="buttons">
                     <button id="open-tactics" type="button" class="secondary">戦術を作る</button>
@@ -134,6 +135,10 @@
                     <div class="hud-side enemy"><span class="hud-name" id="name-enemy"></span><div class="bar"><i id="life-enemy"></i></div><span class="hud-nums"><b id="life-enemy-n">1000</b><span id="money-enemy">1000</span></span></div>
                 </div>
                 <div class="board-wrap"><canvas id="board" aria-label="盤面"></canvas></div>
+                <div id="command-panel" class="command-panel" hidden>
+                    <p id="command-msg" class="command-msg" role="status"></p>
+                    <div id="command-units" class="command-units" aria-label="出撃する兵種"></div>
+                </div>
                 <div class="side-panel">
                     <div class="controls">
                         <div id="speed" class="segmented" role="radiogroup" aria-label="速さ">
@@ -145,6 +150,10 @@
                             <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="icon-pause" d="M8 5v14M16 5v14"/><path class="icon-play" d="M7 5l12 7-12 7z"/></svg>
                         </button>
                         <button id="skip" type="button" class="tertiary small">結果へ</button>
+                        <div id="command-speed" class="segmented" role="radiogroup" aria-label="指揮の速さ">
+                            <button type="button" role="radio" data-speed="0.5">ゆっくり</button>
+                            <button type="button" role="radio" data-speed="1">ふつう</button>
+                        </div>
                     </div>
                     <ol id="log" class="log" aria-label="発動したルール"></ol>
                 </div>
@@ -184,7 +193,8 @@
         <h2 id="result-title" class="result-title"></h2>
         <p id="result-life" class="result-life"></p>
         <table id="result-stats" class="result-stats"></table>
-        <h3 class="list-head">ルールごとの発動回数</h3>
+        <div id="result-command" hidden></div>
+        <h3 id="result-counts-head" class="list-head">ルールごとの発動回数</h3>
         <ol id="result-counts" class="result-counts"></ol>
         <div class="buttons wrap">
             <button id="again" type="button" class="primary">もう一度</button>
@@ -193,6 +203,22 @@
             <button id="share-battle" type="button" class="secondary">共有</button>
         </div>
         <button id="result-home" type="button" class="link">タイトルへ</button>
+    </dialog>
+
+    <!-- 指揮：相手を選んで始める -->
+    <dialog id="command-dialog" class="dialog">
+        <h2 class="dialog-title">指揮する（手で出撃）</h2>
+        <p class="import-text">兵種を選んで盤の高さを押すと出撃します。兵器の動きは、選んだ戦術のものを使います。</p>
+        <div class="command-form">
+            <div class="row"><label class="row-label" for="command-foe">相手</label><select id="command-foe" class="select"></select></div>
+            <div class="row"><label class="row-label" for="command-tactic">戦術</label><select id="command-tactic" class="select"></select></div>
+            <button id="command-help" type="button" class="toggle" aria-pressed="false">手伝い：切</button>
+            <p class="note">手伝いを入れると、戦術の出撃ルールも一緒に動きます（お金は共通）。</p>
+        </div>
+        <div class="buttons stage-actions">
+            <button id="command-start" type="button" class="primary">始める</button>
+            <button id="command-close" type="button" class="tertiary">閉じる</button>
+        </div>
     </dialog>
 
     <!-- 勝ち抜き：挑む前の説明 -->

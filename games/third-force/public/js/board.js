@@ -137,5 +137,12 @@ export function createBoard(canvas) {
         ctx.globalAlpha = 1;
     }
 
-    return { resize, draw };
+    // 画面の縦の位置 → 盤面の高さ（指揮で、押した高さに出す）
+    function toBoardY(clientY) {
+        if (!width) resize();
+        const top = canvas.getBoundingClientRect().top + (height - HEIGHT * scale) / 2;
+        return Math.round(Math.max(0, Math.min(HEIGHT, (clientY - top) / scale)));
+    }
+
+    return { resize, draw, toBoardY };
 }

@@ -9,8 +9,7 @@ import { createBattle, step } from './battle.js';
 const zero = () => Object.fromEntries(ARM_TYPES.map((t) => [t, 0]));
 
 // 1戦を流して数える
-export function observe({ seed, tactics }) {
-    const battle = createBattle({ seed, tactics });
+export function observe({ seed, tactics }, battle = createBattle({ seed, tactics })) {
     const tally = {
         winner: null,
         raids: zero(),        // こちらの陣地を攻撃した敵の兵種ごとの回数
@@ -19,6 +18,7 @@ export function observe({ seed, tactics }) {
         killers: zero(),      // こちらの兵器を倒した敵の兵種ごとの数
         victims: Object.fromEntries(ARM_TYPES.map((t) => [t, zero()])), // victims[敵の兵種][こちらの兵種]
         enemySpawns: zero(),
+        ownSpawns: zero(),
         counts: [],
         money: 0              // こちらのお金の、時間の平均
     };
@@ -46,14 +46,17 @@ export function observe({ seed, tactics }) {
                 else tally.ownRaids++;
             } else if (e.kind === 'spawn') {
                 if (e.side === 1) tally.enemySpawns[e.type]++;
-                else if (e.type === 'infantry' || e.type === 'bomber') tally.ownRaiders++;
+                else {
+                    tally.ownSpawns[e.type]++;
+                    if (e.type === 'infantry' || e.type === 'bomber') tally.ownRaiders++;
+                }
             }
         }
         tally.money += battle.sides[0].money;
         samples++;
     }
     tally.money = Math.round(tally.money / Math.max(1, samples));
-    tally.counts = tactics[0].rules.map((_, i) => battle.sides[0].counts[i] ?? 0);
+    tally.counts = (tactics[0].rules ?? []).map((_, i) => battle.sides[0].counts[i] ?? 0);
     tally.winner = battle.winner;
     return tally;
 }
@@ -65,7 +68,7 @@ export const MONEY_LEFT = 5000; // これより多く余らせていたら知ら
  * 観察（observe の配列）を短くまとめる。勝てなかった戦いを見る（全勝なら全部）
  * 返り値 { lines: [文…], mix: [{ type, percent }] }
  */
-export function summarize(tallies, tactic) {
+export function summarize(tallies, tactic, { manual = false } = {}) {
     const bad = tallies.filter((t) => t.winner !== 0);
     const list = bad.length > 0 ? bad : tallies;
     const sum = (key) => Object.fromEntries(ARM_TYPES.map((t) => [t, list.reduce((n, g) => n + g[key][t], 0)]));
@@ -92,7 +95,7 @@ export function summarize(tallies, tactic) {
     else if (bad.length > 0 && list.every((g) => g.ownRaids === 0)) lines.push('こちらの歩兵や爆撃機は、一度も敵陣に着けなかった');
 
     const money = Math.round(list.reduce((n, g) => n + g.money, 0) / list.length);
-    if (money >= MONEY_LEFT) lines.push(`お金が平均 ${money} 余っていた。出す行を増やすか、条件の数を下げよう`);
+    if (money >= MONEY_LEFT) lines.push(`お金が平均 ${money} 余っていた。${manual ? 'もっとこまめに出そう' : '出す行を増やすか、条件の数を下げよう'}`);
 
     const idle = tactic.rules.map((line, i) => (line.on && list.every((g) => !g.counts[i]) ? i + 1 : 0)).filter(Boolean);
     if (idle.length > 0) lines.push(`一度も動かなかったルール：${idle.join('・')}行目`);

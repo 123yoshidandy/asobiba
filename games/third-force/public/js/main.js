@@ -19,6 +19,8 @@ import { helpMarkup } from './help.js';
 import { music } from './music.js';
 import { createStageScreen } from './stage-screen.js';
 import { stageById } from './stages.js';
+import { createCommandScreen, foeOf } from './command-screen.js';
+import { createCommandBattle, normalizeManual } from './command.js';
 import { KEYS, store, loadRulesets, saveRulesets, newId, MAX_SAVED, migrateSave, loadResume } from './storage.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult } from './netplay/user-stats.js';
@@ -37,6 +39,7 @@ let settings = { tactic: 'b:sample', level: 'sample', ...store.load(KEYS.setting
 settings.level = normalizeLevel(settings.level);
 if (settings.tactic?.startsWith('b:')) settings.tactic = `b:${cpuId(settings.tactic.slice(2))}`;
 let editing = null;   // エディタで開いている { id（保存前は null） }
+let viewSpeed = 1;    // 観る対戦の速さ（指揮の速さとは別）
 let challenging = null; // 勝ち抜きから戦術を直しに来たときの、ステージの id
 let run = null;       // 再生中の対戦
 let onlineController = null;
@@ -107,22 +110,24 @@ function renderTitle() {
 
 // ---------- 対戦の再生 ----------
 
-function startBattle({ tactics, seed = createSeed(), mySide = 0, mode = 'cpu', origin = mode, names, level = null, startTick = 0, stage = null }) {
+function startBattle({ tactics, seed = createSeed(), mySide = 0, mode = 'cpu', origin = mode, names, level = null, startTick = 0, stage = null, command = null, speed = viewSpeed, paused = false }) {
     stopBattle();
-    const battle = createBattle({ seed, tactics });
+    const battle = command ? createCommandBattle({ seed, tactics, manual: command }) : createBattle({ seed, tactics });
     if (startTick > 0) advanceTo(battle, startTick);
     run = {
         // origin は元の対戦の種類。結果から見るリプレイは mode だけが 'replay' になる（ホーム・もう一度などは origin で分ける）
-        battle, mySide, mode, origin, names, level, stage, speed: run?.speed ?? 1, paused: false, last: performance.now(), acc: 0,
-        movedAt: performance.now(), record: { engine: ENGINE_VERSION, seed, tactics }, logIndex: battle.events.length, lastSaved: battle.time, sounds: {}, finished: false
+        battle, mySide, mode, origin, names, level, stage, speed, paused, last: performance.now(), acc: 0,
+        movedAt: performance.now(), record: { engine: ENGINE_VERSION, seed, tactics, ...(command ? { manual: command } : {}) }, logIndex: battle.events.length, lastSaved: battle.time, sounds: {}, finished: false
     };
-    $('match-title').textContent = mode === 'stage' ? `${stageById(stage.id).title}　第${stage.index + 1}戦` : mode === 'watch' ? '観戦' : mode === 'replay' ? 'リプレイ' : mode === 'online' ? 'オンライン対戦' : `${levelLabel(level)}と対戦`;
+    $('match-title').textContent = mode === 'command' ? `指揮　対 ${names[1 - mySide]}` : mode === 'stage' ? `${stageById(stage.id).title}　第${stage.index + 1}戦` : mode === 'watch' ? '観戦' : mode === 'replay' ? 'リプレイ' : mode === 'online' ? 'オンライン対戦' : `${levelLabel(level)}と対戦`;
     $('name-own').textContent = names[mySide];
     $('name-enemy').textContent = names[1 - mySide];
     $('log').innerHTML = '';
     renderSpeed();
     $('skip').textContent = '結果へ';
     showScene('game');
+    commandScreen.show(run);
+    $('speed').hidden = $('skip').hidden = mode === 'command';
     board.resize();
     updateHud();
     run.raf = requestAnimationFrame(frame);
@@ -130,7 +135,7 @@ function startBattle({ tactics, seed = createSeed(), mySide = 0, mode = 'cpu', o
 }
 
 // 「続きから」に残す対戦か（結果から見直す勝ち抜きの対戦は残さない）
-const saves = (r) => r?.mode === 'cpu' || (r?.mode === 'stage' && !r.stage.replay);
+const saves = (r) => r?.mode === 'cpu' || r?.mode === 'command' || (r?.mode === 'stage' && !r.stage.replay);
 
 function stopBattle() {
     if (run?.raf) cancelAnimationFrame(run.raf);
@@ -199,6 +204,7 @@ function updateHud() {
     $('money-own').textContent = own.money;
     $('money-enemy').textContent = enemy.money;
     $('clock').textContent = `${Math.floor(battle.time / TICKS_PER_SECOND)}秒`;
+    commandScreen.update();
 }
 
 function renderSpeed() {
@@ -211,7 +217,7 @@ function saveProgress() {
     if (!saves(run)) return;
     run.lastSaved = run.battle.time;
     if (run.battle.over) store.remove(KEYS.save);
-    else store.saveResume(KEYS.save, { kind: 'battle', record: run.record, tick: run.battle.time, names: run.names, level: run.level, ...(run.stage ? { stage: { id: run.stage.id, index: run.stage.index } } : {}) });
+    else store.saveResume(KEYS.save, { kind: run.mode === 'command' ? 'command' : 'battle', record: run.record, tick: run.battle.time, names: run.names, level: run.level, ...(run.stage ? { stage: { id: run.stage.id, index: run.stage.index } } : {}) });
 }
 
 function skipToEnd() {
@@ -229,6 +235,7 @@ function finishBattle() {
     if (saves(run)) store.remove(KEYS.save);
     const s = summaryOf(run.battle);
     const { mySide, mode } = run;
+    if (mode === 'command') $('skip').hidden = false; // 「結果を見る」で開き直せるようにする（盤の大きさは変えない）
     const won = s.winner === mySide;
     if (s.winner === null) music.play('notify');
     else if (mode === 'watch' || mode === 'replay') music.play('notify');
@@ -257,8 +264,14 @@ function showResult(s) {
     const st = s.stats;
     const row = (label, key) => `<tr><th>${label}</th><td>${st[mySide][key]}</td><td>${st[1 - mySide][key]}</td></tr>`;
     $('result-stats').innerHTML = `<tr><th></th><th>${esc(names[mySide])}</th><th>${esc(names[1 - mySide])}</th></tr>${row('出撃', 'spawned')}${row('撃破', 'killed')}${row('陣地への攻撃', 'raids')}${row('退却', 'retreats')}`;
-    const tactic = battle.tactics[mySide];
-    $('result-counts').innerHTML = tactic.rules.map((line, i) => `<li class="${line.on ? '' : 'off'}">${esc(lineText(line))}<span>${s.counts[mySide][i] ?? 0}回</span></li>`).join('') || '<li>行がありません</li>';
+    // 指揮の対戦は、ルールの発動回数の代わりに、出した兵器とお金の余りを出す
+    const manual = run.record.manual;
+    $('result-counts').hidden = $('result-counts-head').hidden = Boolean(manual);
+    $('result-command').hidden = !manual;
+    $('result-command').innerHTML = manual ? commandScreen.summaryMarkup(run.record, names[1 - mySide]) : '';
+    $('share-battle').hidden = Boolean(manual); // 手の出撃は、共有の URL には入らない
+    const tactic = run.record.tactics[mySide];
+    $('result-counts').innerHTML = manual ? '' : tactic.rules.map((line, i) => `<li class="${line.on ? '' : 'off'}">${esc(lineText(line))}<span>${s.counts[mySide][i] ?? 0}回</span></li>`).join('') || '<li>行がありません</li>';
     $('edit-from-result').hidden = origin === 'watch' || origin === 'replay';
     $('again').textContent = mode === 'watch' ? '次の観戦' : 'もう一度';
     const dialog = $('result-dialog');
@@ -298,7 +311,20 @@ function playRecord(record, mode = 'replay', names = null) {
 
 function resume() {
     const save = loadResume();
-    if (save?.kind === 'battle') {
+    if (save?.kind === 'command') {
+        try {
+            const tactics = save.record.tactics.map(normalizeTactic);
+            const command = normalizeManual(save.record.manual);
+            if (save.record.engine !== ENGINE_VERSION) throw new Error('この版では再現できない記録です');
+            // 急に始まらないように、止めた状態で戻る
+            startBattle({ tactics, seed: save.record.seed, names: save.names, mode: 'command', command, speed: commandScreen.speed(), paused: true, startTick: Math.min(save.tick, MAX_TICKS) });
+            return;
+        } catch {
+            store.remove(KEYS.save);
+            resume();
+            return;
+        }
+    } else if (save?.kind === 'battle') {
         try {
             const battle = battleFromRecord(save.record);
             if (save.stage) {
@@ -699,6 +725,24 @@ const stages = createStageScreen({
     sound: (name) => music.play(name)
 });
 
+// ---------- 指揮（手で出撃する） ----------
+
+function startCommand({ foe, tactic, help, speed }) {
+    startBattle({ tactics: [tactic, foe.tactic], names: ['あなた', foe.name], mode: 'command', command: { help, inputs: [] }, speed });
+}
+
+const commandScreen = createCommandScreen({
+    start: startCommand,
+    settings: () => settings,
+    save: (changes) => { Object.assign(settings, changes); saveSettings(); },
+    myTactic,
+    options: () => tacticOptions(tacticRef(settings.tactic) ? settings.tactic : 'b:sample'),
+    run: () => run,
+    refresh: () => saveProgress(),
+    toBoardY: (clientY) => board.toBoardY(clientY),
+    sound: (name) => music.play(name)
+});
+
 // ---------- 起動 ----------
 
 function setup() {
@@ -740,6 +784,7 @@ function setup() {
     });
     $('screen-tactics').addEventListener('click', onTacticsClick);
 
+    $('open-command').addEventListener('click', () => { commandScreen.open(); music.play('select'); });
     $('open-stages').addEventListener('click', () => { showScene('stages'); music.play('select'); });
     $('stages-back').addEventListener('click', () => { showScene('title'); music.play('cancel'); });
     $('challenge').addEventListener('click', backToStage);
@@ -766,7 +811,7 @@ function setup() {
     $('speed').addEventListener('click', (e) => {
         const b = e.target.closest('[data-speed]');
         if (!b || !run) return;
-        run.speed = Number(b.dataset.speed);
+        run.speed = viewSpeed = Number(b.dataset.speed);
         renderSpeed();
         music.play('select');
     });
@@ -774,6 +819,7 @@ function setup() {
         if (!run) return;
         run.paused = !run.paused;
         renderSpeed();
+        commandScreen.paused(run);
     });
     $('skip').addEventListener('click', () => {
         if (run?.summary) { if (run.stage) stages.showResult(run.stage); else showResult(run.summary); }
@@ -793,17 +839,18 @@ function setup() {
         $('result-dialog').close();
         if (run?.origin === 'online') return online.rematch();
         if (run?.origin === 'watch') return startWatch();
+        if (run?.origin === 'command') return commandScreen.begin();
         if (run?.origin === 'replay') return playRecord(run.record, 'replay', run.names); // 共有された記録
         startCpu(run?.level);
     });
     $('replay').addEventListener('click', () => {
         $('result-dialog').close();
         const { record, names, origin, mySide, level } = run;
-        startBattle({ tactics: record.tactics, seed: record.seed, names, mySide, level, origin, mode: origin === 'watch' ? 'watch' : 'replay' });
+        startBattle({ tactics: record.tactics, seed: record.seed, command: record.manual ?? null, names, mySide, level, origin, mode: origin === 'watch' ? 'watch' : 'replay' });
     });
     $('edit-from-result').addEventListener('click', () => {
         $('result-dialog').close();
-        const tactic = run.battle.tactics[run.mySide];
+        const tactic = run.record.tactics[run.mySide];
         const ref = settings.tactic;
         const own = rulesets.find((r) => r.id === ref);
         if (run.origin === 'online') online.leave();
@@ -829,7 +876,12 @@ function setup() {
     $('share-close').addEventListener('click', () => $('share-dialog').close());
 
     window.addEventListener('resize', () => { board.resize(); if (run) board.draw(run.battle, { mySide: run.mySide }); });
-    document.addEventListener('visibilitychange', () => { if (document.hidden && saves(run)) saveProgress(); });
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden || !saves(run)) return;
+        // 指揮は、戻ったときに手を出せないまま進まないように止める
+        if (run.mode === 'command' && !run.battle.over) { run.paused = true; renderSpeed(); commandScreen.paused(run); }
+        saveProgress();
+    });
 
     // ページの拡大を止める
     preventZoom();
@@ -844,7 +896,7 @@ function setup() {
     online.boot();
     // 確かめるときに使う
     window.__app = {
-        get run() { return run; }, get editor() { return editor; }, get rulesets() { return rulesets; }, online, stages,
+        get run() { return run; }, get editor() { return editor; }, get rulesets() { return rulesets; }, online, stages, command: commandScreen,
         startCpu, startWatch, skipToEnd, openEditor
     };
 }

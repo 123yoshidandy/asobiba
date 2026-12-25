@@ -107,6 +107,7 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
         const { series, tactic } = state;
         const first = !progress[stage.id];
         progress = recordStage(progress, stage.id, series.stars);
+        renderList(); // 窓の後ろの一覧も、今の星に合わせる
         $('stage-result-title').textContent = series.cleared ? '突破！' : '突破ならず';
         $('stage-result-title').classList.toggle('win', series.cleared);
         const rows = series.games.map((g, i) => `<li><span class="${g.win ? 'won' : 'lost'}">第${i + 1}戦 ${outcome(g)}</span>
