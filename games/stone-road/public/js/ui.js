@@ -49,6 +49,7 @@ class UI {
         this.fresh = false;     // 直前の手を動かして見せるか
         this.resultTimer = null;
         this.resultShown = false;
+        this.steppedAt = -Infinity; // 「置いて進む」を押した時刻（二度押しの判定）
         this.online = new NetplayLobby({
             title: Board.TITLE,
             game: GAME,
@@ -240,7 +241,12 @@ class UI {
         });
         $('#board').addEventListener('click', (event) => {
             const target = event.target.closest('[data-act]');
-            if (target) this.onBoard(target.dataset);
+            if (!target) return;
+            // 「置いて進む」の直後の2回目の押しは、同じ場所に出た「全部置く」などに当たるので捨てる（キーボードは detail が 0）
+            const next = ['go', 'finish'].includes(target.dataset.act);
+            if (next && event.detail > 0 && performance.now() - this.steppedAt < 400) return;
+            if (target.dataset.act === 'go') this.steppedAt = performance.now();
+            this.onBoard(target.dataset);
         });
     }
 

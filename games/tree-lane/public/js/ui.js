@@ -195,6 +195,8 @@ export default class UI {
             if (!el || el.disabled) return;
             if (el.dataset.end === 'result') return $('#result').showModal();
             if (el.dataset.end === 'again') return $('#again').click();
+            // 操作した直後の2回目の押しは、もう1枚引くなどの次の操作になるので捨てる（キーボードは detail が 0）
+            if (el.dataset.cmd && event.detail > 0 && performance.now() - this.sentAt < 400) return undefined;
             if (el.dataset.cmd) return this.send(JSON.parse(el.dataset.cmd));
             const command = Board.onTap(el, this.context());
             if (command) return this.send(command);
@@ -232,6 +234,7 @@ export default class UI {
         if (!this.canAct()) return;
         this.hint = null;
         this.sel = {};
+        this.sentAt = performance.now();
         this.controller.send(command);
     }
 

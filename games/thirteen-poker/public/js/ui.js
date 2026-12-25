@@ -207,6 +207,8 @@ export default class UI {
             if (el.disabled) return undefined;
             if (el.dataset.end === 'result') return $('#result').showModal();
             if (el.dataset.end === 'again') return $('#again').click();
+            // 「決定」の直後の2回目の押しは、同じ場所に出た「次へ」に当たり結果を読み飛ばすので捨てる（キーボードは detail が 0）
+            if (el.dataset.cmd && event.detail > 0 && performance.now() - this.switchedAt < 400) return undefined;
             if (el.dataset.cmd) return this.send(JSON.parse(el.dataset.cmd));
             if (el.dataset.act) return this.act(el.dataset.act);
             if (!this.arranging()) return undefined;
@@ -304,6 +306,7 @@ export default class UI {
         const key = `${view.round}:${view.you}:${view.phase}`;
         if (this.arrangeKey !== key) {
             this.arrangeKey = key;
+            this.switchedAt = performance.now();
             this.sel = Board.emptyArrange();
         }
         this.render();
