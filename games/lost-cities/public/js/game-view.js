@@ -5,11 +5,13 @@
  * 画面はビューだけを見て描く。オンライン対戦では、このビューをそのまま各端末に送る
  */
 
-import { COLORS, expeditionScore } from './game.js';
+import { colorsOf, expeditionScore } from './game.js';
 
 // seat：見る人の席（null なら観戦者）。since：このログの数より後だけを送る。events：演出用のイベントを入れるか
 export function createGameView(game, seat, { since = 0, events = true } = {}) {
+    const colors = colorsOf(game);
     return {
+        ...(game.options.sixth && { sixth: true }),
         you: seat,
         players: game.players.map(p => ({
             id: p.id,
@@ -17,11 +19,11 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
             isCPU: p.isCPU,
             handCount: p.hand.length,
             hand: p.id === seat ? [...p.hand] : null,
-            expeditions: Object.fromEntries(COLORS.map(c => [c, [...p.expeditions[c]]])),
-            scores: Object.fromEntries(COLORS.map(c => [c, expeditionScore(p.expeditions[c])])),
+            expeditions: Object.fromEntries(colors.map(c => [c, [...p.expeditions[c]]])),
+            scores: Object.fromEntries(colors.map(c => [c, expeditionScore(p.expeditions[c])])),
             total: p.total
         })),
-        discards: Object.fromEntries(COLORS.map(c => [c, [...game.discards[c]]])),
+        discards: Object.fromEntries(colors.map(c => [c, [...game.discards[c]]])),
         deckCount: game.deck.length,
         justDiscarded: game.justDiscarded,
         round: game.round,

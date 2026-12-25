@@ -6,7 +6,7 @@
  * 引く：引ける捨て場の一番上が光る。捨て場を押すか、下の「山札から引く」
  */
 
-import { CARDS, COLORS, COLOR_NAMES, ROUND_OPTIONS, DEFAULT_ROUNDS, expeditionScore, canPlace, cardName, EXPEDITION_COST, LONG_BONUS, LONG_COUNT } from './game.js';
+import { CARDS, COLOR_NAMES, colorsOf, ROUND_OPTIONS, DEFAULT_ROUNDS, expeditionScore, canPlace, cardName, EXPEDITION_COST, LONG_BONUS, LONG_COUNT } from './game.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { music } from './music.js';
@@ -34,9 +34,9 @@ const scoreClass = (n) => (n > 0 ? 'plus' : n < 0 ? 'minus' : 'zero');
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const saved = loadJson(key, {});
-        return { rounds: ROUND_OPTIONS.includes(saved.rounds) ? saved.rounds : DEFAULT_ROUNDS, level: normalizeLevel(saved.level) };
+        return { rounds: ROUND_OPTIONS.includes(saved.rounds) ? saved.rounds : DEFAULT_ROUNDS, level: normalizeLevel(saved.level), sixth: saved.sixth === true };
     } catch {
-        return { rounds: DEFAULT_ROUNDS, level: 'normal' };
+        return { rounds: DEFAULT_ROUNDS, level: 'normal', sixth: false };
     }
 }
 
@@ -72,7 +72,7 @@ export default class UI {
             cpuStepDelayMs: 900,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [cpuLevelSetting()],
+            settings: [{ key: 'sixth', label: '探検', options: [{ value: 0, label: '5色' }, { value: 1, label: '6色（紫も）' }] }, cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.render(),
             onError: (message) => {
@@ -154,7 +154,7 @@ export default class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        this.startGame({ players: [{ name: currentUser() || 'あなた', isCPU: false }, { name: CPU_NAME, isCPU: true }], options: { rounds: this.settings.rounds }, level: this.settings.level });
+        this.startGame({ players: [{ name: currentUser() || 'あなた', isCPU: false }, { name: CPU_NAME, isCPU: true }], options: { rounds: this.settings.rounds, ...(this.settings.sixth && { sixth: true }) }, level: this.settings.level });
     }
 
     stopGame() {
@@ -174,6 +174,13 @@ export default class UI {
             const button = event.target.closest('button[data-rounds]');
             if (!button) return;
             this.settings.rounds = Number(button.dataset.rounds);
+            saveSettings(this.settings);
+            this.renderRoundsSelect();
+        });
+        $('#colors-select').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-colors]');
+            if (!button) return;
+            this.settings.sixth = button.dataset.colors === '6';
             saveSettings(this.settings);
             this.renderRoundsSelect();
         });
@@ -299,6 +306,9 @@ export default class UI {
         document.querySelectorAll('#rounds-select button').forEach(button => {
             button.setAttribute('aria-checked', String(Number(button.dataset.rounds) === this.settings.rounds));
         });
+        document.querySelectorAll('#colors-select button').forEach(button => {
+            button.setAttribute('aria-checked', String((button.dataset.colors === '6') === this.settings.sixth));
+        });
         document.querySelectorAll('#cpu-level button').forEach(button => {
             button.setAttribute('aria-checked', String(button.dataset.level === this.settings.level));
         });
@@ -367,6 +377,10 @@ export default class UI {
         const view = this.controller.getView();
         const before = captureAnchors();
         this.view = view;
+        // 列の数（6色目があれば6）
+        const count = colorsOf(view).length;
+        $('#screen-game').style.setProperty('--colors', String(count));
+        $('#screen-game').classList.toggle('six', count > 5);
         const fresh = view.events.filter(e => e.seq > this.lastSeq);
         const roundEnd = fresh.find(e => e.type === 'roundEnd');
         if (roundEnd) this.roundPending = true; // 描く前に立てる
@@ -408,7 +422,7 @@ export default class UI {
         if (!controller || controller.isOnline || controller.game.players.filter(p => !p.isCPU).length !== 1) return;
         recordResult({
             game: 'lost-cities',
-            id: `lost-cities-${controller.game.options.seed}`,
+            id: `lost-cities-${controller.game.options.seed}${controller.game.options.sixth ? '-six' : ''}`,
             outcome: outcomeFromWinners(view.winners, view.you, view.players.length)
         });
     }
@@ -437,7 +451,7 @@ export default class UI {
     renderRival() {
         const view = this.view;
         const rival = view.players[1 - view.you];
-        const round = COLORS.reduce((s, c) => s + rival.scores[c], 0);
+        const round = colorsOf(view).reduce((s, c) => s + rival.scores[c], 0);
         $('#rival').className = `rival ${view.current === rival.id && view.phase !== 'end' ? 'active' : ''}`;
         $('#rival').innerHTML = `<span class="r-name">${escapeHtml(rival.name)}</span>
             <span id="rival-hand" class="rival-hand" title="手札">${cardBackHtml('mini')}<b>${rival.handCount}</b></span>
@@ -466,9 +480,10 @@ export default class UI {
             return `<div class="exp c-${color} ${target ? 'target' : ''}" data-color="${color}" ${target ? 'role="button"' : ''}>
                 ${mine ? '' : scoreHtml}<div class="chips">${cards.map(chip).join('')}</div>${mine ? scoreHtml : ''}</div>`;
         };
-        $('#rival-expeditions').innerHTML = COLORS.map(c => column(rival, c, false)).join('');
-        $('#my-expeditions').innerHTML = COLORS.map(c => column(me, c, true)).join('');
-        const round = COLORS.reduce((s, c) => s + me.scores[c], 0);
+        const colors = colorsOf(view);
+        $('#rival-expeditions').innerHTML = colors.map(c => column(rival, c, false)).join('');
+        $('#my-expeditions').innerHTML = colors.map(c => column(me, c, true)).join('');
+        const round = colors.reduce((s, c) => s + me.scores[c], 0);
         $('#my-round').className = `round-score ${scoreClass(round)}`;
         $('#my-round').textContent = signed(round);
         $('#me-label').className = `me-label ${view.current === me.id && view.phase !== 'end' ? 'active' : ''}`;
@@ -479,7 +494,7 @@ export default class UI {
         const picked = this.picked;
         const drawing = this.myTurn('draw');
         const move = this.rivalMove()?.play;
-        $('#discards').innerHTML = COLORS.map(color => {
+        $('#discards').innerHTML = colorsOf(view).map(color => {
             const pile = view.discards[color];
             const top = pile.at(-1);
             const target = (picked !== null && CARDS[picked].color === color) || (drawing && this.canDrawFrom(color));
@@ -526,7 +541,7 @@ export default class UI {
         const order = [view.you, 1 - view.you];
         const results = order.map(seat => event.results.find(r => r.seat === seat));
         const head = `<tr><th></th>${order.map(seat => `<th>${escapeHtml(view.players[seat].name)}</th>`).join('')}</tr>`;
-        const rows = COLORS.map(color => `<tr><th>${icon(color, `th-icon c-${color}`)}</th>${results.map(r => {
+        const rows = colorsOf(view).map(color => `<tr><th>${icon(color, `th-icon c-${color}`)}</th>${results.map(r => {
             const started = r.expeditions[color].length > 0;
             return `<td class="${started ? scoreClass(r.scores[color]) : 'none'}">${started ? `${signed(r.scores[color])}<small class="formula">${formula(r.expeditions[color])}</small>` : '−'}</td>`;
         }).join('')}</tr>`).join('');

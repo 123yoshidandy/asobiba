@@ -11,7 +11,7 @@
  * - strong（つよい）は、揺れも2番目の手もほとんどない
  */
 
-import { CARDS, COLORS, canPlace } from './game.js';
+import { CARDS, canPlace, colorsOf } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
@@ -63,7 +63,7 @@ export function runCpuStep(game, seat = game.current, profile) {
         console.error(error);
     }
     if (command && game.applyCommand(seat, command)) return true;
-    if (game.phase === 'draw') return game.applyCommand(seat, { type: 'draw', from: 'deck' }) || COLORS.some(from => game.applyCommand(seat, { type: 'draw', from }));
+    if (game.phase === 'draw') return game.applyCommand(seat, { type: 'draw', from: 'deck' }) || colorsOf(game).some(from => game.applyCommand(seat, { type: 'draw', from }));
     return game.players[seat].hand.some(card => game.applyCommand(seat, { type: 'play', card, to: 'discard' }));
 }
 
@@ -125,7 +125,7 @@ function playCandidates(view, seat) {
 function drawCandidates(view, seat) {
     const me = view.players[seat];
     const list = view.deckCount > 0 ? [{ command: { type: 'draw', from: 'deck' }, score: 0 }] : [];
-    COLORS.forEach(color => {
+    colorsOf(view).forEach(color => {
         const pile = view.discards[color];
         const top = pile.at(-1);
         if (top === undefined || top === view.justDiscarded) return;

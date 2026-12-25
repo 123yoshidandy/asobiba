@@ -12,18 +12,24 @@ import { runCpuStep, isCpuTurn, normalizeLevel, PROFILES } from '../../public/js
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
-const level = levelSettings(normalizeLevel);
+// 6色目（紫）を入れるか。この設定がない古い部屋は、5色
+const colors = {
+    defaults: () => ({ sixth: 0 }),
+    validate: (patch, current) => ({ sixth: Number(patch?.sixth ?? current?.sixth) === 1 ? 1 : 0 })
+};
+
+const level = levelSettings(normalizeLevel, { base: colors });
 
 export default level.remember({
     minPlayers: 2,
     maxPlayers: 2,
     allowCpu: true,
 
-    // ロビーで CPU の強さを選ぶ
+    // ロビーで、探検の色の数と CPU の強さを選ぶ
     settings: level,
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
-    create: ({ players, random }) => new Game(players, { seed: Math.floor(random() * 2 ** 32) }),
+    create: ({ players, random, settings }) => new Game(players, { seed: Math.floor(random() * 2 ** 32), sixth: settings?.sixth === 1 }),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
     persist: (game) => game.persist(),

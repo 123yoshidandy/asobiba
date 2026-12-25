@@ -39,6 +39,10 @@
                     <button type="button" role="radio" data-rounds="1">1ラウンド</button>
                     <button type="button" role="radio" data-rounds="3">3ラウンド</button>
                 </div>
+                <div id="colors-select" class="segmented" role="radiogroup" aria-label="探検の色の数">
+                    <button type="button" role="radio" data-colors="5">5色</button>
+                    <button type="button" role="radio" data-colors="6">6色（紫も）</button>
+                </div>
                 <div id="cpu-level" class="segmented" role="radiogroup" aria-label="CPU の強さ">
                     <button type="button" role="radio" data-level="easy">やさしい</button>
                     <button type="button" role="radio" data-level="normal">ふつう</button>
@@ -79,14 +83,14 @@
     </main>
 
     <!-- ラウンドの結果 -->
-    <dialog id="round-result" class="sheet">
+    <dialog id="round-result" closedby="none" class="sheet">
         <h2 id="round-title" tabindex="-1" autofocus></h2>
         <table id="round-table" class="score-table"></table>
         <div class="buttons"><button id="next-round" class="btn primary">次のラウンドへ</button></div>
     </dialog>
 
     <!-- 最後の結果 -->
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <table id="result-table" class="score-table"></table>
         <div class="buttons">
@@ -102,7 +106,7 @@
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
             <p>5つの探検（黄・青・白・緑・赤）にカードを並べて、得点を競います。決めた数のラウンドの合計が多い方の勝ちです。</p>
-            <p>6色目を加える遊び方はありません。</p>
+            <p>タイトルで「6色」を選ぶと、紫の探検が加わります。</p>
             <h3>手番</h3>
             <p>手札から1枚を<strong>出し</strong>、1枚を<strong>引き</strong>ます。手札はいつも8枚です。</p>
             <ul class="help-list">
@@ -116,9 +120,12 @@
             <div data-pic="order"></div>
             <div data-pic="wager"></div>
             <h3>得点</h3>
-            <p>始めた探検ごとに、（数字の合計 − <strong>20</strong>）×（握手の枚数 + 1）。8枚以上なら、さらに <strong>+20</strong>。始めていない色は0点です。少ない数字で始めると、マイナスになります。</p>
+            <p>始めた探検ごとに、（数字の合計 − <strong>20</strong>）×（握手の枚数 + 1）。8枚以上なら、さらに <strong>+20</strong>（この分は倍にしません）。始めていない色は0点です。少ない数字で始めると、マイナスになります。</p>
             <div data-pic="score"></div>
             <div data-pic="long"></div>
+            <h3 data-tab="6色">6色目の探検</h3>
+            <p>紫のカード12枚（2〜10 と握手3枚）を足して、<strong>72枚</strong>で遊びます。探検と捨て場が6つになるだけで、置き方・得点・終わりの決まりは同じです。山札が長いぶん手番は増えますが、始められる探検も増えます。</p>
+            <div data-pic="sixth"></div>
             <h3 data-tab="終わり">ラウンドの終わり</h3>
             <p>山札の最後の1枚を引いたら、すぐに終わります。</p>
             <div data-pic="end"></div>
