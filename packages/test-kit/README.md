@@ -11,6 +11,7 @@
 | `test-kit/pwa.js` | `describePwa(publicDir, { css, pending })`、`CHECKS` | service worker の先読み、manifest、アイコン |
 | `test-kit/online.js` | `testOnline({ definition, suggest, pick, ... })`、`randomKeysIn` | オンライン対戦の部屋で、始めて終局まで遊ぶ・再接続・退出・観戦・ビューにシードがないこと |
 | `test-kit/picker.js` | `createMovePicker({ definition, suggest, pick })` | 部屋の状態から、その席が打てる一手を選ぶ。vitest に頼らない（`scripts/online-e2e.mjs` も使う） |
+| `test-kit/fast-forward.js` | `withFastForward(definition)` | 時刻で進むゲームを、時計を進めずに終局まで打つための包み。操作の `advance`（刻み）の分だけ早送りする。本番の定義には早送りを入れない |
 | `test-kit/resume.js` | `describeResume({ Controller, loadSaved, ... })`、`createMemoryStorage` | 「続きから」の保存・読み込み・壊れた保存 |
 | `test-kit/undo.js` | `describeUndo({ Controller, definition, ... })` | 「待った」（CPU 戦で人は1人） |
 | `test-kit/hint.js` | `describeHint({ makeGame, suggest, step, ... })` | おすすめの手だけで最後まで進むこと、状態が変わらないこと |
