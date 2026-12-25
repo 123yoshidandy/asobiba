@@ -29,7 +29,8 @@ const SHARED = new WeakSet(Object.values(CARDS));
 // 局面の点数の調整値（0 なら、その見込みを数えない）。scripts/cpu-match.mjs の duel で、値を変えた CPU どうしを戦わせて選ぶ
 //   reply：次の相手の番に、バトルポケモンが受けるダメージ・きぜつの損の重み
 //   next：次の自分の番に使えそうなワザの見込みの重み
-export const DEFAULT_TUNING = Object.freeze({ reply: 0, next: 0 });
+//   pivot：1 なら、バトルポケモンにエネルギーをつけてにげ、ベンチのポケモンでワザを使う手も先読みする
+export const DEFAULT_TUNING = Object.freeze({ reply: 0, next: 0, pivot: 0 });
 let tuning = DEFAULT_TUNING;
 
 let simDepth = 0; // 写しの中で判断しているときは 1 以上（写しの中では、選択への答えを先読みしない）
@@ -668,6 +669,7 @@ function stillLegal(legal, command) {
     if (command.type === 'useAbility') return legal.abilities.includes(command.target);
     if (command.type === 'retreat') return legal.retreat.includes(command.target);
     if (command.type === 'useStadium') return legal.stadium;
+    if (command.type === 'attachEnergy') return Boolean(legal.hand[command.uid]?.includes(command.target));
     return true;
 }
 
@@ -711,7 +713,26 @@ function planCandidates(ctx) {
         const value = trial(game, player.id, [command], undefined, base);
         if (value > base.value + IMPROVE && (!best || value > best.value)) best = { value, command };
     }
+    if (tuning.pivot && base.command.type !== 'attack' && legal.retreat.length === 0) {
+        for (const commands of pivotCandidates(ctx)) {
+            const value = trial(game, player.id, commands);
+            if (value > base.value + IMPROVE && (!best || value > best.value)) best = { value, command: commands[0] };
+        }
+    }
     return best;
+}
+
+// エネルギーをバトルポケモンにつけてから、もうワザを使えるベンチのポケモンへにげる手（にげる先は、ワザの強い順に2匹まで）
+function pivotCandidates({ game, player, legal, cardOf }) {
+    const { active } = player;
+    if (!active || game.turnState.energyAttached || game.turnState.retreated) return [];
+    const ready = player.bench.filter(pokemon => readyToAttack(game, pokemon))
+        .sort((a, b) => maxDamageAgainst(game, player, b, game.opponentOf(player).active) - maxDamageAgainst(game, player, a, game.opponentOf(player).active))
+        .slice(0, 2);
+    if (ready.length === 0) return [];
+    const energies = Object.keys(legal.hand).filter(uid => cardOf(uid).kind === 'energy' && legal.hand[uid].includes(active.id));
+    const distinct = [...new Map(energies.map(uid => [cardOf(uid).id, uid])).values()];
+    return distinct.flatMap(uid => ready.map(pokemon => [{ type: 'attachEnergy', uid, target: active.id }, { type: 'retreat', target: pokemon.id }]));
 }
 
 // エネルギーの育て先：ワザ（進化した後のワザもふくむ）に足りないエネルギーが減るポケモン
