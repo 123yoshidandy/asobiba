@@ -70,6 +70,8 @@
                 <button id="again-board" type="button" class="btn primary end-btn" hidden>もう一度</button>
                 <button id="result-open" type="button" class="btn secondary end-btn" hidden>結果</button>
                 <button id="undo" class="icon-btn" aria-label="待った" title="待った"><svg class="ico" aria-hidden="true"><use href="#i-undo"/></svg></button>
+                <button id="offer-draw" class="icon-btn" aria-label="引き分けを提案" title="引き分けを提案"><svg class="ico" aria-hidden="true"><use href="#i-draw"/></svg></button>
+                <button id="resign" class="icon-btn" aria-label="投了" title="投了"><svg class="ico" aria-hidden="true"><use href="#i-flag"/></svg></button>
                 <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
                 <button id="hint" type="button" class="icon-btn" aria-label="ヒント" title="ヒント"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.5 1.1 1.3 1.1 2.1V16h5v-.1c0-.8.4-1.6 1.1-2.1A6 6 0 0 0 12 3z"/></svg></button>
                 <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="ico" aria-hidden="true"><use href="#i-help"/></svg></button>
@@ -104,6 +106,26 @@
     </dialog>
 
     <!-- 遊び方 -->
+    <!-- 引き分けの提案への答え -->
+    <dialog id="draw-offer" closedby="none" class="sheet small">
+        <h2 tabindex="-1" autofocus>引き分けの提案</h2>
+        <p id="draw-offer-text" class="center"></p>
+        <div class="buttons">
+            <button id="draw-accept" class="btn primary">受ける</button>
+            <button id="draw-decline" class="btn secondary">断る</button>
+        </div>
+    </dialog>
+
+    <!-- 投了の確認 -->
+    <dialog id="confirm-resign" class="sheet small">
+        <h2 tabindex="-1" autofocus>投了しますか</h2>
+        <p id="resign-text" class="center"></p>
+        <div class="buttons">
+            <button id="resign-yes" class="btn primary">投了する</button>
+            <button class="btn secondary" data-close>続ける</button>
+        </div>
+    </dialog>
+
     <dialog id="help" class="sheet help">
         <h2 tabindex="-1" autofocus>遊び方</h2>
         <div class="help-body" id="help-body" data-help-tabs></div>

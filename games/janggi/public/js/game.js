@@ -12,18 +12,19 @@
  * - 王どうしが向かい合った直後の手番は、向かい合いを解くか、休んで受ける。受けると点の多い側の勝ち
  * - 同じ局面（手番も同じ）が3回出たら点で決める。片方だけが王手をかけ続けた繰り返しは、かけ続けた側の負け
  * - 駒を取らない手が100手（双方50手ずつ）続いたら点で決める
- * - 点は 車13・砲7・馬5・象3・士3・卒2 の合計で、漢に 1.5 点を足すので、引き分けはない
+ * - 点は 車13・砲7・馬5・象3・士3・卒2 の合計で、漢に 1.5 点を足すので、点の勝負に引き分けはない（引き分けは、提案して合意したときだけ。投了・提案は draw-offer.js）
  */
 
 import { CHO, HAN, startBoard, placeFormation, legalMoves, legalMovesFrom, pseudoMovesFrom, inCheck, facing, canPass, kingSquare, pointsOf, positionKey, pieceChar, formationText, FORMATIONS, SIDE_NAME, CELLS, rowOf, colOf } from './rules.js';
 import { withClock } from './clock-kit.js';
+import { withDrawOffer, OFFER_FIELDS } from './draw-offer.js';
 
 export const PLAYERS = 2;
 export const NO_CAPTURE_LIMIT = 100;
 const MAX_LOGS = 500;
 const MAX_EVENTS = 150;
 
-export const COMMAND_FIELDS = { move: ['from', 'to'], pass: [], setup: ['formation'] };
+export const COMMAND_FIELDS = { move: ['from', 'to'], pass: [], setup: ['formation'], ...OFFER_FIELDS };
 const DRAW_WARNING_MOVES = 10;
 
 export const coordName = (sq) => `${'abcdefghi'[colOf(sq)]}${10 - rowOf(sq)}`;
@@ -245,10 +246,13 @@ class Game {
             bikjang: '王の向かい合いを受けた',
             repeat: '同じ局面が3回',
             perpetual: '王手をかけ続けた反則',
-            norun: '駒を取らずに長く続いた'
+            norun: '駒を取らずに長く続いた',
+            resign: '投了',
+            agreement: '合意'
         }[reason];
         const byPoints = ['bikjang', 'repeat', 'norun'].includes(reason);
-        this.log(`終わり：${this.players[winner].name}（${SIDE_NAME[this.seatSide(winner)]}）の勝ち（${why}${byPoints ? `。${pointsText(this.points())}` : ''}）`);
+        if (winner === null) this.log(`終わり：引き分け（${why}）`);
+        else this.log(`終わり：${this.players[winner].name}（${SIDE_NAME[this.seatSide(winner)]}）の勝ち（${why}${byPoints ? `。${pointsText(this.points())}` : ''}）`);
         this.pushEvent({ type: 'end', winner, reason });
     }
 
@@ -293,4 +297,4 @@ class Game {
 export { CHO, HAN };
 
 // 持ち時間（options.clock。clock-kit.js）。並べ方を選ぶあいだは時計を動かさない
-export default withClock(Game, { setup: (game) => game.phase === 'setup' });
+export default withDrawOffer(withClock(Game, { setup: (game) => game.phase === 'setup' }));
