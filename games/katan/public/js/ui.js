@@ -14,7 +14,7 @@ import { LOCAL_SELF_NAME } from './player-name.js';
 import Game, {
     MIN_PLAYERS, MAX_PLAYERS, RESOURCES, RESOURCE_NAMES, COSTS, DEV_NAMES, PIECE_NAMES, hasCards, countCards, allRejected
 } from './game.js';
-import { GEOMETRY, harborAtVertices } from './board.js';
+import { geometryOf, harborAtVertices } from './board.js';
 import { renderBoard, injectSymbols, resourceIcon, pieceIcon, vertexPips, PLAYER_COLORS } from './board-view.js';
 import { runCpuStep, normalizeLevel } from './cpu-player.js';
 import { unlockSound, playEffect, onSoundChange } from './sound.js';
@@ -36,6 +36,7 @@ const STAMP_MS = 2500;
 const NEWS_ICONS = 3; // 相手の札に出す、したことの数（新しいものから）
 // 結果の内訳の列（pointBreakdown の項目）
 const POINT_COLUMNS = { settlement: '開拓地', city: '都市', longestRoad: '交易路', largestArmy: '騎士力', victoryPoint: 'カード' };
+const SEA_POINT_COLUMNS = { island: '島', ...POINT_COLUMNS }; // 航海
 const STAMPS = ['👍', '🙏', '😮', '😭', '🤝', '🎉']; // 対戦中に送れるスタンプ（サーバーの定義の stamps と同じ）
 const TITLE_SEED = 20261020;     // タイトル画面の絵に使う盤面
 
@@ -64,7 +65,7 @@ function element(tag, { className, text, onClick, disabled, title, label } = {},
 // 切り替えボタン（.segmented）の選択を描く
 function selectSegment(group, value) {
     group.querySelectorAll('button').forEach(button => {
-        const selected = (button.dataset.mode ?? button.dataset.count ?? button.dataset.level ?? button.dataset.length) === value;
+        const selected = (button.dataset.mode ?? button.dataset.count ?? button.dataset.level ?? button.dataset.length ?? button.dataset.map) === value;
         button.classList.toggle('selected', selected);
         button.setAttribute('aria-checked', String(selected));
     });
@@ -186,6 +187,7 @@ export default class UI {
         this.setPlayerCount(setup.count, setup.seats);
         this.setGameMode(setup.mode ?? 'classic');
         this.setLength(setup.length);
+        this.setMap(setup.map);
         $('resume').classList.toggle('hidden', !peekSavedGame());
         $('start-local').classList.toggle('primary', $('resume').classList.contains('hidden')); // 途中の対局があるときは「続きから」が主
         this.showScreen('setup');
@@ -222,6 +224,10 @@ export default class UI {
         $('length-select').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-length]');
             if (button) this.setLength(button.dataset.length);
+        });
+        $('map-select').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-map]');
+            if (button) this.setMap(button.dataset.map);
         });
         guardStart($('start-local'), peekSavedGame, () => this.startLocal());
         $('resume').addEventListener('click', () => {
@@ -308,9 +314,11 @@ export default class UI {
 
         // 手番の操作
         $('act-roll').addEventListener('click', () => this.send({ type: 'roll' }));
-        ['road', 'settlement', 'city'].forEach(piece => {
+        ['road', 'ship', 'settlement', 'city'].forEach(piece => {
             $(`act-${piece}`).addEventListener('click', () => {
-                this.mode = this.mode === piece ? null : piece;
+                const view = this.view();
+                if (view && this.linkChoosing(view)) this.link = piece;
+                else this.mode = this.mode === piece ? null : piece;
                 this.draft = null;
                 this.renderGame();
             });
@@ -502,11 +510,17 @@ export default class UI {
         selectSegment($('length-select'), this.gameLength);
     }
 
+    // 開始画面の盤（basic / islands）
+    setMap(map) {
+        this.gameMap = map === 'islands' ? 'islands' : 'basic';
+        selectSegment($('map-select'), this.gameMap);
+    }
+
     // saved（途中のローカル対戦）を渡すと、記録から再現して続きから遊ぶ
     startLocal(players = null, saved = null) {
         if (!players) {
             players = this.readSeats();
-            saveSetup({ count: players.length, seats: players, mode: this.gameMode, length: this.gameLength });
+            saveSetup({ count: players.length, seats: players, mode: this.gameMode, length: this.gameLength, map: this.gameMap });
             // リアルタイムは全員が同時に動くので、同じ端末では人間1人まで
             if (this.gameMode === 'realtime' && players.filter(p => !p.isCPU).length > 1) {
                 this.toast('リアルタイムは、人間1人とCPUで遊ぶモードです（人間どうしはオンライン対戦で）');
@@ -514,10 +528,12 @@ export default class UI {
             }
             this.localMode = this.gameMode;
             this.localShort = this.gameLength === 'short';
+            this.localMap = this.gameMap;
         }
         if (saved) {
             this.localMode = saved.options.mode ?? 'classic';
             this.localShort = saved.options.short === true;
+            this.localMap = saved.options.map ?? 'basic';
         }
         this.controller?.stop?.();
         this.localPlayers = players;
@@ -529,7 +545,7 @@ export default class UI {
         this.controller = new LocalGameController(players, {
             onUpdate: () => this.renderGame(),
             onError: (message) => this.toast(message)
-        }, { mode: this.localMode, short: this.localShort, saved, level: this.cpuLevel });
+        }, { mode: this.localMode, short: this.localShort, map: this.localMap, saved, level: this.cpuLevel });
         $('stamp-button').classList.add('hidden');
         this.showScreen('game');
         this.renderGame();
@@ -547,7 +563,7 @@ export default class UI {
             hydrate: hydrateGameView,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [{ key: 'mode', label: 'モード', options: [{ value: 'classic', label: '通常' }, { value: 'realtime', label: 'リアルタイム' }] }, { key: 'length', label: '長さ', options: [{ value: 'normal', label: 'ふつう' }, { value: 'short', label: '短い' }] }, cpuLevelSetting()],
+            settings: [{ key: 'mode', label: 'モード', options: [{ value: 'classic', label: '通常' }, { value: 'realtime', label: 'リアルタイム' }] }, { key: 'length', label: '長さ', options: [{ value: 'normal', label: 'ふつう' }, { value: 'short', label: '短い' }] }, { key: 'map', label: '盤', options: [{ value: 'basic', label: '基本' }, { value: 'islands', label: '航海' }] }, cpuLevelSetting()],
             onStart: (controller) => {
                 // 新しい対戦：前の盤面の記憶を捨てて、盤面を出す（スタンプと、リアルタイムの初期配置の ping は対戦中のコントローラーに足す）
                 if (this.controller !== controller) this.controller?.stop?.();
@@ -708,20 +724,41 @@ export default class UI {
     spotsFor(view, piece) {
         const options = view.options;
         if (!options) return [];
-        return { road: options.roadSpots, settlement: options.settlementSpots, city: options.citySpots }[piece];
+        return { road: options.roadSpots, ship: options.shipSpots ?? [], settlement: options.settlementSpots, city: options.citySpots }[piece];
+    }
+
+    // 航海の初期配置と街道建設は、道と船のどちらを置くかをボタンで選ぶ
+    linkChoosing(view) {
+        if (!view.board.sea || !view.isMyTurn || !view.options) return false;
+        return view.phase === 'setup' ? view.setup.step === 'road' : view.pending?.type === 'roadBuilding';
+    }
+
+    canPickLink(view, piece) {
+        return (piece === 'road' || piece === 'ship') && view.me.pieces[piece] > 0 && this.spotsFor(view, piece).length > 0;
+    }
+
+    // 今置くもの（road / ship）。選んでいなければおすすめ、置けなければもう一方
+    currentLink(view) {
+        if (!view.board.sea) return 'road';
+        const hinted = this.hint(view)?.type === 'build' ? this.hint(view).piece : null;
+        const want = this.link ?? (hinted === 'ship' ? 'ship' : 'road');
+        if (this.canPickLink(view, want)) return want;
+        return want === 'road' ? 'ship' : 'road';
     }
 
     // 盤面で選べる場所
     boardSpots(view) {
         if (!view.isMyTurn || !view.options) return {};
         if (view.phase === 'setup') {
-            return view.setup.step === 'settlement' ? { vertices: view.options.settlementSpots } : { edges: view.options.roadSpots };
+            return view.setup.step === 'settlement' ? { vertices: view.options.settlementSpots } : { edges: this.spotsFor(view, this.currentLink(view)) };
         }
-        if (view.pending?.type === 'robber') return { hexes: GEOMETRY.hexes.map(h => h.id).filter(id => id !== view.robber) };
-        if (view.pending?.type === 'roadBuilding') return { edges: view.options.roadSpots };
+        if (view.pending?.type === 'robber') {
+            return { hexes: geometryOf(view.board).hexes.map(h => h.id).filter(id => id !== view.robber && view.board.hexes[id].terrain !== 'sea') };
+        }
+        if (view.pending?.type === 'roadBuilding') return { edges: this.spotsFor(view, this.currentLink(view)) };
         if (!view.pending && this.mode) {
             const spots = this.spotsFor(view, this.mode);
-            return this.mode === 'road' ? { edges: spots } : { vertices: spots };
+            return this.mode === 'road' || this.mode === 'ship' ? { edges: spots } : { vertices: spots };
         }
         return {};
     }
@@ -739,7 +776,8 @@ export default class UI {
         if (hint.type !== 'build') return {};
         // 手番中は、おすすめと同じものを建てようとしているときだけ
         if (view.phase === 'play' && !view.pending && this.mode !== hint.piece) return {};
-        return hint.piece === 'road' ? { edge: hint.at } : { vertex: hint.at };
+        if (hint.piece !== 'road' && hint.piece !== 'ship') return { vertex: hint.at };
+        return this.linkChoosing(view) && this.currentLink(view) !== hint.piece ? {} : { edge: hint.at };
     }
 
     renderBoardArea(view) {
@@ -772,15 +810,16 @@ export default class UI {
     recentPiece(previous, view) {
         if (!previous) return {};
         const vertex = view.buildings.findIndex((b, i) => b && (!previous.buildings[i] || previous.buildings[i].type !== b.type));
-        const edge = view.roads.findIndex((r, i) => r !== null && previous.roads[i] === null);
+        let edge = view.roads.findIndex((r, i) => r !== null && previous.roads[i] === null);
+        if (edge < 0 && view.ships && previous.ships) edge = view.ships.findIndex((s, i) => s !== null && previous.ships[i] === null);
         return { vertex: vertex >= 0 ? vertex : null, edge: edge >= 0 ? edge : null };
     }
 
     // 盤面で今置こうとしているもの（settlement / road / city / robber）
     placingPiece(view) {
-        if (view.phase === 'setup') return view.setup.step;
+        if (view.phase === 'setup') return view.setup.step === 'road' && view.options ? this.currentLink(view) : view.setup.step;
         if (view.pending?.type === 'robber') return 'robber';
-        if (view.pending?.type === 'roadBuilding') return 'road';
+        if (view.pending?.type === 'roadBuilding') return this.currentLink(view);
         return this.mode;
     }
 
@@ -821,6 +860,7 @@ export default class UI {
             return;
         }
         this.mode = null;
+        this.link = null;
         this.send({ type: 'build', piece: draft.piece, at: draft.id });
     }
 
@@ -846,10 +886,10 @@ export default class UI {
         if (kind === 'hex') {
             parts = ['盗賊を', tile(id), 'のタイルへ動かします。'];
         } else if (kind === 'edge') {
-            parts = ['道をここに置きます。'];
+            parts = [`${PIECE_NAMES[piece]}をここに置きます。`];
         } else {
-            parts = [`${PIECE_NAMES[piece]}の周り `, ...GEOMETRY.vertices[id].hexes.map(tile)];
-            const harbor = harborAtVertices(view.board.harbors).get(id);
+            parts = [`${PIECE_NAMES[piece]}の周り `, ...geometryOf(view.board).vertices[id].hexes.filter(h => view.board.hexes[h].terrain !== 'sea').map(tile)];
+            const harbor = harborAtVertices(view.board)[id];
             if (harbor) parts.push(harbor === 'any' ? '港 3:1' : `${RESOURCE_NAMES[harbor]}の港 2:1`);
         }
         const info = element('span');
@@ -888,7 +928,7 @@ export default class UI {
     }
 
     robberVictims(view, hex) {
-        const owners = new Set(GEOMETRY.hexes[hex].vertices.map(v => view.buildings[v]?.owner).filter(o => o !== undefined));
+        const owners = new Set(geometryOf(view.board).hexes[hex].vertices.map(v => view.buildings[v]?.owner).filter(o => o !== undefined));
         return [...owners].filter(o => o !== view.me.id && view.players[o].cardCount > 0).sort((a, b) => a - b);
     }
 
@@ -1024,10 +1064,11 @@ export default class UI {
         if (view.realtimeSetup && view.me && !view.setup.step) return `ほかの人が置き終わるのを待っています（あと${view.setup.placing.length}人）`;
         if (!view.isMyTurn) return view.logs.at(-1) ?? '';
         if (view.phase === 'setup') {
-            return view.setup.step === 'settlement' ? '開拓地を置く場所を選んでください' : '開拓地から伸ばす道を選んでください';
+            if (view.setup.step === 'settlement') return '開拓地を置く場所を選んでください';
+            return view.board.sea ? '開拓地から伸ばす道か船を選んでください' : '開拓地から伸ばす道を選んでください';
         }
         if (view.pending?.type === 'robber') return '盗賊を動かすタイルを選んでください';
-        if (view.pending?.type === 'roadBuilding') return `道を置く場所を選んでください（あと${view.pending.remaining}本）`;
+        if (view.pending?.type === 'roadBuilding') return `${view.board.sea ? '道か船' : '道'}を置く場所を選んでください（あと${view.pending.remaining}本）`;
         if (this.mode) return `${PIECE_NAMES[this.mode]}を建てる場所を選んでください`;
         if (!view.rolled) return 'サイコロを振ってください';
         if (view.trade) return '交換の返事を待っています';
@@ -1144,10 +1185,14 @@ export default class UI {
             $('act-roll').classList.add('hidden');
             $('act-end').classList.add('hidden');
         }
-        ['road', 'settlement', 'city'].forEach(piece => {
+        const sea = Boolean(view.board.sea);
+        $('actions').classList.toggle('sea', sea);
+        $('act-ship').classList.toggle('hidden', !sea);
+        const choosing = this.linkChoosing(view);
+        (sea ? ['road', 'ship', 'settlement', 'city'] : ['road', 'settlement', 'city']).forEach(piece => {
             const button = $(`act-${piece}`);
-            button.disabled = !this.canBuild(view, piece);
-            button.classList.toggle('selected', this.mode === piece);
+            button.disabled = choosing ? !this.canPickLink(view, piece) : !this.canBuild(view, piece);
+            button.classList.toggle('selected', choosing ? this.currentLink(view) === piece : this.mode === piece);
             // 資源があっても押せないときは、必要な資源の代わりに理由を出す
             let reason = null;
             if (me.pieces[piece] === 0) reason = '駒なし';
@@ -1172,7 +1217,7 @@ export default class UI {
         const hinted = hint && view.phase === 'play' && view.isMyTurn && !view.pending ? {
             build: `act-${hint.piece}`, bankTrade: 'act-trade', buyDevCard: 'act-dev', playDev: 'act-dev', endTurn: 'act-end'
         }[hint.type] : null;
-        ['act-road', 'act-settlement', 'act-city', 'act-dev', 'act-trade', 'act-end'].forEach(id => {
+        ['act-road', 'act-ship', 'act-settlement', 'act-city', 'act-dev', 'act-trade', 'act-end'].forEach(id => {
             $(id).classList.toggle('recommended', id === hinted && !$(id).disabled);
         });
     }
@@ -1439,8 +1484,9 @@ export default class UI {
         const winner = view.players[view.result.winnerId];
         const panel = element('div', { className: 'result-panel' });
         panel.append(element('h2', { text: winner === view.me ? 'あなたの勝ち！' : `${winner.name}の勝ち` }));
+        const columns = view.board.sea ? SEA_POINT_COLUMNS : POINT_COLUMNS;
         const table = element('table', { className: 'ranking' });
-        const head = element('tr', {}, [element('th'), ...Object.values(POINT_COLUMNS).map(text => element('th', { text })), element('th', { text: '合計' })]);
+        const head = element('tr', {}, [element('th'), ...Object.values(columns).map(text => element('th', { text })), element('th', { text: '合計' })]);
         table.append(head);
         [...view.players].sort((a, b) => view.result.points[b.id] - view.result.points[a.id]).forEach(player => {
             const swatch = element('span', { className: 'swatch' });
@@ -1449,7 +1495,7 @@ export default class UI {
             const breakdown = pointBreakdown(view, player.id);
             table.append(element('tr', {}, [
                 name,
-                ...Object.keys(POINT_COLUMNS).map(key => element('td', { className: breakdown[key] ? '' : 'zero', text: String(breakdown[key]) })),
+                ...Object.keys(columns).map(key => element('td', { className: breakdown[key] ? '' : 'zero', text: String(breakdown[key]) })),
                 element('td', { className: 'total', text: `${view.result.points[player.id]}点` })
             ]));
         });
@@ -1497,7 +1543,7 @@ export default class UI {
             if (sum === 7) playEffect('robber', { delay: 0.45 });
             else if (view.me && view.me.cardCount > (previous.me?.cardCount ?? 0)) playEffect('gain', { delay: 0.45 });
         }
-        const count = (v) => v.buildings.filter(Boolean).length + v.buildings.filter(b => b?.type === 'city').length + v.roads.filter(r => r !== null).length;
+        const count = (v) => v.buildings.filter(Boolean).length + v.buildings.filter(b => b?.type === 'city').length + v.roads.filter(r => r !== null).length + (v.ships?.filter(s => s !== null).length ?? 0);
         if (count(view) > count(previous)) playEffect('build');
         if (view.trade && !previous.trade) playEffect('card');
         // リアルタイムモードでは、完了したあとも自分の番のままなので、新しい巡で完了が外れたときに鳴らす

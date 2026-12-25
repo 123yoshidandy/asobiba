@@ -3,14 +3,14 @@
  * 地形・資源の図柄は symbol にまとめ、盤面・手札・ダイアログ・タイトル画面で同じ描き方を使う
  */
 
-import { GEOMETRY, pips, RESOURCES } from './board.js';
+import { geometryOf, pips, RESOURCES } from './board.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 export const HEX_SIZE = 60; // 六角形の半径（SVG の座標）
 
 export const PLAYER_COLORS = ['#d8433b', '#2f6fd0', '#1fa65a', '#ef8a17']; // 赤・青・緑・オレンジ
 export const TERRAIN_COLORS = {
-    wood: '#3f7d3a', brick: '#c0623b', sheep: '#93c35b', wheat: '#e6bf3e', ore: '#8b919b', desert: '#dcc68f'
+    wood: '#3f7d3a', brick: '#c0623b', sheep: '#93c35b', wheat: '#e6bf3e', ore: '#8b919b', desert: '#dcc68f', sea: '#4a9ad0'
 };
 
 export function svg(tag, attrs = {}, children = []) {
@@ -84,32 +84,43 @@ export const hexPoints = (cx, cy, size) => Array.from({ length: 6 }, (_, i) => {
 const at = ({ x, y }) => ({ x: x * HEX_SIZE, y: y * HEX_SIZE });
 
 export const BOARD_VIEWBOX = '-312 -282 624 564';
+export const SEA_VIEWBOX = '-372 -332 744 664'; // 航海の盤（半径3）
 
 // 盤面を描く
-// state: { board, robber, buildings, roads }
+// state: { board, robber, buildings, roads, ships（航海だけ） }
 // options: { spots: { vertices, edges, hexes }, onVertex, onEdge, onHex, recent: { vertex, edge },
 //            best: { vertex, edge, hex }（おすすめに★を付ける）, labels: { 頂点: 数字 }（候補の印に出す）, rolled: 出た目,
 //            draft: { kind: 'vertex' | 'edge' | 'hex', id, piece, owner }（決める前の下書き。薄く置いて見せる）,
 //            marks: { vertices, edges, robber: タイル }（自分の前の操作より後の、ほかの人の駒と盗賊の印） }
 // 角と辺は、押した位置にいちばん近い候補を選ぶ（見た目より当たりが広い）
 export function renderBoard(root, state, options = {}) {
-    root.setAttribute('viewBox', BOARD_VIEWBOX);
+    const sea = Boolean(state.board.sea);
+    const geometry = geometryOf(state.board);
+    root.setAttribute('viewBox', sea ? SEA_VIEWBOX : BOARD_VIEWBOX);
     root.replaceChildren();
 
     // 海
-    root.append(svg('polygon', { class: 'sea', points: hexPoints(0, 0, HEX_SIZE * 5.05).split(' ').map(p => {
+    root.append(svg('polygon', { class: 'sea', points: hexPoints(0, 0, HEX_SIZE * (sea ? 6.6 : 5.05)).split(' ').map(p => {
         // 平らな辺が上になるよう30度回す
         const [x, y] = p.split(',').map(Number);
         const angle = Math.PI / 6;
         return `${(x * Math.cos(angle) - y * Math.sin(angle)).toFixed(1)},${(x * Math.sin(angle) + y * Math.cos(angle)).toFixed(1)}`;
     }).join(' ') }));
 
+    // 海のタイル（航海。港の下に敷く）
+    geometry.hexes.forEach(hex => {
+        if (state.board.hexes[hex.id].terrain !== 'sea') return;
+        const { x, y } = at(hex);
+        root.append(svg('polygon', { class: 'sea-tile', points: hexPoints(x, y, HEX_SIZE - 1.5), fill: TERRAIN_COLORS.sea }));
+    });
+
     // 港（タイルより先に描き、桟橋がタイルの下に隠れるようにする）
-    state.board.harbors.forEach(harbor => root.append(renderHarbor(harbor)));
+    state.board.harbors.forEach(harbor => root.append(renderHarbor(harbor, state.board)));
 
     // タイル
-    GEOMETRY.hexes.forEach(hex => {
+    geometry.hexes.forEach(hex => {
         const { terrain, number } = state.board.hexes[hex.id];
+        if (terrain === 'sea') return;
         const { x, y } = at(hex);
         const group = svg('g', { class: `hex terrain-${terrain}` });
         group.append(svg('polygon', { class: 'hex-tile', points: hexPoints(x, y, HEX_SIZE - 1.5), fill: TERRAIN_COLORS[terrain] }));
@@ -119,34 +130,38 @@ export function renderBoard(root, state, options = {}) {
     });
 
     // 盗賊
-    const robberHex = at(GEOMETRY.hexes[state.robber]);
+    const robberHex = at(geometry.hexes[state.robber]);
     root.append(robberPiece(robberHex.x, robberHex.y - 28));
 
     // 道
     state.roads.forEach((owner, edgeId) => {
         if (owner === null) return;
-        root.append(roadPiece(edgeId, owner, options.recent?.edge === edgeId));
+        root.append(roadPiece(geometry, edgeId, owner, options.recent?.edge === edgeId));
+    });
+    (state.ships ?? []).forEach((owner, edgeId) => {
+        if (owner === null) return;
+        root.append(shipPiece(geometry, edgeId, owner, options.recent?.edge === edgeId));
     });
 
     // 建物
     state.buildings.forEach((building, vertexId) => {
         if (!building) return;
-        root.append(buildingPiece(vertexId, building, options.recent?.vertex === vertexId));
+        root.append(buildingPiece(geometry, vertexId, building, options.recent?.vertex === vertexId));
     });
 
     // 前に操作してから、ほかの人が置いた駒と動かした盗賊（動かない輪）
     const marks = options.marks ?? {};
     const ring = (x, y, r) => root.append(svg('circle', { class: 'news-ring', cx: x, cy: y, r }));
     (marks.edges ?? []).forEach(id => {
-        const { x, y } = at(GEOMETRY.edges[id]);
+        const { x, y } = at(geometry.edges[id]);
         ring(x, y, 13);
     });
     (marks.vertices ?? []).forEach(id => {
-        const { x, y } = at(GEOMETRY.vertices[id]);
+        const { x, y } = at(geometry.vertices[id]);
         ring(x, y, 17);
     });
     if (marks.robber !== null && marks.robber !== undefined) {
-        const { x, y } = at(GEOMETRY.hexes[marks.robber]);
+        const { x, y } = at(geometry.hexes[marks.robber]);
         ring(x, y - 26, 22);
     }
 
@@ -155,16 +170,16 @@ export function renderBoard(root, state, options = {}) {
     const best = options.best ?? {};
     const stars = [];
     (spots.hexes ?? []).forEach(hexId => {
-        const { x, y } = at(GEOMETRY.hexes[hexId]);
+        const { x, y } = at(geometry.hexes[hexId]);
         const target = svg('polygon', { class: `spot spot-hex${best.hex === hexId ? ' best' : ''}`, points: hexPoints(x, y, HEX_SIZE - 5), 'data-hex': hexId });
         target.addEventListener('click', () => options.onHex?.(hexId));
         root.append(target);
         if (best.hex === hexId) stars.push({ x: x + 31, y: y + 6 });
     });
     (spots.edges ?? []).forEach(edgeId => {
-        const edge = GEOMETRY.edges[edgeId];
-        const a = at(GEOMETRY.vertices[edge.a]);
-        const b = at(GEOMETRY.vertices[edge.b]);
+        const edge = geometry.edges[edgeId];
+        const a = at(geometry.vertices[edge.a]);
+        const b = at(geometry.vertices[edge.b]);
         const group = svg('g', { class: `spot spot-edge${best.edge === edgeId ? ' best' : ''}`, 'data-edge': edgeId });
         group.append(svg('line', { class: 'spot-line', x1: a.x, y1: a.y, x2: b.x, y2: b.y }));
         group.append(svg('circle', { class: 'spot-mark', cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2, r: 8 }));
@@ -173,7 +188,7 @@ export function renderBoard(root, state, options = {}) {
         if (best.edge === edgeId) stars.push({ x: (a.x + b.x) / 2 + 11, y: (a.y + b.y) / 2 - 11 });
     });
     (spots.vertices ?? []).forEach(vertexId => {
-        const { x, y } = at(GEOMETRY.vertices[vertexId]);
+        const { x, y } = at(geometry.vertices[vertexId]);
         const group = svg('g', { class: `spot spot-vertex${best.vertex === vertexId ? ' best' : ''}`, 'data-vertex': vertexId });
         group.append(svg('circle', { class: 'spot-mark', cx: x, cy: y, r: 11 }));
         const label = options.labels?.[vertexId];
@@ -190,10 +205,10 @@ export function renderBoard(root, state, options = {}) {
     // おすすめの★（タップは下の候補に通す）
     stars.forEach(({ x, y }) => root.append(svg('polygon', { class: 'best-star', points: starPoints(x, y, 11) })));
 
-    if (options.draft) root.append(draftPiece(options.draft));
+    if (options.draft) root.append(draftPiece(geometry, options.draft));
 
     root.onclick = spots.vertices?.length || spots.edges?.length ? (event) => {
-        const spot = spotFromEvent(root, event, spots);
+        const spot = spotFromEvent(root, event, spots, geometry);
         if (spot?.kind === 'vertex') options.onVertex?.(spot.id);
         if (spot?.kind === 'edge') options.onEdge?.(spot.id);
     } : null;
@@ -203,7 +218,7 @@ export function renderBoard(root, state, options = {}) {
 export const TOUCH_RADIUS = 42;
 
 // point（SVG の座標）にいちばん近い候補 { kind, id }。辺は中点との距離で比べる。届く候補がなければ null
-export function nearestSpot(point, spots) {
+export function nearestSpot(point, spots, geometry = geometryOf()) {
     let best = null;
     let distance = TOUCH_RADIUS;
     const consider = (kind, id, target) => {
@@ -214,18 +229,18 @@ export function nearestSpot(point, spots) {
             distance = d;
         }
     };
-    (spots.vertices ?? []).forEach(id => consider('vertex', id, GEOMETRY.vertices[id]));
-    (spots.edges ?? []).forEach(id => consider('edge', id, GEOMETRY.edges[id]));
+    (spots.vertices ?? []).forEach(id => consider('vertex', id, geometry.vertices[id]));
+    (spots.edges ?? []).forEach(id => consider('edge', id, geometry.edges[id]));
     return best;
 }
 
-function spotFromEvent(root, event, spots) {
+function spotFromEvent(root, event, spots, geometry) {
     const matrix = root.getScreenCTM?.();
     // 座標のないクリック（要素の click() など）は、押された候補そのものを使う
     if (matrix && (event.clientX || event.clientY)) {
         const inverse = matrix.inverse();
         const { clientX: x, clientY: y } = event;
-        return nearestSpot({ x: inverse.a * x + inverse.c * y + inverse.e, y: inverse.b * x + inverse.d * y + inverse.f }, spots);
+        return nearestSpot({ x: inverse.a * x + inverse.c * y + inverse.e, y: inverse.b * x + inverse.d * y + inverse.f }, spots, geometry);
     }
     const group = event.target.closest?.('.spot-vertex, .spot-edge');
     if (!group) return null;
@@ -234,18 +249,18 @@ function spotFromEvent(root, event, spots) {
 }
 
 // 決める前の下書き：自分の色の駒を薄く置き、白い破線で囲む
-function draftPiece({ kind, id, piece, owner }) {
+function draftPiece(geometry, { kind, id, piece, owner }) {
     const group = svg('g', { class: 'draft', 'data-draft': kind });
     if (kind === 'hex') {
-        const { x, y } = at(GEOMETRY.hexes[id]);
+        const { x, y } = at(geometry.hexes[id]);
         group.append(svg('polygon', { class: 'draft-ring', points: hexPoints(x, y, HEX_SIZE - 7) }));
         group.append(robberPiece(x, y - 28));
     } else if (kind === 'edge') {
-        const { x, y } = at(GEOMETRY.edges[id]);
+        const { x, y } = at(geometry.edges[id]);
         group.append(svg('circle', { class: 'draft-ring', cx: x, cy: y, r: 21 }));
-        group.append(roadPiece(id, owner, false));
+        group.append((piece === 'ship' ? shipPiece : roadPiece)(geometry, id, owner, false));
     } else {
-        const { x, y } = at(GEOMETRY.vertices[id]);
+        const { x, y } = at(geometry.vertices[id]);
         group.append(svg('circle', { class: 'draft-ring', cx: x, cy: y, r: 19 }));
         group.append(svg('path', { class: `building ${piece}`, d: BUILDING_PATHS[piece], transform: `translate(${x} ${y})`, fill: PLAYER_COLORS[owner] }));
     }
@@ -259,7 +274,7 @@ export const starPoints = (cx, cy, r) => Array.from({ length: 10 }, (_, i) => {
 }).join(' ');
 
 // 頂点の出やすさ：周りのタイルの点の数の合計
-export const vertexPips = (board, vertexId) => GEOMETRY.vertices[vertexId].hexes
+export const vertexPips = (board, vertexId) => geometryOf(board).vertices[vertexId].hexes
     .reduce((sum, hexId) => sum + pips(board.hexes[hexId].number), 0);
 
 // 数字の札。出やすい数字ほど大きく描く（2・12 が一番小さく、6・8 が一番大きい）
@@ -275,9 +290,11 @@ export function numberToken(x, y, number, rolled = false) {
     return group;
 }
 
-function renderHarbor({ edge: edgeId, type }) {
-    const edge = GEOMETRY.edges[edgeId];
-    const hex = at(GEOMETRY.hexes[edge.hexes[0]]);
+function renderHarbor({ edge: edgeId, type }, board) {
+    const geometry = geometryOf(board);
+    const edge = geometry.edges[edgeId];
+    // 陸のタイルから外へ向かって置く
+    const hex = at(geometry.hexes[edge.hexes.find(id => board.hexes[id].terrain !== 'sea')]);
     const mid = at(edge);
     const dx = mid.x - hex.x;
     const dy = mid.y - hex.y;
@@ -286,7 +303,7 @@ function renderHarbor({ edge: edgeId, type }) {
     const py = mid.y + dy / length * HEX_SIZE * 0.62;
     const group = svg('g', { class: 'harbor' });
     [edge.a, edge.b].forEach(v => {
-        const p = at(GEOMETRY.vertices[v]);
+        const p = at(geometry.vertices[v]);
         group.append(svg('line', { class: 'pier', x1: p.x, y1: p.y, x2: px, y2: py }));
     });
     group.append(svg('circle', { class: 'harbor-badge', cx: px, cy: py, r: 17 }));
@@ -310,10 +327,20 @@ export function robberPiece(x, y) {
     ]);
 }
 
-function roadPiece(edgeId, owner, recent) {
-    const edge = GEOMETRY.edges[edgeId];
-    const a = at(GEOMETRY.vertices[edge.a]);
-    const b = at(GEOMETRY.vertices[edge.b]);
+// 船：帆と船体を、辺の中央に置く（原点が中央）
+export const SHIP_PATH = 'M-15 2 H15 L9 11 H-9 Z M-2 0 V-15 L11 0 Z';
+
+function shipPiece(geometry, edgeId, owner, recent) {
+    const { x, y } = at(geometry.edges[edgeId]);
+    return svg('g', { class: `ship${recent ? ' recent' : ''}`, 'data-edge': edgeId }, [
+        svg('path', { class: 'ship-body', d: SHIP_PATH, transform: `translate(${x} ${y})`, fill: PLAYER_COLORS[owner] })
+    ]);
+}
+
+function roadPiece(geometry, edgeId, owner, recent) {
+    const edge = geometry.edges[edgeId];
+    const a = at(geometry.vertices[edge.a]);
+    const b = at(geometry.vertices[edge.b]);
     const shrink = 0.16;
     const x1 = a.x + (b.x - a.x) * shrink;
     const y1 = a.y + (b.y - a.y) * shrink;
@@ -331,8 +358,8 @@ export const BUILDING_PATHS = {
     city: 'M-14 10 V-4 L-7 -11 L0 -4 V-2 H14 V10 Z'
 };
 
-function buildingPiece(vertexId, { owner, type }, recent) {
-    const { x, y } = at(GEOMETRY.vertices[vertexId]);
+function buildingPiece(geometry, vertexId, { owner, type }, recent) {
+    const { x, y } = at(geometry.vertices[vertexId]);
     return svg('path', {
         class: `building ${type}${recent ? ' recent' : ''}`, d: BUILDING_PATHS[type], transform: `translate(${x} ${y})`,
         fill: PLAYER_COLORS[owner], 'data-vertex': vertexId
@@ -345,6 +372,8 @@ export function pieceIcon(piece, owner, className = 'piece-icon') {
     if (piece === 'road') {
         root.append(svg('line', { class: 'road-outline', x1: -11, y1: 7, x2: 11, y2: -7 }));
         root.append(svg('line', { class: 'road-fill', x1: -11, y1: 7, x2: 11, y2: -7, stroke: PLAYER_COLORS[owner] }));
+    } else if (piece === 'ship') {
+        root.append(svg('path', { class: 'ship-body', fill: PLAYER_COLORS[owner], d: SHIP_PATH, transform: 'translate(0 2) scale(0.85)' }));
     } else {
         root.append(svg('path', {
             class: `building ${piece}`, fill: PLAYER_COLORS[owner],

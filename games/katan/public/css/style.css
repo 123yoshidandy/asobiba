@@ -366,6 +366,10 @@ input {
     margin-top: 8px;
 }
 
+.more-settings { display: flex; flex-direction: column; gap: 6px; }
+.more-settings summary { display: block; padding: 6px; color: var(--muted); font-size: 14px; font-weight: 800; text-align: center; cursor: pointer; }
+.more-settings summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+
 .setup-footer {
     display: flex;
     justify-content: space-between;
@@ -1954,3 +1958,23 @@ dialog::backdrop {
 /* 薄い文字を読めるようにする */
 .coach-star { color: #8a5d00; text-shadow: none; }
 .res-card.empty { opacity: .65; }
+
+/* 航海：船・海のタイルと、船のボタンがあるときの並び（4列。手番終了などは2列ぶん） */
+.ship-body {
+    stroke: #2b2118;
+    stroke-width: 2;
+    stroke-linejoin: round;
+}
+
+.sea-tile {
+    stroke: rgba(255, 255, 255, 0.25);
+    stroke-width: 1;
+}
+
+.actions.sea {
+    grid-template-columns: repeat(4, 1fr);
+}
+
+.actions.sea :is(#act-roll, #act-end, #act-confirm, #act-cancel-dev) {
+    grid-column: span 2;
+}

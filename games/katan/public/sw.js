@@ -7,9 +7,10 @@ const PRECACHE = [
     'icon-512.png', 'icon-maskable-512.png', 'css/animations.css', 'css/coach.css', 'css/style.css', 'js/animator.js',
     'js/asobiba-logo.svg', 'js/board-view.js', 'js/board.js', 'js/coach.js', 'js/cpu-levels.js', 'js/cpu-player.js',
     'js/game-controller.js', 'js/game-view.js', 'js/game.js', 'js/help-pictures.js', 'js/main.js',
-    'js/motion/motion.js', 'js/music.js', 'js/netplay/netplay-client.js', 'js/netplay/netplay-client.mjs',
-    'js/netplay/netplay-lobby.js', 'js/netplay/user-stats.js', 'js/online-config.js', 'js/online-extras.js',
-    'js/player-name.js', 'js/pwa.js', 'js/pwa.mjs', 'js/random.js', 'js/safe-storage.js', 'js/sound.js',
-    'js/sound/bgm.js', 'js/sound/effects.js', 'js/sound/engine.js', 'js/sound/engine.mjs', 'js/sw-core.js', 'js/ui.js'
+    'js/more-settings.js', 'js/motion/motion.js', 'js/music.js', 'js/netplay/netplay-client.js',
+    'js/netplay/netplay-client.mjs', 'js/netplay/netplay-lobby.js', 'js/netplay/user-stats.js', 'js/online-config.js',
+    'js/online-extras.js', 'js/player-name.js', 'js/pwa.js', 'js/pwa.mjs', 'js/random.js', 'js/safe-storage.js',
+    'js/sound.js', 'js/sound/bgm.js', 'js/sound/effects.js', 'js/sound/engine.js', 'js/sound/engine.mjs',
+    'js/sw-core.js', 'js/ui.js'
 ];
 importScripts('js/sw-core.js');

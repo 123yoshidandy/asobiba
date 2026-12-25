@@ -6,6 +6,7 @@
  * - 手番: 騎士で自分のタイルの盗賊を追い払う → サイコロ → 都市 → 開拓地 → 道 → 発展カード の順に建てる
  *   足りない資源が少しなら、余っている資源を銀行と交換して建てる
  * - 盗賊: 一番点の高い相手の、よく出るタイルに置く
+ * - 航海: 道と船のうち、まだ届いていない良い角（小さな島は高く見る）へ近づく1本を選ぶ
  * - 交渉の持ちかけ: 建てたいものに1枚だけ足りず銀行でもそろわないとき、1枚対1枚で持ちかける（通常モードだけ）
  * - 交渉の返事: 渡す枚数以上をもらえて目標に近づくときに受ける（同じ相手からは1手番に1回。勝ちに近い相手からは受けない）
  *
@@ -18,7 +19,7 @@
 import {
     RESOURCES, COSTS, countCards, hasCards, emptyCards, BANK_SIZE
 } from './game.js';
-import { GEOMETRY, pips, otherEnd } from './board.js';
+import { pips, otherEnd, roadEdge, shipEdge } from './board.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
 const isControlledByCpu = (player) => player.isCPU || player.proxy;
@@ -145,7 +146,7 @@ export function chooseCommand(game, seat, mind = SHARP) {
     }
     if (game.phase === 'setup') return chooseSetup(game, seat, mind);
     if (pending?.type === 'robber') return chooseRobber(game, seat, mind);
-    if (pending?.type === 'roadBuilding') return { type: 'build', piece: 'road', at: chooseRoad(game, seat, mind) };
+    if (pending?.type === 'roadBuilding') return { type: 'build', ...(chooseLink(game, seat, mind) ?? game.freeSpots(seat)[0]) };
     return chooseTurn(game, seat, mind);
 }
 
@@ -179,7 +180,7 @@ function vertexValue(game, vertex, player, mind = SHARP) {
 }
 
 function exactVertexValue(game, vertex, player) {
-    const hexes = GEOMETRY.vertices[vertex].hexes.map(id => ({ ...game.board.hexes[id], id }));
+    const hexes = game.geometry.vertices[vertex].hexes.map(id => ({ ...game.board.hexes[id], id }));
     const kinds = new Set();
     let value = 0;
     hexes.forEach(hex => {
@@ -193,12 +194,14 @@ function exactVertexValue(game, vertex, player) {
     });
     value += kinds.size * 0.8;
     if (game.harbors[vertex]) value += 1;
+    // 航海：まだ入っていない小さな島は、島の点の分だけ高く見る
+    if (player && game.newIsland(player.id, vertex)) value += 8;
     return value;
 }
 
 function ownsResource(game, playerId, resource) {
     return game.buildings.some((b, v) => b?.owner === playerId
-        && GEOMETRY.vertices[v].hexes.some(id => game.board.hexes[id].terrain === resource));
+        && game.geometry.vertices[v].hexes.some(id => game.board.hexes[id].terrain === resource));
 }
 
 const best = (items, score) => items.reduce((top, item) => {
@@ -216,13 +219,16 @@ function chooseSetup(game, seat, mind) {
         return { type: 'build', piece: 'settlement', at: best(game.settlementSpots(seat), v => vertexValue(game, v, player, mind)) };
     }
     // 道は、その先に開拓地を置ける良い頂点がある向きへ
-    const edges = game.roadSpots(seat);
-    const at = best(edges, e => {
-        const end = otherEnd(e, last);
-        const nexts = GEOMETRY.vertices[end].neighbors.filter(v => v !== last && game.canPlaceSettlementAt(v));
-        return Math.max(0, ...nexts.map(v => vertexValue(game, v, player, mind)));
+    const options = [
+        ...game.roadSpots(seat).map(at => ({ piece: 'road', at })),
+        ...game.shipSpots(seat).map(at => ({ piece: 'ship', at }))
+    ];
+    const choice = best(options, ({ piece, at }) => {
+        const end = otherEnd(at, last, game.geometry);
+        const nexts = game.geometry.vertices[end].neighbors.filter(v => v !== last && game.canPlaceSettlementAt(v));
+        return Math.max(0, ...nexts.map(v => vertexValue(game, v, player, mind))) - (piece === 'ship' ? 0.1 : 0);
     });
-    return { type: 'build', piece: 'road', at };
+    return { type: 'build', ...choice };
 }
 
 // ===== 盗賊 =====
@@ -232,7 +238,7 @@ const ROBBER_CHOICES = 3; // 見落としありの CPU は、よさそうなタ�
 function chooseRobber(game, seat, mind) {
     // 見落としありの CPU は、点の高い人を狙わず、相手をみな同じに見る（人間ばかり狙われると不快なため）
     const leaderPoints = (owner) => (mind.casual ? 1 : game.points(owner, { hidden: false }) + 1);
-    const hexes = GEOMETRY.hexes.map(h => h.id).filter(id => id !== game.robber);
+    const hexes = game.geometry.hexes.map(h => h.id).filter(id => id !== game.robber && game.board.hexes[id].terrain !== 'sea');
     if (mind.random) {
         const hex = pickAny(mind, 0, hexes);
         const victims = game.robberVictims(seat, hex);
@@ -240,7 +246,7 @@ function chooseRobber(game, seat, mind) {
     }
     const scoreHex = (id) => {
         let score = 0;
-        GEOMETRY.hexes[id].vertices.forEach(v => {
+        game.geometry.hexes[id].vertices.forEach(v => {
             const b = game.buildings[v];
             if (!b) return;
             const weight = b.type === 'city' ? 2 : 1;
@@ -286,7 +292,7 @@ function chooseTurn(game, seat, mind) {
         const resource = mind.random ? pickAny(mind, 2, RESOURCES) : monopolyPick(game, player, target ? COSTS[target.piece] : COSTS.city);
         if (resource) return { type: 'playDev', card: 'monopoly', resource };
     }
-    if (playable.includes('roadBuilding') && player.pieces.road > 0 && game.settlementSpots(seat).length === 0 && game.roadSpots(seat).length > 0) {
+    if (playable.includes('roadBuilding') && game.settlementSpots(seat).length === 0 && game.freeSpots(seat).length > 0) {
         return { type: 'playDev', card: 'roadBuilding' };
     }
     if (playable.includes('knight') && (game.points(seat) >= game.winPoints - 2 || player.knights + 1 >= 3)) {
@@ -294,7 +300,7 @@ function chooseTurn(game, seat, mind) {
     }
     if (game.devDeck.length > 0 && hasCards(player.hand, COSTS.devCard) && !mind.overlooks('devCard')) {
         // 開拓地や都市のための資源は残しておく
-        const keepFor = target && target.piece !== 'road' ? COSTS[target.piece] : null;
+        const keepFor = target && !isLink(target.piece) ? COSTS[target.piece] : null;
         if (!keepFor || !RESOURCES.some(r => (COSTS.devCard[r] ?? 0) > 0 && player.hand[r] - (COSTS.devCard[r] ?? 0) < (keepFor[r] ?? 0))) {
             return { type: 'buyDevCard' };
         }
@@ -303,7 +309,7 @@ function chooseTurn(game, seat, mind) {
 }
 
 function robberHurts(game, seat) {
-    return GEOMETRY.hexes[game.robber].vertices.some(v => game.buildings[v]?.owner === seat) && game.board.hexes[game.robber].number !== null;
+    return game.geometry.hexes[game.robber].vertices.some(v => game.buildings[v]?.owner === seat) && game.board.hexes[game.robber].number !== null;
 }
 
 const EARLY_POINTS = 6; // これより少ないうちは、都市より開拓地・道で広げるのを優先する
@@ -323,9 +329,8 @@ function buildTarget(game, seat, mind = SHARP) {
         const spots = game.settlementSpots(seat);
         if (spots.length) {
             expand = { piece: 'settlement', at: best(spots, v => vertexValue(game, v, player, mind)) };
-        } else if (player.pieces.road > 0) {
-            const at = chooseRoad(game, seat, mind, { towardSpot: true });
-            if (at !== null && at !== undefined) expand = { piece: 'road', at };
+        } else {
+            expand = chooseLink(game, seat, mind, { towardSpot: true });
         }
     }
     if (city && expand) {
@@ -335,11 +340,7 @@ function buildTarget(game, seat, mind = SHARP) {
     }
     if (city || expand) return city ?? expand;
     // 広げる先がなければ、道を長くする
-    if (player.pieces.road > 0 && game.roadSpots(seat).length > 0) {
-        const at = chooseRoad(game, seat, mind);
-        if (at !== null && at !== undefined) return { piece: 'road', at };
-    }
-    return null;
+    return chooseLink(game, seat, mind);
 }
 
 // 目標のほかに建てる物 { piece, at }
@@ -355,11 +356,67 @@ function extraBuild(game, seat, target, mind) {
         const spots = game.settlementSpots(seat);
         if (spots.length) return { piece: 'settlement', at: best(spots, v => vertexValue(game, v, player, mind)) };
     }
-    if (target?.piece !== 'road' && player.pieces.road > 0 && player.hand.wood >= 2 && player.hand.brick >= 2) {
-        const at = chooseRoad(game, seat, mind);
-        if (at !== null && at !== undefined) return { piece: 'road', at };
+    if (!isLink(target?.piece)) {
+        const link = chooseLink(game, seat, mind);
+        if (link && RESOURCES.every(r => player.hand[r] >= (COSTS[link.piece][r] ?? 0) * 2)) return link;
     }
     return null;
+}
+
+const isLink = (piece) => piece === 'road' || piece === 'ship';
+
+// 次に伸ばす道か船 { piece, at }（置けなければ null）
+function chooseLink(game, seat, mind = SHARP, options = {}) {
+    if (game.sea) return chooseSeaLink(game, seat, mind, options);
+    if (game.players[seat].pieces.road === 0) return null;
+    const at = chooseRoad(game, seat, mind, options);
+    return at === null || at === undefined ? null : { piece: 'road', at };
+}
+
+const SEA_REACH = 5; // 何本先の角まで目指すか
+const PIECE_STEP = 1.5; // 1本ぶんの手間（角の価値から引く）
+
+// 航海：まだ自分の道・船が届いていない角へ、いちばん割のよい1本を選ぶ
+function chooseSeaLink(game, seat, mind, { towardSpot = false } = {}) {
+    const player = game.players[seat];
+    const spots = game.freeSpots(seat);
+    if (spots.length === 0) return null;
+    const { vertices } = game.geometry;
+    const mine = (v) => game.buildings[v]?.owner === seat;
+    const touched = new Set(game.geometry.edges.filter(e => game.roads[e.id] === seat || game.ships[e.id] === seat).flatMap(e => [e.a, e.b]));
+    const values = new Map();
+    const valueOf = (v) => {
+        if (!values.has(v)) values.set(v, touched.has(v) || !game.canPlaceSettlementAt(v) ? null : vertexValue(game, v, player, mind));
+        return values.get(v);
+    };
+    const scoreSpot = ({ piece, at }) => {
+        const fits = piece === 'ship' ? shipEdge : roadEdge;
+        const { a, b } = game.geometry.edges[at];
+        let score = 0;
+        // 置いた辺の両端から、同じ種類でたどる
+        const seen = new Set([a, b]);
+        let frontier = [a, b].filter(v => !game.buildings[v] || mine(v));
+        for (let used = 1; used <= SEA_REACH && frontier.length; used++) {
+            const next = [];
+            frontier.forEach(v => {
+                const value = valueOf(v);
+                if (value !== null) score = Math.max(score, value - used * PIECE_STEP);
+                vertices[v].edges.forEach(e => {
+                    const n = otherEnd(e, v, game.geometry);
+                    if (seen.has(n) || game.roads[e] !== null || game.ships[e] !== null || !fits(game.board, e)) return;
+                    if (game.buildings[n] && !mine(n)) return;
+                    seen.add(n);
+                    next.push(n);
+                });
+            });
+            frontier = next;
+        }
+        return score;
+    };
+    const scored = spots.map(spot => ({ spot, score: scoreSpot(spot) }));
+    const top = best(scored, item => item.score);
+    if (towardSpot && !(top.score > 0)) return null;
+    return top.spot;
 }
 
 // 道を置く辺。開拓地を置ける良い頂点へ近づく辺を選ぶ（なければ、道を長くする辺）
@@ -369,7 +426,7 @@ function chooseRoad(game, seat, mind = SHARP, { towardSpot = false } = {}) {
     const edges = game.roadSpots(seat);
     if (edges.length === 0) return null;
     const scoreEdge = (e) => {
-        const { a, b } = GEOMETRY.edges[e];
+        const { a, b } = game.geometry.edges[e];
         let score = 0;
         [a, b].forEach(start => {
             // start から2辺先までの、開拓地を置ける頂点
@@ -377,7 +434,7 @@ function chooseRoad(game, seat, mind = SHARP, { towardSpot = false } = {}) {
             let frontier = [start];
             for (let depth = 1; depth <= 2; depth++) {
                 const next = [];
-                frontier.forEach(v => GEOMETRY.vertices[v].neighbors.forEach(n => {
+                frontier.forEach(v => game.geometry.vertices[v].neighbors.forEach(n => {
                     if (seen.has(n) || (game.buildings[n] && game.buildings[n].owner !== seat)) return;
                     seen.set(n, depth);
                     next.push(n);
