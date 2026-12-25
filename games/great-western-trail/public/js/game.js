@@ -5,7 +5,7 @@
  */
 
 import { MIN_PLAYERS, MAX_PLAYERS } from './data.js';
-import { createState, doCommand, clone, RuleError, COMMAND_FIELDS, currentSeat, ranking } from './rules.js';
+import { createState, doCommand, clone, RuleError, COMMAND_FIELDS, currentSeat, ranking, RULES, isOldRules } from './rules.js';
 import { createSeed } from './random.js';
 
 export { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS };
@@ -33,8 +33,9 @@ export default class Game {
             throw new Error(`人数は ${MIN_PLAYERS}〜${MAX_PLAYERS} 人です`);
         }
         this.setup = players.map(p => ({ name: String(p.name ?? ''), isCPU: !!p.isCPU }));
-        this.options = { seed: (options.seed ?? createSeed()) >>> 0 };
-        this.state = createState(this.setup, this.options.seed);
+        const rules = options.rules ?? RULES;
+        this.options = { seed: (options.seed ?? createSeed()) >>> 0, ...(isOldRules(rules) ? {} : { rules }) };
+        this.state = createState(this.setup, this.options.seed, rules);
         this.commands = [];
         this.logs = [];
         this.seq = 0;
@@ -43,7 +44,7 @@ export default class Game {
     }
 
     static replay(players, options, commands) {
-        const game = new Game(players, options);
+        const game = new Game(players, { ...options, rules: options.rules ?? 1 });
         for (const { seat, command } of commands) {
             if (!game.applyCommand(seat, command)) throw new Error(`記録を再現できません：${game.lastError}`);
         }
