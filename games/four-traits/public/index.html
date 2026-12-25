@@ -48,8 +48,9 @@
                     <button type="button" role="radio" data-value="1">先攻（先に渡す）</button>
                     <button type="button" role="radio" data-value="2">後攻（先に置く）</button>
                 </div>
-                <details class="more-settings">
+                <details class="more-settings" data-move-clock>
                     <summary>くわしい設定<span class="more-note"></span></summary>
+                    <!-- 持ち時間の選択（clock-ui.js が作る）は、more-settings.js がここに移す -->
                     <div class="more-body">
                         <div id="square" class="segmented" role="radiogroup" aria-label="勝ちの形" data-default="縦・横・斜め" data-name="勝ちの形">
                             <button type="button" role="radio" data-value="off">縦・横・斜め</button>

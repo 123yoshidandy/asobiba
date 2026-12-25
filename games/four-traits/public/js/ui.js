@@ -21,6 +21,8 @@ import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
+import { withClockUI, clockSetting } from './clock-ui.js';
+import { FISCHER_PRESETS } from './clock-kit.js';
 
 const GAME = 'four-traits';
 
@@ -51,7 +53,7 @@ function saveSettings(settings) {
     saveJson(SETTINGS_KEY, settings);
 }
 
-export default class UI {
+class UI {
     constructor() {
         this.settings = loadSettings();
         this.controller = null;
@@ -75,6 +77,7 @@ export default class UI {
             maxPlayers: 2,
             settings: [
                 { key: 'square', label: '勝ちの形', options: [{ value: 'off', label: '縦・横・斜め' }, { value: 'on', label: '2×2 も' }] },
+                clockSetting(FISCHER_PRESETS),
                 cpuLevelSetting()
             ],
             onStart: (controller) => this.beginGame(controller),
@@ -532,8 +535,11 @@ export default class UI {
             : twoPlayers ? `${this.nameOf(v.winner)}の勝ち`
                 : v.winner === v.you ? 'あなたの勝ち' : this.controller?.isOnline ? `${this.nameOf(v.winner)}の勝ち` : 'CPU の勝ち';
         $('#result-title').textContent = title;
-        const reason = v.winner === null ? '16個を置いても、そろいませんでした' : `${v.winTraits.map(i => TRAITS[i].label).join('・')}がそろいました`;
+        // 時間切れの理由は、clock-ui.js が出し直す
+        const reason = v.reason === 'timeout' ? '' : v.winner === null ? '16個を置いても、そろいませんでした' : `${v.winTraits.map(i => TRAITS[i].label).join('・')}がそろいました`;
         $('#result-text').innerHTML = `<small>${reason}</small>`;
+        // 観戦している人には「もう一度」を出さない
+        $('#again').hidden = Boolean(this.controller?.lobby?.spectator);
         $('#result').showModal();
     }
 
@@ -561,3 +567,6 @@ export default class UI {
         this.toastTimer = setTimeout(() => el.classList.remove('show'), 1600);
     }
 }
+
+// 持ち時間の選択・対局の時計・時間切れの表示・遊び方は clock-ui.js
+export default withClockUI(UI, { game: 'four-traits', notify: () => music.play('notify') });

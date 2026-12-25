@@ -315,3 +315,8 @@ dialog h2:focus-visible { outline: none; }
 
 /* 低い画面では絵を小さくして、開始ボタンまで収める */
 @media (max-height: 663px) and (orientation: portrait) { .mini.big { --mw: min(270px, 31dvh, calc(100vw - 48px)); } }
+
+/* 持ち時間があるとき：名前と役を左に重ね、時計を右に置く（欄の高さは変えない） */
+.player:has(> .game-clock) { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; align-content: center; column-gap: 4px; padding: 0 5px; }
+.player:has(> .game-clock) > .name, .player:has(> .game-clock) > .stock { grid-column: 1; }
+.player > .game-clock { grid-column: 2; grid-row: 1 / 3; align-self: center; font-size: 13px; }
