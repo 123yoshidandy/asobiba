@@ -557,6 +557,8 @@ export default class UI {
         $('resume').addEventListener('click', () => this.continueGame());
         $('again').addEventListener('click', () => { $('result').close(); this.startGame(); });
         $('result-home').addEventListener('click', () => this.showTitle());
+        // 結果の窓は閉じさせない（閉じると「もう一度」に戻れない）
+        $('result').addEventListener('cancel', (e) => e.preventDefault());
         $('pause').addEventListener('click', () => this.pause());
         $('resume-game').addEventListener('click', () => $('menu-dialog').close());
         $('new-game').addEventListener('click', () => { this.menuAction = 'new'; $('menu-dialog').close(); });
