@@ -35,7 +35,8 @@ export function cpuPitch(state, level = state.level) {
     if (level === 'strong' && kind === state.recent.at(-1)) kind = KINDS[(KINDS.indexOf(kind) + 1) % KINDS.length];
     let x = (random(state) * 2 - 1) * p.edge;
     let y = (random(state) * 2 - 1) * p.edge;
-    if (random(state) < p.ball && state.balls < 3) {
+    // 3ボールからは、ボール球を減らす（なくすと、四球が起きない）
+    if (random(state) < p.ball * (state.balls < 3 ? 1 : 0.5)) {
         const out = 1.15 + random(state) * 0.25;
         if (random(state) < 0.5) x = x < 0 ? -out : out;
         else y = y < 0 ? -out : out;
