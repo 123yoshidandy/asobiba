@@ -78,9 +78,12 @@ export default class UI extends Shell {
 
     entered() {
         this.flash = [];
-        this.stage = this.state.stage;
-        this.settings.stage = this.stage;
-        this.saveSettings();
+        // 対戦の面（部屋の設定）は、ひとりの選び方には残さない
+        if (!this.race) {
+            this.stage = this.state.stage;
+            this.settings.stage = this.stage;
+            this.saveSettings();
+        }
         const map = rules.track(this.state.stage);
         this.buttons = new Map(map.switches.map((node) => {
             const b = document.createElement('button');
@@ -183,6 +186,82 @@ export default class UI extends Shell {
             main: won ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : `${state.correct} 本`,
             rows: [['点', `${state.score} 点`], ['正しく着いた', `${state.correct} 本`], ['違う駅', `${state.wrong} 回`], ['ぶつかり', `${state.crashed} 回`]]
         };
+    }
+
+    // ---------- オンライン（同じ電車の順番で得点を競う） ----------
+    // 土台（shell.js）の動きを、対戦の間だけ切り替える。this.race は solo-race-kit の SoloRaceSession、this.onlineLeave は online.js が渡す
+
+    beginOnline(state, race) {
+        this.race = race;
+        this.sent = null;
+        // 帯が出ると盤の場所が変わるので、大きさを合わせ直す
+        if (!this.fieldObserver && globalThis.ResizeObserver) {
+            this.fieldObserver = new ResizeObserver(() => { if (this.race) this.resize(); });
+            this.fieldObserver.observe($('field'));
+        }
+        $('pause').hidden = true;
+        this.enter(state);
+    }
+
+    endOnline() {
+        this.race = null;
+        $('pause').hidden = false;
+        this.showTitle();
+    }
+
+    // 対戦中の「ホーム」は、確認してから部屋を出る
+    showTitle() {
+        if (this.race && this.onlineLeave) this.onlineLeave();
+        else super.showTitle();
+    }
+
+    // ひとりの途中の保存には残さない（対戦の記録は race が持つ）
+    persist() {
+        if (this.race) this.race.save();
+        else super.persist();
+    }
+
+    // ひとりの記録・成績の送信・結果の窓は使わない（順位は online.js が出す）
+    record() {
+        if (!this.race) super.record();
+    }
+
+    finish() {
+        if (this.race) this.toast('ほかの人を待っています');
+        else super.finish();
+    }
+
+    // オンラインは止められない
+    holdGame() {
+        if (!this.race) return super.holdGame();
+        this.release();
+        this.race.save();
+        return false;
+    }
+
+    playing() {
+        return super.playing() && (!this.race || this.race.canPlay());
+    }
+
+    frame(now) {
+        if (!this.race) return super.frame(now);
+        const state = this.state;
+        // 始まる前と時間切れは、進めない
+        if (state?.phase === 'play' && !this.race.canPlay()) {
+            this.last = now;
+            return true;
+        }
+        const more = super.frame(now);
+        this.report();
+        return more;
+    }
+
+    // 進んだことを知らせる（記録を送る・保存する）
+    report() {
+        const state = this.state;
+        if (!this.race || !state || state.frame === this.sent) return;
+        this.sent = state.frame;
+        this.race.changed();
     }
 
     drawTitleArt() {
