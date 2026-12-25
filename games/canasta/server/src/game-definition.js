@@ -7,19 +7,20 @@
  * 部屋の設定で、目標の点と CPU の強さを選ぶ
  */
 
-import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS, TARGET_CHOICES, DEFAULT_TARGET } from '../../public/js/game.js';
+import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS, TARGET_CHOICES, DEFAULT_TARGET, normalizeVariant } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, cpuActors, normalizeLevel, PROFILES } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 
-const defaults = () => ({ target: String(DEFAULT_TARGET), level: 'normal' });
+// variant：ルール（'canasta'：ふつうのカナスタ / 'handfoot'：ハンド&フット。目標点は使わず4ラウンド）
+const defaults = () => ({ variant: 'canasta', target: String(DEFAULT_TARGET), level: 'normal' });
 
 // 設定を確かめて、決まった形に直す（知らない項目は捨てる）
 function validate(patch, current) {
     const next = { ...defaults(), ...current, ...patch };
     if (!TARGET_CHOICES.map(String).includes(String(next.target))) throw new Error('目標の点が正しくありません');
     if (typeof next.level !== 'string') throw new Error('CPU の強さが正しくありません');
-    return { target: String(next.target), level: normalizeLevel(next.level) }; // 古い名前（hard など）は読み替える
+    return { variant: normalizeVariant(next.variant), target: String(next.target), level: normalizeLevel(next.level) }; // 古い名前（hard など）は読み替える
 }
 
 const profileOf = (game) => PROFILES[normalizeLevel(game.options.cpuLevel)];
@@ -34,7 +35,7 @@ export default {
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
     create: ({ players, settings, random }) => {
         const s = validate({}, settings);
-        return new Game(players, { seed: Math.floor(random() * 2 ** 32), target: Number(s.target), cpuLevel: s.level });
+        return new Game(players, { seed: Math.floor(random() * 2 ** 32), target: Number(s.target), cpuLevel: s.level, variant: s.variant });
     },
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
