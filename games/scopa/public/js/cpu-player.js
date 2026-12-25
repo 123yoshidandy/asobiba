@@ -7,6 +7,7 @@
  *   相手の取り返しや、見えていない札は考えない。選びに少し揺れがあり、ときどき（3割）でたらめに選ぶ
  * - strong（つよい）は、見えていない札（山札と相手の手札）の分布から、相手がこの場を取れる確率を数え、
  *   取る札の得点の期待値から、相手に取られる損を引いて選ぶ（誤りがない。ヒントにも使う）
+ * - スコポーネでは、味方（向かいの席）に取られるのは損に数えない。味方の手札は見ない
  */
 
 import { DECK, SETTEBELLO, valueOf, suitOf, primeOf, isCoin, capturesFor } from './game.js';
@@ -155,7 +156,8 @@ function strongValue(view, move, ctx) {
     // 最後の1手：場に残る札は、最後に取った人のものになる
     if (last) {
         if (take.length > 0) return sum([card, ...take]) + sum(after);
-        return view.lastCapturer === view.you ? sum([...after, card]) : -sum([...after, card]);
+        const mine = view.lastCapturer !== null && (view.lastCapturer === view.you || (view.scopone && view.lastCapturer % 2 === view.you % 2));
+        return mine ? sum([...after, card]) : -sum([...after, card]);
     }
 
     let v = 0;
@@ -198,7 +200,7 @@ export function decideMove(view, random, profile = PROFILES.normal) {
     let ctx = null;
     if (!profile.simple) {
         const n = view.players.length;
-        ctx = { unseen: unseenCards(view), best: bestPrimes(view.captured), opponents: Array.from({ length: n - 1 }, (_, i) => view.players[(view.you + 1 + i) % n].count) };
+        ctx = { unseen: unseenCards(view), best: bestPrimes(view.captured), opponents: Array.from({ length: n - 1 }, (_, i) => (view.scopone && i === 1 ? 0 : view.players[(view.you + 1 + i) % n].count)) };
     }
     let best = null;
     let bestValue = -Infinity;

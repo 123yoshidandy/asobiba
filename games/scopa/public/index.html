@@ -35,6 +35,10 @@
             <h1 data-title-size="l" class="logo">スコパ</h1>
             <p class="subtitle">SCOPA</p>
             <div class="setup">
+                <div class="row"><span class="row-label">ルール</span>
+                    <div class="segment" id="rule" role="radiogroup" aria-label="ルール"></div>
+                </div>
+                <p id="rule-note" class="rule-note" hidden>4人の2人組（向かいが味方）</p>
                 <div class="row"><span class="row-label">人数</span>
                     <div class="segment" id="count" role="radiogroup" aria-label="人数"></div>
                 </div>
@@ -83,7 +87,7 @@
     </main>
 
     <!-- ラウンドの結果 -->
-    <dialog id="round-result" class="sheet">
+    <dialog id="round-result" closedby="none" class="sheet">
         <h2 id="round-title" tabindex="-1" autofocus></h2>
         <div id="round-body" class="round-body"></div>
         <p id="round-score" class="round-score"></p>
@@ -92,7 +96,7 @@
     </dialog>
 
     <!-- 最後の結果 -->
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <ol id="result-list" class="result-list"></ol>
         <div class="buttons">
@@ -143,6 +147,11 @@
             <p>カード・コイン・プリミエラは、同数・同点だと、だれにも点が入りません。</p>
             <h3 data-tab="得点">終わり</h3>
             <p>ラウンドの終わりに、目標の点に届いた人がいれば、ゲームが終わります。一番点が多い人の勝ちです。一番が同点なら、次のラウンドで決めます。</p>
+            <h3 data-tab="スコポーネ">スコポーネ</h3>
+            <p>始める前の「ルール」（オンラインはロビー）で選ぶ、<strong>4人の2人組</strong>の遊び方です。向かいの席の人が味方です。</p>
+            <p>場には札を置かず、<strong>10枚ずつ</strong>配って始めます。最初の人は、必ず場に置きます。取り方とスコパ、点の項目はスコパと同じです。</p>
+            <div data-pic="scopone"></div>
+            <p>取った札とスコパは<strong>組で合わせて</strong>数え、点も組に入ります。目標の点に届いて、点の多い組の2人が勝ちです。味方の手札は見えません。</p>
             <h3>操作</h3>
             <p>手札を押して選ぶと、取れる場の札が光ります。取れる組み合わせが1つなら、そのまま選ばれます。複数あるときは、取る札を押して選び、「取る」を押します。取れる札がないときは「置く」を押します。</p>
             <p>電球のボタンで、おすすめの手が光ります。</p>

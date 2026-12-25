@@ -9,7 +9,7 @@
  * 手札の1枚を選ぶと、取れる場の札が光る。取れる組み合わせが1つならそのまま選ばれ、複数なら取る札を押して選ぶ
  */
 
-import { MIN_PLAYERS, MAX_PLAYERS, TARGET_CHOICES, normalizeTarget, valueOf, primeOf, SETTEBELLO } from './game.js';
+import { MIN_PLAYERS, MAX_PLAYERS, TARGET_CHOICES, normalizeTarget, valueOf, primeOf, SETTEBELLO, SCOPONE_PLAYERS } from './game.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -24,6 +24,7 @@ import { notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } fr
 
 const GAME = 'scopa';
 const SETTINGS_KEY = 'scopa.settings';
+const RULE_NAMES = { scopa: 'スコパ', scopone: 'スコポーネ' };
 const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 // 再生の間（ミリ秒）
@@ -39,9 +40,9 @@ const sameSet = (a, b) => a.length === b.length && a.every(c => b.includes(c));
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const saved = JSON.parse(localStorage.getItem(key) ?? '{}');
-        return { level: normalizeLevel(saved.level), count: clampCount(saved.count), target: normalizeTarget(saved.target) };
+        return { level: normalizeLevel(saved.level), count: clampCount(saved.count), target: normalizeTarget(saved.target), rule: saved.rule === 'scopone' ? 'scopone' : 'scopa' };
     } catch {
-        return { level: 'normal', count: 2, target: normalizeTarget() };
+        return { level: 'normal', count: 2, target: normalizeTarget(), rule: 'scopa' };
     }
 }
 
@@ -71,6 +72,7 @@ export default class UI {
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
             settings: [
+                { key: 'rule', label: 'ルール', options: Object.entries(RULE_NAMES).map(([value, label]) => ({ value, label })) },
                 { key: 'target', label: '目標点', options: TARGET_CHOICES.map(n => ({ value: String(n), label: `${n}点` })) },
                 { key: 'level', label: 'CPU の強さ', options: Object.entries(LEVELS).map(([value, label]) => ({ value, label })) }
             ],
@@ -153,9 +155,10 @@ export default class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { count, target, level } = this.settings;
+        const { target, level, rule } = this.settings;
+        const count = rule === 'scopone' ? SCOPONE_PLAYERS : this.settings.count;
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true }))];
-        this.startGame({ players, options: { target }, level });
+        this.startGame({ players, options: { target, ...(rule === 'scopone' ? { scopone: true } : {}) }, level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -189,6 +192,7 @@ export default class UI {
             saveSettings(this.settings);
             this.renderSetup();
         });
+        choose('#rule', 'data-rule', (b) => { this.settings.rule = b.dataset.rule; });
         choose('#count', 'data-count', (b) => { this.settings.count = clampCount(b.dataset.count); });
         choose('#level', 'data-level', (b) => { this.settings.level = normalizeLevel(b.dataset.level); });
         choose('#target', 'data-target', (b) => { this.settings.target = normalizeTarget(b.dataset.target); });
@@ -274,7 +278,11 @@ export default class UI {
         const s = this.settings;
         const segment = (attr, value, label, on) => `<button data-${attr}="${value}" role="radio" aria-checked="${on}" class="${on ? 'on' : ''}">${label}</button>`;
         const counts = Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => MIN_PLAYERS + i);
-        $('#count').innerHTML = counts.map(n => segment('count', n, `${n}人`, n === s.count)).join('');
+        const scopone = s.rule === 'scopone';
+        $('#rule').innerHTML = Object.entries(RULE_NAMES).map(([key, label]) => segment('rule', key, label, key === s.rule)).join('');
+        $('#count').innerHTML = counts.map(n => segment('count', n, `${n}人`, n === (scopone ? SCOPONE_PLAYERS : s.count))).join('');
+        document.querySelectorAll('#count button').forEach(b => { b.disabled = scopone && Number(b.dataset.count) !== SCOPONE_PLAYERS; });
+        $('#rule-note').hidden = !scopone;
         $('#level').innerHTML = Object.entries(LEVELS).map(([key, label]) => segment('level', key, label, key === s.level)).join('');
         $('#target').innerHTML = TARGET_CHOICES.map(n => segment('target', n, `${n}点`, n === s.target)).join('');
     }
@@ -607,6 +615,21 @@ export default class UI {
             + (p.settebello ? `<span class="stat sette" title="セッテベッロ（コインの7）">7${suitIcon('D')}</span>` : '');
     }
 
+    // スコポーネの組の呼び方（自分の組・相手の組。観戦者には A組・B組）
+    teamLabel(team) {
+        const you = this.view.you;
+        return you === null ? `${team === 0 ? 'A' : 'B'}組` : team === you % 2 ? 'あなたの組' : '相手の組';
+    }
+
+    // 席の名前に添える、味方か相手かの印
+    mateTag(seat) {
+        const d = this.display;
+        const you = this.view.you;
+        if (!d.scopone) return '';
+        const text = you === null ? (seat % 2 === 0 ? 'A' : 'B') : seat % 2 === you % 2 ? '味方' : '敵';
+        return `<span class="mate${you !== null && seat % 2 === you % 2 ? ' ally' : ''}">${text}</span>`;
+    }
+
     renderSeats() {
         const d = this.display;
         const n = d.players.length;
@@ -616,7 +639,7 @@ export default class UI {
             const active = d.phase === 'play' && d.turn === p.id;
             const thinking = active ? '<span class="thinking" aria-label="考えています"><i></i><i></i><i></i></span>' : '';
             return `<div class="seat ${active ? 'active' : ''}" data-seat="${p.id}">
-                <div class="s-line"><span class="s-name">${escapeHtml(p.name)}</span>${thinking}<span class="s-score">${p.score}点</span></div>
+                <div class="s-line">${this.mateTag(p.id)}<span class="s-name">${escapeHtml(p.name)}</span>${thinking}<span class="s-score">${p.score}点</span></div>
                 <div class="s-line stats"><span class="s-count" title="手札">${p.count}</span>${this.statsHtml(p)}</div>
             </div>`;
         }).join('');
@@ -668,7 +691,7 @@ export default class UI {
             ].join(' ');
             return cardHtml(card, { cls, attrs: playing ? 'role="button"' : '' });
         };
-        $('#hand').className = `hand ${playing ? 'playable' : ''}`;
+        $('#hand').className = `hand ${playing ? 'playable' : ''} ${d.scopone ? 'many' : ''}`;
         $('#hand').innerHTML = d.hand.map(cardOf).join('');
     }
 
@@ -736,6 +759,11 @@ export default class UI {
 
     // ラウンドの得点の内訳の表
     breakdownHtml(details, players, you) {
+        // スコポーネは、組ごとの表にする
+        if (details.teams) {
+            players = [0, 1].map(team => ({ name: this.teamLabel(team) }));
+            you = you === null ? null : you % 2;
+        }
         const head = `<tr><th></th>${players.map((p, i) => `<th class="${i === you ? 'mine' : ''}">${escapeHtml(p.name)}</th>`).join('')}</tr>`;
         const cell = (seat, win, text) => `<td class="${win === seat ? 'win' : ''} ${seat === you ? 'mine' : ''}">${text}${win === seat ? '<i>+1</i>' : ''}</td>`;
         const row = (name, note, cells) => `<tr><th scope="row">${name}<small>${note}</small></th>${cells}</tr>`;
@@ -754,13 +782,21 @@ export default class UI {
         return `<table class="breakdown"><thead>${head}</thead><tbody>${rows.join('')}${total}</tbody></table>`;
     }
 
+    // ラウンド後の合計の並び。スコポーネは組ごと
+    totalsHtml({ scores, details }) {
+        const you = this.view.you;
+        const span = (label, score, mine) => `<span class="${mine ? 'mine' : ''}">${escapeHtml(label)} <b>${score}</b></span>`;
+        if (details.teams) return [0, 1].map(team => span(this.teamLabel(team), scores[team], you !== null && you % 2 === team)).join('');
+        return this.view.players.map((p, i) => span(p.name, scores[i], i === you)).join('');
+    }
+
     showRoundResult(event) {
         const players = this.view.players;
         const you = this.view.you;
         const final = this.queue[0]?.type === 'end';
         $('#round-title').textContent = `第${event.round}ラウンドの結果`;
         $('#round-body').innerHTML = this.breakdownHtml(event.details, players, you);
-        $('#round-score').innerHTML = `<span class="muted">合計（目標 ${this.view.target}点）</span> ${players.map((p, i) => `<span class="${i === you ? 'mine' : ''}">${escapeHtml(p.name)} <b>${event.scores[i]}</b></span>`).join('')}`;
+        $('#round-score').innerHTML = `<span class="muted">合計（目標 ${this.view.target}点）</span> ${this.totalsHtml(event)}`;
         $('#round-note').textContent = '同数・同点の項目は、だれにも点が入りません';
         $('#next-round').textContent = final ? '結果を見る' : '次のラウンドへ';
         $('#round-result').showModal();
@@ -784,7 +820,9 @@ export default class UI {
         const you = this.view.you;
         const history = this.view.history;
         const youWon = winners.includes(you);
-        $('#result-title').textContent = youWon ? (winners.length > 1 ? (winners.length === players.length ? '引き分け' : '同点で勝ち') : 'あなたの勝ち') : `${winners.map(id => players[id].name).join('と')}の勝ち`;
+        const team = this.view.scopone && winners.length === 2;
+        $('#result-title').textContent = team ? `${this.teamLabel(winners[0] % 2)}の勝ち`
+            : youWon ? (winners.length > 1 ? (winners.length === players.length ? '引き分け' : '同点で勝ち') : 'あなたの勝ち') : `${winners.map(id => players[id].name).join('と')}の勝ち`;
         const order = [...players.keys()].sort((a, b) => scores[b] - scores[a]);
         $('#result-list').innerHTML = order.map(seat => `<li class="${winners.includes(seat) ? 'winner' : ''} ${seat === you ? 'mine' : ''}">
             <span class="r-name">${escapeHtml(players[seat].name)}</span>
