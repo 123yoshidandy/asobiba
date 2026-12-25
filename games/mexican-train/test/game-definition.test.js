@@ -13,13 +13,13 @@ describe('ゲームの定義', () => {
     });
 
     it('部屋の設定：既定はふつう・1局。古い強さの名前や知らない値は読み替える。局の数は文字列で届いてもよい', () => {
-        expect(definition.settings.defaults()).toEqual({ level: 'normal', rounds: 1 });
+        expect(definition.settings.defaults()).toEqual({ level: 'normal', rounds: 1, variant: 'mexican' });
         const current = definition.settings.defaults();
-        expect(definition.settings.validate({ level: 'hard' }, current)).toEqual({ level: 'strong', rounds: 1 });
-        expect(definition.settings.validate({ level: 'x' }, current)).toEqual({ level: 'normal', rounds: 1 });
-        expect(definition.settings.validate({ rounds: '4' }, current)).toEqual({ level: 'normal', rounds: 4 });
-        expect(definition.settings.validate({ rounds: 13 }, current)).toEqual({ level: 'normal', rounds: 13 });
-        expect(definition.settings.validate({ rounds: 7 }, current)).toEqual({ level: 'normal', rounds: 1 });
+        expect(definition.settings.validate({ level: 'hard' }, current)).toEqual({ level: 'strong', rounds: 1, variant: 'mexican' });
+        expect(definition.settings.validate({ level: 'x' }, current)).toEqual({ level: 'normal', rounds: 1, variant: 'mexican' });
+        expect(definition.settings.validate({ rounds: '4' }, current)).toEqual({ level: 'normal', rounds: 4, variant: 'mexican' });
+        expect(definition.settings.validate({ rounds: 13 }, current)).toEqual({ level: 'normal', rounds: 13, variant: 'mexican' });
+        expect(definition.settings.validate({ rounds: 7 }, current)).toEqual({ level: 'normal', rounds: 1, variant: 'mexican' });
     });
 
     it('設定どおりにゲームを作る', () => {

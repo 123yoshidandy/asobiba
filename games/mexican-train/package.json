@@ -8,6 +8,9 @@
     "cpu-match": "node scripts/cpu-match.mjs"
   },
   "portal": {
+    "variants": [
+      "チキンフット"
+    ],
     "original": "Mexican Train",
     "genres": [
       "タイル配置"

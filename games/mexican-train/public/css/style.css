@@ -449,3 +449,13 @@ dialog h2:focus-visible { outline: none; }
 /* 結果の窓の3つのボタンは、狭い画面でも1段に収める */
 #result .buttons { gap: 8px; }
 #result .buttons .btn { flex: 1 1 0; min-width: 0; padding-left: 6px; padding-right: 6px; white-space: nowrap; }
+
+/* チキンフット：枝は増えるので、高さを決めて縦に送る。上に全員の残りの枚数 */
+.tracks.chicken { display: flex; flex-direction: column; overflow-y: auto; }
+.tracks.chicken .track { --th: 24px; flex: none; height: 46px; }
+.seats { flex: none; display: flex; gap: 4px; min-width: 0; }
+.seats[hidden] { display: none; }
+.seat { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 2px 4px; border: 2px solid transparent; border-radius: 8px; background: rgba(0, 0, 0, .22); font-size: 12px; white-space: nowrap; }
+.seat.active { border-color: var(--gold); }
+.seat-name { overflow: hidden; text-overflow: ellipsis; }
+.seat small { color: var(--muted); }

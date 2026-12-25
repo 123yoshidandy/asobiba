@@ -22,6 +22,12 @@
  * - 手札がなくなった人がいたら、その局は終わり。または、山札がなく、だれも出せなくなったら（詰まり）終わり
  * - 局の得点は、手札に残った牌の目の合計（0-0 は50点）。出し切った人は0点。点が少ないほどよい
  * - 局を重ねた合計が、少ない順に順位。局の数は 1・4・13 から選ぶ（13局なら 12-12 から 0-0 まで）
+ *
+ * チキンフット（options.variant が 'chickenfoot' のときだけ）
+ * - 自分の列・メキシカン・トレイン・目印はない。エンジンから4本の枝が伸び、どの枝もだれでも使える
+ *   4本すべてに1枚目が置かれるまで、2枚目は置けない
+ * - ぞろ目を出すと「鶏の足」になり、その3枚（足）がそろうまで、全員がそこにだけ出す。そろうと3本の枝に分かれる
+ * - 引く・パス・局の終わり・点は、メキシカン・トレインと同じ（出した人の続けての番はない）
  */
 
 import { createSeed, createRandom, shuffle } from './random.js';
@@ -32,6 +38,11 @@ export const MAX_PIP = 12;
 export const HAND_SIZE = 15;
 export const ROUND_CHOICES = [1, 4, 13];
 export const MEXICAN = 'M';           // メキシカン・トレインの列の id（自分の列の id は席の番号）
+export const CHICKEN = 'chickenfoot';
+export const VARIANTS = ['mexican', CHICKEN];
+export const normalizeVariant = (variant) => (variant === CHICKEN ? CHICKEN : 'mexican');
+export const ARMS = 4;                // チキンフットで、エンジンから伸びる枝の数
+export const TOES = 3;                // チキンフットで、ぞろ目を受ける牌の数
 export const DOUBLE_BLANK_POINTS = 50;
 const MAX_LOGS = 400;
 const MAX_EVENTS = 30;
@@ -41,7 +52,8 @@ export const COMMAND_FIELDS = { play: ['tile', 'train'] };
 export const TILES = Array.from({ length: MAX_PIP + 1 }, (_, a) => Array.from({ length: MAX_PIP + 1 - a }, (_, i) => `${a}-${a + i}`)).flat();
 const TILE_INDEX = new Map(TILES.map((tile, i) => [tile, i]));
 export const isTile = (tile) => typeof tile === 'string' && TILE_INDEX.has(tile);
-export const pipsOf = (tile) => tile.split('-').map(Number);
+const PIPS = new Map(TILES.map(tile => [tile, Object.freeze(tile.split('-').map(Number))]));
+export const pipsOf = (tile) => PIPS.get(tile) ?? tile.split('-').map(Number);
 export const tileOf = (a, b) => (a <= b ? `${a}-${b}` : `${b}-${a}`);
 export const isDouble = (tile) => { const [a, b] = pipsOf(tile); return a === b; };
 export const pointsOf = (tile) => (tile === '0-0' ? DOUBLE_BLANK_POINTS : pipsOf(tile)[0] + pipsOf(tile)[1]);
@@ -73,6 +85,10 @@ export function chainOf(tiles, engine) {
 // seat の人が牌を出せる列。ダブルが開いていれば、その列だけ。allOpen：全部の列に目印があるものとして数える（詰まりの判定用）
 export function accessibleTrains(trains, seat, openDouble = null, allOpen = false) {
     if (openDouble !== null) return trains.filter(train => train.id === openDouble);
+    if (trains[0]?.arm) {
+        const empty = trains.find(train => train.tiles.length === 0); // 1枚目のない枝を先に埋める（どれも同じなので、1本だけ）
+        return empty ? [empty] : trains;
+    }
     return trains.filter(train => allOpen || train.id === seat || train.id === MEXICAN || train.marker);
 }
 
@@ -95,6 +111,8 @@ export default class Game {
         const seed = (options.seed ?? createSeed()) >>> 0;
         const rounds = ROUND_CHOICES.includes(Number(options.rounds)) ? Number(options.rounds) : 1;
         this.options = { seed, rounds };
+        if (normalizeVariant(options.variant) === CHICKEN) this.options.variant = CHICKEN;
+        this.chicken = this.options.variant === CHICKEN;
         if (options.level !== undefined) this.options.level = String(options.level); // CPU の強さ（オンライン対戦で、部屋の設定を残す）
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({
@@ -140,11 +158,13 @@ export default class Game {
     }
 
     trainOf(id) {
+        if (this.chicken) return this.trains.find(train => train.id === id) ?? null;
         if (id === MEXICAN) return this.trains.at(-1);
         return Number.isInteger(id) && id >= 0 && id < this.players.length ? this.trains[id] : null;
     }
 
     trainName(id) {
+        if (this.chicken) return `枝${id.slice(1)}`;
         return id === MEXICAN ? 'メキシカン・トレイン' : `${this.players[id].name}の列`;
     }
 
@@ -176,6 +196,7 @@ export default class Game {
         }
         const entry = attach(train.end, tile);
         player.hand.splice(player.hand.indexOf(tile), 1);
+        if (this.chicken) return this.playChicken(seat, tile, train, entry);
         train.tiles.push(entry);
         train.end = entry.b;
         const cleared = train.id === seat && train.marker;
@@ -188,6 +209,41 @@ export default class Game {
         else if (double) this.settle(seat);          // ダブルを出した人は、続けてもう1枚
         else this.settle((seat + 1) % this.players.length);
         return true;
+    }
+
+    // チキンフットの1手。足に出した牌は新しい枝になり、3枚そろうと元の枝はなくなる
+    playChicken(seat, tile, train, entry) {
+        const player = this.players[seat];
+        const double = isDouble(tile);
+        const toe = this.openDouble === train.id;
+        const at = toe ? this.addBranch(train, entry) : train;
+        if (!toe) {
+            train.tiles.push(entry);
+            train.end = entry.b;
+        }
+        if (double) {
+            this.openDouble = train.id;
+            this.toes = 0;
+        }
+        this.emit({ type: 'play', seat, tile, train: at.id, a: entry.a, b: entry.b, double, cleared: false });
+        this.log(`${player.name}：${tileText(tile)} を${toe ? '鶏の足' : this.trainName(train.id)}に${double ? '（ぞろ目。足を3枚）' : ''}`);
+        if (toe && this.toes === TOES) {
+            this.trains.splice(this.trains.indexOf(train), 1);
+            this.buried.push(...train.tiles.map(e => e.tile));
+            this.openDouble = null;
+            this.log(`足が${TOES}本そろい、枝が分かれた`);
+        }
+        if (player.hand.length === 0) this.endRound('out', seat);
+        else this.settle((seat + 1) % this.players.length);
+        return true;
+    }
+
+    // ぞろ目の枝 from の先に、足を1本足す（元の枝の後ろに、足した順に並べる）
+    addBranch(from, entry) {
+        const branch = { id: `a${++this.branchSeq}`, owner: null, arm: true, from: from.end, tiles: [entry], end: entry.b, marker: false };
+        this.toes += 1;
+        this.trains.splice(this.trains.indexOf(from) + this.toes, 0, branch);
+        return branch;
     }
 
     // ---- 進行 ----
@@ -205,6 +261,12 @@ export default class Game {
         this.boneyard = tiles;
         this.trains = [...this.players.map(p => ({ id: p.id, owner: p.id, tiles: [], end: this.engine, marker: false })),
             { id: MEXICAN, owner: null, tiles: [], end: this.engine, marker: false }];
+        if (this.chicken) {
+            this.trains = Array.from({ length: ARMS }, (_, i) => ({ id: `a${i + 1}`, owner: null, arm: true, from: this.engine, tiles: [], end: this.engine, marker: false }));
+            this.branchSeq = ARMS;
+            this.toes = 0;
+            this.buried = []; // なくなった枝の牌（もう使えないことは、全員が知っている）
+        }
         this.openDouble = null;
         this.showHands = false;
         const first = (this.firstSeat + this.round) % n;
@@ -232,9 +294,9 @@ export default class Game {
             // パス：出せなかった端の目を覚えておく（引いたときは、手札が変わったので入れ替える）
             const ends = [...new Set(accessibleTrains(this.trains, seat, this.openDouble).map(train => train.end))].sort((x, y) => x - y);
             player.missing = drew ? ends : [...new Set([...player.missing, ...ends])].sort((x, y) => x - y);
-            this.trains[seat].marker = true;
+            if (!this.chicken) this.trains[seat].marker = true;
             this.emit({ type: 'pass', seat, drew });
-            this.log(`${player.name}：パス（自分の列に目印）`);
+            this.log(this.chicken ? `${player.name}：パス` : `${player.name}：パス（自分の列に目印）`);
             if (this.isBlocked()) return this.endRound('blocked', null);
             seat = (seat + 1) % n;
         }
@@ -302,7 +364,8 @@ export default class Game {
             boneyard: this.boneyard.length,
             openDouble: this.openDouble,
             reason: this.reason,
-            trains: this.trains.map(train => ({ id: train.id, owner: train.owner, tiles: train.tiles.map(entry => entry.tile), end: train.end, marker: train.marker })),
+            trains: this.trains.map(train => ({ id: train.id, owner: train.owner, tiles: train.tiles.map(entry => entry.tile), end: train.end, marker: train.marker, ...(train.arm ? { arm: true, from: train.from } : {}) })),
+            ...(this.chicken ? { variant: CHICKEN, toes: this.openDouble === null ? 0 : TOES - this.toes, buried: [...this.buried] } : {}), // toes：足りない足の数
             history: this.history.map(h => ({ ...h, points: [...h.points], winners: [...h.winners] })),
             players: this.players.map(p => ({
                 id: p.id, name: p.name, isCPU: p.isCPU, count: p.hand.length,

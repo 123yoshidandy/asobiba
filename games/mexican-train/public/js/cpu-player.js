@@ -14,7 +14,7 @@
  *   探し、1手ごとに「この牌 ＋ そのあとに続けて出せる目の合計」を比べる。足止め・ダブルの扱いも、ふつうより細かく見る
  */
 
-import { MEXICAN, attach, pipsOf, pointsOf, isDouble } from './game.js';
+import { MEXICAN, CHICKEN, TOES, TILES, MAX_PIP, accessibleTrains, handPoints, engineTile, attach, pipsOf, pointsOf, isDouble } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
@@ -84,7 +84,7 @@ function without(hand, tile) {
 }
 
 // 相手 p が、列 train の端（pip）に出せるか（メキシカン・トレイン・自分の列・目印のある列）
-const reachable = (train, p) => train.id === MEXICAN || train.id === p.id || train.marker;
+const reachable = (train, p) => train.arm || train.id === MEXICAN || train.id === p.id || train.marker;
 
 // 相手を足止めする見込み：端の目 pip を持っていないと分かっている、出せる相手の数（残りが少ない相手ほど大きく）
 function stranded(train, pip, players, you) {
@@ -184,6 +184,151 @@ function planValue(ctx, move) {
     return value;
 }
 
+// チキンフットの strong：点の大きい牌を手放しつつ、自分が続けられる端を作り、相手の持たない目で止める
+function chickenValue(ctx, move) {
+    const { hand, trains, players, you } = ctx;
+    const rest = without(hand, move.tile);
+    if (rest.length === 0) return 1000;
+    const train = trains.find(t => t.id === move.train);
+    const end = attach(train.end, move.tile).b;
+    const follow = rest.filter(tile => hasPip(tile, end)).length;
+    let value = weightOf(move.tile) + CHICKEN_WEIGHTS.strand * stranded(train, end, players, you);
+    if (isDouble(move.tile)) value += CHICKEN_WEIGHTS.foot * Math.min(3, follow) - (follow ? 0 : CHICKEN_WEIGHTS.lone);
+    else value += CHICKEN_WEIGHTS.follow * Math.min(3, follow);
+    if (players.some(p => p.id !== you && countOf(p) > 0 && countOf(p) <= 2)) value += weightOf(move.tile) * 0.4;
+    return value;
+}
+
+export const CHICKEN_WEIGHTS = { strand: 4, foot: 3, lone: 6, follow: 2 };
+
+// ---- チキンフットの strong：見えない牌を配り直して、局の終わりまで打ち進めてみる ----
+
+export const CHICKEN_SEARCH = { playouts: 320, minSamples: 6, maxSamples: 80, heuristic: 0.15 };
+
+// 打ち進める間の手：出せる中で、点が大きく、続けられる牌を優先する（軽く）。出せなければ null
+function rolloutMove(state, seat) {
+    const hand = state.hands[seat];
+    const open = accessibleTrains(state.trains, seat, state.openDouble);
+    const count = new Array(MAX_PIP + 1).fill(0);
+    for (const tile of hand) {
+        const [a, b] = pipsOf(tile);
+        count[a]++;
+        if (b !== a) count[b]++;
+    }
+    let best = null;
+    let bestValue = -Infinity;
+    for (const tile of hand) {
+        const [a, b] = pipsOf(tile);
+        const weight = weightOf(tile);
+        for (const train of open) {
+            const from = train.end;
+            if (from !== a && from !== b) continue;
+            const end = from === a ? b : a;
+            const follow = count[end] - (a === end || b === end ? 1 : 0);
+            const value = weight + (follow ? 3 : a === b ? -6 : 0);
+            if (value > bestValue) {
+                best = { tile, train: train.id };
+                bestValue = value;
+            }
+        }
+    }
+    return best;
+}
+
+// state の seat が move を打つ（game.js の playChicken と同じ進み方）
+function applySim(state, seat, move) {
+    const hand = state.hands[seat];
+    const train = state.trains.find(t => t.id === move.train);
+    const entry = attach(train.end, move.tile);
+    hand.splice(hand.indexOf(move.tile), 1);
+    const toe = state.openDouble === train.id;
+    if (toe) {
+        state.toes -= 1;
+        state.trains.push({ id: `s${state.next++}`, arm: true, tiles: [move.tile], end: entry.b });
+    } else {
+        train.tiles = [move.tile];
+        train.end = entry.b;
+    }
+    if (isDouble(move.tile)) {
+        state.openDouble = train.id;
+        state.toes = TOES;
+    } else if (toe && state.toes === 0) {
+        state.trains.splice(state.trains.indexOf(train), 1);
+        state.openDouble = null;
+    }
+}
+
+// 局の終わりまで打ち進め、you の得（ほかの人の点の平均 − 自分の点）を返す
+function playout(state, you, turn) {
+    const n = state.hands.length;
+    let passes = 0;
+    for (let guard = 0; guard < 600; guard++) {
+        const hand = state.hands[turn];
+        let move = rolloutMove(state, turn);
+        if (!move && state.boneyard.length > 0) {
+            hand.push(state.boneyard.pop());
+            move = rolloutMove(state, turn);
+        }
+        if (!move) {
+            passes = state.boneyard.length === 0 ? passes + 1 : 0;
+            if (passes >= n) break;
+        } else {
+            passes = 0;
+            applySim(state, turn, move);
+            if (hand.length === 0) break;
+        }
+        turn = (turn + 1) % n;
+    }
+    const points = state.hands.map(handPoints);
+    const others = points.reduce((sum, p, i) => (i === you ? sum : sum + p), 0) / (n - 1);
+    return others - points[you] + (state.hands[you].length === 0 ? 10 : 0);
+}
+
+function shuffleWith(list, random) {
+    for (let i = list.length - 1; i > 0; i--) {
+        const j = Math.floor(random() * (i + 1));
+        [list[i], list[j]] = [list[j], list[i]];
+    }
+    return list;
+}
+
+// 見えていない牌を、ほかの人の枚数どおりに配る。パスした人には、そのとき無かった目の牌をなるべく配らない
+function dealHidden(view, hidden, random) {
+    const pool = shuffleWith([...hidden], random);
+    const hands = view.players.map(p => (p.id === view.you ? [...view.hand] : []));
+    for (const p of view.players) {
+        if (p.id === view.you) continue;
+        for (let i = 0; hands[p.id].length < p.count && i < pool.length; i++) {
+            if (p.missing.some(pip => hasPip(pool[i], pip))) continue;
+            hands[p.id].push(...pool.splice(i--, 1));
+        }
+        hands[p.id].push(...pool.splice(0, p.count - hands[p.id].length));
+    }
+    return { hands, boneyard: pool };
+}
+
+function searchChicken(view, moves, random) {
+    const seen = new Set([...view.hand, ...view.buried, ...view.trains.flatMap(t => t.tiles), engineTile(view.engine)]);
+    const hidden = TILES.filter(tile => !seen.has(tile));
+    const samples = Math.max(CHICKEN_SEARCH.minSamples, Math.min(CHICKEN_SEARCH.maxSamples, Math.floor(CHICKEN_SEARCH.playouts / moves.length)));
+    const ctx = contextOf(view);
+    const totals = moves.map(move => CHICKEN_SEARCH.heuristic * samples * chickenValue(ctx, move));
+    for (let s = 0; s < samples; s++) {
+        const deal = dealHidden(view, hidden, random);
+        moves.forEach((move, i) => {
+            const state = {
+                hands: deal.hands.map(h => [...h]), boneyard: [...deal.boneyard], trains: view.trains.map(t => ({ ...t })),
+                openDouble: view.openDouble, toes: view.toes, next: 0
+            };
+            applySim(state, view.you, move);
+            totals[i] += state.hands[view.you].length === 0
+                ? playout({ ...state, boneyard: [], trains: [] }, view.you, view.you)
+                : playout(state, view.you, (view.you + 1) % view.players.length);
+        });
+    }
+    return toCommand(moves[totals.indexOf(Math.max(...totals))]);
+}
+
 function planMove(ctx, moves) {
     let best = moves[0];
     let bestValue = -Infinity;
@@ -197,7 +342,7 @@ function planMove(ctx, moves) {
     return toCommand(best);
 }
 
-const contextOf = (view) => ({ hand: view.hand, trains: view.trains, players: view.players, you: view.you });
+const contextOf = (view) => ({ hand: view.hand, trains: view.trains, players: view.players, you: view.you, variant: view.variant });
 
 // ビューから手を決める（その席から見える情報だけ）。できる手がなければ null
 export function decide(view, random, profile = PROFILES.normal) {
@@ -209,6 +354,7 @@ export function decide(view, random, profile = PROFILES.normal) {
         const values = moves.map(move => moveValue(contextOf(view), move));
         return toCommand(moves[values.indexOf(Math.min(...values))]);
     }
+    if (profile.plan && view.variant === CHICKEN) return moves.length === 1 ? toCommand(moves[0]) : searchChicken(view, moves, random);
     if (profile.plan) return planMove(contextOf(view), moves);
     if (random() < profile.blunder) return toCommand(moves[Math.floor(random() * moves.length)]);
     return quickMove(contextOf(view), moves, random, profile.noise);
