@@ -32,11 +32,16 @@ const SHARED = new WeakSet(Object.values(CARDS));
 //   pivot：1 なら、バトルポケモンにエネルギーをつけてにげ、ベンチのポケモンでワザを使う手も先読みする
 //   energy：手札にエネルギーがなく、この番にまだつけていないとき、山札からエネルギーを探す優先度に足す値
 //   draw：山札を引くサポートを使う手札の枚数の上限に足す数
-export const DEFAULT_TUNING = Object.freeze({ reply: 0, next: 0, pivot: 0, energy: 0, draw: 0 });
+//   rollout：手番の操作の候補を、次の自分の番の終わりまで進めて比べる回数（見えない札の混ぜ方を変えて、この回数だけ試す）
+export const DEFAULT_TUNING = Object.freeze({ reply: 0, next: 0, pivot: 0, energy: 0, draw: 0, rollout: 0 });
+const ROLLOUT_CANDIDATES = 12; // 進めて比べる候補の数
+const ROLLOUT_SIMS = 24;       // 進めている間に、1手を決めるのに試す操作の数
+const ROLLOUT_MARGIN = 80;     // いつもの手より、平均の点数がこれより大きくよいときだけ替える
 let tuning = DEFAULT_TUNING;
 
 let simDepth = 0; // 写しの中で判断しているときは 1 以上（写しの中では、選択への答えを先読みしない）
 let budget = 0;
+let simBudget = SIM_BUDGET;
 let deadline = 0;
 let rootHandUids = new Set(); // 先読みでエネルギーをつけるのは、今の手札にあるエネルギーだけ（引いたかもしれないカードで判断しない）
 let anchor = null; // 最後に手番の操作を決めたときの写し { game, index（そのときの操作の数）, state }
@@ -108,13 +113,77 @@ export function chooseCpuCommand(game, playerId) {
         // オンラインで足した CPU のデッキは、対戦のシードと席で選ぶ（対戦ごとに変わる。ゲームの乱数は使わない：記録からの再現がずれるため）
         return game.decks[playerId] ? null : { type: 'deck', cards: expandDeck(DECKS[((game.seed ?? 0) + playerId) % DECKS.length]) };
     }
-    budget = SIM_BUDGET;
+    budget = simBudget;
     // デッキの探索（scripts/deck-search.mjs）は、同じシードで同じ結果になるよう、globalThis.CPU_TIME_BUDGET = Infinity で時間の安全弁を外す
     deadline = now() + (globalThis.CPU_TIME_BUDGET ?? TIME_BUDGET);
     const prompt = game.pendingPrompt;
     if (prompt) return prompt.player.id === playerId ? { type: 'answer', answer: answerPrompt(game, prompt) } : null;
     if (game.phase !== 'main' || game.current !== playerId) return null;
+    if (tuning.rollout > 0) return chooseByRollout(game, playerId);
     return chooseMainAction(game, game.players[playerId]);
+}
+
+// ===== 先まで進めて比べる =====
+
+// いつもの手と、ほかの候補を、次の自分の番の終わりまで（自分も相手もいつもの考え方で）進めて、点数の平均がいちばんよい手を選ぶ
+function chooseByRollout(game, me) {
+    const usual = chooseMainAction(game, game.players[me]);
+    const saved = { anchor, rootHandUids };
+    const times = tuning.rollout;
+    const outer = tuning;
+    try {
+        tuning = { ...outer, rollout: 0 };
+        const candidates = rolloutCandidates(game, me, usual);
+        if (candidates.length < 2) return usual;
+        const totals = candidates.map(() => 0);
+        for (let k = 0; k < times; k++) candidates.forEach((command, index) => { totals[index] += rolloutValue(game, me, command, k); });
+        let best = 0;
+        totals.forEach((total, index) => { if (total > totals[best] && total > totals[0] + ROLLOUT_MARGIN * times) best = index; });
+        return candidates[best];
+    } finally {
+        tuning = outer;
+        simBudget = SIM_BUDGET;
+        ({ anchor, rootHandUids } = saved);
+    }
+}
+
+// 比べる候補：先頭はいつもの手。同じカード・同じ相手は1つ。ワザ・番を終える → 手札 → 特性 → にげる の順に、上限まで
+function rolloutCandidates(game, me, usual) {
+    const player = game.players[me];
+    const legal = game.getLegalActions(me);
+    const list = [usual];
+    const seen = new Set([JSON.stringify(usual)]);
+    const add = (command, name = JSON.stringify(command)) => {
+        if (seen.has(name) || seen.has(JSON.stringify(command))) return;
+        seen.add(name);
+        list.push(command);
+    };
+    legal.attacks.forEach((ok, index) => ok && add({ type: 'attack', index }));
+    add({ type: 'endTurn' });
+    for (const [uid, targets] of Object.entries(legal.hand)) {
+        const card = game.cardOf(player.hand.find(inst => inst.uid === uid));
+        const type = card.kind === 'energy' ? 'attachEnergy' : card.kind === 'pokemon' ? (card.stage > 0 ? 'evolve' : 'playBasic') : 'playTrainer';
+        if (type === 'playBasic' || (type === 'playTrainer' && card.trainerType !== 'tool')) add({ type, uid }, `${type}:${card.id}`);
+        else targets.forEach(target => add({ type, uid, target }, `${type}:${card.id}>${target}`));
+    }
+    legal.abilities.forEach(target => add({ type: 'useAbility', target }));
+    legal.retreat.forEach(target => add({ type: 'retreat', target }));
+    return list.slice(0, ROLLOUT_CANDIDATES);
+}
+
+function rolloutValue(game, me, command, k) {
+    // 同じ k なら、どの候補も同じ混ぜ方・同じ乱数の並びから始める（運の差を小さくする）
+    const seed = (Math.imul((game.seed ?? 0) ^ 0x51ed270b, 31) + (game.commands?.length ?? 0) * 7919 + game.turn * 17 + k * 104729) >>> 0;
+    const sim = cloneGame(game, seed);
+    hideUnknown(sim, me);
+    sim.players.forEach(player => { player.isCPU = true; });
+    if (!sim.applyCommand(me, command)) return -WIN;
+    const until = game.turn + 2; // 次の自分の番の終わりまで
+    simBudget = ROLLOUT_SIMS;
+    for (let step = 0; step < 150 && sim.phase !== 'end' && sim.turn <= until; step++) {
+        if (!cpuStep(sim)) break;
+    }
+    return Math.max(-10 * PRIZE, Math.min(10 * PRIZE, evaluate(sim, me)));
 }
 
 // ===== 先読み =====
