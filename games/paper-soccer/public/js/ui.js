@@ -3,6 +3,9 @@
  * 画面はビューだけを見て描く。操作は controller.send() に送る。盤の描き方と押したときの動きは board-view.js（記録の見返しは置かない）
  */
 
+import Game from './game.js';
+import { createGameView } from './game-view.js';
+import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { REASON_TEXT, BOARD_CHOICES } from './rules.js';
@@ -14,6 +17,8 @@ import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
+import { withClockUI, clockSetting } from './clock-ui.js';
+import { FISCHER_PRESETS } from './clock-kit.js';
 
 const SETTINGS_KEY = 'paper-soccer.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
@@ -40,6 +45,7 @@ class UI {
         this.hint = null;       // ヒントの手（画面だけ。記録には入れない）
         this.pick = null;       // 盤で選んでいるもの（board-view.js が決める）
         this.view = null;
+        this.review = createReview({ fields: ['state', 'current', 'phase', 'ply', 'legal', 'lastMove'] });   // 終局のあとの見返し
         this.lastSeq = 0;
         this.fresh = false;     // 直前の手を動かして見せるか
         this.resultTimer = null;
@@ -53,6 +59,7 @@ class UI {
             maxPlayers: 2,
             settings: [
                 { key: 'board', label: '盤の大きさ', options: [{ value: 'standard', label: 'ふつうの盤' }, { value: 'small', label: '小さい盤' }] },
+                clockSetting(FISCHER_PRESETS),
                 cpuLevelSetting()
             ],
             onStart: (controller) => this.beginGame(controller),
@@ -129,6 +136,7 @@ class UI {
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         this.controller = controller;
         this.view = null;
+        this.review.reset();
         this.fresh = false;
         this.resultShown = false;
         $('#screen-title').hidden = true;
@@ -167,6 +175,7 @@ class UI {
     }
 
     stopGame() {
+        this.review.reset();
         this.controller?.stop();
         this.controller = null;
         this.clearTransient();
@@ -174,6 +183,10 @@ class UI {
     }
 
     bindStatic() {
+        $('#screen-game').addEventListener('click', (event) => {
+            const delta = reviewStepOf(event);
+            if (delta) this.stepReview(delta);
+        });
         const choose = (selector, key, parse = (v) => v) => $(selector)?.addEventListener('click', (event) => {
             const button = event.target.closest('button[data-value]');
             if (!button) return;
@@ -291,13 +304,15 @@ class UI {
         const prev = this.view;
         this.view = view;
         if (!this.myTurn() || prev?.ply !== view.ply) this.pick = null;
+        this.review.record(view);
         this.playEvents(view, prev);
+        const shown = this.review.apply(view);   // 見返しの間は、過去の局面
         const active = !view.over && this.myTurn();
         const flip = this.flipped(view);
-        this.renderPlayers(view);
-        this.renderGuide(view);
-        Board.render({ board: $('#board'), view, active, hint: view.over ? null : this.hint, fresh: this.fresh, flip });
-        $('#supply').innerHTML = Board.supplyHtml(view, this.pick, active);
+        this.renderPlayers(shown);
+        this.renderGuide(shown);
+        Board.render({ board: $('#board'), view: shown, active, hint: view.over ? null : this.hint, fresh: this.fresh, flip });
+        $('#supply').innerHTML = Board.supplyHtml(shown, this.pick, active);
         this.fresh = false;
         $('#undo').disabled = !view.canUndo;
         $('#undo').hidden = Boolean(this.controller.isOnline);
@@ -311,6 +326,22 @@ class UI {
                 this.showResult();
             }, RESULT_DELAY_MS);
         }
+        const review = this.review.status(view, !this.controller.isOnline);
+        paintReviewButtons($('#screen-game'), review);
+        if (review?.reviewing) $('#guide').innerHTML = `<span class="msg">${reviewLabel(review)}</span>`;
+    }
+
+    // delta 手進む（負なら戻る）。盤などの表示だけを変え、音や演出は出し直さない
+    stepReview(delta) {
+        const controller = this.controller;
+        if (!controller || !this.view?.over) return;
+        this.review.step(delta, controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null)));
+        // 見返し始めたら、結果の窓はあとから出さない
+        this.resultTimer?.();
+        this.resultTimer = null;
+        this.resultShown = true;
+        this.hint = null;
+        this.render();
     }
 
     nameOf(seat) {
@@ -417,4 +448,5 @@ class UI {
     }
 }
 
-export default UI;
+// 持ち時間の選択・対局の時計・時間切れの表示・遊び方は clock-ui.js
+export default withClockUI(UI, { game: 'paper-soccer', notify: () => music.play('notify') });

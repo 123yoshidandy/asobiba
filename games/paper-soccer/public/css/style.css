@@ -267,3 +267,9 @@ dialog h2:focus-visible { outline: none; }
 .pic { margin: 6px 0 10px; text-align: center; pointer-events: none; }
 .pic svg { width: min(100%, 160px); margin: 0 auto; }
 .pic figcaption { margin-top: 4px; color: var(--muted); font-size: 12px; font-weight: 700; }
+
+/* 持ち時間があるとき：時計は欄の右端。名前は縮めて省く */
+.player:has(> .game-clock) { gap: 4px; padding: 0 5px; }
+.player:has(> .game-clock) .detail { flex: 1; }
+.player:has(> .game-clock) .stock { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
+.player > .game-clock { font-size: 13px; }
