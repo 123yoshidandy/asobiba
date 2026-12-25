@@ -22,6 +22,7 @@
 import { RED, WHITE, SIZE, SIZES, colorOf, legalMoves, applyMove, countPieces, initialBoard, randomOpeningBoard, pathName, samePath, isKing } from './rules.js';
 import { withClock } from './clock-kit.js';
 import { createRandom } from './random.js';
+import { withDrawOffer, OFFER_FIELDS } from './draw-offer.js';
 
 export const PLAYERS = 2;
 export const QUIET_LIMIT = 80;      // 取る手もふつうの駒の手もない手の数がこれに届いたら引き分け
@@ -29,7 +30,7 @@ export const REPEAT_LIMIT = 3;      // 同じ局面（手番も同じ）がこ�
 const MAX_LOGS = 500;
 const MAX_EVENTS = 150;
 
-export const COMMAND_FIELDS = { move: ['path'] };
+export const COMMAND_FIELDS = { move: ['path'], ...OFFER_FIELDS };
 
 const positionKey = (board, current) => `${current}${board.join('')}`;
 
@@ -64,6 +65,8 @@ class Game {
         this.quiet = 0;          // 取る手もふつうの駒の手もない手の数
         this.seen = { [positionKey(this.board, this.current)]: 1 };
         this.lastMove = null;
+        this.history = [];          // 指した手（棋譜用）
+        this.startBoard = [...this.board];
         this.commands = [];
         this.logs = this.opening ? ['出だしを無作為に進めた局面から始めます'] : [];
         this.logDropped = 0;     // 上限で前から捨てた行の数
@@ -117,6 +120,7 @@ class Game {
         const captured = move.caps.map(sq => ({ sq, piece: this.board[sq] }));
         this.board = applyMove(this.board, move);
         this.ply++;
+        this.history.push({ path: [...move.path], capture: move.caps.length > 0 });
         this.lastMove = { seat, path: [...move.path], caps: [...move.caps], promote: move.promote };
         this.log(`${this.players[seat].name}：${pathName(move.path, move.caps, this.size)}${move.caps.length ? `（${move.caps.length}個取る）` : ''}${move.promote ? '、キングになる' : ''}`);
         this.pushEvent({ type: 'move', seat, path: [...move.path], captured, promote: move.promote });
@@ -146,7 +150,7 @@ class Game {
         this.phase = 'end';
         this.winner = winner;
         this.endReason = reason;
-        const text = { wiped: this.misere ? '駒が全部なくなった' : '駒を全部取った', blocked: this.misere ? '動かせる駒がなくなった' : '相手が動かせない', quiet: `${QUIET_LIMIT / 2}手ずつ動いても取る手が出ない`, repeat: '同じ局面が3回出た' }[reason];
+        const text = { wiped: this.misere ? '駒が全部なくなった' : '駒を全部取った', blocked: this.misere ? '動かせる駒がなくなった' : '相手が動かせない', quiet: `${QUIET_LIMIT / 2}手ずつ動いても取る手が出ない`, repeat: '同じ局面が3回出た', resign: '投了', agreement: '引き分けの合意' }[reason];
         this.log(`終わり：${text}。${winner === null ? '引き分け' : `${this.players[winner].name}の勝ち`}`);
         this.pushEvent({ type: 'end', winner, reason });
     }
@@ -193,4 +197,4 @@ class Game {
 export { RED, WHITE };
 
 // 持ち時間（options.clock。clock-kit.js）。時間切れは、手番の側の負け
-export default withClock(Game);
+export default withDrawOffer(withClock(Game));

@@ -19,6 +19,9 @@ import { normalizeLevel } from './cpu-player.js';
 import { symbolsSvg, pieceSvg, COLOR_NAME, PIECE_NAME } from './art.js';
 import { pic } from './help-pictures.js';
 import { music } from './music.js';
+import { bindDrawOffer, paintDrawOffer, drawStatus, announceDrawOffer } from './draw-offer-ui.js';
+import { pdnText } from './notation.js';
+import { showRecordCopy } from './record-copy.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
@@ -295,13 +298,15 @@ class UI {
         // オンライン対戦は、確かめてから部屋を出る（自分で出たら負け）
         $('#home').addEventListener('click', () => (this.controller?.isOnline ? this.online.confirmLeave() : this.showTitle()));
         $('#undo').addEventListener('click', () => this.undo());
+        bindDrawOffer(this);
         $('#open-help-title').addEventListener('click', () => $('#help').showModal());
         $('#open-help-game').addEventListener('click', () => $('#help').showModal());
         $('#hint').addEventListener('click', () => this.showHint());
         document.querySelectorAll('dialog').forEach(dialog => {
             dialog.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => dialog.close()));
             // 窓の中の余白では閉じない。外側（背景）を押したときだけ閉じる
-            dialog.addEventListener('click', event => {
+            // 引き分けの提案は、外を押しても閉じない（答えるまで待つ）
+            if (dialog.id !== 'draw-offer') dialog.addEventListener('click', event => {
                 if (event.target !== dialog) return;
                 const box = dialog.getBoundingClientRect();
                 if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) dialog.close();
@@ -439,6 +444,7 @@ class UI {
             ${pic('kingmove')}
             <h3>終わり方</h3>
             <p>相手の駒を全部取るか、相手が動かせなくなったら勝ちです。取る手もふつうの駒の手も40手ずつ出ないとき、同じ局面が3回出たときは、引き分けです。</p>
+            <p>上の帯の旗で<b>投了</b>できます。自分の番には、丸に二本線のボタンで<b>引き分けを提案</b>できます。相手が「受ける」と引き分け、「断る」と対局が続きます（答えるまで手は指せません）。断られたら、自分が10手指すまで次の提案はできません。CPU は、序盤でなく、形勢が互角か CPU が不利なら受けます。</p>
             <h3>盤の大きさ</h3>
             <p>タイトル画面で、8×8（ふつう）と 10×10 を選べます。10×10 は、国際ルールの盤の大きさで、駒は20個ずつ（奥の4段）です。動き方や取り方は同じで、盤が広く、駒が多いぶん、長い勝負になります。</p>
             <p>国際ルールの、ふつうの駒が後ろへ取る決まりはありません。何マスも飛ぶキングは、下の「とんで来る王」で選べます。</p>
@@ -453,6 +459,7 @@ class UI {
             <h3>操作</h3>
             <p>動かせる駒が光ります。駒を押すと行き先が光るので、行き先を押すと動きます。連続ジャンプは、着く先を順に押します。もう一度同じ駒を押すと、選びなおせます。右上の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。白で遊ぶときは、盤が回り、自分の駒が手前になります。</p>
             <p>終局のあとは、対局者の欄の両側の ‹ ›で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。見返している間は、下の欄の ◆ が、形勢が大きく動いた「分かれ目」です。「次の分かれ目へ」で飛ぶと、ほかによさそうだった手を盤に示します（読みは CPU と同じで、正しいとはかぎりません）。</p>
+            <p>終局の窓の「棋譜をコピー」で、PDN の形の棋譜を写せます（8×8 のふつうのルールと、ランダムな出だしだけ）。</p>
             <h3>CPU の強さ</h3>
             <p>やさしい・ふつう・つよいの3つ。強いほど先の手まで読みます。ふつうは、ときどき見落とします。電球のボタンで、おすすめの手を見られます。</p>`;
     }
@@ -473,6 +480,7 @@ class UI {
         $('#undo').disabled = !view.canUndo;
         // ヒントと「一手戻す」はローカル対戦だけ
         $('#undo').hidden = Boolean(this.controller.isOnline);
+        paintDrawOffer(this, view);
         $('#hint').hidden = Boolean(this.controller.isOnline) || view.over;
         // 終局のあとは、使えなくなるヒントの代わりに「もう一度」「結果」を出す（結果を閉じて盤を見ても戻れる）
         $('#again-board').hidden = !view.over || Boolean(this.controller.lobby?.spectator);
@@ -624,6 +632,7 @@ class UI {
         board.classList.toggle('mine', mine);
         // 引き分けが近いときは、ルールの表示の代わりに知らせる（古い版のサーバーのビューには、項目がない）
         const warn = view.over ? null
+            : drawStatus(this, view) ? ['引き分けの提案', '返事を待つ']
             : view.repeats >= 2 ? ['同じ局面2回目', '3回で引き分け']
                 : view.quietLeft <= DRAW_WARN_PLIES ? ['引き分けまで', `あと${view.quietLeft}手`] : null;
         $('#rule-badge').classList.toggle('warn', Boolean(warn));
@@ -653,6 +662,7 @@ class UI {
         // 待ったで最初まで戻すと events が空になるので 0 に戻す（オンラインは待ったがないので、前の番号を残す）
         this.lastSeq = view.events.at(-1)?.seq ?? (this.controller?.isOnline ? this.lastSeq : 0);
         if (!prev || !fresh.length) return;
+        if (announceDrawOffer(this, view, fresh)) music.play('notify');
         const move = [...fresh].reverse().find(e => e.type === 'move');
         // 音：終わったら勝ち負け、自分の手は動かす（取ったら取る）音、CPU の手のあとは自分の番（2人で遊ぶときは、どちらの手も自分の手）
         const twoPlayers = this.hotseat(view);
@@ -686,6 +696,7 @@ class UI {
         $('#result-title').textContent = title;
         const { red, white } = v.counts;
         $('#result-text').innerHTML = `<span class="score">${pieceSvg(1)}${red}</span><span class="score">${pieceSvg(2)}${white}</span><small>${escapeHtml(this.endText(v))}</small>`;
+        showRecordCopy($('#record-copy'), pdnText(v, { level: this.controller?.game?.players.find(p => p.isCPU)?.cpuLevel }));
         $('#result').showModal();
     }
 
@@ -693,6 +704,11 @@ class UI {
     endText(v) {
         if (v.endReason === 'quiet') return '40手ずつ動いても、取る手が出ませんでした';
         if (v.endReason === 'repeat') return '同じ局面が3回出ました';
+        if (v.endReason === 'agreement') return '合意で引き分けにしました';
+        if (v.endReason === 'resign') {
+            const loser = 1 - v.winner;
+            return `${this.hotseat(v) ? COLOR_NAME[colorOf(loser, v.redSeat ?? 0)] : loser === v.you ? 'あなた' : this.nameOf(loser)}が投了しました`;
+        }
         if (!['wiped', 'blocked'].includes(v.endReason) || v.winner === null) return '';
         const who = (seat) => (this.hotseat(v) ? COLOR_NAME[colorOf(seat, v.redSeat ?? 0)] : seat === v.you ? 'あなた' : this.nameOf(seat));
         // 逆ルールは、駒がなくなった・動かせなくなった側（勝った側）が主語
