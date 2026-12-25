@@ -6,6 +6,7 @@
  * 各プレイヤーには、そのプレイヤーから見える状態（ビュー）だけを送る。ほかの人のサイコロの目は送らない（疑ったあとの reveal の出来事で、全員に開かれる）
  *
  * ロビーの設定 wild：'on'（1の目はワイルド。既定）・'off'（1もふつうの目）
+ * ロビーの設定 spot：'off'（既定）・'on'（「ぴったり」を使う）
  */
 
 import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
@@ -14,13 +15,16 @@ import { runCpuStep, isCpuTurn, cpuActor, normalizeLevel, PROFILES } from '../..
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
-const WILD_VALUES = ['on', 'off'];
+const ON_OFF = ['on', 'off'];
 
 // ロビーの設定（CPU の強さは levelSettings が足す）
 const level = levelSettings(normalizeLevel, {
     base: {
-        defaults: () => ({ wild: 'on' }),
-        validate: (patch, current) => ({ wild: WILD_VALUES.includes(patch?.wild) ? patch.wild : current?.wild ?? 'on' })
+        defaults: () => ({ wild: 'on', spot: 'off' }),
+        validate: (patch, current) => ({
+            wild: ON_OFF.includes(patch?.wild) ? patch.wild : current?.wild ?? 'on',
+            spot: ON_OFF.includes(patch?.spot) ? patch.spot : current?.spot ?? 'off'
+        })
     }
 });
 
@@ -32,7 +36,7 @@ export default level.remember({
     settings: level,
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
-    create: ({ players, settings, random }) => new Game(players, { seed: Math.floor(random() * 2 ** 32), wild: settings?.wild !== 'off' }),
+    create: ({ players, settings, random }) => new Game(players, { seed: Math.floor(random() * 2 ** 32), wild: settings?.wild !== 'off', spot: settings?.spot === 'on' }),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
     persist: (game) => game.persist(),

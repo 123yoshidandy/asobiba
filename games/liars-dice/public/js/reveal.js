@@ -3,6 +3,7 @@
  * game の reveal の出来事（全員の目・宣言・負けた人）を、ビューの人の名前と合わせて、1つずつ見せる
  *   ① 「ウソだ！」の判を押す → ② 疑った人から順に、カップが持ち上がり、サイコロが転がって現れる
  *   → ③ 宣言の目に当たるサイコロ（ワイルドの1も）が光り、数が1つずつ増える → ④ 宣言に届いたか届かないかで、負けた人を決め、サイコロが1個消える
+ * 「ぴったり」（event.spot）は、判の言葉と判定の文が違う。当たれば（event.exact）、指摘した人のサイコロが1個戻る
  * 画面をタップすると、最後まで一気に進む。動きを減らす設定のときは、最初から最後の状態を出す
  */
 
@@ -20,7 +21,7 @@ export const STEP = { stamp: 1100, lift: 520, die: 150, rowGap: 650, verdict: 90
  * 返すもの: { skip(), close()（onDone を呼ぶ）, cancel()（呼ばずに片づける）, isDone() }
  */
 export function playReveal(root, event, view, { motion = true, ms = (t) => t, onSound = () => {}, onDone = () => {} } = {}) {
-    const { challenger, bidder, count, face, wild, dice, matches, total, bidTrue, loser } = event;
+    const { challenger, bidder, count, face, wild, dice, matches, total, bidTrue, loser, spot = false, exact = false, gained = false } = event;
     const me = view.seat;
     const name = (seat) => (seat === me ? 'あなた' : escapeHtml(view.players[seat]?.name ?? `席${seat + 1}`));
     const color = (seat) => PLAYER_COLORS[seat % PLAYER_COLORS.length];
@@ -42,8 +43,8 @@ export function playReveal(root, event, view, { motion = true, ms = (t) => t, on
 
     const wildNote = wild && face !== 1 ? '<span class="rv-wild">1はワイルド</span>' : '';
     root.innerHTML = `<div class="rv-panel" role="dialog" aria-modal="true" aria-label="サイコロを開ける">
-        <div class="rv-stamp"><span>ウソだ！</span></div>
-        <p class="rv-claim">${name(challenger)}が、${name(bidder)}の宣言を疑った</p>
+        <div class="rv-stamp"><span>${spot ? 'ぴったり！' : 'ウソだ！'}</span></div>
+        <p class="rv-claim">${name(challenger)}が、${name(bidder)}の宣言${spot ? 'はちょうどと指摘した' : 'を疑った'}</p>
         <div class="rv-bid"><span>宣言</span>${dieHtml(face, { cls: 'big' })}<b>${count}</b><span>個以上</span>${wildNote}</div>
         <div class="rv-rows">${rows}</div>
         <div class="rv-tally" aria-live="polite"><span>全部で</span><b class="rv-total">0</b><span>個</span><small>／宣言 ${count}個</small></div>
@@ -76,20 +77,26 @@ export function playReveal(root, event, view, { motion = true, ms = (t) => t, on
 
     const showVerdict = () => {
         state.finished = true;
-        root.classList.add('done', bidTrue ? 'ok' : 'ng');
-        const verb = bidTrue ? `<b>${total}個</b>あった。宣言どおり！` : `<b>${total}個</b>しかない。宣言はウソ！`;
+        const won = spot ? exact : bidTrue;
+        root.classList.add('done', won ? 'ok' : 'ng');
+        const verb = spot ? (exact ? `ちょうど<b>${total}個</b>。ぴったり！` : `<b>${total}個</b>で、ぴったりではない`)
+            : bidTrue ? `<b>${total}個</b>あった。宣言どおり！` : `<b>${total}個</b>しかない。宣言はウソ！`;
+        // サイコロが動く人：失う人。ぴったりが当たったときは、指摘した人
+        const seat = loser ?? challenger;
+        const result = loser !== null ? `${name(seat)}がサイコロを1個失う` : gained ? `${name(seat)}のサイコロが1個戻る` : `${name(seat)}は満杯なので増えない`;
         const p = q('.rv-verdict');
-        p.innerHTML = `${verb}<br>${name(loser)}がサイコロを1個失う`;
+        p.innerHTML = `${verb}<br>${result}`;
         p.hidden = false;
-        const remaining = event.dice[loser].length - 1;
+        const remaining = event.dice[seat].length + (loser !== null ? -1 : gained ? 1 : 0);
         const lost = q('.rv-lost');
-        const left = Array.from({ length: Math.max(0, remaining) }, () => dieHtml(null, { color: color(loser) })).join('');
-        lost.innerHTML = `<span class="rv-lost-name">${name(loser)}</span>${left}${dieHtml(null, { color: color(loser), cls: 'going' })}<small>${remaining > 0 ? `のこり${remaining}個` : '脱落'}</small>`;
+        const left = Array.from({ length: Math.max(0, remaining) }, () => dieHtml(null, { color: color(seat) })).join('');
+        const going = loser !== null ? dieHtml(null, { color: color(seat), cls: 'going' }) : '';
+        lost.innerHTML = `<span class="rv-lost-name">${name(seat)}</span>${left}${going}<small>${remaining > 0 ? `のこり${remaining}個` : '脱落'}</small>`;
         lost.hidden = false;
         q('.rv-next').hidden = false;
         q('.rv-tap').hidden = true;
         q('.rv-next').focus?.({ preventScroll: true });
-        onSound(loser === me ? 'pay' : 'gain');
+        onSound((loser !== null ? loser === me : challenger !== me) ? 'pay' : 'gain');
     };
 
     const finishAll = () => {
