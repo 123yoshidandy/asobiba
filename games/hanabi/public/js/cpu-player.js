@@ -6,13 +6,15 @@
  *      （新しく指された札がなければ、指された一番左の札）
  *   2. 取っておく合図：5 のヒントと、今は出せないと分かる札へのヒントは「捨てないで」
  *   3. 捨てるときは、一番左のまだヒントのない札（捨て札候補）を捨てる
+ *   4. ヒントで指した札は、まだ要る札で、ほかに指されている札と同じではない（CPU は要らない札・重なる札をなるべく指さない）
  *
  * 手番でやること（上から順に、できるものを1つ）
- *   1. 出せると分かる札・出せる合図をもらった札を出す
- *   2. 次の人の捨て札候補が残り1枚の大事な札（5 など）なら、取っておく合図を出す
- *   3. 誰かの出せる札を、約束事どおりに読めるヒントで教える
- *   4. 捨てる（もう要らないと分かる札、なければ捨て札候補）
- *   5. ヒントが8つで捨てられなければ、読み違えの起きないヒントを出す
+ *   1. 次の人の捨て札候補が 5 か残り1枚の大事な札で、次の人に出せる札がなければ、取っておく合図（か、出せる札を教えるヒント）を出す
+ *   2. 出せると分かる札・出せる合図をもらった札を出す
+ *   3. ミスがあと1回は許されるときは、出せる見込みが高い札に賭ける
+ *   4. 誰かの出せる札を教える（読み違えそうな人がいれば直す）
+ *   5. ヒントが多いか山札が少なければ、まだ要る札を教える
+ *   6. 捨てる（もう要らないと分かる札、なければ捨て札候補）。捨てられなければ、読み違えの起きないヒントを出す
  *
  * CPU は自分の手札の中身を見ない（ヒントで分かったことと、見えている札の数だけで考える）。
  * ヒントを出すときは、受け取る人が知っていることだけで約束事どおりに読めるかを確かめてから出す。
@@ -72,22 +74,57 @@ function signalOf(game, seat, order, poss) {
     return null;
 }
 
-// 自分の手札について、自分から見て分かること
-export function ownCardInfo(game, seat) {
-    const counts = visibleCounts(game, [seat]);
-    return game.hands[seat].map(order => {
+// 読み方と選び方の調整値（scripts/cpu-match.mjs の平均点を見て決めた）
+export const W = { stallAt: 7, endClueDeck: 6, risk: 0.75, lastRisk: 0.35, careful: 0.5 };
+
+// ヒントで指した札は「指した時点でまだ要る札で、ほかに指されている札と同じではない」とみなして、候補をしぼる
+// 指したあとに打ち終えた札かもしれないので、次のミスで終わるときは、今の花火ではなく指した時点の花火で比べる
+function usefulOnly(game, seat, order, raw, rawAll, hidden) {
+    if (!game.knowledge[order].clued) return raw;
+    const taken = new Set();
+    for (const player of game.players) {
+        if (hidden.includes(player.seat)) continue;
+        for (const other of game.hands[player.seat]) {
+            if (game.knowledge[other].clued) taken.add(key(game.cards[other].color, game.cards[other].rank));
+        }
+    }
+    game.hands[seat].forEach((other, i) => {
+        if (other !== order && game.knowledge[other].clued && rawAll[i].length === 1) taken.add(key(rawAll[i][0].color, rawAll[i][0].rank));
+    });
+    const then = (game.mistakes >= 2 && game.clueLog.find(e => e.target === seat && e.newly.includes(order))?.fireworks) || game.fireworks;
+    const list = raw.filter(id => !isDead(then, id) && !taken.has(key(id.color, id.rank)));
+    return list.length ? list : raw;
+}
+
+// 手札について、その持ち主から分かること。hidden は、数に入れない手札の席
+export function ownCardInfo(game, seat, hidden = [seat]) {
+    const counts = visibleCounts(game, hidden);
+    const rawAll = game.hands[seat].map(order => {
         const k = game.knowledge[order];
-        const poss = possibilities(k.colors, k.ranks, counts);
+        return possibilities(k.colors, k.ranks, counts);
+    });
+    return game.hands[seat].map((order, index) => {
+        const k = game.knowledge[order];
+        const raw = rawAll[index];
+        const poss = usefulOnly(game, seat, order, raw, rawAll, hidden);
         const signal = signalOf(game, seat, order, poss);
         const playable = poss.length > 0 && poss.every(id => isPlayable(game.fireworks, id));
-        const dead = poss.length > 0 && poss.every(id => isDead(game.fireworks, id));
+        const dead = raw.length > 0 && raw.every(id => isDead(game.fireworks, id));
         let play = playable;
         if (!play && signal?.type === 'play') {
-            const live = signal.set.filter(id => !isDead(game.fireworks, id));
+            const live = signal.set.filter(id => !isDead(game.fireworks, id) && poss.some(p => p.color === id.color && p.rank === id.rank));
             play = live.length > 0 && live.every(id => isPlayable(game.fireworks, id));
         }
         const signalDead = signal?.type === 'play' && signal.set.every(id => isDead(game.fireworks, id));
-        return { order, clued: k.clued, poss, signal, play, dead: dead || signalDead };
+        // 出せる見込み（残りの枚数で重みを付ける）
+        let total = 0;
+        let good = 0;
+        for (const id of poss) {
+            const left = COPIES[id.rank] - (counts.get(key(id.color, id.rank)) ?? 0);
+            total += left;
+            if (isPlayable(game.fireworks, id)) good += left;
+        }
+        return { order, clued: k.clued, poss, signal, play: play && !dead && !signalDead, dead: dead || signalDead, odds: total ? good / total : 0 };
     });
 }
 
@@ -98,20 +135,38 @@ function isCritical(game, card) {
     return COPIES[card.rank] - discarded === 1;
 }
 
+// ヒントを出したあとの、手がかりだけを写した状態
+function afterClue(game, giver, target, kind, value, touched, newly) {
+    const knowledge = game.knowledge.slice();
+    for (const order of game.hands[target]) {
+        const k = knowledge[order];
+        const hit = touched.includes(order);
+        knowledge[order] = {
+            colors: kind === 'color' ? colorsAfterClue(k.colors, value, hit) : k.colors,
+            ranks: kind !== 'rank' ? k.ranks : hit ? rankBit(value) : k.ranks & ~rankBit(value),
+            clued: k.clued || hit
+        };
+    }
+    const entry = { giver, target, kind, value, touched, newly, fireworks: [...game.fireworks] };
+    return {
+        players: game.players, hands: game.hands, cards: game.cards, discards: game.discards, fireworks: game.fireworks, mistakes: game.mistakes,
+        knowledge, clueLog: [...game.clueLog, entry]
+    };
+}
+
 // giver がヒントを出したとき、target がどう読むか（giver と target の両方に見える情報だけで考える）
 export function simulateClue(game, giver, target, kind, value) {
     const touched = game.hands[target].filter(order => touches(game.cards[order], kind, value));
     if (touched.length === 0) return null;
     const newly = touched.filter(order => !game.knowledge[order].clued);
     const focus = newly[0] ?? touched[0];
-    const k = game.knowledge[focus];
-    const colors = kind === 'color' ? colorsAfterClue(k.colors, value, true) : k.colors;
-    const ranks = kind === 'rank' ? rankBit(value) : k.ranks;
-    const poss = possibilities(colors, ranks, visibleCounts(game, [giver, target]));
-    let reading = 'save';
-    if (!(kind === 'rank' && value === 5) && poss.some(id => isPlayable(game.fireworks, id))) reading = 'play';
-    return { touched, newly, focus, reading };
+    const after = afterClue(game, giver, target, kind, value, touched, newly);
+    const info = ownCardInfo(after, target, [giver, target]);
+    const reading = info.find(c => c.order === focus).play ? 'play' : 'save';
+    return { touched, newly, focus, reading, info };
 }
+
+const sameCard = (a, b) => a.color === b.color && a.rank === b.rank;
 
 // 誰かがすでに出す予定の札か（ヒントで指された札と同じもの）。giver から見える手札だけで調べる
 function alreadyClued(game, giver, card, except) {
@@ -119,8 +174,7 @@ function alreadyClued(game, giver, card, except) {
         if (player.seat === giver) continue;
         for (const order of game.hands[player.seat]) {
             if (order === except || !game.knowledge[order].clued) continue;
-            const other = game.cards[order];
-            if (other.color === card.color && other.rank === card.rank) return true;
+            if (sameCard(game.cards[order], card)) return true;
         }
     }
     return false;
@@ -138,25 +192,45 @@ function clueCandidates(game, seat) {
 
 const distance = (game, from, to) => (to - from + game.players.length) % game.players.length;
 
-// 出せる札を教えるヒントの中で、いちばん良いもの
-function bestPlayClue(game, seat) {
-    let best = null;
-    let bestScore = -Infinity;
+// ヒントを1つずつ試して、何が伝わるかを調べる。読み違えが起きるものは除く
+function judgeClues(game, seat) {
+    const before = new Map();
+    for (const player of game.players) {
+        if (player.seat !== seat) before.set(player.seat, ownCardInfo(game, player.seat, [seat, player.seat]));
+    }
+    const right = order => isPlayable(game.fireworks, game.cards[order]);
+    const list = [];
     for (const clue of clueCandidates(game, seat)) {
         const sim = simulateClue(game, seat, clue.target, clue.kind, clue.value);
-        if (!sim || sim.reading !== 'play') continue;
-        const focusCard = game.cards[sim.focus];
-        if (!isPlayable(game.fireworks, focusCard) || alreadyClued(game, seat, focusCard, sim.focus)) continue;
-        // 2回目のヒントで同じ札を指しても新しいことは伝わらない
-        if (sim.newly.length === 0) continue;
-        let score = 10 - focusCard.rank * 0.3;
-        for (const order of sim.newly) {
-            if (order === sim.focus) continue;
+        if (!sim) continue;
+        const old = before.get(clue.target);
+        const was = order => old.find(c => c.order === order).play;
+        if (sim.info.some(c => c.play && !right(c.order) && !was(c.order))) continue;
+        if (sim.reading === 'play' && !right(sim.focus)) continue;
+        const fix = old.filter(c => c.play && !right(c.order) && !sim.info.find(x => x.order === c.order).play).length;
+        const plays = sim.info.filter(c => c.play && right(c.order) && !was(c.order)
+            && !alreadyClued(game, seat, game.cards[c.order], c.order));
+        let useless = 0;
+        let useful = 0;
+        sim.newly.forEach((order, i) => {
             const card = game.cards[order];
-            if (isDead(game.fireworks, card) || alreadyClued(game, seat, card, order)) score -= 3;
-            else if (isPlayable(game.fireworks, card)) score += 1.5;
-            else score += 0.5;
-        }
+            const twice = sim.newly.slice(0, i).some(o => sameCard(game.cards[o], card));
+            if (twice || isDead(game.fireworks, card) || alreadyClued(game, seat, card, order)) useless++;
+            else useful++;
+        });
+        list.push({ clue, sim, fix, plays, useless, useful });
+    }
+    return list;
+}
+
+// 出せる札を教える（または読み違いを直す）ヒントの中で、いちばん良いもの
+function bestPlayClue(game, seat, judged) {
+    let best = null;
+    let bestScore = -Infinity;
+    for (const { clue, fix, plays, useless, useful } of judged) {
+        if (!plays.length && !fix) continue;
+        let score = fix * 15 - useless * 4 + useful;
+        for (const c of plays) score += 10 - game.cards[c.order].rank * 0.3;
         score -= distance(game, seat, clue.target) * 0.2;
         if (score > bestScore) {
             bestScore = score;
@@ -167,68 +241,96 @@ function bestPlayClue(game, seat) {
 }
 
 // 次の人の捨て札候補が大事な札なら、取っておく合図のヒント
-function saveClue(game, seat) {
+function saveClue(game, seat, judged) {
     const next = (seat + 1) % game.players.length;
     const chop = chopOf(game, next);
     if (chop === null) return null;
     const card = game.cards[chop];
     if (!(card.rank === 5 || isCritical(game, card))) return null;
     if (isPlayable(game.fireworks, card)) return null; // 出せるなら、出せる合図で教える
-    for (const [kind, value] of [['rank', card.rank], ['color', card.color]]) {
-        if (kind === 'color' && value >= BASE_COLORS) continue; // 虹色だけのヒントはない
-        const sim = simulateClue(game, seat, next, kind, value);
-        if (sim && sim.focus === chop && sim.reading === 'save') return { target: next, kind, value };
+    // 次の人に出せる札があれば、今は捨てない
+    const theirs = ownCardInfo(game, next, [seat, next]);
+    if (theirs.some(c => c.play || (game.players[next].isCPU && c.dead))) return null;
+    let best = null;
+    let bestScore = -Infinity;
+    for (const { clue, sim, plays, useless, useful } of judged) {
+        if (clue.target !== next) continue;
+        // 出せる札を教えれば、次の人はそれを出すので、捨て札候補は残る
+        const kept = sim.touched.includes(chop) && (clue.kind === 'rank' && card.rank === 5 ? true : !(sim.focus === chop && sim.reading === 'play'));
+        if (!kept && !plays.length) continue;
+        const byRank = kept && clue.kind === 'rank' && clue.value === card.rank; // 同じなら数字で伝える
+        const score = (kept ? 2 : 0) + (byRank ? 0.5 : 0) + plays.length * 5 + useful - useless * 3;
+        if (score > bestScore) {
+            bestScore = score;
+            best = clue;
+        }
     }
-    return null;
+    return best;
 }
 
-// ヒントが8つで捨てられないとき：読み違えの起きないヒント
-function safeClue(game, seat) {
-    let fallback = null;
-    for (const clue of clueCandidates(game, seat)) {
-        const sim = simulateClue(game, seat, clue.target, clue.kind, clue.value);
-        if (!sim) continue;
-        const focusCard = game.cards[sim.focus];
-        const correct = sim.reading === 'play' ? isPlayable(game.fireworks, focusCard) : true;
-        if (correct && !isDead(game.fireworks, focusCard)) return clue;
-        if (correct && !fallback) fallback = clue;
+// 急がないヒント：読み違えが起きず、まだ要る札を新しく教える
+function quietClue(game, seat, judged) {
+    let best = null;
+    let bestScore = 0;
+    for (const { clue, useful, useless } of judged) {
+        const score = useful * 2 - useless * 3 - distance(game, seat, clue.target) * 0.1;
+        if (score > bestScore) {
+            bestScore = score;
+            best = clue;
+        }
     }
-    return fallback;
+    return best;
+}
+
+// 捨てる札。捨て札候補がないときは、大事な札の見込みがいちばん低いもの
+function discardChoice(game, seat, info) {
+    const trash = info.find(c => c.dead);
+    if (trash) return trash.order;
+    const chop = chopOf(game, seat);
+    if (chop !== null) return chop;
+    const risk = c => c.poss.filter(id => isCritical(game, id)).length / Math.max(1, c.poss.length) + (c.signal?.type === 'save' ? 0.5 : 0)
+        - Math.min(...c.poss.map(id => id.rank), 5) * 0.01;
+    return info.reduce((a, b) => (risk(b) < risk(a) ? b : a)).order;
 }
 
 // CPU の手（操作）を決める
 export function chooseCommand(game, seat = game.current) {
     const info = ownCardInfo(game, seat);
+    const judged = game.clues > 0 ? judgeClues(game, seat) : [];
+    const save = game.clues > 0 ? saveClue(game, seat, judged) : null;
 
-    // 1. 出せる札を出す（分かっている札を先に）
-    const sure = info.find(c => c.poss.length && c.poss.every(id => isPlayable(game.fireworks, id)));
-    const signaled = info.find(c => c.play);
+    // 1. 次の人の大事な札が捨てられそうなら、自分の札を出すより先に止める
+    if (save) return { type: 'clue', ...save };
+
+    // 2. 出せる札を出す（分かっている札を先に、小さい数字を先に）
+    const low = c => Math.min(...c.poss.map(id => id.rank));
+    const sure = info.filter(c => c.play && c.poss.every(id => isPlayable(game.fireworks, id))).sort((a, b) => low(a) - low(b))[0];
+    // 次のミスで終わるときは、合図だけの札は見込みが高いときに限る
+    const signaled = info.find(c => c.play && (game.mistakes < 2 || c.odds >= W.careful));
     if (sure || signaled) return { type: 'play', order: (sure ?? signaled).order };
 
-    if (game.clues > 0) {
-        // 2. 取っておく合図
-        const save = saveClue(game, seat);
-        if (save) return { type: 'clue', ...save };
-        // 3. 出せる札を教える
-        const play = bestPlayClue(game, seat);
-        if (play) return { type: 'clue', ...play };
+    // ミスの余裕があるときは、出せる見込みの高い札に賭ける
+    const likely = info.reduce((a, b) => (b.odds > a.odds ? b : a));
+    const spare = game.mistakes < 2;
+    if (spare && likely.odds >= (game.deck.length === 0 ? W.lastRisk : W.risk) && !likely.dead) return { type: 'play', order: likely.order };
+
+    // 3. 出せる札を教える
+    const play = game.clues > 0 ? bestPlayClue(game, seat, judged) : null;
+    if (play) return { type: 'clue', ...play };
+
+    // 4. ヒントに余裕があるとき・山札が少ないときは、捨てずに知らせる
+    if (game.clues > 0 && (game.clues >= W.stallAt || game.deck.length <= W.endClueDeck)) {
+        const quiet = quietClue(game, seat, judged);
+        if (quiet) return { type: 'clue', ...quiet };
     }
 
-    if (game.clues < MAX_CLUES) {
-        // 4. 捨てる
-        const trash = info.find(c => c.dead);
-        if (trash) return { type: 'discard', order: trash.order };
-        const chop = chopOf(game, seat);
-        if (chop !== null) return { type: 'discard', order: chop };
-        // 全部にヒントがあるとき：取っておく合図のない札のうち一番左
-        const loose = info.find(c => c.signal?.type !== 'save') ?? info[0];
-        return { type: 'discard', order: loose.order };
-    }
+    // 5. 捨てる
+    if (game.clues < MAX_CLUES) return { type: 'discard', order: discardChoice(game, seat, info) };
 
-    // 5. ヒントが8つ：読み違えの起きないヒント
-    const clue = safeClue(game, seat);
+    // 6. ヒントが8つ：読み違えの起きないヒント
+    const clue = quietClue(game, seat, judged) ?? judged[0]?.clue;
     if (clue) return { type: 'clue', ...clue };
-    return { type: 'play', order: info[info.length - 1].order };
+    return { type: 'play', order: likely.order };
 }
 
 export const isCpuTurn = game => game.phase !== 'end' && game.players[game.current].isCPU;
@@ -249,3 +351,4 @@ export function suggest(game, seat) {
     if (game.phase === 'end' || game.current !== seat) return null;
     return chooseCommand(game, seat);
 }
+
