@@ -315,6 +315,8 @@ $('again').addEventListener('click', () => {
     begin(createGame(createSeed(), game?.difficulty ?? difficulty));
 });
 $('result-home').addEventListener('click', showTitle);
+// 結果の窓は閉じさせない（閉じると「もう一度」に戻れない）
+$('result').addEventListener('cancel', (e) => e.preventDefault());
 for (const id of ['open-help-title', 'open-help-game']) $(id).addEventListener('click', () => openDialog($('help')));
 $('help').addEventListener('click', (e) => { if (e.target.closest('.close')) $('help').close(); });
 
