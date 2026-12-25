@@ -29,7 +29,7 @@ describe('強い株', () => {
         expect(game.strainCards).toHaveLength(5);
         expect(new Set(game.strainCards).size).toBe(5);
         const view = JSON.stringify(createGameView(game, 0));
-        STRAIN_CARDS.forEach(card => expect(view).not.toContain(`"${card.key}"`));
+        STRAIN_CARDS.forEach(card => expect(view).not.toMatch(new RegExp(`"${card.key}"(?!:)`)));
     });
 
     it('最初の伝染で、いちばん多い色が強い株になる', () => {

@@ -70,6 +70,7 @@ describe('ほかの人がしたこと', () => {
 describe('点の内訳', () => {
     it('建物・称号・勝利点カードに分ける', () => {
         const view = {
+            board: {},
             buildings: [{ owner: 0, type: 'settlement' }, { owner: 0, type: 'city' }, { owner: 1, type: 'city' }],
             longestRoad: 0,
             largestArmy: 1,

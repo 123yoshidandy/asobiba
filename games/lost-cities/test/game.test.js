@@ -7,7 +7,10 @@ const all = (game) => [...game.deck, ...COLORS.flatMap(c => game.discards[c]), .
 
 describe('カード', () => {
     it('60枚。色ごとに 2〜10 と握手3枚', () => {
-        expect(CARDS).toHaveLength(60);
+        // 6色目の12枚は、選んだときだけ使う
+        expect(CARDS.filter(c => COLORS.includes(c.color))).toHaveLength(60);
+        expect(CARDS).toHaveLength(72);
+        expect(all(makeGame())).toHaveLength(60);
         COLORS.forEach(color => {
             const values = CARDS.filter(c => c.color === color).map(c => c.value).sort((a, b) => a - b);
             expect(values).toEqual([0, 0, 0, 2, 3, 4, 5, 6, 7, 8, 9, 10]);

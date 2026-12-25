@@ -41,9 +41,9 @@ describe('始まり', () => {
         expect(SUPPLY.slice(1)).toEqual([22, 18, 14, 18]);
     });
 
-    it('4人では作れない', () => {
+    it('5人では作れない（4人は2対2で、盤の中は2組）', () => {
         expect(() => createState({ players: 4 })).toThrow();
-        expect(() => new Game([{}, {}, {}, {}])).toThrow();
+        expect(() => new Game([{}, {}, {}, {}, {}])).toThrow();
     });
 });
 
