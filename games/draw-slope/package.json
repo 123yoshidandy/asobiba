@@ -18,7 +18,10 @@
       "パズル"
     ],
     "players": [
-      1
+      1,
+      2,
+      3,
+      4
     ],
     "minutes": [
       1,
@@ -28,9 +31,10 @@
   },
   "standards": {
     "skip": {
-      "online": "1人で解くパズルで、オンライン対戦は作らない",
-      "game-definition": "オンライン対戦を持たない",
-      "cpu": "1人で解くパズルで、対戦相手の CPU はいない"
+      "cpu": "1人で解くパズルで、対戦相手の CPU はいない。オンラインの CPU は race-adapter.js"
     }
+  },
+  "dependencies": {
+    "netplay-kit": "*"
   }
 }

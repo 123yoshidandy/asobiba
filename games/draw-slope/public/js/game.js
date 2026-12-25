@@ -52,7 +52,11 @@ const near = (px, py, a, b) => {
 export function lengthOf(strokes) {
     let total = 0;
     for (const s of strokes) {
-        for (let i = 1; i < s.length; i++) total += Math.sqrt((s[i][0] - s[i - 1][0]) ** 2 + (s[i][1] - s[i - 1][1]) ** 2);
+        for (let i = 1; i < s.length; i++) {
+            const dx = s[i][0] - s[i - 1][0];
+            const dy = s[i][1] - s[i - 1][1];
+            total += Math.sqrt(dx * dx + dy * dy);
+        }
     }
     return Math.round(total);
 }
@@ -181,7 +185,7 @@ export function step(state, emit = NOOP, segments = segmentsOf(state)) {
             b.vy *= ROLL;
             hit = Math.max(hit, -vn);
         }
-        if ((b.x - goal[0]) ** 2 + (b.y - goal[1]) ** 2 <= GOAL * GOAL) {
+        if ((b.x - goal[0]) * (b.x - goal[0]) + (b.y - goal[1]) * (b.y - goal[1]) <= GOAL * GOAL) {
             finish(state, 'clear', 'goal', emit);
             return state;
         }
@@ -189,7 +193,7 @@ export function step(state, emit = NOOP, segments = segmentsOf(state)) {
     if (hit > 120) emit({ type: 'hit' });
     if (b.x < -BALL || b.x > W + BALL || b.y > H + BALL) finish(state, 'fail', 'out', emit);
     else if (state.tick - state.anchor.tick >= STILL_TICKS) {
-        if ((b.x - state.anchor.x) ** 2 + (b.y - state.anchor.y) ** 2 < STILL_RANGE * STILL_RANGE) finish(state, 'fail', 'still', emit);
+        if ((b.x - state.anchor.x) * (b.x - state.anchor.x) + (b.y - state.anchor.y) * (b.y - state.anchor.y) < STILL_RANGE * STILL_RANGE) finish(state, 'fail', 'still', emit);
         else state.anchor = { x: b.x, y: b.y, tick: state.tick };
     }
     if (state.phase === 'run' && state.tick >= MAX_TICKS) finish(state, 'fail', 'time', emit);
