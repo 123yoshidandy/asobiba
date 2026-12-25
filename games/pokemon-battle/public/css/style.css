@@ -418,5 +418,11 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 .foe-buttons { flex: none; margin: 0; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); flex-wrap: nowrap; }
 .foe-buttons .btn { flex: 1; min-width: 0; }
 
+/* ポケモンの一覧（ふだんは閉じておく） */
+.species-fold summary { min-height: 44px; display: flex; align-items: center; padding: 0 12px; border-radius: 10px; background: var(--panel); font-size: 14px; font-weight: 700; cursor: pointer; }
+.species-fold summary::before { content: "▸"; margin-right: 8px; }
+.species-fold[open] summary::before { content: "▾"; }
+.species-fold[open] .species { margin-top: 8px; }
+
 /* 持ち物の一覧 */
 .move-pick:disabled { opacity: .4; cursor: default; }
