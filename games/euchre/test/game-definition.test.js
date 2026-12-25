@@ -15,9 +15,9 @@ describe('オンライン対戦のゲームの定義', () => {
     const create = (settings) => definition.create({ players: [{ name: 'A' }, { name: 'B' }, { name: 'C', isCPU: true }, { name: 'D', isCPU: true }], settings, random: createRandom(5) });
 
     it('部屋の設定：CPU の強さと目標の点。古い強さの名前は読み替え、知らない目標は10点', () => {
-        expect(definition.settings.defaults()).toEqual({ level: 'normal', target: 10 });
-        expect(definition.settings.validate({ level: 'hard', target: 5 }, definition.settings.defaults())).toEqual({ level: 'strong', target: 5 });
-        expect(definition.settings.validate({ level: 'x' }, definition.settings.defaults())).toEqual({ level: 'normal', target: 10 });
+        expect(definition.settings.defaults()).toEqual({ level: 'normal', target: 10, stick: 'off' });
+        expect(definition.settings.validate({ level: 'hard', target: 5 }, definition.settings.defaults())).toEqual({ level: 'strong', target: 5, stick: 'off' });
+        expect(definition.settings.validate({ level: 'x' }, definition.settings.defaults())).toEqual({ level: 'normal', target: 10, stick: 'off' });
         expect(() => definition.settings.validate({ target: 7 }, definition.settings.defaults())).toThrow();
         const game = create({ level: 'strong', target: 5 });
         expect(game.options.target).toBe(5);
@@ -76,5 +76,19 @@ describe('オンライン対戦のゲームの定義', () => {
         const ctx = ctxFor(game, null, null);
         definition.onPlayerGone(ctx, { seat: 1, reason: 'disconnected' });
         expect(ctx.ignored).toBe(true);
+    });
+});
+
+describe('送る出来事', () => {
+    it('since がないときは全部、対戦の途中は新しい16件だけを送る', () => {
+        const players = Array.from({ length: 4 }, (_, i) => ({ name: `p${i}`, isCPU: true }));
+        let value = 7;
+        const random = () => (value = value * 16807 % 2147483647) / 2147483647;
+        const game = definition.create({ players, settings: definition.settings.defaults(), random, now: 0 });
+        for (let i = 0; i < 1000 && game.events.length < 30; i++) definition.cpu.step(game, { random, now: i });
+        const all = definition.view(game, 0, { since: null }).events;
+        expect(all.length).toBeGreaterThanOrEqual(30);
+        expect(definition.view(game, 0, { since: game.logTotal }).events).toEqual(all.slice(-16));
+        expect(definition.spectatorView(game, { since: game.logTotal }).events).toHaveLength(16);
     });
 });

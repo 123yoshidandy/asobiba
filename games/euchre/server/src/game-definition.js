@@ -4,7 +4,7 @@
  *
  * 部屋には参加者・シード・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
  * 各プレイヤーには、そのプレイヤーから見える状態（ビュー）だけを送る。ほかの人の手札は送らない
- * 席は向かい合う2人が組（席0と2、席1と3）。足りない席は CPU が入り、CPU の強さと目標の点は部屋の設定で決める
+ * 席は向かい合う2人が組（席0と2、席1と3）。足りない席は CPU が入り、CPU の強さ・目標の点・親の指名の強制（stick）は部屋の設定で決める
  */
 
 import Game, { PLAYERS, COMMAND_FIELDS, TARGETS, DEFAULT_TARGET, normalizeTarget } from '../../public/js/game.js';
@@ -20,20 +20,20 @@ export default {
 
     // 部屋の設定：CPU の強さ（やさしい・ふつう・つよい）と、目標の点（5点か10点）
     settings: {
-        defaults: () => ({ level: 'normal', target: DEFAULT_TARGET }),
+        defaults: () => ({ level: 'normal', target: DEFAULT_TARGET, stick: 'off' }),
         validate: (patch, current) => {
             const next = { ...current, ...patch };
             if (typeof next.level !== 'string') throw new Error('CPU の強さが正しくありません');
             if (!TARGETS.includes(Number(next.target))) throw new Error('目標の点が正しくありません');
             // 知らない値や旧い id（hard など）は読み替える
-            return { level: normalizeLevel(next.level), target: normalizeTarget(next.target) };
+            return { level: normalizeLevel(next.level), target: normalizeTarget(next.target), stick: next.stick === 'on' ? 'on' : 'off' };
         }
     },
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
     create: ({ players, settings, random }) => new Game(
         players.map(p => ({ name: p.name, isCPU: !!p.isCPU })),
-        { seed: Math.floor(random() * 2 ** 32), target: settings?.target, cpuLevel: normalizeLevel(settings?.level) }
+        { seed: Math.floor(random() * 2 ** 32), target: settings?.target, cpuLevel: normalizeLevel(settings?.level), stick: settings?.stick === 'on' }
     ),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する

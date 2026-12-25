@@ -25,6 +25,7 @@ const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const POSITIONS = ['bottom', 'left', 'top', 'right'];
 // 再生の間（ミリ秒）
+const STICK = { off: '配り直す', on: '指名する' };
 const STEP_MS = { deal: 600, bid: 650, pass: 420, turnDown: 700, trump: 800, pickup: 850, discard: 350, play: 400, trick: 750, sweep: 520, redeal: 800 };
 
 const $ = (selector) => document.querySelector(selector);
@@ -33,9 +34,9 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const saved = loadJson(key, {});
-        return { level: normalizeLevel(saved.level), target: normalizeTarget(saved.target) };
+        return { level: normalizeLevel(saved.level), target: normalizeTarget(saved.target), stick: saved.stick === 'on' ? 'on' : 'off' };
     } catch {
-        return { level: 'normal', target: DEFAULT_TARGET };
+        return { level: 'normal', target: DEFAULT_TARGET, stick: 'off' };
     }
 }
 
@@ -66,7 +67,8 @@ export default class UI {
             maxPlayers: PLAYERS,
             settings: [
                 { key: 'level', label: 'CPU の強さ', options: Object.entries(LEVELS).map(([value, label]) => ({ value, label })) },
-                { key: 'target', label: '目標の点', options: TARGETS.map(value => ({ value, label: `${value}点` })) }
+                { key: 'target', label: '目標の点', options: TARGETS.map(value => ({ value, label: `${value}点` })) },
+                { key: 'stick', label: '全員パスのときの親', options: Object.entries(STICK).map(([value, label]) => ({ value, label })) }
             ],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onUpdate(),
@@ -147,7 +149,7 @@ export default class UI {
     newGame() {
         saveStartSettings(START_KEY, this.settings);
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.map(name => ({ name, isCPU: true }))];
-        this.startGame({ players, options: { target: this.settings.target }, level: this.settings.level });
+        this.startGame({ players, options: { target: this.settings.target, ...(this.settings.stick === 'on' && { stick: true }) }, level: this.settings.level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -183,6 +185,7 @@ export default class UI {
         });
         choose('#level', 'level', normalizeLevel);
         choose('#target', 'target', normalizeTarget);
+        choose('#stick', 'stick', value => (value === 'on' ? 'on' : 'off'));
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
@@ -258,6 +261,7 @@ export default class UI {
         };
         segment('#level', Object.entries(LEVELS), this.settings.level);
         segment('#target', TARGETS.map(value => [value, `${value}点`]), this.settings.target);
+        segment('#stick', Object.entries(STICK), this.settings.stick);
     }
 
     renderTitleArt() {
@@ -721,8 +725,9 @@ export default class UI {
                     <button class="btn primary" data-act="order">切り札にする</button>
                     ${aloneToggle}`);
             } else {
-                html = row('切り札にするスートを選びます',
-                    `<button class="btn secondary" data-act="pass">パス</button>${SUITS.filter(s => s !== upSuit).map(s =>
+                const forced = view.stick && view.dealer === view.you; // 親はパスできない
+                html = row(forced ? '親は切り札を指名します' : '切り札にするスートを選びます',
+                    `${forced ? '' : '<button class="btn secondary" data-act="pass">パス</button>'}${SUITS.filter(s => s !== upSuit).map(s =>
                         `<button class="btn primary suit-btn" data-act="call" data-suit="${s}" aria-label="${SUIT_NAMES[s]}">${suitIcon(s)}<span>${SUIT_NAMES[s]}</span></button>`).join('')}
                     ${aloneToggle}`);
             }
