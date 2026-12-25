@@ -10,16 +10,17 @@
  *   上げられる宣言がなければ「ウソだ」。最初の宣言は、いちばん多く持っている目で、`openLine` 以上の確率で本当と言える最大の個数
  * - つよい：ふつうと同じ推し量りで、宣言した人の読みを深く（trust 0.1→0.6、その目を宣言したほかの人も読む）、線の揺れとはったりをなくし、最初の宣言を堅くしたもの
  *   （4人戦 つよい1・ふつう3 で、つよい 44%・ふつう 19% ずつ。はったりは、勝率を下げたので外した）
+ * - ぴったり（game.spot）：個数がちょうどである確率が `spotLine` 以上で、上げる先や疑いより分がよければ指摘する
  * - やさしい：通る手からほぼ無作為に選ぶ（1手ごとに15%だけ、ふつうの手）
  */
 
 import { createRandom } from './random.js';
-import { FACES, bidRank } from './game.js';
+import { FACES, DICE_EACH, bidRank } from './game.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
-    normal: { trust: 0.1, trustAll: false, doubtLine: 0.3, raiseLine: 0.45, bluff: 0.06, bluffLine: 0.2, openLine: 0.85, noise: 0.1 },
-    strong: { trust: 0.6, trustAll: true, doubtLine: 0.3, raiseLine: 0.45, bluff: 0, bluffLine: 0.25, openLine: 0.95, noise: 0 },
+    normal: { trust: 0.1, trustAll: false, doubtLine: 0.3, raiseLine: 0.45, bluff: 0.06, bluffLine: 0.2, openLine: 0.85, noise: 0.1, spotLine: 0.3 },
+    strong: { trust: 0.6, trustAll: true, doubtLine: 0.3, raiseLine: 0.45, bluff: 0, bluffLine: 0.25, openLine: 0.95, noise: 0, spotLine: 0.34 },
     easy: { random: true, sensible: 0.15 }, // ほぼでたらめ。sensible の確率でだけ、ふつうの手
     random: { random: true } // でたらめに選ぶ（強さを測る比較用）
 };
@@ -92,7 +93,13 @@ export function lowestBid(game) {
     return validBids(game, game.totalDice())[0] ?? null;
 }
 
+// 宣言の個数が「ちょうど」である確率（seat から見て）
+export function exactChance(game, seat, bid, profile) {
+    return truthChance(game, seat, bid, profile, true) - truthChance(game, seat, { count: bid.count + 1, face: bid.face }, profile, true);
+}
+
 function randomCommand(game, random) {
+    if (game.spot && game.bid && random() < 0.05) return { type: 'spot' };
     if (game.bid && (random() < 0.35 || !lowestBid(game))) return { type: 'doubt' };
     if (!game.bid) {
         const count = 1 + Math.floor(random() * Math.max(1, Math.floor(game.totalDice() / 3)));
@@ -125,7 +132,9 @@ export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
     const current = game.bid;
     if (!current) return firstBid(game, seat, profile, random);
     // 宣言が本当である確率が低ければ、疑う
-    if (truthChance(game, seat, current, profile, true) + noise() < profile.doubtLine) return { type: 'doubt' };
+    const truth = truthChance(game, seat, current, profile, true);
+    if (game.spot && profile.spotLine !== undefined && wantsSpot(game, seat, truth, profile)) return { type: 'spot' };
+    if (truth + noise() < profile.doubtLine) return { type: 'doubt' };
     const options = validBids(game).map(bid => ({ ...bid, q: truthChance(game, seat, bid, profile) + noise(), held: game.matchesOf(seat, bid.face) > 0 }));
     // はったり：持っていない目でも、本当らしくなくはない宣言まで上げる
     const bluff = profile.bluff && random() < profile.bluff;
@@ -134,6 +143,15 @@ export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
         : options.find(o => o.held && o.q >= profile.raiseLine) ?? options.find(o => o.q >= profile.raiseLine);
     if (pick) return { type: 'bid', count: pick.count, face: pick.face };
     return { type: 'doubt' };
+}
+
+// ぴったりを言うか：当たる見込みがあり、上げる・疑うより分がよいとき。サイコロが満杯だと戻らないので、ほかが悪いときだけ
+function wantsSpot(game, seat, truth, profile) {
+    const exact = exactChance(game, seat, game.bid, profile);
+    if (exact < profile.spotLine) return false;
+    const best = Math.max(0, ...validBids(game).map(bid => truthChance(game, seat, bid, profile)));
+    const full = game.players[seat].count >= DICE_EACH;
+    return exact >= 1 - truth && exact >= (full ? best : best - 0.2);
 }
 
 // 人の席のおすすめの手（ヒント）。CPU（ふつう）と同じ判断（自分のサイコロと公開された情報だけ）。画面に出すだけで、記録には入れない

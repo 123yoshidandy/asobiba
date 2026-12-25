@@ -55,6 +55,12 @@
                         <button type="button" role="radio" data-wild="off">そのまま</button>
                     </div>
                 </div>
+                <div class="setup-row">ぴったり
+                    <div id="spot" class="segmented" role="radiogroup" aria-label="ぴったり">
+                        <button type="button" role="radio" data-spot="off">なし</button>
+                        <button type="button" role="radio" data-spot="on">あり</button>
+                    </div>
+                </div>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
@@ -91,7 +97,7 @@
     </main>
 
     <!-- 結果 -->
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <p id="result-detail" class="result-detail"></p>
         <div id="result-last" class="result-last"></div>
@@ -132,7 +138,9 @@
             </ul>
             <div data-pic="true"></div>
             <div data-pic="false"></div>
-            <p>「ぴったり」（ちょうどの個数だと当てる宣言）はありません。</p>
+            <h3 data-tab="ぴったり">ぴったり（選べる決まり）</h3>
+            <p>タイトル画面（オンラインは部屋の設定）で「ぴったり：あり」にすると、手番の人は、宣言を上げる・疑うのほかに、直前の宣言の個数が<strong>ちょうど</strong>だと指摘できます。全員のカップを開けて数え、<strong>ちょうどなら指摘した人のサイコロが1個戻り</strong>（5個より増えません）、多くても少なくても<strong>指摘した人が1個失います</strong>。次のラウンドは、指摘した人から始めます。</p>
+            <div data-pic="spot"></div>
             <h3 data-tab="1の目">1の目はワイルド</h3>
             <p>タイトル画面（オンラインは部屋の設定）で「1の目：ワイルド」にすると、<strong>1は、どの目としても数えます</strong>。ただし、1を宣言したときは、1だけを数えます。「そのまま」なら、1もふつうの目です。</p>
             <div data-pic="wild"></div>

@@ -14,6 +14,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         current: game.current,
         start: game.start,
         wild: game.wild,
+        spot: game.spot,
         bid: game.bid ? { ...game.bid } : null,
         bids: game.bids.map(b => ({ ...b })),
         total: game.totalDice(),

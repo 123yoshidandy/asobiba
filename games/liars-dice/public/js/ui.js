@@ -5,6 +5,7 @@
  * 上にほかの人（名前・持っているサイコロの数・最後の宣言）、真ん中に今の宣言と、このラウンドの宣言の流れ、
  * 下に自分のサイコロ（自分だけに見える）と、宣言・疑うの操作
  * - 宣言は、目のボタン（1〜6）と −／＋ の個数で選び、「宣言する」を押す。前の宣言より小さければ、個数を自動で1つ上げる
+ * - 「ぴったり」を使う対戦では、「ウソだ！」の下に「ぴったり」のボタンを出す
  * - 「ウソだ！」を押す（CPU が疑う）と、reveal.js の場面で、全員のカップを開けて数え、負けた人がサイコロを1個失う
  *   その間は CPU を止め、場面を閉じたら続ける
  */
@@ -37,9 +38,9 @@ function loadSettings(key = SETTINGS_KEY) {
     try {
         const saved = loadJson(key, {});
         const counts = [2, 3, 4, 5];
-        return { count: counts.includes(saved.count) ? saved.count : 4, level: normalizeLevel(saved.level), wild: saved.wild === 'off' ? 'off' : 'on' };
+        return { count: counts.includes(saved.count) ? saved.count : 4, level: normalizeLevel(saved.level), wild: saved.wild === 'off' ? 'off' : 'on', spot: saved.spot === 'on' ? 'on' : 'off' };
     } catch {
-        return { count: 4, level: 'normal', wild: 'on' };
+        return { count: 4, level: 'normal', wild: 'on', spot: 'off' };
     }
 }
 
@@ -67,7 +68,7 @@ export default class UI {
             cpuStepDelayMs: CPU_STEP_DELAY_MS,
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
-            settings: [{ key: 'wild', label: '1の目', options: [{ value: 'on', label: 'ワイルド' }, { value: 'off', label: 'そのまま' }] }, cpuLevelSetting()],
+            settings: [{ key: 'wild', label: '1の目', options: [{ value: 'on', label: 'ワイルド' }, { value: 'off', label: 'そのまま' }] }, { key: 'spot', label: 'ぴったり', options: [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }] }, cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.render(),
             onError: (message) => {
@@ -150,7 +151,7 @@ export default class UI {
     newGame() {
         saveStartSettings(START_KEY, this.settings);
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, this.settings.count - 1).map(name => ({ name, isCPU: true }))];
-        this.startGame({ players, options: { wild: this.settings.wild === 'on' }, level: this.settings.level });
+        this.startGame({ players, options: { wild: this.settings.wild === 'on', spot: this.settings.spot === 'on' }, level: this.settings.level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -197,6 +198,7 @@ export default class UI {
         choose('#player-count', 'data-count', 'count', Number);
         choose('#level', 'data-level', 'level');
         choose('#wild', 'data-wild', 'wild');
+        choose('#spot', 'data-spot', 'spot');
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
@@ -270,6 +272,7 @@ export default class UI {
         mark('#player-count', 'data-count', this.settings.count);
         mark('#level', 'data-level', this.settings.level);
         mark('#wild', 'data-wild', this.settings.wild);
+        mark('#spot', 'data-spot', this.settings.spot);
     }
 
     // 開ける場面・遊び方・記録を開いている間は CPU を止めておき、あとで再開する
@@ -317,7 +320,7 @@ export default class UI {
         this.hintCommand = command;
         if (command.type === 'bid') this.pick = { count: command.count, face: command.face };
         this.render();
-        this.toast(command.type === 'bid' ? `おすすめ：${command.face}の目を${command.count}個以上と宣言` : 'おすすめ：「ウソだ！」と疑う');
+        this.toast(command.type === 'bid' ? `おすすめ：${command.face}の目を${command.count}個以上と宣言` : command.type === 'spot' ? 'おすすめ：「ぴったり」と指摘する' : 'おすすめ：「ウソだ！」と疑う');
     }
 
     markHint() {
@@ -327,7 +330,7 @@ export default class UI {
             this.hintCommand = null;
             return;
         }
-        document.querySelector(c.type === 'bid' ? '#actions [data-act="bid"]' : '#actions [data-act="doubt"]')?.classList.add('recommended');
+        document.querySelector(`#actions [data-act="${c.type}"]`)?.classList.add('recommended');
     }
 
     act(act, data) {
@@ -362,8 +365,8 @@ export default class UI {
                 return;
             }
             this.send({ type: 'bid', count: this.pick.count, face: this.pick.face });
-        } else if (act === 'doubt') {
-            this.send({ type: 'doubt' });
+        } else if (act === 'doubt' || act === 'spot') {
+            this.send({ type: act });
         }
     }
 
@@ -477,7 +480,7 @@ export default class UI {
                 ${last ? `<p class="center-sub">最後の宣言：${name(last.bidder)}の「${last.face}の目が${last.count}個以上」、実際は${last.total}個</p>` : ''}`;
         } else if (!view.bid) {
             html = `<p class="center-main">${view.current === view.seat ? 'あなたから宣言' : `${name(view.current)}から宣言`}</p>
-                <p class="center-sub">場の${view.total}個のサイコロの中に、◯の目が△個以上ある、と宣言します${view.wild ? '（1はワイルド）' : ''}</p>`;
+                <p class="center-sub">場の${view.total}個のサイコロの中に、◯の目が△個以上ある、と宣言します${view.wild ? '（1はワイルド）' : ''}${view.spot ? '（ぴったりあり）' : ''}</p>`;
         } else {
             const short = (s) => (s === view.seat ? 'あなた' : escapeHtml(view.players[s].name.replace(/^CPU/, 'C').slice(0, 3)));
             const history = view.bids.length > 1 ? view.bids.slice(-6).map(b => `<span class="history-item">${this.bidChip(b, b === view.bids.at(-1) ? 'latest' : '')}<small>${short(b.seat)}</small></span>`).join('') : '';
@@ -530,7 +533,9 @@ export default class UI {
                 <span class="step-num">${pick.count}<small>個以上</small></span>
                 <button class="step" data-act="plus" ${pick.count >= view.total ? 'disabled' : ''} aria-label="1増やす">＋</button></span>
                 <button class="btn small primary ${valid ? '' : 'invalid'}" data-act="bid" aria-disabled="${!valid}">宣言する</button>
-                ${view.bid ? '<button class="btn small danger doubt" data-act="doubt">ウソだ！</button>' : ''}</div>`;
+                ${view.bid ? (view.spot
+                    ? '<span class="calls"><button class="btn small danger" data-act="doubt">ウソだ！</button><button class="btn small secondary" data-act="spot">ぴったり</button></span>'
+                    : '<button class="btn small danger doubt" data-act="doubt">ウソだ！</button>') : ''}</div>`;
         } else if (view.phase === 'end') {
             html = '<button class="btn small primary" data-act="again">もう一度</button>';
         } else if (view.players[view.seat].out) {
@@ -577,7 +582,7 @@ export default class UI {
         this.controller?.pause();
         // 自分が脱落したあとの対戦は、場面を出さずに見守る（結果は記録に残る）
         if (me.out && view.phase !== 'end' && !reveal.dice[view.seat]?.length) {
-            this.toast(`${view.players[reveal.loser].name}がサイコロを1個失いました`);
+            this.toast(reveal.loser === null ? `${view.players[reveal.challenger].name}の「ぴったり」が当たりました` : `${view.players[reveal.loser].name}がサイコロを1個失いました`);
             if (!this.playNextReveal()) this.controller?.resume();
             return true;
         }
@@ -619,7 +624,7 @@ export default class UI {
         if (last) {
             const rows = last.dice.map((dice, seat) => (dice.length
                 ? `<div class="last-row"><span>${name(seat)}</span>${dice.map(d => dieHtml(d, { cls: `tiny ${counts(d, last.face, last.wild) ? 'hit' : 'miss'}` })).join('')}</div>` : '')).join('');
-            html += `<p class="note">最後の場面：${name(last.bidder)}の「${last.face}の目が${last.count}個以上」を${name(last.challenger)}が疑い、実際は${last.total}個</p>${rows}`;
+            html += `<p class="note">最後の場面：${name(last.bidder)}の「${last.face}の目が${last.count}個以上」${last.spot ? `に${name(last.challenger)}が「ぴったり」と指摘し、実際は${last.total}個` : `を${name(last.challenger)}が疑い、実際は${last.total}個`}</p>${rows}`;
         }
         return html;
     }

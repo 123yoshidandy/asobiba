@@ -10,6 +10,8 @@
  *   - 最初の人は疑えない（宣言から始める）
  * - 疑ったら、全員のカップを開けて数える。宣言の目が△個以上あれば、疑った人が、足りなければ宣言した人が、サイコロを1個失う
  *   - 1の目をワイルドにする（options.wild。既定はする）と、1は、どの目としても数える（1の宣言は、1だけを数える）
+ * - ぴったり（options.spot。既定はなし）：手番の人は、直前の宣言の個数が「ちょうど」だと指摘できる。開けて数え、
+ *   ちょうどなら指摘した人のサイコロが1個戻り（5個より増えない）、違えば指摘した人が1個失う。次のラウンドは指摘した人から
  * - サイコロがなくなった人は脱落。最後の1人が勝ち
  * - 次のラウンドは、サイコロを失った人から（脱落したら、その次の人から）
  */
@@ -20,7 +22,7 @@ export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 5;
 export const DICE_EACH = 5;
 export const FACES = 6;
-export const COMMAND_FIELDS = { bid: ['count', 'face'], doubt: [] };
+export const COMMAND_FIELDS = { bid: ['count', 'face'], doubt: [], spot: [] };
 const MAX_LOGS = 400;
 const MAX_EVENTS = 150;
 
@@ -31,11 +33,11 @@ export const bidRank = (bid) => bid.count * 10 + bid.face;
 export const counts = (die, face, wild) => die === face || (wild && die === 1 && face !== 1);
 
 export default class Game {
-    // players: [{ name, isCPU }]、options: { seed, wild }
+    // players: [{ name, isCPU }]、options: { seed, wild, spot }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
         const seed = (options.seed ?? createSeed()) >>> 0;
-        this.options = { seed, wild: options.wild !== false };
+        this.options = { seed, wild: options.wild !== false, ...(options.spot === true && { spot: true }) };
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU,
@@ -58,6 +60,10 @@ export default class Game {
 
     get wild() {
         return this.options.wild;
+    }
+
+    get spot() {
+        return this.options.spot === true;
     }
 
     // ---- 状態 ----
@@ -124,7 +130,7 @@ export default class Game {
         if (!this.actors().includes(playerId)) return this.fail('あなたの番ではありません');
         const recorded = { type: command.type };
         COMMAND_FIELDS[command.type].forEach(k => { if (command[k] !== undefined) recorded[k] = command[k]; });
-        const handler = command.type === 'bid' ? this.bidCommand : this.doubt;
+        const handler = { bid: this.bidCommand, doubt: this.doubt, spot: this.spotOn }[command.type];
         if (!handler.call(this, playerId, recorded)) return false;
         this.commands.push({ playerId, command: recorded });
         return true;
@@ -157,6 +163,35 @@ export default class Game {
         this.log(`${this.players[seat].name}が「ウソだ！」：${face}の目は全部で${total}個（宣言は${count}個以上）`);
         this.log(`${this.players[loser].name}がサイコロを1個失います`);
         this.loseDie(loser);
+        return true;
+    }
+
+    // { type: 'spot' }：直前の宣言の個数がちょうどだと指摘する（options.spot のときだけ）
+    spotOn(seat) {
+        if (!this.spot) return this.fail('このゲームに「ぴったり」はありません');
+        if (!this.bid) return this.fail('最初の人は指摘できません。宣言してください');
+        const { count, face, seat: bidder } = this.bid;
+        const dice = this.players.map(p => [...p.dice]);
+        const matches = this.players.map(p => p.dice.filter(d => counts(d, face, this.wild)).length);
+        const total = matches.reduce((s, n) => s + n, 0);
+        const exact = total === count;
+        const me = this.players[seat];
+        const gained = exact && me.count < DICE_EACH;
+        this.emit({ type: 'spot', seat, bidder, count, face });
+        this.emit({ type: 'reveal', spot: true, challenger: seat, bidder, count, face, wild: this.wild, dice, matches, total, bidTrue: total >= count, exact, gained, loser: exact ? null : seat });
+        this.log(`${me.name}が「ぴったり！」：${face}の目は全部で${total}個（宣言は${count}個以上）`);
+        if (!exact) {
+            this.log(`${me.name}がサイコロを1個失います`);
+            this.loseDie(seat);
+            return true;
+        }
+        if (gained) {
+            me.count++;
+            this.emit({ type: 'gain', seat, remaining: me.count });
+            this.log(`${me.name}がサイコロを1個取り戻します`);
+        } else this.log(`${me.name}は${DICE_EACH}個持っているので、サイコロは増えません`);
+        this.start = seat;
+        this.startRound();
         return true;
     }
 
