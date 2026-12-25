@@ -282,6 +282,10 @@
                         <div class="online-divider"><span>または</span></div>
                         <p class="result-label">参加できる部屋</p>
                         <ul class="online-rooms" id="onlineRooms"></ul>
+                        <div id="onlineWatch" hidden>
+                            <p class="result-label">観戦できる部屋</p>
+                            <ul class="online-rooms" id="onlineWatchRooms"></ul>
+                        </div>
                         <button id="onlineRefresh" class="secondary-button">一覧を更新</button>
                     </div>
                 </div>
@@ -316,7 +320,7 @@
                 <h2 id="onlineResultTitle"></h2>
                 <p class="result-note" id="onlineResultDetail"></p>
                 <ul class="online-players" id="onlineStandings"></ul>
-                <p class="result-label">想定解</p>
+                <p class="result-label" id="onlineSolutionLabel">想定解</p>
                 <div class="solution-board" id="onlineSolutionBoard"></div>
                 <!-- 試合の途中：押さなくても、想定解を見せたまま次の問題までカウントダウンする -->
                 <div class="online-next-countdown" id="onlineNextCountdown" hidden>

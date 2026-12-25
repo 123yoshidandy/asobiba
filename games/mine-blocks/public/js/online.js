@@ -138,30 +138,37 @@ async function findOnlineRooms() {
     const stale = () => isOnlineActive() || !elements.onlineModal.classList.contains('active');
     try {
         const rooms = await net.listRooms();
+        // 対戦中の部屋（観戦できるもの）も取る。取れなくても、入口は使える
+        const watchable = rooms.spectatable ? await net.listRooms({ spectate: true }).catch(() => []) : [];
         if (stale()) return;
+        elements.onlineWatch.hidden = watchable.length === 0;
+        elements.onlineWatchRooms.replaceChildren(...watchable.map(room => createRoomItem(room, true)));
         if (!rooms.length) {
             list.replaceChildren(createRoomNote('待っている部屋はありません'));
             return;
         }
-        list.replaceChildren(...rooms.map(room => {
-            const item = document.createElement('li');
-            const button = document.createElement('button');
-            button.type = 'button';
-            button.className = 'online-room';
-            const host = document.createElement('span');
-            host.className = 'online-room-name';
-            host.textContent = `${room.hostName} の部屋`;
-            const count = document.createElement('span');
-            count.className = 'online-room-count';
-            count.textContent = `${room.players}/${room.maxPlayers}人`;
-            button.append(host, count);
-            button.addEventListener('click', () => joinListedRoom(room.roomCode));
-            item.appendChild(button);
-            return item;
-        }));
+        list.replaceChildren(...rooms.map(room => createRoomItem(room, false)));
     } catch (error) {
         if (!stale()) list.replaceChildren(createRoomNote(error.message));
     }
+}
+
+// 一覧の1行。spectate なら観戦で入る
+function createRoomItem(room, spectate) {
+    const item = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'online-room';
+    const host = document.createElement('span');
+    host.className = 'online-room-name';
+    host.textContent = spectate ? `${room.hostName} の部屋を観戦する` : `${room.hostName} の部屋`;
+    const count = document.createElement('span');
+    count.className = 'online-room-count';
+    count.textContent = `${room.players}/${room.maxPlayers}人`;
+    button.append(host, count);
+    button.addEventListener('click', () => joinListedRoom(room.roomCode, spectate));
+    item.appendChild(button);
+    return item;
 }
 
 function createRoomNote(text) {
@@ -172,12 +179,12 @@ function createRoomNote(text) {
 }
 
 // 一覧の部屋か、招待URLの部屋に入る。断られたら（始まった・満員・もうない）、一覧を取り直す
-async function joinListedRoom(roomCode) {
+async function joinListedRoom(roomCode, spectate = false) {
     const name = elements.onlineName.value.trim();
     saveOnlineName(name);
     showOnlineError('');
     try {
-        await net.enterRoom(roomCode, name);
+        await net.enterRoom(roomCode, name, { spectate });
     } catch (error) {
         if (error.fromServer && onlineState.invitedRoomCode) {
             // 招待の部屋に入れなければ、URL から部屋を外して、ふだんの参加画面に戻す
@@ -193,6 +200,11 @@ async function joinListedRoom(roomCode) {
 
 function isOnlineActive() {
     return onlineState.lobby !== null;
+}
+
+// 観戦しているか（席がなく、盤は操作しない）
+function isWatching() {
+    return Boolean(onlineState.lobby?.spectator);
 }
 
 // 部屋を作る・部屋に入る（名前を保存してから送る）
@@ -273,6 +285,16 @@ function handleRoomUpdate() {
     const round = getOnlineRound();
     closeGameModals();
     elements.onlineModal.classList.remove('active');
+
+    // 観戦者は盤を出さず、順位の窓を出し続ける。想定解は試合が終わってから
+    if (isWatching()) {
+        stopCountdown();
+        onlineState.currentRound = round.number;
+        if (stage === 'matchEnd') generateGame(round.seed);
+        renderOnlineResult();
+        if (stage === 'roundEnd') startNextRoundCountdown(getOnlineGame().next);
+        return;
+    }
 
     if (stage === 'playing') {
         if (onlineState.currentRound !== round.number) {
@@ -409,6 +431,7 @@ function renderOnlineModal() {
     elements.onlineWins.disabled = !isHost;
     elements.onlineStart.hidden = !isHost;
     elements.onlineStart.disabled = !enough;
+    elements.onlineLeave.textContent = isWatching() ? '観戦をやめる' : '部屋を出る';
     elements.onlineWaiting.textContent = isHost
         ? (enough ? '' : '2人以上で始められます。招待URLを送ってください')
         : '部屋を作った人が開始するのを待っています';
@@ -489,7 +512,11 @@ function renderOnlineResult() {
 
     let title;
     let detail = '';
-    if (stage === 'playing') {
+    const watching = isWatching();
+    if (stage === 'playing' && watching) {
+        title = `第${round.number}問を観戦中`;
+        detail = '解いた人が出るのを待っています';
+    } else if (stage === 'playing') {
         title = '降参しました';
         detail = 'ほかの人が解き終わるのを待っています';
     } else if (stage === 'matchEnd') {
@@ -506,12 +533,16 @@ function renderOnlineResult() {
     elements.onlineResultTitle.textContent = title;
     elements.onlineResultDetail.textContent = detail;
     renderPlayerList(elements.onlineStandings);
-    renderSolutionBoard(elements.onlineSolutionBoard);
+    const solution = !watching || stage === 'matchEnd';
+    elements.onlineSolutionLabel.hidden = !solution;
+    elements.onlineSolutionBoard.hidden = !solution;
+    if (solution) renderSolutionBoard(elements.onlineSolutionBoard);
 
     // 試合の途中は押さなくても次の問題に進むので、ボタンは出さずにカウントダウンを出す。試合が終わったら「もう一度」のボタンを出す
-    elements.onlineNext.hidden = stage !== 'matchEnd';
-    if (stage === 'matchEnd') renderRematchButton();
-    elements.onlineResultLeave.hidden = stage === 'roundEnd';
+    elements.onlineNext.hidden = watching || stage !== 'matchEnd';
+    if (!watching && stage === 'matchEnd') renderRematchButton();
+    elements.onlineResultLeave.hidden = !watching && stage === 'roundEnd';
+    elements.onlineResultLeave.textContent = watching ? '観戦をやめる' : '部屋を出る';
     elements.onlineNextCountdown.hidden = stage !== 'roundEnd';
     elements.onlineResultModal.classList.add('active');
     playOnlineResultSound(stage, round);
@@ -526,6 +557,10 @@ function playOnlineResultSound(stage, round) {
     if (onlineState.lastResultSound === key) return;
     onlineState.lastResultSound = key;
 
+    if (isWatching()) {
+        music.play('notify');
+        return;
+    }
     const won = round.winner === net.seat;
     if (stage === 'matchEnd') music.play(won ? 'win' : 'lose');
     else if (round.winner !== null) music.play(won ? 'gain' : 'lose');

@@ -1,11 +1,11 @@
 # MINE BLOCKS
 
-## web-games での扱い
+## asobiba での扱い
 
-このゲームは、ゲームの作品集 web-games の `games/mine-blocks/` にあります（もとは単独のリポジトリ）。
+このゲームは、ゲームの作品集 asobiba の `games/mine-blocks/` にあります（もとは単独のリポジトリ）。
 
-- コマンドは web-games の直下で実行する：`npm install`（直下で1回）、`npm test -w games/mine-blocks`、`npm run dev:server -w games/mine-blocks`
-- 部屋の仕組みのサーバー側は、web-games の `packages/netplay-kit/server/` を `netplay-kit/server/*.js` として import する（写しは持たない。esbuild で Lambda 用に1つにまとめる）
+- コマンドは asobiba の直下で実行する：`npm install`（直下で1回）、`npm test -w games/mine-blocks`、`npm run dev:server -w games/mine-blocks`
+- 部屋の仕組みのサーバー側は、asobiba の `packages/netplay-kit/server/` を `netplay-kit/server/*.js` として import する（写しは持たない。esbuild で Lambda 用に1つにまとめる）
 - 画面側の `public/js/netplay/` は netplay-kit の写し（ビルドの仕組みがないため）。直すときは netplay-kit で直し、直下で `node packages/netplay-kit/scripts/sync.mjs games/mine-blocks` を実行する（`check` を付けると、手で直されていないかを確かめる）。版は `netplay-kit.lock.json`
 - 公開先は https://123yoshidandy.github.io/asobiba/mine-blocks/。サーバーは全ゲームで1つにまとめたもので、main への push で自動デプロイする（`.github/workflows/deploy-server.yml`。[docs/server-merge.md](../../docs/server-merge.md)）
 - 下の説明のうち、リポジトリ単体のときの手順（`.github/workflows/`・GitHub Pages への公開など）は、もとのリポジトリでの話
@@ -65,6 +65,7 @@ MINE BLOCKSは、盤面の数字と赤いマス（マイン）をヒントに、
 6. 誰かが勝ち数に届いたら試合終了。全員が「もう一度」を押すと、同じメンバー・同じ勝ち数で次の試合が始まる（退出した人は待たない）
 
 - 接続が切れても、同じ端末なら同じ席に戻れる（対戦中に戻った場合、その問題は最初からやり直し）。招待URLなしで開き直したときも、「オンライン対戦」を押すと前の部屋に戻る（別の部屋の招待で開いたときは招待を優先し、戻れなければ一覧と理由を出す）
+- 対戦中の部屋は、8人まで観戦できる（一覧の「観戦する」から）。盤は出さず、勝ち数とその問題の結果を見る。問題番号（想定解を作れる）は試合が終わるまで送らず、終わったら最後の問題の想定解を見せる
 - 部屋は最後の操作から1日で自動的に消える
 
 ## 問題と共有
@@ -75,7 +76,7 @@ MINE BLOCKSは、盤面の数字と赤いマス（マイン）をヒントに、
 
 ## BGM と効果音
 
-- マリンバとフルートの BGM「積み木の工房」（約90秒のループ）と、web-games 共通の効果音が鳴る。音声ファイルは使わず、ブラウザの中で合成している（共通の音のエンジン packages/sound）
+- マリンバとフルートの BGM「積み木の工房」（約90秒のループ）と、asobiba 共通の効果音が鳴る。音声ファイルは使わず、ブラウザの中で合成している（共通の音のエンジン packages/sound）
 - ブラウザの決まりで、最初にタップ・クリックするまでは鳴らない
 - トップ画面の「サウンド」と、遊んでいる途中のヘッダーのスピーカーのボタンで、BGM と効果音をまとめて ON/OFF できる（設定はこの端末に保存される）
 - iPhone では、消音モード（本体の横のスイッチ）にしていると鳴らない
@@ -110,7 +111,7 @@ MINE BLOCKSは、盤面の数字と赤いマス（マイン）をヒントに、
 - `public/js/online-config.js`: オンライン対戦のサーバーの URL
 - `public/js/online.js`: オンライン対戦の画面（参加画面、ロビー、カウントダウン、対戦中のバー、結果画面）
 - `public/js/netplay/`: netplay-kit からコピーした、オンライン対戦の通信の共通部品（接続・再接続・参加情報の保存・ping・時計のずれの補正・招待URL）
-- `server/`: オンライン対戦のサーバー（部屋の仕組みは web-games の `packages/netplay-kit` を import する）
+- `server/`: オンライン対戦のサーバー（部屋の仕組みは asobiba の `packages/netplay-kit` を import する）
   - `src/game-definition.js`: 対戦の中身（問題番号と開始時刻の配布、解けた／降参の受け付け、勝敗、勝ち数の設定）
   - `dev-server.js`: 手元で試すためのテスト用サーバー
 - `netplay-kit.lock.json`: コピーした netplay-kit（画面側）の版と、各ファイルのハッシュ
@@ -119,7 +120,7 @@ MINE BLOCKSは、盤面の数字と赤いマス（マイン）をヒントに、
 - `public/sw.js` / `public/manifest.webmanifest`: ホーム画面に追加したときの設定と、オフラインで開くためのキャッシュ（自分のファイルはネットワークを先に使う）
 
 ### オンライン対戦のしくみ
-- 部屋の仕組み（作成・参加・再接続・保存・送信）は、ほかのゲームと共通の netplay-kit を使う。サーバー側は web-games の `packages/netplay-kit` を import する。画面側の `public/js/netplay/` は手で直さず、netplay-kit で直してから直下の `node packages/netplay-kit/scripts/sync.mjs games/mine-blocks` で同期する（`sync.mjs check games/mine-blocks` で、手で直されていないか確かめられる）
+- 部屋の仕組み（作成・参加・再接続・保存・送信）は、ほかのゲームと共通の netplay-kit を使う。サーバー側は asobiba の `packages/netplay-kit` を import する。画面側の `public/js/netplay/` は手で直さず、netplay-kit で直してから直下の `node packages/netplay-kit/scripts/sync.mjs games/mine-blocks` で同期する（`sync.mjs check games/mine-blocks` で、手で直されていないか確かめられる）
 - 問題は問題番号から各端末で作るので、サーバーは問題番号・開始時刻・結果（解けた／降参とタイム）だけを扱う
 - 開始時刻とタイムはサーバーの時計で決める。端末にはサーバーの時刻も送り、カウントダウンの終わりを端末の時計に合わせる
 - 解けたかどうかは端末からの通知を信用する（友人どうしの対戦を想定）
@@ -150,7 +151,7 @@ URLに `?server=wss://...` を付けると、接続先のサーバーを変え�
 
 ## サーバー（AWS）
 
-本番のサーバーは、全ゲームで1つのスタック `web-games-online`（東京リージョン）です。main への push で `deploy-server.yml` が配備します（手元からは、直下の `npm run deploy:server`）。詳しくは [docs/server-merge.md](../../docs/server-merge.md)。
+本番のサーバーは、全ゲームで1つのスタック `asobiba-online`（東京リージョン）です。main への push で `deploy-server.yml` が配備します（手元からは、直下の `npm run deploy:server`）。詳しくは [docs/server-merge.md](../../docs/server-merge.md)。
 
 ## 利用方法
 

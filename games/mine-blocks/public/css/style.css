@@ -2428,3 +2428,6 @@ body.is-top {
 
 /* 薄い文字を読めるようにする */
 .top-challenge .top-button-label { text-shadow: 0 1px 2px rgba(0, 0, 0, .65), 0 0 2px rgba(0, 0, 0, .55); }
+
+/* 観戦中は、想定解を試合が終わるまで出さない */
+.solution-board[hidden], #onlineSolutionLabel[hidden] { display: none; }

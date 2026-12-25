@@ -212,3 +212,20 @@ describe('ビューのシード', () => {
         }
     });
 });
+
+describe('観戦', () => {
+    it('試合が終わるまで問題番号は観戦者に届かず、操作は断られる', async () => {
+        const { server, clients } = await startMatch(['A', 'B'], 1);
+        const watcher = server.connect();
+        await watcher.send('join', { roomCode: clients.code, name: '見る人', spectate: true });
+        expect(view(watcher).round.number).toBe(1);
+        expect(view(watcher).round.seed).toBeUndefined();
+        await watcher.send('solved', { round: 1 });
+        expect(watcher.last('error').code).toBe('spectator');
+
+        server.clock.now += COUNTDOWN_MS + 1000;
+        await clients[0].send('solved', { round: 1 });
+        expect(view(watcher).wins).toEqual([1, 0]);
+        expect(view(watcher).round.seed).toBe(view(clients[0]).round.seed);
+    });
+});
