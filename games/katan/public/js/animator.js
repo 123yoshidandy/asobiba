@@ -11,7 +11,7 @@
  * - 最長交易路・最大騎士力：札が前の持ち主から新しい持ち主へ移る
  */
 
-import { GEOMETRY } from './board.js';
+import { geometryOf } from './board.js';
 import { HEX_SIZE, resourceIcon } from './board-view.js';
 import { RESOURCES, DEV_NAMES } from './game.js';
 import * as Motion from './motion/motion.js';
@@ -123,7 +123,7 @@ const PLAYERS = {
     build(stage, { player, piece, at, cost }, t) {
         let drop = t;
         if (cost) {
-            const to = piece === 'road' ? stage.edgePoint(at) : stage.vertexPoint(at);
+            const to = piece === 'road' || piece === 'ship' ? stage.edgePoint(at) : stage.vertexPoint(at);
             stage.flyCards(expand(cost), stage.seat(player), { point: () => to }, t, { fadeOut: true });
             drop = t + FLIGHT_MS * 0.75;
         }
@@ -198,6 +198,7 @@ const PLAYERS = {
 
 function createStage(view, refs) {
     const { board, fx } = refs;
+    const geometry = geometryOf(view.board);
     const center = (el) => {
         if (!el) return null;
         const rect = el.getBoundingClientRect();
@@ -228,9 +229,9 @@ function createStage(view, refs) {
     };
 
     const stage = {
-        hexPoint: (hex) => ({ point: boardAt(GEOMETRY.hexes[hex]) }),
-        vertexPoint: (vertex) => boardAt(GEOMETRY.vertices[vertex])(),
-        edgePoint: (edge) => boardAt(GEOMETRY.edges[edge])(),
+        hexPoint: (hex) => ({ point: boardAt(geometry.hexes[hex]) }),
+        vertexPoint: (vertex) => boardAt(geometry.vertices[vertex])(),
+        edgePoint: (edge) => boardAt(geometry.edges[edge])(),
         // 銀行（盤面の中央）
         bank: () => ({ point: () => center(board) }),
         seat: (seat, kind) => ({ point: (k = kind) => center(seatElement(seat, k)), target: (k = kind) => seatElement(seat, k) }),
@@ -358,7 +359,7 @@ function createStage(view, refs) {
 
         // 建物・道を上からストンと落とす（SVG の transform 属性はそのままに、translate を重ねる）
         dropPiece(piece, at, delay) {
-            const selector = piece === 'road' ? `.road[data-edge="${at}"]` : `.building[data-vertex="${at}"]`;
+            const selector = piece === 'road' || piece === 'ship' ? `.${piece}[data-edge="${at}"]` : `.building[data-vertex="${at}"]`;
             if (!board.querySelector(selector)) return;
             animateLasting(board, selector, 0, [
                 { translate: '0 -70px', opacity: 0 },
@@ -372,8 +373,8 @@ function createStage(view, refs) {
         // 盗賊を前のタイルから、弧を描いて跳ばす
         moveRobber(from, to, delay) {
             if (!board.querySelector('.robber') || from === to) return;
-            const a = GEOMETRY.hexes[from];
-            const b = GEOMETRY.hexes[to];
+            const a = geometry.hexes[from];
+            const b = geometry.hexes[to];
             const dx = (a.x - b.x) * HEX_SIZE;
             const dy = (a.y - b.y) * HEX_SIZE;
             const lift = Math.min(160, Math.max(40, Math.hypot(dx, dy) * 0.4));

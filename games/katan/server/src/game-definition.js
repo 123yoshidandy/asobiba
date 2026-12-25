@@ -9,7 +9,7 @@
  * Lambda はタイマーを持てないので、期限は届いたメッセージのたびに確かめる（端末は、CPU が置いている間 ping を送る）
  */
 
-import Game, { MIN_PLAYERS, MAX_PLAYERS, MODES } from '../../public/js/game.js';
+import Game, { MIN_PLAYERS, MAX_PLAYERS, MODES, MAPS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, isCpuTurn, setupCpuSeats, setupCpuDelay, normalizeLevel } from '../../public/js/cpu-player.js';
 import { levelSettings } from 'netplay-kit/server/level-settings.js';
@@ -40,11 +40,12 @@ function armSetupCpu(game, now) {
 // ロビーの設定（CPU の強さは levelSettings が足す）
 const level = levelSettings(normalizeLevel, {
     base: {
-        defaults: () => ({ mode: 'classic', length: 'normal' }),
+        defaults: () => ({ mode: 'classic', length: 'normal', map: 'basic' }),
         validate: (patch, current) => ({
             ...current,
             mode: MODES.includes(patch.mode) ? patch.mode : current?.mode ?? 'classic',
-            length: ['normal', 'short'].includes(patch.length) ? patch.length : current?.length ?? 'normal'
+            length: ['normal', 'short'].includes(patch.length) ? patch.length : current?.length ?? 'normal',
+            map: MAPS.includes(patch.map) ? patch.map : current?.map ?? 'basic'
         })
     }
 });
@@ -56,12 +57,12 @@ export default level.remember({
     stamps: ['👍', '🙏', '😮', '😭', '🤝', '🎉'],
     maxSpectators: 8,
 
-    // ホストがロビーで選ぶ設定：モード（通常 / リアルタイム）・長さ（ふつう / 短い）
+    // ホストがロビーで選ぶ設定：モード（通常 / リアルタイム）・長さ（ふつう / 短い）・盤（基本 / 航海）
     settings: level,
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
     create: ({ players, random, settings, now }) => {
-        const game = new Game(players, { seed: Math.floor(random() * 2 ** 32), mode: settings?.mode, short: settings?.length === 'short' });
+        const game = new Game(players, { seed: Math.floor(random() * 2 ** 32), mode: settings?.mode, short: settings?.length === 'short', map: settings?.map });
         armSetupCpu(game, now);
         return game;
     },
@@ -69,7 +70,7 @@ export default level.remember({
     // 保存するのは記録だけ。読み込むたびに記録から再現する
     persist: (game) => ({
         players: game.players.map(({ name, isCPU }) => ({ name, isCPU })),
-        options: { seed: game.seed, mode: game.mode, rules: game.rules, ...(game.short ? { short: true } : {}) },
+        options: { seed: game.seed, mode: game.mode, rules: game.rules, ...(game.short ? { short: true } : {}), ...(game.sea ? { map: 'islands' } : {}) },
         commands: game.commands,
         ...(game.isRealtimeSetup() ? { cpuDueAt: game.cpuDueAt ?? {} } : {})
     }),

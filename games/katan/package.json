@@ -13,7 +13,8 @@
   },
   "portal": {
     "variants": [
-      "リアルタイム"
+      "リアルタイム",
+      "航海"
     ],
     "original": "Catan",
     "aliases": [

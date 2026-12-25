@@ -6,7 +6,6 @@
  */
 
 import Game, { RESOURCES } from './game.js';
-import { GEOMETRY } from './board.js';
 import { createGameView, hydrateGameView } from './game-view.js';
 import { runCpuStep, isCpuTurn, cpuActor, setupCpuSeats, setupCpuDelay } from './cpu-player.js';
 import * as Motion from './motion/motion.js';
@@ -36,10 +35,10 @@ export default class LocalGameController {
 
     // players: [{ name, isCPU }] / listeners: onUpdate() / onError(message) / options: { mode, saved, level }
     // saved（loadSavedGame の中身）を渡すと、記録から再現して続きから遊ぶ
-    constructor(players, listeners = {}, { mode = 'classic', short = false, saved = null, level = 'normal' } = {}) {
+    constructor(players, listeners = {}, { mode = 'classic', short = false, map = 'basic', saved = null, level = 'normal' } = {}) {
         this.listeners = listeners;
         this.level = level;     // CPU の強さ（easy / normal / strong）。CPU は乱数を使わないので、記録の再現には関わらない
-        this.game = saved ? Game.replay(saved.players, saved.options, saved.commands) : new Game(players, { mode, short });
+        this.game = saved ? Game.replay(saved.players, saved.options, saved.commands) : new Game(players, { mode, short, map });
         this.cpuTimer = null;
         this.setupDueAt = {};   // リアルタイムモードの初期配置で、CPU ごとに次に置く時刻
         this.lastHumanId = null;
@@ -50,7 +49,7 @@ export default class LocalGameController {
     // 終わったゲームは消し、途中なら保存する
     save() {
         const players = this.game.players.map(({ name, isCPU }) => ({ name, isCPU }));
-        const options = { seed: this.game.seed, mode: this.game.mode, rules: this.game.rules, ...(this.game.short ? { short: true } : {}) };
+        const options = { seed: this.game.seed, mode: this.game.mode, rules: this.game.rules, ...(this.game.short ? { short: true } : {}), ...(this.game.sea ? { map: 'islands' } : {}) };
         saveSlot.save(this.game, { players, options, commands: this.game.commands });
     }
 
@@ -180,7 +179,7 @@ export function simpleCommands(game, seat) {
         commands.push({ type: 'discard', cards });
     }
     if (pending?.type === 'robber') {
-        GEOMETRY.hexes.filter(h => h.id !== game.robber).forEach(h => {
+        game.geometry.hexes.filter(h => h.id !== game.robber && game.board.hexes[h.id].terrain !== 'sea').forEach(h => {
             commands.push({ type: 'moveRobber', hex: h.id, victim: null });
             game.players.forEach(p => commands.push({ type: 'moveRobber', hex: h.id, victim: p.id }));
         });

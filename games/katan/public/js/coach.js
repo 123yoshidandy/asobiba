@@ -10,7 +10,7 @@
  */
 
 import { RESOURCES, RESOURCE_NAMES, COSTS, PIECE_NAMES, countCards } from './game.js';
-import { GEOMETRY, pips } from './board.js';
+import { geometryOf, pips } from './board.js';
 import { resourceIcon } from './board-view.js';
 
 // 目指すものと、その理由（最初の文）
@@ -18,6 +18,7 @@ const WHY = {
     city: '都市にすると1点増え、資源も2倍です。',
     settlement: '開拓地を建てると1点増え、資源も増えます。',
     road: '開拓地を置ける場所がないので、道を伸ばします。',
+    ship: '開拓地を置ける場所がないので、船を伸ばします。',
     devCard: '建てる物がないので、発展カードを集めます。'
 };
 
@@ -35,7 +36,7 @@ export function coachStory(view, mode = null) {
     // 初期配置：資源の出る場所を取る
     if (view.phase === 'setup') {
         const step = view.isMyTurn ? view.setup.step : null;
-        if (step === 'road') return [say('開拓地は、道の先にしか建てられません。'), act('次に開拓地を置きたい方へ、道を伸ばします')];
+        if (step === 'road') return [say('開拓地は、道の先にしか建てられません。'), act(view.board.sea ? '次に開拓地を置きたい方へ、道（海へは船）を伸ばします' : '次に開拓地を置きたい方へ、道を伸ばします')];
         // リアルタイムモードで、自分は置き終わった
         if (view.realtimeSetup && !view.setup.step) {
             return [say('資源は、サイコロで出た数字のタイルに接する開拓地に入ります。'), say(`ほかの人が置き終わるのを待っています（あと${view.setup.placing.length}人）。`)];
@@ -67,7 +68,7 @@ export function coachStory(view, mode = null) {
 
     // 街道建設
     if (view.isMyTurn && view.pending?.type === 'roadBuilding') {
-        return [say(`街道建設で、道をあと${view.pending.remaining}本無料で置けます。`), act('開拓地を置けそうな場所へ伸ばします')];
+        return [say(`街道建設で、${view.board.sea ? '道か船' : '道'}をあと${view.pending.remaining}本無料で置けます。`), act('開拓地を置けそうな場所へ伸ばします')];
     }
 
     // ふだん：次に建てたいもの（なければ発展カード）を目指す
@@ -120,7 +121,7 @@ function nextStep(view, hint, { piece, lacking, missingCount, chips, act, mode }
         case 'playDev':
             return act({
                 knight: '騎士を使い、自分のタイルの盗賊を追い払います',
-                roadBuilding: '街道建設で、道を2本無料で置けます',
+                roadBuilding: view.board.sea ? '街道建設で、道か船を2本無料で置けます' : '街道建設で、道を2本無料で置けます',
                 yearOfPlenty: '収穫で、足りない資源を2枚もらえます',
                 monopoly: '独占で、みんなの資源をまとめてもらえます'
             }[hint.card]);
@@ -147,7 +148,7 @@ function uniqueChips(chips) {
 export function resourceSources(view, playerId) {
     const hexIds = new Set();
     view.buildings.forEach((building, vertex) => {
-        if (building?.owner === playerId) GEOMETRY.vertices[vertex].hexes.forEach(id => hexIds.add(id));
+        if (building?.owner === playerId) geometryOf(view.board).vertices[vertex].hexes.forEach(id => hexIds.add(id));
     });
     const result = Object.fromEntries(RESOURCES.map(r => [r, []]));
     [...hexIds].forEach(id => {

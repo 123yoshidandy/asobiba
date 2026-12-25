@@ -15,6 +15,12 @@
  * - 最長交易路（5本以上つながった道）と最大騎士力（騎士3枚以上）はそれぞれ2点
  * - 自分の手番に10点に達したら勝ち
  *
+ * 航海（map: 'islands'）：海をはさんだ小さな島へ、船を並べて渡る
+ * - 船（木材・羊毛）は海に接する辺に置く。道と船は、自分の開拓地・都市のある角でだけつながる
+ * - 初期配置の開拓地は大きな島だけ（添える1本は、道でも船でもよい）。街道建設では船も置ける
+ * - 小さな島に自分の建物を初めて置くと、島ごとに +2点。12点（短いときは10点）で勝ち
+ * - 盗賊は陸のタイルだけ。最長交易路は、道と船を合わせて数える
+ *
  * リアルタイムモード（mode: 'realtime'）：待ち時間を減らすため、全員が同時に動く
  * - 初期配置も順番を待たずに、各自が開拓地と道を2回ずつ置く（同じ場所は早い者勝ち。2つ目の開拓地の周りの資源をもらう）
  * - 巡のはじめに、全員が同時にサイコロを振る（自動）。どの人の目でも、全員が資源をもらう
@@ -27,8 +33,8 @@
 
 import { createRandom, createSeed, shuffle } from './random.js';
 import {
-    RESOURCES, RESOURCE_NAMES, GEOMETRY, VERTEX_COUNT, EDGE_COUNT, HEX_COUNT,
-    generateBoard, harborAtVertices, otherEnd
+    RESOURCES, RESOURCE_NAMES, geometryOf, generateBoard, harborAtVertices, otherEnd,
+    onLand, roadEdge, shipEdge, islandOfVertex
 } from './board.js';
 
 export { RESOURCES, RESOURCE_NAMES };
@@ -38,6 +44,12 @@ export const MAX_PLAYERS = 4;
 export const WIN_POINTS = 10;
 // 短縮（設定の「短い」）で勝ちになる点
 export const SHORT_WIN_POINTS = 8;
+// 航海で勝ちになる点と、小さな島の点・船の数
+export const SEA_WIN_POINTS = 12;
+export const SEA_SHORT_WIN_POINTS = 10;
+export const ISLAND_POINTS = 2;
+export const SHIP_PIECES = 15;
+export const MAPS = ['basic', 'islands']; // 基本 / 航海
 export const BANK_SIZE = 19;              // 銀行の資源は各19枚
 export const HAND_LIMIT = 7;              // 7 が出たとき、これより多く持っていたら半分捨てる
 export const LONGEST_ROAD_MIN = 5;
@@ -47,11 +59,13 @@ export const COSTS = {
     road: { wood: 1, brick: 1 },
     settlement: { wood: 1, brick: 1, sheep: 1, wheat: 1 },
     city: { wheat: 2, ore: 3 },
+    ship: { wood: 1, sheep: 1 },
     devCard: { sheep: 1, wheat: 1, ore: 1 }
 };
 export const DEV_CARDS = { knight: 14, victoryPoint: 5, roadBuilding: 2, yearOfPlenty: 2, monopoly: 2 };
 export const DEV_NAMES = { knight: '騎士', victoryPoint: '勝利点', roadBuilding: '街道建設', yearOfPlenty: '収穫', monopoly: '独占' };
-export const PIECE_NAMES = { road: '道', settlement: '開拓地', city: '都市' };
+export const PIECE_NAMES = { road: '道', settlement: '開拓地', city: '都市', ship: '船' };
+const isLink = (piece) => piece === 'road' || piece === 'ship';
 const MAX_LOGS = 200;
 const MAX_EVENTS = 40; // 演出のために持つ、最近のイベントの数
 const CPU_SEVEN_REROLLS = 1; // CPU が7を出したら振り直す回数（7で手札を捨てたり奪われたりするのは、CPU のせいだと不快なため）
@@ -86,14 +100,15 @@ export const allRejected = (trade, players) => players.every(p => p.id === trade
 
 export default class Game {
     // players: [{ name, isCPU }]
-    constructor(players, { seed = createSeed(), mode = 'classic', rules = RULES_VERSION, short = false } = {}) {
+    constructor(players, { seed = createSeed(), mode = 'classic', rules = RULES_VERSION, short = false, map = 'basic' } = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) {
             throw new Error(`${MIN_PLAYERS}〜${MAX_PLAYERS}人で遊んでください`);
         }
         this.seed = seed;
         this.rules = rules;
         this.short = short === true; // 保存には、短いときだけ入れる（ない古い保存は、ふつう）
-        this.winPoints = this.short ? SHORT_WIN_POINTS : WIN_POINTS;
+        this.sea = map === 'islands';
+        this.winPoints = this.sea ? (this.short ? SEA_SHORT_WIN_POINTS : SEA_WIN_POINTS) : this.short ? SHORT_WIN_POINTS : WIN_POINTS;
         this.mode = MODES.includes(mode) ? mode : 'classic';
         this.random = createRandom(seed);
         // proxy: 部屋を出た人の代わりに CPU が打っている
@@ -102,13 +117,15 @@ export default class Game {
             hand: emptyCards(),
             devCards: [],      // [{ type, turn }]（turn: 買った手番。その手番には使えない）
             knights: 0,        // 使った騎士の数
-            pieces: { ...PIECES }
+            pieces: { ...PIECES, ...(this.sea ? { ship: SHIP_PIECES } : {}) }
         }));
-        this.board = generateBoard(this.random);
+        this.board = generateBoard(this.random, { map: this.sea ? 'islands' : 'basic' });
+        this.geometry = geometryOf(this.board);
         this.harbors = harborAtVertices(this.board);
         this.robber = this.board.hexes.findIndex(hex => hex.terrain === 'desert');
-        this.buildings = Array(VERTEX_COUNT).fill(null); // { owner, type: 'settlement' | 'city' }
-        this.roads = Array(EDGE_COUNT).fill(null);       // 持ち主の id
+        this.buildings = Array(this.geometry.vertices.length).fill(null); // { owner, type: 'settlement' | 'city' }
+        this.roads = Array(this.geometry.edges.length).fill(null); // 持ち主の id
+        this.ships = Array(this.geometry.edges.length).fill(null); // 持ち主の id（航海だけ）
         this.bank = Object.fromEntries(RESOURCES.map(r => [r, BANK_SIZE]));
         this.devDeck = shuffle(Object.entries(DEV_CARDS).flatMap(([type, n]) => Array(n).fill(type)), this.random);
 
@@ -258,24 +275,29 @@ export default class Game {
         if (this.phase === 'setup') return this.buildSetup(player, piece, at);
         const pending = this.pendingOf(player.id);
         const free = pending?.type === 'roadBuilding';
-        if (!(free && piece === 'road')) {
+        if (!(free && isLink(piece))) {
             const blocked = this.blockedFor(player);
             if (blocked) return this.reject(blocked);
         }
         if (!free && !this.rolled) return this.reject('先にサイコロを振ってください');
-        if (!PIECES[piece]) return this.reject('その建物はありません');
+        if (!Object.hasOwn(player.pieces, piece)) return this.reject('その建物はありません');
         if (player.pieces[piece] === 0) return this.reject(`${PIECE_NAMES[piece]}はもう残っていません`);
         if (!free && !hasCards(player.hand, COSTS[piece])) return this.reject('資源が足りません');
 
-        const canBuild = { road: () => this.canBuildRoad(player.id, at), settlement: () => this.canBuildSettlement(player.id, at), city: () => this.canBuildCity(player.id, at) }[piece];
+        const canBuild = {
+            road: () => this.canBuildRoad(player.id, at), ship: () => this.canBuildShip(player.id, at),
+            settlement: () => this.canBuildSettlement(player.id, at), city: () => this.canBuildCity(player.id, at)
+        }[piece];
         if (!canBuild()) return this.reject(`そこには${PIECE_NAMES[piece]}を置けません`);
 
         if (!free) this.pay(player, COSTS[piece]);
         this.emit('build', { player: player.id, piece, at, cost: free ? null : { ...COSTS[piece] } });
+        const reached = piece === 'settlement' ? this.newIsland(player.id, at) : false;
         this.place(player, piece, at);
+        if (reached) this.log(`${player.name}が新しい島に開拓地を置きました（+${ISLAND_POINTS}点）`);
         if (free) {
             pending.remaining--;
-            if (pending.remaining === 0 || player.pieces.road === 0 || this.roadSpots(player.id).length === 0) this.clearPending(player.id);
+            if (pending.remaining === 0 || this.freeSpots(player.id).length === 0) this.clearPending(player.id);
         }
         this.log(`${player.name}が${PIECE_NAMES[piece]}を${free ? '無料で' : ''}建てました`);
         this.dropBlockedRoadBuilding();
@@ -286,11 +308,12 @@ export default class Game {
         const realtime = this.mode === 'realtime';
         const step = this.setupStepOf(player.id);
         if (!step) return this.reject('初期配置はもう済んでいます');
-        if (piece !== step) return this.reject(step === 'settlement' ? '開拓地を置いてください' : '道を置いてください');
+        const fits = piece === step || (this.sea && step === 'road' && piece === 'ship');
+        if (!fits) return this.reject(step === 'settlement' ? '開拓地を置いてください' : this.sea ? '道か船を置いてください' : '道を置いてください');
         if (piece === 'settlement') {
             if (!this.canPlaceSettlementAt(at)) {
                 // リアルタイムモードでは、選んだ場所がほかの人に先に取られていることがある
-                const taken = realtime && isInt(at, 0, VERTEX_COUNT - 1);
+                const taken = realtime && isInt(at, 0, this.geometry.vertices.length - 1);
                 return this.reject(taken ? 'そこはほかの人が先に取りました' : 'そこには開拓地を置けません');
             }
             // 2つ目の開拓地は、周りのタイルの資源をもらう
@@ -308,7 +331,7 @@ export default class Game {
             if (second) {
                 const gained = emptyCards();
                 const gains = [];
-                GEOMETRY.vertices[at].hexes.forEach(hexId => {
+                this.geometry.vertices[at].hexes.forEach(hexId => {
                     const { terrain } = this.board.hexes[hexId];
                     if (RESOURCES.includes(terrain) && this.bank[terrain] > 0) {
                         gained[terrain]++;
@@ -323,13 +346,14 @@ export default class Game {
             }
             return true;
         }
-        if (!isInt(at, 0, EDGE_COUNT - 1) || this.roads[at] !== null) return this.reject('そこには道を置けません');
-        const { a, b } = GEOMETRY.edges[at];
+        const name = PIECE_NAMES[piece];
+        if (!this.isFreeEdge(at, piece)) return this.reject(`そこには${name}を置けません`);
+        const { a, b } = this.geometry.edges[at];
         const last = this.setupLastOf(player.id);
-        if (a !== last && b !== last) return this.reject('置いたばかりの開拓地につなげて道を置いてください');
-        this.emit('build', { player: player.id, piece: 'road', at, cost: null });
-        this.place(player, 'road', at);
-        this.log(`${player.name}が道を置きました`);
+        if (a !== last && b !== last) return this.reject(`置いたばかりの開拓地につなげて${name}を置いてください`);
+        this.emit('build', { player: player.id, piece, at, cost: null });
+        this.place(player, piece, at);
+        this.log(`${player.name}が${name}を置きました`);
         if (realtime) {
             this.setupLasts[player.id] = null;
             this.setupSteps[player.id] = this.setupCounts[player.id] < 2 ? 'settlement' : null;
@@ -374,6 +398,8 @@ export default class Game {
     place(player, piece, at) {
         if (piece === 'road') {
             this.roads[at] = player.id;
+        } else if (piece === 'ship') {
+            this.ships[at] = player.id;
         } else if (piece === 'settlement') {
             this.buildings[at] = { owner: player.id, type: 'settlement' };
         } else {
@@ -387,29 +413,44 @@ export default class Game {
 
     // 他の建物から1辺以上離れた空き頂点か（距離のルール）
     canPlaceSettlementAt(vertex) {
-        if (!isInt(vertex, 0, VERTEX_COUNT - 1) || this.buildings[vertex]) return false;
-        return GEOMETRY.vertices[vertex].neighbors.every(v => !this.buildings[v]);
+        if (!isInt(vertex, 0, this.geometry.vertices.length - 1) || this.buildings[vertex]) return false;
+        if (this.sea && (!onLand(this.board, vertex) || (this.phase === 'setup' && islandOfVertex(this.board, vertex) !== 0))) return false;
+        return this.geometry.vertices[vertex].neighbors.every(v => !this.buildings[v]);
     }
 
     canBuildSettlement(playerId, vertex) {
         if (!this.canPlaceSettlementAt(vertex)) return false;
-        return GEOMETRY.vertices[vertex].edges.some(e => this.roads[e] === playerId);
+        return this.geometry.vertices[vertex].edges.some(e => this.roads[e] === playerId || this.ships[e] === playerId);
     }
 
     canBuildCity(playerId, vertex) {
-        const building = isInt(vertex, 0, VERTEX_COUNT - 1) ? this.buildings[vertex] : null;
+        const building = isInt(vertex, 0, this.geometry.vertices.length - 1) ? this.buildings[vertex] : null;
         return building?.owner === playerId && building.type === 'settlement';
     }
 
     canBuildRoad(playerId, edge) {
-        if (!isInt(edge, 0, EDGE_COUNT - 1) || this.roads[edge] !== null) return false;
-        const { a, b } = GEOMETRY.edges[edge];
+        return this.isFreeEdge(edge, 'road') && this.connects(playerId, edge, this.roads);
+    }
+
+    canBuildShip(playerId, edge) {
+        return this.sea && this.isFreeEdge(edge, 'ship') && this.connects(playerId, edge, this.ships);
+    }
+
+    // 道も船もなく、piece（road / ship）を置ける地形の辺か
+    isFreeEdge(edge, piece) {
+        if (!isInt(edge, 0, this.geometry.edges.length - 1) || this.roads[edge] !== null || this.ships[edge] !== null) return false;
+        return piece === 'ship' ? shipEdge(this.board, edge) : roadEdge(this.board, edge);
+    }
+
+    // 自分の建物か、同じ種類（links）の道・船につながる辺か
+    connects(playerId, edge, links) {
+        const { a, b } = this.geometry.edges[edge];
         return [a, b].some(v => {
             const building = this.buildings[v];
             if (building?.owner === playerId) return true;
-            // 他人の建物がある頂点の先には、道をつなげられない
+            // 他人の建物がある頂点の先には、つなげられない
             if (building) return false;
-            return GEOMETRY.vertices[v].edges.some(e => e !== edge && this.roads[e] === playerId);
+            return this.geometry.vertices[v].edges.some(e => e !== edge && links[e] === playerId);
         });
     }
 
@@ -417,19 +458,37 @@ export default class Game {
     roadSpots(playerId) {
         if (this.phase === 'setup') {
             if (this.setupStepOf(playerId) !== 'road') return [];
-            return GEOMETRY.vertices[this.setupLastOf(playerId)].edges.filter(e => this.roads[e] === null);
+            return this.geometry.vertices[this.setupLastOf(playerId)].edges.filter(e => this.isFreeEdge(e, 'road'));
         }
-        return GEOMETRY.edges.map(e => e.id).filter(e => this.canBuildRoad(playerId, e));
+        return this.geometry.edges.map(e => e.id).filter(e => this.canBuildRoad(playerId, e));
+    }
+
+    shipSpots(playerId) {
+        if (!this.sea) return [];
+        if (this.phase === 'setup') {
+            if (this.setupStepOf(playerId) !== 'road') return [];
+            return this.geometry.vertices[this.setupLastOf(playerId)].edges.filter(e => this.isFreeEdge(e, 'ship'));
+        }
+        return this.geometry.edges.map(e => e.id).filter(e => this.canBuildShip(playerId, e));
+    }
+
+    // 街道建設で無料で置けるもの { piece, at }（手元に駒が残っている分）
+    freeSpots(playerId) {
+        const { pieces } = this.players[playerId];
+        return [
+            ...(pieces.road > 0 ? this.roadSpots(playerId).map(at => ({ piece: 'road', at })) : []),
+            ...(pieces.ship > 0 ? this.shipSpots(playerId).map(at => ({ piece: 'ship', at })) : [])
+        ];
     }
 
     settlementSpots(playerId) {
-        const all = GEOMETRY.vertices.map(v => v.id);
+        const all = this.geometry.vertices.map(v => v.id);
         if (this.phase === 'setup') return this.setupStepOf(playerId) === 'settlement' ? all.filter(v => this.canPlaceSettlementAt(v)) : [];
         return all.filter(v => this.canBuildSettlement(playerId, v));
     }
 
     citySpots(playerId) {
-        return GEOMETRY.vertices.map(v => v.id).filter(v => this.canBuildCity(playerId, v));
+        return this.geometry.vertices.map(v => v.id).filter(v => this.canBuildCity(playerId, v));
     }
 
     // ===== サイコロ・生産・盗賊 =====
@@ -479,7 +538,7 @@ export default class Game {
         const sources = []; // { player, hex, resource, count }（演出用。タイルごと・人ごと）
         this.board.hexes.forEach((hex, hexId) => {
             if (hex.number !== sum || hexId === this.robber) return;
-            GEOMETRY.hexes[hexId].vertices.forEach(v => {
+            this.geometry.hexes[hexId].vertices.forEach(v => {
                 const building = this.buildings[v];
                 if (!building) return;
                 const n = building.type === 'city' ? 2 : 1;
@@ -547,14 +606,15 @@ export default class Game {
 
     // 盗賊を hex に動かしたときに奪える相手（手札のある、隣に建物を持つ他人）
     robberVictims(playerId, hex) {
-        if (!isInt(hex, 0, HEX_COUNT - 1)) return [];
-        const owners = new Set(GEOMETRY.hexes[hex].vertices.map(v => this.buildings[v]?.owner).filter(o => o !== undefined));
+        if (!isInt(hex, 0, this.geometry.hexes.length - 1)) return [];
+        const owners = new Set(this.geometry.hexes[hex].vertices.map(v => this.buildings[v]?.owner).filter(o => o !== undefined));
         return [...owners].filter(o => o !== playerId && countCards(this.players[o].hand) > 0).sort((a, b) => a - b);
     }
 
     moveRobber(player, hex, victim) {
         if (this.pendingOf(player.id)?.type !== 'robber') return this.reject('今は盗賊を動かせません');
-        if (!isInt(hex, 0, HEX_COUNT - 1)) return this.reject('そのタイルはありません');
+        if (!isInt(hex, 0, this.geometry.hexes.length - 1)) return this.reject('そのタイルはありません');
+        if (this.board.hexes[hex].terrain === 'sea') return this.reject('盗賊は海には動かせません');
         if (hex === this.robber) return this.reject('盗賊は別のタイルに動かしてください');
         const victims = this.robberVictims(player.id, hex);
         if (victims.length > 0 && !victims.includes(victim)) return this.reject('奪う相手を選んでください');
@@ -574,7 +634,7 @@ export default class Game {
     // リアルタイムモードの 7：盗賊を（何人が7を出しても1回だけ）ランダムなタイルに動かし、7を出した人はそれぞれ、そこに建物を持つ人から1枚奪う
     // 7を出した人に選ばせると、何人も出たときに、あとから動かした人の場所だけが残ってしまうため
     moveRobberAtRandom(sevens) {
-        const hexes = this.board.hexes.map((hex, id) => id).filter(id => id !== this.robber && this.board.hexes[id].terrain !== 'desert');
+        const hexes = this.board.hexes.map((hex, id) => id).filter(id => id !== this.robber && !['desert', 'sea'].includes(this.board.hexes[id].terrain));
         const hex = hexes[Math.floor(this.random() * hexes.length)];
         this.emit('robber', { player: null, from: this.robber, to: hex });
         this.robber = hex;
@@ -671,8 +731,8 @@ export default class Game {
             this.emit('monopoly', { player: player.id, resource, taken });
             this.log(`${player.name}が独占を使い、${RESOURCE_NAMES[resource]}を${total}枚集めました`);
         } else if (card === 'roadBuilding') {
-            const remaining = Math.min(2, player.pieces.road);
-            if (remaining === 0 || this.roadSpots(player.id).length === 0) return this.reject('道を置ける場所がありません');
+            const remaining = Math.min(2, player.pieces.road + (player.pieces.ship ?? 0));
+            if (remaining === 0 || this.freeSpots(player.id).length === 0) return this.reject('道を置ける場所がありません');
             this.setPending(player.id, { type: 'roadBuilding', remaining });
             this.emit('playDev', { player: player.id, card });
             this.log(`${player.name}が街道建設を使いました。道を${remaining}本無料で置けます`);
@@ -829,8 +889,28 @@ export default class Game {
         this.buildings.forEach(b => { if (b?.owner === playerId) points += b.type === 'city' ? 2 : 1; });
         if (this.longestRoad === playerId) points += 2;
         if (this.largestArmy === playerId) points += 2;
+        points += this.islandsOf(playerId).size * ISLAND_POINTS;
         if (hidden) points += this.players[playerId].devCards.filter(c => c.type === 'victoryPoint').length;
         return points;
+    }
+
+    // 自分の建物がある小さな島
+    islandsOf(playerId) {
+        const islands = new Set();
+        if (!this.sea) return islands;
+        this.buildings.forEach((b, v) => {
+            if (b?.owner !== playerId) return;
+            const island = islandOfVertex(this.board, v);
+            if (island) islands.add(island);
+        });
+        return islands;
+    }
+
+    // その角に置くと、新しい小さな島に入るか
+    newIsland(playerId, vertex) {
+        if (!this.sea) return false;
+        const island = islandOfVertex(this.board, vertex);
+        return island > 0 && !this.islandsOf(playerId).has(island);
     }
 
     checkWin(player) {
@@ -847,25 +927,26 @@ export default class Game {
         [actor, ...this.players.filter(p => p !== actor)].forEach(player => this.checkWin(player));
     }
 
-    // 最長交易路の長さ（他人の建物がある頂点で道は途切れる）
+    // 最長交易路の長さ（他人の建物がある頂点で道は途切れる。道と船は、自分の建物のある角でだけつながる）
     roadLength(playerId) {
         let best = 0;
-        const walk = (vertex, used, length) => {
+        const kindOf = (e) => (this.roads[e] === playerId ? 'road' : this.ships[e] === playerId ? 'ship' : null);
+        const walk = (vertex, used, length, last) => {
             best = Math.max(best, length);
             const building = this.buildings[vertex];
             if (length > 0 && building && building.owner !== playerId) return;
-            GEOMETRY.vertices[vertex].edges.forEach(e => {
-                if (this.roads[e] !== playerId || used.has(e)) return;
+            this.geometry.vertices[vertex].edges.forEach(e => {
+                const kind = kindOf(e);
+                if (!kind || used.has(e) || (last && kind !== last && building?.owner !== playerId)) return;
                 used.add(e);
-                walk(otherEnd(e, vertex), used, length + 1);
+                walk(otherEnd(e, vertex, this.geometry), used, length + 1, kind);
                 used.delete(e);
             });
         };
-        this.roads.forEach((owner, e) => {
-            if (owner !== playerId) return;
-            const { a, b } = GEOMETRY.edges[e];
-            walk(a, new Set(), 0);
-            walk(b, new Set(), 0);
+        this.geometry.edges.forEach(({ id, a, b }) => {
+            if (!kindOf(id)) return;
+            walk(a, new Set(), 0, null);
+            walk(b, new Set(), 0, null);
         });
         return best;
     }
@@ -1031,7 +1112,7 @@ export default class Game {
     dropBlockedRoadBuilding() {
         if (!this.isRealtimePlay()) return;
         this.players.forEach(p => {
-            if (this.queues[p.id][0]?.type !== 'roadBuilding' || this.roadSpots(p.id).length > 0) return;
+            if (this.queues[p.id][0]?.type !== 'roadBuilding' || this.freeSpots(p.id).length > 0) return;
             this.queues[p.id].shift();
             this.log(`${p.name}は道を置ける場所がなくなったので、街道建設の残りを取りやめました`);
         });

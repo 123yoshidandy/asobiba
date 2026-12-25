@@ -5,7 +5,7 @@
  */
 
 import { countCards, RESOURCE_NAMES } from './game.js';
-import { GEOMETRY } from './board.js';
+import { geometryOf, islandOfVertex } from './board.js';
 import { suggest, buildGoal } from './cpu-player.js';
 
 const VIEW_LOGS = 60; // ビューに入れる最近のログの数
@@ -62,6 +62,7 @@ export function createGameView(game, viewerId) {
         longestRoad: game.longestRoad,
         largestArmy: game.largestArmy,
         winPoints: game.winPoints,
+        ...(game.sea ? { ships: [...game.ships] } : {}),
         players: game.players.map(player => {
             const mine = isViewer(player.id) || game.phase === 'end';
             return {
@@ -96,6 +97,7 @@ export function createGameView(game, viewerId) {
         // 自分が今できること（画面のボタンと候補の表示に使う）
         view.options = {
             roadSpots: game.roadSpots(viewerId),
+            ...(game.sea ? { shipSpots: game.shipSpots(viewerId) } : {}),
             settlementSpots: game.settlementSpots(viewerId),
             citySpots: game.citySpots(viewerId),
             playableDevCards: game.playableDevCards(viewerId),
@@ -113,9 +115,9 @@ export function createGameView(game, viewerId) {
 // 下書きにした場所が、ほかの人に取られて置けなくなったか（開拓地は隣の角に建てられても置けない）
 export function spotTaken(view, { kind, id, piece }) {
     const others = (owner) => owner !== null && owner !== undefined && owner !== view.me?.id;
-    if (kind === 'edge') return others(view.roads[id]);
+    if (kind === 'edge') return others(view.roads[id]) || others(view.ships?.[id]);
     if (kind !== 'vertex') return false;
-    const around = piece === 'settlement' ? [id, ...GEOMETRY.vertices[id].neighbors] : [id];
+    const around = piece === 'settlement' ? [id, ...geometryOf(view.board).vertices[id].neighbors] : [id];
     return around.some(vertex => others(view.buildings[vertex]?.owner));
 }
 
@@ -127,7 +129,7 @@ export function collectNews(news, events, seats) {
         const act = (player, what) => entry.acts.set(player, [...(entry.acts.get(player) ?? []), what]);
         events.forEach(event => {
             if (event.type === 'build' && event.player !== seat) {
-                (event.piece === 'road' ? entry.edges : entry.vertices).add(event.at);
+                (event.piece === 'road' || event.piece === 'ship' ? entry.edges : entry.vertices).add(event.at);
                 act(event.player, event.piece);
             }
             if (event.type === 'robber' && event.player !== seat) entry.robber = true;
@@ -153,7 +155,12 @@ export function lossMessages(events, seat, nameOf) {
 // 終局の点の内訳（それぞれの点。合計は result.points と同じになる）
 export function pointBreakdown(view, seat) {
     const count = (type) => view.buildings.filter(b => b?.owner === seat && b.type === type).length;
+    // 航海：建物のある小さな島ごとの点
+    const islands = view.board.sea
+        ? new Set(view.buildings.map((b, v) => (b?.owner === seat ? islandOfVertex(view.board, v) : 0)).filter(Boolean)).size
+        : null;
     return {
+        ...(islands === null ? {} : { island: islands * 2 }),
         settlement: count('settlement'),
         city: count('city') * 2,
         longestRoad: view.longestRoad === seat ? 2 : 0,

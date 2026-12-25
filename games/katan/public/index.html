@@ -44,7 +44,7 @@
             <div class="title-side">
                 <h1 data-title-size="l" class="title">KATAN</h1>
                 <p class="tagline">島を開拓して、<strong>10点</strong>を目指そう！</p>
-                <div class="panel">
+                <div class="panel setup">
                     <!-- 人数は切り替えボタンで選ぶ（ブラウザのプルダウンは出る位置を決められないため） -->
                     <div class="row">人数
                         <div id="player-count" class="segmented" role="radiogroup" aria-label="人数">
@@ -60,13 +60,24 @@
                             <button type="button" role="radio" data-mode="realtime">リアルタイム</button>
                         </div>
                     </div>
-                    <div class="row">長さ
-                        <div id="length-select" class="segmented" role="radiogroup" aria-label="長さ">
-                            <button type="button" role="radio" data-length="normal">ふつう</button>
-                            <button type="button" role="radio" data-length="short">短い</button>
-                        </div>
-                    </div>
                     <div id="seat-list"></div>
+                    <details class="more-settings">
+                        <summary>くわしい設定<span class="more-note"></span></summary>
+                        <div class="more-body">
+                            <div class="row">長さ
+                                <div id="length-select" class="segmented" role="radiogroup" aria-label="長さ" data-default="ふつう">
+                                    <button type="button" role="radio" data-length="normal">ふつう</button>
+                                    <button type="button" role="radio" data-length="short">短い</button>
+                                </div>
+                            </div>
+                            <div class="row">盤
+                                <div id="map-select" class="segmented" role="radiogroup" aria-label="盤" data-default="基本">
+                                    <button type="button" role="radio" data-map="basic">基本</button>
+                                    <button type="button" role="radio" data-map="islands">航海</button>
+                                </div>
+                            </div>
+                        </div>
+                    </details>
                     <div class="buttons">
                         <button id="start-local" class="primary">ゲーム開始</button>
                         <button id="resume" class="primary hidden">続きから</button>
@@ -141,6 +152,7 @@
                 <div id="hand" class="hand"></div>
                 <div id="actions" class="actions">
                     <button id="act-road" data-piece="road">道</button>
+                    <button id="act-ship" data-piece="ship" class="hidden">船</button>
                     <button id="act-settlement" data-piece="settlement">開拓地</button>
                     <button id="act-city" data-piece="city">都市</button>
                     <button id="act-dev">発展カード</button>
@@ -285,6 +297,18 @@
                     <div data-pic="odds"></div>
                     <p>いちばん出やすい <strong>6 と 8</strong> の札は、大きく赤い字で描いています。</p>
                 </section>
+                <section>
+                    <h3>⛵ 航海（小さな島へ）</h3>
+                    <p>開始画面の盤で「航海」を選ぶと、海をはさんだ先に小さな島が3つある盤になります。</p>
+                    <ul>
+                        <li><strong>船</strong>（木材1・羊毛1、15隻）は、海に接する辺に置けます</li>
+                        <li>道と船は、自分の開拓地・都市がある角でだけつながります</li>
+                        <li>最初の開拓地は大きな島に置きます。添える1本は道か船を選べます</li>
+                        <li>小さな島に初めて開拓地を置くと、島ごとに<strong>+2点</strong></li>
+                        <li><strong>12点</strong>で勝ちです（「短い」は10点）</li>
+                        <li>盗賊は陸だけを動きます。最長交易路は道と船を合わせて数え、街道建設では船も置けます</li>
+                    </ul>
+                </section>
             </div>
             <div class="help-page" data-help-page="flow">
                 <section>
@@ -340,7 +364,7 @@
             <div class="help-page" data-help-page="trade">
                 <section>
                     <h3>🤝 交換</h3>
-                    <p>同じ資源4枚を、好きな資源1枚にいつでも換えられます。銀行の資源は各19枚で、もらう資源の下に残りが出ます。</p>
+                    <p>同じ資源4枚は、港がなくても好きな資源1枚に換えられます。銀行の資源は各19枚で、もらう資源の下に残りが出ます。</p>
                     <div data-pic="trade"></div>
                     <p>島のまわりの海にある「3:1」「2:1」の丸い印が<strong>港</strong>です。印から線が伸びた2つの角に建物があれば、有利に換えられます。</p>
                     <div data-pic="harbor"></div>
@@ -404,7 +428,7 @@
                     <ol>
                         <li>巡のはじめに、<strong>全員が同時にサイコロを振ります</strong>（自動）。どの人の目でも、全員が資源をもらいます</li>
                         <li>各自が好きな順に、建設・交換・発展カード（1巡に1枚）を行い、<strong>完了</strong>を押します。同じ場所に建てたいときは<strong>早い者勝ち</strong>です</li>
-                        <li>全員が完了したら次の巡へ（完了後も動けます）。10点で勝ちです</li>
+                        <li>全員が完了したら次の巡へ（完了後も動けます）。勝ちの点は通常と同じです</li>
                     </ol>
                     <p>7 が出たら、資源をもらったあとで、手札が8枚以上の人は半分を捨てます。盗賊はランダムに動き、7を出した人はそのタイルの人から1枚奪います。交渉は誰でも持ちかけられます（同時に1つまで）。同じ端末では、人間1人とCPUで遊べます。</p>
                 </section>
@@ -419,5 +443,6 @@
 
     <script type="module" src="./js/music.js"></script>
     <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/more-settings.js"></script>
 </body>
 </html>
