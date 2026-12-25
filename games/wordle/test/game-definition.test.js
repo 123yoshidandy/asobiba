@@ -243,3 +243,28 @@ describe('ビューに答えを出さない', () => {
         }
     });
 });
+
+describe('観戦', () => {
+    it('決着まで、打った字と答えは観戦者に届かず、色だけが届く。操作は断られる', async () => {
+        const { server, clients, secret, matchId } = await startMatch();
+        const [a, b] = clients;
+        const watcher = server.connect();
+        await watcher.send('join', { roomCode: clients.code, name: '見る人', spectate: true });
+        const word = wrongWord(secret);
+        await guess(a, matchId, 1, word);
+        await guess(b, matchId, 1, word);
+        const seen = view(watcher);
+        expect(seen.players[0].rows[0].result).toHaveLength(5);
+        expect(seen.players[0].rows[0].word).toBeUndefined();
+        expect(seen.secret).toBeNull();
+        expect(seen.myPending).toBeNull();
+        expect(JSON.stringify(watcher.messages)).not.toContain(word);
+        await watcher.send('guess', { matchId, round: 2, word: secret });
+        expect(watcher.last('error').code).toBe('spectator');
+
+        await guess(a, matchId, 2, secret);
+        await guess(b, matchId, 2, word);
+        expect(view(watcher).secret).toBe(trimBlanks(secret));
+        expect(view(watcher).players[0].rows[1].word).toBe(secret);
+    });
+});

@@ -417,7 +417,7 @@ function updateCurrentRowFocus() {
 // ===== 入力 =====
 
 function canType() {
-    return state.screen === 'game' && !state.gameOver && !state.online?.waiting;
+    return state.screen === 'game' && !state.gameOver && !state.online?.waiting && !state.online?.spectator;
 }
 
 // キーボードを組み立てる
@@ -916,6 +916,21 @@ function applyOnlineView({ view, seat, matchId }) {
     state.online.view = view;
     state.online.seat = seat;
 
+    // 観戦者（席がない）は、自分の盤とキーボードの代わりに、全員の盤を並べて見る
+    const spectator = seat === null || seat === undefined;
+    state.online.spectator = spectator;
+    document.body.classList.toggle('spectating', spectator);
+    if (spectator) {
+        state.gameOver = view.phase === 'end';
+        renderWatch(view);
+        if (state.gameOver && !state.online.resultShown) {
+            state.online.resultShown = true;
+            music.play('notify');
+            showMessage(resultMessage(view, seat));
+        }
+        return;
+    }
+
     // 公開された行をめくる（再接続したときは、まとめてめくる）
     const me = view.players[seat];
     const revealed = state.currentRow < me.rows.length;
@@ -998,6 +1013,29 @@ function renderOpponents(view, seat) {
     });
 }
 
+// 観戦：全員の盤を並べる。決着するまでは色だけで、決着したら文字も出る
+function renderWatch(view) {
+    const container = document.getElementById('watch');
+    container.replaceChildren(...view.players.map((player, s) => {
+        const card = document.createElement('div');
+        card.className = 'watch-player';
+        const head = document.createElement('div');
+        head.className = 'watch-head';
+        const name = document.createElement('span');
+        name.className = 'watch-name';
+        name.textContent = player.name;
+        const status = document.createElement('span');
+        status.className = 'watch-status';
+        if (player.left) status.textContent = '退出';
+        else if (view.phase === 'end') status.textContent = view.winners.includes(s) ? '正解' : '';
+        else status.textContent = player.submitted ? '✓' : '';
+        head.append(name, status);
+        card.appendChild(head);
+        for (let i = 0; i < view.maxRows; i++) card.appendChild(miniRow(view.length, player.rows[i], 'minmax(0, 26px)'));
+        return card;
+    }));
+}
+
 // 小さな1行（文字と色）
 function miniRow(length, row, column = '1fr') {
     const element = document.createElement('div');
@@ -1007,7 +1045,7 @@ function miniRow(length, row, column = '1fr') {
         const tile = document.createElement('div');
         tile.className = 'mini-tile';
         if (row) {
-            setTileLetter(tile, row.word[i]);
+            if (row.word) setTileLetter(tile, row.word[i]); // 観戦中は色だけ
             tile.classList.add(row.result[i]);
         }
         element.appendChild(tile);
@@ -1035,7 +1073,7 @@ function exitOnline() {
     resultTimer?.();
     resultTimer = null;
     state.online = null;
-    document.body.classList.remove('is-online');
+    document.body.classList.remove('is-online', 'spectating');
     document.getElementById('opponents').classList.add('hidden');
     state.mode = loadMode();
     state.variant = loadVariant();

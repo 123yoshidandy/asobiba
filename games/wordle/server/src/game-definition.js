@@ -14,6 +14,7 @@ import { MAX_ROWS, MODES, ONLINE_VARIANTS, boardWidth, checkGuess, evaluateGuess
 export default {
     minPlayers: 2,
     maxPlayers: 4,
+    maxSpectators: 8,
     rematch: 'ready',             // 対戦のあとは、全員が「もう一度」を押したら、同じ顔ぶれで次の対戦を始める
     roomTtlSeconds: 24 * 60 * 60, // 部屋は最後の操作から1日で消える
 
@@ -64,6 +65,15 @@ export default {
             winners: game.winners,
             secret: game.phase === 'end' ? trimBlanks(game.secret) : null
         };
+    },
+
+    // 観戦者のビュー。決着するまで、打った字（このラウンドの分も）と答えは入れず、公開した行の色だけを出す
+    spectatorView(game, { room } = {}) {
+        const view = this.view(game, null, { room });
+        if (game.phase !== 'end') {
+            view.players = view.players.map(player => ({ ...player, rows: player.rows.map(({ result }) => ({ result })) }));
+        }
+        return { ...view, myPending: null };
     },
 
     actions: {
