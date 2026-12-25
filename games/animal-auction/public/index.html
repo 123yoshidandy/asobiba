@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#6b3f1f">
+    <title>どうぶつ市</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="どうぶつ市">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <main id="app">
+        <section id="screen-title" class="screen">
+            <div class="title-bar">
+                <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><img class="portal-logo" src="js/asobiba-logo.svg" alt="" width="32" height="32"></a>
+                <div class="title-tools">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn feedback-link" href="../feedback/?game=animal-auction" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12H8l-4 4z"/><path d="M12 7v4M12 13.5h.01"/></svg></a>
+                </div>
+            </div>
+            <div class="title-art" id="title-art" aria-hidden="true"></div>
+            <h1 data-title-size="l" class="logo">どうぶつ市</h1>
+            <p class="subtitle">せりと持ちかけで、4枚そろえる</p>
+            <div class="setup">
+                <div class="row"><span class="row-label">人数</span>
+                    <div class="stepper">
+                        <button type="button" id="count-down" class="step-btn" aria-label="減らす">−</button>
+                        <span id="count-value" class="count-value"></span>
+                        <button type="button" id="count-up" class="step-btn" aria-label="増やす">＋</button>
+                    </div>
+                </div>
+                <div class="row"><span class="row-label">CPU</span>
+                    <div class="segment" id="level" role="radiogroup" aria-label="CPU の強さ"></div>
+                </div>
+                <div class="buttons">
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="resume" class="btn primary" hidden>続きから</button>
+                    <button type="button" id="online-button" class="btn secondary" hidden>オンラインで遊ぶ</button>
+                </div>
+            </div>
+        </section>
+
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></button>
+                <span id="phase-info" class="phase-info"></span>
+                <button type="button" id="open-log" class="icon-btn" aria-label="記録" title="記録"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.1M4 12h.1M4 18h.1"/></svg></button>
+                <button type="button" id="hint" class="icon-btn" aria-label="ヒント" title="おすすめの手"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=animal-auction" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v12H8l-4 4z"/><path d="M12 7v4M12 13.5h.01"/></svg></a>
+            </div>
+            <div id="players" class="players"></div>
+            <div id="table" class="table" aria-live="polite"></div>
+            <div id="me" class="me"></div>
+            <div id="actions" class="actions"></div>
+        </section>
+    </main>
+
+    <dialog id="log" class="sheet">
+        <h2 tabindex="-1" autofocus>記録</h2>
+        <ol id="log-list" class="log-list"></ol>
+        <div class="buttons"><button type="button" class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <ol id="result-list" class="result-list"></ol>
+        <div class="buttons">
+            <button id="again" class="btn primary">もう一度</button>
+            <button id="result-look" class="btn secondary">盤を見る</button>
+            <button id="result-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p>動物は8種類、4枚ずつです。同じ動物を4枚そろえると<strong>組</strong>になり、全部の組ができたら終わりです。点がいちばん高い人の勝ちです。</p>
+            <div data-pic="set"></div>
+            <h3>せり</h3>
+            <p>番の人が山札を1枚開きます。ほかの人は順に、10の刻みで値を上げるか降りるかします（降りた人は戻れません）。自分の所持金より高い値は言えません。</p>
+            <p>最後に値が残ったら、開いた人は<strong>渡して代金をもらう</strong>か、<strong>同じ額を払って自分のものにする</strong>かを選びます。誰も値をつけなければ、開いた人がただで受け取ります。</p>
+            <div data-pic="auction"></div>
+            <h3>持ちかけ</h3>
+            <p>番の人は、せりの代わりに、同じ動物を持つ相手へ、お金の札を伏せて出せます（0枚でもかまいません）。相手は<strong>受け入れる</strong>か、自分も伏せて<strong>比べる</strong>かを選びます。</p>
+            <p>受け入れたら持ちかけた人の勝ち。比べたら合計の多い方の勝ち（同じなら持ちかけた人）。勝った人は、2人が持つその動物を<strong>全部</strong>もらいます。伏せた札は、相手のものになります。</p>
+            <div data-pic="trade"></div>
+            <p>山札がなくなったあとは、持ちかけだけになります。</p>
+            <h3>お金</h3>
+            <p>最初は 0 が2枚、10 が4枚、50 が3枚（190）です。8枚目・16枚目・24枚目の動物が出るとき、全員に順に 100・200・500 が配られます。おつりはありません（払う札は、超える分がいちばん少ない組が自動で選ばれます）。</p>
+            <p>ほかの人に分かるのは札の枚数だけです。伏せた札の中身は、当事者の2人にしか見えません。</p>
+            <h3>点</h3>
+            <p>組にした動物の点の合計に、<strong>組の数×組の数×50</strong>を足します。</p>
+            <div data-pic="score"></div>
+        </div>
+        <div class="buttons"><button type="button" class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>
