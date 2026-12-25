@@ -153,6 +153,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .vial.c1.s1, .vial.c1.s2 { color: #3a2c00; }
 .vial.c2.s1, .vial.c2.s2 { background: #2a2a33; }
 .vial.low { color: #ff8f88; }
+/* 強い株の色は、外に白い輪を付ける */
+.vial.strain { outline: 2px dashed #fff; outline-offset: 1px; }
 .deck-btn { cursor: pointer; }
 .deck-btn b { font-size: 15px; }
 .deck-btn small { color: var(--muted); }

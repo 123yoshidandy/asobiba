@@ -203,3 +203,18 @@ export const TURN_EVENTS = [
 export const TURN_EVENT_BY_KEY = Object.fromEntries(TURN_EVENTS.map(e => [e.key, e]));
 export const EVENT_CHANCE = 0.4;
 export const EVENT_MODES = { none: { name: 'ふつう', text: '基本ルールのまま' }, random: { name: 'ランダムイベント', text: '手番の初めに追い風や感染急増などが起きる' } };
+
+// 強い株（options.strain === 'virulent'）：伝染カードが「強い株の伝染」になる。最初の伝染のあと、盤にいちばん多い色が強い株になる
+// 8枚のうち伝染の枚数だけを、見ないで選ぶ。効果は強い株の色だけに効く。keep は、そのあとも続く効果
+export const STRAIN_MODES = { none: { name: 'ふつう', text: '伝染は基本ルールのまま' }, virulent: { name: '強い株', text: '1色が手ごわくなる' } };
+export const STRAIN_CARDS = [
+    { key: 'chronic', name: '慢性化', keep: true, text: '感染で、強い株のない都市がめくられたら、2個置く' },
+    { key: 'complex', name: '複雑な分子構造', keep: true, text: '強い株の治療薬には、カードがもう1枚要る' },
+    { key: 'government', name: '政府の介入', keep: true, text: '強い株のある都市からは、その手番に強い株を1回治療するまで出られない' },
+    { key: 'rate', name: '感染の加速', keep: true, text: '感染で強い株の都市がめくられたら、もう1枚めくる' },
+    { key: 'slope', name: '急な悪化', keep: true, text: '強い株のアウトブレイクは、2回分に数える' },
+    { key: 'loss', name: '大きな損失', keep: false, text: '強い株の駒を、供給から4個（足りなければ全部）取り除く' },
+    { key: 'uncounted', name: '見えない患者', keep: false, text: '強い株がちょうど1個の都市すべてに、1個ずつ置く' },
+    { key: 'hidden', name: '潜伏', keep: false, text: '強い株が根絶されていて、感染カードの捨て札に強い株の都市があれば、根絶が解けてその都市に1個ずつ置く' }
+];
+export const STRAIN_BY_KEY = Object.fromEntries(STRAIN_CARDS.map(card => [card.key, card]));

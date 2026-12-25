@@ -11,9 +11,9 @@ describe('オンライン対戦（パンデミック）', () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['あお', 'みどり']);
         await a.send('setSettings', { settings: { level: 'heroic' } });
-        expect(b.last('lobby').settings).toEqual({ level: 'heroic', events: 'none' });
+        expect(b.last('lobby').settings).toEqual({ level: 'heroic', events: 'none', strain: 'none' });
         await a.send('setSettings', { settings: { events: 'random' } });
-        expect(b.last('lobby').settings).toEqual({ level: 'heroic', events: 'random' });
+        expect(b.last('lobby').settings).toEqual({ level: 'heroic', events: 'random', strain: 'none' });
         await a.send('start');
         const view = b.last('state').view;
         expect(view.you).toBe(1);
