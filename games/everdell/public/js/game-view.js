@@ -27,6 +27,7 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
         ? (game.prompt.player === seat ? structuredClone(game.prompt) : { player: game.prompt.player, waiting: true })
         : null;
     return {
+        ...(game.options.rules ? { rules: game.options.rules } : {}),
         you: seat ?? null,
         turn: game.phase === 'play' ? game.turn : null,
         actor: game.actors()[0] ?? null,

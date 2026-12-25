@@ -3,7 +3,7 @@
  * 画面はビューだけを見て描く。操作は controller.send() に送る
  */
 
-import { CARDS, RESOURCES, RESOURCE_NAMES, TYPES, BASIC_LOCATIONS, FOREST_LOCATIONS, BASIC_EVENTS, SPECIAL_EVENTS, JOURNEY_SPOTS } from './cards.js';
+import { CARDS, RESOURCES, RESOURCE_NAMES, TYPES, BASIC_LOCATIONS, FOREST_LOCATIONS, BASIC_EVENTS, SPECIAL_EVENTS, JOURNEY_SPOTS, isUnique } from './cards.js';
 import { MIN_PLAYERS, MAX_PLAYERS, SEASON_NAMES, CITY_LIMIT, HAND_LIMIT } from './game.js';
 import { LEVELS, suggest, normalizeLevel } from './cpu-player.js';
 import { music } from './music.js';
@@ -807,7 +807,7 @@ export default class UI {
             }
         }
         this.detailTarget = { kind: 'card', src, index, uid, id };
-        $('#detail-body').innerHTML = cardDetailHtml(id) + extra;
+        $('#detail-body').innerHTML = cardDetailHtml(id, isUnique(id, this.view.rules)) + extra;
         $('#detail-actions').innerHTML = actions;
         if (!$('#detail').open) $('#detail').showModal();
     }
@@ -817,7 +817,7 @@ export default class UI {
         if (reason) return reason;
         const me = this.me();
         const def = CARDS[id];
-        if (def.unique && me.city.some(c => c.id === id)) return '同じユニークなカードが街にあります';
+        if (isUnique(id, this.view.rules) && me.city.some(c => c.id === id)) return '同じユニークなカードが街にあります';
         if (id !== 'wanderer' && me.slots >= CITY_LIMIT) return '街がいっぱいです';
         return '資源が足りません';
     }
@@ -954,7 +954,7 @@ export default class UI {
         const cards = prompt.options.some(o => o.card);
         if (prompt.min === 1 && prompt.max === 1 && !cards) return this.sendPrompt([value]);
         const picked = prompt.options.find(o => o.value === value);
-        $('#prompt-detail').innerHTML = picked?.card ? cardDetailHtml(picked.card) : '';
+        $('#prompt-detail').innerHTML = picked?.card ? cardDetailHtml(picked.card, isUnique(picked.card, this.view.rules)) : '';
         if (this.selected.has(value)) this.selected.delete(value);
         else if (this.selected.size < prompt.max) this.selected.add(value);
         else if (prompt.max === 1) this.selected = new Set([value]);

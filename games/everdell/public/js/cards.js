@@ -44,7 +44,7 @@ export const CARDS = {
     clockTower: C('時計塔', 'gov', { twig: 3, pebble: 1 }, 0, 3, true,
         '出したとき、上に点数トークンを3つ置く。季節の準備の前に、トークンを1つ外して、自分のワーカーがいる基本か森の場所をもう一度使える。残ったトークンは点になる。', { pairs: ['historian'] }),
     courthouse: C('裁判所', 'gov', { twig: 1, resin: 1, pebble: 2 }, 2, 2, true, '建造物を出したあと、小枝・樹脂・小石のどれか1つを得る。', { pairs: ['judge'] }),
-    crane: C('クレーン', 'gov', { pebble: 1 }, 1, 3, false, '建造物を出すとき、このカードを捨てて、費用を好きな資源3つ分安くできる。', { pairs: ['architect'] }),
+    crane: C('クレーン', 'gov', { pebble: 1 }, 1, 3, true, '建造物を出すとき、このカードを捨てて、費用を好きな資源3つ分安くできる。', { pairs: ['architect'] }),
     inn: C('宿屋', 'dest', { twig: 2, resin: 1 }, 2, 3, false,
         'ワーカーを置くと、草原のカードを1枚、費用を好きな資源3つ分安くして出せる。ほかの人も使える（持ち主に1点）。', { pairs: ['innkeeper'], spot: true, open: true }),
     postOffice: C('郵便局', 'dest', { twig: 1, resin: 2 }, 2, 3, false,
@@ -79,21 +79,30 @@ export const CARDS = {
     historian: R('歴史家', 'gov', 2, 1, 3, true, 'clockTower', 'ほかのカードを出したあと、カードを1枚引く。'),
     judge: R('裁判官', 'gov', 3, 2, 2, true, 'courthouse', 'カードを出すとき、費用の資源1つを、持っているほかの資源1つで払える。'),
     architect: R('建築家', 'pros', 4, 2, 2, true, 'crane', '終わりに、残った樹脂と小石1つにつき1点（6点まで）。'),
-    innkeeper: R('宿の主人', 'gov', 1, 1, 3, false, 'inn', '住民を出すとき、このカードを捨てて、ベリーを3つ安くできる。'),
+    innkeeper: R('宿の主人', 'gov', 1, 1, 3, true, 'inn', '住民を出すとき、このカードを捨てて、ベリーを3つ安くできる。'),
     postalPigeon: R('伝書バト', 'trav', 2, 0, 3, false, 'postOffice', '山札から2枚めくり、点数が3点以下のカードを1枚、無料で出せる。残りは捨てる。'),
     peddler: R('行商人', 'prod', 2, 1, 3, false, 'ruins', '資源を2つまで払い、同じ数だけ好きな資源を得る。'),
     undertaker: R('墓守', 'trav', 2, 1, 2, true, 'cemetery', '草原から3枚捨てて補充し、草原から1枚を手札に加える。墓地の2つ目の場所が開く。'),
     shepherd: R('羊飼い', 'trav', 3, 1, 2, true, 'chapel', 'ベリーを3つ得て、自分の礼拝堂の上の点数トークン1つにつき1点を得る。'),
     wanderer: R('放浪者', 'trav', 2, 1, 3, false, 'lookout', 'カードを3枚引く。街の枠を使わない。'),
     monk: R('修道士', 'prod', 1, 0, 2, true, 'monastery', 'ベリーを2つまで相手に渡し、1つにつき2点を得る。修道院の2つ目の場所が開く。'),
-    doctor: R('医者', 'prod', 4, 4, 3, true, 'university', 'ベリーを3つまで払い、1つにつき1点を得る。'),
+    doctor: R('医者', 'prod', 4, 4, 2, true, 'university', 'ベリーを3つまで払い、1つにつき1点を得る。'),
     ranger: R('森番', 'trav', 2, 1, 2, true, 'dungeon', '置いてあるワーカーを1人、別の場所に動かして、その場所を使う。地下牢の2つ目の牢が開く。')
 };
 
 export const CARD_IDS = Object.keys(CARDS);
 
 // 山札（基本セットの枚数どおり）
-export const buildDeck = () => CARD_IDS.flatMap(id => Array(CARDS[id].count).fill(id));
+// 決まりの版。保存と部屋は「設定＋操作の記録」から作り直すので、決まりを直すと途中の対局が再現できなくなる
+// 版のない記録は版1（直す前の決まり）のまま最後まで遊べるようにする。結果が変わる直しは、版で分けて足すこと
+export const RULES = 2;
+export const isOldRules = (rules) => !(rules >= RULES);
+// 版1のカードは、違う所だけを上書きする
+const OLD_CARDS = { doctor: { count: 3 }, crane: { unique: false }, innkeeper: { unique: false } };
+const cardFor = (id, rules) => (isOldRules(rules) ? { ...CARDS[id], ...OLD_CARDS[id] } : CARDS[id]);
+export const isUnique = (id, rules) => cardFor(id, rules).unique;
+
+export const buildDeck = (rules = RULES) => CARD_IDS.flatMap(id => Array(cardFor(id, rules).count).fill(id));
 
 // 基本の場所（exclusive：1人だけ置ける）
 export const BASIC_LOCATIONS = [
