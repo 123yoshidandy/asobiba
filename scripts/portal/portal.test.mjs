@@ -2,7 +2,7 @@
 // 使い方: node --test scripts/portal/portal.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import {
@@ -639,4 +639,12 @@ test('portal.variants は短い名前の一覧。形が違えば errors に入�
     } finally {
         rmSync(dir, { recursive: true, force: true });
     }
+});
+
+test('games/ の全ゲームが rank.json に載っている（余りもない）', async () => {
+    const { listGames } = await import('../lib/games.mjs');
+    const rank = JSON.parse(readFileSync(new URL('./rank.json', import.meta.url), 'utf8'));
+    const games = listGames(new URL('../../games', import.meta.url).pathname);
+    assert.deepEqual(games.filter((name) => !rank[name]), [], '載っていないゲーム');
+    assert.deepEqual(Object.keys(rank).filter((name) => !games.includes(name)), [], 'ないゲーム');
 });
