@@ -1,0 +1,39 @@
+{
+  "name": "cave-walls",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs",
+    "sw": "node ../../packages/puzzle-kit/tools/precache.mjs ."
+  },
+  "portal": {
+    "original": "Cave (Corral)",
+    "aliases": [
+      "どうくつみとおし",
+      "洞窟",
+      "コーラル",
+      "ケイブ",
+      "Bag"
+    ],
+    "genres": [
+      "パズル"
+    ],
+    "players": [
+      1,
+      2,
+      3,
+      4
+    ],
+    "minutes": [
+      3,
+      15
+    ],
+    "weight": 3
+  },
+  "dependencies": {
+    "netplay-kit": "*",
+    "puzzle-kit": "*"
+  }
+}
