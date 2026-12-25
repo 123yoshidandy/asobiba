@@ -134,6 +134,8 @@ node scripts/cpu-match.mjs 20 strong normal 9     # CPU どうしの勝率
 | `server/src/game-definition.js` | オンライン対戦の「ゲームの定義」（netplay-kit の形） |
 | `scripts/cpu-match.mjs` | CPU どうしの対局と勝率・1手の時間 |
 
+引数の6番目に遊び方（`torus`・`capture=3`・`double`・`oneColor` などをカンマ区切り）を足せる。どの遊び方でも、ふつうはやさしいに、つよいはふつうに勝ち越し、終わらない対局はなかった。
+
 ### テスト
 
 - `rules.test.js`：座標、連とダメ、取り（隅・辺・複数の連を同時に）、自殺手（取れるなら打てる）、コウ（すぐ取り返せない・2子取りや大石の取りはコウでない）、日本式の地の計算（ダメ・死に石・コミ・持碁）、置き石の位置

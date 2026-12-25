@@ -201,6 +201,8 @@ npm run cpu-match                                   # CPU どうしの勝率
 | `server/src/game-definition.js` | オンライン対戦の「ゲームの定義」（netplay-kit の形） |
 | `scripts/cpu-match.mjs` | CPU どうしの対局と勝率・1手の時間 |
 
+引数の6番目に遊び方（`variant=renju`・`field=gravity`・`swap`・`coop`・`trio` などをカンマ区切り）を足せる。全部の遊び方で、ふつうはやさしいに、つよいはふつうに勝ち越し、終わらない対局はなかった（逆ルールは差が小さめ）。
+
 ### テスト
 
 - `rules.test.js`：座標、五連（横・縦・斜め・長連）、4つと飛びは勝ちでない
