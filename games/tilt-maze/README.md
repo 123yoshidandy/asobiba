@@ -13,4 +13,4 @@
 - `public/js/game.js`：ルールと動き（DOM に触れない。60分の1秒の固定の刻み。乱数は使わないので、傾きの記録で同じ動きになる）
 - `public/js/courses.js`：盤。`public/js/bot.js`：試験用の自動の打ち手
 - テスト：`npm test -w games/tilt-maze`
-- オンライン対戦はない
+- オンライン（2〜4人・CPU あり）：同じ5面を転がして得点を競う。時間は3分か5分。記録はサーバーが再生して確かめる（`public/js/race-adapter.js`・solo-race-kit）。ひとりの記録・途中の保存には数えない
