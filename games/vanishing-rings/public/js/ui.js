@@ -17,6 +17,8 @@ import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
+import { withClockUI, clockSetting } from './clock-ui.js';
+import { FISCHER_PRESETS } from './clock-kit.js';
 
 const SETTINGS_KEY = 'vanishing-rings.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
@@ -58,6 +60,7 @@ class UI {
             maxPlayers: 2,
             settings: [
                 { key: 'goal', label: '集める数', options: [{ value: 'standard', label: 'ふつう' }, { value: 'short', label: '短い' }] },
+                clockSetting(FISCHER_PRESETS),
                 cpuLevelSetting()
             ],
             onStart: (controller) => this.beginGame(controller),
@@ -442,4 +445,5 @@ class UI {
     }
 }
 
-export default UI;
+// 持ち時間の選択・対局の時計・時間切れの表示・遊び方は clock-ui.js
+export default withClockUI(UI, { game: 'vanishing-rings', notify: () => music.play('notify') });

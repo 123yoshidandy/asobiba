@@ -274,3 +274,9 @@ dialog h2:focus-visible { outline: none; }
 /* ‹ › が出る間は、欄の中を詰める */
 .rv-row:has(.rv-btn:not([hidden])) .player { gap: 4px; padding-left: 4px; padding-right: 4px; min-width: 0; overflow: hidden; }
 .rv-row:has(.rv-btn:not([hidden])) .player .stock { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
+
+/* 持ち時間があるとき：時計は欄の右端。名前と残りの数は縮めて省く */
+.player:has(> .game-clock) { gap: 4px; padding: 0 5px; }
+.player:has(> .game-clock) .detail { flex: 1; }
+.player:has(> .game-clock) .stock { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 11px; }
+.player > .game-clock { font-size: 13px; }
