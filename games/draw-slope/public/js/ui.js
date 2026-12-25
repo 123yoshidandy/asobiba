@@ -10,6 +10,7 @@ import { bestText, recordGame } from './stats.js';
 import { createSeed } from './random.js';
 import { sendResult } from './send-result.js';
 import { music } from './music.js';
+import { RACE_STAGES, advance } from './race.js';
 
 const SPACING = 6;            // 線の点の間隔（盤の座標）
 const RESULT_DELAY_MS = 800;
@@ -86,6 +87,7 @@ export default class UI extends Shell {
         this.draft = null;
         this.guide = false;
         $('hint').setAttribute('aria-pressed', 'false');
+        this.resetSkip();
     }
 
     // ---------- 操作 ----------
@@ -141,6 +143,7 @@ export default class UI extends Shell {
             this.render();
         });
 
+        $('skip').addEventListener('click', () => this.skip());
         $('undo').addEventListener('click', () => this.command({ type: 'undo' }));
         $('clear').addEventListener('click', () => this.command({ type: 'clear' }));
         $('drop').addEventListener('click', () => {
@@ -165,10 +168,17 @@ export default class UI extends Shell {
     animating() { return this.state?.phase === 'run'; }
 
     playing() {
-        return Boolean(this.state) && !$('screen-game').hidden && !this.paused && this.state.phase !== 'clear' && !document.querySelector('dialog[open]');
+        return Boolean(this.state) && !$('screen-game').hidden && !this.paused && this.state.phase !== 'clear' && !document.querySelector('dialog[open]')
+            && (!this.race || this.race.canPlay());
     }
 
     holdGame() {
+        // オンラインは止められない
+        if (this.race) {
+            this.release();
+            this.race.save();
+            return false;
+        }
         if (!this.state || this.paused || $('screen-game').hidden || this.state.phase === 'clear') return false;
         this.paused = true;
         this.release();
@@ -178,6 +188,11 @@ export default class UI extends Shell {
     }
 
     persist() {
+        // 対戦の記録は race が持つ（ひとりの途中の保存には残さない）
+        if (this.race) {
+            this.race.save();
+            return;
+        }
         const state = this.state;
         if (state && state.phase !== 'clear' && state.log.length) save('save', state);
     }
@@ -195,7 +210,9 @@ export default class UI extends Shell {
             this.acc -= step;
             steps++;
         }
-        if (state.phase === 'clear') {
+        if (this.race) {
+            if (state.phase === 'clear') this.nextRaceStage(state.strokes);
+        } else if (state.phase === 'clear') {
             this.record();
             this.endedAt ||= now;
             if (now - this.endedAt > RESULT_DELAY_MS) {
@@ -205,7 +222,8 @@ export default class UI extends Shell {
         }
         this.render();
         this.updateHud();
-        return state.phase === 'run' || state.phase === 'clear';
+        // 対戦は、解いた時点で次の面にする（全部終えたあとは動かすものがない）
+        return state.phase === 'run' || (state.phase === 'clear' && !this.race);
     }
 
     onEvent(event) {
@@ -246,6 +264,7 @@ export default class UI extends Shell {
         }));
         $('result-best').textContent = `${best ? '最短を更新！ ' : ''}${bestText(this.stats, level, stage)}`;
         $('next').hidden = stage + 1 >= rules.countOf(level);
+        this.resultState = this.state;
         this.openDialog($('result'));
     }
 
@@ -278,10 +297,77 @@ export default class UI extends Shell {
         const length = rules.lengthOf([...state.strokes, ...draft]);
         const data = rules.stageData(state.level, state.stage);
         this.setText('score', `線 ${length}`);
-        this.setText('status', `${this.modeLabel(state)} ★3:${data.par3}`);
+        const label = this.race ? `${Math.min(state.race.entries.length + 1, RACE_STAGES)}/${RACE_STAGES}面目` : this.modeLabel(state);
+        this.setText('status', `${label} ★3:${data.par3}`);
         this.setText('drop', state.phase === 'draw' ? '落とす' : 'やり直す');
         $('undo').disabled = state.phase === 'run' || !state.history.length;
         $('clear').disabled = state.phase === 'run' || !state.strokes.length;
+    }
+
+    // ---------- オンライン（同じ5面を解いて競う） ----------
+    // this.race は solo-race-kit の SoloRaceSession、this.onlineLeave は online.js が渡す
+
+    beginOnline(state, race) {
+        this.race = race;
+        if (!this.fieldObserver && globalThis.ResizeObserver) {
+            this.fieldObserver = new ResizeObserver(() => { if (this.race) this.resize(); });
+            this.fieldObserver.observe($('field'));
+        }
+        $('pause').hidden = true;
+        $('hint').hidden = true;
+        $('skip').hidden = false;
+        this.enter(state);
+    }
+
+    endOnline() {
+        this.race = null;
+        $('pause').hidden = false;
+        $('hint').hidden = false;
+        $('skip').hidden = true;
+        this.showTitle();
+    }
+
+    // 対戦中の「ホーム」は、確認してから部屋を出る
+    showTitle() {
+        if (this.race && this.onlineLeave) this.onlineLeave();
+        else super.showTitle();
+    }
+
+    // 画面に戻ったとき、落としている途中なら続きを動かす
+    wake() {
+        if (this.state?.phase === 'run') this.startLoop();
+    }
+
+    // 解いた線（飛ばすときは 0）を記録して、次の面へ
+    nextRaceStage(entry) {
+        const state = this.state;
+        if (!advance(state, entry)) return;
+        // 「飛ばす」の1回目は、次の面に持ち越さない
+        this.resetSkip();
+        this.draft = null;
+        const left = RACE_STAGES - state.race.entries.length;
+        this.toast(left ? `${entry ? 'ゴール！' : '飛ばしました。'}あと${left}面` : '5面を終えました。ほかの人を待っています');
+        this.race.changed();
+        this.render();
+        this.updateHud();
+    }
+
+    // まちがって押さないように、2回押して飛ばす
+    skip() {
+        if (!this.race || !this.playing() || this.state.phase === 'run') return;
+        if (!this.skipTimer) {
+            $('skip').textContent = 'もう一度';
+            this.skipTimer = setTimeout(() => this.resetSkip(), 2000);
+            return;
+        }
+        this.resetSkip();
+        this.nextRaceStage(0);
+    }
+
+    resetSkip() {
+        clearTimeout(this.skipTimer);
+        this.skipTimer = 0;
+        $('skip').textContent = '飛ばす';
     }
 
     drawTitleArt() {
