@@ -143,6 +143,9 @@ export default class UI {
         $('#stage').addEventListener('click', (event) => {
             const el = event.target.closest('button[data-act]');
             if (!el) return;
+            // 操作した直後の2回目の押しは、同じ場所に出た次のボタンに当たるので捨てる（キーボードは detail が 0）
+            if (event.detail > 0 && performance.now() - this.actedAt < 400) return;
+            this.actedAt = performance.now();
             const { act, value } = el.dataset;
             if (act === 'reveal') this.controller.reveal?.();
             else if (act === 'ready') this.send({ type: 'ready' });
@@ -290,11 +293,13 @@ export default class UI {
         const caught = view.accused !== null && result.odd.includes(view.accused);
         const why = !caught ? (view.accused === null ? '票が割れて、少数派は逃げきりました' : `指されたのは${this.nameOf(view.accused)}。少数派ではありません`)
             : result.answer === null ? `${this.nameOf(view.accused)}は少数派でした` : `少数派の${this.nameOf(view.accused)}の答えは「${escapeHtml(result.answer)}」`;
+        // 観戦者は再戦を始められない
+        const again = online && view.you === null ? '' : '<button type="button" class="btn primary" data-act="again">もう一度</button>';
         return `<h2>${result.winner === 'major' ? '多数派の勝ち' : '少数派の勝ち'}</h2><p>${why}</p>
             <p>少数派：<b>${result.odd.map(s => this.nameOf(s)).join('・')}</b></p>
             <p>多数派「<b>${escapeHtml(result.majorWord)}</b>」／少数派「<b>${escapeHtml(result.minorWord)}</b>」</p>
             ${this.votesHtml(view)}
-            <div class="buttons"><button type="button" class="btn primary" data-act="again">もう一度</button><button type="button" class="btn secondary" data-act="home">ホーム</button></div>`;
+            <div class="buttons">${again}<button type="button" class="btn secondary" data-act="home">ホーム</button></div>`;
     }
 
     render() {
