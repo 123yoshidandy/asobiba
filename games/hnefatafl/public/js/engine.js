@@ -75,7 +75,8 @@ function tableOf(n) {
 }
 
 class Search {
-    constructor(board, n, nodeLimit = Infinity) {
+    constructor(board, n, nodeLimit = Infinity, unarmed = false) {
+        this.unarmed = unarmed;   // 丸腰の王（王は取りに加わらない）
         this.b = board;
         this.n = n;
         this.T = tableOf(n);
@@ -105,13 +106,14 @@ class Search {
         if (piece === KING) this.king = to;
         let k = 0;
         for (let d = 0; d < 4; d++) {
+            if (piece === KING && this.unarmed) break;
             if (T.reach[d][to] < 2) continue;
             const x = to + T.off[d];
             const v = b[x];
             if (v === 0 || v === KING || (v === ATTACKER ? ATK : DEF) === side) continue;
             const y = x + T.off[d];
             const w = b[y];
-            const own = side === ATK ? w === ATTACKER : (w === DEFENDER || w === KING);
+            const own = side === ATK ? w === ATTACKER : (w === DEFENDER || (w === KING && !this.unarmed));
             if (own || T.corner[y] || (y === T.throne && w === 0)) {
                 stk[this.sp++] = x;
                 stk[this.sp++] = v;
@@ -217,14 +219,14 @@ class Search {
                     if (forced && this.stamp[to] !== id && close !== 1) continue;
                     // 取れるか（動かす前の盤で調べる。from は挟む線上に来ない）
                     let cap = false;
-                    for (let e = 0; e < 4 && !cap; e++) {
+                    for (let e = 0; e < 4 && !cap && !(isKing && this.unarmed); e++) {
                         if (T.reach[e][to] < 2) continue;
                         const x = to + T.off[e];
                         const v = b[x];
                         if (v === 0 || v === KING || (v === ATTACKER ? ATK : DEF) === side) continue;
                         const y = x + T.off[e];
                         const w = b[y];
-                        const own = side === ATK ? w === ATTACKER : (w === DEFENDER || w === KING);
+                        const own = side === ATK ? w === ATTACKER : (w === DEFENDER || (w === KING && !this.unarmed));
                         if (own || T.corner[y] || (y === T.throne && w === 0)) cap = true;
                     }
                     const mv = (from << 7) | to;
@@ -343,10 +345,10 @@ class Search {
 
 // side の番の局面を読んで、手の点を出す。{ scored: [{ from, to, score }], nodes, depth }
 // opt: depth（読む手数。0 なら静的な評価だけ）、exact（true なら、すべての手を同じ窓で読み、点を正確に出す）、
-//      nodeLimit（探索する節の数の上限。深さを 1 から増やしながら読み、上限を超えたら、最後に読み切れた深さの結果を返す）
-export function analyze(board, n, side, { depth = 1, exact = true, nodeLimit = Infinity } = {}) {
+//      unarmed（丸腰の王）、nodeLimit（探索する節の数の上限。深さを 1 から増やしながら読み、上限を超えたら、最後に読み切れた深さの結果を返す）
+export function analyze(board, n, side, { depth = 1, exact = true, nodeLimit = Infinity, unarmed = false } = {}) {
     const b = Int8Array.from(board);
-    const s = new Search(b, n, nodeLimit);
+    const s = new Search(b, n, nodeLimit, unarmed);
     const T = s.T;
     let result = null;
     let order = null;
@@ -385,9 +387,9 @@ export function analyze(board, n, side, { depth = 1, exact = true, nodeLimit = I
 }
 
 // 手 {from, to} を指した後の局面の盤（Int8Array）。取る駒を除いて返す
-export function boardAfter(board, n, from, to) {
+export function boardAfter(board, n, from, to, unarmed = false) {
     const b = Int8Array.from(board);
-    const s = new Search(b, n);
+    const s = new Search(b, n, Infinity, unarmed);
     s.make(from, to);
     return b;
 }

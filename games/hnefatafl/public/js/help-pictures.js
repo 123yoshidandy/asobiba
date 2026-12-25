@@ -2,7 +2,7 @@
  * 遊び方の図：盤と同じ部品（board-svg.js のマス・art.js の駒）で、盤の一部分の場面を描く
  * 場面の盤は本物の盤（11×11）として組み、動ける先・取れる駒・王が取られるかは rules.js の関数で計算してから描く
  * ui.js の renderHelp の文字列に ${pic('move')} の形で入れる（docs/help-pictures.md）
- *   場面：start / move / capture / hostile / king / win / size
+ *   場面：start / move / capture / hostile / unarmed / king / win / size
  */
 
 import { ATTACKER, DEFENDER, KING, cellOf, destinationsFrom, capturesOf, kingCaptured, kingSquare, startBoard } from './rules.js';
@@ -77,6 +77,17 @@ const SCENES = {
         return `<div class="pic">${panel(`${view(before, { ...options, targets: new Map([[sq([0, 2]), 1]]), selected: sq([3, 2]) })}${arrow}${view(after, { ...options, last: { from: sq([3, 2]), to: sq([0, 2]), captured: taken } })}`)}${caption([
             '<b>角</b>は、どちらの陣営にとっても敵のマス。角の隣の駒は、反対側に1つ置かれるだけで取られる',
             '<b>空の玉座</b>も同じ'
+        ])}</div>`;
+    },
+
+    // 丸腰の王：王と守り手で挟んでも取れない
+    unarmed: () => {
+        const before = boardOf([[4, 3]], [[7, 4]], [4, 2]);
+        const taken = capturesOf(before, N, sq([7, 4]), sq([4, 4]), true);
+        const options = { rows: [2, 8], cols: [1, 5], scale: PAIR };
+        return `<div class="pic">${panel(view(before, { ...options, targets: new Map([[sq([4, 4]), taken.length]]), selected: sq([7, 4]) }))}${caption([
+            `<b>丸腰の王</b>の決まりでは、${who(KING, '王')}と${who(DEFENDER, '守り手')}で挟んでも、${who(ATTACKER, '攻め手')}は取れない`,
+            '王が動いても、何も取れない'
         ])}</div>`;
     },
 

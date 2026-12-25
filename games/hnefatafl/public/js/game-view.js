@@ -11,6 +11,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
     return {
         you: seat ?? null,
         size: game.size,
+        ...(game.unarmed ? { unarmed: true } : {}),
         players: game.players.map(p => ({ id: p.id, name: p.name, isCPU: p.isCPU })),
         board: [...game.board],
         current: game.current,
