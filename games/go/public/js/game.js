@@ -279,16 +279,18 @@ export default class Game {
         if (this.isOver()) return this.fail('対局は終わっています');
         if (!Number.isInteger(playerId) || playerId < 0 || playerId >= this.players.length) return this.fail('席が正しくありません');
         const side = this.sideOf(playerId);
-        this.actor = playerId;   // 記録の行に名前を出す人
         if (!command || typeof command !== 'object' || !Object.hasOwn(COMMAND_FIELDS, command.type)) return this.fail('操作が正しくありません');
         const { type } = command;
+        // actor：記録の行に名前を出す人。断る操作では変えない
         if (type === 'resign') {
+            this.actor = playerId;
             this.resign(side);
             return this.record(playerId, { type });
         }
         if (this.phase === 'play') {
             if (playerId !== this.turnSeat()) return this.fail('今はあなたの番ではありません');
             if (type === 'pass') {
+                this.actor = playerId;
                 this.pass(side);
                 return this.record(playerId, { type });
             }
@@ -305,6 +307,7 @@ export default class Game {
                 }
             }
             if (!res.ok) return this.fail(res.reason === 'ko' ? 'コウなので、すぐには取り返せません' : res.reason === 'suicide' ? '自殺手は打てません' : 'そこには石があります');
+            this.actor = playerId;
             this.play(side, sq, res);
             return this.record(playerId, { type, sq });
         }
@@ -318,6 +321,7 @@ export default class Game {
         }
         if (type === 'resume') {
             if (this.options.phantom) return this.fail('ファントム碁は、盤を見せたあとは再開できません');
+            this.actor = playerId;
             this.resume(side);
             return this.record(playerId, { type });
         }
