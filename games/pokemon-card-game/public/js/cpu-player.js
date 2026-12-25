@@ -33,9 +33,10 @@ const SHARED = new WeakSet(Object.values(CARDS));
 //   energy：手札にエネルギーがなく、この番にまだつけていないとき、山札からエネルギーを探す優先度に足す値
 //   draw：山札を引くサポートを使う手札の枚数の上限に足す数
 //   rollout：手番の操作の候補を、次の自分の番の終わりまで進めて比べる回数（見えない札の混ぜ方を変えて、この回数だけ試す）
-export const DEFAULT_TUNING = Object.freeze({ reply: 0, next: 0, pivot: 0, energy: 0, draw: 0, rollout: 0 });
+//   keep：rollout の2回目からは、1回目の点数がよいこの数の候補と、いつもの手だけを試す（0 なら全部の候補を試す）
+//   sims：rollout で進めている間に、1手を決めるのに試す操作の数
+export const DEFAULT_TUNING = Object.freeze({ reply: 0, next: 0, pivot: 0, energy: 0, draw: 0, rollout: 0, keep: 0, sims: 24 });
 const ROLLOUT_CANDIDATES = 12; // 進めて比べる候補の数
-const ROLLOUT_SIMS = 24;       // 進めている間に、1手を決めるのに試す操作の数
 const ROLLOUT_MARGIN = 80;     // いつもの手より、平均の点数がこれより大きくよいときだけ替える
 let tuning = DEFAULT_TUNING;
 
@@ -136,9 +137,15 @@ function chooseByRollout(game, me) {
         const candidates = rolloutCandidates(game, me, usual);
         if (candidates.length < 2) return usual;
         const totals = candidates.map(() => 0);
-        for (let k = 0; k < times; k++) candidates.forEach((command, index) => { totals[index] += rolloutValue(game, me, command, k); });
+        let rest = candidates.map((_, index) => index); // まだ比べている候補の番号
+        for (let k = 0; k < times; k++) {
+            rest.forEach(index => { totals[index] += rolloutValue(game, me, candidates[index], k); });
+            if (k === 0 && outer.keep > 0) {
+                rest = [0, ...rest.slice(1).sort((a, b) => totals[b] - totals[a] || a - b).slice(0, outer.keep)];
+            }
+        }
         let best = 0;
-        totals.forEach((total, index) => { if (total > totals[best] && total > totals[0] + ROLLOUT_MARGIN * times) best = index; });
+        rest.forEach(index => { if (totals[index] > totals[best] && totals[index] > totals[0] + ROLLOUT_MARGIN * times) best = index; });
         return candidates[best];
     } finally {
         tuning = outer;
@@ -179,7 +186,7 @@ function rolloutValue(game, me, command, k) {
     sim.players.forEach(player => { player.isCPU = true; });
     if (!sim.applyCommand(me, command)) return -WIN;
     const until = game.turn + 2; // 次の自分の番の終わりまで
-    simBudget = ROLLOUT_SIMS;
+    simBudget = tuning.sims;
     for (let step = 0; step < 150 && sim.phase !== 'end' && sim.turn <= until; step++) {
         if (!cpuStep(sim)) break;
     }
