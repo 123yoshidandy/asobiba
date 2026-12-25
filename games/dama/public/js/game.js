@@ -9,6 +9,7 @@
 
 import { FIRST, SIDE_NAME, QUIET_LIMIT, REPEAT_LIMIT, CELLS, sideOfSeat, sideOfPiece, isKing, otherSide, startBoard, legalMoves, findMove, recordedCapture, boardAfter, countPieces, coordName, rowOf, positionKey } from './rules.js';
 import { withClock } from './clock-kit.js';
+import { withDrawOffer, OFFER_FIELDS } from './draw-offer.js';
 
 export const PLAYERS = 2;
 const MAX_LOGS = 500;
@@ -17,7 +18,7 @@ const MAX_EVENTS = 150;
 // 記録を再生している間だけ true（Game.replay）
 let replaying = false;
 
-export const COMMAND_FIELDS = { move: ['path'] };
+export const COMMAND_FIELDS = { move: ['path'], ...OFFER_FIELDS };
 
 class Game {
     // players: [{ name, isCPU, cpuLevel }]（黒の席は options.firstSeat、既定は席0）
@@ -36,6 +37,7 @@ class Game {
         this.winner = null;         // 勝った席（引き分けは null）
         this.winReason = null;      // 'stuck'（相手が動けない・駒がない）／'repeat'（同じ局面3回）／'quiet'（取りも駒の前進もない手が続いた）
         this.lastMove = null;       // { type:'move', seat, side, path, from, to, captured }
+        this.history = [];          // 指した手（棋譜用）
         this.commands = [];
         this.logs = [];
         this.logDropped = 0;     // 上限で前から捨てた行の数
@@ -100,6 +102,7 @@ class Game {
         this.board = board;
         this.captured[seat] += taken.length;
         this.ply++;
+        this.history.push({ path: [...move.path], capture: taken.length > 0 });
         // 取りと、駒の前進は、元に戻せない。それがないまま続いた手の数を数える
         this.quiet = taken.length || manMove ? 0 : this.quiet + 1;
         this.lastMove = { type: 'move', seat, side, path: [...move.path], from: move.from, to: move.to, captured: [...taken], promote: move.promote };
@@ -123,8 +126,8 @@ class Game {
         this.phase = 'end';
         this.winner = winner;
         this.winReason = reason;
-        if (winner === null) this.log(`終わり：引き分け（${reason === 'repeat' ? '同じ局面が3回' : '取りも駒の前進もない手が続いた'}）`);
-        else this.log(`終わり：${this.players[winner].name}（${SIDE_NAME[this.seatSide(winner)]}）の勝ち（相手が動けない）`);
+        if (winner === null) this.log(`終わり：引き分け（${{ repeat: '同じ局面が3回', agreement: '合意' }[reason] ?? '取りも駒の前進もない手が続いた'}）`);
+        else this.log(`終わり：${this.players[winner].name}（${SIDE_NAME[this.seatSide(winner)]}）の勝ち（${reason === 'resign' ? '投了' : '相手が動けない'}）`);
         this.pushEvent({ type: 'end', winner, reason });
     }
 
@@ -170,7 +173,7 @@ class Game {
 export { FIRST };
 
 // 持ち時間（options.clock。clock-kit.js）。時間切れは、手番の側の負け
-export default class DamaGame extends withClock(Game) {
+class DamaGame extends withClock(Game) {
     // 続きから・待った・オンラインの部屋の読み込みで使う。前の版の記録も同じ局面に戻し、これから指す手は今の決まりで判定する
     static replay(players, options, commands) {
         replaying = true;
@@ -181,3 +184,5 @@ export default class DamaGame extends withClock(Game) {
         }
     }
 }
+
+export default withDrawOffer(DamaGame);

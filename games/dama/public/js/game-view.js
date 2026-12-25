@@ -4,12 +4,13 @@
  */
 
 import { QUIET_LIMIT, positionKey, sideOfSeat } from './rules.js';
+import { drawView } from './draw-offer.js';
 
 const DRAW_WARN_LEFT = 10; // 手数の上限まで残りこれだけになったら知らせる
-
 export function createGameView(game, seat, { since = 0 } = {}) {
     const over = game.isOver();
-    const myTurn = !over && seat !== null && seat !== undefined && game.current === seat;
+    const waiting = !over && game.drawOffer !== null;   // 引き分けの提案への答え待ち（指せない）
+    const myTurn = !over && !waiting && seat !== null && seat !== undefined && game.current === seat;
     return {
         you: seat ?? null,
         players: game.players.map(p => ({ id: p.id, name: p.name, isCPU: p.isCPU })),
@@ -26,7 +27,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         captured: [...game.captured],
         pieces: game.pieces(),
         // 指せる手（取れるなら取りだけ）。2人で1台を使うときも、手番の人の分として入れる
-        moves: over ? [] : game.moves().map(m => ({ ...m, path: [...m.path], over: [...m.over] })),
+        moves: over || waiting ? [] : game.moves().map(m => ({ ...m, path: [...m.path], over: [...m.over] })),
         myTurn,
         lastMove: game.lastMove ? structuredClone(game.lastMove) : null,
         winner: game.winner,
@@ -35,7 +36,10 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         over,
         logs: game.logs.slice(Math.max(0, since - (game.logDropped || 0))),
         logCount: (game.logDropped || 0) + game.logs.length,
-        events: game.events.map(e => structuredClone(e))
+        events: game.events.map(e => structuredClone(e)),
+        // 棋譜用の手の一覧は、終局してから渡す
+        ...(over ? { record: structuredClone(game.history) } : {}),
+        ...drawView(game, seat)
     };
 }
 
