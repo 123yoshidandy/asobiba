@@ -44,6 +44,9 @@
                 <div class="row"><span class="row-label">回数</span>
                     <div class="segment" id="hands" role="radiogroup" aria-label="ハンド数"></div>
                 </div>
+                <div class="row"><span class="row-label">勝ち方</span>
+                    <div class="segment" id="rule" role="radiogroup" aria-label="勝ち方"></div>
+                </div>
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
@@ -77,7 +80,7 @@
     </main>
 
     <!-- 結果 -->
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <ol id="result-list" class="result-list"></ol>
         <div class="buttons">
@@ -120,6 +123,8 @@
             <p>強い順に、次の10種類です。ジョーカーは使いません。</p>
             <div data-pic="high"></div>
             <div data-pic="low"></div>
+            <p><strong>ラズ</strong>（タイトル画面の「勝ち方」で選ぶ。オンラインは部屋の設定）は、<strong>いちばん弱い手が勝つ</strong>決まりです。A はいちばん低い札で、ストレートとフラッシュは数えないので、いちばん良い手は 5-4-3-2-A です。ペアはないほど良く、次は高い札が低いほど勝ちます。ブリング・インは<strong>表の札がいちばん高い人</strong>（同じ数字ならスペードがいちばん高い）、4th からは<strong>表の札がいちばん低い人</strong>が先に動きます。札の配り方と賭け方は同じです。</p>
+            <div data-pic="best" data-variant="razz"></div>
             <h3 data-tab="終わり">終わり方</h3>
             <p>決めた回数のハンドが終わったら、チップの多い順に順位が決まります。途中でチップが尽きた人は、そこで終わりです。</p>
             <div data-pic="end"></div>

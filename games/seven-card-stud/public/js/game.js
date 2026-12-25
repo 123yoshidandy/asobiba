@@ -21,6 +21,10 @@
  * - 役（強い順）：ロイヤルフラッシュ・ストレートフラッシュ・フォーカード・フルハウス・フラッシュ・ストレート・スリーカード・ツーペア・ワンペア・ハイカード
  *   ストレートは A-2-3-4-5 も認める（5が最高）。スートに強弱はない（ブリング・インを決めるときだけ使う）
  *
+ * ラズ（options.razz。既定はなし）：弱い手が勝つ。A はいちばん低い札。ストレート・フラッシュは数えない（いちばん強い手は 5-4-3-2-A）
+ * - ブリング・インは、表の札がいちばん高い人（K がいちばん高い。同じ数字ならスペード・ハート・ダイヤ・クラブの順に高い）
+ * - 4th 以降は、表の札がいちばん弱い（ラズとして良い）人から動く。8 以下という条件は付けない
+ *
  * 公式のルールが1つに決まっていないので、次のように決めた
  * - オールインしたとき、本人が出した分までのポット（サイドポット）に分ける。オールインの人にも札は配り、ショーダウンに加わる
  * - チップが足りないときは、あるだけでコール（オールイン）できる。ベット・レイズは、単位の分が足りなければできない（チェック・コールだけ）
@@ -213,14 +217,14 @@ export function evaluateBest(cards) {
     return { category, name: HAND_NAMES[category], tiebreak, score: scoreOf(category, tiebreak), label: handLabel(category, tiebreak) };
 }
 
-// 5〜7枚から、いちばん強い5枚を選ぶ（見せるときの強調に使う）。戻り値：{ cards: 5枚（元の並びのまま）, ev }
-export function bestFive(cards) {
+// 5〜7枚から、いちばん強い5枚を選ぶ（見せるときの強調に使う）。razz はいちばん低い5枚。戻り値：{ cards: 5枚（元の並びのまま）, ev }
+export function bestFive(cards, razz = false) {
     if (cards.length < HAND_SIZE) throw new Error('5枚以上が必要です');
     let best = null;
     const pick = (start, chosen) => {
         if (chosen.length === HAND_SIZE) {
             const hand = chosen.map(i => cards[i]);
-            const ev = evaluate(hand);
+            const ev = razz ? evaluateLow(hand) : evaluate(hand);
             if (!best || ev.score > best.ev.score) best = { cards: hand, ev };
             return;
         }
@@ -234,7 +238,61 @@ export const cardText = (card) => `${{ S: '♠', H: '♥', D: '♦', C: '♣' }[
 
 // ---- 表の札 ----
 
-// 表の札（1〜4枚）の組み合わせの強さ。4th 以降に最初に動く人を決める（ペア・スリーカードなどだけ。大きいほど強い）
+// ---- ラズ（ローボール。A は1）----
+
+const LOW_BASE = 15 ** 6;
+export const lowValue = (card) => (card[0] === 'A' ? 1 : RANK_VALUE[card[0]]);
+export const lowText = (value) => (value === 1 ? 'A' : rankText(value));
+// 組の形：0 ペアなし／1 ワンペア／2 ツーペア／3 スリーカード／6 フルハウス／7 フォーカード（HAND_NAMES の番号に合わせる）
+const lowCategory = (top, second) => (top === 4 ? 7 : top === 3 ? (second >= 2 ? 6 : 3) : top === 2 ? (second === 2 ? 2 : 1) : 0);
+
+// 1〜7枚の手の、いちばん良いローの役。5枚より多ければ、5枚を選ぶ。score が大きいほど良い（低い）
+// 戻り値：{ category, name, tiebreak, score, label }
+export function evaluateLow(cards) {
+    const have = new Array(14).fill(0);
+    for (const card of cards) have[lowValue(card)]++;
+    const size = Math.min(HAND_SIZE, cards.length);
+    // まず違う数字を低い順に、足りなければ2枚目、次に3枚目…を低い数字から足す（ペアはツーペアより、ツーペアはスリーカードより良い）
+    const used = new Array(14).fill(0);
+    let n = 0;
+    for (let round = 1; round <= 4 && n < size; round++) {
+        for (let v = 1; v <= 13 && n < size; v++) {
+            if (have[v] >= round) {
+                used[v]++;
+                n++;
+            }
+        }
+    }
+    const groups = [];
+    for (let v = 13; v >= 1; v--) if (used[v]) groups.push([v, used[v]]);
+    groups.sort((a, b) => b[1] - a[1] || b[0] - a[0]);
+    const category = lowCategory(groups[0]?.[1] ?? 1, groups[1]?.[1] ?? 0);
+    const tiebreak = groups.map(x => x[0]);
+    let value = category;
+    for (let i = 0; i < 5; i++) value = value * 15 + (tiebreak[i] ?? 0);
+    const first = lowText(tiebreak[0]);
+    const name = category === 0 ? `${first}ロー` : HAND_NAMES[category];
+    const label = category === 0 ? `${name}（${tiebreak.map(lowText).join('-')}）` : `${name}（${first}）`;
+    return { category, name, tiebreak, score: LOW_BASE - value, label };
+}
+
+// その決まりでの、手の評価
+export const evaluatorFor = (razz) => (razz ? evaluateLow : evaluateBest);
+
+// ラズの表の札の強さ（大きいほど、良い＝低い）。4th 以降は、いちばん大きい人から動く
+export function upLowScore(cards) {
+    const counts = new Map();
+    cards.forEach(c => counts.set(lowValue(c), (counts.get(lowValue(c)) ?? 0) + 1));
+    const groups = [...counts.entries()].sort((a, b) => b[1] - a[1] || b[0] - a[0]);
+    let value = lowCategory(groups[0][1], groups[1]?.[1] ?? 0);
+    for (let i = 0; i < 4; i++) value = value * 15 + (groups[i]?.[0] ?? 0);
+    return LOW_BASE - value;
+}
+
+// ラズのブリング・インを決める札の高さ（大きいほど高い）。同じ数字ならスペード・ハート・ダイヤ・クラブの順
+export const razzBringInKey = (card) => lowValue(card) * 4 + ['C', 'D', 'H', 'S'].indexOf(suitOf(card));
+
+// 表の札の組み合わせの強さ。4th 以降に最初に動く人を決める（ペア・スリーカードなどだけ。大きいほど強い）
 export function upScore(cards) {
     const counts = new Map();
     cards.forEach(c => counts.set(rankValue(c), (counts.get(rankValue(c)) ?? 0) + 1));
@@ -284,11 +342,11 @@ export function splitResult({ pots, payouts }, players) {
 }
 
 export default class Game {
-    // players: [{ name, isCPU }]、options: { seed, hands, level }
+    // players: [{ name, isCPU }]、options: { seed, hands, level, razz }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
         const seed = (options.seed ?? createSeed()) >>> 0;
-        this.options = { seed, hands: normalizeHands(options.hands) };
+        this.options = { seed, hands: normalizeHands(options.hands), ...(options.razz === true && { razz: true }) };
         if (options.level !== undefined) this.options.level = String(options.level); // CPU の強さ（オンライン対戦で、部屋の設定を残す）
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({
@@ -322,6 +380,10 @@ export default class Game {
         this.eventSeq = 0;
         this.lastError = null;
         this.startHand();
+    }
+
+    get razz() {
+        return this.options.razz === true;
     }
 
     isOver() {
@@ -488,13 +550,14 @@ export default class Game {
         const able = this.players.filter(p => p.inHand && p.chips > 0);
         if (able.length < 2) return this.endBetting();
         if (street === FIRST_STREET) return this.postBringIn(able);
-        // 4th 以降：表の札の組み合わせがいちばん強い人から（同じなら親の左隣に近い人）
+        // 4th 以降：表の札の組み合わせがいちばん強い人から（ラズはいちばん弱い人。同じなら親の左隣に近い人）
         let first = null;
-        let best = -1;
+        let best = -Infinity;
+        const strength = this.razz ? upLowScore : upScore;
         this.fromLeftOfDealer().forEach(i => {
             const p = this.players[i];
             if (!p.inHand || p.chips === 0) return;
-            const score = upScore(p.up);
+            const score = strength(p.up);
             if (score > best) {
                 best = score;
                 first = i;
@@ -502,18 +565,19 @@ export default class Game {
         });
         this.turn = first;
         this.emit({ type: 'first', seat: first });
-        this.log(`${this.players[first].name}：表の札がいちばん強い（${upText(this.players[first].up)}）。最初に動く`);
+        this.log(`${this.players[first].name}：表の札がいちばん${this.razz ? '低い' : '強い'}（${upText(this.players[first].up)}）。最初に動く`);
     }
 
-    // 3rd：表の札がいちばん低い人が、ブリング・インを出す
+    // 3rd：表の札がいちばん低い人（ラズはいちばん高い人）が、ブリング・インを出す
     postBringIn(able) {
-        const poster = able.reduce((low, p) => (bringInKey(p.up[0]) < bringInKey(low.up[0]) ? p : low));
+        const key = this.razz ? (card) => -razzBringInKey(card) : bringInKey;
+        const poster = able.reduce((low, p) => (key(p.up[0]) < key(low.up[0]) ? p : low));
         const amount = Math.min(BRING_IN, poster.chips);
         this.pay(poster, amount);
         this.current = BRING_IN;
         this.turn = this.nextToAct(poster.id);
         this.emit({ type: 'bringin', seat: poster.id, amount, card: poster.up[0] });
-        this.log(`${poster.name}：ブリング・イン${amount}（表の札がいちばん低い：${cardText(poster.up[0])}）`);
+        this.log(`${poster.name}：ブリング・イン${amount}（表の札がいちばん${this.razz ? '高い' : '低い'}：${cardText(poster.up[0])}）`);
     }
 
     // seat の次に動く人（ベットに応えていない人）。いなければ null
@@ -585,7 +649,8 @@ export default class Game {
 
     showdown() {
         const contenders = this.players.filter(p => p.inHand);
-        const evals = new Map(contenders.map(p => [p.id, evaluateBest([...p.down, ...p.up])]));
+        const evaluateHand = evaluatorFor(this.razz);
+        const evals = new Map(contenders.map(p => [p.id, evaluateHand([...p.down, ...p.up])]));
         const pots = splitPots(this.players);
         const payouts = {};
         const potResults = pots.map(pot => {
@@ -606,7 +671,7 @@ export default class Game {
         this.turn = null;
         const shown = contenders.map(p => {
             const ev = evals.get(p.id);
-            return { seat: p.id, down: [...p.down], up: [...p.up], best: bestFive([...p.down, ...p.up]).cards, category: ev.category, name: ev.name, label: ev.label };
+            return { seat: p.id, down: [...p.down], up: [...p.up], best: bestFive([...p.down, ...p.up], this.razz).cards, category: ev.category, name: ev.name, label: ev.label };
         });
         const winners = [...new Set(potResults.flatMap(r => r.winners))];
         this.emit({ type: 'showdown', shown, pots: potResults, payouts });
@@ -662,6 +727,7 @@ export default class Game {
     publicState() {
         return {
             phase: this.phase,
+            ...(this.razz && { razz: true }),
             street: this.street,
             turn: this.turn,
             handNo: this.handNo,

@@ -3,6 +3,7 @@
  * 使い方: node scripts/cpu-match.mjs [試合数] [席ごとの強さ（easy,normal,strong,random を2〜5つ）] [1試合のハンド数（10・20・30）]
  *   例: node scripts/cpu-match.mjs 400 strong,normal,normal,normal 10
  *       node scripts/cpu-match.mjs 600 strong,normal 30
+ * 4つ目に razz を渡すと、ラズ（弱い手が勝つ）で対戦する
  * 親の位置や配り方で有利・不利が出ないように、強さの並びを試合ごとに回す
  * ポーカーは運の影響が大きいので、チップの増減は「平均 ± 標準誤差」で出す。差が標準誤差の2倍より大きければ、意味のある差
  */
@@ -12,8 +13,8 @@ import { runCpuStep, cpuActors, PROFILES } from '../public/js/cpu-player.js';
 
 const MAX_STEPS = 5000;
 
-export function playMatch({ profiles, seed, hands = 10 }) {
-    const game = new Game(profiles.map((p, i) => ({ name: `${p}${i}`, isCPU: true })), { seed, hands });
+export function playMatch({ profiles, seed, hands = 10, razz = false }) {
+    const game = new Game(profiles.map((p, i) => ({ name: `${p}${i}`, isCPU: true })), { seed, hands, razz });
     let steps = 0;
     while (!game.isOver() && steps < MAX_STEPS) {
         const seat = cpuActors(game)[0];
@@ -24,7 +25,7 @@ export function playMatch({ profiles, seed, hands = 10 }) {
 }
 
 // 結果は、強さの並び（profiles の位置）ごとに数える
-export function runMatches({ games, profiles, seedBase = 1, hands = 10 }) {
+export function runMatches({ games, profiles, seedBase = 1, hands = 10, razz = false }) {
     const count = profiles.length;
     const result = {
         finished: 0, stuck: 0, steps: [], handsPlayed: [], knockouts: 0,
@@ -33,7 +34,7 @@ export function runMatches({ games, profiles, seedBase = 1, hands = 10 }) {
     for (let i = 0; i < games; i++) {
         const shift = i % count;
         const seated = profiles.map((_, seat) => profiles[(seat + shift) % count]);
-        const game = playMatch({ profiles: seated, seed: seedBase + i, hands });
+        const game = playMatch({ profiles: seated, seed: seedBase + i, hands, razz });
         if (!game.isOver()) {
             result.stuck++;
             continue;
@@ -68,7 +69,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     if (count < 2 || count > 5) throw new Error('強さは2〜5つ指定します');
     if (profiles.some(p => !PROFILES[p])) throw new Error(`強さは ${Object.keys(PROFILES).join('・')} のどれかです`);
     const started = Date.now();
-    const r = runMatches({ games, profiles, hands });
+    const r = runMatches({ games, profiles, hands, razz: process.argv[5] === 'razz' });
     const sorted = [...r.steps].sort((a, b) => a - b);
     console.log(`${games}試合（${count}人：${profiles.join(' / ')}・${hands}ハンド）${Date.now() - started}ms`);
     console.log(`終わった ${r.finished}・進まなくなった ${r.stuck}・チップが尽きた人がいた試合 ${(r.knockouts / Math.max(1, r.finished) * 100).toFixed(1)}%`);

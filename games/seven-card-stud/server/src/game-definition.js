@@ -18,20 +18,20 @@ export default {
     allowCpu: true,
     rematch: 'host',
 
-    // 部屋の設定：CPU の強さ・ハンド数（どちらもロビーでホストが決める。値は文字列）
+    // 部屋の設定：CPU の強さ・ハンド数・勝ち方（'high'：ふつう。'razz'：ラズ）。どれもロビーでホストが決める（値は文字列）
     settings: {
-        defaults: () => ({ level: 'normal', hands: '10' }),
+        defaults: () => ({ level: 'normal', hands: '10', rule: 'high' }),
         validate: (patch, current) => {
             const next = { ...current, ...patch };
             // 古い強さの名前（hard など）は読み替える
-            return { level: normalizeLevel(next.level), hands: String(normalizeHands(next.hands)) };
+            return { level: normalizeLevel(next.level), hands: String(normalizeHands(next.hands)), rule: next.rule === 'razz' ? 'razz' : 'high' };
         }
     },
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
     create: ({ players, settings, random }) => new Game(
         players.map(p => ({ name: p.name, isCPU: !!p.isCPU })),
-        { seed: Math.floor(random() * 2 ** 32), hands: normalizeHands(settings?.hands), level: normalizeLevel(settings?.level) }
+        { seed: Math.floor(random() * 2 ** 32), hands: normalizeHands(settings?.hands), level: normalizeLevel(settings?.level), razz: settings?.rule === 'razz' }
     ),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
