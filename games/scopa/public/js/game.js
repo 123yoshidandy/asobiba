@@ -23,6 +23,10 @@
  * - ラウンドの終わりに、目標の点（7点か11点）に届いた人がいれば終わり。一番点の多い人の勝ち。
  *   一番が同点なら、次のラウンドで決める（最大 MAX_ROUNDS ラウンド。それでも同点なら、その全員を勝ちとする）
  * - 最初に出す人は、ラウンドごとに1つずつ席が進む
+ *
+ * 遊び方（options.scopone）：スコポーネ（4人の2人組。向かい合う 0・2 と 1・3 が味方）
+ * - 1人10枚ずつ配り、場には札を置かずに始める（スコポーネ・シェンティフィコ）。取り方・スコパ・残った札・点の項目はスコパと同じ
+ * - 取った札とスコパは組で合わせて数え、点は組に入る（組の2人の score は同じ）。一番点の多い組の2人が勝ち
  */
 
 import { createSeed, createRandom, shuffle } from './random.js';
@@ -33,6 +37,9 @@ export const HAND_SIZE = 3;
 export const TABLE_START = 4;
 export const TARGET_CHOICES = [7, 11];
 export const DEFAULT_TARGET = 7;
+export const SCOPONE_PLAYERS = 4;
+export const SCOPONE_HAND = 10;
+export const teamOf = (seat) => seat % 2;
 export const MAX_ROUNDS = 12;
 const MAX_LOGS = 300;
 const MAX_EVENTS = 120;
@@ -130,8 +137,9 @@ export default class Game {
     // players: [{ name, isCPU }]、options: { seed, target, cpuLevel }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
+        if (options.scopone && players.length !== SCOPONE_PLAYERS) throw new Error('スコポーネは4人で遊びます');
         const seed = (options.seed ?? createSeed()) >>> 0;
-        this.options = { seed, target: normalizeTarget(options.target), cpuLevel: typeof options.cpuLevel === 'string' ? options.cpuLevel : 'normal' };
+        this.options = { seed, target: normalizeTarget(options.target), cpuLevel: typeof options.cpuLevel === 'string' ? options.cpuLevel : 'normal', ...(options.scopone ? { scopone: true } : {}) };
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU,
@@ -244,7 +252,7 @@ export default class Game {
             if (deck.slice(0, TABLE_START).filter(c => c[0] === 'K').length < 3) break; // 場に K が3枚以上なら切り直す
         }
         this.deck = deck;
-        this.table = this.deck.splice(0, TABLE_START);
+        this.table = this.deck.splice(0, this.options.scopone ? 0 : TABLE_START);
         this.players.forEach(p => { p.captured = []; p.scopes = 0; p.hand = []; });
         this.gone = [];
         this.lastCapturer = null;
@@ -257,7 +265,7 @@ export default class Game {
 
     dealHands() {
         this.dealNo++;
-        this.players.forEach(p => { p.hand = sortCards(this.deck.splice(0, HAND_SIZE)); });
+        this.players.forEach(p => { p.hand = sortCards(this.deck.splice(0, this.options.scopone ? SCOPONE_HAND : HAND_SIZE)); });
         this.emit({ type: 'deal', round: this.round, dealNo: this.dealNo, hands: this.players.map(p => [...p.hand]) });
     }
 
@@ -286,18 +294,32 @@ export default class Game {
             this.log(`${owner.name}が場に残った札${cards.length}枚を取りました`);
             this.emit({ type: 'sweep', seat: this.lastCapturer, cards });
         }
-        const details = scoreRound(this.players.map(p => p.captured), this.players.map(p => p.scopes));
-        this.players.forEach((p, i) => { p.score += details.points[i]; });
-        this.history.push([...details.points]);
+        const details = this.roundDetails();
+        const points = this.players.map((_, i) => details.points[details.teams ? teamOf(i) : i]);
+        this.players.forEach((p, i) => { p.score += points[i]; });
+        this.history.push(points);
         this.lastRound = { round: this.round, details: structuredClone(details) };
         this.turn = null;
         this.emit({ type: 'roundEnd', round: this.round, details: structuredClone(details), scores: this.players.map(p => p.score) });
-        this.log(`第${this.round}ラウンドが終わりました（${this.players.map((p, i) => `${p.name}${details.points[i] >= 0 ? '+' : ''}${details.points[i]}`).join('・')}）`);
+        const sides = details.teams ? details.points.map((_, team) => this.teamName(team)) : this.players.map(p => p.name);
+        this.log(`第${this.round}ラウンドが終わりました（${sides.map((name, i) => `${name}+${details.points[i]}`).join('・')}）`);
         const scores = this.players.map(p => p.score);
         const top = Math.max(...scores);
-        const leaders = scores.filter(s => s === top).length;
+        const leaders = scores.filter(s => s === top).length / (this.options.scopone ? 2 : 1);
         if ((top >= this.options.target && leaders === 1) || this.round >= MAX_ROUNDS) return this.endGame();
         this.startRound();
+    }
+
+    teamName(team) {
+        return `${this.players[team].name}と${this.players[team + 2].name}の組`;
+    }
+
+    // ラウンドの点の内訳。スコポーネは組（0：席0・2、1：席1・3）ごとに数える
+    roundDetails() {
+        const captured = this.players.map(p => p.captured);
+        const scopes = this.players.map(p => p.scopes);
+        if (!this.options.scopone) return scoreRound(captured, scopes);
+        return { ...scoreRound([0, 1].map(t => [...captured[t], ...captured[t + 2]]), [0, 1].map(t => scopes[t] + scopes[t + 2])), teams: true };
     }
 
     endGame() {
@@ -305,7 +327,8 @@ export default class Game {
         const best = Math.max(...this.players.map(p => p.score));
         this.winners = this.players.filter(p => p.score === best).map(p => p.id);
         this.emit({ type: 'end', winners: [...this.winners], scores: this.players.map(p => p.score) });
-        this.log(`${this.winners.map(id => this.players[id].name).join('と')}の勝ちです`);
+        const names = this.options.scopone && this.winners.length === 2 ? this.teamName(teamOf(this.winners[0])) : this.winners.map(id => this.players[id].name).join('と');
+        this.log(`${names}の勝ちです`);
     }
 
     // ---- 道具 ----
@@ -316,6 +339,7 @@ export default class Game {
             phase: this.phase,
             round: this.round,
             target: this.options.target,
+            ...(this.options.scopone ? { scopone: true } : {}),
             turn: this.turn,
             first: this.first,
             dealNo: this.dealNo,

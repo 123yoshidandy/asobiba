@@ -7,19 +7,21 @@
  * 部屋の設定で、目標の点（7点か11点）と CPU の強さを選ぶ
  */
 
-import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS, TARGET_CHOICES, DEFAULT_TARGET } from '../../public/js/game.js';
+import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS, TARGET_CHOICES, DEFAULT_TARGET, SCOPONE_PLAYERS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, cpuActors, normalizeLevel, PROFILES } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 
-const defaults = () => ({ target: String(DEFAULT_TARGET), level: 'normal' });
+// rule：'scopa' か 'scopone'（4人の2人組）
+const defaults = () => ({ target: String(DEFAULT_TARGET), level: 'normal', rule: 'scopa' });
 
 // 設定を確かめて、決まった形に直す（知らない項目は捨てる）
 function validate(patch, current) {
     const next = { ...defaults(), ...current, ...patch };
     if (!TARGET_CHOICES.map(String).includes(String(next.target))) throw new Error('目標の点が正しくありません');
     if (typeof next.level !== 'string') throw new Error('CPU の強さが正しくありません');
-    return { target: String(next.target), level: normalizeLevel(next.level) }; // 古い名前（hard など）は読み替える
+    const rule = next.rule === 'scopone' ? 'scopone' : 'scopa';
+    return { target: String(next.target), level: normalizeLevel(next.level), rule }; // 古い名前（hard など）は読み替える
 }
 
 const profileOf = (game) => PROFILES[normalizeLevel(game.options.cpuLevel)];
@@ -30,11 +32,13 @@ export default {
     allowCpu: true,
 
     settings: { defaults, validate },
+    canStart: (lobby) => (lobby.settings?.rule === 'scopone' && lobby.players.filter(p => !p.left).length !== SCOPONE_PLAYERS
+        ? 'スコポーネは4人です。4人そろえてください（CPU も足せます）' : null),
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
     create: ({ players, settings, random }) => {
         const s = validate({}, settings);
-        return new Game(players, { seed: Math.floor(random() * 2 ** 32), target: Number(s.target), cpuLevel: s.level });
+        return new Game(players, { seed: Math.floor(random() * 2 ** 32), target: Number(s.target), cpuLevel: s.level, ...(s.rule === 'scopone' && players.length === SCOPONE_PLAYERS ? { scopone: true } : {}) });
     },
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する

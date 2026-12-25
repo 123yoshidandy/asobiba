@@ -93,6 +93,7 @@ const SCENES = {
     },
 
     // プリミエラ：札ごとの値と、4スートの合計の例
+    scopone: () => `<div class="pic"><div class="pic-cap"><div><b>あなたの組</b>：あなた ＋ 向かいの人</div><div><b>相手の組</b>：左右の2人</div><div>取った札を、組で合わせて数える</div></div></div>`,
     prime: () => {
         const values = ['7D', '6C', 'AS', '5B', '4D', '3C', '2S', 'KB'];
         const best = ['7D', '6C', 'AS', '5B'];
