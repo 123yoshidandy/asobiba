@@ -85,9 +85,10 @@ export function applyBelts(board, robots) {
             if (to < 0) continue;
             const blocker = robots.findIndex((r, j) => j !== i && r.alive && r.cell === to);
             const stuck = blocker >= 0 && (!moves.has(blocker) || moves.get(blocker) === robots[i].cell);
-            const clash = [...moves].some(([j, other]) => j !== i && other === to);
-            if (stuck || clash) {
-                moves.delete(i);
+            const rivals = [...moves].filter(([j, other]) => j !== i && other === to).map(([j]) => j);
+            if (stuck || rivals.length) {
+                // 行き先がぶつかるロボットは、どれも動かない
+                [i, ...rivals].forEach(j => moves.delete(j));
                 changed = true;
                 break;
             }
