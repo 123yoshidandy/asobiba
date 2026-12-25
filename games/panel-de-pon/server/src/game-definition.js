@@ -3,7 +3,7 @@
  * 部屋の処理は netplay-kit（packages/netplay-kit）が行い、ここでは対戦の中身だけを決める
  *
  * ゲームはそれぞれの端末で進め、サーバーは2人に同じシードを配り、攻撃・フィールドの様子を相手に中継する。
- * 中継は保存しない（readOnly）。負けは端末が申告する。通算の勝ち数は対戦をまたいで残す（carryOver）
+ * 中継は保存しない（readOnly）。観戦者には盤の様子だけを届ける。負けは端末が申告する。通算の勝ち数は対戦をまたいで残す（carryOver）
  */
 
 import { canAbort } from '../../public/js/online-rules.js';
@@ -14,6 +14,7 @@ export const MAX_RELAY_LENGTH = 4096; // 中継するデータの大きさの上
 export default {
     minPlayers: 2,
     maxPlayers: 2,
+    maxSpectators: 8,
     rematch: 'ready',      // 対戦後は2人とも「もう一度」を押したら始まる
     messagesPerSecond: 25, // 1人あたり毎秒5回ほどフィールドの様子を送るので多めにする
     messagesBurst: 50,
@@ -32,14 +33,20 @@ export default {
     // 勝ち数は席と参加者の id の両方で渡す（部屋に戻ったあとも、id で引けるように）
     view: (game) => ({ seed: game.seed, loser: game.loser, wins: game.wins, ids: game.ids }),
 
+    // 観戦者には、シード（これから出るパネルの並び）を送らない
+    spectatorView: (game) => ({ loser: game.loser, wins: game.wins, ids: game.ids }),
+
     actions: {
         // 攻撃・フィールドの様子を相手に送る。前の対戦（matchId 違い）や対戦の後に届いたものは共通側が捨てる
         relay: {
             readOnly: true,
-            handle({ message, opponents, toSeat, seat }) {
+            handle({ message, opponents, toSeat, toSpectators, seat }) {
                 if (!RELAY_KINDS.includes(message.kind)) return;
                 if (JSON.stringify(message.data ?? null).length > MAX_RELAY_LENGTH) return;
-                opponents().forEach(opponent => toSeat(opponent, { type: 'relay', kind: message.kind, data: message.data, from: seat }));
+                const relayed = { type: 'relay', kind: message.kind, data: message.data, from: seat };
+                opponents().forEach(opponent => toSeat(opponent, relayed));
+                // 観戦者には、盤の様子だけを見せる
+                if (message.kind === 'snapshot') toSpectators(relayed);
             }
         },
 

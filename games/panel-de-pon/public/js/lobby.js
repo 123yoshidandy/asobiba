@@ -73,6 +73,10 @@ export function showOnlineEntry({ onCreate, onJoin, onRefresh, onBack }) {
             <button type="button" class="online-button" data-action="create">部屋を作る</button>
             <div class="online-or">または、参加できる部屋を押して入る</div>
             <ul class="lobby-players online-rooms"></ul>
+            <div class="online-watch" hidden>
+                <div class="online-or">対戦中の部屋を観戦する</div>
+                <ul class="lobby-players online-rooms online-watch-rooms"></ul>
+            </div>
             <button type="button" class="online-button sub" data-action="refresh">一覧を更新</button>
             `}
             <p class="online-message"></p>
@@ -85,7 +89,7 @@ export function showOnlineEntry({ onCreate, onJoin, onRefresh, onBack }) {
         return value;
     };
     // 一覧の部屋を押したときも、入口の名前の欄の名前で入る
-    element.onJoinRoom = (roomCode) => onJoin(roomCode, name());
+    element.onJoinRoom = (roomCode, spectate = false) => onJoin(roomCode, name(), spectate);
     bindActions(element, {
         create: () => onCreate(name()),
         join: () => onJoin(invitedCode, name()),
@@ -113,22 +117,61 @@ export function showRoomList(rooms) {
         list.replaceChildren(note('待っている部屋はありません'));
         return;
     }
-    list.replaceChildren(...rooms.map(room => {
-        const item = document.createElement('li');
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'lobby-player online-room';
-        const host = document.createElement('span');
-        host.className = 'lobby-name';
-        host.textContent = `${room.hostName} の部屋`;
-        const count = document.createElement('span');
-        count.className = 'lobby-note';
-        count.textContent = `${room.players}/${room.maxPlayers}人`;
-        button.append(host, count);
-        button.addEventListener('click', () => screen?.onJoinRoom?.(room.roomCode));
-        item.append(button);
-        return item;
-    }));
+    list.replaceChildren(...rooms.map(room => roomItem(room, false)));
+}
+
+// 一覧の1行。spectate なら観戦で入る
+function roomItem(room, spectate) {
+    const item = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'lobby-player online-room';
+    const host = document.createElement('span');
+    host.className = 'lobby-name';
+    host.textContent = `${room.hostName} の部屋`;
+    const count = document.createElement('span');
+    count.className = 'lobby-note';
+    count.textContent = spectate ? '観戦する' : `${room.players}/${room.maxPlayers}人`;
+    button.append(host, count);
+    button.addEventListener('click', () => screen?.onJoinRoom?.(room.roomCode, spectate));
+    item.append(button);
+    return item;
+}
+
+// 入口の「観戦できる部屋」の一覧を描く。なければ出さない
+export function showWatchList(rooms) {
+    const section = screen?.dataset.view === 'entry' ? screen.querySelector('.online-watch') : null;
+    if (!section) return;
+    section.hidden = rooms.length === 0;
+    section.querySelector('.online-watch-rooms').replaceChildren(...rooms.map(room => roomItem(room, true)));
+}
+
+// 観戦の画面。2人の盤を並べる（盤の中身は、呼ぶ側が返した canvas に描く）。loser は負けた席（決まっていなければ null）
+export function showWatch({ lobby, winsOf, loser, onLeave }) {
+    const element = ensureScreen();
+    const players = [0, 1].map(i => lobby.players.find(player => player.seat === i));
+    const guide = lobby.status === 'lobby' ? '次の対戦を待っています'
+        : loser !== null ? `${escapeHtml(players[1 - loser]?.name ?? '')}の勝ち`
+            : lobby.status === 'ended' ? '対戦が終わりました' : '観戦しています';
+    const field = (player) => {
+        const status = !player ? '' : player.left ? '（退出）' : player.connected ? '' : '（切断中）';
+        return `<div class="watch-field">
+            <div class="watch-name">${escapeHtml(player?.name ?? '空き')}${status}</div>
+            <div class="watch-wins">${player ? winsOf(player.id) : 0}勝</div>
+            <canvas class="watch-canvas"></canvas>
+        </div>`;
+    };
+    element.dataset.view = 'watch';
+    element.innerHTML = `
+        <div class="title-content online-content">
+            <p class="online-guide">${guide}</p>
+            <div class="watch-fields">${players.map(field).join('')}</div>
+            <p class="online-message"></p>
+            <button type="button" class="online-link" data-action="leave">観戦をやめる</button>
+        </div>
+    `;
+    bindActions(element, { leave: onLeave });
+    return [...element.querySelectorAll('.watch-canvas')];
 }
 
 // 入口（参加できる部屋の一覧）を出しているか
