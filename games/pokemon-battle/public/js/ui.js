@@ -11,7 +11,8 @@ import {
     TERRAINS, RULES_VERSION, poolOf, statsOf, moveRangeOf
 } from './data.js';
 import { reachable, targetsFrom, key, dist, rangeOf, movOf, terrainAt, forecast, isSelfMove, selfUsable, verOf } from './rules.js';
-import { effectText, moveNumbers, forecastText, conditionText, unitMarks } from './describe.js';
+import { effectText, moveNumbers, forecastText, conditionText, traitText, unitMarks } from './describe.js';
+import { ABILITIES, ABILITY_OF, ITEMS } from './traits.js';
 import { planAttack, rivalAttacks } from './game-view.js';
 import { normalizeLevel } from './cpu-player.js';
 import { loadTeam, saveTeam, defaultTeam } from './team.js';
@@ -393,9 +394,9 @@ export default class UI {
         this.showScreen('game');
     }
 
-    // 版1の対戦（前の版で作った部屋）には、技2つの形にして送る
+    // 前の版の対戦（前の版で作った部屋）には、その版の形にして送る
     teamFor(team) {
-        return this.view && verOf(this.view) < 2 ? downgradeTeam(team) : team;
+        return this.view && verOf(this.view) < RULES_VERSION ? downgradeTeam(team, verOf(this.view)) : team;
     }
 
     renderTeam() {
@@ -406,13 +407,14 @@ export default class UI {
                 <span class="slot-main"><span class="slot-name">${sp.name} ${typeChips(sp.types)}</span>
                 <span class="slot-sub">HP${st.hp} 攻${st.atk} 防${st.def} 特攻${st.spa} 特防${st.spd} 速${st.spe}・移動${moveRangeOf(t.id)}</span>
                 <span class="slot-sub">${t.moves.map(m => MOVES[m].name).join('・')}</span>
+                <span class="slot-sub">特性 ${ABILITIES[ABILITY_OF[t.id]].name}・持ち物 ${t.item ? ITEMS[t.item].name : 'なし'}</span>
                 <span class="slot-sub rules">${escapeHtml(rulesText(t.rules))}</span></span></button>`;
         }).join('');
     }
 
     openSlot(slot) {
         const t = this.team[slot];
-        this.edit = { slot, id: t.id, moves: [...t.moves], rules: t.rules.map(r => ({ ...r })) };
+        this.edit = { slot, id: t.id, moves: [...t.moves], rules: t.rules.map(r => ({ ...r })), item: t.item ?? null };
         this.renderSlot();
     }
 
@@ -422,6 +424,13 @@ export default class UI {
         const sp = SPECIES[e.id];
         const species = SPECIES_IDS.map(id => `<button type="button" class="pick${id === e.id ? ' on' : ''}" data-species="${id}" ${used.has(id) ? 'disabled' : ''}>${avatar(id, 'small')}<span>${SPECIES[id].name}</span></button>`).join('');
         const moves = poolOf(e.id, RULES_VERSION).map(m => `<button type="button" class="move-pick${e.moves.includes(m) ? ' on' : ''}" data-move="${m}">${moveLine(m)}</button>`).join('');
+        // 持ち物は、ほかのポケモンが持っているものは選べない
+        const taken = new Set(this.team.filter((_, i) => i !== e.slot).map(t => t.item));
+        const items = [[null, { name: 'なし', text: '何も持たない' }], ...Object.entries(ITEMS)].map(([id, item]) => {
+            const busy = id !== null && taken.has(id);
+            return `<button type="button" class="move-pick${e.item === id ? ' on' : ''}" data-item="${id ?? ''}"${busy ? ' disabled' : ''}><b>${item.name}</b><small>${busy ? 'ほかのポケモンが持っている' : item.text}</small></button>`;
+        }).join('');
+        const ability = ABILITIES[ABILITY_OF[e.id]];
         const select = (name, map, value, i, none) => `<select data-rule="${i}" data-field="${name}" aria-label="ルール${i + 1}の${name === 'cond' ? '条件' : '行動'}">${none ? '<option value="">（なし）</option>' : ''}${Object.entries(map).map(([k, v]) => `<option value="${k}"${k === value ? ' selected' : ''}>${v}</option>`).join('')}</select>`;
         const rules = Array.from({ length: MAX_RULES }, (_, i) => {
             const r = e.rules[i];
@@ -431,7 +440,9 @@ export default class UI {
             kind: 'slot',
             title: `${slot1(e.slot)}：${sp.name}`,
             html: `<h3>ポケモン</h3><div class="species">${species}</div>
+                <p class="ucond">特性 ${ability.name}：${ability.text}</p>
                 <h3>技（${MOVE_SLOTS2}つ。外してから選ぶ）</h3><div class="moves">${moves}</div>
+                <h3>持ち物</h3><div class="moves">${items}</div>
                 <h3>戦術ルール（上から順に評価）</h3><div class="rules">${rules}</div>`,
             items: [
                 { label: '決定', primary: true, run: () => this.commitSlot() },
@@ -442,7 +453,12 @@ export default class UI {
         body.onclick = (event) => {
             const sb = event.target.closest('[data-species]');
             const mb = event.target.closest('[data-move]');
-            if (sb && !sb.disabled) {
+            const ib = event.target.closest('[data-item]');
+            if (ib && !ib.disabled) {
+                music.play('select');
+                e.item = ib.dataset.item || null;
+                this.renderSlot();
+            } else if (sb && !sb.disabled) {
                 music.play('select');
                 e.id = sb.dataset.species;
                 e.moves = [...SPECIES[e.id].set];
@@ -477,7 +493,7 @@ export default class UI {
             this.toast(`技を${MOVE_SLOTS2}つ選んでください`);
             return;
         }
-        const team = this.team.map((t, i) => (i === e.slot ? { id: e.id, moves: [...e.moves], rules: e.rules.map(r => ({ ...r })) } : t));
+        const team = this.team.map((t, i) => (i === e.slot ? { id: e.id, moves: [...e.moves], rules: e.rules.map(r => ({ ...r })), item: e.item } : t));
         const ok = normalizeTeam(team, RULES_VERSION);
         if (!ok) {
             music.play('error');
@@ -886,7 +902,7 @@ export default class UI {
             + `<div class="uhp">${hpBar(u)}<span>${u.hp}/${u.maxHp}</span><small>移動${movOf(u)}</small></div></div></div>`;
         const condition = (unit) => {
             const list = conditionText(unit);
-            return list.length ? `<p class="ucond">${list.join('／')}</p>` : '';
+            return (list.length ? `<p class="ucond">${list.join('／')}</p>` : '') + traitText(unit).map(line => `<p class="ucond">${line}</p>`).join('');
         };
         if (v.phase === 'setup') {
             if (this.controller.isOnline && !v.players[me]?.ready) {
@@ -975,6 +991,7 @@ export default class UI {
             let main;
             let sub = '';
             if (e.type === 'tick') main = `-${e.damage}`;
+            else if (e.type === 'heal') main = `+${e.heal}`;
             else if (e.type === 'self') main = e.heal !== undefined ? `+${e.heal}` : MOVES[e.move].protect ? 'まもる' : '↑';
             else {
                 main = e.guarded ? 'まもった' : !e.hit ? 'はずれ' : support ? (e.status ? conditionText({ stages: {}, status: e.status })[0].split('（')[0] : '効かない') : `-${e.damage}`;

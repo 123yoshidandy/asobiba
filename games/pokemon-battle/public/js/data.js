@@ -141,7 +141,31 @@ export const SPECIES = {
     mimikyu: { name: 'ミミッキュ', short: 'ミミ', types: ['ghost', 'fairy'], base: [55, 90, 80, 50, 105, 96], pool: ['playrough', 'shadowclaw', 'zenheadbutt', 'brickbreak'] }
 };
 
+// 版1・版2の24種（CPU の手持ちを同じに選ぶために、順も変えない）
+export const SPECIES_IDS_OLD = Object.keys(SPECIES);
+
+// 版3で足した12種
+Object.assign(SPECIES, {
+    blissey: { name: 'ハピナス', short: 'ハピ', types: ['normal'], base: [255, 10, 10, 75, 135, 55], pool: ['hypervoice', 'flamethrower', 'icebeam', 'thunderbolt'] },
+    skarmory: { name: 'エアームド', short: 'エア', types: ['steel', 'flying'], base: [65, 80, 140, 40, 70, 70], pool: ['bravebird', 'ironhead', 'wingattack', 'xscissor'] },
+    rhyperior: { name: 'ドサイドン', short: 'ドサ', types: ['rock', 'ground'], base: [115, 140, 130, 55, 55, 40], pool: ['earthquake', 'stoneedge', 'rockslide', 'firepunch'] },
+    milotic: { name: 'ミロカロス', short: 'ミロ', types: ['water'], base: [95, 60, 79, 100, 125, 81], pool: ['surf', 'icebeam', 'hydropump', 'dragonpulse'] },
+    breloom: { name: 'キノガッサ', short: 'ガサ', types: ['grass', 'fighting'], base: [60, 130, 80, 60, 60, 70], pool: ['seedbomb', 'brickbreak', 'crosschop', 'rockslide'] },
+    crobat: { name: 'クロバット', short: 'クロ', types: ['poison', 'flying'], base: [85, 90, 80, 70, 80, 130], pool: ['sludgebomb', 'airslash', 'bravebird', 'xscissor'] },
+    greninja: { name: 'ゲッコウガ', short: 'ゲコ', types: ['water', 'dark'], base: [72, 95, 67, 103, 71, 122], pool: ['surf', 'darkpulse', 'icebeam', 'hydropump'] },
+    blaziken: { name: 'バシャーモ', short: 'バシ', types: ['fire', 'fighting'], base: [80, 120, 70, 110, 70, 80], pool: ['firepunch', 'flamethrower', 'brickbreak', 'bravebird'] },
+    togekiss: { name: 'トゲキッス', short: 'トゲ', types: ['fairy', 'flying'], base: [85, 50, 95, 120, 115, 80], pool: ['airslash', 'dazzlinggleam', 'flamethrower', 'aurasphere'] },
+    excadrill: { name: 'ドリュウズ', short: 'ドリ', types: ['ground', 'steel'], base: [110, 135, 60, 50, 65, 88], pool: ['earthquake', 'ironhead', 'rockslide', 'xscissor'] },
+    magnezone: { name: 'ジバコイル', short: 'ジバ', types: ['electric', 'steel'], base: [70, 70, 115, 130, 90, 60], pool: ['thunderbolt', 'flashcannon', 'thunder', 'wildcharge'] },
+    mamoswine: { name: 'マンムー', short: 'マン', types: ['ice', 'ground'], base: [110, 130, 80, 70, 60, 80], pool: ['earthquake', 'iciclecrash', 'icefang', 'rockslide'] }
+});
 export const SPECIES_IDS = Object.keys(SPECIES);
+export const speciesOf = (ver = 1) => (ver >= 3 ? SPECIES_IDS : SPECIES_IDS_OLD);
+
+Object.assign(MOVES, {
+    bravebird: { name: 'ブレイブバード', type: 'flying', cat: 'p', power: 120, acc: 100, range: 1 },
+    seedbomb: { name: 'タネばくだん', type: 'grass', cat: 'p', power: 80, acc: 100, range: 1 }
+});
 
 // レベル50・個体値31・努力値0 の実数値
 export function statsOf(speciesId) {
@@ -194,7 +218,7 @@ export function startCell(seat, i) {
 
 /* ---- ここから決まりの版2（options.rules = 2）で使うもの。版1は上の内容だけで動く ---- */
 
-export const RULES_VERSION = 2;   // 新しく始める対戦の版
+export const RULES_VERSION = 3;   // 新しく始める対戦の版
 export const MOVE_SLOTS2 = 4;
 export const STAB = 1.5;          // 技とポケモンのタイプが同じときの倍率
 export const GRASS_ACC = 0.75;    // 草むらにいる相手への命中の倍率
@@ -224,6 +248,7 @@ Object.assign(MOVES, {
 // 版2の追加効果（実際の技の確率）。status・foe（相手の能力）・self（自分の能力）は chance %、recoil は与えたダメージの割合、sure は必ず当たる
 export const EFFECTS = {
     bodyslam: { status: 'par', chance: 30 },
+    bravebird: { recoil: 1 / 3 },
     flamethrower: { status: 'brn', chance: 10 },
     fireblast: { status: 'brn', chance: 10 },
     firepunch: { status: 'brn', chance: 10 },
@@ -292,7 +317,19 @@ const KIT = {
     sylveon: [['calmmind', 'protect'], ['moonblast', 'hypervoice', 'shadowball', 'calmmind']],
     weavile: [['swordsdance', 'protect'], ['iciclecrash', 'nightslash', 'brickbreak', 'swordsdance']],
     sceptile: [['swordsdance', 'toxic'], ['energyball', 'dragonpulse', 'focusblast', 'toxic']],
-    mimikyu: [['swordsdance', 'willowisp'], ['playrough', 'shadowclaw', 'zenheadbutt', 'swordsdance']]
+    mimikyu: [['swordsdance', 'willowisp'], ['playrough', 'shadowclaw', 'zenheadbutt', 'swordsdance']],
+    blissey: [['recover', 'thunderwave'], ['hypervoice', 'flamethrower', 'thunderbolt', 'recover']],
+    skarmory: [['roost', 'irondefense'], ['bravebird', 'ironhead', 'xscissor', 'roost']],
+    rhyperior: [['swordsdance', 'protect'], ['earthquake', 'stoneedge', 'firepunch', 'swordsdance']],
+    milotic: [['recover', 'protect'], ['surf', 'icebeam', 'dragonpulse', 'protect']],
+    breloom: [['swordsdance', 'toxic'], ['seedbomb', 'brickbreak', 'rockslide', 'swordsdance']],
+    crobat: [['roost', 'toxic'], ['bravebird', 'sludgebomb', 'xscissor', 'roost']],
+    greninja: [['protect', 'toxic'], ['surf', 'darkpulse', 'icebeam', 'protect']],
+    blaziken: [['swordsdance', 'protect'], ['firepunch', 'flamethrower', 'brickbreak', 'swordsdance']],
+    togekiss: [['thunderwave', 'roost'], ['airslash', 'dazzlinggleam', 'aurasphere', 'thunderwave']],
+    excadrill: [['swordsdance', 'protect'], ['earthquake', 'ironhead', 'rockslide', 'swordsdance']],
+    magnezone: [['thunderwave', 'irondefense'], ['thunderbolt', 'flashcannon', 'thunder', 'thunderwave']],
+    mamoswine: [['toxic', 'protect'], ['earthquake', 'iciclecrash', 'icefang', 'protect']]
 };
 for (const [id, [support, set]] of Object.entries(KIT)) Object.assign(SPECIES[id], { support, set });
 

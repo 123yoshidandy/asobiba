@@ -24,7 +24,7 @@ export default {
     // ロビーで CPU の強さを選ぶ
     settings: level,
 
-    // 新しい対戦は決まりの版2（版がない保存の部屋は、版1のまま再現する）
+    // 新しい対戦は決まりの版3（保存の部屋は、そのときの版のまま再現する）
     // 先手とマップはシードで決める。部屋の CPU の強さは、ロビーで選ぶ
     create: ({ players, settings, random }) => new Game(players, { seed: Math.floor(random() * 2 ** 32), level: level.of(settings), rules: RULES_VERSION }),
 

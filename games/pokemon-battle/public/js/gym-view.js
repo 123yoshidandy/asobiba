@@ -3,6 +3,7 @@
  */
 
 import { MAPS2, MOVES, SPECIES, TERRAINS, TYPES } from './data.js';
+import { ABILITIES, ABILITY_OF, ITEMS } from './traits.js';
 import { GYMS, gymById, isOpen, starCount, starsOf } from './gym.js';
 
 const LEVEL = { normal: 'ふつう', strong: 'つよい' };
@@ -33,7 +34,8 @@ export function foeHtml(id, progress) {
     const team = g.team.map(t => {
         const sp = SPECIES[t.id];
         return `<li><span class="foe-name">${sp.name}</span> ${sp.types.map(x => `<span class="type" style="background:${TYPES[x].color}">${TYPES[x].name}</span>`).join('')}
-            <span class="foe-moves">${t.moves.map(m => MOVES[m].name).join('・')}</span></li>`;
+            <span class="foe-moves">${t.moves.map(m => MOVES[m].name).join('・')}</span>
+            <span class="foe-moves">特性 ${ABILITIES[ABILITY_OF[t.id]].name}・持ち物 ${t.item ? ITEMS[t.item].name : 'なし'}</span></li>`;
     }).join('');
     return `<p class="foe-title">${g.title}</p><p class="foe-quote">「${g.quote}」</p><p class="foe-theme">${g.theme}</p>
         <h3>星の条件</h3><ul class="foe-goals">${goals(g).map((text, i) => `<li>${got & (1 << i) ? '★' : '☆'} ${text}</li>`).join('')}</ul>

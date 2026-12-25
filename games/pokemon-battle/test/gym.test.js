@@ -17,11 +17,11 @@ afterEach(() => { delete globalThis.localStorage; });
 const win = (left) => ({ winner: 0, left: [left, 0] });
 
 describe('ジムめぐり', () => {
-    it('ジム8人・四天王4人・チャンピオン。手持ちは版2で正しく、24種だけ', () => {
+    it('ジム8人・四天王4人・チャンピオン。手持ちは版3で正しく、持ち物が重ならない', () => {
         expect(GYMS).toHaveLength(13);
         expect(new Set(GYMS.map(g => g.id)).size).toBe(13);
         for (const g of GYMS) {
-            expect(normalizeTeam(g.team, 2), g.id).toBeTruthy();
+            expect(normalizeTeam(g.team, 3), g.id).toBeTruthy();
             expect(g.team.every(t => SPECIES_IDS.includes(t.id))).toBe(true);
             expect(MAPS2[g.map], g.id).toBeTruthy();
             expect(['normal', 'strong']).toContain(g.level);
@@ -58,7 +58,7 @@ describe('ジムめぐり', () => {
         const g = gymById('g1');
         const controller = new LocalGameController({
             players: [{ name: 'あなた' }, { name: g.name, isCPU: true }],
-            options: { seed: 5, first: 0, level: g.level, rules: 2, map: g.map, gym: g.id },
+            options: { seed: 5, first: 0, level: g.level, rules: 3, map: g.map, gym: g.id },
             team: defaultTeam(),
             foeTeam: g.team
         });
@@ -75,7 +75,7 @@ describe('ジムめぐり', () => {
 
     it.each(GYMS.map(g => g.id))('%s との対戦は最後まで進む', (id) => {
         const g = gymById(id);
-        const game = new Game([{ name: 'A' }, { name: 'B', isCPU: true }], { seed: 11, first: 0, rules: 2, map: g.map, level: g.level, gym: id });
+        const game = new Game([{ name: 'A' }, { name: 'B', isCPU: true }], { seed: 11, first: 0, rules: 3, map: g.map, level: g.level, gym: id });
         expect(game.applyCommand(0, { type: 'team', team: defaultTeam() })).toBe(true);
         expect(game.applyCommand(1, { type: 'team', team: g.team })).toBe(true);
         let steps = 0;

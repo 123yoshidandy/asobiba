@@ -5,7 +5,8 @@
  * 星は3つ：勝つ・keep 体以上残して勝つ・turns ターン以内に勝つ（別々の対戦で取ってもよい）
  */
 
-import { MAPS2 } from './data.js';
+import { MAPS2, TEAM_SIZE } from './data.js';
+import { pickItems } from './traits.js';
 import { loadJson, saveJson } from './safe-storage.js';
 
 export const PROGRESS_KEY = 'pokemon-battle.gym';
@@ -17,10 +18,11 @@ const RANGED = R(['adjacent', 'kite'], ['inRange', 'kite'], ['always', 'nearest'
 
 const mapOf = (name) => MAPS2.findIndex(m => m.name === name);
 
-// team：[ポケモン, [技4つ], 戦術ルール]
-const gym = (id, rank, name, title, quote, theme, level, map, turns, keep, rules, team) => ({
+// team：[ポケモン, [技4つ], 戦術ルール]。holds は持ち物を持つ数（先頭から。難しさの調整）
+const gym = (id, rank, name, title, quote, theme, level, map, turns, keep, rules, team, holds = TEAM_SIZE) => ({
     id, rank, name, title, quote, theme, level, map: mapOf(map), turns, keep,
-    team: team.map(([species, moves, own]) => ({ id: species, moves: moves.split(' '), rules: (own ?? rules).map(r => ({ ...r })) }))
+    // 持ち物は、おすすめを重ならないように持たせる
+    team: ((items) => team.map(([species, moves, own], n) => ({ id: species, moves: moves.split(' '), rules: (own ?? rules).map(r => ({ ...r })), item: n < holds ? items[n] : null })))(pickItems(team.map(t => t[0])))
 });
 
 export const GYMS = [
@@ -63,7 +65,7 @@ export const GYMS = [
         ['sylveon', 'moonblast hypervoice shadowball calmmind'],
         ['lapras', 'blizzard thunder surf protect'],
         ['pikachu', 'thunder thunderbolt irontail nastyplot']
-    ]),
+    ], 4),
     gym('g6', 'ジム6', 'ナギサ', 'みずうみの守り手', '波は、引いてまた来る。', 'みずタイプが水場を自由に泳ぐ。でんき・くさが効く。', 'strong', 'みずうみ', 11, 3, STANDARD, [
         ['blastoise', 'surf icebeam darkpulse protect'],
         ['gyarados', 'waterfall crunch icefang dragondance'],
@@ -71,25 +73,25 @@ export const GYMS = [
         ['golem', 'earthquake rockslide firepunch toxic'],
         ['venusaur', 'energyball sludgebomb earthpower synthesis'],
         ['sylveon', 'moonblast shadowball hypervoice protect']
-    ]),
-    gym('g7', 'ジム7', 'トワ', 'ねばりの薬師', 'たおれなければ、負けないの。', '回復とまもる、どくどくで長引かせる。能力を上げて一気に押すか、ねらいを1体にしぼる。', 'strong', 'もり', 11, 3, STANDARD, [
+    ], 2),
+    gym('g7', 'ジム7', 'トワ', 'ねばりの薬師', 'たおれなければ、負けないの。', '回復とまもる、どくどくで長引かせる。能力を上げて一気に押すか、ねらいを1体にしぼる。', 'strong', 'もり', 14, 3, STANDARD, [
         ['sylveon', 'moonblast hypervoice shadowball calmmind'],
         ['venusaur', 'energyball sludgebomb toxic synthesis'],
         ['alakazam', 'psychic shadowball calmmind recover'],
         ['snorlax', 'bodyslam crunch curse protect'],
         ['scizor', 'xscissor ironhead brickbreak roost'],
-        ['charizard', 'flamethrower airslash willowisp roost']
+        ['blissey', 'hypervoice flamethrower thunderbolt recover']
     ]),
     gym('g8', 'ジム8', 'ゴウ', '舞いの武人', '舞えば舞うほど、強くなる。', '能力を上げてから突っこんでくる。上げた力は少しずつ戻るので、受け流すか、先にたおす。', 'strong', 'くさはら', 11, 3, TRICK, [
         ['machamp', 'crosschop rockslide thunderpunch bulkup'],
         ['golem', 'earthquake stoneedge firepunch irondefense'],
-        ['weavile', 'iciclecrash nightslash brickbreak swordsdance'],
+        ['blastoise', 'surf icebeam darkpulse protect'],
         ['tyranitar', 'stoneedge crunch earthquake dragondance'],
         ['lucario', 'aurasphere flashcannon dragonpulse nastyplot'],
         ['gyarados', 'waterfall crunch earthquake dragondance']
-    ]),
+    ], 4),
     gym('e1', '四天王1', 'クレハ', '毒と火の使い', 'じわじわ効くのが、好きなの。', 'やけどとどくを重ねてくる。どく・はがね・ほのおは、かかりにくい。', 'strong', 'しつげん', 12, 3, TRICK, [
-        ['gengar', 'shadowball sludgebomb focusblast willowisp'],
+        ['venusaur', 'energyball sludgebomb earthpower synthesis'],
         ['mimikyu', 'playrough shadowclaw zenheadbutt swordsdance'],
         ['golem', 'earthquake stoneedge firepunch toxic'],
         ['gardevoir', 'psychic moonblast thunderbolt willowisp'],
@@ -107,11 +109,11 @@ export const GYMS = [
     gym('e3', '四天王3', 'ヨミ', '夜道の影', '気づいたときには、うしろ。', '足の速いポケモンで一気に寄せる。守りはうすいので、先に当てる。', 'strong', 'もり', 10, 3, AMBUSH, [
         ['weavile', 'iciclecrash nightslash brickbreak swordsdance'],
         ['garchomp', 'dragonclaw earthquake stoneedge swordsdance'],
-        ['alakazam', 'psychic shadowball focusblast dazzlinggleam'],
+        ['jolteon', 'thunderbolt shadowball bugbuzz thunderwave'],
         ['mimikyu', 'playrough shadowclaw zenheadbutt swordsdance'],
         ['sceptile', 'energyball dragonpulse focusblast toxic'],
         ['tyranitar', 'stoneedge crunch earthquake dragondance']
-    ]),
+    ], 4),
     gym('e4', '四天王4', 'テツ', '鋼の門番', '通れるものなら、通れ。', 'はがねと、かたい体の守り。ほのお・かくとう・じめんが突破口。', 'strong', 'いわば', 12, 3, STANDARD, [
         ['metagross', 'meteormash zenheadbutt earthquake irondefense'],
         ['scizor', 'xscissor ironhead brickbreak swordsdance'],
@@ -119,9 +121,9 @@ export const GYMS = [
         ['tyranitar', 'stoneedge crunch earthquake dragondance'],
         ['snorlax', 'bodyslam earthquake crunch curse'],
         ['golem', 'earthquake stoneedge firepunch irondefense']
-    ]),
+    ], 2),
     gym('champion', 'チャンピオン', 'アカツキ', '頂の戦術家', 'ここまでの全部を、見せてごらん。', 'どのタイプにも手がある、隙の少ない6体。相手ごとの弱点を突き分ける。', 'strong', 'みずうみ', 11, 3, STANDARD, [
-        ['garchomp', 'dragonclaw earthquake stoneedge swordsdance'],
+        ['excadrill', 'earthquake ironhead rockslide swordsdance'],
         ['snorlax', 'bodyslam earthquake crunch curse'],
         ['dragonite', 'dragonclaw earthquake thunderpunch dragondance'],
         ['weavile', 'iciclecrash nightslash brickbreak swordsdance'],
