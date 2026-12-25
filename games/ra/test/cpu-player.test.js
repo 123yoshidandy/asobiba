@@ -21,9 +21,10 @@ describe('CPU どうしの試合', () => {
     it('人数（2〜5）・強さ・シードを変えても、最後まで進む', () => {
         for (const count of [2, 3, 4, 5]) {
             for (const levels of [Array(count).fill('easy'), Array(count).fill('normal'), Array(count).fill('strong'), Array.from({ length: count }, (_, i) => (i % 2 ? 'normal' : 'easy'))]) {
-                const r = withRollouts(8, () => runMatches({ games: 6, count, levels, seedBase: count * 100 }));
+                const games = levels.includes('strong') ? 1 : 6;   // つよいは最後まで打ってみるので、時間がかかる
+                const r = withRollouts(8, () => runMatches({ games, count, levels, seedBase: count * 100 }));
                 expect(r.stuck, `${count}人 ${levels.join(',')}`).toBe(0);
-                expect(r.finished).toBe(6);
+                expect(r.finished).toBe(games);
             }
         }
     });

@@ -35,7 +35,10 @@ describe('進行', () => {
         expect(game.applyCommand(game.current, { type: 'place', cell: cellAt(0, 0) })).toBe(false);
         setup(game);
         expect(game.state.trees.filter(Boolean)).toHaveLength(4);
-        expect(game.state.seats.every(s => s.light > 0 && s.avail[1] === 2)).toBe(true);
+        expect(game.state.seats.every(s => s.avail[1] === 2)).toBe(true);
+        // となりに並べたので、影に入る木がある
+        expect(game.state.seats.map(s => s.light)).toEqual(incomeOf(game.state.trees, 0, 2));
+        expect(game.state.seats.some(s => s.light > 0)).toBe(true);
     });
 
     it('育てた駒は仕入れ先に戻り、同じマスは番に1回だけ', () => {

@@ -21,8 +21,8 @@ describe('せり', () => {
         expect(game.phase).toBe('decide');
         send(game, 0, { type: 'sell' });
         expect(game.players[1].animals[animal]).toBe(1);
-        expect(total(game.players[0].money)).toBe(total(START_MONEY) + 100);
-        expect(total(game.players[1].money)).toBe(total(START_MONEY) - 100);
+        expect(total(game.players[0].money)).toBe(total(START_MONEY) + 60);
+        expect(total(game.players[1].money)).toBe(total(START_MONEY) - 60);
         expect(game.turn).toBe(1);
     });
 

@@ -10,10 +10,10 @@ const move = (game, k = 0) => {
     return game.applyCommand(game.current, { type: 'move', path: list[k % list.length].path });
 };
 const resign = (game) => game.applyCommand(game.current, { type: 'resign' });
-// 棋譜のマス番号の並びから、指し直す
+// 棋譜のマス番号の並びから、指し直す（末尾の 1-0 などは結果）
 const replay = (text, options) => {
     const game = new Game(PLAYERS, options);
-    const moves = text.split('\n\n')[1].trim().split(/\s+/).filter((t) => /^\d+[-x]/.test(t));
+    const moves = text.split('\n\n')[1].trim().split(/\s+/).filter((t) => /^\d+[-x]/.test(t)).slice(0, -1);
     for (const token of moves) {
         const squares = token.split(/[-x]/).map(Number);
         const found = game.moves(game.current).find((m) => m.path.map((sq) => pdnSquare(sq)).join() === squares.join());
