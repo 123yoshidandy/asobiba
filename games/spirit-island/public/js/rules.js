@@ -7,7 +7,7 @@
 import {
     BOARDS, BOARD_LETTERS, LAYOUTS, LOCAL_ADJ, COASTAL, SPIRITS, CARD, INNATE, CONDITIONS,
     INVADER_CARD, INVADER_CARDS, STAGE_COUNTS, INVADER_HEALTH, INVADER_DAMAGE, INVADER_NAMES, DAHAN_HEALTH, DAHAN_DAMAGE,
-    LEVELS, FEAR_CARDS, FEAR_CARD, MINOR_CARDS, MAJOR_CARDS, ELEMENTS, invaderCardName
+    LEVELS, FEAR_CARDS, FEAR_CARD, MINOR_CARDS, MAJOR_CARDS, invaderCardName
 } from './data.js';
 import { shuffle } from './random.js';
 
@@ -143,8 +143,8 @@ export function firstExplore(ctx) {
 // ---- 精霊の値 ----
 
 export function elementsOf(s, seat) {
-    const counts = Object.fromEntries(ELEMENTS.map(e => [e, 0]));
-    s.spirits[seat].played.forEach(id => CARD[id].elements.forEach(e => { counts[e]++; }));
+    const counts = { sun: 0, moon: 0, fire: 0, air: 0, water: 0, earth: 0, plant: 0, animal: 0 };
+    for (const id of s.spirits[seat].played) for (const e of CARD[id].elements) counts[e]++;
     return counts;
 }
 
@@ -192,8 +192,11 @@ export function presenceSources(s, seat) {
 
 export function landsInRange(s, seat, n, from = 'presence') {
     const { dist } = topology(s.n);
-    const sources = s.lands.filter(L => (from === 'sacred' ? isSacred(s, seat, L) : L.presence[seat] > 0)).map(L => L.id);
-    return s.lands.filter(L => sources.some(src => dist[src][L.id] <= n)).map(L => L.id);
+    const sources = [];
+    for (const L of s.lands) if (from === 'sacred' ? isSacred(s, seat, L) : L.presence[seat] > 0) sources.push(L.id);
+    const list = [];
+    for (const L of s.lands) if (sources.some(src => dist[src][L.id] <= n)) list.push(L.id);
+    return list;
 }
 
 // ---- 恐怖と荒廃 ----
@@ -569,14 +572,21 @@ export function powerTargets(s, seat, power) {
     return list;
 }
 
-export function usePower(ctx, seat, { power, land, spirit, dest }) {
+export function usePower(ctx, seat, command) {
     const { s } = ctx;
-    const sp = s.spirits[seat];
+    const { power, land, spirit } = command;
     const info = powerInfo(s, seat, power);
     const avail = availablePowers(s, seat).find(p => p.power === power);
     const target = powerTargets(s, seat, power).find(t => (info.target === 'spirit' ? t.spirit === spirit : t.land === land));
-    if (avail.swift) sp.swiftUsed++;
-    if (target.extra) sp.energy -= target.extra;
+    applyPower(ctx, seat, command, info, avail.swift, target.extra);
+}
+
+// usePower の中身。CPU の先読みは、調べ済みの速さと払うエネルギーを渡して、調べ直しを省く
+export function applyPower(ctx, seat, { power, land, spirit, dest }, info, swift, extra) {
+    const { s } = ctx;
+    const sp = s.spirits[seat];
+    if (swift) sp.swiftUsed++;
+    if (extra) sp.energy -= extra;
     if (info.kind === 'r') sp.repeat.used = true;
     else sp.used.push(power);
     const who = info.target === 'spirit' ? `${SPIRITS[s.spirits[spirit].key].short}に` : `${landName(s, land)} に`;
