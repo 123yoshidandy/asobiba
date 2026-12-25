@@ -1,7 +1,7 @@
 /**
  * 遊び方の図：盤と同じ部品（art.js の diagram：島・塔・ドーム・職人・印）で、3×3 の小さな場面を描く
  * index.html の [data-pic] の中に描く（docs/help-pictures.md）
- *   場面：move / build / win / stuck
+ *   場面：move / build / win / stuck / team
  */
 
 import { diagram } from './art.js';
@@ -44,6 +44,15 @@ const SCENES = {
     }, '2段目にいる職人'))}${caption([
         '2段目から<b>3段目</b>へ上れば勝ち',
         'ドームの上には上れない'
+    ])}</div>`,
+
+    // 2対2：チームで職人2人を共有する
+    team: () => `<div class="pic">${panel(board({
+        heights: { '1,1': 1 },
+        workers: [{ x: 0, y: 0, seat: 0 }, { x: 2, y: 2, seat: 0 }, { x: 2, y: 0, seat: 1 }, { x: 0, y: 2, seat: 1 }]
+    }, '色がチーム'))}${caption([
+        'チームで<b>職人2人</b>を使う',
+        '番は 自分→相手→<b>味方</b>→相手 と回る'
     ])}</div>`,
 
     // 負け：番の初めに動ける職人がいない

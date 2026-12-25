@@ -1,6 +1,7 @@
 /**
  * CPU の手を決める（DOM に依存しない）
  * - サントリーニには隠す情報がないので、盤の状態をそのまま読む
+ * - 4人のチーム戦は、盤の上では2人戦と同じ（state の番号はチーム）なので、2人戦の読みをそのまま使う
  * - ゲームの乱数は使わない。判断の揺れには、シードと手数と席から作った別の乱数を使う（記録の再現がずれないように）
  * - 手番を、操作の列（動く→建てる、神の力の追加の操作を含む）として数え上げ、同じ結果になる列は1つにまとめる
  * - 局面の値打ち＝自分の職人の良さ − 相手（3人では一番良い相手）の職人の良さ
@@ -178,7 +179,7 @@ function oversight(turns, seat, random) {
 // 手番の操作の列を選ぶ
 export function chooseCpuTurn(game, seat = game.current, profile = PROFILES.normal, { nodeLimit = NODE_LIMIT, deadline = Date.now() + TIME_LIMIT_MS, stats = null } = {}) {
     const s = game.state;
-    if (game.isOver() || s.current !== seat) return [];
+    if (game.isOver() || game.current !== seat) return [];
     const random = cpuRandom(game, seat);
     if (profile.random) {
         if (profile.sensible === undefined || random() >= profile.sensible) {
@@ -195,7 +196,7 @@ export function chooseCpuTurn(game, seat = game.current, profile = PROFILES.norm
     if (s.phase === 'place') return choosePlacement(game, random, profile);
     const ctx = { nodes: 0, nodeLimit, deadline };
     try {
-        return chooseWithin(game, seat, profile, random, ctx);
+        return chooseWithin(game, s.current, profile, random, ctx);
     } finally {
         if (stats) stats.nodes = ctx.nodes;
     }

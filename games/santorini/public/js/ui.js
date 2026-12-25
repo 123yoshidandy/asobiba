@@ -31,7 +31,7 @@ function loadSettings(key = SETTINGS_KEY) {
     try {
         const s = loadJson(key, null);
         return {
-            count: s?.count === 3 ? 3 : 2,
+            count: [3, 4].includes(s?.count) ? s.count : 2,
             level: normalizeLevel(s?.level),
             gods: !!s?.gods,
             draft: !!s?.draft,
@@ -66,8 +66,8 @@ class UI {
             serverUrl: getServerUrl(),
             cpuStepDelayMs: CPU_STEP_DELAY_MS,
             minPlayers: 2,
-            maxPlayers: 3,
-            settings: [clockSetting(FISCHER_PRESETS),
+            maxPlayers: 4,
+            settings: [{ ...clockSetting(FISCHER_PRESETS), label: '持ち時間（2人のとき）' },
                 { key: 'level', label: 'CPU の強さ', options: [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }] },
                 { key: 'gods', label: '神の力（2人のとき）', options: [{ value: false, label: 'なし' }, { value: true, label: 'あり' }, { value: 'draft', label: 'ドラフト' }] }
             ],
@@ -221,6 +221,9 @@ class UI {
     renderSettings() {
         const s = this.settings;
         document.querySelectorAll('#count button').forEach(b => b.setAttribute('aria-checked', String(Number(b.dataset.count) === s.count)));
+        // 時計は2人分なので、持ち時間は2人のときだけ選べる
+        const clock = document.querySelector('#screen-title .clock-setting');
+        if (clock) clock.hidden = s.count !== 2;
         document.querySelectorAll('#level button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.level === s.level)));
         document.querySelectorAll('#gods button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.gods === (!s.gods ? 'off' : s.draft ? 'draft' : 'on'))));
         document.querySelectorAll('#god-list [data-god]').forEach(b => b.setAttribute('aria-checked', String(b.dataset.god === s.myGod)));
@@ -233,7 +236,10 @@ class UI {
     startNew() {
         saveStartSettings(START_KEY, this.settings);
         const { count, level, gods, draft, myGod } = this.settings;
-        const players = count === 2
+        const players = count === 4
+            // 席 0・2 が同じチーム（あなたの味方は CPU 2）
+            ? [{ name: currentUser() || 'あなた' }, { name: 'CPU 1', isCPU: true }, { name: 'CPU 2', isCPU: true }, { name: 'CPU 3', isCPU: true }]
+            : count === 2
             ? [{ name: currentUser() || 'あなた' }, { name: 'CPU', isCPU: true }]
             : [{ name: currentUser() || 'あなた' }, { name: 'CPU 1', isCPU: true }, { name: 'CPU 2', isCPU: true }];
         clearSavedGame();
@@ -323,7 +329,19 @@ class UI {
         const finished = v.over;
         const wasOver = previous.over;
         if (!finished || wasOver) return;
-        recordResult({ game: GAME, id: `${GAME}-${controller.game.options.seed}`, outcome: v.winner === null || v.winner === undefined ? null : v.winner === v.seat ? 'win' : 'loss' });
+        recordResult({ game: GAME, id: `${GAME}-${controller.game.options.seed}`, outcome: v.winner === null || v.winner === undefined ? null : this.won(v) ? 'win' : 'loss' });
+    }
+
+    // 見る人の側が勝ったか（2対2はチームの番号で勝つ）
+    won(v) {
+        return v.seat !== null && v.winner === (v.teams ? v.seat % 2 : v.seat);
+    }
+
+    // 勝った側の呼び名
+    winnerName(v) {
+        if (!v.teams) return this.nameOf(v.winner);
+        if (v.seat === null) return `${this.nameOf(v.winner)}のチーム`;
+        return this.won(v) ? 'あなたのチーム' : '相手チーム';
     }
 
     // 1回の更新に1つの音。自分の手の音は send で鳴らす。CPU の手は知らせ、自分の番になったらチャイム
@@ -331,7 +349,7 @@ class UI {
         const v = this.view;
         if (!previous) return;
         if (v.over) {
-            if (!previous.over) music.play(v.winner === v.seat ? 'win' : 'lose');
+            if (!previous.over) music.play(this.won(v) ? 'win' : 'lose');
             return;
         }
         if (this.sending) return;
@@ -483,7 +501,7 @@ class UI {
     renderTurn() {
         const v = this.view;
         let text;
-        if (v.over) text = `${this.nameOf(v.winner)}の勝ち`;
+        if (v.over) text = `${this.winnerName(v)}の勝ち`;
         else if (!this.myTurn) text = `${this.nameOf(v.current)}の番`;
         else if (v.phase === 'draft') text = '神を選ぶ';
         else if (v.phase === 'place') text = `職人を置く（あと${2 - v.players[v.seat].workers.length}人）`;
@@ -503,10 +521,12 @@ class UI {
     panelHtml(p, extra = '') {
         const v = this.view;
         const cls = ['panel', v.current === p.id && !v.over ? 'active' : '', p.alive ? '' : 'out', extra].join(' ');
-        const god = p.god ? `<b>${GOD_NAMES[p.god]}</b>` : '';
+        // 2対2は、神の代わりに味方か相手かを出す（色はチームで同じ）
+        const team = v.teams && v.seat !== null && p.id !== v.seat ? (p.id % 2 === v.seat % 2 ? '味方' : '相手') : '';
+        const god = p.god ? `<b>${GOD_NAMES[p.god]}</b>` : team;
         const supply = extra === 'me' ? `<span class="supply" title="ブロックの残り（1段・2段・3段・ドーム）">残り ${v.supply.slice(1).join('・')}</span>` : '';
         return `<div class="${cls.trim()}" data-seat="${p.id}" ${extra === 'me' ? 'id="me"' : ''}>
-            <span class="dot" style="background:${art.SEAT_COLORS[p.id]}"></span>
+            <span class="dot" style="background:${art.SEAT_COLORS[v.teams ? p.id % 2 : p.id]}"></span>
             <div class="who"><span class="name">${escapeHtml(this.nameOf(p.id))}</span><span class="god">${god}${p.alive ? '' : '　負け'}${god && supply ? '　' : ''}${supply}</span></div>
         </div>`;
     }
@@ -593,7 +613,8 @@ class UI {
         }
         // 職人
         const alive = new Set();
-        v.players.forEach(p => p.workers.forEach((c, i) => {
+        // 2対2は、同じチームの2人が同じ職人を持つので、チームごとに1回だけ描く
+        (v.teams ? v.players.slice(0, 2) : v.players).forEach(p => p.workers.forEach((c, i) => {
             const key = `${p.id}-${i}`;
             alive.add(key);
             let g = this.workerEls.get(key);
@@ -719,11 +740,12 @@ class UI {
     showResult() {
         const v = this.view;
         if (!v?.over || $('screen-game').hidden) return;
-        const won = v.winner === v.seat;
-        $('result-title').textContent = won ? 'あなたの勝ち' : `${this.nameOf(v.winner)}の勝ち`;
+        const won = this.won(v);
+        $('result-title').textContent = won && !v.teams ? 'あなたの勝ち' : `${this.winnerName(v)}の勝ち`;
         const reason = v.result.reason;
         $('result-detail').textContent = reason === 'climb' ? '3段目に上りました'
             : reason === 'pan' ? '2段以上下りました（パン）'
+            : v.teams ? `${this.won(v) ? '相手' : 'あなたの'}チームが動けなくなりました`
             : won ? 'ほかの人が動けなくなりました' : v.players[v.seat].alive ? '' : 'あなたは動けなくなりました';
         $('result').showModal();
     }

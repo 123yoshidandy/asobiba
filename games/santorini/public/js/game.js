@@ -1,6 +1,9 @@
 /**
- * サントリーニの進行（2人か3人）
+ * サントリーニの進行（2人・3人・4人の2対2）
  * ルールの中身は rules.js。ここでは、席と最初の手番・神の割り当て、操作の受け付けと記録、出来事の記録を受け持つ
+ * 4人は2対2のチーム戦。盤の決まり（rules.js の state）は2人戦と同じで、state の番号はチーム（0・1）。
+ * 席 0・2 がチーム0、席 1・3 がチーム1。職人はチームで2人を共有し、置くのは各チームの1人目、
+ * 最初の番は先のチームの2人目で、あとはチームの中で交代する（手番は卓を順に回る）
  * 受け付けた操作を commands に記録し、Game.replay で同じゲームを再現できる（最初の手番と「おまかせ」の神はシードから決まる）
  */
 
@@ -9,7 +12,9 @@ import { createState, legalSteps, applyStep, stepKey, drawOffer, GODS, ownerAt, 
 import { withClock } from './clock-kit.js';
 
 export { GODS };
-export const PLAYER_COUNTS = [2, 3];
+export const PLAYER_COUNTS = [2, 3, 4];
+// 席の、盤の決まりの上の番号（4人はチーム）
+export const sideOf = (players, seat) => (players === 4 ? seat % 2 : seat);
 // 操作の種類ごとに、記録する項目
 export const COMMAND_FIELDS = { god: ['god'], place: ['to'], move: ['from', 'to'], build: ['by', 'at', 'dome'], end: [] };
 const MAX_EVENTS = 60;
@@ -53,9 +58,12 @@ export function reasonFor(s, command) {
 }
 
 class Game {
-    // players: [{ name, isCPU }]（2人か3人）、options: { seed, gods: 席ごとに神の名前・'random'・null, draft: 3枚から選ぶ（2人） }
+    // players: [{ name, isCPU }]（2〜4人）、options: { seed, gods: 席ごとに神の名前・'random'・null, draft: 3枚から選ぶ（2人） }
     constructor(players, options = {}) {
-        if (!PLAYER_COUNTS.includes(players.length)) throw new Error('2人か3人で遊びます');
+        if (!PLAYER_COUNTS.includes(players.length)) throw new Error('2〜4人で遊びます');
+        this.teams = players.length === 4;
+        const sides = this.teams ? 2 : players.length;
+        this.sideTurns = [0, 0];   // チーム戦：チームごとに終わった番の数（次に指す人を決める）
         const seed = (options.seed ?? createSeed()) >>> 0;
         const draft = players.length === 2 && !!options.draft;
         const godOptions = !draft && players.length === 2 && Array.isArray(options.gods) && options.gods.some(Boolean)
@@ -63,10 +71,10 @@ class Game {
             : null;
         this.options = { seed, gods: godOptions, ...(draft ? { draft } : {}) };
         const random = createRandom(seed);
-        this.first = Math.floor(random() * players.length);
-        this.gods = godOptions ? resolveGods(godOptions, random) : Array(players.length).fill(null);
+        this.first = Math.floor(random() * sides);
+        this.gods = godOptions ? resolveGods(godOptions, random) : Array(sides).fill(null);
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU }));
-        this.state = createState({ players: players.length, first: this.first, gods: this.gods, offer: draft ? drawOffer(random) : null });
+        this.state = createState({ players: sides, first: this.first, gods: this.gods, offer: draft ? drawOffer(random) : null });
         this.commands = [];
         this.events = [];
         this.eventSeq = 0;
@@ -75,7 +83,17 @@ class Game {
     }
 
     get current() {
-        return this.state.result ? null : this.state.current;
+        if (this.state.result) return null;
+        const side = this.state.current;
+        if (!this.teams) return side;
+        // 先に置く人から、席の順に回る（置くのは最初の2人、番は次の人から）
+        const placer = side === this.first ? this.first : this.first + 1;
+        return (placer + (this.state.phase === 'turn' && this.sideTurns[side] % 2 === 0 ? 2 : 0)) % 4;
+    }
+
+    // 席が勝った側か（4人はチームで勝つ）
+    isWinner(seat) {
+        return this.winner !== null && sideOf(this.players.length, seat) === this.winner;
     }
 
     isOver() {
@@ -109,6 +127,7 @@ class Game {
         const before = this.state;
         this.state = applyStep(before, step);
         this.cachedSteps = null;
+        if (this.teams && before.phase === 'turn' && this.state.current !== before.current) this.sideTurns[before.current]++;
         this.commands.push({ playerId, command: recorded });
         this.recordEvents(playerId, step, before);
         return true;
@@ -183,4 +202,11 @@ function resolveGods(choices, random) {
 }
 
 // 持ち時間（options.clock。clock-kit.js）。時間切れは、手番の側の負け
-export default withClock(Game, { finish: (game, winner) => { game.state = { ...game.state, result: { winner, reason: 'timeout' } }; } });
+const ClockedGame = withClock(Game, { finish: (game, winner) => { game.state = { ...game.state, result: { winner, reason: 'timeout' } }; } });
+
+// 時計は2人分なので、3人の対局では持ち時間を使わない
+export default class TimedGame extends ClockedGame {
+    setClock(value) {
+        if (this.players.length === 2) super.setClock(value);
+    }
+}
