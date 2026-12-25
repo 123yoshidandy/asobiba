@@ -4,7 +4,7 @@
  * 席は、自分を下にして、ほかの人を手番の順に左から並べる。札は1回押すと選び、もう1回押すか「出す」で出す
  */
 
-import { MIN_PLAYERS, MAX_PLAYERS, SUIT_NAMES, cardName, teamOf, winningPlay } from './game.js';
+import { MIN_PLAYERS, MAX_PLAYERS, SUIT_NAMES, SUITS, CALL_PLAYERS, cardName, teamOf, winningPlay, bidLabel, bidTarget } from './game.js';
 import { LEVEL_LABELS, normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -19,7 +19,8 @@ import { cpuLevelSetting } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'briscola.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
-const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
+const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
+const COUNT_LABELS = { 4: '4人（2組）', 5: '5人（相棒）' };
 const RESULT_DELAY_MS = 1400;
 
 const $ = (selector) => document.querySelector(selector);
@@ -38,6 +39,7 @@ export default class UI {
         this.view = null;
         this.picked = null;     // 選んでいる手札
         this.hint = null;       // { ply, card }
+        this.bidPick = 0;       // 宣言できる中で、何番目を選んでいるか
         this.resultTimer = null;
         this.resultShown = false;
         this.online = new NetplayLobby({
@@ -168,8 +170,13 @@ export default class UI {
             if (card) this.pickCard(card.dataset.card);
         });
         $('#actions').addEventListener('click', (event) => {
-            const act = event.target.closest('button[data-act]')?.dataset.act;
+            const button = event.target.closest('button[data-act]');
+            const act = button?.dataset.act;
             if (act === 'play') this.play();
+            else if (act === 'lower' || act === 'higher') this.stepBid(act === 'higher' ? 1 : -1);
+            else if (act === 'bid') this.bid();
+            else if (act === 'pass') this.command({ type: 'pass' });
+            else if (act === 'call') this.command({ type: 'call', suit: button.dataset.suit });
             else if (act === 'result') $('#result').showModal();
             else if (act === 'again') $('#again').click();
         });
@@ -189,6 +196,31 @@ export default class UI {
         return !!v && v.phase === 'play' && v.you !== null && v.turn === v.you;
     }
 
+    // 宣言・スートを呼ぶ・出す、のどれかができる
+    myTurn() {
+        const v = this.view;
+        return !!v && v.phase !== 'end' && v.you !== null && v.turn === v.you;
+    }
+
+    command(command) {
+        if (this.myTurn()) this.controller?.send(command);
+    }
+
+    bids() {
+        return this.view.legal.filter(c => c.type === 'bid');
+    }
+
+    stepBid(step) {
+        this.bidPick = Math.max(0, Math.min(this.bids().length - 1, this.bidPick + step));
+        music.play('select');
+        this.render();
+    }
+
+    bid() {
+        const choice = this.bids()[this.bidPick];
+        if (choice) this.command(choice);
+    }
+
     pickCard(card) {
         if (!this.canPlay() || !this.view.hand.includes(card)) return;
         if (this.picked === card) return this.play();
@@ -205,10 +237,17 @@ export default class UI {
     }
 
     showHint() {
-        if (!this.canPlay() || this.controller?.isOnline) return;
+        if (!this.myTurn() || this.controller?.isOnline) return;
         const command = suggest(this.controller.game, this.view.you);
         if (!command) return;
         music.play('select');
+        if (command.type !== 'play') {
+            if (command.type === 'bid') this.bidPick = Math.max(0, this.bids().findIndex(b => b.value === command.value));
+            this.render();
+            const text = { bid: () => `${bidLabel(command.value)}を宣言`, pass: () => 'パス', call: () => `${SUIT_NAMES[command.suit]}を呼ぶ` }[command.type]();
+            this.toast(`おすすめ：${text}`);
+            return;
+        }
         this.hint = { ply: this.view.ply, card: command.card };
         this.picked = command.card;
         this.render();
@@ -228,8 +267,10 @@ export default class UI {
         const view = this.controller.getView();
         this.view = view;
         if (!this.canPlay() || !view.hand.includes(this.picked)) this.picked = null;
+        if (!prev || view.ply !== prev.ply) this.bidPick = 0;
         if (prev && view.ply !== prev.ply) {
             if (view.phase === 'end') music.play(view.winners.length === 0 ? 'notify' : view.winners.includes(view.you) ? 'win' : 'lose');
+            else if (view.call && view.phase !== 'play') music.play('notify');
             else if (view.trickNo !== prev.trickNo) music.play(view.lastTrick?.winner === view.you ? 'capture' : 'notify');
             else music.play('place');
             if (this.canPlay() && view.trickNo === prev.trickNo) music.play('turn', { delay: 0.2 });
@@ -265,9 +306,15 @@ export default class UI {
         return seat === this.view.you ? 'あなた' : this.view.players[seat].name;
     }
 
-    // 4人のときの「味方」「相手」
+    // 4人のときの「味方」「相手」。5人は、分かっていることだけを出す
     teamMark(seat) {
-        const { you, players } = this.view;
+        const { you, players, call, phase } = this.view;
+        if (call) {
+            if (call.bidder === seat && phase !== 'bid') return '親分';
+            if (phase === 'bid') return call.passed[seat] ? 'パス' : call.bidder === seat ? bidLabel(call.bid) : '';
+            if (call.partner === seat) return '相棒';
+            return '';
+        }
         if (players.length !== 4 || you === null) return players.length === 4 ? `${teamOf(seat, 4) + 1}組` : '';
         return teamOf(seat, 4) === teamOf(you, 4) ? '味方' : '相手';
     }
@@ -280,7 +327,7 @@ export default class UI {
         const s = this.settings;
         const segment = (attr, value, label, on) => `<button data-${attr}="${value}" role="radio" aria-checked="${on}" class="${on ? 'on' : ''}">${label}</button>`;
         const counts = Array.from({ length: MAX_PLAYERS - MIN_PLAYERS + 1 }, (_, i) => MIN_PLAYERS + i);
-        $('#count').innerHTML = counts.map(n => segment('count', n, n === 4 ? '4人（2組）' : `${n}人`, n === s.count)).join('');
+        $('#count').innerHTML = counts.map(n => segment('count', n, COUNT_LABELS[n] ?? `${n}人`, n === s.count)).join('');
         $('#level').innerHTML = Object.entries(LEVEL_LABELS).map(([key, label]) => segment('level', key, label, key === s.level)).join('');
     }
 
@@ -289,14 +336,15 @@ export default class UI {
         if (!v) return;
         const n = v.players.length;
         const you = v.you ?? 0;
-        $('#round-info').innerHTML = `${suitIcon(v.trump)}<span>切り札：${SUIT_NAMES[v.trump]}</span>`;
+        $('#round-info').innerHTML = v.trump ? `${suitIcon(v.trump)}<span>切り札：${SUIT_NAMES[v.trump]}</span>` : '<span>宣言中</span>';
+        $('#screen-game').classList.toggle('five', n === CALL_PLAYERS);
         const others = Array.from({ length: v.you === null ? n : n - 1 }, (_, i) => v.players[(you + (v.you === null ? i : 1 + i)) % n]);
         $('#seats').innerHTML = others.map(p => {
             const active = v.phase === 'play' && v.turn === p.id;
             const mark = this.teamMark(p.id);
             return `<div class="seat ${active ? 'active' : ''}" data-seat="${p.id}">
                 <div class="s-line"><span class="s-name">${escapeHtml(p.name)}</span>${active ? '<span class="turn-mark">番</span>' : ''}</div>
-                <div class="s-line">${mark ? `<span class="s-team">${mark}</span>` : ''}<span class="s-count" title="手札">${p.count}枚</span><span class="s-score">${this.pointsOfSeat(p.id)}点</span></div>
+                <div class="s-line">${mark ? `<span class="s-team">${mark}</span>` : ''}${n === CALL_PLAYERS ? '' : `<span class="s-count" title="手札">${p.count}枚</span>`}<span class="s-score">${this.pointsOfSeat(p.id)}点</span></div>
             </div>`;
         }).join('');
         this.renderTable();
@@ -304,7 +352,7 @@ export default class UI {
         $('#me').hidden = !me;
         if (me) {
             $('#me').className = `me ${v.phase === 'play' && v.turn === me.id ? 'active' : ''}`;
-            $('#me').innerHTML = `<span class="me-name">${escapeHtml(me.name)}</span><span class="stats">トリック ${me.tricks}</span><span class="s-score">${n === 4 ? '組の点 ' : ''}${this.pointsOfSeat(me.id)}点</span>`;
+            $('#me').innerHTML = `<span class="me-name">${escapeHtml(me.name)}</span>${v.call && this.teamMark(me.id) ? `<span class="s-team">${this.teamMark(me.id)}</span>` : ''}<span class="stats">トリック ${me.tricks}</span><span class="s-score">${n === 4 ? '組の点 ' : ''}${this.pointsOfSeat(me.id)}点</span>`;
         }
         const playing = this.canPlay();
         if (this.hint && this.hint.ply !== v.ply) this.hint = null;
@@ -314,13 +362,13 @@ export default class UI {
             attrs: playing ? 'tabindex="0"' : ''
         })).join('');
         $('#hint').hidden = Boolean(this.controller?.isOnline) || v.phase === 'end';
-        $('#hint').disabled = !playing;
+        $('#hint').disabled = !this.myTurn();
         this.renderActions();
     }
 
     renderTable() {
         const v = this.view;
-        const trump = v.trumpInDeck
+        const trump = v.call ? this.callHtml() : v.trumpInDeck
             ? `<div class="pile">${cardHtml(v.trumpCard, { cls: 'trump-card' })}${v.deckCount > 1 ? backHtml('deck-back') : ''}<span class="pile-note">山札 ${v.deckCount}枚</span></div>`
             : `<div class="pile empty">${suitIcon(v.trump, 'big-suit')}<span class="pile-note">山札なし</span></div>`;
         $('#deck').innerHTML = trump;
@@ -331,9 +379,20 @@ export default class UI {
         $('#trick').innerHTML = plays.map(p => `<figure class="played ${p.seat === lead ? 'winning' : ''}">${cardHtml(p.card)}
             <figcaption>${p.seat === lead ? '★' : ''}${escapeHtml(this.nameOf(p.seat))}</figcaption></figure>`).join('');
         let note = '';
-        if (done) note = `${escapeHtml(this.nameOf(v.lastTrick.winner))}がトリックを取りました（${v.lastTrick.points}点）`;
+        if (v.phase === 'bid') {
+            const lines = v.call.history.slice(-3).map(h => `${escapeHtml(this.nameOf(h.seat))}：${h.value === null ? 'パス' : `${bidLabel(h.value)}を宣言`}`);
+            note = lines.join('<br>') || `${escapeHtml(this.nameOf(v.turn))}から宣言します<br>弱い数字ほど高い宣言`;
+        } else if (v.phase === 'call') note = `${escapeHtml(this.nameOf(v.turn))}がスートを呼びます（${bidLabel(v.call.bid)}）`;
+        else if (done) note = `${escapeHtml(this.nameOf(v.lastTrick.winner))}がトリックを取りました（${v.lastTrick.points}点）`;
         else if (v.phase === 'play' && !plays.length) note = `${escapeHtml(this.nameOf(v.turn))}から出します`;
         $('#field-note').innerHTML = note;
+    }
+
+    // 5人：山札の場所に、呼んだ札を出す
+    callHtml() {
+        const { call } = this.view;
+        if (!call.card) return `<div class="pile empty"><span class="pile-note">${call.bid === null ? '宣言なし' : `宣言 ${bidLabel(call.bid)}`}</span></div>`;
+        return `<div class="pile">${cardHtml(call.card)}<span class="pile-note">相棒の札</span><span class="pile-note">必要 ${bidTarget(call.bid)}点</span></div>`;
     }
 
     renderActions() {
@@ -341,8 +400,19 @@ export default class UI {
         let html = '';
         const label = (text) => `<span class="act-label">${text}</span>`;
         if (v.phase === 'end') {
-            const again = v.you === null ? '' : '<button type="button" class="btn primary" data-act="again">もう一度</button>';
-            html = `<div class="act-buttons"><button type="button" class="btn secondary" data-act="result">結果</button>${again}</div>`;
+            const again = v.you === null ? '' : '<button type="button" class="btn primary" data-act="again" data-result-guard>もう一度</button>';
+            html = `<div class="act-buttons"><button type="button" class="btn secondary" data-act="result" data-result-guard>結果</button>${again}</div>`;
+        } else if (v.phase === 'bid' && this.myTurn()) {
+            const bids = this.bids();
+            this.bidPick = Math.max(0, Math.min(bids.length - 1, this.bidPick));
+            const pass = v.legal.some(c => c.type === 'pass') ? '<button type="button" class="btn secondary" data-act="pass">パス</button>' : label('必ず宣言します');
+            const choose = bids.length ? `<div class="act-buttons bid-buttons">
+                <button type="button" class="btn secondary" data-act="lower" aria-label="低い宣言" ${this.bidPick === 0 ? 'disabled' : ''}>−</button>
+                <button type="button" class="btn primary" data-act="bid">${bidLabel(bids[this.bidPick].value)}を宣言</button>
+                <button type="button" class="btn secondary" data-act="higher" aria-label="高い宣言" ${this.bidPick === bids.length - 1 ? 'disabled' : ''}>＋</button>` : '<div class="act-buttons bid-buttons">';
+            html = `${choose}${pass}</div>`;
+        } else if (v.phase === 'call' && this.myTurn()) {
+            html = `${label(`相棒の札のスートを呼びます（切り札になります）`)}<div class="act-buttons suit-buttons">${SUITS.map(s => `<button type="button" class="btn secondary" data-act="call" data-suit="${s}">${suitIcon(s)}${SUIT_NAMES[s]}</button>`).join('')}</div>`;
         } else if (this.canPlay()) {
             html = this.picked
                 ? `<div class="act-buttons"><button type="button" class="btn primary" data-act="play">${escapeHtml(cardName(this.picked))}を出す</button></div>`
@@ -366,8 +436,16 @@ export default class UI {
         const n = v.players.length;
         const won = v.winners.includes(v.you);
         $('#result-title').textContent = !v.winners.length ? '引き分け（60対60）' : won ? 'あなたの勝ち' : `${v.winners.map(id => v.players[id].name).join('と')}の勝ち`;
-        const teams = v.teamPoints.map((points, team) => ({ points, seats: v.players.filter(p => teamOf(p.id, n) === team).map(p => p.id) }))
-            .sort((a, b) => b.points - a.points);
+        let teams = v.teamPoints.map((points, team) => ({ points, seats: v.players.filter(p => teamOf(p.id, n) === team).map(p => p.id) }));
+        if (v.call) {
+            // 親分の側と、ほかの人の2つにまとめる
+            const side = new Set([v.call.bidder, v.call.partner]);
+            teams = [true, false].map(inside => {
+                const seats = v.players.map(p => p.id).filter(id => side.has(id) === inside);
+                return { seats, points: seats.reduce((sum, id) => sum + v.players[id].points, 0) };
+            });
+        }
+        teams.sort((a, b) => b.points - a.points);
         $('#result-list').innerHTML = teams.map(t => `<li class="${t.seats.some(s => v.winners.includes(s)) ? 'winner' : ''} ${t.seats.includes(v.you) ? 'mine' : ''}">
             <span class="r-name">${t.seats.map(s => escapeHtml(v.players[s].name)).join('・')}</span>
             <b class="r-score">${t.points}点</b></li>`).join('');

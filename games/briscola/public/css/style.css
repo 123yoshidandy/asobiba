@@ -412,7 +412,16 @@ dialog h2:focus-visible { outline: none; }
 
 /* ---- ブリスコラ ---- */
 #count button { width: 92px; }
-#count button:not(:last-child) { width: 64px; }
+#count button { min-width: 0; padding: 0 6px; }
+#count button:not(:nth-child(n+3)) { width: 52px; }
+/* 5人（相棒を宣言で決める）：手札8枚と、場の5枚が入る大きさ */
+.five .table { --cw: min(52px, calc((100cqw - 90px) / 5.4), calc((100cqh - 46px) / 1.4)); }
+.five .hand { gap: 3px; --hw: min(52px, calc((100cqw - 7 * 3px) / 8)); }
+.five .trick { gap: 3px; }
+.bid-buttons .btn { min-width: 48px; }
+.suit-buttons { gap: 6px; }
+.suit-buttons .btn { min-width: 0; padding: 0 10px; gap: 4px; }
+.suit-buttons .suit { width: 16px; height: 16px; }
 .round-info { align-items: center; }
 .turn-mark { margin-left: auto; padding: 0 6px; border-radius: 99px; background: var(--gold); color: #2b1d00; font-size: 11px; font-weight: 800; line-height: 16px; }
 .s-team { font-size: 11px; font-weight: 800; padding: 0 5px; border: 1px solid var(--panel-line); border-radius: 6px; }
