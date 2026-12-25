@@ -1,0 +1,47 @@
+{
+  "name": "hidden-sum",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "portal": {
+    "original": "Coyote",
+    "aliases": [
+      "コヨーテ",
+      "ブラフ",
+      "合計当て",
+      "宣言ゲーム"
+    ],
+    "genres": [
+      "カードゲーム"
+    ],
+    "players": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "minutes": [
+      5,
+      20
+    ],
+    "weight": 1
+  },
+  "standards": {
+    "skip": {
+      "undo": "札が隠れているゲームで、戻すと開いた札を見てから言い直せる"
+    }
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  }
+}

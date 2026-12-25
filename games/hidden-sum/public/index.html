@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#1c1430">
+    <title>見えない合計</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="見えない合計">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <main id="app">
+        <section id="screen-title" class="screen">
+            <div class="title-bar">
+                <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><img class="portal-logo" src="js/asobiba-logo.svg" alt="" width="32" height="32"></a>
+                <div class="title-tools">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn feedback-link" href="../feedback/?game=hidden-sum" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+                </div>
+            </div>
+            <div class="title-art" id="title-art" aria-hidden="true"></div>
+            <h1 data-title-size="l" class="logo">見えない合計</h1>
+            <p class="subtitle">自分の数だけ見えない</p>
+            <div class="setup">
+                <div id="count" class="segmented" role="radiogroup" aria-label="人数">
+                    <button type="button" role="radio" data-value="2">2人</button>
+                    <button type="button" role="radio" data-value="3">3人</button>
+                    <button type="button" role="radio" data-value="4">4人</button>
+                    <button type="button" role="radio" data-value="5">5人</button>
+                    <button type="button" role="radio" data-value="6">6人</button>
+                    <button type="button" role="radio" data-value="7">7人</button>
+                    <button type="button" role="radio" data-value="8">8人</button>
+                </div>
+                <div id="level" class="segmented" role="radiogroup" aria-label="CPU の強さ">
+                    <button type="button" role="radio" data-value="easy">やさしい</button>
+                    <button type="button" role="radio" data-value="normal">ふつう</button>
+                    <button type="button" role="radio" data-value="strong">つよい</button>
+                </div>
+                <div class="buttons">
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                    <button id="resume" class="btn primary" hidden>続きから</button>
+                    <button type="button" id="online-button" class="btn secondary" hidden>オンラインで遊ぶ</button>
+                </div>
+            </div>
+        </section>
+
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></button>
+                <span class="turn-info"></span>
+                <button id="result-open" type="button" class="btn secondary end-btn" hidden>結果</button>
+                <button type="button" id="hint" class="icon-btn" aria-label="ヒント" title="おすすめ"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/></svg></button>
+                <button type="button" id="open-log" class="icon-btn" aria-label="履歴" title="履歴"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r=".6" fill="currentColor"/><circle cx="4" cy="12" r=".6" fill="currentColor"/><circle cx="4" cy="18" r=".6" fill="currentColor"/></svg></button>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=hidden-sum" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div id="status" class="status" role="status" aria-live="polite"></div>
+            <div class="stage">
+                <div id="seats" class="seats"></div>
+                <div id="center" class="center"></div>
+                <div id="used" class="note used"></div>
+                <div id="callout" class="callout" role="status" aria-live="polite"></div>
+            </div>
+            <div id="controls" class="controls">
+                <div class="stepper">
+                    <button type="button" id="minus" class="btn ghost" aria-label="1下げる">−</button>
+                    <output id="value" aria-label="宣言する数">1</output>
+                    <button type="button" id="plus" class="btn ghost" aria-label="1上げる">＋</button>
+                    <button type="button" id="plus5" class="btn ghost" aria-label="5上げる">＋5</button>
+                </div>
+                <div class="actions">
+                    <button type="button" id="bid" class="btn primary">宣言する</button>
+                    <button type="button" id="doubt" class="btn secondary">うそだ！</button>
+                </div>
+            </div>
+            <dialog id="reveal" class="sheet">
+                <h2 id="reveal-title" tabindex="-1" autofocus></h2>
+                <div id="reveal-cards" class="reveal-cards"></div>
+                <p id="reveal-text" class="result-detail"></p>
+                <div class="buttons"><button type="button" class="btn primary close">次へ</button></div>
+            </dialog>
+        </section>
+    </main>
+
+    <dialog id="log-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>履歴</h2>
+        <ol id="log" class="log-list"></ol>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus></h2>
+        <div id="result-board" class="result-board"></div>
+        <p id="result-detail" class="result-detail"></p>
+        <div class="buttons">
+            <button id="look" class="btn ghost">盤を見る</button>
+            <button id="again" class="btn primary">もう一度</button>
+        </div>
+        <div class="buttons"><button id="result-home" class="link">ホーム</button></div>
+    </dialog>
+
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p>1人1枚の札は<strong>自分だけ見えません</strong>。ほかの人の札は見えます。中央の1枚は、だれにも見えません。最後まで命が残った人の勝ちです。</p>
+            <div data-pic="view"></div>
+            <h3 data-tab="宣言">宣言</h3>
+            <p>番の人は、<strong>全部の札の合計はこれ以上ある</strong>と思う数を、前の宣言より大きく言います。</p>
+            <p>前の数が大きすぎると思ったら<strong>「うそだ！」</strong>。全部開いて、合計が宣言より小さければ宣言した人、宣言以上なら「うそだ」と言った人が、命を1つ失います。命は3つです。</p>
+            <div data-pic="doubt"></div>
+            <h3 data-tab="札">札（36枚）</h3>
+            <ul class="help-list">
+                <li>20×1、15×2、10×3、5・4・3・2・1 が各4、0×3、-5×2、-10×1</li>
+                <li><strong>0★</strong>：0点。この回のあと、使った札を山に戻して混ぜます</li>
+                <li><strong>？</strong>：開くときに、山から1枚引いて代わりにします</li>
+                <li><strong>最大→0</strong>：いちばん大きい数の札1枚を0にします</li>
+                <li><strong>×2</strong>：合計を2倍にします</li>
+                <li>順番は、？ → 最大→0 → ×2 です</li>
+            </ul>
+            <div data-pic="special"></div>
+            <h3 data-tab="次の回">次の回</h3>
+            <p>命を失った人から、次の回を始めます。観戦の人には、札は開くまで見えません。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>
