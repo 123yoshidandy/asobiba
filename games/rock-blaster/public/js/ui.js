@@ -6,6 +6,9 @@ import * as rules from './game.js';
 import Shell, { $, fitCanvas, boardContext, artContext } from './shell.js';
 import { drawField } from './render.js';
 import { music } from './music.js';
+import { initVibrate, vibrate, MISS } from './vibrate.js';
+
+initVibrate('rock-blaster.vibrate');
 
 const AIM = 12;         // ここから向きが変わる（画面の px）
 const THRUST = 36;      // ここから進む
@@ -158,9 +161,11 @@ export default class UI extends Shell {
             case 'break':
                 if (!this.reduceMotion.matches) this.effects.push({ x: event.x, y: event.y, age: 0, size: event.size * 0.9 });
                 music.play('capture', { volume: 0.6 });
+                vibrate(10);
                 break;
             case 'hurt':
                 music.play('error');
+                vibrate(MISS);
                 this.toast(`ぶつかった！ 残り ${this.state.lives}`);
                 this.addLog('岩にぶつかった');
                 break;

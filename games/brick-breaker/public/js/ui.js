@@ -23,6 +23,9 @@ import { bestText, formatClock, formatScore, normalizeStats, recordGame, recordS
 import { load, save } from './storage.js';
 import { music, playSong, songForStage } from './music.js';
 import { recordResult } from './netplay/user-stats.js';
+import { initVibrate, vibrate, HIT, MISS } from './vibrate.js';
+
+initVibrate('brick-breaker.vibrate');
 
 const GAME = 'brick-breaker';
 const DT = 1 / FPS;
@@ -450,6 +453,7 @@ export default class UI {
                 break;
             case 'item':
                 music.play(event.kind === 'life' ? 'gain' : 'item');
+                vibrate(HIT);
                 this.toast(`${ITEMS[event.kind].label}：${ITEMS[event.kind].note}`);
                 this.addLog(`アイテム「${ITEMS[event.kind].label}」を取った`);
                 break;
@@ -459,6 +463,7 @@ export default class UI {
             case 'life-lost':
                 this.shake = 10;
                 music.play('miss');
+                vibrate(MISS);
                 this.addLog(`ボールを落とした（ライフ ${event.lives}）`);
                 break;
             case 'clear':

@@ -22,6 +22,7 @@
 
 ## 開発
 
+- 振動：当たりや失敗で短く振動する（`public/js/vibrate.js`）。タイトルと一時停止の画面で切れる。対応していない端末（iPhone など）では設定も出ない
 - `public/js/game.js`：ルール（DOM に触れない。60 分の 1 秒の固定の刻み。`applyCommand`・`step`・`replay`）。同じ種・難しさ・操作（刻みの番号つき）なら同じ結果
 - `render.js`・`ui.js`・`help-pictures.js`：描画・画面・指の操作・遊び方の図
 - 途中の保存（`star-lane.save`）は状態そのもの（操作の記録つき）。5 秒ごと・一時停止・画面を離れたときに保存する

@@ -10,6 +10,6 @@ const PRECACHE = [
     'js/online.js', 'js/pwa.js', 'js/pwa.mjs', 'js/race-adapter.js', 'js/random.js', 'js/render.js',
     'js/safe-storage.js', 'js/solo-race/solo-race-definition.js', 'js/solo-race/solo-race-screen.js',
     'js/solo-race/solo-race.js', 'js/sound/bgm.js', 'js/sound/effects.js', 'js/sound/engine.js', 'js/sound/engine.mjs',
-    'js/stats.js', 'js/storage.js', 'js/sw-core.js', 'js/ui.js'
+    'js/stats.js', 'js/storage.js', 'js/sw-core.js', 'js/ui.js', 'js/vibrate.js'
 ];
 importScripts('js/sw-core.js');

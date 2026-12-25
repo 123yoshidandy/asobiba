@@ -18,6 +18,9 @@ import { bestText, previousText, formatClock, formatScore, normalizeStats, recor
 import { load, save } from './storage.js';
 import { music, playSong, songForInterval } from './music.js';
 import { recordResult } from './netplay/user-stats.js';
+import { initVibrate, vibrate, MISS } from './vibrate.js';
+
+initVibrate('snake.vibrate');
 
 const GAME = 'snake';
 const DT = 1 / FPS;
@@ -444,6 +447,7 @@ export default class UI {
                 music.play('place', { volume: 0.35 });
                 break;
             case 'eat': {
+                vibrate(10);
                 const color = event.kind === 'gold' ? COLORS.gold : event.kind === 'shrink' ? '#b8c8ff' : COLORS.red;
                 this.fx.push({ x: event.x, y: event.y, k: 1, color });
                 if (event.kind === 'gold') {
@@ -477,6 +481,7 @@ export default class UI {
             case 'over':
                 this.flash = 1;
                 music.play('crash');
+                vibrate(MISS);
                 this.addLog(`${REASONS[event.reason]}（長さ ${this.game.snake.length}）`);
                 this.record();
                 break;

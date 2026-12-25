@@ -21,6 +21,9 @@ import { music } from './music.js';
 import { createSeed } from './random.js';
 import * as Motion from './motion/motion.js';
 import { recordResult } from './netplay/user-stats.js';
+import { initVibrate, vibrate } from './vibrate.js';
+
+initVibrate('minesweeper.vibrate');
 
 const GAME = 'minesweeper';
 const LONG_PRESS_MS = 420; // これ以上押し続けたら、ロングタップ
@@ -734,7 +737,7 @@ export default class UI {
         const press = this.press;
         if (!press) return;
         press.long = true;
-        navigator.vibrate?.(12);
+        vibrate(12);
         this.cellEls[press.i]?.classList.remove('pressing');
         this.cellAction(press.i, this.settings.tapFlag ? 'open' : 'flag');
     }

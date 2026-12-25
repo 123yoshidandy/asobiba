@@ -68,6 +68,7 @@ public/js/
 
 ## 開発
 
+- 振動：当たりや失敗で短く振動する（`public/js/vibrate.js`）。タイトルと一時停止の画面で切れる。対応していない端末（iPhone など）では設定も出ない
 ```bash
 npm test -w games/snake                # ルール・入力キュー・エサ・衝突・ワープ・岩・得点・レベル・記録と再現・スワイプ・遊び方の図・PWA・オンライン
 npm run bot-bench -w games/snake -- 10 # 簡単なボットで何ゲームか遊び、長さ・レベルの分かれ方を見る

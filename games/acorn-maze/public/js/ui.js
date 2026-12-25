@@ -10,6 +10,9 @@ import { sceneNames, sceneHtml, drawScene, HELP_NUMBERS } from './help-pictures.
 import { load } from './storage.js';
 import { formatScore } from './stats.js';
 import { music } from './music.js';
+import { initVibrate, vibrate, HIT, MISS } from './vibrate.js';
+
+initVibrate('acorn-maze.vibrate');
 
 const SWIPE = 14;
 
@@ -94,10 +97,12 @@ export default class UI extends Shell {
                 break;
             case 'send':
                 music.play('capture');
+                vibrate(HIT);
                 this.addLog('ねむった追っ手を巣へ帰した');
                 break;
             case 'caught':
                 music.play('pay');
+                vibrate(MISS);
                 this.addLog('つかまった');
                 break;
             case 'stage':
