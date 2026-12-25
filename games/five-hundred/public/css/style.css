@@ -175,20 +175,21 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     container-type: size;
     --cw: min(52px, calc(30cqh / 1.38), 15cqw);
     --ch: calc(var(--cw) * 1.38);
+    --sw: clamp(88px, 29cqw, 104px); /* 席の幅。名前・「親」・枚数が1行に入る */
 }
 .seat {
     position: absolute;
     display: flex;
     flex-direction: column;
     gap: 3px;
-    width: 92px;
-    padding: 5px 7px;
+    width: var(--sw);
+    padding: 5px;
     border: 1px solid var(--panel-line);
     border-radius: 9px;
     background: var(--panel);
     transition: border-color .2s, box-shadow .2s;
 }
-.seat-top { left: calc(50% - 46px); top: 0; }
+.seat-top { left: calc(50% - var(--sw) / 2); top: 0; }
 .seat-left { left: 0; top: calc(50% - 26px); }
 .seat-right { right: 0; top: calc(50% - 26px); }
 .seat.active, .me.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 0 14px rgba(240, 165, 58, .35); }
@@ -207,6 +208,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .role.out { color: var(--muted); }
 .tricks { margin-left: auto; color: var(--muted); font-weight: 500; white-space: nowrap; }
 /* 席の欄は狭いので、「メーカー」の印を詰めて、取った数を同じ行に入れる */
+.seat .count { flex: none; margin-left: auto; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .seat .s-sub { gap: 3px; }
 .seat .role { padding: 0 3px; font-size: 12px; }
 .tricks b { color: var(--text); font-size: 14px; }
@@ -440,8 +442,7 @@ dialog h2:focus-visible { outline: none; }
     .actions.bidding .chip-btn { height: 28px; }
     .actions .act-label { min-height: 0; }
     .table { --cw: min(46px, calc(28cqh / 1.38), 12cqw); }
-    .seat { width: 80px; }
-    .seat-top { left: calc(50% - 40px); }
+    .table { --sw: 88px; }
     .actions { grid-area: actions; }
     .title-art { display: none; }
     .logo { margin: 0; }
