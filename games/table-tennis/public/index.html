@@ -30,15 +30,22 @@
             <h1 data-title-size="l" class="logo">卓球</h1>
             <p class="subtitle">間合いと回転で打ち勝つ</p>
             <div class="setup">
+                <div class="field-group" role="radiogroup" aria-label="形式">
+                    <span class="field-label">形式</span>
+                    <button type="button" class="seg format-btn" role="radio" data-format="singles" aria-checked="true">シングルス</button>
+                    <button type="button" class="seg format-btn" role="radio" data-format="doubles" aria-checked="false">ダブルス</button>
+                </div>
                 <div class="field-group level-select" role="radiogroup" aria-label="CPU の強さ">
                     <span class="field-label">CPU の強さ</span>
                     <button type="button" class="seg level-btn" role="radio" data-level="easy" aria-checked="false">やさしい</button>
                     <button type="button" class="seg level-btn" role="radio" data-level="normal" aria-checked="true">ふつう</button>
                     <button type="button" class="seg level-btn" role="radio" data-level="strong" aria-checked="false">つよい</button>
                 </div>
+                <p id="doubles-note" class="record" hidden>強さは相手の2人と台にかかります（相棒は「ふつう」）</p>
                 <div class="buttons">
                     <button id="resume" class="btn primary" hidden>続きから</button>
                     <button id="start" class="btn primary">ゲーム開始</button>
+                    <button type="button" id="online-button" class="btn secondary" data-online-entry hidden>オンラインで遊ぶ</button>
                 </div>
                 <p id="record" class="record"></p>
             </div>
@@ -100,8 +107,13 @@
             <div data-pic="flick"></div>
             <h3>返し方</h3>
             <p>画面の上に来た球の回転が出ます。<strong>前回転はやさしく</strong>、<strong>下回転は強く</strong>返すと台に入ります。逆にすると、アウトやネットになります。早すぎ・遅すぎは、球が横へそれます。</p>
+            <h3>ダブルス</h3>
+            <p>タイトルの「形式」でダブルスを選ぶと、CPU の相棒と組んで CPU の2人と打ちます。<strong>4人が順番に打ちます</strong>（サーブした人 → 受ける人 → サーブした人の相棒 → 受ける人の相棒）。相棒の番は、あなたのラケットは脇へよけます。サーブは2本ごとに、前の受ける人へ移り、斜めの右半分へ出ます。CPU の強さは相手の2人と台にかかり、相棒はいつも「ふつう」です。</p>
+            <div data-pic="doubles"></div>
             <h3>難しさ</h3>
             <p>やさしいは球がゆっくりで、打てる間合いとラケットの届く幅が広く、回転の影響もわずかです。</p>
+            <h3>オンライン対戦</h3>
+            <p>「オンラインで遊ぶ」で、友だちと2人で打ち合えます。どちらも自分が手前に見えます。台の打ちやすさは部屋を作った人が選びます。通信中は一時停止できず、部屋を出ると負けになります。</p>
         </div>
         <div class="buttons"><button class="btn secondary close">閉じる</button></div>
     </dialog>

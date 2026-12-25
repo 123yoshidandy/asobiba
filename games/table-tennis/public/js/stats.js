@@ -6,7 +6,9 @@ const LEVELS = ['easy', 'normal', 'strong'];
 const count = (value) => (Number.isFinite(value) && value >= 0 ? Math.floor(value) : 0);
 const entryOf = (raw) => ({ played: count(raw?.played), wins: count(raw?.wins), best: count(raw?.best) });
 
-export const normalizeStats = (raw) => Object.fromEntries(LEVELS.map(level => [level, entryOf(raw?.[level])]));
+// ダブルスの記録は、シングルスと分けて持つ
+const KEYS = [...LEVELS, ...LEVELS.map(level => `doubles-${level}`)];
+export const normalizeStats = (raw) => Object.fromEntries(KEYS.map(level => [level, entryOf(raw?.[level])]));
 
 // 終わった回を記録する。outcome：{ score, won }。戻り値：{ best }（最高得点を更新した）
 export function recordGame(stats, level, { score, won }) {

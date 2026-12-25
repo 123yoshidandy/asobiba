@@ -1,6 +1,6 @@
 /**
  * 遊び方の図：画面と同じ描画（render.js）で小さな絵を描く（docs/help-pictures.md）
- *   場面：timing（打てる合図の輪） / flick（はじく向きと回転）
+ *   場面：timing（打てる合図の輪） / flick（はじく向きと回転） / doubles（打つ順番）
  * 返る球と回転は、ルール（game.js）の computeShot・strokeFrom から作る
  */
 
@@ -43,7 +43,27 @@ function label(ctx, value, x, y) {
     ctx.fillText(value, x, y);
 }
 
+// ダブルスの4人が、打つ順に並んだ局面（自分がサーブする回）
+export function doublesState() {
+    const state = createGame({ level: 'normal', seed: 2, doubles: true });
+    state.racket = [0.55, -0.55, -0.55, 0.55];
+    state.sub = 'point';
+    return state;
+}
+
 const SCENES = {
+    doubles: {
+        view: [0, 0, W, 450], width: 190,
+        label: '打つ順番は、あなた、向かいの相手、相棒、もう1人の相手の順',
+        cap: '数字の順に、<b>4人が交代で</b>打ちます。',
+        draw(ctx) {
+            drawTable(ctx, doublesState());
+            [['1', 0.55, 0.14], ['2', -0.55, 0.86], ['3', -0.55, 0.14], ['4', 0.55, 0.86]].forEach(([n, x, u]) => {
+                const p = project(x, u);
+                label(ctx, n, p.x, p.y);
+            });
+        }
+    },
     timing: {
         view: [0, 220, W, 240], width: 270,
         label: '手元に来た球のまわりに、黄色い輪が出ている',

@@ -1,11 +1,11 @@
 /**
- * 卓球の CPU（席1）。見るのは、打たれた球の動きと自分の位置だけ
+ * 卓球の CPU（ふだんは席1。オンラインで抜けた人の代わりは席0にも座る）。見るのは、打たれた球の動きと自分の位置だけ
  * 迷いは state.cpuRng（球の乱数とは別）で決める
  */
 
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 import { nextRandom } from './random.js';
-import { endX, RULES } from './game.js';
+import { endX, RULES, teamOf, turnSeat } from './game.js';
 
 export { CPU_LEVELS };
 export const normalizeLevel = createNormalizeLevel();
@@ -26,16 +26,28 @@ function random(state) {
     return r.value;
 }
 
-export function cpuMove(state) {
-    const p = PROFILES[state.cpu ?? state.level];    // cpu：強さの比べで、台の難しさと別の強さにするとき
-    const f = state.flight;
-    const coming = state.sub === 'rally' && f && f.hitter === 0 && f.t >= p.react;
-    const to = coming ? endX(f) : 0;
-    state.racket[1] += clamp(to - state.racket[1], -p.speed, p.speed);
+// その席の CPU の強さ。cpu：強さの比べで、台の難しさと別の強さにするとき。ダブルスの相棒（席2）はいつも「ふつう」
+export const levelOf = (state, seat) => (state.doubles && seat === 2 ? 'normal' : state.cpu ?? state.level);
+
+// ダブルスで打たないときの立ち位置。サーブする番なら自分の組の右半分、ほかは席ごとの側へよける
+function homeOf(state, seat) {
+    if (state.sub === 'serve' && turnSeat(state) === seat) return teamOf(seat) === 0 ? 0.45 : -0.45;
+    return seat === 3 ? 0.45 : -0.45;
 }
 
+export function cpuMove(state, seat = 1) {
+    const p = PROFILES[levelOf(state, seat)];
+    const f = state.flight;
+    const coming = state.sub === 'rally' && f && f.hitter !== teamOf(seat) && f.t >= p.react && (!state.doubles || turnSeat(state) === seat);
+    const to = coming ? endX(f) : state.doubles ? homeOf(state, seat) : 0;
+    state.racket[seat] += clamp(to - state.racket[seat], -p.speed, p.speed);
+}
+
+const nextAfter = (state) => turnSeat({ ...state, hits: state.hits + 1 });
+
 // この球（またはサーブ）をどう打つかを、打たれた時に決める
-export function cpuPlan(state, level = state.cpu ?? state.level) {
+export function cpuPlan(state, level, seat = 1) {
+    level ??= levelOf(state, seat);
     const p = PROFILES[level];
     const f = state.flight;
     const spinIn = f ? f.spin : 0;
@@ -45,7 +57,9 @@ export function cpuPlan(state, level = state.cpu ?? state.level) {
     const free = p.power[0] + random(state) * (p.power[1] - p.power[0]);
     const power = Math.round(clamp(free + (fit - free) * (f ? p.read : 0), 0, 100));
     // つよいほど、相手のラケットから遠いほうへ打つ
-    const away = state.racket[0] > 0 ? -1 : 1;
+    // ダブルスは、次に受ける人（いま打つ順の次の席）
+    const rival = state.doubles ? nextAfter(state) : 1 - seat;
+    const away = state.racket[rival] > 0 ? -1 : 1;
     const aim = Math.round(clamp((random(state) * 2 - 1) * (1 - p.wide) + away * p.wide * random(state), -1, 1) * 100);
     const window = RULES[state.level].window;
     const offset = Math.round((random(state) * 2 - 1) * p.timing * window);

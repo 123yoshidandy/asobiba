@@ -2,7 +2,7 @@
  * 台と球の描画（canvas）。手前を広くして奥行きを出す
  */
 
-import { ballAt, arrivalOf, endX, RULES } from './game.js';
+import { ballAt, arrivalOf, endX, turnSeat, RULES } from './game.js';
 
 export const W = 360;
 export const H = 460;
@@ -14,9 +14,10 @@ export function project(x, u) {
     return { x: W / 2 + x * half, y, k: 1 - 0.4 * u };
 }
 
-function racket(ctx, x, u, color, mark) {
+function racket(ctx, x, u, color, mark, aside = false) {
     const p = project(x, u);
     ctx.save();
+    if (aside) ctx.globalAlpha = 0.4;
     ctx.translate(p.x, p.y);
     ctx.scale(p.k, p.k);
     ctx.fillStyle = '#b98a54';
@@ -33,7 +34,7 @@ function racket(ctx, x, u, color, mark) {
     ctx.restore();
 }
 
-export function drawTable(ctx, state, { guide = false } = {}) {
+export function drawTable(ctx, state, { guide = false, foe = 'CPU' } = {}) {
     ctx.fillStyle = '#10283a';
     ctx.fillRect(0, 0, W, H);
     const corner = (x, u) => { const p = project(x, u); ctx.lineTo(p.x, p.y); };
@@ -53,7 +54,17 @@ export function drawTable(ctx, state, { guide = false } = {}) {
     ctx.lineTo(far.x, far.y);
     ctx.stroke();
 
-    racket(ctx, state.racket[1], 1.08, '#3b6fd8', 'CPU');
+    // ダブルス：次に打つ人のほかは、台の脇へよけて薄く出す（自分と相棒は手前、相手の2人は奥）
+    const turn = state.doubles && state.sub !== 'point' ? turnSeat(state) : null;
+    const pair = (seat, u, color, mark) => {
+        const aside = turn !== null && turn % 2 === seat % 2 && turn !== seat;
+        const side = seat === 0 || seat === 3 ? 1.02 : -1.02;
+        racket(ctx, aside ? side : state.racket[seat], u, color, mark, aside);
+    };
+    if (state.doubles) {
+        pair(1, 1.08, '#3b6fd8', foe);
+        pair(3, 1.08, '#2a4f9e', foe);
+    } else racket(ctx, state.racket[1], 1.08, '#3b6fd8', foe);
     const f = state.flight;
     const ball = f ? ballAt(f) : null;
     const net = () => {
@@ -78,10 +89,13 @@ export function drawTable(ctx, state, { guide = false } = {}) {
         ctx.fill();
     };
     if (ball && ball.u > 0.5) { drawBall(); net(); } else { net(); drawBall(); }
-    racket(ctx, state.racket[0], -0.08, '#d0453f', '自');
+    if (state.doubles) {
+        pair(2, -0.08, '#c9731f', '相棒');
+        pair(0, -0.08, '#d0453f', '自');
+    } else racket(ctx, state.racket[0], -0.08, '#d0453f', '自');
 
     // 打つ合図：球が打てる間は、輪が出る（色だけでなく文字も）
-    if (f && f.hitter === 1 && !f.fault) {
+    if (f && f.hitter === 1 && !f.fault && (!state.doubles || turn === 0)) {
         const rest = f.t - arrivalOf(f);
         const window = RULES[state.level].window;
         const p = project(endX(f), -0.06);
