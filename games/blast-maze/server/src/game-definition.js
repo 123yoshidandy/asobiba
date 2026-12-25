@@ -1,7 +1,7 @@
 /**
  * オンライン対戦に差し込むゲームの定義
  * サーバーが正。刻みは決定的なので、届いたメッセージ（端末の ping を含む）のたびに「始まりからの時刻 → 刻み」まで進める
- * 端末が送るのは、向き（move）と爆弾（bomb）。advance（早送りの刻み）は共通の試験のためで、画面は送らない
+ * 端末が送るのは、向き（move）と爆弾（bomb）。時刻はサーバーの時計だけで進める（試験の早送りは test-kit/fast-forward.js で足す）
  * ビューには、シード・こわれる壁の下の道具・操作の記録を入れない
  */
 
@@ -10,7 +10,6 @@ import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 
 const FRAME_MS = 1000 / FPS;
 const COUNT_MS = 3000;
-const MAX_ADVANCE = 600;
 
 const frameAt = (game, now) => Math.max(0, Math.floor((now - game.startedAt) / FRAME_MS)) + game.skew;
 const advanceToNow = (game, now) => advanceTo(game, frameAt(game, now));
@@ -55,8 +54,6 @@ export default {
             if (!command || (command.type !== 'move' && command.type !== 'bomb')) return reject('今はその操作はできません');
             if (game.phase === 'over') return reject('試合は終わっています');
             if (command.type === 'bomb' && now() < game.startedAt) return ignore();
-            const advance = Number(command.advance ?? 0);
-            if (advance > 0) game.skew += Math.min(MAX_ADVANCE, Math.floor(advance));
             advanceToNow(game, now());
             // 進めている間に決着した・倒れた人の操作は、記録しないだけ（断らない）
             if (game.phase === 'over' || !game.players[seat]?.alive) return;

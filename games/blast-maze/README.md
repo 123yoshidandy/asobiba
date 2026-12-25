@@ -20,5 +20,6 @@
 
 ## 開発
 
+- 振動：当たりや失敗で短く振動する（`public/js/vibrate.js`）。タイトルと一時停止の画面で切れる。対応していない端末（iPhone など）では設定も出ない
 - `public/js/game.js`：ルール（60分の1秒の固定の刻み。乱数は seed 付き）、`cpu-player.js`：CPU、`online.js`：オンラインの予測、`server/src/game-definition.js`：定義
 - テスト：`npm test -w games/blast-maze`

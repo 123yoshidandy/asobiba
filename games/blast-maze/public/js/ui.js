@@ -12,6 +12,9 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { cpuLevelSetting } from './cpu-levels.js';
 import { getServerUrl, GAME } from './online-config.js';
 import OnlinePredictor from './online.js';
+import { initVibrate, vibrate, HIT, MISS } from './vibrate.js';
+
+initVibrate('blast-maze.vibrate');
 
 const PING_MS = 300;
 const DEAD_ZONE = 8;
@@ -116,6 +119,7 @@ export default class UI extends Shell {
         bomb.addEventListener('click', (e) => { if (e.detail === 0) this.putBomb(); });
 
         $('online-button').addEventListener('click', () => this.online.open());
+        $('result').addEventListener('cancel', (e) => { if (this.net) e.preventDefault(); });
         document.querySelectorAll('.foes-btn').forEach(b => b.addEventListener('click', () => {
             this.foes = rules.normalizeFoes(b.dataset.foes);
             this.saveSettings();
@@ -152,6 +156,9 @@ export default class UI extends Shell {
     entered() {
         this.heard = 0;
         $('pause').hidden = Boolean(this.net);
+        // オンラインの結果の窓は開き直せないので閉じさせない（1人の回は一時停止のボタンで開き直せる）
+        if (this.net) $('result').setAttribute('closedby', 'none');
+        else $('result').removeAttribute('closedby');
     }
 
     startGame() {
@@ -171,6 +178,7 @@ export default class UI extends Shell {
             case 'down': {
                 const name = event.seat === this.seat ? 'あなた' : this.state.players[event.seat].name;
                 music.play('error', { volume: 0.5 });
+                vibrate(event.seat === this.seat ? MISS : HIT);
                 this.addLog(`${name}が倒れた`);
                 this.toast(`${name}が倒れた`);
                 break;
