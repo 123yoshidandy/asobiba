@@ -53,8 +53,7 @@ export function describeEvent(event, view) {
             const to = event.target2 === undefined ? name(event.target ?? event.seat) : `${name(event.target)}・${name(event.target2)}`;
             const target = event.target === null ? '' : event.target === event.seat && event.target2 === undefined ? '（自分）' : `（→ ${to}）`;
             // 今の10種類だけなら札の名前、追加の役があれば数で言う
-            const said = view.premium ? `「${event.guess}」` : c(event.guess);
-            const guess = event.guess !== null && event.guess !== undefined ? `、${said}と言った` : '';
+            const guess = event.guess === null || event.guess === undefined ? '' : `、${view.premium ? `「${event.guess}」` : c(event.guess)}と言った`;
             return `${name(event.seat)}が${c(event.card)}を出した${target}${guess}`;
         }
         case 'noEffect':
