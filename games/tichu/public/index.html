@@ -98,21 +98,21 @@
     </dialog>
 
     <!-- 竜の場を渡す -->
-    <dialog id="dragon" class="sheet">
+    <dialog id="dragon" closedby="none" class="sheet">
         <h2 tabindex="-1" autofocus>竜の場を渡す相手</h2>
         <p id="dragon-note" class="muted note"></p>
         <div id="dragon-choices" class="buttons"></div>
     </dialog>
 
     <!-- ラウンドの結果 -->
-    <dialog id="round" class="sheet">
+    <dialog id="round" closedby="none" class="sheet">
         <h2 id="round-title" tabindex="-1" autofocus></h2>
         <table id="round-table" class="round-table"></table>
         <div class="buttons"><button id="round-next" class="btn primary">次へ</button></div>
     </dialog>
 
     <!-- 結果 -->
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <p id="result-detail" class="result-detail"></p>
         <div id="result-rounds" class="result-rounds"></div>
@@ -135,7 +135,7 @@
         <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
-            <p>向かいの人と組んだ2対2のチーム戦です。先に手札をなくし、点の札を取って、チームで<strong>目標の点</strong>（1000点）を目指します。</p>
+            <p>向かいの人と組んだ2対2のチーム戦です。先に手札をなくし、点の札を取って、チームで<strong>目標の点</strong>（1000点。500点も選べる）を目指します。届いたときに点の高いチームの勝ちで、同点ならもう1ラウンドします。</p>
             <h3>カード</h3>
             <p>4色×2〜A と、特別な4枚。<span id="help-cards" class="help-cards"></span></p>
             <ul class="help-list">
@@ -144,7 +144,7 @@
             </ul>
             <div data-pic="dog"></div>
             <ul class="help-list">
-                <li><strong>不死鳥</strong>：1枚出しなら直前の札の0.5上（竜には勝てない）。組の中では好きな数の代わり。−25点</li>
+                <li><strong>不死鳥</strong>：1枚出しなら直前の札の0.5上（竜には勝てない）。組の中では2〜Aの好きな数の代わり（爆弾には使えない）。−25点</li>
             </ul>
             <div data-pic="phoenix"></div>
             <ul class="help-list">
@@ -158,12 +158,12 @@
             <div data-pic="exchange"></div>
             <ul class="help-list">
                 <li>最初の札を出す前なら、<strong>ティチュー</strong>（100点）を宣言できる。宣言した人が1番に上がれば得点、上がれなければ失点</li>
-                <li>出せる組：1枚・ペア・連続したペア・3枚組・フルハウス・5枚以上の階段。前の人と<strong>同じ形の強い組</strong>を出すか、パス。ほかの3人が続けてパスしたら、最後に出した人が場を取って次を出す</li>
+                <li>出せる組：1枚・ペア・連続したペア・3枚組・フルハウス・5枚以上の階段。前の人と<strong>同じ形の強い組</strong>を出すか、パス。ほかの人が続けて全員パスしたら、最後に出した人が場を取って次を出す</li>
             </ul>
             <div data-pic="combos"></div>
             <div data-pic="beat"></div>
             <ul class="help-list">
-                <li><strong>爆弾</strong>（同じ数の4枚・同じ色の5枚以上の階段）は、自分の番でなくても、場にどの組があっても出せる</li>
+                <li><strong>爆弾</strong>（同じ数の4枚・同じ色の5枚以上の階段）は、場に組があれば、自分の番でなくても出せる。爆弾どうしは、枚数、次に数の大きい方が強い</li>
             </ul>
             <div data-pic="bomb"></div>
             <ul class="help-list">

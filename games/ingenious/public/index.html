@@ -99,7 +99,7 @@
     </dialog>
 
     <!-- 終わり -->
-    <dialog id="result" class="sheet result">
+    <dialog id="result" closedby="none" class="sheet result">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <p id="result-reason" class="result-reason"></p>
         <ol id="result-list" class="result-list"></ol>
@@ -129,10 +129,10 @@
             <p>ある色が18に届いたら、補充の前に<strong>もう1枚置けます</strong>。</p>
             <div data-pic="ingenious"></div>
             <h3 data-tab="補充・終わり">補充と取り替え</h3>
-            <p>手札を6枚に補充して、次の人へ。補充の前に、いちばん低い色の記号が手札に1枚もなければ、手札を全部取り替えられます。</p>
+            <p>手札を6枚に補充して、次の人へ。補充の前に、いちばん低い色の記号が手札に1枚もなければ、手札を全部取り替えられます（袋に6枚以上あるとき）。</p>
             <div data-pic="swap"></div>
             <h3 data-tab="補充・終わり">終わり</h3>
-            <p>置ける2マスがなくなったら終わりです。6色とも18に届いたら、その場で勝ち。</p>
+            <p>置ける2マスがなくなったら終わりです。6色とも18（ペア戦は36）に届いたら、その場で勝ち。</p>
             <h3 data-tab="操作">人数と盤</h3>
             <p>2人は内側の白いマス、3人はその外の1列まで、4人は盤の全部を使います。4人はペア戦（向かいの2人で得点を共有。得点は36まで、18と36でもう1枚）もできます。1人用は手札を持たず、袋から1枚引いてすぐ置きます（得点は36まで、もう1枚はなし）。</p>
             <div data-pic="board"></div>

@@ -78,7 +78,7 @@
     </main>
 
     <!-- 配りの結果 -->
-    <dialog id="round-result" class="sheet">
+    <dialog id="round-result" closedby="none" class="sheet">
         <h2 id="round-title" tabindex="-1" autofocus></h2>
         <div id="round-summary" class="summary"></div>
         <ol id="round-list" class="result-list"></ol>
@@ -87,7 +87,7 @@
     </dialog>
 
     <!-- 最後の結果 -->
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <ol id="result-list" class="result-list"></ol>
         <div class="buttons">
@@ -133,7 +133,7 @@
             <div data-pic="brisque"></div>
             <p>切り札の7を、表向きの切り札と交換することはできません。</p>
             <h3 data-tab="得点">勝ち</h3>
-            <p>点が目標に着いた人の勝ちです。メルドの宣言で着いたときは、すぐに終わります。配りの終わりに数えて着いていれば、高いほうの勝ち。同点なら、次の配りに進みます。</p>
+            <p>点が目標に着いた人の勝ちです。メルドの宣言や切り札の7で着いたときは、すぐに終わります。配りの終わりに数えて着いていれば、高いほうの勝ち。同点なら、次の配りに進みます。</p>
             <h3 data-tab="終盤">山札がなくなったら</h3>
             <p>最後の1枚を引いたあとは、もう引きません。メルドもできません。出す札にも決まりができます。最初に出されたスートを持っていれば、そのスートを出します。そのスートで<strong>勝てる札があれば、勝てる札</strong>を出します。持っていなければ、切り札があれば切り札を出します。</p>
             <div data-pic="strict"></div>

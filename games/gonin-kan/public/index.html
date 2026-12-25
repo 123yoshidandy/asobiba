@@ -79,7 +79,7 @@
     </main>
 
     <!-- ラウンドの結果 -->
-    <dialog id="round-result" class="sheet">
+    <dialog id="round-result" closedby="none" class="sheet">
         <h2 id="round-title" tabindex="-1" autofocus></h2>
         <ol id="round-list" class="result-list"></ol>
         <p id="round-note" class="muted note"></p>
@@ -87,7 +87,7 @@
     </dialog>
 
     <!-- 最後の結果 -->
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <p id="result-note" class="muted note"></p>
         <ol id="result-list" class="result-list"></ol>
@@ -111,7 +111,7 @@
         <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
-            <p>5人で遊ぶ、隠れチームのトリックテイキングです。決めたラウンド（3・6回）が終わったとき、点の合計が一番多い人が勝ちです。切り札の<strong>エース</strong>を持つ人と、<strong>ジョーカー</strong>を持つ人の2人が<strong>関係</strong>で、残りの3人は<strong>無関係</strong>です。関係の2人が<strong>点札</strong>（10・J・Q・K。全部で16枚）を<strong>9枚以上</strong>取れば関係の勝ち、8枚以下なら無関係の勝ちです。</p>
+            <p>5人で遊ぶ、隠れチームのトリックテイキングです。決めたラウンド（3・6回）が終わったとき、点の合計が一番多い人が勝ちです（同点なら、その全員の勝ち）。切り札の<strong>エース</strong>を持つ人と、<strong>ジョーカー</strong>を持つ人の2人が<strong>関係</strong>で、残りの3人は<strong>無関係</strong>です。関係の2人が<strong>点札</strong>（10・J・Q・K。全部で16枚）を<strong>9枚以上</strong>取れば関係の勝ち、8枚以下なら無関係の勝ちです。</p>
             <div data-pic="faces"></div>
             <h3>関係はだれ？</h3>
             <p>ジョーカーを入れた50枚（クラブ・ダイヤ・ハートの2は抜きます）を、10枚ずつ配ります。ラウンドごとに<strong>切り札</strong>が、クラブ → ダイヤ → ハートの順に回ります。その切り札のエースを持つ人と、ジョーカーを持つ人が関係です（同じ人が両方持ったら、配り直します）。</p>

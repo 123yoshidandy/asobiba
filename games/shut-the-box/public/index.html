@@ -90,7 +90,7 @@
     </main>
 
     <!-- 最後の結果 -->
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <p id="result-record" class="result-record"></p>
         <ol id="result-list" class="result-list"></ol>
@@ -136,7 +136,7 @@
             <p>7・8・9の札がすべて伏せてあるときは、サイコロを<strong>1個だけ</strong>振ってもかまいません。残った札が小さいと、2個の合計は大きすぎて作れないことが多いからです。</p>
             <div data-pic="one"></div>
             <h3 data-tab="勝ち">ラウンドと勝ち</h3>
-            <p>全員が1回ずつ手番を行うのが1ラウンドです。タイトル画面で、1・3・5ラウンドから選べます（初期は3）。点数の合計が一番低い人の勝ちで、同点なら勝ちを分け合います。</p>
+            <p>全員が1回ずつ手番を行うのが1ラウンドです。タイトル画面で、1・3・5ラウンドから選べます（初期は3。オンラインは3ラウンド）。点数の合計が一番低い人の勝ちで、同点なら勝ちを分け合います。</p>
             <p>CPU の強さは、「やさしい」（でたらめに近い）、「ふつう」（大きい札から伏せる）、「つよい」（期待値を計算して選ぶ）の3段階です。ヒントは、期待値でいちばんよい手を教えます。</p>
         </div>
         <div class="buttons"><button class="btn secondary close">閉じる</button></div>

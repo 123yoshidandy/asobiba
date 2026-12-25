@@ -82,7 +82,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .pip { position: absolute; right: 8cqw; bottom: 8cqw; width: 52cqw !important; height: 52cqw !important; }
 .pip.small { right: 7cqw; bottom: 6cqw; width: 24cqw !important; height: 24cqw !important; }
 .face { position: absolute; left: 30cqw; right: 6cqw; top: 28cqw; text-align: center; font-size: 50cqw; font-weight: 800; line-height: 1; }
-/* 10 以上の札は、左下に +1（先に出すと1点）の印 */
+/* 10 以上の札は、右上に +1（先に出すと1点）の印 */
 .pt { position: absolute; right: 8cqw; top: 6cqw; min-width: 24cqw; padding: 0 3cqw; border-radius: 5cqw; background: rgba(29, 38, 56, .12); color: #4a5368; font-size: 20cqw; font-weight: 800; line-height: 1.25; text-align: center; }
 .card.back { background: repeating-linear-gradient(45deg, #b04a6c 0 4px, #8c3556 4px 8px); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .5); }
 .card.tiny { --cw: 28px; --ch: 39px; }

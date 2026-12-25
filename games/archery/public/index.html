@@ -82,7 +82,7 @@
         </section>
     </main>
 
-    <dialog id="online-result" class="sheet">
+    <dialog id="online-result" closedby="none" class="sheet">
         <h2 id="online-result-title" tabindex="-1" autofocus>試合終了</h2>
         <dl id="online-result-list" class="result-list"></dl>
         <div class="buttons wrap">
@@ -118,7 +118,7 @@
         <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
-            <p><strong>30m・50m・70m</strong>で3本ずつ、CPU と同じ風の中で射ます。中心が10点で、外へ行くほど下がります。9本の合計が多いほうの勝ちです。同点なら、中心に近いほうが勝ちの1本を射ます。</p>
+            <p><strong>30m・50m・70m</strong>で3本ずつ、CPU と同じ風の中で射ます。中心が10点で、外へ行くほど下がります。9本の合計が多いほうの勝ちです。同点なら勝ちの1本を射て、中心に近いほうの勝ちです（5本で決まらなければ引き分け）。</p>
             <div data-pic="target"></div>
             <h3>射る</h3>
             <p>画面に指を置いて<strong>ずらす</strong>と照準が動きます。指を<strong>放す</strong>と射ます。照準はゆれるので、放す瞬間を選びます。引き続けると、ゆれは大きくなります。下の端へ運んで放すと、やめられます。</p>

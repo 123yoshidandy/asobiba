@@ -90,7 +90,7 @@
     </main>
 
     <!-- 結果 -->
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <ol id="result-list" class="result-list"></ol>
         <p id="result-tie" class="muted note" hidden>同点のときは、その全員の勝ちです</p>
@@ -129,7 +129,7 @@
             <div data-pic="last"></div>
             <h3>得点</h3>
             <table id="help-table" class="help-table"></table>
-            <p>色ごとの枚数で点が決まります。多い3色がプラス、残りはマイナス。</p>
+            <p>色ごとの枚数で点が決まります。多い3色がプラス、残りはマイナス。点の表は、タイトルで「ふつう」か「上級」を選びます（オンラインは「ふつう」）。上級は1・2・3・4・5・6枚以上が 1・4・8・7・6・5点で、集めすぎると下がります。</p>
             <div data-pic="score"></div>
             <div class="help-pic" id="help-cards"></div>
             <p><strong>ジョーカー</strong>は、最後に好きな色として数えます（いちばん得になる色に自動で数えます）。<strong>+2</strong> は1枚2点です。</p>

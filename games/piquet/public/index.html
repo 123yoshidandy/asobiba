@@ -79,7 +79,7 @@
     </main>
 
     <!-- 配りの結果 -->
-    <dialog id="round-result" class="sheet">
+    <dialog id="round-result" closedby="none" class="sheet">
         <h2 id="round-title" tabindex="-1" autofocus></h2>
         <div id="round-summary" class="summary"></div>
         <ol id="round-list" class="result-list"></ol>
@@ -96,7 +96,7 @@
     </dialog>
 
     <!-- 最後の結果 -->
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <ol id="result-list" class="result-list"></ol>
         <div id="result-deals" class="result-deals"></div>
@@ -143,7 +143,7 @@
             <p>エルダーが先に1枚出し、もう1人が1枚出します。出された札と<strong>同じスートを持っていれば、そのスートを出します</strong>（持っていなければ、何でもかまいません）。同じスートの<strong>高いほう</strong>が取り、取った人が次に先に出します。12回行います。</p>
             <div data-pic="trick"></div>
             <h3 data-tab="トリック">トリックの点</h3>
-            <p><strong>10以上の札</strong>（10・J・Q・K・A）を<strong>先に出す</strong>と1点（札の左下に +1 の印があります）。<strong>後から出して、10以上の札でトリックを取る</strong>と1点。<strong>最後のトリック</strong>を取ると1点です。</p>
+            <p><strong>10以上の札</strong>（10・J・Q・K・A）を<strong>先に出す</strong>と1点（札の右上に +1 の印があります）。<strong>後から出して、10以上の札でトリックを取る</strong>と1点。<strong>最後のトリック</strong>を取ると1点です。</p>
             <div data-pic="lead"></div>
             <h3 data-tab="得点">多数と全部</h3>
             <p>ディールの終わりに、トリックを<strong>7回以上</strong>取った人に10点。<strong>12回全部</strong>取ると40点です。6回ずつなら、だれにも入りません。</p>

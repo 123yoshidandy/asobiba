@@ -83,7 +83,7 @@
     </main>
 
     <!-- 結果 -->
-    <dialog id="result" class="sheet result">
+    <dialog id="result" closedby="none" class="sheet result">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <ol id="result-list" class="result-list"></ol>
         <div class="buttons">
@@ -94,7 +94,7 @@
     </dialog>
 
     <!-- 貴族を選ぶ -->
-    <dialog id="noble-choice" class="sheet">
+    <dialog id="noble-choice" closedby="none" class="sheet">
         <h2 tabindex="-1" autofocus>訪れる貴族を選ぶ</h2>
         <div id="noble-options" class="noble-options"></div>
     </dialog>
@@ -122,9 +122,9 @@
             <div data-pic="goal"></div>
             <h3 data-tab="手番">手番にできること（どれか1つ）</h3>
             <ul class="help-actions">
-                <li><span class="help-pic" id="help-take3"></span><span>違う色の宝石を<strong>3個</strong>取る</span></li>
+                <li><span class="help-pic" id="help-take3"></span><span>違う色の宝石を<strong>3個</strong>取る（残りが3色より少なければ、ある色を1個ずつ）</span></li>
                 <li><span class="help-pic" id="help-take2"></span><span>同じ色の宝石を<strong>2個</strong>取る（その色が4個以上残っているときだけ）</span></li>
-                <li><span class="help-pic" id="help-reserve"></span><span>カードを<strong>予約</strong>して、黄金を1個取る。山札の一番上を伏せたまま予約してもよい。予約は3枚まで</span></li>
+                <li><span class="help-pic" id="help-reserve"></span><span>カードを<strong>予約</strong>して、黄金を1個取る（黄金がなくても予約はできる）。山札の一番上を伏せたまま予約してもよい。予約は3枚まで</span></li>
                 <li><span class="help-pic" id="help-buy"></span><span>場か予約したカードを<strong>買う</strong>。黄金はどの色の代わりにもなる</span></li>
             </ul>
             <div data-pic="take2"></div>

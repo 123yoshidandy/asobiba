@@ -54,7 +54,7 @@ node scripts/cpu-match.mjs 2000
 
 ## オンライン対戦
 
-`server/src/game-definition.js`（netplay-kit の定義）。2〜3人。自分の番の人が、めくる。手札の中身と、シードは送らない。公開用の接続先（`public/js/online-config.js` の `DEPLOYED_SERVER_URL`）は、サーバーをデプロイしてから書く（空のあいだは、公開したページに「オンラインで遊ぶ」を出さない）。
+`server/src/game-definition.js`（netplay-kit の定義）。2〜3人。自分の番の人が、めくる。手札の中身と、シードは送らない。接続先の URL は、サイトの直下の `online-url.js` に1か所だけ書く（`public/js/online-config.js` が読む。空のあいだは、公開したページに「オンラインで遊ぶ」を出さない）。
 
 ## 開発
 

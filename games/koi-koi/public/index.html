@@ -77,14 +77,14 @@
     </main>
 
     <!-- 1回ごとの結果 -->
-    <dialog id="round-result" class="sheet">
+    <dialog id="round-result" closedby="none" class="sheet">
         <h2 id="round-title" tabindex="-1" autofocus></h2>
         <div id="round-body" class="round-body"></div>
         <div class="buttons"><button id="next-round" class="btn primary">次へ</button></div>
     </dialog>
 
     <!-- 最後の結果 -->
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <ol id="result-list" class="result-list"></ol>
         <div class="buttons">
@@ -139,7 +139,7 @@
             <h3>点</h3>
             <p>上がった人が、役の点の合計を得ます。合計が7点以上なら2倍。相手がこいこいをしていたら、さらに2倍です。</p>
             <div data-pic="double"></div>
-            <p>配られた手札に、同じ月が4枚（手四）か、同じ月2枚の組が4つ（くっつき）あれば、その場で6点を得て次の回へ進みます。</p>
+            <p>配られた手札に、同じ月が4枚（手四）か、同じ月2枚の組が4つ（くっつき）あれば、その場で6点を得て次の回へ進みます（2人ともなら流れです）。</p>
             <div data-pic="teshi"></div>
             <p>上がった人が、次の回の親（先に出す人）になります。</p>
             <h3>操作</h3>

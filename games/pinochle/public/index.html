@@ -81,7 +81,7 @@
     </main>
 
     <!-- 役の宣言 -->
-    <dialog id="meld-dialog" class="sheet meld-sheet">
+    <dialog id="meld-dialog" closedby="none" class="sheet meld-sheet">
         <h2 id="meld-title" tabindex="-1" autofocus>トリックを取りました</h2>
         <p class="muted note">役を1つだけ宣言できます。選んでから「宣言する」を押します</p>
         <div id="meld-list" class="meld-list" role="listbox" aria-label="宣言できる役"></div>
@@ -94,7 +94,7 @@
     </dialog>
 
     <!-- 配りの結果 -->
-    <dialog id="round-result" class="sheet">
+    <dialog id="round-result" closedby="none" class="sheet">
         <h2 id="round-title" tabindex="-1" autofocus></h2>
         <div id="round-summary" class="summary"></div>
         <ol id="round-list" class="result-list"></ol>
@@ -103,7 +103,7 @@
     </dialog>
 
     <!-- 最後の結果 -->
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <ol id="result-list" class="result-list"></ol>
         <div class="buttons">
@@ -125,7 +125,7 @@
         <div class="help-body" data-help-tabs>
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
-            <p>2人で戦うトランプのトリックテイキングです。トリック（1枚ずつ出して、強い札を出した人が取る勝負）で<strong>点札</strong>を集め、取った人だけが出せる<strong>役（メルド）</strong>で点を稼ぎます。<strong>1000点</strong>を先に取るか、<strong>決めた局数（1・3・5局）</strong>の合計が高いほうの勝ちです（はじめに選びます）。同点なら続けます。</p>
+            <p>2人で戦うトランプのトリックテイキングです。トリック（1枚ずつ出して、強い札を出した人が取る勝負）で<strong>点札</strong>を集め、取った人だけが出せる<strong>役（メルド）</strong>で点を稼ぎます。<strong>1000点</strong>を先に取るか（局の終わりに判定します）、<strong>決めた局数（1・3・5局）</strong>の合計が高いほうの勝ちです（はじめに選びます）。同点なら続けます。</p>
             <div data-pic="end"></div>
             <h3 data-tab="配り">配りと切り札</h3>
             <p>各スートの 9・10・J・Q・K・A を2枚ずつ、<strong>48枚</strong>を使います。12枚ずつ配り、次の1枚を表向きにして、そのスートを<strong>切り札</strong>にします。表向きの札は山札（24枚）の一番下に置きます（最後に引く札です）。親でない人が最初の札を出します。表向きの札が9なら、親に10点（ディクス）が入ります。</p>

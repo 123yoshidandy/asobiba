@@ -25,7 +25,7 @@ const validPuzzle = (puzzle) => {
 const validState = (puzzle, state) => Array.isArray(state?.marks) && state.marks.length === puzzle.regions.length
     && state.marks.every(m => m === 0 || m === 1 || m === 2);
 
-const describe = (difficulty) => `${SPECS[difficulty].size}×${SPECS[difficulty].size}・領域 ${SPECS[difficulty].regions}つ`;
+const describe = (difficulty) => `${SPECS[difficulty].size}×${SPECS[difficulty].size}・領域 ${SPECS[difficulty].regions}個`;
 const cellName = (puzzle, cell) => `上から${Math.floor(cell / puzzle.size) + 1}行目・左から${(cell % puzzle.size) + 1}列目`;
 
 // ヒントで光らせるもの（cells）：マスの番号のほかに、n + 領域の番号（太い枠）、n + 領域の数 + 領域の番号（うすい枠）

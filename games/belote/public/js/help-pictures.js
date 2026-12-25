@@ -45,7 +45,7 @@ const SCENES = {
         const win = handResult({ takerTeam: 0, trickPts: [95, 67], tricks: [5, 3], beloteTeam: null });
         const lose = handResult({ takerTeam: 0, trickPts: [70, 92], tricks: [3, 5], beloteTeam: null });
         return pic(`${score('95', 'テイカーの組', true)}${arrow}${score(`${win.gained[0]}／${win.gained[1]}`, '成功：取った点')}${caption([`テイカーの組が<b>${CONTRACT}点以上</b>なら成功`, '取った点がそのまま得点になる'])}`)
-            + pic(`${score('70', 'テイカーの組')}${arrow}${score(`${lose.gained[0]}／${lose.gained[1]}`, '失敗：相手に162点')}${caption([`${CONTRACT}点に届かなければ失敗（ドゥダン）`, '相手の組に162点、テイカーの組は0点', '8トリック全部取ると、カペで90点を足す'])}`);
+            + pic(`${score('70', 'テイカーの組')}${arrow}${score(`${lose.gained[0]}／${lose.gained[1]}`, '失敗：相手に162点')}${caption([`${CONTRACT}点に届かなければ失敗（ドゥダン）`, '相手の組に162点、テイカーの組は0点（ベロットの20点は持ち主の組）', '8トリック全部取ると、カペで90点を足す'])}`);
     }
 };
 

@@ -78,7 +78,7 @@
     </main>
 
     <!-- 配りの結果 -->
-    <dialog id="round-result" class="sheet">
+    <dialog id="round-result" closedby="none" class="sheet">
         <h2 id="round-title" tabindex="-1" autofocus></h2>
         <div id="round-summary" class="summary"></div>
         <ol id="round-list" class="result-list"></ol>
@@ -87,7 +87,7 @@
     </dialog>
 
     <!-- 最後の結果 -->
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <ol id="result-list" class="result-list"></ol>
         <div class="buttons">
@@ -126,7 +126,7 @@
             <p>切り札の K と Q を両方持っている人がいる組は、<strong>20点</strong>を足します。このゲームでは、2枚を出したときに自動で数えます。</p>
             <div data-pic="belote"></div>
             <h3 data-tab="得点">成功と失敗</h3>
-            <p>テイカーの組の点（ベロットを含む）が<strong>82点以上</strong>なら成功で、両方の組が取った点をそのまま得ます。届かなければ<strong>失敗（ドゥダン）</strong>で、テイカーの組は0点、相手の組が162点を得ます。8トリックをすべて取ると、カペとして90点を足します。</p>
+            <p>テイカーの組の点（ベロットを含む）が<strong>82点以上</strong>なら成功で、両方の組が取った点をそのまま得ます。届かなければ<strong>失敗（ドゥダン）</strong>で、テイカーの組は0点、相手の組が162点を得ます（ベロットの20点は、持っている組のものです）。8トリックをすべて取ると、カペとして90点を足します。</p>
             <div data-pic="score"></div>
             <p>コントレ（点を倍にする宣言）や、テルスなどの役の宣言はありません（ベロットだけです）。</p>
             <h3>操作</h3>
