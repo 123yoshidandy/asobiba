@@ -13,7 +13,7 @@
 
 import {
     COLUMNS, CELL0, FOUND0, COL0, RANKS, CARDS, MAX_NUMBER,
-    suitOf, rankOf, stacksOn, cloneState, moveCards, autoMoves, isWon, runLength, placeName, createGame, mixSeed
+    KING, suitOf, rankOf, stacksOn, cloneState, moveCards, autoMoves, isWon, runLength, placeName, createGame, mixSeed
 } from './game.js';
 
 export const VERIFY_MAX_NODES = 60000; // 「解ける問題だけ」の確かめ
@@ -75,8 +75,9 @@ export function movesOf(state) {
     for (const col of state.cols) if (!col.length) emptyCols++;
     let free = 0;
     for (const card of state.cells) if (card < 0) free++;
-    const max = (free + 1) * 2 ** emptyCols;
-    const maxToEmpty = (free + 1) * 2 ** Math.max(0, emptyCols - 1);
+    // エイト・オフは、空いた列に K しか置けず、空いた列は運ぶ助けにもならない
+    const max = state.eightOff ? free + 1 : (free + 1) * 2 ** emptyCols;
+    const maxToEmpty = state.eightOff ? free + 1 : (free + 1) * 2 ** Math.max(0, emptyCols - 1);
 
     const toFoundation = (card, from) => {
         if (state.found[suitOf(card)] === rankOf(card)) moves.push([from, FOUND0 + suitOf(card), 1]);
@@ -89,7 +90,7 @@ export function movesOf(state) {
             const col = state.cols[j];
             if (col.length && stacksOn(card, col[col.length - 1], state.sameSuit)) moves.push([CELL0 + i, COL0 + j, 1]);
         }
-        if (emptyCol >= 0) moves.push([CELL0 + i, COL0 + emptyCol, 1]);
+        if (emptyCol >= 0 && (!state.eightOff || rankOf(card) === KING)) moves.push([CELL0 + i, COL0 + emptyCol, 1]);
     }
     for (let i = 0; i < COLUMNS; i++) {
         const col = state.cols[i];
@@ -105,7 +106,11 @@ export function movesOf(state) {
             const count = rankOf(target[target.length - 1]) - rankOf(top);
             if (count >= 1 && count <= run && count <= max && stacksOn(col[col.length - count], target[target.length - 1], state.sameSuit)) moves.push([COL0 + i, COL0 + j, count]);
         }
-        if (emptyCol >= 0 && col.length > 1) {
+        if (emptyCol >= 0 && state.eightOff) {
+            // K から上をまとめて移す（K が列の底なら、動かす意味がない）
+            const count = KING - rankOf(top) + 1;
+            if (count <= run && count <= maxToEmpty && count < col.length && rankOf(col[col.length - count]) === KING) moves.push([COL0 + i, COL0 + emptyCol, count]);
+        } else if (emptyCol >= 0 && col.length > 1) {
             const count = Math.min(run, maxToEmpty, col.length - 1);
             moves.push([COL0 + i, COL0 + emptyCol, count]);
             if (count > 1) moves.push([COL0 + i, COL0 + emptyCol, 1]);

@@ -3,6 +3,7 @@
  * 重ねられるか・まとめて動かせる枚数は、ルールの関数（game.js の stacksOn・maxMovable）から出す
  *
  * 場面：goal（組札の重ね方）・layout（フリーセルと組札の場所）・stack（列の重ね方）・cell（フリーセルに置く）
+ *       eight（エイト・オフの空いた列）
  *       run（まとめて動かす）・limit（まとめて動かせる枚数の表）・auto（自動で上がる札）
  */
 
@@ -41,6 +42,13 @@ const SCENES = {
         const reason = (card) => (stacksOn(card, below) ? '' : rankOf(card) + 1 !== rankOf(below) ? '（1つ小さくない）' : '（同じ色）');
         return `${noted(cardHtml(below), '列の札')}
             <div class="pic-cap">${tries.map(card => `${suitName(card)} ${mark(card)}${reason(card)}`).join('<br>')}</div>`;
+    },
+
+    eight: () => {
+        const king = cardOf(SPADE, 12);
+        const queen = cardOf(HEART, 11);
+        return `${noted(cardHtml(king), '<span class="pic-mark ok">○ 置ける</span>')}${noted(cardHtml(queen), '<span class="pic-mark ng">✕ 置けない</span>')}${arrow}${noted(slot('', 'solid'), '空いた列')}
+            <div class="pic-cap">エイト・オフの空いた列には、<b>K（と、その上に重なった札）</b>だけを置けます。</div>`;
     },
 
     cell: () => `${pile([cardOf(DIAMOND, 9), cardOf(CLUB, 3)], [cardOf(CLUB, 3)])}${arrow}${noted(slot('', 'solid'), 'フリーセル')}

@@ -6,6 +6,7 @@
  * 記録は操作の列を短い文字にした配列：'<元><先>[枚数]'（'c0t3'・'t1t23'・'t4f2'・'t2c1'。場所は game.js の名前で、元はフリーセル c0〜c3 か列 t0〜t7、先はフリーセル・組札 f0〜f3・列。枚数があれば末尾に付く）
  * 伏せ情報はない（札はすべて表）が、問題の番号の配牌はシードから端末で分かる（不正は防がない。docs/online-solo-race.md）
  * 部屋の設定の重ね方（ベイカーズ）・フリーセルの数が今までと違うときは、上がれると確かめた番号（variant-deals.js）から seed で選ぶ
+ * エイト・オフ（rule: 'eight'）は置き場が8つで、フリーセルの数の設定は使わない
  * 解ける問題だけ・番号の指定・ヒント・元に戻す・今日の問題は、オンラインでは使わない（全員に同じ条件で配るため）
  * CPU は、始めにソルバー（solver.js の solve。調べる局面は一定の数まで）で上がりまでの手順を探し、見つかればそれを順に打つ（ソルバーは速いので、始めに1回だけ使う。強さは1手の時間で変える）
  * 手順が見つからないときは、打ったあとの散らかり具合（solver.js の disorder）がいちばん小さくなる手を、まだ来ていない局面になるものから選んで打つ（やさしいは 35%、ふつうは 8% の確率でできる手からでたらめに選ぶ）。行き詰まったり、進みが伸びないまま続いたら、そこで止まる
@@ -18,7 +19,7 @@ import { solve, disorder } from './solver.js';
 export const RACE_MINUTES = [5, 10, 15];
 export const TOTAL_CARDS = CARDS;
 
-export const RACE_RULES = [{ value: 'color', label: '色ちがいで重ねる' }, { value: 'suit', label: 'ベイカーズ' }];
+export const RACE_RULES = [{ value: 'color', label: '色ちがいで重ねる' }, { value: 'suit', label: 'ベイカーズ' }, { value: 'eight', label: 'エイト・オフ（置き場8）' }];
 
 export const raceSettingsOptions = [
     { key: 'minutes', label: '時間', options: RACE_MINUTES.map(n => ({ value: n, label: `${n}分` })) },
@@ -27,7 +28,7 @@ export const raceSettingsOptions = [
 ];
 
 // 部屋の設定から遊び方（設定がない古い部屋は、今までの決まり）
-export const variantOfSettings = (settings) => ({ sameSuit: settings?.rule === 'suit', cells: cellsOf(settings?.cells) });
+export const variantOfSettings = (settings) => (settings?.rule === 'eight' ? { eightOff: true, sameSuit: true } : { sameSuit: settings?.rule === 'suit', cells: cellsOf(settings?.cells) });
 
 // 結果の短い文（帯と結果の窓）
 export const formatMeasure = (measure) => (measure.cleared ? `上がり（${measure.moves}手）` : `${measure.score}/${TOTAL_CARDS}枚`);

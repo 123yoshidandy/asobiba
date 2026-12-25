@@ -37,7 +37,7 @@
                 </div>
                 <p id="number-note" class="field-note">1〜1000000。空なら、おまかせで選びます</p>
                 <div class="row"><span class="row-label">重ね方</span>
-                    <div id="suit-rule" class="seg" role="group" aria-label="重ね方"><button type="button" data-value="color" aria-pressed="true">色ちがい</button><button type="button" data-value="suit" aria-pressed="false">ベイカーズ</button></div>
+                    <div id="suit-rule" class="seg" role="group" aria-label="重ね方"><button type="button" data-value="color" aria-pressed="true">色ちがい</button><button type="button" data-value="suit" aria-pressed="false">ベイカーズ</button><button type="button" data-value="eight" aria-pressed="false">エイト・オフ</button></div>
                 </div>
                 <div class="row"><span class="row-label">フリーセル</span>
                     <div id="cell-count" class="seg" role="group" aria-label="フリーセル"><button type="button" data-value="4" aria-pressed="true">4</button><button type="button" data-value="3" aria-pressed="false">3</button><button type="button" data-value="2" aria-pressed="false">2</button></div>
@@ -116,8 +116,10 @@
             <h3>場の列</h3>
             <p>動かせるのは、列の一番上（手前）の札です。列の札には、<strong>色が違って数字が1つ小さい札</strong>を重ねられます。</p>
             <div data-pic="stack"></div>
-            <p>空いた列には、どの札でも置けます。</p>
+            <p>空いた列には、どの札でも置けます（エイト・オフを除く）。</p>
             <p>重ね方を<strong>ベイカーズ</strong>にすると、重ねられるのは<strong>同じマーク</strong>の1つ小さい札だけになります（まとめて動かすのも同じ条件です）。</p>
+            <p><strong>エイト・オフ</strong>は、置き場が<strong>8つ</strong>で、始めから4枚入っています。列は6枚ずつ。重ねられるのは<strong>同じマーク</strong>の1つ小さい札だけで、空いた列に置けるのは<strong>K だけ</strong>です。まとめて動かせる枚数は「空きの置き場 ＋ 1」で、空いた列があっても増えません。画面の上の段が置き場、下の段が組札です。</p>
+            <div data-pic="eight"></div>
             <h3>フリーセル</h3>
             <p>フリーセルの数は、タイトルで 4・3・2 個から選べます。少ないほど難しくなります。フリーセルには、どの札でも1枚ずつ置けます。置いた札は、あとで列や組札へ動かせます。全部埋まると身動きが取りにくくなるので、空きを残しながら進めます。</p>
             <div data-pic="cell"></div>
@@ -127,7 +129,7 @@
             <p>空きの列が1つあるごとに、枚数は2倍になります（行き先にする列は数えません）。</p>
             <div data-pic="limit"></div>
             <h3>自動で上がる札</h3>
-            <p>もう場で使わない札は、自動で組札へ上がります。A と 2、それに、色の違う1つ小さい札が2枚とも組札に上がっている札です。</p>
+            <p>もう場で使わない札は、自動で組札へ上がります。A と 2、それに、色の違う1つ小さい札が2枚とも組札に上がっている札です。ベイカーズとエイト・オフでは、組札に置ける札はすべて自動で上がります。</p>
             <div data-pic="auto"></div>
             <p>どの列も大きい順に並んだら、残りの札もすべて自動で上がります。</p>
             <h3>設定</h3>
