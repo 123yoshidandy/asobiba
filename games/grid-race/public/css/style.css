@@ -195,7 +195,7 @@ dialog h2:focus-visible { outline: none; }
 .stone .car-no, .car-no { fill: #15211c; font-weight: 800; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 /* コースは縦長。幅と残りの高さの両方に収まる大きさ（--ratio は幅÷高さ） */
 .board { --ratio: .6; --b: min(100cqw, (100cqh - var(--side) - var(--gap) - 50px) * var(--ratio)); width: var(--b); flex: none; touch-action: manipulation; }
-.players.many ~ .guide { height: 24px; }
+.rv-row:has(.players.many) ~ .guide { height: 24px; }
 .side:has(.players.many) ~ .stage .board { --b: min(100cqw, (100cqh - var(--side) - var(--gap) - 92px) * var(--ratio)); }
 .grid { display: block; width: 100%; height: auto; border-radius: 10px; }
 .grass { fill: #2f6b4a; }

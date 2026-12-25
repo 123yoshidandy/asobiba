@@ -32,6 +32,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         winner: game.winner,
         events: game.events.filter(e => e.seq > since).map(e => ({ ...e })),
         eventSeq: game.eventSeq,
+        commandCount: game.commands.length,
         lastError: game.lastError
     };
 }

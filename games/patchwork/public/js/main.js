@@ -3,6 +3,9 @@
  * 画面はビューだけを見て描く。操作はコントローラーの send() に送る
  */
 
+import Game from './game.js';
+import { createGameView } from './game-view.js';
+import { createReview, replayViews, reviewStepOf, reviewButtonHtml, reviewLabel } from './review-kit.js';
 import LocalGameController, { CPU_STEP_DELAY_MS } from './game-controller.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
@@ -219,6 +222,29 @@ function newSetup() {
     return { players: [{ name: HUMAN_NAME(), isCPU: false }, { name: CPU_NAME, isCPU: true }], level: app.settings.level };
 }
 
+// 終局のあとの見返し（番の段階は、終局のままにする）
+const review = createReview({
+    fields: ['players', 'offer', 'ring', 'leatherLeft', 'pendingLeather', 'bonusOwner', 'top', 'turn', 'current', 'lastMove', 'recent', 'commandCount'],
+    plyOf: view => view.commandCount
+});
+const reviewable = view => ({ ...view, over: view.phase === 'end' });
+
+// 保存の記録の形（席は seat）を、見返しの部品の形にそろえる
+function replayAll() {
+    const { setup, game } = app.controller;
+    const commands = game.commands.map(({ seat, command }) => ({ playerId: seat, command }));
+    return replayViews(Game, { players: setup.players, options: { seed: setup.seed }, commands }, g => reviewable(createGameView(g, null)));
+}
+
+// delta 手進む（負なら戻る）。表示だけを変え、音や演出は出し直さない
+function stepReview(delta) {
+    if (!app.controller || app.view?.phase !== 'end') return;
+    review.step(delta, app.controller.isOnline ? null : replayAll);
+    app.resultTimer?.();
+    app.resultTimer = null;
+    render(app.view);
+}
+
 function startGame(setup) {
     beginGame(new LocalGameController(setup, {
         onUpdate: () => update(),
@@ -234,6 +260,7 @@ function startGame(setup) {
 function beginGame(controller) {
     if (app.controller !== controller) app.controller?.stop();
     app.view = null;
+    review.reset();
     app.place = null;
     app.hint = null;
     app.resultTimer?.();
@@ -361,11 +388,18 @@ function render(view) {
     $('#undo').hidden = Boolean(app.controller?.isOnline); // 待ったはローカル対戦だけ
     if (app.hint && app.hint.count !== view.commandCount) app.hint = null;
     if ($('#log-dialog').open) renderLog(view);
-    renderTimeBoard(view);
-    renderOpponent(view);
-    renderMarket(view);
-    renderMe(view);
-    renderControls(view);
+    review.record(reviewable(view));
+    const status = review.status(reviewable(view), !app.controller?.isOnline);
+    const shown = review.apply(reviewable(view));   // 見返しの間は、過去の局面
+    renderTimeBoard(shown);
+    renderOpponent(shown);
+    renderMarket(shown);
+    renderMe(shown);
+    renderControls(shown);
+    if (status) {
+        // 終局したら、操作の欄は空くので、見返しのボタンを置く
+        $('#controls').innerHTML = `${reviewButtonHtml(-1, status)}<span class="note">${reviewLabel(status)}</span>${reviewButtonHtml(1, status)}`;
+    }
 }
 
 function renderTimeBoard(view) {
@@ -659,7 +693,7 @@ function onDialogClose() {
 }
 
 function openOpponent() {
-    const view = app.view;
+    const view = review.apply(reviewable(app.view));
     const opp = view.players[1 - view.viewer];
     $('#info-body').innerHTML = `<h2 class="sheet-title">${escapeHtml(opp.name)}のキルト</h2>
         <div class="big-quilt">${quiltSvg(opp, 30)}</div>
@@ -669,7 +703,7 @@ function openOpponent() {
 
 // パッチの環：中立の駒の先から順に、全部
 function openRing() {
-    const view = app.view;
+    const view = review.apply(reviewable(app.view));
     const items = view.ring.map((id, i) => {
         const p = PATCHES[id];
         return `<span class="ring-item${i < 3 ? ' offer' : ''}">
@@ -735,6 +769,10 @@ function init() {
         }
     });
     $('#play').addEventListener('click', onPlayClick);
+    $('#controls').addEventListener('click', event => {
+        const delta = reviewStepOf(event);
+        if (delta) stepReview(delta);
+    });
 
     document.addEventListener('click', event => {
         const action = event.target.closest('[data-action]')?.dataset.action;

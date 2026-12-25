@@ -359,3 +359,6 @@ dialog h2:focus-visible { outline: none; }
 .end-actions { display: flex; flex: none; grid-column: 1 / -1; justify-content: center; align-items: center; gap: 10px; margin: 0 auto; }
 .end-actions .btn { flex: none; width: auto; margin: 0; white-space: nowrap; }
 .note .end-actions .btn { height: 34px; min-height: 0; margin: -2px 0; padding: 0 16px; font-size: 14px; }
+
+/* 終局のあとの見返し（欄の高さは変えない） */
+.note .rv-btn { margin: -7px 0; }

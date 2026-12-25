@@ -318,3 +318,7 @@ dialog h2:focus-visible { outline: none; }
 
 /* 遊び方の図は盤が小さい（幅96px）ので、字を 10px 以上にする */
 .pic .off-label, .pic .count { font-size: .33px; }
+
+/* 終局のあとの見返し */
+.rv-actions { display: flex; align-items: center; gap: 8px; }
+.rv-actions .btn { flex: 1; min-width: 0; }
