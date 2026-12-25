@@ -27,13 +27,16 @@ export const normalizeStage = (stage) => (Number.isInteger(stage) && stage >= 0 
 
 const cache = [];
 
+// 端末とサーバーで同じ結果になるように、掛け算と平方根だけで求める
+const distance = (a, b) => Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]));
+
 // 面の線路を、辺の長さと分かれ目の一覧にする
 export function track(index) {
     if (cache[index]) return cache[index];
     const stage = STAGES[index];
     const edges = stage.edges.map(([from, to, ...via]) => {
         const points = [stage.nodes[from], ...via, stage.nodes[to]];
-        const lengths = points.slice(1).map((p, i) => Math.hypot(p[0] - points[i][0], p[1] - points[i][1]));
+        const lengths = points.slice(1).map((p, i) => distance(p, points[i]));
         return { from, to, points, lengths, length: lengths.reduce((a, b) => a + b, 0) };
     });
     const out = {};
@@ -161,7 +164,7 @@ export function step(state, emit) {
     const hit = new Set();
     for (let i = 0; i < spots.length; i++) {
         for (let j = i + 1; j < spots.length; j++) {
-            if (hit.has(i) || hit.has(j) || Math.hypot(spots[i][0] - spots[j][0], spots[i][1] - spots[j][1]) >= CRASH) continue;
+            if (hit.has(i) || hit.has(j) || distance(spots[i], spots[j]) >= CRASH) continue;
             hit.add(i).add(j);
             state.crashed++;
             lose(state);
