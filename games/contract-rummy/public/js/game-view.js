@@ -1,0 +1,36 @@
+/**
+ * プレイヤーから見てよい情報だけを集めたビュー（JSON にできる形）
+ * - 手札は本人だけ（ほかの人は枚数）。山札の中身と並びは、だれにも見せない（枚数だけ）
+ * - 山札から引いた札は、引いた本人だけが知る。捨て札は一番上だけ
+ * - 場の組・点は全員に見せる。回が終わったときの手札も全員に見せる
+ * 画面はビューだけを見て描く。オンライン対戦では、このビューをそのまま各端末に送る
+ */
+
+// 出来事は1件ごとに盤面の写しを持つので、対戦の途中（since が正）は新しい側だけを送る（1手で起きるのは5件まで）
+const RECENT_EVENTS = 16;
+
+// seat：見る人の席（null なら観戦者）。since：このログの数より後だけを送る
+export function createGameView(game, seat, { since = 0, events = true } = {}) {
+    const mine = seat !== null;
+    return {
+        you: seat,
+        ...game.publicState(),
+        hand: mine ? [...game.players[seat].hand] : [],
+        winners: [...game.winners],
+        logs: game.logs.slice(Math.max(0, since - (game.logDropped || 0))),
+        logCount: game.logTotal,
+        events: events ? (since > 0 ? game.events.slice(-RECENT_EVENTS) : game.events).map(event => hideEvent(event, seat)) : []
+    };
+}
+
+// 配った手札と、山札から引いた札は、本人の分だけを見せる
+function hideEvent(event, seat) {
+    if (event.type === 'deal') {
+        const { hands, ...rest } = event;
+        return { ...structuredClone(rest), hand: seat === null ? [] : [...hands[seat]] };
+    }
+    if (event.type === 'draw' && event.from === 'stock' && event.seat !== seat) {
+        return { ...structuredClone(event), card: null };
+    }
+    return structuredClone(event);
+}
