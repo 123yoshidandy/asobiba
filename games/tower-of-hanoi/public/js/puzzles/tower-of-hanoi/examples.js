@@ -36,5 +36,9 @@ export default [
         // ヒント：次に動かす円盤の杭と、移す先が光る
         ...hanoi(3, 3, SEVEN.slice(0, 2)), highlight: [2, 1], size: [180, 140], rule: 3,
         caption: 'ヒント（電球）を押すと、最少で移せる次の1手が光ります。動かす杭と、移す先の杭です。'
+    },
+    {
+        puzzle: { pegs: 3, discs: 3, magnetic: true }, state: { moves: [[0, 2]] }, size: [180, 140], rule: 5,
+        caption: '磁石の盤。円盤は動かすたびに裏返ります。左の杭は赤、右の杭は青の面が上になるときだけ置けます。'
     }
 ];

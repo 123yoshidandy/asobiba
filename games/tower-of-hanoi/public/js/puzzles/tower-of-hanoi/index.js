@@ -33,7 +33,8 @@ const towerOfHanoi = {
         '動かせるのは、1回に1枚、杭のいちばん上の円盤だけです。小さい円盤の上に、大きい円盤を置くことはできません。',
         '円盤が n 枚なら、3本の杭での最少手数は 2^n − 1 手です（3枚で7手、10枚で1023手）。最少との差で ★ が決まります（最少なら ★3つ、最少の1.5倍までなら ★2つ、それより多いと ★1つ）。',
         'むずかしいは、杭が4本の「4本杭（Reve\'s puzzle）」です。空き杭が1本増えるので、同じ枚数でも最少手数がぐっと減ります。タイトル画面の「枚数」で、円盤の数を選んで遊べます（「おまかせ」なら、問題ごとに変わります）。',
-        '「盤」でも遊び方を選べます。4本：どの難しさも4本杭です。となり：円盤は、となりの杭へしか移せません（左と右の間は、まん中を通ります）。3本杭の最少手数は 3^n − 1 手に増えるので、円盤は少なめです。むずかしいは4本杭です。'
+        '「盤」でも遊び方を選べます。4本：どの難しさも4本杭です。となり：円盤は、となりの杭へしか移せません（左と右の間は、まん中を通ります）。3本杭の最少手数は 3^n − 1 手に増えるので、円盤は少なめです。むずかしいは4本杭です。',
+        '磁石：円盤に赤と青の面があり、動かすたびに裏返ります。左の杭は赤、右の杭は青の面が上になるときだけ置けます。中の杭は色がなく、空ならどちらでも、円盤の上には同じ色の円盤だけ置けます。円盤の大小の決まりは同じで、円盤は少なめです。むずかしいは4本杭（中の2本が色なし）です。'
     ],
     controls: '動かす円盤のある杭を押して、移す先の杭を押します（円盤をなぞって、移す先の杭で離してもよい）。',
     controlsShort: '杭を押して、移す先の杭を押す',
@@ -45,7 +46,7 @@ const towerOfHanoi = {
     cpuSecondsPerStep: 0.35,
     variants: {
         label: '盤',
-        options: [{ id: 'standard', label: 'ふつう' }, { id: 'four', label: '4本' }, { id: 'adjacent', label: 'となり' }],
+        options: [{ id: 'standard', label: 'ふつう' }, { id: 'four', label: '4本' }, { id: 'adjacent', label: 'となり' }, { id: 'magnetic', label: '磁石' }],
         seed: variantSeed,
         of: variantOfSeed
     },
@@ -58,7 +59,7 @@ const towerOfHanoi = {
     // 追加の記録欄：手数の自己ベスト（杭の数と円盤の数ごと）
     records: {
         storageKey: 'bestMoves',
-        key: (puzzle) => `${puzzle.pegs}${puzzle.adjacent ? 'a' : ''}:${puzzle.discs}`, // 「となり」は別の鍵
+        key: (puzzle) => `${puzzle.pegs}${puzzle.adjacent ? 'a' : ''}${puzzle.magnetic ? 'm' : ''}:${puzzle.discs}`, // 「となり」「磁石」は別の鍵
         metrics: [{ id: 'moves', label: '手数' }],
         measure: (puzzle, state) => [validState(state) ? state.moves.length : 0]
     },
