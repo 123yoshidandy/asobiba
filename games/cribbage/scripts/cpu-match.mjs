@@ -1,6 +1,6 @@
 /**
  * CPU 同士を多数回対戦させて、勝率・点・手数・終わり方を数える
- * 使い方: node scripts/cpu-match.mjs [試合数] [席ごとの強さ（easy,normal,strong,random を2つ）] [目標の点（61・121）]
+ * 使い方: node scripts/cpu-match.mjs [試合数] [席ごとの強さ（easy,normal,strong,random を2〜4つ。4つは向かい合う2人が組）] [目標の点（61・121）]
  *   例: node scripts/cpu-match.mjs 300 strong,normal
  *       node scripts/cpu-match.mjs 300 normal,easy 61
  * 配る順と先に動く人で席の有利・不利が出ないように、強さの並びを試合ごとに入れ替える
@@ -50,7 +50,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const profiles = (process.argv[3] ?? 'strong,normal').split(',');
     const target = Number(process.argv[4] ?? 121);
     const count = profiles.length;
-    if (count !== 2) throw new Error('強さは2つ指定します');
+    if (count < 2 || count > 4) throw new Error('強さは2〜4つ指定します');
     if (profiles.some(p => !PROFILES[p])) throw new Error(`強さは ${Object.keys(PROFILES).join('・')} のどれかです`);
     const started = Date.now();
     const r = runMatches({ games, profiles, target });

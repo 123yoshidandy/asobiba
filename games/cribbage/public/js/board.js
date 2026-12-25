@@ -1,7 +1,7 @@
 /**
  * 得点盤（ペグボード）の絵（自作の SVG）
- * 実物は3列×2段（120穴＋ゴール）の盤だが、ここでは、各自が1本の溝（U字に折り返す）を進む簡略版にした。
- * 外側の溝が席0、内側の溝が席1。穴は目標の点の数だけ並べ、5つごとに大きい穴、区切りの数字を添える。
+ * 実物は3列×2段（120穴＋ゴール）の盤だが、ここでは、各自（4人は組ごと）が1本の溝（U字に折り返す）を進む簡略版にした。
+ * 外側の溝から順に席0・1・2。穴は目標の点の数だけ並べ、5つごとに大きい穴、区切りの数字を添える。
  * ペグは2本：前のペグが今の点、後ろのペグが、直前に点が入る前の位置（点が動いた幅が見える）。
  * 位置は、ペグの要素の transform で動かす（CSS の transition で、なめらかに進む）
  */
@@ -9,8 +9,17 @@
 const NS = 'http://www.w3.org/2000/svg';
 const X0 = 18;          // 溝の左端
 const WIDTH = 290;      // まっすぐな部分の長さ
-// 席ごとの溝：まっすぐな上の段と下の段の高さ
-const LANES = [{ top: 15, bottom: 77 }, { top: 33, bottom: 59 }];
+// 溝の数ごとの、まっすぐな上の段と下の段の高さ
+const LANE_SETS = {
+    2: [{ top: 15, bottom: 77 }, { top: 33, bottom: 59 }],
+    3: [{ top: 12, bottom: 80 }, { top: 23, bottom: 69 }, { top: 34, bottom: 58 }]
+};
+const lanesFor = (count) => LANE_SETS[count === 3 ? 3 : 2];
+// 席 seat のペグの色（自分・相手・2人目の相手）
+const colorOf = (players, seat, mine) => {
+    if (seat === mine) return 'me';
+    return players.map((_, i) => i).filter(i => i !== mine).indexOf(seat) === 1 ? 'opp2' : 'opp';
+};
 
 export const BOARD_VIEWBOX = { width: 360, height: 92 };
 
@@ -29,8 +38,8 @@ function pointAt(lane, d) {
 }
 
 // 席 seat の点 score の位置（0 点はスタート、目標の点はゴール）
-export function pegPosition(seat, score, target) {
-    const lane = LANES[seat];
+export function pegPosition(seat, score, target, count = 2) {
+    const lane = lanesFor(count)[seat];
     const clamped = Math.max(0, Math.min(target, score));
     return pointAt(lane, lengthOf(lane) * clamped / (target + 1));
 }
@@ -41,7 +50,8 @@ const groovePath = (lane) => {
 };
 
 // 盤の絵（穴まで）。ペグは、あとから renderPegs で入れる
-export function boardHtml(target) {
+export function boardHtml(target, count = 2) {
+    const LANES = lanesFor(count);
     const step = target === 121 ? 30 : 15;
     const grooves = LANES.map(lane => `<path class="groove-edge" d="${groovePath(lane)}"/><path class="groove" d="${groovePath(lane)}"/>`).join('');
     const holes = LANES.map((lane, seat) => {
@@ -71,7 +81,7 @@ export function boardHtml(target) {
     </svg>`;
 }
 
-// ペグを置く（2席×前後2本）。mine は「あなた」の席。同じ要素を使い回して、動きをなめらかにする
+// ペグを置く（溝の数×前後2本）。players は溝ごとの { score, back }、mine は「あなた」の溝。同じ要素を使い回して、動きをなめらかにする
 export function renderPegs(svg, players, target, mine) {
     const layer = svg.querySelector('.pegs');
     players.forEach((p, seat) => {
@@ -85,9 +95,9 @@ export function renderPegs(svg, players, target, mine) {
                 el.innerHTML = `<circle r="${radius}"/><circle class="shine" r="${radius * 0.4}" cx="${-radius * 0.3}" cy="${-radius * 0.3}"/>`;
                 layer.appendChild(el);
             }
-            el.classList.toggle('me', seat === mine);
-            el.classList.toggle('opp', seat !== mine);
-            const { x, y } = pegPosition(seat, score, target);
+            const color = colorOf(players, seat, mine);
+            ['me', 'opp', 'opp2'].forEach(name => el.classList.toggle(name, color === name));
+            const { x, y } = pegPosition(seat, score, target, players.length);
             el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`;
         });
     });
@@ -98,11 +108,11 @@ export function renderPegs(svg, players, target, mine) {
 // 盤の内側に、得点を書く
 export function renderBoardNames(svg, players, mine, nameOf) {
     const layer = svg.querySelector('.board-names');
-    const mineSeat = players.findIndex(p => p.id === mine);
-    const order = [mineSeat, 1 - mineSeat].filter(seat => seat >= 0);
+    const three = players.length === 3;
+    const order = [mine, ...players.map((_, i) => i).filter(i => i !== mine)].filter(seat => seat >= 0 && seat < players.length);
     layer.innerHTML = order.map((seat, i) => {
-        const x = i === 0 ? 40 : 196;
-        const cls = seat === mine ? 'me' : 'opp';
-        return `<circle class="name-dot ${cls}" cx="${x}" cy="46" r="4"/><text class="name-text" x="${x + 9}" y="50">${nameOf(seat)} <tspan class="name-score">${players[seat].score}</tspan></text>`;
+        const x = three ? [52, 142, 232][i] : i === 0 ? 40 : 196;
+        const cls = colorOf(players, seat, mine);
+        return `<circle class="name-dot ${cls}" cx="${x}" cy="46" r="4"/><text class="name-text" x="${x + 9}" y="50">${nameOf(seat, three ? 5 : 12)} <tspan class="name-score">${players[seat].score}</tspan></text>`;
     }).join('');
 }

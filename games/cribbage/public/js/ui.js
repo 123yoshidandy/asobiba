@@ -8,7 +8,7 @@
  * 1台で交代して遊ぶときは、手札が見える人が変わる前に、端末の受け渡しの確認（手札を隠す板）を出す
  */
 
-import { TARGET_CHOICES, KIND_TEXT, MIN_PLAYERS, MAX_PLAYERS, COUNT_LIMIT, cardText, cardValue, normalizeTarget, pegPoints, sortCards } from './game.js';
+import { TARGET_CHOICES, KIND_TEXT, MIN_PLAYERS, MAX_PLAYERS, COUNT_LIMIT, MAX_COUNT, cardText, cardValue, normalizeTarget, pegPoints, sortCards, sideOf } from './game.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -26,7 +26,9 @@ const GAME = 'cribbage';
 const SETTINGS_KEY = 'cribbage.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
-const OPPONENTS = { cpu: 'CPU', two: '2人（交代）' };
+const OPPONENTS = { cpu: 'CPU', two: '全員人（交代）' };
+const PLAYER_COUNTS = { 2: '2人', 3: '3人', 4: '4人（2組）' };
+const normalizePlayers = (n) => (Object.hasOwn(PLAYER_COUNTS, String(n)) ? Number(n) : 2);
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 700, crib: 480, cut: 800, play: 600, go: 800, point: 850, reset: 350, show: 500, final: 2800, score: 1000 };
 const BANNER_MS = 1100;
@@ -37,15 +39,16 @@ const without = (hand, cards) => hand.filter(c => !cards.includes(c));
 const normalizeOpponent = (id) => (Object.hasOwn(OPPONENTS, id) ? id : 'cpu');
 
 // ペギングで点が入った理由の言葉
+const COUNTING = { off: '自動', on: '自分で' };
 const pegLabel = (item) => (item.kind === 'run' ? `ラン${item.n}枚` : KIND_TEXT[item.kind]);
 const showLabel = (item) => (item.kind === 'run' ? `ラン${item.cards.length}枚` : item.kind === 'flush' ? `フラッシュ${item.cards.length}枚` : KIND_TEXT[item.kind]);
 
 function loadSettings(key = SETTINGS_KEY) {
     try {
         const saved = JSON.parse(localStorage.getItem(key) ?? '{}');
-        return { level: normalizeLevel(saved.level), target: normalizeTarget(saved.target), opponent: normalizeOpponent(saved.opponent) };
+        return { level: normalizeLevel(saved.level), target: normalizeTarget(saved.target), opponent: normalizeOpponent(saved.opponent), muggins: saved.muggins === 'on' ? 'on' : 'off', players: normalizePlayers(saved.players) };
     } catch {
-        return { level: 'normal', target: normalizeTarget(), opponent: 'cpu' };
+        return { level: 'normal', target: normalizeTarget(), opponent: 'cpu', muggins: 'off', players: 2 };
     }
 }
 
@@ -65,6 +68,7 @@ export default class UI {
         this.timer = null;
         this.lastSeq = 0;
         this.picked = [];       // 選んだ札（クリブは2枚まで・ペギングは1枚）
+        this.declared = 0;      // 自分で数える遊び方で、入力中の点
         this.highlight = null;  // 数え合わせで、内訳を押して光らせている項目の番号
         this.boardTarget = null;
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。部屋の設定で、目標の点と CPU の強さを選ぶ
@@ -76,7 +80,9 @@ export default class UI {
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
             settings: [
+                { key: 'leave', label: '途中で抜けたら', options: [{ value: 'lose', label: '出た人の負け' }, { value: 'cpu', label: 'CPU が続ける' }] },
                 { key: 'target', label: '目標点', options: TARGET_CHOICES.map(n => ({ value: String(n), label: `${n}点` })) },
+                { key: 'muggins', label: '数え方', options: Object.entries(COUNTING).map(([value, label]) => ({ value, label })) },
                 { key: 'level', label: 'CPU の強さ', options: Object.entries(LEVELS).map(([value, label]) => ({ value, label })) }
             ],
             onStart: (controller) => this.beginGame(controller),
@@ -161,13 +167,14 @@ export default class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { target, level, opponent } = this.settings;
+        const { target, level, opponent, muggins } = this.settings;
         const two = opponent === 'two';
-        const cpuName = CPU_NAMES[0];
-        const players = two
-            ? [{ name: 'プレイヤー1', isCPU: false }, { name: 'プレイヤー2', isCPU: false }]
-            : [{ name: currentUser() || 'あなた', isCPU: false }, { name: cpuName, isCPU: true }];
-        this.startGame({ players, options: { target }, level });
+        const count = normalizePlayers(this.settings.players);
+        const players = Array.from({ length: count }, (_, i) => {
+            if (two) return { name: `プレイヤー${i + 1}`, isCPU: false };
+            return i === 0 ? { name: currentUser() || 'あなた', isCPU: false } : { name: CPU_NAMES[i - 1], isCPU: true };
+        });
+        this.startGame({ players, options: { target, ...(muggins === 'on' && { muggins: true }) }, level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -200,9 +207,11 @@ export default class UI {
             saveSettings(this.settings);
             this.renderSetup();
         });
+        choose('#players', 'data-players', (b) => { this.settings.players = normalizePlayers(b.dataset.players); });
         choose('#opponent', 'data-opponent', (b) => { this.settings.opponent = normalizeOpponent(b.dataset.opponent); });
         choose('#level', 'data-level', (b) => { this.settings.level = normalizeLevel(b.dataset.level); });
         choose('#target', 'data-target', (b) => { this.settings.target = normalizeTarget(b.dataset.target); });
+        choose('#muggins', 'data-muggins', (b) => { this.settings.muggins = b.dataset.muggins === 'on' ? 'on' : 'off'; });
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
@@ -277,8 +286,10 @@ export default class UI {
     renderSetup() {
         const s = this.settings;
         const segment = (attr, value, label, on) => `<button data-${attr}="${value}" role="radio" aria-checked="${on}" class="${on ? 'on' : ''}">${label}</button>`;
-        $('#opponent').innerHTML = Object.entries(OPPONENTS).map(([key, label]) => segment('opponent', key, label, key === s.opponent)).join('');
+        $('#players').innerHTML = Object.entries(PLAYER_COUNTS).map(([key, label]) => segment('players', key, label, Number(key) === s.players)).join('');
+        $('#opponent').innerHTML = Object.entries(OPPONENTS).map(([key, label]) => segment('opponent', key, key === 'two' ? `${s.players}人（交代）` : label, key === s.opponent)).join('');
         $('#level').innerHTML = Object.entries(LEVELS).map(([key, label]) => segment('level', key, label, key === s.level)).join('');
+        $('#muggins').innerHTML = Object.entries(COUNTING).map(([key, label]) => segment('muggins', key, label, key === s.muggins)).join('');
         $('#target').innerHTML = TARGET_CHOICES.map(n => segment('target', n, `${n}点`, n === s.target)).join('');
         $('#level-row').hidden = s.opponent === 'two';
     }
@@ -304,6 +315,12 @@ export default class UI {
         return !!view && this.idle() && view.actors.includes(view.you) && !this.handoffPending();
     }
 
+    // 4人（組）で、seat が「あなた」の味方
+    isMate(seat) {
+        const view = this.view;
+        return Boolean(view?.teams) && seat !== view.you && sideOf(seat, 4) === sideOf(view.you, 4);
+    }
+
     canCrib() {
         return this.mine() && this.view.phase === 'crib' && !this.view.cribDone[this.view.you];
     }
@@ -315,7 +332,13 @@ export default class UI {
     // 数え合わせの「次へ」：数えた本人か、人が相手なら人が押す。1台で交代して遊ぶときは、端末を持っている人が押す
     canNext() {
         const view = this.view;
-        return !!view && this.idle() && view.phase === 'show' && view.actors.length > 0 && (view.actors.includes(view.you) || this.isHotseat());
+        return !!view && this.idle() && view.phase === 'show' && view.show.total !== null && view.actors.length > 0 && (view.actors.includes(view.you) || this.isHotseat());
+    }
+
+    // 自分で数える遊び方で、点を申告する番
+    canCount() {
+        const view = this.view;
+        return !!view && this.idle() && view.phase === 'show' && view.show.total === null && (view.actors.includes(view.you) || this.isHotseat());
     }
 
     // 場の合計が31を超えずに出せる札
@@ -328,7 +351,7 @@ export default class UI {
         if (this.canCrib()) {
             music.play(this.picked.includes(card) ? 'cancel' : 'select');
             if (this.picked.includes(card)) this.picked = without(this.picked, [card]);
-            else this.picked = [...this.picked, card].slice(-2);
+            else this.picked = [...this.picked, card].slice(-this.view.give);
         } else if (this.canPlayCard()) {
             if (!this.legalCards().includes(card)) return this.reject(`合計が${COUNT_LIMIT}を超えるので、その札は出せません`);
             music.play(this.picked.includes(card) ? 'cancel' : 'select');
@@ -347,7 +370,7 @@ export default class UI {
     act(act) {
         if (act === 'crib') {
             if (!this.canCrib()) return undefined;
-            if (this.picked.length !== 2) return this.reject('クリブに出す札を、2枚選びます');
+            if (this.picked.length !== this.view.give) return this.reject(`クリブに出す札を、${this.view.give}枚選びます`);
             const cards = this.picked;
             this.picked = [];
             return this.controller?.send({ type: 'crib', cards });
@@ -358,6 +381,18 @@ export default class UI {
             if (!card) return this.reject('出す札を選びます');
             this.picked = [];
             return this.controller?.send({ type: 'play', card });
+        }
+        if (act === 'minus' || act === 'plus' || act === 'plus5') {
+            if (!this.canCount()) return undefined;
+            this.declared = Math.max(0, Math.min(MAX_COUNT, this.declared + (act === 'plus' ? 1 : act === 'plus5' ? 5 : -1)));
+            music.play('select');
+            return this.renderActions();
+        }
+        if (act === 'count') {
+            if (!this.canCount()) return undefined;
+            const points = this.declared;
+            this.declared = 0;
+            return this.controller?.send({ type: 'count', points });
         }
         if (act === 'next') {
             if (!this.canNext()) return undefined;
@@ -504,10 +539,18 @@ export default class UI {
             this.display = this.withState(event, { hand: [] });
             this.picked = [];
             this.highlight = null;
+            this.declared = 0;
             this.render();
+            if (event.total === null) return STEP_MS.show;
             this.banner(event.total > 0 ? `${this.nameOf(event.owner)}：${event.total}点` : `${this.nameOf(event.owner)}：0点`);
             // 上がりを決めた数え上げは、結果の窓が出る前に読めるようにする
             return this.queue[0]?.type === 'end' ? STEP_MS.final : STEP_MS.show;
+        case 'counted':
+            this.display = this.withState(event, { hand: [] });
+            this.highlight = null;
+            this.render();
+            this.banner(event.bonus > 0 ? `${this.nameOf(event.owner)} +${event.got}・${this.nameOf((event.owner + 1) % this.view.players.length)} +${event.bonus}` : `${this.nameOf(event.owner)}：${event.got}点`);
+            return this.queue[0]?.type === 'end' ? STEP_MS.final : STEP_MS.score;
         case 'end':
             this.display = this.withState(event, { hand: [] });
             this.render();
@@ -530,6 +573,7 @@ export default class UI {
         case 'go': return music.play('cancel');
         case 'point': return music.play(event.seat === you ? 'gain' : 'notify');
         case 'show': return event.total > 0 ? music.play(event.owner === you ? 'gain' : 'notify') : undefined;
+        case 'counted': return music.play((event.owner === you ? event.got : event.bonus) > 0 ? 'gain' : 'notify');
         case 'end': return music.play(event.winners.includes(you) ? 'win' : 'lose');
         default: return undefined;
         }
@@ -538,7 +582,7 @@ export default class UI {
     // ---- ヒント ----
 
     showHint() {
-        if (!this.mine() || this.controller?.isOnline) return;
+        if (!this.mine() || this.controller?.isOnline || this.canCount()) return;
         const command = suggest(this.controller.game, this.view.you);
         if (!command) return;
         music.play('select');
@@ -552,7 +596,7 @@ export default class UI {
     markHint() {
         const can = this.mine();
         $('#hint').hidden = Boolean(this.controller?.isOnline); // ヒントはローカル対戦だけ
-        $('#hint').disabled = !can;
+        $('#hint').disabled = !can || this.canCount(); // 点の申告には、おすすめを出さない
         document.querySelectorAll('.recommended').forEach(el => el.classList.remove('recommended'));
         const hint = this.hint;
         if (!hint || this.controller?.isOnline || hint.at !== this.controller?.game.commands.length || !can) {
@@ -585,10 +629,10 @@ export default class UI {
 
     // 再生が終わったあと：選んでいた札を、今できることに合わせる。終わっていれば結果を出す
     afterIdle() {
-        const can = this.mine() || this.canNext();
+        const can = this.mine() || this.canNext() || this.canCount();
         if (!can) this.picked = [];
         else if (this.view.phase === 'play') this.picked = this.picked.filter(c => this.legalCards().includes(c)).slice(0, 1);
-        else if (this.view.phase === 'crib') this.picked = this.picked.filter(c => this.view.hand.includes(c)).slice(0, 2);
+        else if (this.view.phase === 'crib') this.picked = this.picked.filter(c => this.view.hand.includes(c)).slice(0, this.view.give);
         this.renderHand();
         this.renderCenter();
         this.renderActions();
@@ -618,13 +662,21 @@ export default class UI {
 
     renderBoard() {
         const d = this.display;
-        if (this.boardTarget !== d.target) {
-            $('#board').innerHTML = boardHtml(d.target);
-            this.boardTarget = d.target;
+        // 4人（組）の溝は2本。同じ組の2人は同じ点なので、席0・1で表す
+        const tracks = d.teams ? d.players.slice(0, 2) : d.players;
+        const key = `${d.target}-${tracks.length}`;
+        if (this.boardTarget !== key) {
+            $('#board').innerHTML = boardHtml(d.target, tracks.length);
+            this.boardTarget = key;
         }
         const svg = $('#board .board-svg');
-        renderPegs(svg, d.players, d.target, d.you);
-        renderBoardNames(svg, d.players, d.you, (seat) => escapeHtml(this.nameOf(seat)));
+        const mine = d.teams ? sideOf(d.you, 4) : d.you;
+        renderPegs(svg, tracks, d.target, mine);
+        renderBoardNames(svg, tracks, mine, (seat, max) => {
+            if (d.teams) return this.isHotseat() ? `組${seat + 1}` : seat === mine ? 'あなたの組' : '相手の組';
+            const name = this.nameOf(seat);
+            return escapeHtml(name.length > max ? `${name.slice(0, max)}…` : name);
+        });
     }
 
     // 席の様子（考え中）
@@ -634,16 +686,23 @@ export default class UI {
         return acting ? '<span class="thinking" aria-label="考えています"><i></i><i></i><i></i></span>' : '';
     }
 
+    // ほかの人の席を、左どなりから順に並べる
     renderSeats() {
         const d = this.display;
-        const p = d.players[1 - d.you];
-        const active = d.phase !== 'end' && d.actors.includes(p.id) && d.phase !== 'show';
-        const backs = Array.from({ length: p.count }, () => backHtml()).join('');
-        const dealer = d.dealer === p.id ? '<span class="s-tag" title="このハンドの親（クリブを数える）">親</span>' : '';
-        $('#seats').innerHTML = `<div class="seat ${active ? 'active' : ''}" data-seat="${p.id}">
-            <div class="s-line"><span class="s-name">${escapeHtml(this.nameOf(p.id))}</span>${dealer}${this.thinkingHtml(p.id)}<span class="s-score">${p.score}点</span></div>
+        const n = d.players.length;
+        const seats = Array.from({ length: n - 1 }, (_, k) => d.players[(d.you + k + 1) % n]).map(p => {
+            const active = d.phase !== 'end' && d.actors.includes(p.id) && d.phase !== 'show';
+            const backs = Array.from({ length: p.count }, () => backHtml()).join('');
+            const dealer = d.dealer === p.id ? '<span class="s-tag" title="このハンドの親（クリブを数える）">親</span>' : '';
+            const mate = this.isMate(p.id) ? '<span class="s-tag">味方</span>' : '';
+            // 3人以上は幅が狭いので、点は得点盤に任せる
+            const score = n === 2 ? `<span class="s-score">${p.score}点</span>` : '';
+            return `<div class="seat ${active ? 'active' : ''}" data-seat="${p.id}">
+            <div class="s-line"><span class="s-name">${escapeHtml(this.nameOf(p.id))}</span>${mate}${dealer}${this.thinkingHtml(p.id)}${score}</div>
             <div class="opp-hand" aria-label="手札 ${p.count}枚">${backs}</div>
         </div>`;
+        });
+        $('#seats').innerHTML = seats.join('');
     }
 
     renderMe() {
@@ -663,18 +722,19 @@ export default class UI {
             $('#center').innerHTML = this.showHtml(d);
             return;
         }
-        const cribOwner = d.dealer === d.you ? 'あなたの' : '相手の';
+        const cribOwner = d.dealer === d.you ? 'あなたの' : this.isMate(d.dealer) ? '味方の' : '相手の';
         const starter = d.starter ? cardHtml(d.starter) : backHtml();
         const cribCards = Array.from({ length: Math.min(4, Math.ceil(d.cribCount / 1)) }, (_, i) => `<span class="crib-card" style="--i:${i}">${backHtml()}</span>`).join('');
         const inPlay = d.phase === 'play';
         const count = inPlay ? `<div class="count-box" aria-label="場の合計"><span>合計</span><b>${d.count}</b><span class="limit">/ ${COUNT_LIMIT}</span></div>` : '';
-        const sequence = inPlay ? `<div class="sequence" aria-label="場の札">${d.sequence.map(s => `<span class="seq-card ${s.seat === d.you ? 'mine' : 'theirs'}">${cardHtml(s.card)}</span>`).join('')}</div>` : '';
+        const sequence = inPlay ? `<div class="sequence" aria-label="場の札">${d.sequence.map(s => `<span class="seq-card ${s.seat === d.you || this.isMate(s.seat) ? 'mine' : 'theirs'}">${cardHtml(s.card)}</span>`).join('')}</div>` : '';
         const hotseat = this.isHotseat();
         const ownerName = d.dealer === d.you ? (hotseat ? `${this.nameOf(d.you)}` : 'あなた') : this.nameOf(d.dealer);
         let note = '';
         if (d.phase === 'crib') {
-            note = d.cribDone[d.you] ? '相手がクリブに出すのを待っています'
-                : `手札から2枚を、<b>${escapeHtml(ownerName)}のクリブ</b>に出します${d.dealer === d.you ? '（自分の得点になります）' : '（相手の得点になります）'}`;
+            const gets = d.dealer === d.you ? '自分' : this.isMate(d.dealer) ? '味方' : '相手';
+            note = d.cribDone[d.you] ? 'ほかの人がクリブに出すのを待っています'
+                : `手札から${d.give}枚を、<b>${escapeHtml(ownerName)}のクリブ</b>に出します（${gets}の得点になります）`;
         } else if (inPlay) {
             note = d.turn === d.you ? `札を1枚出します（合計${COUNT_LIMIT}まで）` : `<b>${escapeHtml(this.nameOf(d.turn))}</b>の番`;
         }
@@ -693,13 +753,15 @@ export default class UI {
         const hl = this.highlight === null ? new Set() : new Set(show.items[this.highlight]?.cards ?? []);
         const cardsHtml = show.cards.map(c => cardHtml(c, { cls: hl.has(c) ? 'hl' : hl.size > 0 ? 'dim' : '' })).join('');
         const starter = cardHtml(show.starter, { cls: `starter ${hl.has(show.starter) ? 'hl' : hl.size > 0 ? 'dim' : ''}` });
-        const rows = show.items.map((item, i) => `<li data-idx="${i}" class="${this.highlight === i ? 'on' : ''}" role="button" tabindex="0">
+        const rows = (show.total === null ? [] : show.items).map((item, i) => `<li data-idx="${i}" class="${this.highlight === i ? 'on' : ''}" role="button" tabindex="0">
             <span class="it-kind">${showLabel(item)}</span>
             <span class="it-cards">${item.cards.map(c => cardHtml(c, { cls: 'mini' })).join('')}</span>
             <b class="it-pts">+${item.points}</b></li>`).join('');
-        const empty = show.items.length === 0 ? '<li class="none"><span class="it-kind">点なし</span></li>' : '';
+        const empty = show.total === null ? '<li class="none"><span class="it-kind">点を数えて申告します。内訳は、そのあと出ます</span></li>'
+            : show.items.length === 0 ? '<li class="none"><span class="it-kind">点なし</span></li>' : '';
+        const note = show.declared === undefined ? '' : `<span class="show-declared">申告 ${show.declared}点${show.bonus > 0 ? `・相手 +${show.bonus}` : ''}</span>`;
         return `<div class="show-panel">
-            <div class="show-head"><span class="show-who">${who}</span><span class="show-total">${show.total}点</span></div>
+            <div class="show-head"><span class="show-who">${who}</span>${note}<span class="show-total">${show.total === null ? '?' : show.total}点</span></div>
             <div class="show-cards">${cardsHtml}<span class="plus">＋</span>${starter}</div>
             <ul class="show-items">${rows}${empty}</ul>
         </div>`;
@@ -755,8 +817,9 @@ export default class UI {
         const label = (text, cls = '') => `<span class="act-label ${cls}">${text}</span>`;
         if (this.canCrib()) {
             const n = this.picked.length;
-            html = `${label(n === 2 ? `${this.picked.map(cardText).join(' ')}を、クリブに出します` : `クリブに出す札を、あと${2 - n}枚選びます`, n === 2 ? '' : 'muted')}<div class="act-buttons">
-                <button class="btn primary" data-act="crib" ${n === 2 ? '' : 'disabled'}>クリブに出す</button></div>`;
+            const ready = n === view.give;
+            html = `${label(ready ? `${this.picked.map(cardText).join(' ')}を、クリブに出します` : `クリブに出す札を、あと${view.give - n}枚選びます`, ready ? '' : 'muted')}<div class="act-buttons">
+                <button class="btn primary" data-act="crib" ${ready ? '' : 'disabled'}>クリブに出す</button></div>`;
         } else if (this.canPlayCard()) {
             const card = this.picked[0];
             let text = `出す札を選びます（合計${view.count}）`;
@@ -769,17 +832,26 @@ export default class UI {
             }
             html = `${label(text, cls)}<div class="act-buttons">
                 <button class="btn primary" data-act="play" ${card ? '' : 'disabled'}>出す</button></div>`;
+        } else if (this.canCount()) {
+            const who = this.isHotseat() ? `${escapeHtml(this.nameOf(view.show.owner))}：` : '';
+            html = `${label(`${who}この札の点を申告します`, 'muted')}<div class="act-buttons count-buttons">
+                <button class="btn secondary" data-act="minus" aria-label="1点減らす">−</button>
+                <b class="count-value">${this.declared}点</b>
+                <button class="btn secondary" data-act="plus" aria-label="1点増やす">＋</button>
+                <button class="btn secondary" data-act="plus5" aria-label="5点増やす">＋5</button>
+                <button class="btn primary" data-act="count">申告</button></div>`;
         } else if (this.canNext()) {
             const show = view.show;
-            const last = show.step === 2;
-            html = `${label(last ? '次のハンドへ進みます' : show.step === 0 ? '次は、親の手札を数えます' : '次は、クリブを数えます', 'muted')}<div class="act-buttons">
+            const n = view.players.length;
+            const next = show.kind === 'crib' ? '次のハンドへ進みます' : show.step === n - 1 ? '次は、クリブを数えます' : show.step === n - 2 ? '次は、親の手札を数えます' : '次の人の手札を数えます';
+            html = `${label(next, 'muted')}<div class="act-buttons">
                 <button class="btn primary" data-act="next">次へ</button></div>`;
         } else if (this.idle() && view.phase === 'crib' && view.cribDone[view.you]) {
-            html = label('相手のクリブを待っています', 'muted');
+            html = label('ほかの人のクリブを待っています', 'muted');
         } else if (this.idle() && view.phase === 'play' && view.turn !== view.you) {
             html = label(`${escapeHtml(this.nameOf(view.turn))}の番`, 'muted');
         } else if (this.idle() && view.phase === 'show') {
-            html = label(`${escapeHtml(this.nameOf(view.actors[0]))}が「次へ」を押すのを待っています`, 'muted');
+            html = label(`${escapeHtml(this.nameOf(view.actors[0]))}が${view.show.total === null ? '数えています' : '「次へ」を押すのを待っています'}`, 'muted');
         }
         $('#actions').innerHTML = html;
         this.markHint();
@@ -813,7 +885,9 @@ export default class UI {
         const you = this.view.you;
         const hotseat = this.isHotseat();
         const winner = winners[0];
-        $('#result-title').textContent = !hotseat && winners.includes(you) ? 'あなたの勝ち' : `${players[winner].name}の勝ち`;
+        const mine = winners.length > 1 ? 'あなたの組の勝ち' : 'あなたの勝ち';
+        const theirs = winners.length > 1 ? `${winners.map(seat => players[seat].name).join('・')}の組の勝ち` : `${players[winner].name}の勝ち`;
+        $('#result-title').textContent = !hotseat && winners.includes(you) ? mine : theirs;
         $('#result-list').innerHTML = [...players.keys()].sort((a, b) => scores[b] - scores[a]).map((seat, i) => `<li class="${winners.includes(seat) ? 'winner' : ''} ${seat === you && !hotseat ? 'mine' : ''}">
             <span class="r-rank">${i + 1}</span><span class="r-name">${escapeHtml(this.nameOf(seat))}</span>
             <b class="r-score">${scores[seat]}</b></li>`).join('');

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Game, {
     breakdownText,
-    DECK, DEAL_SIZE, normalizeTarget, sortCards, cardValue, pegPoints, scoreHand
+    DECK, dealSize, normalizeTarget, sortCards, cardValue, pegPoints, scoreHand
 } from '../public/js/game.js';
 import { players, makeGame, setupPlay, startPlaying, send, snapshot } from './helpers.js';
 
@@ -99,7 +99,7 @@ describe('はじめの配り方とクリブ', () => {
     it('6枚ずつ配り、残り40枚。まず、クリブに2枚出す', () => {
         const game = makeGame(1);
         expect(game.phase).toBe('crib');
-        expect(game.players.map(p => p.hand.length)).toEqual([DEAL_SIZE, DEAL_SIZE]);
+        expect(game.players.map(p => p.hand.length)).toEqual([dealSize(2), dealSize(2)]);
         expect(game.deck.length).toBe(52 - 12);
         expect(new Set([...game.players[0].hand, ...game.players[1].hand, ...game.deck]).size).toBe(52);
         expect(game.actors().sort()).toEqual([0, 1]);

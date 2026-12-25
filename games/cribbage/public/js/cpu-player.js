@@ -6,20 +6,22 @@
  * - easy（やさしい）：クリブに出す札も、出す札も、ほとんどでたらめ（ときどき、ふつうの選び方をする）
  * - normal（ふつう）：クリブには、手札4枚の点が最も高くなるように2枚を出す（クリブの得失は考えない）。
  *   ペギングは、その場で最も点が入る札を出す（同じなら、でたらめ）。ときどき（5%）考えずに出す
+ * - 3人・4人：クリブに出すのは1枚。4人は、親が味方ならクリブを加点・相手なら減点にする。ペギングの返しは、次に出す人（味方なら加点）で見積もる
  * - strong（つよい）：クリブに出す2枚を、期待値で選ぶ。手札4枚は、まだ見えていないスターター（46枚）の平均の点で比べ、
  *   クリブは、親なら自分に入る点・親でなければ相手に入る点を、相手の2枚とスターターを見えていない札から引いた見本で見積もって足し引きする。
  *   ペギングは、その場の点から、相手が次に出して取れそうな点（見えていない札の確率から見積もる）を引いて選ぶ
+ * - 自分で数える遊び方：つよいは正しく数える。ふつうは15%、やさしいは40%で、内訳を1つ数え落とす
  * - ヒントにも strong の決め方を使う（選んだ強さに左右されない）
  */
 
-import { DECK, COUNT_LIMIT, cardValue, pegPoints, scoreHand } from './game.js';
+import { DECK, COUNT_LIMIT, KEEP_SIZE, cardValue, pegPoints, scoreHand, sideOf } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
-    easy: { name: 'easy', crib: 'random', play: 'random', sensible: 0.15 },
-    normal: { name: 'normal', crib: 'hand', play: 'greedy', blunder: 0.05 },
+    easy: { name: 'easy', crib: 'random', play: 'random', sensible: 0.15, miss: 0.4 },
+    normal: { name: 'normal', crib: 'hand', play: 'greedy', blunder: 0.05, miss: 0.15 },
     strong: { name: 'strong', crib: 'expect', play: 'expect' },
     random: { name: 'random', crib: 'random', play: 'random', sensible: 0 }    // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
 };
@@ -62,9 +64,10 @@ export function runCpuStep(game, seat, profile) {
         console.error(error);
     }
     if (command && game.applyCommand(seat, command)) return true;
+    if (game.counting()) return game.applyCommand(seat, { type: 'count', points: 0 });
     if (game.phase === 'show') return game.applyCommand(seat, { type: 'next' });
     const hand = game.players[seat].hand;
-    if (game.phase === 'crib') return game.applyCommand(seat, { type: 'crib', cards: hand.slice(0, 2) });
+    if (game.phase === 'crib') return game.applyCommand(seat, { type: 'crib', cards: hand.slice(0, game.giveCount) });
     return game.applyCommand(seat, { type: 'play', card: hand.find(c => game.count + cardValue(c) <= COUNT_LIMIT) });
 }
 
@@ -73,7 +76,15 @@ export function runCpuStep(game, seat, profile) {
 function decide(view, random, profile) {
     if (view.phase === 'crib') return { type: 'crib', cards: chooseCrib(view, random, profile) };
     if (view.phase === 'play') return { type: 'play', card: choosePlay(view, random, profile) };
+    if (view.phase === 'show' && view.show.total === null) return { type: 'count', points: countShow(view.show, random, profile) };
     return { type: 'next' };
+}
+
+// ショウの申告。強さによって、内訳を1つ数え落とす
+function countShow(show, random, profile) {
+    const { items, total } = scoreHand(show.cards, show.starter, { crib: show.kind === 'crib' });
+    if (items.length === 0 || random() >= (profile.miss ?? 0)) return total;
+    return total - items[Math.floor(random() * items.length)].points;
 }
 
 const pick = (list, random) => list[Math.floor(random() * list.length)];
@@ -92,8 +103,9 @@ function best(candidates, score, random) {
     return pick(found, random);
 }
 
-// 6枚から2枚を選ぶ組み合わせ（出す2枚と、残す4枚）
+// 6枚から2枚（3人・4人は5枚から1枚）を選ぶ組み合わせ（出す札と、残す4枚）
 function discardOptions(hand) {
+    if (hand.length === KEEP_SIZE + 1) return hand.map((card, i) => ({ give: [card], keep: hand.filter((_, k) => k !== i) }));
     const options = [];
     for (let i = 0; i < hand.length; i++) {
         for (let j = i + 1; j < hand.length; j++) {
@@ -108,14 +120,15 @@ function chooseCrib(view, random, profile) {
     const level = profile.crib;
     if (level === 'random' && random() >= (profile.sensible ?? 0)) return pick(options, random).give;
     if (level === 'expect') {
-        const dealer = view.dealer === view.you;
+        const dealer = sideOf(view.dealer, view.players.length) === sideOf(view.you, view.players.length);
+        const rest = KEEP_SIZE - (view.hand.length - KEEP_SIZE); // クリブのうち、自分が出さない分
         const seen = new Set(view.hand);
         const starters = DECK.filter(c => !seen.has(c));
         // クリブは、相手の2枚とスターターを見えていない札から引いた見本（どの組み合わせにも同じ見本）で数える
-        const samples = Array.from({ length: CRIB_SAMPLES }, () => sampleCards(starters, 3, random));
+        const samples = Array.from({ length: CRIB_SAMPLES }, () => sampleCards(starters, rest + 1, random));
         const value = ({ give, keep }) => {
             const hand = starters.reduce((sum, s) => sum + scoreHand(keep, s).total, 0) / starters.length;
-            const crib = samples.reduce((sum, [a, b, starter]) => sum + scoreHand([...give, a, b], starter, { crib: true }).total, 0) / samples.length;
+            const crib = samples.reduce((sum, drawn) => sum + scoreHand([...give, ...drawn.slice(0, rest)], drawn[rest], { crib: true }).total, 0) / samples.length;
             return hand + (dealer ? 1 : -1) * crib;
         };
         return best(options, value, random).give;
@@ -148,14 +161,16 @@ function choosePlay(view, random, profile) {
     return best(legal, immediate, random);
 }
 
-// 見えていない札（相手の手札・山札・クリブ）から、相手が次に出して取れそうな点を見積もる。
-// 見えていない札は、どれも同じ確率（相手の残り枚数 / 見えていない札の数）で、相手の手札にあるとみなす
+// 見えていない札（ほかの人の手札・山札・クリブ）から、次の人が出して取れそうな点を見積もる。
+// 見えていない札は、どれも同じ確率（次の人の残り枚数 / 見えていない札の数）で、相手の手札にあるとみなす
 function expectedPlay(view, sequence, immediate) {
     const known = new Set([...view.hand, ...view.myCrib, ...view.players.flatMap(p => p.played)]);
     if (view.starter) known.add(view.starter);
     const unseen = DECK.filter(c => !known.has(c));
-    const opp = view.players[1 - view.you];
-    const chance = unseen.length > 0 ? Math.min(1, opp.count / unseen.length) : 0;
+    const n = view.players.length;
+    const opp = view.players.map((_, k) => view.players[(view.you + k + 1) % n]).find(p => p.id !== view.you && p.count > 0);
+    const chance = opp && unseen.length > 0 ? Math.min(1, opp.count / unseen.length) : 0;
+    const against = opp && sideOf(opp.id, n) === sideOf(view.you, n) ? -1 : 1; // 次が味方なら、返しは得になる
     return (card) => {
         const points = immediate(card);
         const after = [...sequence, card];
@@ -169,6 +184,6 @@ function expectedPlay(view, sequence, immediate) {
         }
         // 31になって場が流れるときは、相手の返しはない。出し切るときの1点（ラスト）は、残りの札が少ないほうへ寄せる
         const rest = view.hand.length - 1;
-        return points - (count === COUNT_LIMIT ? 0 : reply) + (rest === 0 ? 0.6 : 0) + cardValue(card) * 0.02;
+        return points - (count === COUNT_LIMIT ? 0 : against * reply) + (rest === 0 ? 0.6 : 0) + cardValue(card) * 0.02;
     };
 }

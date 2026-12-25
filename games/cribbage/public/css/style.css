@@ -153,6 +153,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .segment button { min-width: 72px; height: 34px; padding: 0 8px; border: none; border-radius: 8px; background: none; color: var(--muted); font-size: 15px; font-weight: 800; white-space: nowrap; cursor: pointer; }
 .segment button.on { color: #2b1d00; background: var(--accent); }
 #opponent button { min-width: 108px; }
+.more-settings { align-self: center; text-align: center; }
+.more-settings summary { min-height: 30px; line-height: 30px; font-size: 13px; font-weight: 800; color: var(--muted); cursor: pointer; }
 
 /* ---- ゲーム画面 ---- */
 
@@ -193,6 +195,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .peg .shine { stroke: none; fill: rgba(255, 255, 255, .55); }
 .peg.me circle:not(.shine) { fill: var(--peg-me); }
 .peg.opp circle:not(.shine) { fill: var(--peg-opp); }
+.peg.opp2 circle:not(.shine), .name-dot.opp2 { fill: #48b26b; }
 .peg[data-kind="back"] { opacity: .8; }
 .name-dot { stroke: #fff; stroke-width: 1; }
 .name-dot.me { fill: var(--peg-me); }
@@ -271,6 +274,10 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .show-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 0 6px; font-weight: 800; }
 .show-who { font-size: 14px; color: var(--accent); }
 .show-total { font-size: 24px; color: var(--gold); }
+.show-declared { margin-left: auto; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.count-buttons { display: flex; align-items: center; gap: 6px; }
+.count-buttons .btn { min-width: 44px; padding-left: 10px; padding-right: 10px; white-space: nowrap; }
+.count-value { min-width: 46px; text-align: center; font-size: 20px; color: var(--gold); white-space: nowrap; }
 .show-cards { display: flex; align-items: center; justify-content: center; gap: 4px; }
 .show-cards .card { --cw: 42px; --ch: 58px; }
 .show-cards .plus { padding: 0 3px; font-weight: 800; color: var(--muted); }
