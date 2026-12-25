@@ -87,6 +87,10 @@ export const SPAWN_X = { I: 3, O: 4, T: 3, S: 3, Z: 3, J: 3, L: 3 };
 // 壁・床・ほかのブロックにぶつかったときに、回したあとにずらして試す位置（左右 1〜2 マスと、1 マス上）。前にあるものから試す
 export const KICKS = [[0, 0], [-1, 0], [1, 0], [-2, 0], [2, 0], [0, -1]];
 
+// 対戦で下からせり上がる、おじゃまの列のマス（ブロックの種類ではない）
+export const GARBAGE = 99;
+INFO.G = { name: 'おじゃま', color: '#8d88a8', dark: '#4f4a6b' };
+
 // 種類の数（盤の中の値）
 export const cellValue = (type) => ALL.indexOf(type) + 1;
-export const typeOf = (value) => ALL[value - 1] ?? null;
+export const typeOf = (value) => (value === GARBAGE ? 'G' : ALL[value - 1] ?? null);

@@ -8,11 +8,12 @@
  *   phase：'countdown'（はじめの 3 秒）→ 'play' → 'over'（出口がふさがれた）か 'done'（40 列を消した・2 分が経った）
  *   操作：{ type: 'move', dir: -1|1 }・{ type: 'rotate', dir: 1|-1 }・{ type: 'soft', down }・{ type: 'hard' }・{ type: 'hold' }
  *   遊び方（options。どのモードにも重ねられる）：penta（5 マスのブロック。盤は 12 列）・invisible（固まって少したつと見えなくなる。終わると全部見える）
+ *   対戦（versus.js）：game.afterLock(消した列の数) を、固まって次が出る前に呼ぶ（ふつうは null）。下から列を足すのは raiseRows
  *   できごと（game.emit が設定されていれば呼ぶ。音・光り用）：start・move・rotate・soft・hard・lock・clear・level・hold・over・done
  */
 
 import { createRandom, shuffle } from './random.js';
-import { CELLS, KICKS, PENTAS, PIECES, SIZE, SPAWN_X, cellValue } from './pieces.js';
+import { CELLS, GARBAGE, KICKS, PENTAS, PIECES, SIZE, SPAWN_X, cellValue } from './pieces.js';
 
 export const COLS = 10;
 export const ROWS = 20;
@@ -96,6 +97,7 @@ export function createGame(seed, mode = 'marathon', options = {}) {
         lockResets: 0,
         lowest: 0,
         log: [],
+        afterLock: null,
         emit: null
     };
     if (game.invisible) game.lockedAt = emptyBoard(game.cols);
@@ -214,8 +216,22 @@ function lockPiece(game) {
     } else {
         game.combo = -1;
     }
+    if (game.afterLock) {
+        game.afterLock(full.length);
+        if (game.phase !== 'play') return;
+    }
     game.holdUsed = false;
     spawn(game);
+}
+
+// 下から列を足す（対戦のおじゃまの列）。holes は足す列ごとの穴の位置（上から順）。ブロックが盤の上へ押し出されたら終わり
+export function raiseRows(game, holes) {
+    const n = holes.length;
+    if (!n) return;
+    const lost = game.board.slice(0, n).some(row => row.some(Boolean));
+    game.board = [...game.board.slice(n), ...holes.map(hole => Array.from({ length: game.cols }, (_, x) => (x === hole ? 0 : GARBAGE)))];
+    if (game.lockedAt) game.lockedAt = [...game.lockedAt.slice(n), ...holes.map(() => new Array(game.cols).fill(game.t))];
+    if (lost) finish(game, 'over', 'garbage');
 }
 
 // ---------- 操作 ----------

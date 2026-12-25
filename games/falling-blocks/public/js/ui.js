@@ -5,6 +5,7 @@
  * 足りなかった分は、次のフレームで続けて進める（1 回に進めるフレームの数には上限がある）
  * 入力：
  *   スマホ      「ボタン」（画面の下）か「スワイプ」（盤をなぞる。gesture.js）をタイトルで選ぶ
+ * CPU との対戦（versus.js）：this.match に対戦、this.game は自分の盤。進めるのは stepVersus、操作は applyVersus
  * オンライン（同じシードで 2 分間の得点を競う）：配られたシードのゲームを beginOnline で出す。時間は、始まってから終わるまでの間だけ進める（race.canPlay()）
  *   一時停止・成績・最高記録は使わない。1 フレームごとに race.changed()（記録は race が差分で送る）。結果は対戦の終わりに順位の窓で出す
  */
@@ -17,6 +18,8 @@ import { createSwipe } from './gesture.js';
 import { CELL, COLORS, geoOf, drawBoard, drawPlayfield, sceneOf, isStill } from './render.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { createSeed } from './random.js';
+import { VERSUS_LEVELS, applyVersus, createVersus, stepVersus } from './versus.js';
+import { drawVersus, versusGeo } from './versus-view.js';
 import { bestText, formatClock, formatFrames, formatScore, normalizeStats, recordGame, resultTitle } from './stats.js';
 import { load, save } from './storage.js';
 import { music, playSong, songForLevel } from './music.js';
@@ -36,6 +39,7 @@ export const normalizeSettings = (raw) => ({
     touch: raw?.touch === 'swipe' ? 'swipe' : 'buttons',
     // 遊び方（選んだときだけ持つ）
     ...(raw?.coop === 'two' || raw?.coop === 'cpu' ? { coop: raw.coop } : {}),
+    ...(raw?.coop !== 'two' && raw?.coop !== 'cpu' && Object.hasOwn(VERSUS_LEVELS, raw?.versus ?? '') ? { versus: raw.versus } : {}),   // CPU との対戦（強さ）
     ...(raw?.penta === true ? { penta: true } : {}),
     ...(raw?.invisible === true ? { invisible: true } : {})
 });
@@ -48,6 +52,7 @@ export default class UI {
         this.settings = normalizeSettings(load('settings'));
         this.stats = normalizeStats(load('stats'));
         this.game = null;
+        this.match = null;              // CPU との対戦中だけ
         this.paused = false;
         this.resumeLeft = 0;            // 再開の数えの残り（秒）。この間はゲームを進めない
         this.resultShown = false;
@@ -86,13 +91,17 @@ export default class UI {
     // ---------- 設定（モード・スマホの操作） ----------
 
     applySettings() {
-        const { mode, touch, coop } = this.settings;
+        const { mode, touch, coop, versus } = this.settings;
         document.querySelectorAll('.mode-btn').forEach(b => b.setAttribute('aria-checked', String(b.dataset.mode === mode)));
         document.querySelectorAll('.touch-btn').forEach(b => b.setAttribute('aria-checked', String(b.dataset.touch === touch)));
         document.querySelectorAll('.variant-btn').forEach(b => b.setAttribute('aria-pressed', String(Boolean(this.settings[b.dataset.variant]))));
-        document.querySelectorAll('.coop-btn').forEach(b => b.setAttribute('aria-checked', String(b.dataset.coop === (coop ?? 'none'))));
+        document.querySelectorAll('.coop-btn').forEach(b => b.setAttribute('aria-checked', String(b.dataset.coop === (versus ? 'versus' : coop ?? 'none'))));
+        // 対戦はモードが決まっている（あふれるまで）ので、モードの列のかわりに強さの列を出す
+        document.querySelectorAll('.level-btn').forEach(b => b.setAttribute('aria-checked', String(b.dataset.level === versus)));
+        $('mode-row').hidden = Boolean(versus);
+        $('level-row').hidden = !versus;
         document.querySelectorAll('.variant-btn').forEach(b => { b.disabled = Boolean(coop); });
-        const notes = [MODES[mode].note];
+        const notes = [versus ? '列を消して相手に送る' : MODES[mode].note];
         if (coop) notes.push(coop === 'cpu' ? 'CPU の相棒と広い盤' : '1台を2人で持って広い盤');
         else if (this.settings.penta) notes.push('5マス：盤は12列');
         if (!coop && this.settings.invisible) notes.push('固まると2秒で見えなくなる');
@@ -103,7 +112,10 @@ export default class UI {
     }
 
     setSetting(name, value) {
-        this.settings = normalizeSettings({ ...this.settings, [name]: value });
+        let change = { [name]: value };
+        // 協力と対戦は、どちらかだけ
+        if (name === 'coop') change = value === 'versus' ? { coop: null, versus: this.settings.versus ?? 'normal' } : { coop: value, versus: null };
+        this.settings = normalizeSettings({ ...this.settings, ...change });
         save('settings', this.settings);
         this.applySettings();
     }
@@ -118,6 +130,7 @@ export default class UI {
     showTitle() {
         this.stopLoop();
         this.game = null;
+        this.match = null;
         this.releaseInputs();
         this.showScreen('title');
         this.renderRecord();
@@ -159,7 +172,13 @@ export default class UI {
     startGame() {
         const seed = createSeed();
         this.inRace = false;
-        const { mode, penta, invisible, coop } = this.settings;
+        const { mode, penta, invisible, coop, versus } = this.settings;
+        if (versus) {
+            const match = createVersus(seed, { level: versus, penta, invisible });
+            this.enter(match.players[0], match);
+            this.addLog(`CPUとの対戦（${VERSUS_LEVELS[versus]}）${this.variantSuffix({ penta, invisible })}を始めた`);
+            return;
+        }
         this.enter(coop ? createCoop(seed, mode, { coop }) : createGame(seed, mode, { penta, invisible }));
         this.addLog(`${MODES[mode].label}${this.variantSuffix(this.settings)}を始めた`);
     }
@@ -189,8 +208,10 @@ export default class UI {
         document.querySelectorAll('dialog[open]').forEach(d => d.close()); // 競争の順位の窓も含めて閉じる
     }
 
-    enter(game) {
+    enter(game, match = null) {
         this.game = game;
+        this.match = match;
+        if (match) match.emit = (event) => this.onVersus(event);
         this.game.emit = (event) => this.onEvent(event);
         this.started = Date.now();
         this.paused = false;
@@ -224,11 +245,15 @@ export default class UI {
     record() {
         if (this.outcome) return;
         const game = this.game;
-        const result = game.coop ? coopSummary(game) : summary(game);
+        const match = this.match;
+        const result = match
+            ? { ...summary(game), versus: match.level, won: match.winner === 0, draw: match.winner === null, sent: match.sent[0] }
+            : game.coop ? coopSummary(game) : summary(game);
         const { best } = recordGame(this.stats, result);
         save('stats', this.stats);
-        const outcome = result.mode === 'sprint' ? (result.cleared ? 'win' : 'loss') : null;
-        const variant = variantKey(result);
+        const outcome = match ? (result.draw ? null : result.won ? 'win' : 'loss')
+            : result.mode === 'sprint' ? (result.cleared ? 'win' : 'loss') : null;
+        const variant = [match && `versus-${match.level}`, variantKey(result)].filter(Boolean).join('-');
         recordResult({ game: GAME, id: `${GAME}-${game.seed}-${result.mode}${variant ? `-${variant}` : ''}-${this.started}`, outcome });
         this.outcome = { result, best };
     }
@@ -238,6 +263,10 @@ export default class UI {
         this.resultShown = true;
         const { result, best } = this.outcome;
         this.releaseInputs();
+        if (result.versus) {
+            this.finishVersus(result);
+            return;
+        }
 
         const title = resultTitle(result, best);
         const toppedOut = result.mode === 'ultra' && result.reason !== 'time';
@@ -263,6 +292,35 @@ export default class UI {
         bestLine.hidden = false;
         bestLine.textContent = best ? '記録を更新しました' : bestText(this.stats, result.mode, result);
         this.openDialog($('result'));
+    }
+
+    finishVersus(result) {
+        const rows = [['送った列', `${result.sent} 列`], ['消した列', `${result.lines} 列`], ['得点', formatScore(result.score)], ['ブロック', `${result.pieces} 個`], ['最大のコンボ', `${Math.max(0, result.maxCombo)} 回`]];
+        music.play(result.won ? 'win' : result.draw ? 'notify' : 'lose');
+        $('result-title').textContent = result.won ? '勝ちです！' : result.draw ? '引き分け' : '負けです';
+        $('result-mode').textContent = `CPUとの対戦（${VERSUS_LEVELS[result.versus]}）${this.variantSuffix(result)}`;
+        $('result-main').textContent = formatFrames(result.frames);
+        $('result-list').innerHTML = rows.map(([name, value]) => `<dt>${name}</dt><dd>${value}</dd>`).join('');
+        const record = $('result-best');
+        record.hidden = false;
+        record.textContent = bestText(this.stats, result.mode, result);
+        this.openDialog($('result'));
+    }
+
+    // 対戦のできごと（来る列・送った列・せり上がり）
+    onVersus(event) {
+        if (event.type === 'sudden') {
+            this.toast('長引いたので、両方に列が来ます');
+        } else if (event.type === 'incoming' && event.to === 0) {
+            this.toast(`${event.rows} 列が来ます`);
+            this.addLog(`${event.rows} 列が来ることになった`);
+        } else if (event.type === 'incoming') {
+            this.addLog(`相手へ ${event.rows} 列を送った`);
+        } else if (event.type === 'rise' && event.to === 0) {
+            music.play('notify', { volume: 0.6 });
+            this.shake = Math.max(this.shake, 6);
+            this.addLog(`下から ${event.rows} 列がせり上がった`);
+        }
     }
 
     // ---------- ループ ----------
@@ -292,7 +350,8 @@ export default class UI {
             const dir2 = this.rep2.step();
             if (dir2) this.send(1, { type: 'move', dir: dir2 });
         }
-        if (game.coop) stepCoop(game);
+        if (this.match) stepVersus(this.match);
+        else if (game.coop) stepCoop(game);
         else step(game);
         const count = Math.ceil(game.countdown / FPS);
         if (game.phase === 'countdown' && count !== this.lastCount) {
@@ -350,7 +409,7 @@ export default class UI {
         const field = $('field');
         const rect = field.getBoundingClientRect();
         if (!rect.width || !rect.height) return;
-        const geo = this.game?.coop ? COOP_GEO : geoOf(this.game?.cols);
+        const geo = this.geo();
         const scale = Math.min((rect.width - 4) / geo.W, (rect.height - 4) / geo.H);
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         this.view = { scale, dpr };
@@ -362,10 +421,15 @@ export default class UI {
         this.drawnStill = false;   // 大きさを変えると消えるので、描き直す
     }
 
+    geo() {
+        if (this.game?.coop) return COOP_GEO;
+        return this.match ? versusGeo(this.game.cols) : geoOf(this.game?.cols);
+    }
+
     render() {
         const { ctx, game } = this;
         if (!ctx || !game) return;
-        const k = this.canvas.width / (game.coop ? COOP_GEO : geoOf(game.cols)).W;
+        const k = this.canvas.width / this.geo().W;
         ctx.setTransform(k, 0, 0, k, 0, 0);
         if (this.shake > 0 && !this.reduceMotion.matches) {
             ctx.translate((Math.random() - 0.5) * this.shake * 0.5, (Math.random() - 0.5) * this.shake * 0.5);
@@ -374,6 +438,10 @@ export default class UI {
         const banner = this.resumeLeft > 0 ? String(Math.ceil(this.resumeLeft)) : null;
         if (game.coop) {
             drawCoop(ctx, game, { flash, banner });
+            return;
+        }
+        if (this.match) {
+            drawVersus(ctx, this.match, { flash, banner });
             return;
         }
         const scene = sceneOf(game, { flash });
@@ -465,7 +533,7 @@ export default class UI {
                 break;
             case 'over':
                 this.shake = 12;
-                this.addLog(event.reason === 'lockout' ? '出口の中で固まって、終わった' : '出口がふさがれて、終わった');
+                this.addLog(event.reason === 'lockout' ? '出口の中で固まって、終わった' : event.reason === 'garbage' ? '下からの列で、盤があふれた' : '出口がふさがれて、終わった');
                 break;
             case 'done':
                 this.addLog(event.reason === 'goal' ? `${SPRINT_LINES} 列を消した` : '2 分が経った');
@@ -478,6 +546,7 @@ export default class UI {
 
     // 盤に操作を入れる（協力は席ごと）
     send(player, command) {
+        if (this.match) return applyVersus(this.match, command);
         return this.game.coop ? applyCoop(this.game, player, command) : applyCommand(this.game, command);
     }
 
@@ -640,6 +709,7 @@ export default class UI {
         document.querySelectorAll('.touch-btn').forEach(b => b.addEventListener('click', () => this.setSetting('touch', b.dataset.touch)));
         document.querySelectorAll('.variant-btn').forEach(b => b.addEventListener('click', () => this.setSetting(b.dataset.variant, !this.settings[b.dataset.variant])));
         document.querySelectorAll('.coop-btn').forEach(b => b.addEventListener('click', () => this.setSetting('coop', b.dataset.coop)));
+        document.querySelectorAll('.level-btn').forEach(b => b.addEventListener('click', () => this.setSetting('versus', b.dataset.level)));
         $('start').addEventListener('click', () => this.startGame());
         $('again').addEventListener('click', () => { $('result').close(); this.startGame(); });
         $('result-home').addEventListener('click', () => { $('result').close(); this.showTitle(); });

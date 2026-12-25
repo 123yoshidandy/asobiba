@@ -103,7 +103,7 @@ const BOT = {
     strong: { ms: 650, noise: 0 }
 };
 
-const fitsAt = (board, type, rot, x, y) => CELLS[type][rot].every(([cx, cy]) => {
+export const fitsAt = (board, type, rot, x, y) => CELLS[type][rot].every(([cx, cy]) => {
     const px = x + cx;
     const py = y + cy;
     return px >= 0 && px < board[0].length && py >= 0 && py < TOTAL && !board[py][px];
@@ -118,7 +118,7 @@ const countEdges = (cells, walled = true) => {
 };
 
 // 置いたあとの盤の良さ（高さ・穴・でこぼこは小さく、消えた列は多く）
-function evaluate(board, type, rot, x, y, penta) {
+export function evaluate(board, type, rot, x, y, penta) {
     const cols = board[0].length;
     const grid = board.map(row => row.map(Boolean));
     for (const [cx, cy] of CELLS[type][rot]) grid[y + cy][x + cx] = true;

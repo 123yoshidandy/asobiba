@@ -1,14 +1,15 @@
 /**
  * 遊び方の図：画面と同じ盤の描画（render.js）と、ゲームのルール（game.js）で、場面ごとの小さな盤を作って描く（docs/help-pictures.md）
  * 遊び方は index.html に直書きなので、節の中の [data-pic] に renderHelpPictures(root) で中身を入れ、canvas に描く
- *   場面：pieces / rotate / drop / clear / hold / swipe
+ *   場面：pieces / rotate / drop / clear / hold / versus / swipe
  * 点・列の数字は、game.js の定数から引く。回したあと・消えたあとの盤は、ゲームの操作（applyCommand）を実際に通して作る
  */
 
 import {
     CLEAR_POINTS, COMBO_BONUS, HARD_POINT, LINES_PER_LEVEL, MAX_LEVEL, SOFT_POINT, TOTAL,
-    applyCommand, cellsOf, createGame, emptyBoard, ghostOf
+    applyCommand, cellsOf, createGame, emptyBoard, ghostOf, raiseRows
 } from './game.js';
+import { ATTACK } from './versus.js';
 import { INFO, PIECES, cellValue } from './pieces.js';
 import { COLORS, GEO, drawBoard, drawMini, drawPlayfield, sceneOf } from './render.js';
 
@@ -160,6 +161,22 @@ const SCENES = {
             label(ctx, '次から 5 つ', 190, 120, COLORS.gold, 11);
         },
         lines: () => ['<b>ホールド</b>で、今のブロックと取っておいたブロックを入れ替えます。1 つのブロックにつき 1 回までです。']
+    },
+    versus: {
+        size: { w: 250, h: 120 },
+        draw: (ctx) => {
+            const mine = gameFor('I', ['ZZLLOOTTS.', 'ZLLTOOTTS.', 'ZSSTTJJJS.', 'ZZSSTLLLS.']);
+            placed(mine, 1, 7, TOTAL - 8);
+            const rival = gameFor('T', ['ZZ........', 'JZZ.......', 'JJJ..OO...', 'LLL..OO.II']);
+            raiseRows(rival, new Array(ATTACK[4]).fill(6));
+            const base = { y: 6, cell: 11, rows: 10 };
+            field(ctx, mine, { ...base, x: 5 });
+            field(ctx, rival, { ...base, x: 135 });
+            arrow(ctx, [116, 80], [133, 80], COLORS.red);
+            label(ctx, '4 列消し', 60, 18, COLORS.gold, 13);
+            label(ctx, `${ATTACK[4]} 列を送る`, 190, 18, COLORS.red, 13);
+        },
+        lines: () => [`<b>対戦CPU</b>は、消した列が相手の下からせり上がります。2 列消しで <b>${ATTACK[2]}</b>、3 列で <b>${ATTACK[3]}</b>、4 列で <b>${ATTACK[4]}</b> 列です。`]
     },
     swipe: {
         size: { w: 228, h: 252 },
