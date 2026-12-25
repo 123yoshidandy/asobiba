@@ -1,6 +1,6 @@
 /**
  * 絵（すべて自作の SVG）
- * コマは赤と黄の丸いコマ。色だけで区別しないよう、赤は二重の輪、黄は真ん中の点を入れる
+ * コマは赤と黄の丸いコマ（3人のときは緑も）。色だけで区別しないよう、赤は二重の輪、黄は真ん中の点、緑は四角を入れる
  * コマの絵は symbol として一度だけページに入れ、use で使い回す
  */
 
@@ -19,12 +19,17 @@ const DISCS = {
     yellow: `<circle cx="50" cy="50" r="46" fill="url(#g-yellow)"/>
         <circle cx="50" cy="50" r="46" fill="none" stroke="#9a6d00" stroke-width="3"/>
         <circle cx="50" cy="50" r="13" fill="#b07a00"/>
-        <ellipse cx="36" cy="26" rx="14" ry="7" fill="#fff" fill-opacity=".45" transform="rotate(-28 36 26)"/>`
+        <ellipse cx="36" cy="26" rx="14" ry="7" fill="#fff" fill-opacity=".45" transform="rotate(-28 36 26)"/>`,
+    green: `<circle cx="50" cy="50" r="46" fill="url(#g-green)"/>
+        <circle cx="50" cy="50" r="46" fill="none" stroke="#0d5c34" stroke-width="3"/>
+        <rect x="32" y="32" width="36" height="36" rx="5" fill="none" stroke="#0f6b3d" stroke-width="9" transform="rotate(45 50 50)"/>
+        <ellipse cx="36" cy="26" rx="14" ry="7" fill="#fff" fill-opacity=".4" transform="rotate(-28 36 26)"/>`
 };
 
 const DEFS = `
     <radialGradient id="g-red" cx=".38" cy=".32" r=".85"><stop offset="0" stop-color="#ff6b6b"/><stop offset=".55" stop-color="#e0262f"/><stop offset="1" stop-color="#a3121b"/></radialGradient>
-    <radialGradient id="g-yellow" cx=".38" cy=".32" r=".85"><stop offset="0" stop-color="#fff2a0"/><stop offset=".55" stop-color="#ffd21f"/><stop offset="1" stop-color="#d9a000"/></radialGradient>`;
+    <radialGradient id="g-yellow" cx=".38" cy=".32" r=".85"><stop offset="0" stop-color="#fff2a0"/><stop offset=".55" stop-color="#ffd21f"/><stop offset="1" stop-color="#d9a000"/></radialGradient>
+    <radialGradient id="g-green" cx=".38" cy=".32" r=".85"><stop offset="0" stop-color="#8df0b4"/><stop offset=".55" stop-color="#27b86a"/><stop offset="1" stop-color="#127a43"/></radialGradient>`;
 
 export function symbolsSvg() {
     const lines = Object.entries(ICONS).map(([key, body]) => `<symbol id="i-${key}" viewBox="0 0 24 24">${body}</symbol>`).join('');
@@ -34,7 +39,7 @@ export function symbolsSvg() {
 
 export const icon = (name) => `<svg class="ico" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 
-// コマ1つ（color：1 赤・2 黄）
-export const discSvg = (color, cls = '') => `<svg class="disc-art ${cls}" viewBox="0 0 100 100" aria-hidden="true"><use href="#d-${color === 1 ? 'red' : 'yellow'}"/></svg>`;
+// コマ1つ（color：1 赤・2 黄・3 緑）
+export const discSvg = (color, cls = '') => `<svg class="disc-art ${cls}" viewBox="0 0 100 100" aria-hidden="true"><use href="#d-${['red', 'yellow', 'green'][color - 1]}"/></svg>`;
 
-export const COLOR_NAME = { 1: '赤', 2: '黄' };
+export const COLOR_NAME = { 1: '赤', 2: '黄', 3: '緑' };

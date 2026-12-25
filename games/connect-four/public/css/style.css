@@ -381,3 +381,19 @@ dialog h2:focus-visible { outline: none; }
 /* 遊び方は4つ。2列に並べる */
 #rule { display: grid; grid-template-columns: 1fr 1fr; }
 #rule button { padding: 0 8px; font-size: 14px; }
+
+/* ---- 3人の四目並べ ---- */
+#rule button:last-child { grid-column: 1 / -1; }
+#mode button:disabled { opacity: .35; cursor: default; }
+.setup-note { margin: -2px 0 0; max-width: 300px; color: var(--muted); font-size: 12px; line-height: 1.5; text-align: center; }
+.board[data-turn="3"] { --ghost: #27b86a; }
+.players.three { grid-template-columns: 1fr 1fr 1fr; gap: 5px; }
+.players.three.reviewing { grid-template-columns: 40px 1fr 1fr 1fr 40px; }
+.players.three .player { gap: 4px; padding: 0 5px; }
+.players.three .disc-art { width: 22px; height: 22px; }
+.players.three .name { font-size: 13px; }
+@media (orientation: landscape) and (max-height: 520px) {
+    .players.three { grid-template-columns: 1fr; gap: 6px; }
+    .players.three .player { height: 46px; }
+    .players.three.reviewing { grid-template-columns: 1fr 1fr; }
+}

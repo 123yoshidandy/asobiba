@@ -24,6 +24,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
                 names: [players[0].name, players[1].name]
             }
         } : {}),
+        ...(game.three ? { three: true } : {}),
         size: game.size ?? '7x6',
         cols: game.cols ?? 7,
         rows: game.rows ?? 6,

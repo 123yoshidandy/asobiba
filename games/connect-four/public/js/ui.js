@@ -8,7 +8,7 @@
  * - 四方から：盤の四辺に差し込み口（矢印）を並べる。指を置くと、止まる所に影が出る
  */
 
-import { BOARD_SIZES, DEFAULT_SIZE, colorOf, cellOf, dropRow } from './rules.js';
+import { BOARD_SIZES, DEFAULT_SIZE, colorFor, cellOf, dropRow } from './rules.js';
 import { RULES } from './game.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
@@ -36,6 +36,8 @@ const MIN_LOCK_MS = 250;      // 2人で1台のとき、続けて押しても次
 const RESULT_DELAY_MS = 1300;
 const FALL_BASE_MS = 200;     // 落ちる時間：一番上の段で 200ms、1段下がるごとに 60ms 足す
 const FALL_STEP_MS = 60;
+// 席のコマの色（3人は赤・黄・緑）
+const colorIn = (view, seat) => colorFor(seat, view.redSeat ?? 0, view.three);
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -50,7 +52,7 @@ function loadSettings(key = SETTINGS_KEY) {
             mode: ['cpu', 'two', 'coop'].includes(saved.mode) ? saved.mode : defaults.mode,
             blind: normalizeBlind(saved.blind),
             level: normalizeLevel(saved.level ?? defaults.level),
-            color: [1, 2].includes(saved.color) ? saved.color : defaults.color,
+            color: [1, 2, 3].includes(saved.color) ? saved.color : defaults.color,
             size: Object.hasOwn(BOARD_SIZES, saved.size) ? saved.size : defaults.size,
             rule: Object.hasOwn(RULES, saved.rule) ? saved.rule : defaults.rule
         };
@@ -118,7 +120,7 @@ class UI {
                 { key: 'team', label: '対戦の形', options: [{ value: 'versus', label: 'ふたりで対戦' }, { value: 'coop', label: '協力して CPU と' }] },
                 { key: 'first', label: '協力の先手', options: [{ value: 'random', label: 'おまかせ' }, { value: 'team', label: 'ふたり' }, { value: 'cpu', label: 'CPU' }] },
                 { key: 'size', label: '盤の大きさ（列×段）', options: Object.entries(BOARD_SIZES).map(([value, s]) => ({ value, label: s.label })) },
-                { key: 'rule', label: '遊び方', options: Object.entries(RULES).map(([value, r]) => ({ value, label: r.label })) },
+                { key: 'rule', label: '遊び方', options: Object.entries(RULES).map(([value, r]) => ({ value, label: value === 'three' ? '3人（ふたり＋CPU）' : r.label })) },
                 { ...clockSetting(FISCHER_PRESETS), label: '持ち時間（対戦のみ）' },
                 cpuLevelSetting()
             ],
@@ -226,6 +228,7 @@ class UI {
         saveStartSettings(START_KEY, this.settings);
         const { mode, level, color, size, rule } = this.settings;
         const cpu = { name: 'CPU', isCPU: true, cpuLevel: level };
+        if (rule === 'three') return this.newThreeGame();
         const players = mode === 'two'
             ? [{ name: '赤', isCPU: false }, { name: '黄', isCPU: false }]
             : mode === 'coop'
@@ -235,6 +238,17 @@ class UI {
         // 協力は席の順を変えず、後手なら相手の側を先手にする
         const team = mode === 'coop' ? { coop: true, ...(color === 2 ? { firstSeat: 1 } : {}) } : {};
         this.startGame({ players, options: { startedAt: Date.now(), ...team, ...(size !== DEFAULT_SIZE ? { size } : {}), ...(rule === 'misere' ? { misere: true } : {}), ...(rule === 'pop' ? { pop: true } : {}), ...(rule === 'sides' ? { sides: true } : {}) } });
+    }
+
+    // 3人：CPU 戦は、あなた（席0）と CPU 2人。赤（先手）の席で、あなたの打つ順を決める
+    newThreeGame() {
+        const { mode, level, color } = this.settings;
+        const cpu = (name) => ({ name, isCPU: true, cpuLevel: level });
+        const players = mode === 'two'
+            ? ['赤', '黄', '緑'].map(name => ({ name, isCPU: false }))
+            : [{ name: currentUser() || 'あなた', isCPU: false }, cpu('CPU1'), cpu('CPU2')];
+        const firstSeat = mode === 'two' ? 0 : { 1: 0, 2: 2, 3: 1 }[color];
+        this.startGame({ players, options: { startedAt: Date.now(), three: true, ...(firstSeat ? { firstSeat } : {}) } });
     }
 
     stopGame() {
@@ -253,6 +267,9 @@ class UI {
             const button = event.target.closest('button[data-value]');
             if (!button) return;
             this.settings[key] = parse(button.dataset.value);
+            // 3人は協力と一緒に選べない
+            if (this.settings.rule === 'three' && this.settings.mode === 'coop') this.settings.mode = 'cpu';
+            if (this.settings.rule !== 'three' && this.settings.color === 3) this.settings.color = 1;
             saveSettings(this.settings);
             this.renderSetup();
         });
@@ -479,6 +496,16 @@ class UI {
 
     renderSetup() {
         const { mode, level, color, size, rule } = this.settings;
+        const three = rule === 'three';
+        $('#mode button[data-value="two"]').textContent = three ? '3人で対戦' : '2人で対戦';
+        $('#mode button[data-value="coop"]').disabled = three;
+        const labels = three ? ['1番目', '2番目', '3番目'] : ['赤（先手）', '黄（後手）', '3番目'];
+        document.querySelectorAll('#color button').forEach((b, i) => { b.querySelector('span').textContent = labels[i]; });
+        // 3人の CPU 戦は、打つ順を選ぶ（コマの色は順番で決まる）
+        $('#color button[data-value="3"]').hidden = !three;
+        $('#color').setAttribute('aria-label', three ? 'あなたの打つ順' : 'あなたのコマ');
+        $('#three-note').hidden = !three;
+        document.querySelectorAll('#size button').forEach(b => { b.disabled = three; });
         const mark = (selector, value) => document.querySelectorAll(`${selector} button`).forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === String(value))));
         mark('#mode', mode);
         // 2人で1台では「相手を隠す」は選べない
@@ -492,7 +519,7 @@ class UI {
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode === 'two'));
         // 協力（席が3つ）では持ち時間を使わない
         const clock = document.querySelector('.clock-setting');
-        if (clock) clock.style.display = mode === 'coop' ? 'none' : '';
+        if (clock) clock.style.display = mode === 'coop' || three ? 'none' : '';
     }
 
     // 盤の下4段を切り取った絵。赤が斜めに4つ並んだ場面（並んだコマを金の輪で囲む）
@@ -533,6 +560,10 @@ class UI {
             <h3>操作</h3>
             <p>列を押すと、そこにコマを落とします。指で遊ぶときは、置いた列に落ちる先の影が出て、離すと落ちます（指をずらすと選び直せます。盤の外で離すと落ちません）。押せる列の上に▼が光ります。右上の矢印で1手戻せます（待った。CPU 戦では、あなたの手とそのあとの CPU の手を戻します）。</p>
             <p>終わったあとは、右上の「もう一度」「結果」が使えます。名前の欄の左右の矢印で、手順を1手ずつ見返せます。CPU との1対1の勝敗は、強さごとにこの端末に残り、結果に出ます。見返している間は、下の欄の ◆ が、形勢が大きく動いた「分かれ目」です。「次の分かれ目へ」で飛ぶと、ほかによさそうだった手を盤に示します（読みは CPU と同じで、正しいとはかぎりません）。</p>
+            <h3 data-tab="変わり種">3人で四目並べ</h3>
+            <p>「遊び方」の<b>3人</b>は、<b>9列×7段</b>の盤に、赤 → 黄 → 緑の順で1つずつ落とします。<b>最初に4つ並べた人の勝ち</b>で、盤がいっぱいになったら引き分けです。ほかの2人のどちらが止めるかが、かけ引きになります。自分の次に打つ人の3つ並びは、自分が止めないと間に合いません。</p>
+            <p>CPU 戦は、あなたと CPU 2人で、打つ順を選べます。端末1台なら3人で交代に打ちます。オンラインは、ふたりと CPU の3人です。盤の大きさ・協力・持ち時間・分かれ目は使えません。目隠し・待った・ヒント・見返しは使えます。</p>
+            ${pic('three')}
             <h3 data-tab="目隠し">目隠し</h3>
             <p>タイトル画面か、対局中の目のボタンで選びます。<b>直前だけ見える</b>は、直前の手のコマだけが見えます。<b>相手を隠す</b>（CPU 戦だけ）は、自分のコマは見えたまま、相手は直前の手だけが見えます。落とせる高さの目印も出ません。終わると全部見えます。見え方だけの設定で、CPU は盤面を見て打ちます。オンライン対戦では使えません。</p>
             <h3 data-tab="協力">協力（ふたりで CPU と）</h3>
@@ -587,7 +618,9 @@ class UI {
     }
 
     renderPlayers(view) {
-        const redSeat = view.redSeat ?? 0;
+        // 名前の欄は、2人は席の順、3人は打つ順
+        const seats = view.three ? [0, 1, 2].map(i => ((view.redSeat ?? 0) + i) % 3) : [0, 1];
+        $('#players').classList.toggle('three', Boolean(view.three));
         // 終局のあとは、名前の欄の左右に、手順を戻す・進めるボタンを置く
         const moves = reviewMoves(view);
         const at = moves ? this.review ?? moves.length : 0;
@@ -595,14 +628,14 @@ class UI {
             ? `<button type="button" class="step" data-step="${by}" aria-label="${label}" title="${label}"${off ? ' disabled' : ''}>${chevron(d)}</button>`
             : '';
         $('#players').classList.toggle('reviewing', Boolean(moves));
-        const names = [0, 1].map(seat => {
+        const names = seats.map(seat => {
             const active = !view.over && view.current === seat;
             const thinking = active && view.players[seat].isCPU;
             const won = view.over && view.winner === seat;
             // オンラインでは、自分の欄がどれか分かるようにする（観戦は you が null）
             const mine = Boolean(this.controller?.isOnline) && !view.coop && view.you === seat;
             return `<div class="player ${active ? 'active' : ''} ${thinking ? 'thinking' : ''} ${won ? 'won' : ''}" data-seat="${seat}">
-                ${discSvg(colorOf(seat, redSeat))}<span class="name">${mine ? 'あなた・' : ''}${escapeHtml(active && this.turnName(view) ? `${this.turnName(view)}の番` : this.nameOf(seat))}</span></div>`;
+                ${discSvg(colorIn(view, seat))}<span class="name">${mine ? 'あなた・' : ''}${escapeHtml(active && this.turnName(view) ? `${this.turnName(view)}の番` : this.nameOf(seat))}</span></div>`;
         }).join('');
         $('#players').innerHTML = step(-1, '前の手', 'M15 5l-7 7 7 7', at === 0) + names + step(1, '次の手', 'M9 5l7 7-7 7', at === moves?.length);
     }
@@ -612,7 +645,7 @@ class UI {
         const view = reviewView(current, this.review);
         const open = new Set(this.myTurn() ? view.moves : []);
         const blind = this.blindNow(view);
-        const mine = colorOf(view.you ?? 0, view.redSeat ?? 0);
+        const mine = colorIn(view, view.you ?? 0);
         const anim = this.anim;
         const last = view.lastMove?.sq ?? null;
         const win = new Set(view.winLine ?? []);
@@ -621,8 +654,8 @@ class UI {
         const area = $('.play-area');
         area.style.setProperty('--cols', cols);
         area.style.setProperty('--rows', rows);
-        $('#rule-tag').hidden = !view.misere && !view.pop && !view.sides;
-        $('#rule-tag').textContent = view.sides ? '四方から差し込む' : view.pop ? '下から抜ける（一番下の自分のコマ）' : '4つ並べたら負け（ミゼール）';
+        $('#rule-tag').hidden = !view.misere && !view.pop && !view.sides && !view.three;
+        $('#rule-tag').textContent = view.three ? '3人：赤 → 黄 → 緑の順' : view.sides ? '四方から差し込む' : view.pop ? '下から抜ける（一番下の自分のコマ）' : '4つ並べたら負け（ミゼール）';
         area.classList.toggle('sides', Boolean(view.sides));
         $('#board').classList.toggle('sides', Boolean(view.sides));
         area.classList.toggle('popping', Boolean(view.pop));
@@ -655,7 +688,7 @@ class UI {
         const count = moves ? `<span class="review-count" role="status">${this.review ?? moves.length} / ${moves.length}手</span>` : '';
         $('#board').innerHTML = columns.join('') + count;
         $('#board').classList.toggle('mine', open.size > 0);
-        $('#board').dataset.turn = String(colorOf(view.current, view.redSeat ?? 0)); // 落とす前の影の色
+        $('#board').dataset.turn = String(colorIn(view, view.current)); // 落とす前の影の色
         this.renderPopRow(view, cols);
         this.anim = null;
     }
@@ -701,7 +734,7 @@ class UI {
         const count = moves ? `<span class="review-count" role="status">${this.review ?? moves.length} / ${moves.length}手</span>` : '';
         $('#board').innerHTML = cells.join('') + count;
         $('#board').classList.toggle('mine', open.size > 0);
-        $('#board').dataset.turn = String(colorOf(view.current, view.redSeat ?? 0));
+        $('#board').dataset.turn = String(colorIn(view, view.current));
         this.renderPopRow(view, cols);
         this.anim = null;
     }
@@ -792,13 +825,13 @@ class UI {
         if (!v || !v.over) return;
         this.resultShown = true;
         const twoPlayers = this.hotseat(v);
-        const winnerColor = v.winner === null ? null : colorOf(v.winner, v.redSeat ?? 0);
+        const winnerColor = v.winner === null ? null : colorIn(v, v.winner);
         // ミゼールで並んだ線は、負けた方のコマ
-        const lineColor = v.winner === null ? null : colorOf(v.misere ? 1 - v.winner : v.winner, v.redSeat ?? 0);
+        const lineColor = v.winner === null ? null : colorIn(v, v.misere ? 1 - v.winner : v.winner);
         const title = v.winner === null ? '引き分け'
             : twoPlayers ? `${COLOR_NAME[winnerColor]}の勝ち`
                 : v.coop ? (v.winner === 0 ? 'ふたりの勝ち' : 'ふたりの負け')
-                : v.winner === v.you ? 'あなたの勝ち' : this.controller?.isOnline ? `${this.nameOf(v.winner)}の勝ち` : 'CPU の勝ち';
+                : v.winner === v.you ? 'あなたの勝ち' : this.controller?.isOnline || v.three ? `${this.nameOf(v.winner)}の勝ち` : 'CPU の勝ち';
         $('#result-title').textContent = title;
         $('#result-text').innerHTML = winnerColor && v.winLine
             ? `<span class="score">${discSvg(lineColor)}${v.winLine.length}つ並び${v.misere ? '（並べた方の負け）' : ''}</span>`

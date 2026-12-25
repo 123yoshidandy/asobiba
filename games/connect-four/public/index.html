@@ -46,8 +46,9 @@
                     <button type="button" role="radio" data-value="strong">つよい</button>
                 </div>
                 <div id="color" class="segmented cpu-only" role="radiogroup" aria-label="あなたのコマ">
-                    <button type="button" role="radio" data-value="1"><svg class="disc-art" viewBox="0 0 100 100" aria-hidden="true"><use href="#d-red"/></svg>赤（先手）</button>
-                    <button type="button" role="radio" data-value="2"><svg class="disc-art" viewBox="0 0 100 100" aria-hidden="true"><use href="#d-yellow"/></svg>黄（後手）</button>
+                    <button type="button" role="radio" data-value="1"><svg class="disc-art" viewBox="0 0 100 100" aria-hidden="true"><use href="#d-red"/></svg><span>赤（先手）</span></button>
+                    <button type="button" role="radio" data-value="2"><svg class="disc-art" viewBox="0 0 100 100" aria-hidden="true"><use href="#d-yellow"/></svg><span>黄（後手）</span></button>
+                    <button type="button" role="radio" data-value="3" hidden><svg class="disc-art" viewBox="0 0 100 100" aria-hidden="true"><use href="#d-green"/></svg><span>3番目</span></button>
                 </div>
                 <details class="more-settings" data-move-clock>
                     <summary>くわしい設定<span class="more-note"></span></summary>
@@ -63,7 +64,9 @@
                             <button type="button" role="radio" data-value="misere">ミゼール（逆）</button>
                             <button type="button" role="radio" data-value="pop">下から抜ける</button>
                             <button type="button" role="radio" data-value="sides">四方から</button>
+                            <button type="button" role="radio" data-value="three">3人（9×7）</button>
                         </div>
+                        <p id="three-note" class="setup-note" hidden>3人の盤は9×7だけです。協力と持ち時間は使えません</p>
                         <div id="blind" class="segmented" role="radiogroup" aria-label="目隠し" data-default="目隠しなし">
                             <button type="button" role="radio" data-value="off">目隠しなし</button>
                             <button type="button" role="radio" data-value="latest">直前だけ見える</button>

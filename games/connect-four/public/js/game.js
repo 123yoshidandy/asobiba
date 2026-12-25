@@ -1,5 +1,5 @@
 /**
- * 四目並べ（2人）の進行
+ * 四目並べ（2人・3人）の進行
  * DOM に依存しないので、ブラウザ・テスト・オンライン対戦のサーバーのどこでも動く
  * 受け付けた操作を commands に記録し、Game.replay で同じゲームを再現できる（乱数は使わない）
  *
@@ -25,11 +25,15 @@
  * - 側（side）：0 がふたり、1 が相手。current・winner・lastMove.seat・出来事の seat は側、操作（applyCommand・commands）は席で数える
  *   （協力でなければ、側と席は同じ。options.firstSeat は側）
  *
+ * 3人（options.three。盤の大きさ・ミゼール・下から抜ける・四方から・協力とは同時に使わない）
+ * - 9列×7段の盤に、赤・黄・緑の順で1つずつ落とす。最初に4つ並べた人の勝ち。盤がいっぱいなら引き分け。持ち時間は使わない
+ * - 赤の席は options.firstSeat（0・1・2）
+ *
  * ルールにない点・画面の都合で決めた点（README にも書く）
  * - 5つ以上並んでも勝ち（4つ並べた時点で終わるので、5つ以上になるのは、1手で2つの線がつながるときだけ）
  */
 
-import { RED, YELLOW, BOARD_SIZES, DEFAULT_SIZE, colorOf, legalColumns, applyDrop, winLineAt, isFull, countDiscs, emptyBoard, canPop, popColumn, lineOf, CELLS, entrySquare, legalPushes } from './rules.js';
+import { RED, YELLOW, BOARD_SIZES, DEFAULT_SIZE, legalColumns, applyDrop, winLineAt, isFull, countDiscs, emptyBoard, canPop, popColumn, lineOf, CELLS, entrySquare, legalPushes, colorFor, THREE_BOARD } from './rules.js';
 import { withClock } from './clock-kit.js';
 
 export const PLAYERS = 2;
@@ -46,16 +50,20 @@ export const RULES = {
     normal: { label: 'ふつう', desc: '4つ並べたら勝ち' },
     misere: { label: 'ミゼール（逆）', desc: '4つ並べたら負け' },
     pop: { label: '下から抜ける', desc: '一番下の自分のコマを抜ける' },
-    sides: { label: '四方から', desc: '上下左右の端から差し込む' }
+    sides: { label: '四方から', desc: '上下左右の端から差し込む' },
+    three: { label: '3人', desc: '赤・黄・緑の3人で4つ並べる' }
 };
 
 // オプションを確かめる（変な値は断る）。既定の値（size '7x6'・misere なし）は入れない
 export function normalizeOptions(options = {}) {
-    const { size, misere, coop, pop, sides, ...rest } = options;
+    const { size, misere, coop, pop, sides, three, ...rest } = options;
+    if ((three !== undefined && typeof three !== 'boolean') || (three && (misere || pop || sides || coop))) throw new Error('遊び方が正しくありません');
     if ((sides !== undefined && typeof sides !== 'boolean') || (sides && (misere || pop))) throw new Error('遊び方が正しくありません');
     if (size !== undefined && !Object.hasOwn(BOARD_SIZES, size)) throw new Error('盤の大きさが正しくありません');
     if (misere !== undefined && typeof misere !== 'boolean') throw new Error('遊び方が正しくありません');
     if ((pop !== undefined && typeof pop !== 'boolean') || (pop && misere)) throw new Error('遊び方が正しくありません');
+    // 3人の盤は1つだけなので、大きさは残さない
+    if (three) return { ...rest, three: true };
     return { ...rest, ...(size !== undefined && size !== DEFAULT_SIZE ? { size } : {}), ...(misere ? { misere: true } : {}), ...(pop ? { pop: true } : {}), ...(sides ? { sides: true } : {}), ...(coop ? { coop: true } : {}) };
 }
 
@@ -64,19 +72,22 @@ class Game {
     constructor(players, options = {}) {
         this.options = normalizeOptions(options);
         this.coop = this.options.coop === true;
-        if (players.length !== (this.coop ? COOP_PLAYERS : PLAYERS)) throw new Error(this.coop ? '協力は人2人と CPU で遊びます' : '2人で遊びます');
+        this.three = this.options.three === true;
+        const seats = this.coop ? COOP_PLAYERS : this.three ? 3 : PLAYERS;
+        if (players.length !== seats) throw new Error(this.coop ? '協力は人2人と CPU で遊びます' : `${seats}人で遊びます`);
         this.teamMoves = 0;         // 協力で、ふたりがコマを落とした数（次の人を決める）
-        this.size = this.options.size ?? DEFAULT_SIZE;
-        this.cols = BOARD_SIZES[this.size].cols;
-        this.rows = BOARD_SIZES[this.size].rows;
+        this.size = this.three ? `${THREE_BOARD.cols}x${THREE_BOARD.rows}` : this.options.size ?? DEFAULT_SIZE;
+        const { cols, rows } = this.three ? THREE_BOARD : BOARD_SIZES[this.size];
+        this.cols = cols;
+        this.rows = rows;
         this.misere = this.options.misere === true;
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
-        this.board = emptyBoard(this.size);
+        this.board = this.three ? Array(cols * rows).fill(0) : emptyBoard(this.size);
         this.pop = this.options.pop === true;
         this.sides = this.options.sides === true;
         this.seen = {};             // 下から抜ける：局面ごとの出た回数
         this.drawReason = null;     // 引き分けのわけ（'full'・'repeat'・'stuck'）
-        this.redSeat = options.firstSeat === 1 ? 1 : 0;
+        this.redSeat = options.firstSeat === 1 || (this.three && options.firstSeat === 2) ? options.firstSeat : 0;
         this.current = this.redSeat;
         this.ply = 0;
         this.phase = 'play';
@@ -133,7 +144,7 @@ class Game {
 
     // その席のコマの色（赤の席だけ赤）
     seatColor(seat) {
-        return colorOf(seat, this.redSeat);
+        return colorFor(seat, this.redSeat, this.three);
     }
 
     // 落とせる列（どの席から見ても同じ）
@@ -213,7 +224,7 @@ class Game {
         if (line) this.finish(this.misere ? 1 - seat : seat, line);
         else if (this.pop) this.passTurn(seat);
         else if (isFull(this.board)) this.finish(null, null);
-        else this.current = 1 - seat;
+        else this.current = this.three ? (seat + 1) % 3 : 1 - seat;
     }
 
     // 一番下の自分のコマを抜く。両方がそろったら、抜いた側の勝ち
@@ -291,11 +302,11 @@ class Game {
 export { RED, YELLOW, CELLS };
 
 // 持ち時間（options.clock。clock-kit.js）。時間切れは、手番の側の負け
-// 協力は席が3つ（時計は2人分）なので、持ち時間を使わない
+// 協力と3人は席が3つ（時計は2人分）なので、持ち時間を使わない
 const TimedGame = withClock(Game, { endEvent: () => ({ line: null }) });
 
 export default class ClockedGame extends TimedGame {
     setClock(value) {
-        if (!this.coop) super.setClock(value);
+        if (!this.coop && !this.three) super.setClock(value);
     }
 }

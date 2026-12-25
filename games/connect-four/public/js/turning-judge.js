@@ -12,6 +12,7 @@ const OPT = { depth: 4, maxDepth: 10, nodeLimit: 25000, margin: Infinity };
 const COLOR = { 1: '赤', 2: '黄' };
 
 export function turningNote(view) {
+    if (view.three) return '3人の遊び方では、分かれ目は調べません（2人の読みが使えないためです）';
     if (view.pop) return '下から抜ける遊び方では、分かれ目は調べません（抜く手を同じ読みで比べられないためです）';
     if (view.sides) return '四方から差し込む遊び方では、分かれ目は調べません（列の読みが使えないためです）';
     return null;

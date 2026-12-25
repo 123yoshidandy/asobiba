@@ -3,7 +3,7 @@
  *
  * 盤は 横7列 × 縦6段（標準）。5列×4段・8列×7段も選べる（連結数は4のまま）。マスの番号は r*列数+c（r は上から、c は左から）。コマは列の一番下の空きに落ちる
  * 盤の大きさは、盤の長さから決める（20・42・56 のどれか。関数に大きさを渡さなくてよい）
- * コマ：0 空き／1 赤／2 黄。赤が先手。赤の席は redSeat（既定は席0。オンラインでは create に渡される firstSeat で毎回ランダムに決まる）
+ * コマ：0 空き／1 赤／2 黄（3人のときは 3 緑も）。赤が先手。赤の席は redSeat（既定は席0。オンラインでは create に渡される firstSeat で毎回ランダムに決まる）
  */
 
 // 盤の大きさ（options.size の名前は「列×段」）。標準は 7x6
@@ -23,9 +23,15 @@ export const RED = 1;
 export const YELLOW = 2;
 export const colorOf = (seat, redSeat = 0) => (seat === redSeat ? RED : YELLOW);
 export const other = (color) => 3 - color;
+export const GREEN = 3;
+// 3人は、赤の席から順に赤・黄・緑
+export const colorFor = (seat, redSeat = 0, three = false) => (three ? ((seat - redSeat + 3) % 3) + 1 : colorOf(seat, redSeat));
+
+// 3人の盤（大きさは選べない。自己対戦で、打つ順の有利がいちばん小さくなる大きさにした。README）
+export const THREE_BOARD = { cols: 9, rows: 7 };
 
 // 盤の長さから、列数と段数を決める（長さは大きさごとに違う）
-const DIMS_BY_LENGTH = new Map(Object.values(BOARD_SIZES).map(({ cols, rows }) => [cols * rows, { cols, rows }]));
+const DIMS_BY_LENGTH = new Map([...Object.values(BOARD_SIZES), THREE_BOARD].map(({ cols, rows }) => [cols * rows, { cols, rows }]));
 export const dimsOf = (board) => DIMS_BY_LENGTH.get(board.length) ?? { cols: COLS, rows: ROWS };
 
 export const rowOf = (sq, cols = COLS) => Math.floor(sq / cols);
@@ -149,9 +155,11 @@ export function legalPushes(board) {
 export function countDiscs(board) {
     let red = 0;
     let yellow = 0;
+    let green = 0;
     board.forEach(s => {
         if (s === RED) red++;
         else if (s === YELLOW) yellow++;
+        else if (s === GREEN) green++;
     });
-    return { red, yellow, empty: board.length - red - yellow };
+    return { red, yellow, ...(green ? { green } : {}), empty: board.length - red - yellow - green };
 }

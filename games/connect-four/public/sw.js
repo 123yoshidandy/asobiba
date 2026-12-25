@@ -11,6 +11,6 @@ const PRECACHE = [
     'js/netplay/netplay-client.js', 'js/netplay/netplay-client.mjs', 'js/netplay/netplay-lobby.js',
     'js/netplay/user-stats.js', 'js/online-config.js', 'js/pwa.js', 'js/pwa.mjs', 'js/random.js', 'js/review.js',
     'js/rules.js', 'js/safe-storage.js', 'js/sound/bgm.js', 'js/sound/effects.js', 'js/sound/engine.js',
-    'js/sound/engine.mjs', 'js/sw-core.js', 'js/turning-judge.js', 'js/turning-points.js', 'js/ui.js'
+    'js/sound/engine.mjs', 'js/sw-core.js', 'js/three.js', 'js/turning-judge.js', 'js/turning-points.js', 'js/ui.js'
 ];
 importScripts('js/sw-core.js');
