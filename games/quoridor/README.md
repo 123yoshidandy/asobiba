@@ -43,7 +43,7 @@
 
 ## 持ち時間
 
-- タイトル画面（オンラインはロビー）で選ぶ。はじめは「なし」。切れ負け（3分・5分・10分）とフィッシャー（3分+2秒・5分+5秒）。時間を使い切ったら負け
+- タイトル画面（オンラインはロビー）で選ぶ。はじめは「なし」。切れ負け（3分・5分・10分）とフィッシャー（3分+2秒・5分+5秒）。時間を使い切ったら負け。2人のときだけ使える（4人の対局は時計なし）
 - 手ごとにかかった時間を記録に残し、保存・「続きから」・待ったで残りの時間を再現する（その手番の分は数え直す）。持ち時間の項目がない古い保存は、時間なしで読む
 - オンラインはサーバーの時計で判定する。CPU 戦は、アプリが隠れている間は時計を止める。残りが5秒を切った CPU は「やさしい」で指す
 - 進行・画面の処理は、共通の部品 `packages/clock`（`public/js/clock*.js` は写し）
@@ -84,7 +84,7 @@ netplay-kit の「サーバーがゲームを進める型」。2人か4人で、
 
 - 手元で遊ぶ：web-games の直下で `npm run dev:online`（全ゲームのテスト用サーバー。ws://localhost:8787）を起動し、`public/` を localhost で開いて「オンラインで遊ぶ」
 - 入口とロビーの画面は、netplay-kit の `netplay-lobby.js`（`public/js/netplay/` の写し。ここでは直さない）
-- 接続先は `public/js/online-config.js`。`DEPLOYED_SERVER_URL` が空のあいだは、公開したページで「オンラインで遊ぶ」を出さない（web-games のサーバーをデプロイしたら書く）
+- 接続先の URL は、サイトの直下の `online-url.js` に1か所だけ書く（`public/js/online-config.js` が読む）
 - サーバーの入口は `server/src/handler.js`（`createHandler(定義, { keyPrefix: 'quoridor' })`。web-games の1つのスタックから `?game=quoridor` で呼ばれる）
 - テストは `test/online.test.js`（test-kit の `testOnline` で、部屋の作成・開始・終局まで・再接続・退出を確かめる）
 
