@@ -69,9 +69,9 @@ export const backHtml = (cls = '') => `<span class="tile back ${cls}" aria-hidde
 
 // 列の1本分（見出しと、エンジンから端まで）。画面と遊び方の図で同じものを使う
 // title・meta・says は、呼ぶ側でエスケープした HTML を渡す。tiles は列の牌の id の並び（向きは chainOf で復元する）
-export function trackHtml({ id, title, meta = '', says = '', tiles, engine, end, marker = false, open = false, cls = '', fresh = [], endCls = '', endAttrs = '' }) {
+export function trackHtml({ id, title, meta = '', says = '', tiles, engine, end, marker = false, open = false, openLabel = 'ダブル', cls = '', fresh = [], endCls = '', endAttrs = '' }) {
     const chain = chainOf(tiles, engine);
-    const badges = `${marker ? '<span class="badge mark">目印</span>' : ''}${open ? '<span class="badge dbl">ダブル</span>' : ''}`;
+    const badges = `${marker ? '<span class="badge mark">目印</span>' : ''}${open ? `<span class="badge dbl">${openLabel}</span>` : ''}`;
     return `<div class="track ${marker ? 'marked' : ''} ${open ? 'open-double' : ''} ${cls}" data-train="${id}">
         <div class="t-head"><span class="t-name">${title}</span>${badges}${says}<span class="t-meta">${meta}</span></div>
         <div class="t-scroll">${hubHtml(engine)}${chain.map(entry => tileHtml(entry.tile, { a: entry.a, b: entry.b, cls: fresh.includes(entry.tile) ? 'fresh' : '' })).join('')}${endHtml(end, { cls: endCls, attrs: endAttrs })}</div>

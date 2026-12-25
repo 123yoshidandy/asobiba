@@ -37,6 +37,9 @@
                 <div class="row"><span class="row-label">人数</span>
                     <div class="segment" id="count" role="radiogroup" aria-label="人数"></div>
                 </div>
+                <div class="row"><span class="row-label">ルール</span>
+                    <div class="segment" id="variant" role="radiogroup" aria-label="ルール"></div>
+                </div>
                 <div class="row"><span class="row-label">局数</span>
                     <div class="segment" id="rounds" role="radiogroup" aria-label="局の数"></div>
                 </div>
@@ -68,6 +71,7 @@
                 <a class="icon-btn feedback-link" href="../feedback/?game=mexican-train" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
             </div>
             <div id="status" class="status"></div>
+            <div id="seats" class="seats" hidden></div>
             <div id="tracks" class="tracks"></div>
             <div id="hand" class="hand"></div>
             <div id="actions" class="actions"></div>
@@ -75,7 +79,7 @@
     </main>
 
     <!-- 結果 -->
-    <dialog id="result" class="sheet">
+    <dialog id="result" closedby="none" class="sheet">
         <h2 id="result-title" tabindex="-1" autofocus></h2>
         <p id="result-note" class="result-note"></p>
         <ol id="result-list" class="result-list"></ol>
@@ -87,7 +91,7 @@
     </dialog>
 
     <!-- 局の結果（局数が2以上のとき、局の終わりに出す） -->
-    <dialog id="round-dialog" class="sheet">
+    <dialog id="round-dialog" closedby="none" class="sheet">
         <h2 id="round-title" tabindex="-1" autofocus></h2>
         <p id="round-note" class="result-note"></p>
         <ol id="round-list" class="result-list"></ol>
@@ -132,6 +136,10 @@
             <h3 data-tab="終わり">局の数</h3>
             <p>局の数は、1・4・13から選びます。局ごとにエンジンが12、11、…と1つずつ小さくなります。<strong>全部の局の点を足して、少ない人</strong>の勝ちです（同じ点なら同じ順位）。</p>
             <div data-pic="rounds"></div>
+            <h3 data-tab="足">チキンフット</h3>
+            <p>タイトルの「ルール」で選ぶ遊び方です。自分の列もメキシカン・トレインもなく、エンジンから<strong>4本の枝</strong>が伸びます。どの枝にもだれでも出せますが、4本すべてに1枚目が置かれるまで、2枚目は置けません。</p>
+            <p>ぞろ目（ダブル）を出すと<strong>鶏の足</strong>になります。そのぞろ目に<strong>3枚</strong>つながるまで、全員がそこにだけ出します。3枚そろうと、3本の枝に分かれます。出した人が続けて打つことはありません。引く・パス・点の数え方は同じです（目印はありません）。</p>
+            <div data-pic="chicken"></div>
             <h3 data-tab="操作">操作</h3>
             <p>手札の牌を押して選び、もう一度押すか「出す」で出します。出せない牌は暗くなります。出せる列が複数あるときは、光っている列を押して選びます。列が長くなったら、横になぞって見られます。迷ったら、上の電球（ヒント）でおすすめの手が分かります。</p>
         </div>

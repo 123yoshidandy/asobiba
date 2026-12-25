@@ -6,7 +6,7 @@
  * 場は、列の見出しと牌の並びを1本ずつ縦に並べる（ほかの人の列・メキシカン・トレイン・自分の列）。自分の手札は下に立てて置く
  */
 
-import { handPoints, MEXICAN, ROUND_CHOICES } from './game.js';
+import { handPoints, MEXICAN, CHICKEN, ROUND_CHOICES, normalizeVariant } from './game.js';
 import { LEVELS, normalizeLevel, suggestFromView } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -24,14 +24,16 @@ const SETTINGS_KEY = 'mexican-train.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const COUNTS = { 2: '2人', 3: '3人', 4: '4人' };
+const VARIANT_LABELS = { mexican: 'メキシカン', [CHICKEN]: 'チキンフット' };
 const ROUND_LABELS = { 1: '1局', 4: '4局', 13: '13局' };
 // 再生の間（ミリ秒）
 const STEP_MS = { deal: 700, play: 560, draw: 650, pass: 850, roundEnd: 900 };
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-// data-train の文字列を、列の id（席の番号か 'M'）に戻す
-const trainIdOf = (text) => (text === MEXICAN ? MEXICAN : Number(text));
+// data-train の文字列を、列の id（席の番号か 'M'。チキンフットの枝は 'a1' など）に戻す
+const trainIdOf = (text) => (/^\d+$/.test(text) ? Number(text) : text);
+const branchName = (id) => `枝${id.slice(1)}`;
 
 function loadSettings(key = SETTINGS_KEY) {
     try {
@@ -39,10 +41,11 @@ function loadSettings(key = SETTINGS_KEY) {
         return {
             count: [2, 3, 4].includes(saved.count) ? saved.count : 4,
             level: normalizeLevel(saved.level),
-            rounds: ROUND_CHOICES.includes(saved.rounds) ? saved.rounds : 1
+            rounds: ROUND_CHOICES.includes(saved.rounds) ? saved.rounds : 1,
+            variant: normalizeVariant(saved.variant)
         };
     } catch {
-        return { count: 4, level: 'normal', rounds: 1 };
+        return { count: 4, level: 'normal', rounds: 1, variant: 'mexican' };
     }
 }
 
@@ -73,6 +76,7 @@ export default class UI {
             minPlayers: 2,
             maxPlayers: 4,
             settings: [
+                { key: 'variant', label: 'ルール', options: options(VARIANT_LABELS) },
                 { key: 'level', label: 'CPU の強さ', options: options(LEVELS) },
                 { key: 'rounds', label: '局数', options: options(ROUND_LABELS) }
             ],
@@ -154,9 +158,9 @@ export default class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { count, level, rounds } = this.settings;
+        const { count, level, rounds, variant } = this.settings;
         const players = [{ name: currentUser() || 'あなた', isCPU: false }, ...CPU_NAMES.slice(0, count - 1).map(name => ({ name, isCPU: true }))];
-        this.startGame({ players, options: { rounds }, level });
+        this.startGame({ players, options: { rounds, variant }, level });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -194,6 +198,7 @@ export default class UI {
         choose('#count', 'count', Number);
         choose('#level', 'level', normalizeLevel);
         choose('#rounds', 'rounds', Number);
+        choose('#variant', 'variant', normalizeVariant);
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
         $('#resume').addEventListener('click', () => {
@@ -273,6 +278,7 @@ export default class UI {
         segment('#count', COUNTS, this.settings.count);
         segment('#level', LEVELS, this.settings.level, 'level');
         segment('#rounds', ROUND_LABELS, this.settings.rounds);
+        segment('#variant', VARIANT_LABELS, this.settings.variant);
     }
 
     // タイトルの絵：エンジンから伸びる、つながった3枚の牌
@@ -298,12 +304,14 @@ export default class UI {
     }
 
     trainLabel(id) {
+        if (this.view.variant === CHICKEN) return branchName(id);
         return id === MEXICAN ? 'メキシカン・トレイン' : id === this.view.you ? 'あなたの列' : `${this.view.players[id].name}の列`;
     }
 
     // 出せない理由
     whyNot() {
         const open = this.view.openDouble;
+        if (open !== null && this.view.variant === CHICKEN) return `鶏の足がそろうまで、${branchName(open)}にだけ出せます`;
         if (open !== null) return `ダブルが開いています。${this.trainLabel(open)}に出せる牌を出します`;
         return '出せる列の端とつながっていません';
     }
@@ -320,7 +328,7 @@ export default class UI {
         if (this.picked === tile) {
             if (trains.length === 1) return this.playPicked(trains[0]);
             music.play('error');
-            this.toast('光っている列を押して、出す列を選んでください');
+            this.toast(this.view.variant === CHICKEN ? '光っている枝を押して、出す枝を選んでください' : '光っている列を押して、出す列を選んでください');
             return;
         }
         music.play('select');
@@ -419,13 +427,14 @@ export default class UI {
             this.toast(`${event.state.rounds > 1 ? `第${event.round + 1}局（エンジン ${event.engine}）　` : ''}${name(event.first)}から始めます`);
             return STEP_MS.deal;
         case 'play': {
-            const from = event.seat === you ? rectOf($(`#hand .tile[data-tile="${event.tile}"]`)) : rectOf($(`.track[data-train="${event.seat}"] .t-head`));
+            const from = event.seat === you ? rectOf($(`#hand .tile[data-tile="${event.tile}"]`)) : rectOf(this.seatElement(event.seat));
             this.display = this.withState(event, { fresh: [event.tile] });
             this.scrollEnd(event.train);
             this.render();
+            if (this.display.variant === CHICKEN) this.showTrack(event.train);
             const target = $(`.track[data-train="${event.train}"] .tile[data-tile="${event.tile}"]`);
             fly(tileHtml(event.tile, { a: event.a, b: event.b }), from, rectOf(target), { hide: target, size: rectOf(target) });
-            if (event.double) this.toast(`${name(event.seat)}：ダブル。続けてもう1枚`);
+            if (event.double) this.toast(this.display.variant === CHICKEN ? `${name(event.seat)}：ぞろ目。足を3枚受けます` : `${name(event.seat)}：ダブル。続けてもう1枚`);
             return STEP_MS.play;
         }
         case 'draw': {
@@ -433,7 +442,7 @@ export default class UI {
             this.display = this.withState(event, { says: { seat: event.seat, text: '引いた' } });
             this.render();
             const added = event.seat === you ? this.display.hand.find(tile => !before.includes(tile)) : null;
-            const to = event.seat === you ? rectOf($(`#hand .tile[data-tile="${added}"]`)) : rectOf($(`.track[data-train="${event.seat}"] .t-head`));
+            const to = event.seat === you ? rectOf($(`#hand .tile[data-tile="${added}"]`)) : rectOf(this.seatElement(event.seat));
             fly(backHtml(), rectOf($('#status .st-pile')), to);
             this.toast(`${name(event.seat)}は出せる牌がなく、山札から1枚引きました`);
             return STEP_MS.draw;
@@ -441,7 +450,7 @@ export default class UI {
         case 'pass':
             this.display = this.withState(event, { says: { seat: event.seat, text: 'パス' } });
             this.render();
-            this.toast(`${name(event.seat)}は出せないのでパス。自分の列に目印が付きます`);
+            this.toast(this.display.variant === CHICKEN ? `${name(event.seat)}は出せないのでパス` : `${name(event.seat)}は出せないのでパス。自分の列に目印が付きます`);
             return STEP_MS.pass;
         case 'roundEnd':
             this.display = this.withState(event);
@@ -477,6 +486,21 @@ export default class UI {
         }
     }
 
+    // ほかの人の牌が出てくる場所（チキンフットは、上の席の札）
+    seatElement(seat) {
+        return $(`#seats [data-seat="${seat}"]`) ?? $(`.track[data-train="${seat}"] .t-head`);
+    }
+
+    // チキンフットの枝は増えるので、縦に送って見せる
+    showTrack(id) {
+        const root = $('#tracks');
+        const row = root.querySelector(`.track[data-train="${id}"]`);
+        if (!row) return;
+        const top = row.offsetTop - root.offsetTop;
+        if (top < root.scrollTop) root.scrollTop = top;
+        else if (top + row.offsetHeight > root.scrollTop + root.clientHeight) root.scrollTop = top + row.offsetHeight - root.clientHeight;
+    }
+
     // ---- ヒント ----
 
     showHint() {
@@ -487,6 +511,7 @@ export default class UI {
         this.hint = { at: this.view.moves, command };
         this.picked = command.tile;
         this.renderPick();
+        if (this.view.variant === CHICKEN) this.showTrack(command.train);
     }
 
     // おすすめの牌・列・ボタンに .recommended を付ける。盤面が進んだら消す
@@ -525,6 +550,8 @@ export default class UI {
             if (tiles.length === 1) this.picked = tiles[0];
         }
         this.renderPick();
+        // 出せる枝が画面の外なら、見えるところへ送る
+        if (can && this.view.variant === CHICKEN) this.showTrack(this.view.legal.moves[0].train);
         // 自分が操作できるようになったら知らせる
         if (can && !this.couldAct) music.play('turn', { delay: 0.15 });
         this.couldAct = can;
@@ -574,6 +601,9 @@ export default class UI {
         const d = this.display;
         if (!d) return;
         const root = $('#tracks');
+        const chicken = d.variant === CHICKEN;
+        root.classList.toggle('chicken', chicken);
+        const top = root.scrollTop;
         // 描き直しても、見ていた位置（端まで見ていた列は、端）を保つ
         this.scroll ??= {};
         root.querySelectorAll('.track').forEach(row => {
@@ -585,24 +615,26 @@ export default class UI {
         const you = this.view.you;
         const seats = d.players.map(p => p.id);
         const others = you === null ? seats : Array.from({ length: seats.length - 1 }, (_, i) => seats[(you + 1 + i) % seats.length]);
-        const order = [...others, MEXICAN, ...(you === null ? [] : [you])];
+        const order = chicken ? d.trains.map(t => t.id) : [...others, MEXICAN, ...(you === null ? [] : [you])];
+        this.renderSeats();
         const can = this.canAct();
         const moves = can ? this.view.legal.moves : [];
         $('#tracks').style.setProperty('--rows', order.length);
         root.innerHTML = order.map(id => {
             const train = d.trains.find(t => t.id === id);
-            const p = id === MEXICAN ? null : d.players[id];
+            const p = chicken || id === MEXICAN ? null : d.players[id];
             const mine = moves.some(m => m.train === id);
             const target = !!this.picked && moves.some(m => m.train === id && m.tile === this.picked);
             const active = d.phase === 'play' && p && d.turn === id;
-            const title = p ? `${escapeHtml(p.name)}${id === you ? '' : ''}` : 'メキシカン・トレイン';
+            const title = chicken ? branchName(id) : p ? escapeHtml(p.name) : 'メキシカン・トレイン';
+            const foot = chicken && d.openDouble === id;
             const meta = p ? `${you === null || id !== you ? `<span class="t-count" aria-label="残り${p.count}枚">${backHtml('tiny')}<b>${p.count}</b></span>` : ''}${d.rounds > 1 ? `<span class="t-total">計${p.total}点</span>` : ''}` : '';
             return trackHtml({
-                id, title, meta, says: p ? this.saysHtml(id) : '', tiles: train.tiles, engine: d.engine, end: train.end,
-                marker: train.marker, open: d.openDouble === id,
+                id, title, meta: foot ? `<span class="t-total">足あと${d.toes}枚</span>` : meta, says: p ? this.saysHtml(id) : '', tiles: train.tiles, engine: chicken ? train.from : d.engine, end: train.end,
+                marker: train.marker, open: d.openDouble === id, openLabel: chicken ? 'ぞろ目' : 'ダブル',
                 cls: `${id === MEXICAN ? 'mexican' : ''} ${id === you ? 'me' : ''} ${active ? 'active' : ''} ${mine ? 'mine' : ''} ${target ? 'target' : ''}`,
                 fresh: d.fresh, endCls: `${mine ? 'mine' : ''} ${target ? 'target' : ''}`,
-                endAttrs: `aria-label="${p ? `${escapeHtml(p.name)}の列` : 'メキシカン・トレイン'}の端：${train.end}"`
+                endAttrs: `aria-label="${chicken ? title : p ? `${escapeHtml(p.name)}の列` : 'メキシカン・トレイン'}の端：${train.end}"`
             }).replace('class="track', mine ? 'role="button" class="track' : 'class="track');
         }).join('');
         root.querySelectorAll('.track').forEach(row => {
@@ -611,6 +643,20 @@ export default class UI {
             scroller.scrollLeft = !saved || saved.atEnd ? scroller.scrollWidth : saved.left;
             if (saved?.atEnd) delete this.scroll[row.dataset.train];
         });
+        root.scrollTop = chicken ? top : 0;
+    }
+
+    // チキンフットは自分の列がないので、全員の残りの枚数などを上に並べる
+    renderSeats() {
+        const d = this.display;
+        const bar = $('#seats');
+        bar.hidden = d.variant !== CHICKEN;
+        if (bar.hidden) {
+            bar.innerHTML = '';
+            return;
+        }
+        const you = this.view.you;
+        bar.innerHTML = d.players.map(p => `<span class="seat ${d.turn === p.id ? 'active' : ''}" data-seat="${p.id}"><span class="seat-name">${p.id === you ? 'あなた' : escapeHtml(p.name)}</span>${backHtml('tiny')}<b>${p.count}</b>${d.rounds > 1 ? `<small>計${p.total}</small>` : ''}${this.saysHtml(p.id)}</span>`).join('');
     }
 
     renderHand() {
@@ -646,11 +692,11 @@ export default class UI {
         let html = '';
         if (this.canAct()) {
             const trains = this.picked ? this.trainsOf(this.picked) : [];
-            const open = view.openDouble !== null ? `<span class="act-note">ダブルが開いています</span>` : '';
+            const open = view.openDouble === null ? '' : `<span class="act-note">${view.variant === CHICKEN ? `鶏の足：あと${view.toes}枚` : 'ダブルが開いています'}</span>`;
             if (trains.length === 1) {
                 html = `${open}<button class="btn primary" data-act="play" data-train="${trains[0]}">出す<small>${escapeHtml(this.trainLabel(trains[0]))}</small></button>`;
             } else if (trains.length > 1) {
-                html = `${open}<span class="act-label">光っている列を押して出す</span>`;
+                html = `${open}<span class="act-label">光っている${view.variant === CHICKEN ? '枝' : '列'}を押して出す</span>`;
             } else {
                 html = `${open}<span class="act-label">出す牌を選んでください</span>`;
             }

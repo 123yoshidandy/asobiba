@@ -6,7 +6,7 @@
  * 各プレイヤーには、そのプレイヤーから見える状態（ビュー）だけを送る。ほかの人の手札とシードは送らない
  */
 
-import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS, ROUND_CHOICES } from '../../public/js/game.js';
+import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS, ROUND_CHOICES, normalizeVariant } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, cpuActors, normalizeLevel, PROFILES } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
@@ -17,21 +17,21 @@ export default {
     allowCpu: true,
     rematch: 'host',
 
-    // 部屋の設定：CPU の強さと局の数（ロビーでホストが決める）
+    // 部屋の設定：CPU の強さと局の数とルール（ロビーでホストが決める）
     settings: {
-        defaults: () => ({ level: 'normal', rounds: 1 }),
+        defaults: () => ({ level: 'normal', rounds: 1, variant: 'mexican' }),
         validate: (patch, current) => {
             const next = { ...current, ...patch };
             const rounds = Number(next.rounds);
             // 古い強さの名前（hard など）は読み替える。局の数は 1・4・13 のどれか（ロビーの選択は文字列で届く）
-            return { level: normalizeLevel(next.level), rounds: ROUND_CHOICES.includes(rounds) ? rounds : 1 };
+            return { level: normalizeLevel(next.level), rounds: ROUND_CHOICES.includes(rounds) ? rounds : 1, variant: normalizeVariant(next.variant) };
         }
     },
 
     // シードは共通部品の乱数から作る（テストでは乱数を固定できる）
     create: ({ players, settings, random }) => new Game(
         players.map(p => ({ name: p.name, isCPU: !!p.isCPU })),
-        { seed: Math.floor(random() * 2 ** 32), level: normalizeLevel(settings?.level), rounds: Number(settings?.rounds) }
+        { seed: Math.floor(random() * 2 ** 32), level: normalizeLevel(settings?.level), rounds: Number(settings?.rounds), variant: settings?.variant }
     ),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する

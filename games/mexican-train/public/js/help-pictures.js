@@ -79,6 +79,18 @@ const SCENES = {
         return pic(`<div class="pic-tracks">${rows}</div>${item(tileHtml(tile, { vertical: true }), '手札の 5-8')}${caption(['ダブルに牌がつながるまで（ダブルが<b>開いている</b>間）、<b>全員がそのダブルにだけ</b>出せる', '5-8 は自分の列（端 5）にもつながるが、今は出せない'])}`);
     },
 
+    // チキンフット：ぞろ目に3枚つなぐと、3本の枝になる
+    chicken: () => {
+        const branch = (title, from, tiles, extra = {}) => {
+            let end = from;
+            tiles.forEach(tile => { end = attach(end, tile).b; });
+            return trackHtml({ id: title, title, tiles, engine: from, end, ...extra });
+        };
+        const before = branch('枝1', ENGINE, ['5-12', '5-5'], { open: true, openLabel: 'ぞろ目', meta: '足あと3枚' });
+        const after = [['枝5', ['2-5']], ['枝6', ['5-9']], ['枝7', ['0-5']]].map(([title, tiles]) => branch(title, 5, tiles)).join('');
+        return pic(`<div class="pic-tracks">${before}</div><span class="pic-arrow" aria-hidden="true">↓</span><div class="pic-tracks">${after}</div>${caption(['ぞろ目には、同じ目の牌を<b>3枚</b>つなぐまで、ほかに出せない', 'そろうと、<b>3本の枝</b>に分かれる'])}`);
+    },
+
     // 終わり：出し切り・詰まりと点
     end: () => {
         const left = ['3-4', '9-12', '0-0'];
