@@ -5,7 +5,8 @@
  */
 
 import { W, H, MOVES, LOW_HP, STATUSES, PARALYZE_SLOW } from './data.js';
-import { calcDamage, expectedDamage, accuracy, ROLL_MIN, ROLL_MAX } from './damage.js';
+import { ROLL_MIN, ROLL_MAX } from './damage.js';
+import { strike, accuracyOf } from './traits.js';
 
 export const dist = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 export const inside = (x, y) => x >= 0 && x < W && y >= 0 && y < H;
@@ -33,7 +34,14 @@ export function rangeOf(s, moveId, at) {
     return range + (range >= 2 && has(s.map.high, at) ? 1 : 0);
 }
 
-export const movOf = (u) => (u.stages ? Math.max(1, u.mov + u.stages.spe - (u.status === 'par' ? PARALYZE_SLOW : 0)) : u.mov);
+export const movOf = (u) => (u.stages
+    ? Math.max(1, u.mov + u.stages.spe - (u.status === 'par' ? PARALYZE_SLOW : 0) + (u.ability === 'speedy' || u.ability === 'quickattack' ? 1 : 0) + (u.item === 'scarf' ? 1 : 0))
+    : u.mov);
+
+// 期待ダメージ（乱数の平均と命中率）。at は撃つマス
+export function expectedOf(s, seat, u, t, moveId, at = u) {
+    return strike(s, seat, u, t, moveId, (ROLL_MIN + ROLL_MAX) / 2, at).damage * accuracyOf(s, u, t, moveId) / 100;
+}
 
 export const isSelfMove = (moveId) => !!MOVES[moveId].self;
 export const isAttack = (moveId) => MOVES[moveId].cat !== 'st';
@@ -77,12 +85,14 @@ export function forecast(s, seat, i, m, target) {
     const u = unitsOf(s, seat)[i];
     const t = unitsOf(s, 1 - seat)[target];
     const moveId = u.moves[m];
-    const low = calcDamage(u, t, moveId, ROLL_MIN, ver);
-    const high = calcDamage(u, t, moveId, ROLL_MAX, ver).damage;
+    const low = strike(s, seat, u, t, moveId, ROLL_MIN);
+    const top = strike(s, seat, u, t, moveId, ROLL_MAX);
+    const high = top.damage;
     return {
         low: low.damage, high, eff: low.eff,
-        acc: Math.round(accuracy(moveId, ver, terrainAt(s, t) === 'grass')),
-        stab: ver >= 2 && isAttack(moveId) && u.types.includes(MOVES[moveId].type),
+        acc: Math.round(accuracyOf(s, u, t, moveId)),
+        stab: ver >= 2 && isAttack(moveId) && (u.types.includes(MOVES[moveId].type) || u.ability === 'protean'),
+        ...(ver >= 3 ? { tags: top.tags } : {}),
         ko: !isAttack(moveId) ? null : low.damage >= t.hp ? 'sure' : high >= t.hp ? 'maybe' : null,
         guarded: !!t.guard
     };
@@ -146,7 +156,6 @@ export function distanceField(s, from, mover = null) {
 
 // 相手に使う技の候補：動けるマス × 技 × 届く敵。exp は期待ダメージ（版2の補助の技は 0）
 export function attackOptions(s, seat, i, cells = reachable(s, seat, i)) {
-    const ver = verOf(s);
     const u = unitsOf(s, seat)[i];
     const foes = enemiesOf(s, seat);
     const options = [];
@@ -156,7 +165,7 @@ export function attackOptions(s, seat, i, cells = reachable(s, seat, i)) {
             const range = rangeOf(s, moveId, c);
             for (const e of foes) {
                 if (dist(c, e.u) <= range) {
-                    const exp = e.u.guard ? 0 : expectedDamage(u, e.u, moveId, ver, ver >= 2 && has(s.map.grass, e.u));
+                    const exp = e.u.guard ? 0 : expectedOf(s, seat, u, e.u, moveId, c);
                     options.push({ to: { x: c.x, y: c.y }, steps: c.steps, move: m, target: e.i, exp });
                 }
             }
@@ -177,8 +186,9 @@ export function conditionMet(s, seat, i, cond, options) {
     const u = unitsOf(s, seat)[i];
     if (cond === 'inRange') return options.length > 0;
     if (cond === 'lowHp') return u.hp <= u.maxHp * LOW_HP;
-    if (cond === 'canKo') return options.some(o => !unitsOf(s, 1 - seat)[o.target].guard && calcDamage(u, unitsOf(s, 1 - seat)[o.target], u.moves[o.move], ROLL_MIN, 2).damage >= unitsOf(s, 1 - seat)[o.target].hp);
-    if (cond === 'weakness') return options.some(o => calcDamage(u, unitsOf(s, 1 - seat)[o.target], u.moves[o.move], ROLL_MAX, 2).eff > 1);
+    const foe = (o) => unitsOf(s, 1 - seat)[o.target];
+    if (cond === 'canKo') return options.some(o => !foe(o).guard && strike(s, seat, u, foe(o), u.moves[o.move], ROLL_MIN, o.to).damage >= foe(o).hp);
+    if (cond === 'weakness') return options.some(o => strike(s, seat, u, foe(o), u.moves[o.move], ROLL_MAX, o.to).eff > 1);
     if (cond === 'adjacent') return enemiesOf(s, seat).some(e => dist(e.u, u) === 1);
     return cond === 'always';
 }

@@ -3,6 +3,17 @@
  */
 
 import { MOVES, EFFECTS, STATUSES, STAGE_NAMES } from './data.js';
+import { ABILITIES, ITEMS } from './traits.js';
+
+// 特性と持ち物の説明（版3のポケモン。なければ空の配列）
+export function traitText(u) {
+    if (!u.ability) return [];
+    const item = u.item ? ITEMS[u.item] : null;
+    return [
+        `特性 ${ABILITIES[u.ability].name}：${ABILITIES[u.ability].text}`,
+        item ? `持ち物 ${item.name}${u.itemUsed ? '（使った）' : ''}：${item.text}` : '持ち物なし'
+    ];
+}
 
 const stageText = (boost) => Object.entries(boost).map(([k, n]) => `${STAGE_NAMES[k]}${n > 0 ? '+' : ''}${n}`).join('・');
 
@@ -37,7 +48,7 @@ export function forecastText(moveId, f) {
     const ko = f.ko === 'sure' ? '当たればたおせる' : f.ko === 'maybe' ? '乱数しだいでたおせる' : 'たおせない';
     const first = [`予想 ${f.low}〜${f.high}`, `命中${f.acc}%`, effLabel(f.eff), ...(f.stab ? ['タイプ一致'] : [])].join('・');
     const effect = EFFECTS[moveId]?.sure ? '' : effectText(moveId);
-    return [first, [ko, effect].filter(Boolean).join('・')];
+    return [first, [ko, effect, ...(f.tags?.length ? [`${f.tags.join('・')}こみ`] : [])].filter(Boolean).join('・')];
 }
 
 // 状態・能力の段階・まもるの説明（版2のポケモン。なければ空の配列）

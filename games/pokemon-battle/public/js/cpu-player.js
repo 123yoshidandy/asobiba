@@ -5,16 +5,18 @@
  * - normal（ふつう）：おすすめの戦術ルール（HPが減ったら離れて攻撃・射程内なら最も弱い敵・ほかは最も近い敵）で動く
  * - strong（つよい）：ルールを使わず、行動の候補をすべて比べる（与えるダメージ・たおせる見込み・動いた先で受ける反撃の見込み）
  * 版2（game.ver）の strong は、追加効果・状態異常をかける技・能力を上げる技・回復・まもる・地形も点にする
+ * 版3の strong は、特性・持ち物を入れたダメージで比べる（traits.js の strike）
  * ヒント（suggest）は strong と同じ考え方で、その席の次の1手を返す。状態は変えない
  * 乱数は、やさしいだけが使う（シードと手数から作った別の乱数。ゲームの乱数は使わない）。CPU の手持ちはシードから決める
  */
 
 import { createRandom, shuffle } from './random.js';
-import { SPECIES_IDS, SPECIES, TEAM_SIZE, MOVE_SLOTS, MOVES, EFFECTS, DEFAULT_RULES, DEFAULT_RULES2 } from './data.js';
-import { calcDamage, expectedDamage, accuracy, ROLL_MIN } from './damage.js';
+import { SPECIES, TEAM_SIZE, MOVE_SLOTS, MOVES, EFFECTS, DEFAULT_RULES, DEFAULT_RULES2, speciesOf } from './data.js';
+import { accuracy, ROLL_MIN } from './damage.js';
+import { strike, accuracyOf, pickItems } from './traits.js';
 import {
     reachable, attackOptions, distanceField, enemiesOf, unitsOf, dist, key,
-    verOf, terrainAt, rangeOf, movOf, isAttack, isSelfMove, selfUsable, immuneTo
+    verOf, terrainAt, rangeOf, movOf, expectedOf, isAttack, isSelfMove, selfUsable, immuneTo
 } from './rules.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
@@ -34,10 +36,11 @@ const RULES_BY_LEVEL = {
 // CPU の手持ち：シードと席から6体を選ぶ（技は最初の組）
 export function cpuTeam(seed, seat, level = 'normal', ver = 1) {
     const random = createRandom((seed ^ (0x9e3779b9 * (seat + 1))) >>> 0);
-    const ids = shuffle([...SPECIES_IDS], random).slice(0, TEAM_SIZE);
+    const ids = shuffle([...speciesOf(ver)], random).slice(0, TEAM_SIZE);
+    const items = ver >= 3 ? pickItems(ids) : [];
     const byLevel = RULES_BY_LEVEL[normalizeLevel(level)];
     const rules = ver >= 2 && byLevel === DEFAULT_RULES ? DEFAULT_RULES2 : byLevel;
-    return ids.map(id => ({ id, moves: ver >= 2 ? [...SPECIES[id].set] : SPECIES[id].pool.slice(0, MOVE_SLOTS), rules: rules.map(r => ({ ...r })) }));
+    return ids.map((id, n) => ({ id, moves: ver >= 2 ? [...SPECIES[id].set] : SPECIES[id].pool.slice(0, MOVE_SLOTS), rules: rules.map(r => ({ ...r })), ...(ver >= 3 ? { item: items[n] } : {}) }));
 }
 
 const levelOf = (game) => normalizeLevel(game.options?.level);
@@ -66,15 +69,14 @@ function threatMap(s, seat) {
 }
 
 // マス c に立った u が、次の相手のフェイズで受けそうなダメージの割合（skip の相手は数えない）
-function danger(s, threats, u, c, skip = null) {
-    const ver = verOf(s);
-    const cover = ver >= 2 && terrainAt(s, c) === 'grass';
+function danger(s, seat, threats, u, c, skip = null) {
+    const there = verOf(s) >= 2 && (u.x !== c.x || u.y !== c.y) ? { ...u, x: c.x, y: c.y } : u;
     let total = 0;
     for (const { e, perMove } of threats) {
         if (e.i === skip) continue;
         let top = 0;
         e.u.moves.forEach((moveId, m) => {
-            if (perMove[m].has(c.y * 100 + c.x)) top = Math.max(top, expectedDamage(e.u, u, moveId, ver, cover));
+            if (perMove[m].has(c.y * 100 + c.x)) top = Math.max(top, expectedOf(s, 1 - seat, e.u, there, moveId));
         });
         total += top;
     }
@@ -82,11 +84,10 @@ function danger(s, threats, u, c, skip = null) {
 }
 
 // たおせる見込み（乱数の下限でもたおせるなら命中率、上限ならその半分）
-function koChance(s, u, t, moveId) {
-    const ver = verOf(s);
-    const low = calcDamage(u, t, moveId, ROLL_MIN, ver).damage;
-    const high = calcDamage(u, t, moveId, 1, ver).damage;
-    const acc = accuracy(moveId, ver, terrainAt(s, t) === 'grass') / 100;
+function koChance(s, seat, u, t, moveId, at) {
+    const low = strike(s, seat, u, t, moveId, ROLL_MIN, at).damage;
+    const high = strike(s, seat, u, t, moveId, 1, at).damage;
+    const acc = accuracyOf(s, u, t, moveId) / 100;
     return low >= t.hp ? acc : high >= t.hp ? acc * 0.5 : 0;
 }
 
@@ -102,14 +103,14 @@ function effectValue(u, t, moveId) {
     const e = EFFECTS[moveId];
     if (!e?.chance) return 0;
     const p = e.chance / 100;
-    if (e.status) return t.status || immuneTo(t.types, e.status) ? 0 : p * statusValue(t, e.status);
+    if (e.status) return t.status || immuneTo(t.types, e.status) || (t.item === 'lum' && !t.itemUsed) ? 0 : p * statusValue(t, e.status) * (u.ability === 'serenegrace' ? 2 : 1);
     return p * 12;
 }
 
 // 版2：自分に使う技の点。0 以下なら使わない
-function selfValue(s, threats, u, m, c) {
+function selfValue(s, seat, threats, u, m, c) {
     const move = MOVES[u.moves[m]];
-    const risk = danger(s, threats, u, c);
+    const risk = danger(s, seat, threats, u, c);
     if (move.heal) {
         const gain = Math.min(u.maxHp - u.hp, u.maxHp * move.heal) / u.maxHp;
         // 回復しても次の1回でたおされるなら、意味が薄い
@@ -145,17 +146,25 @@ export function bestAction(s, seat) {
             if (ver >= 2 && t.guard) continue;
             if (!isAttack(moveId)) {
                 const { status } = MOVES[moveId];
-                if (t.status || immuneTo(t.types, status, moveId)) continue;
-                const value = statusValue(t, status) * accuracy(moveId, ver, terrainAt(s, t) === 'grass') / 100;
-                consider(8 + value - danger(s, threats, u, o.to) * 30 - o.steps * 0.1, o.to, o.move, o.target);
+                if (t.status || immuneTo(t.types, status, moveId) || (t.item === 'lum' && !t.itemUsed)) continue;
+                const value = statusValue(t, status) * accuracyOf(s, u, t, moveId) / 100;
+                consider(8 + value - danger(s, seat, threats, u, o.to) * 30 - o.steps * 0.1, o.to, o.move, o.target);
                 continue;
             }
-            const ko = koChance(s, u, t, moveId);
+            const ko = koChance(s, seat, u, t, moveId, o.to);
             const frac = Math.min(o.exp, t.hp) / t.maxHp;
-            let score = 10 + frac * 100 + ko * 80 - danger(s, threats, u, o.to, ko >= 0.5 ? o.target : null) * 30 - o.steps * 0.1;
+            let score = 10 + frac * 100 + ko * 80 - danger(s, seat, threats, u, o.to, ko >= 0.5 ? o.target : null) * 30 - o.steps * 0.1;
             if (ver >= 2) {
-                score += effectValue(u, t, moveId) * accuracy(moveId, ver) / 100 * (1 - ko);
-                score -= (EFFECTS[moveId]?.recoil ?? 0) * Math.min(o.exp, t.hp) / u.maxHp * 60;
+                score += effectValue(u, t, moveId) * (ver >= 3 ? accuracyOf(s, u, t, moveId) : accuracy(moveId, ver)) / 100 * (1 - ko);
+                if (u.ability !== 'magicguard') score -= (EFFECTS[moveId]?.recoil ?? 0) * Math.min(o.exp, t.hp) / u.maxHp * 60;
+            }
+            if (ver >= 3) {
+                if (t.veil && u.ability !== 'moldbreaker') score += 20; // ばけのかわをはがす
+                // 当てると自分が減る特性・持ち物
+                if (u.ability !== 'magicguard' && MOVES[moveId].cat === 'p' && dist(o.to, t) === 1) {
+                    if (t.ability === 'roughskin') score -= 7;
+                    if (t.item === 'helmet') score -= 9;
+                }
             }
             consider(score, o.to, o.move, o.target);
         }
@@ -163,7 +172,7 @@ export function bestAction(s, seat) {
             u.moves.forEach((moveId, m) => {
                 if (!isSelfMove(moveId) || !selfUsable(s, u, moveId)) return;
                 for (const c of cells.values()) {
-                    const value = selfValue(s, threats, u, m, c);
+                    const value = selfValue(s, seat, threats, u, m, c);
                     if (value > 0) consider(value - c.steps * 0.1, c, m, null);
                 }
             });
@@ -176,7 +185,7 @@ export function bestAction(s, seat) {
         const field = fields.get(fieldKey);
         for (const c of cells.values()) {
             const cover = ver >= 2 && terrainAt(s, c) ? 0.5 : 0; // 草むらや高台は、少しだけ好む
-            const score = -field[key(c)] * 3 - danger(s, threats, u, c) * 10 - c.steps * 0.1 + cover;
+            const score = -field[key(c)] * 3 - danger(s, seat, threats, u, c) * 10 - c.steps * 0.1 + cover;
             consider(score, c, null, null);
         }
     });

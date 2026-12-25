@@ -23,8 +23,8 @@ describe('オンライン対戦（ポケモン6対6）', () => {
         expect(view.phase).toBe('battle');
         expect(view.sides[1].units.map(u => u.id)).toEqual(TEAM_B);
         expect(view.sides[1].units[0].rules).toBe(null);
-        // 新しい対戦は版2。前の版の画面が技2つで送っても、4つにして受け取る
-        expect(view.ver).toBe(2);
+        // 新しい対戦は版3。前の版の画面が技2つで送っても、4つにして受け取る
+        expect(view.ver).toBe(3);
         expect(view.sides[1].units[0].moves).toHaveLength(4);
         expect(JSON.stringify(view)).not.toMatch(/"(seed|random|teams)"/);
     });

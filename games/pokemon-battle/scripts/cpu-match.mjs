@@ -46,7 +46,7 @@ export function runMatches({ a, b, games, seedBase = 1, rules = 1 }) {
 if (import.meta.url === `file://${process.argv[1]}`) {
     const games = Number(process.argv[2] ?? 40);
     const seedBase = Number(process.argv[3] ?? 1);
-    const rules = Number(process.argv[4] ?? 2);
+    const rules = Number(process.argv[4] ?? 3);
     const pairs = [['normal', 'easy'], ['strong', 'easy'], ['strong', 'normal'], ['strong', 'strong']];
     let stuck = 0;
     for (const [a, b] of pairs) {

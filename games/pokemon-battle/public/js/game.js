@@ -15,16 +15,18 @@
  * 乱数（命中と乱数の幅）はシード付きなので、操作の記録から同じ対戦を再現できる
  *
  * 決まりの版（options.rules）：省くと 1。2 はタイプ一致・追加効果と状態異常・能力の変化・地形・技4つ
- * 版1の局面と記録は、乱数の使い方も含めて変えない（版2の処理は this.ver >= 2 のときだけ通る）
+ * 3 は特性・持ち物と、新しいポケモン（traits.js）
+ * 版1・版2の局面と記録は、乱数の使い方も含めて変えない（版3の処理は this.ver >= 3 のときだけ通る）
  */
 
 import { createRandom } from './random.js';
 import {
     SPECIES, MOVES, TEAM_SIZE, MOVE_SLOTS, MOVE_SLOTS2, MAX_RULES, MAX_ROUNDS, TYPES, EFFECTS, STATUSES, STAGE_NAMES,
-    PARALYZE_STUCK, THAW, MAX_FROZEN, poolOf, mapsOf, conditionsOf, actionsOf, statsOf, moveRangeOf, startCell, effectiveness
+    PARALYZE_STUCK, THAW, MAX_FROZEN, poolOf, mapsOf, speciesOf, conditionsOf, actionsOf, statsOf, moveRangeOf, startCell, effectiveness
 } from './data.js';
-import { calcDamage, accuracy, ROLL_MIN, ROLL_MAX } from './damage.js';
-import { reachable, key, dist, unitsOf, planTactics, hpScore, alive, rangeOf, isSelfMove, selfUsable, immuneTo, terrainAt } from './rules.js';
+import { calcDamage, ROLL_MIN, ROLL_MAX } from './damage.js';
+import { ABILITIES, ABILITY_OF, ITEMS, strike, accuracyOf } from './traits.js';
+import { reachable, key, dist, unitsOf, planTactics, hpScore, alive, rangeOf, isSelfMove, selfUsable, immuneTo } from './rules.js';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 2;
@@ -49,26 +51,37 @@ export function upgradeMoves(id, moves) {
     return [...new Set([...kept, ...sp.set, ...sp.pool])].slice(0, MOVE_SLOTS2);
 }
 
-// 版1の対戦（遊びかけの部屋など）に、今の編成を送るときの形にする
-export function downgradeTeam(team) {
-    return team.map(t => ({
-        id: t.id,
-        moves: [...new Set([...t.moves.filter(m => SPECIES[t.id].pool.includes(m)), ...SPECIES[t.id].pool])].slice(0, MOVE_SLOTS),
-        rules: t.rules.map(r => ({
-            cond: Object.hasOwn(conditionsOf(1), r.cond) ? r.cond : 'inRange',
-            act: Object.hasOwn(actionsOf(1), r.act) ? r.act : 'kite'
-        }))
-    }));
+// 前の版の対戦（遊びかけの部屋など）に、今の編成を送るときの形にする
+// 持ち物は外し、前の版にいないポケモンは、ほかのポケモンに入れ替える
+export function downgradeTeam(team, ver = 1) {
+    const old = speciesOf(ver);
+    const used = new Set(team.map(t => t.id).filter(id => old.includes(id)));
+    return team.map(t => {
+        let { id, moves } = t;
+        if (!old.includes(id)) {
+            id = old.find(x => !used.has(x));
+            used.add(id);
+            moves = [];
+        }
+        const rules = t.rules.map(r => ({
+            cond: Object.hasOwn(conditionsOf(ver), r.cond) ? r.cond : 'inRange',
+            act: Object.hasOwn(actionsOf(ver), r.act) ? r.act : 'kite'
+        }));
+        if (ver >= 2) return { id, moves: upgradeMoves(id, moves), rules };
+        return { id, moves: [...new Set([...moves.filter(m => SPECIES[id].pool.includes(m)), ...SPECIES[id].pool])].slice(0, MOVE_SLOTS), rules };
+    });
 }
 
 // 手持ちの形を確かめて、記録する形にそろえる。おかしければ null。版2は、版1の形（技2つ）も受け取って4つにする
 export function normalizeTeam(team, ver = 1) {
     if (!Array.isArray(team) || team.length !== TEAM_SIZE) return null;
     const ids = new Set();
+    const items = new Set();
+    const known = speciesOf(ver);
     const out = [];
     for (const entry of team) {
         const sp = SPECIES[entry?.id];
-        if (!sp || ids.has(entry.id)) return null;
+        if (!sp || !known.includes(entry.id) || ids.has(entry.id)) return null;
         ids.add(entry.id);
         let moves = Array.isArray(entry.moves) ? entry.moves : [];
         const distinct = (n) => moves.length === n && new Set(moves).size === n;
@@ -77,7 +90,12 @@ export function normalizeTeam(team, ver = 1) {
         if (!distinct(slots) || !moves.every(m => poolOf(entry.id, ver).includes(m))) return null;
         const rules = Array.isArray(entry.rules) ? entry.rules : [];
         if (rules.length > MAX_RULES || !rules.every(r => Object.hasOwn(conditionsOf(ver), r?.cond) && Object.hasOwn(actionsOf(ver), r?.act))) return null;
-        out.push({ id: entry.id, moves: [...moves], rules: rules.map(r => ({ cond: r.cond, act: r.act })) });
+        const item = entry.item ?? null;
+        if (ver >= 3 && item !== null) {
+            if (!Object.hasOwn(ITEMS, item) || items.has(item)) return null; // 同じ持ち物は1チームに1つ
+            items.add(item);
+        }
+        out.push({ id: entry.id, moves: [...moves], rules: rules.map(r => ({ cond: r.cond, act: r.act })), ...(ver >= 3 ? { item } : {}) });
     }
     return out;
 }
@@ -92,7 +110,9 @@ function makeUnit(entry, seat, i, ver) {
         mov: moveRangeOf(entry.id), moves: [...entry.moves], rules: entry.rules.map(r => ({ ...r })),
         ...startCell(seat, i), acted: false, fainted: false,
         // 版2：状態異常・能力の段階・まもる・このフェイズ動けない・最後にまもったターン・もうどくの回数・こおりの回数・このフェイズに能力を上げたか
-        ...(ver >= 2 ? { status: null, stages: newStages(), guard: false, stuck: false, protectRound: 0, toxic: 0, frozen: 0, fresh: false } : {})
+        ...(ver >= 2 ? { status: null, stages: newStages(), guard: false, stuck: false, protectRound: 0, toxic: 0, frozen: 0, fresh: false } : {}),
+        // 版3：特性・持ち物・持ち物を使ったか・ばけのかわが残っているか
+        ...(ver >= 3 ? { ability: ABILITY_OF[entry.id], item: entry.item, itemUsed: false, veil: ABILITY_OF[entry.id] === 'disguise' } : {})
     };
 }
 
@@ -105,7 +125,7 @@ export default class Game {
         this.players = players.map((p, i) => ({ id: i, name: String(p.name ?? `P${i + 1}`), isCPU: !!p.isCPU }));
         this.options = { ...options, seed: (options.seed ?? 1) >>> 0 };
         this.random = createRandom(this.options.seed);
-        this.ver = options.rules === 2 ? 2 : 1;
+        this.ver = options.rules === 2 || options.rules === 3 ? options.rules : 1;
         const maps = mapsOf(this.ver);
         const mapId = isInt(options.map) && maps[options.map] ? options.map : Math.floor(this.random() * maps.length);
         this.first = options.first === 0 || options.first === 1 ? options.first : (this.random() < 0.5 ? 0 : 1);
@@ -328,12 +348,51 @@ export default class Game {
     }
 
     // 状態異常にする。かかったら true
-    inflict(t, status, moveId) {
+    // notes を渡すと、版3の特性・持ち物が効いたことを書き足す。by はかけた側
+    inflict(t, status, moveId, notes = [], by = null) {
         if (t.status || immuneTo(t.types, status, moveId)) return false;
         t.status = status;
         t.toxic = 0;
         t.frozen = 0;
+        if (by && t.ability === 'synchronize' && !by.fainted && this.inflict(by, status, null, notes)) {
+            notes.push(`${t.name} の${ABILITIES.synchronize.name}で ${by.name} も ${STATUSES[status].name}`);
+        }
+        if (t.item === 'lum' && !t.itemUsed) {
+            t.itemUsed = true;
+            t.status = null;
+            notes.push(`${t.name} は${ITEMS.lum.name}で治った`);
+        }
         return true;
+    }
+
+    // 版3：技の直接のダメージ以外で HP を減らす（マジックガードは減らない）。減らした量を返す
+    hurt(seat, i, amount) {
+        const u = this.sides[seat].units[i];
+        if (u.fainted || u.ability === 'magicguard') return 0;
+        const damage = Math.max(1, Math.floor(amount));
+        u.hp = Math.max(0, u.hp - damage);
+        u.fainted = u.hp === 0;
+        this.events.push({ type: 'tick', seat, unit: i, damage, fainted: u.fainted });
+        return damage;
+    }
+
+    // 版3：回復する。回復した量を返す
+    healUnit(seat, i, amount) {
+        const u = this.sides[seat].units[i];
+        const gain = u.fainted ? 0 : Math.min(u.maxHp - u.hp, Math.floor(amount));
+        if (gain > 0) {
+            u.hp += gain;
+            this.events.push({ type: 'heal', seat, unit: i, heal: gain });
+        }
+        return gain;
+    }
+
+    // 版3：HP が半分以下になったら、オボンのみ
+    berry(seat, i, notes) {
+        const u = this.sides[seat].units[i];
+        if (u.item !== 'sitrus' || u.itemUsed || u.fainted || u.hp > u.maxHp / 2) return;
+        u.itemUsed = true;
+        if (this.healUnit(seat, i, u.maxHp / 4)) notes.push(`${u.name} は${ITEMS.sitrus.name}で回復`);
     }
 
     // 版2の、相手に使う技
@@ -351,15 +410,16 @@ export default class Game {
             note('は まもった');
             return;
         }
-        if (this.random() * 100 >= accuracy(moveId, 2, terrainAt(this, t) === 'grass')) {
+        if (this.random() * 100 >= accuracyOf(this, u, t, moveId)) {
             note('には当たらなかった');
             return;
         }
         event.hit = true;
         if (move.cat === 'st') {
-            if (this.inflict(t, move.status, moveId)) {
+            const extra = [];
+            if (this.inflict(t, move.status, moveId, extra, this.ver >= 3 ? u : null)) {
                 event.status = move.status;
-                note(`は ${STATUSES[move.status].name} になった`);
+                note(`は ${STATUSES[move.status].name} になった${extra.map(x => `。${x}`).join('')}`);
             } else {
                 event.eff = 0;
                 note('には効かなかった');
@@ -367,46 +427,91 @@ export default class Game {
             return;
         }
         const roll = ROLL_MIN + this.random() * (ROLL_MAX - ROLL_MIN);
-        const { damage, eff } = calcDamage(u, t, moveId, roll, 2);
+        const hit = strike(this, seat, u, t, moveId, roll);
+        const { damage, eff } = hit;
         t.hp = Math.max(0, t.hp - damage);
         t.fainted = t.hp === 0;
         Object.assign(event, { damage, eff, fainted: t.fainted });
         const more = [];
+        if (hit.tags.length) more.push(`（${hit.tags.join('・')}）`);
+        if (hit.veil) t.veil = false;
+        if (hit.endure === 'item') t.itemUsed = true;
+        if (hit.absorb && this.healUnit(1 - seat, target, t.maxHp / 4)) more.push(`${t.name} は回復した`);
         const effect = EFFECTS[moveId] ?? {};
+        const chance = (effect.chance ?? 0) * (u.ability === 'serenegrace' ? 2 : 1);
         if (damage > 0) {
             if (t.status === 'frz' && move.type === 'fire' && !t.fainted) {
                 t.status = null;
                 more.push(`${t.name} のこおりがとけた`);
-            } else if (effect.chance && this.random() * 100 < effect.chance) {
+            } else if (chance && this.random() * 100 < chance) {
                 if (effect.self) {
                     const text = this.changeStages(u, effect.self);
                     if (text) more.push(`${u.name} の${text}`);
                 } else if (!t.fainted && effect.status) {
-                    if (this.inflict(t, effect.status, moveId)) {
+                    const extra = [];
+                    if (this.inflict(t, effect.status, moveId, extra, this.ver >= 3 ? u : null)) {
                         event.status = effect.status;
-                        more.push(`${t.name} は ${STATUSES[effect.status].name} になった`);
+                        more.push(`${t.name} は ${STATUSES[effect.status].name} になった`, ...extra);
                     }
                 } else if (!t.fainted && effect.foe) {
                     const text = this.changeStages(t, effect.foe);
                     if (text) more.push(`${t.name} の${text}`);
                 }
             }
-            if (effect.recoil) {
+            if (effect.recoil && u.ability !== 'magicguard') {
                 const back = Math.max(1, Math.floor(damage * effect.recoil));
                 u.hp = Math.max(0, u.hp - back);
                 u.fainted = u.hp === 0;
                 this.events.push({ type: 'tick', seat, unit: i, damage: back, fainted: u.fainted });
                 more.push(`${u.name} は反動で ${back}${u.fainted ? '（たおれた）' : ''}`);
             }
+            if (this.ver >= 3) this.afterHit(seat, i, target, moveId, more);
         }
         const effText = eff === 0 ? '（こうかが ないようだ）' : eff > 1 ? '（こうかは ばつぐんだ）' : eff < 1 ? '（こうかは いまひとつ）' : '';
         note(`に ${damage}${effText}${t.fainted ? `。${t.name} は たおれた` : ''}${more.length ? `。${more.join('。')}` : ''}`);
     }
 
+    // 版3：当てたあとの特性と持ち物
+    afterHit(seat, i, target, moveId, more) {
+        const u = this.sides[seat].units[i];
+        const t = this.sides[1 - seat].units[target];
+        if (MOVES[moveId].cat === 'p' && dist(u, t) === 1 && !u.fainted) {
+            for (const [ok, rate, name] of [[t.ability === 'roughskin', 1 / 12, ABILITIES.roughskin.name], [t.item === 'helmet', 1 / 6, ITEMS.helmet.name]]) {
+                if (!ok) continue;
+                const back = this.hurt(seat, i, u.maxHp * rate);
+                if (back) more.push(`${name}で ${u.name} に ${back}`);
+            }
+        }
+        if (u.item === 'lifeorb') {
+            const back = this.hurt(seat, i, u.maxHp / 10);
+            if (back) more.push(`${ITEMS.lifeorb.name}で ${u.name} に ${back}`);
+        }
+        if (t.fainted && u.ability === 'moxie' && !u.fainted && this.changeStages(u, { atk: 1, spa: 1 })) {
+            u.fresh = true;
+            more.push(`${u.name} は${ABILITIES.moxie.name}で能力が上がった`);
+        }
+        this.berry(1 - seat, target, more);
+        this.berry(seat, i, more);
+    }
+
+    // 版3：フェイズの終わりの回復
+    recoverEnd(seat) {
+        this.sides[seat].units.forEach((u, i) => {
+            const notes = [];
+            this.berry(seat, i, notes);
+            for (const [ok, rate, name] of [[u.item === 'leftovers', 1 / 16, ITEMS.leftovers.name]]) {
+                if (!ok) continue;
+                const gain = this.healUnit(seat, i, u.maxHp * rate);
+                if (gain) notes.push(`${u.name} は${name}で ${gain} 回復`);
+            }
+            for (const text of notes) this.log(text, seat);
+        });
+    }
+
     // 版2：フェイズの終わりの、やけど・どくのダメージ
     tickStatus(seat) {
         this.sides[seat].units.forEach((u, i) => {
-            if (u.fainted || !['brn', 'psn', 'tox'].includes(u.status)) return;
+            if (u.fainted || !['brn', 'psn', 'tox'].includes(u.status) || u.ability === 'magicguard') return;
             if (u.status === 'tox') u.toxic = Math.min(15, u.toxic + 1);
             const rate = u.status === 'brn' ? 1 / 12 : u.status === 'psn' ? 1 / 8 : u.toxic / 16;
             const damage = Math.max(1, Math.floor(u.maxHp * rate));
@@ -459,6 +564,7 @@ export default class Game {
     endPhase() {
         if (this.ver >= 2) {
             this.tickStatus(this.current);
+            if (this.ver >= 3) this.recoverEnd(this.current);
             this.fadeStages(this.current);
             this.checkEnd(this.current);
             if (this.result) return;
