@@ -4,7 +4,7 @@ name: Play Shots
 #   gh workflow run play-shots.yml -f games="hex go"    指定したゲームだけ
 #   gh workflow run play-shots.yml                       全ゲーム（8組に分けて並べる）
 #   gh workflow run play-shots.yml -f games="portal"     入口のページ（ゲームと並べて書ける。このときだけ _site/ を作る）
-#   gh workflow run play-shots.yml -f scenes="title help"  場面を指定（title・help・lobby・first・play。play がなければ全ゲームは4組）
+#   gh workflow run play-shots.yml -f scenes="title help"  場面を指定（title・help・lobby・first・screens・play。play がなければ全ゲームは4組）
 on:
   workflow_dispatch:
     inputs:
@@ -13,7 +13,7 @@ on:
         required: false
         default: ''
       scenes:
-        description: 場面（title help lobby first play を空白かカンマ区切り。空なら途中と終局）
+        description: 場面（title help lobby first screens play を空白かカンマ区切り。空なら途中と終局）
         required: false
         default: ''
 

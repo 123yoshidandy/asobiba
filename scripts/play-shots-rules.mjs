@@ -3,7 +3,16 @@ import { seatOf } from './end-check-rules.mjs';
 
 export const RATIOS = [0.5, 0.9];
 // --scenes で選ぶ場面。play は、指定がないときと同じ、途中と終局の画面
-export const SCENES = ['title', 'help', 'lobby', 'first', 'play'];
+export const SCENES = ['title', 'help', 'lobby', 'first', 'screens', 'play'];
+
+// screens で撮る、そのゲームだけの画面。タイトルから順に click を押し、押すたびに撮る
+export const SCREENS = {
+    'third-force': [
+        { scene: '勝ち抜きの一覧', name: 'stages', click: '#open-stages' },
+        { scene: '勝ち抜き：挑む前', name: 'stage-intro', click: '[data-stage]' },
+        { scene: '勝ち抜き：結果', name: 'stage-result', click: '#stage-instant' }
+    ]
+};
 
 // games の指定にこれを書くと、入口のページ（build-site.mjs の出力）を撮る
 export const PORTAL = 'portal';
