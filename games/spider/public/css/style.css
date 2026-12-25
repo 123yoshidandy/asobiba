@@ -396,3 +396,6 @@ dialog h2:focus-visible { outline: none; }
 .more-settings { display: flex; flex-direction: column; align-items: center; gap: inherit; max-width: 100%; }
 .more-settings summary { padding: 4px 12px; color: var(--muted); font-size: 14px; font-weight: 800; line-height: 20px; text-align: center; cursor: pointer; }
 .more-body { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+
+/* スコーピオンを選んでいる間は、難しさを使わない */
+.segment button:disabled { opacity: .4; cursor: default; }

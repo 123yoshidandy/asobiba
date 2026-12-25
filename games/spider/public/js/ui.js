@@ -11,6 +11,7 @@ import {
     createGame, applyCommand, replay, undo, cardsAt, moveError, dealError, tapCommand, scoreOf, legalCommands,
     cardOf, normalizeSuits, suitOf, rankOf, setsOf, PILES, CARDS, SETS
 } from './game.js';
+import { scorpionDeal } from './scorpion-deals.js';
 import { solvableCandidates } from './solver.js';
 import { suggest, rescueSteps, commandText } from './hint.js';
 import { jstDateKey, dateLabel, dailyBaseSeed, dailyResultId, dailyStatus, withDailyEntry } from './daily.js';
@@ -30,7 +31,9 @@ const LEVELS = { 1: 'やさしい', 2: 'ふつう', 4: 'むずかしい' };
 const LEVEL_NOTES = { 1: 'スペードだけ', 2: 'スペードとハート', 4: '4つのマーク（上がれる配置の確認はしません）' };
 
 const SUIT_MARKS = ['♠', '♥', '♦', '♣'];
-const levelName = (suits, open, small) => `${small ? '小型・' : ''}${open ? '全部見せ・' : ''}${LEVELS[suits]}`;
+const levelName = (suits, open, small, scorpion) => `${small ? '小型・' : ''}${open ? '全部見せ・' : ''}${scorpion ? 'スコーピオン' : LEVELS[suits]}`;
+// サイトの成績に送る番号（遊び方ごとに分ける）
+const resultId = (seed, suits, { open, small, scorpion }) => `${GAME}-${seed}-${suits}${open ? '-open' : ''}${small ? '-small' : ''}${scorpion ? '-scorpion' : ''}`;
 const CONFIRM_GUARD_MS = 450; // 二度押しの確かめで、続けざまの2回目を受け付けない間
 const CONFIRM_MS = 4000; // 確かめの表示を戻すまで
 
@@ -42,7 +45,7 @@ function startSame(ui) {
     const used = load('start');
     if (!used) return ui.startFree();
     const chosen = ui.settings;
-    ui.settings = { ...chosen, suits: normalizeSuits(used.suits), solvable: used.solvable !== false, open: used.open === true, small: used.small === true };
+    ui.settings = { ...chosen, suits: normalizeSuits(used.suits), solvable: used.solvable !== false, open: used.open === true, small: used.small === true, scorpion: used.scorpion === true };
     try {
         return ui.startFree();
     } finally {
@@ -91,7 +94,7 @@ export default class UI {
 
     loadSettings() {
         const raw = load('settings');
-        return { suits: normalizeSuits(raw?.suits), solvable: raw?.solvable !== false, open: raw?.open === true, small: raw?.small === true };
+        return { suits: normalizeSuits(raw?.suits), solvable: raw?.solvable !== false, open: raw?.open === true, small: raw?.small === true, scorpion: raw?.scorpion === true };
     }
 
     // ---- 場の部品 ----
@@ -299,13 +302,17 @@ export default class UI {
 
     refreshTitle() {
         this.disarm();
-        const { suits, solvable, open, small } = this.settings;
-        this.els.size.querySelectorAll('button').forEach(button => button.setAttribute('aria-checked', String((button.dataset.size === 'small') === small)));
-        document.querySelector('.more-note').textContent = small ? '：7列' : '';
+        const { suits, solvable, open, small, scorpion } = this.settings;
+        const size = scorpion ? 'scorpion' : small ? 'small' : 'full';
+        this.els.size.querySelectorAll('button').forEach(button => button.setAttribute('aria-checked', String(button.dataset.size === size)));
+        document.querySelector('.more-note').textContent = scorpion ? '：スコーピオン' : small ? '：7列' : '';
         this.els.open.setAttribute('aria-checked', String(open));
-        this.els.level.querySelectorAll('button').forEach(button => button.setAttribute('aria-checked', String(Number(button.dataset.suits) === suits)));
-        this.els.levelNote.textContent = LEVEL_NOTES[suits];
-        const checkable = suits !== 4;
+        this.els.level.querySelectorAll('button').forEach(button => {
+            button.setAttribute('aria-checked', String(!scorpion && Number(button.dataset.suits) === suits));
+            button.disabled = scorpion; // スコーピオンは、いつも4つのマーク
+        });
+        this.els.levelNote.textContent = scorpion ? 'スコーピオン：52枚・難しさは使いません' : LEVEL_NOTES[suits];
+        const checkable = scorpion || suits !== 4;
         this.els.solvable.setAttribute('aria-checked', String(solvable && checkable));
         this.els.solvable.disabled = !checkable;
         this.els.solvableRow.classList.toggle('off', !checkable);
@@ -315,8 +322,8 @@ export default class UI {
         const { status, entry } = dailyStatus(load('daily'), key, suits);
         const note = { new: '', playing: '・途中', done: entry?.done ? `・済 ${formatTime(entry.done.ms)}` : '' }[status];
         this.els.dailyNote.textContent = `${dateLabel(key)}${note}`;
-        const row = freeRow(this.stats, suits, open, small);
-        const parts = [levelName(suits, open, small)];
+        const row = freeRow(this.stats, suits, open, small, scorpion);
+        const parts = [levelName(suits, open, small, scorpion)];
         if (row.played) parts.push(`${row.won}勝（${row.played}回）`);
         if (row.bestMoves) parts.push(`最少 ${row.bestMoves}手`);
         if (row.bestMs) parts.push(`最短 ${formatTime(row.bestMs)}`);
@@ -386,9 +393,9 @@ export default class UI {
         if (!raw) return;
         saveResume('save', null);
         if (raw.recorded || (!raw.commands.length && !raw.moved)) return;
-        recordGame(this.stats, raw.suits, { won: false, open: raw.open === true, small: raw.small === true });
+        recordGame(this.stats, raw.suits, { won: false, open: raw.open === true, small: raw.small === true, scorpion: raw.scorpion === true });
         save('stats', this.stats);
-        recordResult({ game: GAME, id: `${GAME}-${raw.seed}-${normalizeSuits(raw.suits)}${raw.open ? '-open' : ''}${raw.small ? '-small' : ''}`, outcome: 'loss' });
+        recordResult({ game: GAME, id: resultId(raw.seed, normalizeSuits(raw.suits), raw), outcome: 'loss' });
     }
 
     hideCards() {
@@ -406,21 +413,25 @@ export default class UI {
         this.closeDialogs();
         this.persist();
         this.stopTimer();
-        const { suits, solvable, open, small } = this.settings;
+        const { suits, solvable, open, small, scorpion } = this.settings;
         this.hideCards();
         this.showGame();
-        const seed = await this.pickSeed(createSeed(), suits, solvable, small);
+        // スコーピオンの解ける配置は、集めてある番号から選ぶ
+        const seed = scorpion
+            ? (solvable ? scorpionDeal(createSeed()) : createSeed())
+            : await this.pickSeed(createSeed(), suits, solvable, small);
         if (seed === null) return;
         // 途中の対局は、次の配置が決まって始まる直前に消す（選んでいる間にやめれば残る）
         this.abandonFreeSave();
-        this.begin({ mode: 'free', seed, suits, solvable, open, ...(small && { small: true }), elapsed: 0, hints: 0, undos: 0 }, [], true);
+        const variant = scorpion ? { suits: 4, scorpion: true } : { suits, ...(small && { small: true }) };
+        this.begin({ mode: 'free', seed, ...variant, solvable, open, elapsed: 0, hints: 0, undos: 0 }, [], true);
     }
 
     resumeFree() {
         const raw = this.freeSave();
         if (!raw) return this.refreshTitle();
         this.showGame();
-        this.begin({ mode: 'free', seed: raw.seed, suits: normalizeSuits(raw.suits), solvable: raw.solvable !== false, open: raw.open === true, ...(raw.small === true && { small: true }), elapsed: Number(raw.elapsed) || 0, hints: Number(raw.hints) || 0, undos: Number(raw.undos) || 0, recorded: raw.recorded === true, moved: raw.moved === true }, raw.commands, false);
+        this.begin({ mode: 'free', seed: raw.seed, suits: normalizeSuits(raw.suits), solvable: raw.solvable !== false, open: raw.open === true, ...(raw.small === true && { small: true }), ...(raw.scorpion === true && { scorpion: true }), elapsed: Number(raw.elapsed) || 0, hints: Number(raw.hints) || 0, undos: Number(raw.undos) || 0, recorded: raw.recorded === true, moved: raw.moved === true }, raw.commands, false);
     }
 
     async startDaily() {
@@ -446,10 +457,10 @@ export default class UI {
     begin(session, commands, deal) {
         let game;
         try {
-            game = replay({ seed: session.seed, suits: session.suits, small: session.small, commands });
+            game = replay({ seed: session.seed, suits: session.suits, small: session.small, scorpion: session.scorpion, commands });
         } catch {
             // 保存が壊れていたら、同じ配置の最初から
-            game = createGame({ seed: session.seed, suits: session.suits, small: session.small });
+            game = createGame({ seed: session.seed, suits: session.suits, small: session.small, scorpion: session.scorpion });
         }
         this.session = { ...session, done: game.won };
         this.game = game;
@@ -458,7 +469,7 @@ export default class UI {
         this.clearHint();
         this.hideToast();
         this.where = null;
-        this.els.modeLabel.textContent = session.mode === 'daily' ? `今日の問題 ${dateLabel(session.dailyKey)}・${LEVELS[session.suits]}` : levelName(session.suits, session.open, session.small);
+        this.els.modeLabel.textContent = session.mode === 'daily' ? `今日の問題 ${dateLabel(session.dailyKey)}・${LEVELS[session.suits]}` : levelName(session.suits, session.open, session.small, session.scorpion);
         this.showDeal(deal);
         this.persist();
         if (commands.length && !game.won) this.startTimer();
@@ -493,14 +504,14 @@ export default class UI {
         this.locked = false;
         this.stopTimer();
         this.race = race;
-        this.session = { mode: 'online', online: true, seed: game.seed, suits: game.suits, open: game.open === true, small: game.small === true, solvable: false, elapsed: 0, hints: 0, undos: 0, done: game.won };
+        this.session = { mode: 'online', online: true, seed: game.seed, suits: game.suits, open: game.open === true, small: game.small === true, scorpion: game.scorpion === true, solvable: false, elapsed: 0, hints: 0, undos: 0, done: game.won };
         this.game = game;
         this.showGame();
         this.ensureCards(game.suits);
         this.measure();
         this.clearHint();
         this.where = null;
-        this.els.modeLabel.textContent = `オンライン・${levelName(game.suits, game.open, game.small)}`;
+        this.els.modeLabel.textContent = `オンライン・${levelName(game.suits, game.open, game.small, game.scorpion)}`;
         this.showDeal(!game.commands.length);
         if (game.commands.length && !game.won) this.startTimer();
         this.updateActions();
@@ -572,7 +583,7 @@ export default class UI {
         if (s.recorded && s.mode === 'daily') return;
         const entry = { seed: s.seed, commands: this.game.commands, elapsed: Math.round(s.elapsed), hints: s.hints, undos: s.undos, ...(s.recorded && { recorded: true }), ...(s.moved && { moved: true }) };
         if (s.mode === 'daily') save('daily', withDailyEntry(load('daily'), s.dailyKey, s.suits, entry));
-        else saveResume('save', { ...entry, suits: s.suits, solvable: s.solvable, ...(s.open && { open: true }), ...(s.small && { small: true }) });
+        else saveResume('save', { ...entry, suits: s.suits, solvable: s.solvable, ...(s.open && { open: true }), ...(s.small && { small: true }), ...(s.scorpion && { scorpion: true }) });
     }
 
     // 今の点（500点から、1手ごとに1点減り、1組取り除くごとに100点増える）
@@ -829,7 +840,7 @@ export default class UI {
     undoMany(count) {
         const game = this.game;
         if (!game || game.won || this.locked || this.isOnline || count > game.commands.length) return;
-        this.game = replay({ seed: game.seed, suits: game.suits, small: game.small, commands: game.commands.slice(0, -count) });
+        this.game = replay({ seed: game.seed, suits: game.suits, small: game.small, scorpion: game.scorpion, commands: game.commands.slice(0, -count) });
         this.session.moved = true;
         this.session.undos += count;
         this.clearHint();
@@ -869,21 +880,21 @@ export default class UI {
             save('daily', withDailyEntry(load('daily'), s.dailyKey, s.suits, { seed: s.seed, done: { moves, ms, hints: s.hints, undos: s.undos } }));
             recordResult({ game: GAME, id: dailyResultId(s.dailyKey, s.suits), outcome: 'win' });
         } else {
-            best = recordGame(this.stats, s.suits, { won: true, moves, ms, score, hints: s.hints, open: s.open, small: s.small });
+            best = recordGame(this.stats, s.suits, { won: true, moves, ms, score, hints: s.hints, open: s.open, small: s.small, scorpion: s.scorpion });
             saveResume('save', null);
-            recordResult({ game: GAME, id: `${GAME}-${s.seed}-${s.suits}${s.open ? '-open' : ''}${s.small ? '-small' : ''}`, outcome: 'win' });
+            recordResult({ game: GAME, id: resultId(s.seed, s.suits, s), outcome: 'win' });
         }
         save('stats', this.stats);
         music.play('win');
         this.updateActions();
-        this.cancelResult = Motion.afterIdle(() => this.showResult({ daily: s.mode === 'daily' ? s.dailyKey : null, suits: s.suits, moves, ms, score, hints: s.hints, best, open: s.open, small: s.small }), 600);
+        this.cancelResult = Motion.afterIdle(() => this.showResult({ daily: s.mode === 'daily' ? s.dailyKey : null, suits: s.suits, moves, ms, score, hints: s.hints, best, open: s.open, small: s.small, scorpion: s.scorpion }), 600);
     }
 
-    showResult({ daily, suits, moves, ms, score, hints, best, open = false, small = false }) {
+    showResult({ daily, suits, moves, ms, score, hints, best, open = false, small = false, scorpion = false }) {
         const { resultTitle, resultSub, resultList, resultBest, again, result } = this.els;
         resultTitle.textContent = '上がり！';
         const streak = daily ? dailyStreak(this.stats, daily) : 0;
-        resultSub.textContent = daily ? `今日の問題 ${dateLabel(daily)}・${LEVELS[suits]}${streak > 1 ? `・${streak}日連続` : ''}` : levelName(suits, open, small);
+        resultSub.textContent = daily ? `今日の問題 ${dateLabel(daily)}・${LEVELS[suits]}${streak > 1 ? `・${streak}日連続` : ''}` : levelName(suits, open, small, scorpion);
         const rows = [['手数', `${moves}手`], ['タイム', formatTime(ms)], ['点', `${score}点`], ['ヒント', hints ? `${hints}回` : 'なし']];
         resultList.innerHTML = rows.map(([name, value]) => `<dt>${name}</dt><dd>${value}</dd>`).join('');
         const updated = [best.bestMoves && '最少の手数', best.bestMs && '最短のタイム', best.bestScore && '最高の点'].filter(Boolean);
@@ -912,7 +923,7 @@ export default class UI {
         const s = this.session;
         const lines = [];
         if (this.game && s) {
-            const sim = createGame({ seed: s.seed, suits: s.suits, small: this.game.small });
+            const sim = createGame({ seed: s.seed, suits: s.suits, small: this.game.small, scorpion: this.game.scorpion });
             for (const command of this.game.commands) {
                 lines.push(commandText(sim, command));
                 applyCommand(sim, command);
@@ -979,12 +990,13 @@ export default class UI {
             const button = event.target.closest('button[data-size]');
             if (!button) return;
             this.settings.small = button.dataset.size === 'small';
+            this.settings.scorpion = button.dataset.size === 'scorpion';
             save('settings', this.settings);
             music.play('select');
             this.refreshTitle();
         });
         els.solvable.addEventListener('click', () => {
-            if (this.settings.suits === 4) return; // むずかしいは、上がれる配置の確認をしない
+            if (this.settings.suits === 4 && !this.settings.scorpion) return; // むずかしいは、上がれる配置の確認をしない
             this.settings.solvable = !this.settings.solvable;
             save('settings', this.settings);
             music.play('select');

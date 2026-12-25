@@ -2,7 +2,7 @@
  * 遊び方の図：画面と同じトランプ（art.js の cardHtml）で、小さな場面を描く（docs/help-pictures.md）
  * 遊び方は index.html に直書きなので、節の中の [data-pic] に renderHelpPictures(root) で中身を入れる
  * 置ける・置けないは、ルールの関数（game.js の stacksOn・follows など）で決める
- *   場面：goal / layout / stack / run / empty / deal / set
+ *   場面：goal / layout / stack / run / empty / deal / set / scorpion
  */
 
 import { cardHtml, backHtml } from './art.js';
@@ -55,6 +55,12 @@ const SCENES = {
     deal: () => {
         const dealt = [cardOf(S, 2), cardOf(H, 9), cardOf(S, 5)];
         return pic(`${withNote(backHtml(), '山札を押す')}${arrow}${withNote(`<span class="pic-fan">${dealt.map(value => card(value, 'pic-on')).join('')}</span>`, '各列に1枚ずつ（10枚）')}${caption([`${PILES}列すべてに札があるときだけ配れる`, '山札は5回で、配り終わる'])}`);
+    },
+
+    // スコーピオン：上に何が重なっていても、まとめて同じマークの1つ大きい札へ
+    scorpion: () => {
+        const group = [cardOf(H, 6), cardOf(S, 11), cardOf(H, 2)];
+        return pic(`${withNote(pile(group.map(value => card(value, 'pic-on'))), 'ハートの7から上')}${arrow}${withNote(card(cardOf(H, 7)), '同じマークの8')}${caption(['下の <b>7</b> を動かすと、上の札もいっしょに動く', '置けるのは、同じマークで数字が1つ大きい札の上だけ'])}`);
     },
 
     // 取り除き：同じマークの K から A がそろうと、列から消える

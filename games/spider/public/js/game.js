@@ -8,7 +8,9 @@
  *   { type: 'deal' }                    山札から、10列に1枚ずつ配る
  *   { type: 'move', from, to, count }   列 from の上から count 枚を、列 to へ動かす
  * 小型版（small: true。スパイダレット）：1組52枚を7列に三角に配り、残り24枚を7枚ずつ（最後は3枚）配る。4組で上がり
- * 局面は、シード・マークの種類の数・操作の列から再現できる（replay）。「元に戻す」は、最後の操作を除いて再現する
+ * スコーピオン（scorpion: true）：1組52枚（4つのマーク）を7列に7枚ずつ配り（左の4列は下の3枚が伏せ札）、残り3枚は左の3列へ1枚ずつ配る（いつでも。空いた列があってもよい）
+ *   表の札は、上に重なった札ごと、同じマークで1つ大きい札の上へ動かせる。空いた列には K（と上の札）だけ。同じマークの K から A を4組そろえれば上がり
+ * 局面は、シード・遊び方・マークの種類の数・操作の列から再現できる（replay）。「元に戻す」は、最後の操作を除いて再現する
  */
 
 import { createRandom, hashSeed, shuffle } from './random.js';
@@ -24,7 +26,9 @@ export const START_SCORE = 500;
 export const SET_SCORE = 100;
 export const SMALL_DEAL_COUNTS = [1, 2, 3, 4, 5, 6, 7]; // 小型版の配り方（一番上だけ表）
 export const SMALL_SETS = 4;
-export const setsOf = (game) => (game.small ? SMALL_SETS : SETS); // そろえる組の数
+export const SCORPION_PILES = 7;
+export const SCORPION_DOWN = [3, 3, 3, 3, 0, 0, 0]; // スコーピオンの各列の伏せ札（どの列も7枚）
+export const setsOf = (game) => (game.small || game.scorpion ? SMALL_SETS : SETS); // そろえる組の数
 
 export const normalizeSuits = (value) => (SUIT_COUNTS.includes(Number(value)) ? Number(value) : 1);
 export const rankOf = (card) => card % RANKS;
@@ -46,7 +50,8 @@ export function mixSeed(base, index) {
 export const seedFromText = (text) => hashSeed(text);
 
 // 配る：左の4列に6枚、残りの6列に5枚（一番上だけ表）。残りの50枚が山札（10枚ずつ5回）
-export function createGame({ seed, suits = 1, small = false }) {
+export function createGame({ seed, suits = 1, small = false, scorpion = false }) {
+    if (scorpion) return createScorpion(seed);
     const deck = shuffle(Array.from({ length: small ? SMALL_SETS * RANKS : CARDS }, (_, i) => i), createRandom(seed));
     const tableau = (small ? SMALL_DEAL_COUNTS : DEAL_COUNTS).map(count => {
         const cards = deck.splice(0, count);
@@ -62,6 +67,15 @@ export function createGame({ seed, suits = 1, small = false }) {
         commands: [],
         won: false
     };
+}
+
+function createScorpion(seed) {
+    const deck = shuffle(Array.from({ length: SMALL_SETS * RANKS }, (_, i) => i), createRandom(seed));
+    const tableau = SCORPION_DOWN.map(down => {
+        const cards = deck.splice(0, 7);
+        return { down: cards.slice(0, down), up: cards.slice(down) };
+    });
+    return { seed: seed >>> 0, suits: 4, scorpion: true, stock: deck, tableau, sets: [], commands: [], won: false };
 }
 
 export const cloneGame = (game) => ({
@@ -88,9 +102,12 @@ export function runLength(game, pile) {
     return count;
 }
 
+// 列の上から、まとめて動かせる最大の枚数（スコーピオンは、表の札すべて）
+export const movableLength = (game, pile) => (game.scorpion ? game.tableau[pile].up.length : runLength(game, pile));
+
 // 列 from の上から count 枚（下から上の順）。まとめて動かせなければ null
 export function cardsAt(game, from, count = 1) {
-    if (!isPile(game, from) || !Number.isInteger(count) || count < 1 || count > runLength(game, from)) return null;
+    if (!isPile(game, from) || !Number.isInteger(count) || count < 1 || count > movableLength(game, from)) return null;
     return game.tableau[from].up.slice(-count);
 }
 
@@ -102,6 +119,10 @@ export function moveError(game, { from, to, count = 1 }) {
     const cards = cardsAt(game, from, count);
     if (!cards) return '同じマークで順に続いた札だけ、まとめて動かせます';
     const target = game.tableau[to].up;
+    if (game.scorpion) {
+        if (!target.length) return rankOf(cards[0]) === KING ? null : '空いた列には、K だけ置けます';
+        return follows(game, cards[0], target[target.length - 1]) ? null : '同じマークで数字が1つ大きい札の上にだけ重ねられます';
+    }
     if (!target.length) return null;
     return stacksOn(cards[0], target[target.length - 1]) ? null : '数字が1つ大きい札の上にだけ重ねられます';
 }
@@ -114,7 +135,7 @@ export function dealError(game) {
     if (game.won) return '上がっています';
     if (!game.stock.length) return '山札がありません';
     const empty = game.tableau.some(pile => !pile.up.length);
-    if (empty && tableauCount(game) >= game.tableau.length) return '空いた列があるときは配れません';
+    if (!game.scorpion && empty && tableauCount(game) >= game.tableau.length) return '空いた列があるときは配れません';
     return null;
 }
 export const canDeal = (game) => dealError(game) === null;
@@ -166,6 +187,8 @@ export function applyCommand(game, command) {
         game.tableau[to].up.push(...cards);
         events.push({ type: 'move', cards, from, to });
         flipTop(game, from, events);
+        // スコーピオンは、上の札をどけた列の下にも、そろった組が出ることがある
+        if (game.scorpion) collectSet(game, from, events);
         collectSet(game, to, events);
         game.commands.push({ type: 'move', from, to, count });
     } else {
@@ -179,8 +202,8 @@ export function applyCommand(game, command) {
 }
 
 // シード・マークの種類の数・操作の列から局面を再現する（正しくない操作があれば投げる）
-export function replay({ seed, suits, small, commands = [] }) {
-    const game = createGame({ seed, suits, small });
+export function replay({ seed, suits, small, scorpion, commands = [] }) {
+    const game = createGame({ seed, suits, small, scorpion });
     for (const command of commands) {
         const result = applyCommand(game, command);
         if (!result.ok) throw new Error(`再現できない操作: ${JSON.stringify(command)}（${result.error}）`);
@@ -191,7 +214,7 @@ export function replay({ seed, suits, small, commands = [] }) {
 // 元に戻す：最後の操作を除いた局面（戻すものがなければ null）
 export function undo(game) {
     if (!game.commands.length) return null;
-    return replay({ seed: game.seed, suits: game.suits, small: game.small, commands: game.commands.slice(0, -1) });
+    return replay({ seed: game.seed, suits: game.suits, small: game.small, scorpion: game.scorpion, commands: game.commands.slice(0, -1) });
 }
 
 // 今できる操作の一覧（配るを含む）
@@ -199,7 +222,7 @@ export function legalCommands(game) {
     const commands = [];
     if (game.won) return commands;
     for (let from = 0; from < game.tableau.length; from++) {
-        const run = runLength(game, from);
+        const run = movableLength(game, from);
         for (let count = 1; count <= run; count++) {
             for (let to = 0; to < game.tableau.length; to++) {
                 if (!moveError(game, { from, to, count })) commands.push({ type: 'move', from, to, count });

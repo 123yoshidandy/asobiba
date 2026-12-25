@@ -22,7 +22,7 @@ let planDeal = '';
 let lost = false; // この配牌は、始めの局面からも手順が見つからない
 
 function usePlanOf(game) {
-    const deal = `${game.seed}/${game.suits}/${game.small === true}`;
+    const deal = `${game.seed}/${game.suits}/${game.small === true}/${game.scorpion === true}`;
     if (deal === planDeal) return;
     plan.clear();
     planDeal = deal;
@@ -40,7 +40,7 @@ function remember(game, commands) {
 // 対局で通った局面の鍵（始めから順。今の局面は含めない）
 function history(game) {
     const keys = [];
-    const sim = createGame({ seed: game.seed, suits: game.suits, small: game.small });
+    const sim = createGame({ seed: game.seed, suits: game.suits, small: game.small, scorpion: game.scorpion });
     for (const command of game.commands) {
         keys.push(stateKey(sim));
         if (!applyCommand(sim, command).ok) break; // 組み立てた局面（テスト）は、再現できる所まで
@@ -86,7 +86,7 @@ export function* rescueSteps(game, { maxNodes = HINT_MAX_NODES } = {}) {
     usePlanOf(game);
     const total = game.commands.length;
     if (!total) return null;
-    const at = (n) => replay({ seed: game.seed, suits: game.suits, small: game.small, commands: game.commands.slice(0, n) });
+    const at = (n) => replay({ seed: game.seed, suits: game.suits, small: game.small, scorpion: game.scorpion, commands: game.commands.slice(0, n) });
     const solvable = (n, nodes = maxNodes) => {
         const before = at(n);
         const result = solve(before, { maxNodes: nodes });
