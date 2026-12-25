@@ -36,14 +36,15 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 const reduceMotion = () => !Motion.enabled(); // 動きを減らす設定のとき
 
 function loadSettings(key = SETTINGS_KEY) {
-    const defaults = { mode: 'cpu', level: 'normal', color: 1, size: 8 };
+    const defaults = { mode: 'cpu', level: 'normal', color: 1, size: 8, move: 'pawn' };
     try {
         const saved = loadJson(key, {});
         return {
             mode: ['cpu', 'two'].includes(saved.mode) ? saved.mode : defaults.mode,
             level: normalizeLevel(saved.level ?? defaults.level),
             color: [1, 2].includes(saved.color) ? saved.color : defaults.color,
-            size: normalizeSize(saved.size ?? defaults.size)
+            size: normalizeSize(saved.size ?? defaults.size),
+            move: saved.move === 'knight' ? 'knight' : defaults.move
         };
     } catch {
         return defaults;
@@ -88,7 +89,7 @@ class UI {
             cpuStepDelayMs: 700,
             minPlayers: 2,
             maxPlayers: 2,
-            settings: [clockSetting(FISCHER_PRESETS), { key: 'size', label: '盤の大きさ', options: [{ value: '8', label: '8×8' }, { value: '6', label: '6×6' }] }, cpuLevelSetting()],
+            settings: [clockSetting(FISCHER_PRESETS), { key: 'size', label: '盤の大きさ', options: [{ value: '8', label: '8×8' }, { value: '6', label: '6×6' }] }, { key: 'move', label: '駒の動き', options: [{ value: 'pawn', label: 'ふつう' }, { value: 'knight', label: '桂馬跳び' }] }, cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.onControllerUpdate(),
             onError: (message) => this.onControllerError(message),
@@ -191,12 +192,12 @@ class UI {
 
     newGame() {
         saveStartSettings(START_KEY, this.settings);
-        const { mode, level, color, size } = this.settings;
+        const { mode, level, color, size, move } = this.settings;
         const players = mode === 'two'
             ? [{ name: 'プレイヤー1', isCPU: false }, { name: 'プレイヤー2', isCPU: false }]
             : [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true, cpuLevel: level }];
         if (mode === 'cpu' && color === 2) players.reverse();
-        this.startGame({ players, options: { startedAt: Date.now(), size } });
+        this.startGame({ players, options: { startedAt: Date.now(), size, ...(move === 'knight' ? { knight: true } : {}) } });
     }
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
@@ -240,6 +241,7 @@ class UI {
         pick('#cpu-level', 'level');
         pick('#color', 'color', Number);
         pick('#size', 'size', Number);
+        pick('#move', 'move');
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#resume').addEventListener('click', () => {
             const saved = loadSavedGame();
@@ -346,12 +348,13 @@ class UI {
     // ---- タイトル・遊び方 ----
 
     renderSetup() {
-        const { mode, level, color, size } = this.settings;
+        const { mode, level, color, size, move } = this.settings;
         const mark = (selector, value) => document.querySelectorAll(`${selector} button`).forEach(b => b.setAttribute('aria-checked', String(b.dataset.value === String(value))));
         mark('#mode', mode);
         mark('#cpu-level', level);
         mark('#color', color);
         mark('#size', size);
+        mark('#move', move);
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
     }
 
@@ -377,6 +380,7 @@ class UI {
             ${pic('block')}
             ${pic('capture')}
             ${pic('back')}
+            <p><b>桂馬跳び</b>（くわしい設定の「駒の動き」。ナイトスルー）では、駒は前へ「2つ進んで横へ1つ」か「1つ進んで横へ2つ」に跳びます。間の駒は跳び越えます。行き先に相手の駒があれば取れます（後ろへは跳べません）。上の図の動き方と取り方は使いません。勝ち方は同じです。</p>
             <h3>終わり</h3>
             <p>相手の端の列に届いた瞬間に勝ちが決まり、その駒が金色に光ります。取られそうな駒を守るには、斜め後ろに味方を置いて、取り返せるようにします。</p>
             ${pic('win')}
@@ -402,6 +406,7 @@ class UI {
         if (this.selected >= 0 && (!this.myTurn() || !this.targetsOf(this.selected).size)) this.selected = -1;
         this.playEvents(view, prev);
         this.renderPlayers(view);
+        $('#rule-note').textContent = view.knight ? '桂馬跳び' : '';
         this.renderStatus(view);
         this.renderBoard(view);
         $('#undo').disabled = !view.canUndo;

@@ -6,6 +6,7 @@
  * ルール
  * - n×n の盤（options.size：6 か 8。既定 8）。手前の2列に、橙と紫が n 個ずつ並んで始まる。橙が先手
  * - 駒は、前か斜め前に1マス動ける。前は空いているときだけ。斜め前は、空きなら動くだけ、相手の駒があれば取れる
+ * - 桂馬跳び（options.knight。ナイトスルー）：駒は前向きの桂馬跳び（前2横1・前1横2）で動き、行き先の相手の駒を取る
  * - 相手の最奥の列に、最初に駒を届けた方の勝ち。相手の駒を全部取っても勝ち。引き分けはない
  */
 
@@ -26,6 +27,7 @@ class Game {
         this.size = this.options.size;
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
         this.board = startBoard(this.size);
+        this.knight = options.knight === true;   // 桂馬跳び（設定のない対局は、ふつうの動き）
         this.orangeSeat = options.firstSeat === 1 ? 1 : 0;
         this.current = this.orangeSeat;
         this.ply = 0;           // 動かした回数
@@ -57,7 +59,7 @@ class Game {
 
     // 今の手番の、動けるすべての手 [{ from, to, capture }]
     moves() {
-        return this.isOver() ? [] : legalMoves(this.board, this.size, this.seatColor(this.current));
+        return this.isOver() ? [] : legalMoves(this.board, this.size, this.seatColor(this.current), this.knight);
     }
 
     counts() {
@@ -75,7 +77,7 @@ class Game {
         if (![from, to].every(v => Number.isInteger(v) && v >= 0 && v < cells)) return this.fail('マスが正しくありません');
         const color = this.seatColor(playerId);
         if (this.board[from] !== color) return this.fail('そこにあなたの駒はありません');
-        const move = movesFrom(this.board, this.size, color, from).find(m => m.to === to);
+        const move = movesFrom(this.board, this.size, color, from, this.knight).find(m => m.to === to);
         if (!move) return this.fail('そこへは動かせません');
         this.move(playerId, move);
         this.commands.push({ playerId, command: { type: 'move', from, to } });
@@ -92,7 +94,7 @@ class Game {
         this.pushEvent({ type: 'move', seat, from, to, capture, color });
         const result = winnerOf(this.board, this.size);
         if (result) return this.finish(seat, result.reason, result.sq);
-        // 一番進んだ駒は、斜め前が空きか相手の駒なので、必ず動かせる。動けなくて止まることはない
+        // 一番進んだ駒の行き先には味方がいないので、必ず動かせる（桂馬跳びでも、横に2マスの先はどちらかが盤の中）。動けなくて止まることはない
         this.current = 1 - seat;
     }
 

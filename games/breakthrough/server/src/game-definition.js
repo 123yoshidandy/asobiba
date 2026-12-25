@@ -5,7 +5,7 @@
  * 部屋には参加者・オプション・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
  * ブレイクスルーに隠す情報も乱数もない。橙が先手で、橙の席は create に渡される firstSeat（毎回ランダム）で決まる。待った（1手戻す）は、ローカルの対戦だけにする
  *
- * ロビーの設定 size：'8'（8×8。既定）・'6'（6×6）
+ * ロビーの設定 size：'8'（8×8。既定）・'6'（6×6）。move：'pawn'（ふつう。既定）・'knight'（桂馬跳び）
  */
 
 import Game, { PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
@@ -16,12 +16,14 @@ import { levelSettings } from 'netplay-kit/server/level-settings.js';
 import { withClockDefinition, FISCHER_PRESETS } from '../../public/js/clock-kit.js';
 
 const SIZE_VALUES = ['8', '6'];
+// 駒の動き。設定がない古い部屋は、ふつうの動き
+const moveOf = (value) => (value === 'knight' ? 'knight' : 'pawn');
 
 // ロビーの設定（CPU の強さは levelSettings が足す）
 const level = levelSettings(normalizeLevel, {
     base: {
-        defaults: () => ({ size: '8' }),
-        validate: (patch, current) => ({ size: SIZE_VALUES.includes(String(patch?.size)) ? String(patch.size) : current?.size ?? '8' })
+        defaults: () => ({ size: '8', move: 'pawn' }),
+        validate: (patch, current) => ({ size: SIZE_VALUES.includes(String(patch?.size)) ? String(patch.size) : current?.size ?? '8', move: moveOf(patch && Object.hasOwn(patch, 'move') ? patch.move : current?.move) })
     }
 });
 
@@ -36,7 +38,7 @@ const definition = {
     // 先手（橙）の席は beginMatch が決めた firstSeat（毎回ランダム）。席順は変えない
     create: ({ players, settings, firstSeat }) => new Game(
         level.players(players, settings),
-        { firstSeat: firstSeat ?? 0, size: normalizeSize(settings?.size) }
+        { firstSeat: firstSeat ?? 0, size: normalizeSize(settings?.size), ...(moveOf(settings?.move) === 'knight' ? { knight: true } : {}) }
     ),
 
     // 保存するのは記録だけ。読み込むたびに記録から再現する
