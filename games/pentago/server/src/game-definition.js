@@ -24,6 +24,7 @@ const level = levelSettings(normalizeLevel, {
 const definition = {
     minPlayers: PLAYERS,
     maxPlayers: XL_PLAYERS,
+    maxPlayersFor: (settings) => (settings.board === 'xl' ? XL_PLAYERS : PLAYERS),   // 部屋に入れる人数は、盤に合わせる
     allowCpu: true,
     // 部屋の人数は、盤の人数（2人か4人）にそろえて始める
     canStart: (lobby) => {
