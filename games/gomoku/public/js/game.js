@@ -49,6 +49,7 @@
 
 import { BLACK, WHITE, RED, EMPTY, HOLE, SIZES, COLOR_NAME, FIELDS, createBoard, winningLine, isFull, sqName, holeSquares, playableSquares, renjuFoul, FOUL_NAME } from './rules.js';
 import { createRandom } from './random.js';
+import { ORDER_SIZE, fivePossible } from './order.js';
 import { applyCard, dealCards, CARD_FROM, CARDS } from './special.js';
 import { normalizeClock, createClockSides, limitOf, spend } from './clock.js';
 
@@ -59,7 +60,7 @@ const COOP_CPU_SEAT = 2;
 const MAX_LOGS = 400;
 const MAX_EVENTS = 150;
 
-export const COMMAND_FIELDS = { move: ['sq'], card: ['card', 'sq', 'sq2', 'from', 'to'], swap: [], resign: [] };
+export const COMMAND_FIELDS = { move: ['sq', 'stone'], card: ['card', 'sq', 'sq2', 'from', 'to'], swap: [], resign: [] };
 
 export const DEFAULT_OPTIONS = { size: 15 };
 
@@ -69,8 +70,12 @@ export const VARIANTS = {
     vanish: { label: '消える石', name: '消える石', desc: '自分の石は7つまで。8つ目で一番古い石が消える' },
     misere: { label: '逆ルール', name: '逆ルール', desc: '5つ並べたら負け。盤が埋まったら引き分け（禁じ手はなし）' },
     special: { label: '特別な手', name: '特別な手', desc: '1人1枚の札を配る。1局に1度だけ使える' },
-    renju: { label: '連珠', name: '連珠', desc: '黒は三々・四々・長連が禁じ手（15路のふつうの盤だけ）' }
+    renju: { label: '連珠', name: '連珠', desc: '黒は三々・四々・長連が禁じ手（15路のふつうの盤だけ）' },
+    caro: { label: 'カロ', name: 'カロ', desc: '相手の石で両端を止められた五は勝ちにならない（6つ以上は勝ち）' },
+    order: { label: '秩序と混沌', name: '秩序と混沌', desc: '6×6で黒も白も置ける。秩序（先手）は5つ並べ、混沌は防ぐ' }
 };
+// 秩序と混沌の役（席の色が黒なら秩序）
+export const ROLE_NAME = { [BLACK]: '秩序', [WHITE]: '混沌' };
 export const VANISH_LIMIT = 7;
 export const VANISH_MAX_MOVES = 200;
 export const variantOf = (options) => (Object.hasOwn(VARIANTS, options?.variant) ? options.variant : 'standard');
@@ -94,6 +99,8 @@ export const blackSeatOf = (seed, seats = PLAYERS) => Math.floor(createRandom(se
 export function trioConflict({ coop, swap, variant, clock } = {}) {
     if (coop) return '3人では、ふたりで協力は使えません';
     if (variant === 'misere') return '3人では、逆ルールは使えません（勝った人が決まらないため）';
+    if (variant === 'order') return '3人では、秩序と混沌は使えません（役が2つの決まりのため）';
+    if (variant === 'caro') return '3人では、カロは使えません（両端を止める相手が2人になり、決まりが定まらないため）';
     if (swap) return '3人では、スワップは使えません（2色を入れ替える決まりのため）';
     if (clock) return '3人では、持ち時間は使えません（2人の時計のため）';
     return null;
@@ -108,6 +115,15 @@ export function specialConflict({ coop, swap, field, trio } = {}) {
     return null;
 }
 
+// 秩序と混沌と一緒に使えない決まり（盤は 6×6 に決まる）
+export function orderConflict({ coop, swap, field, trio } = {}) {
+    if (trio) return '3人では、秩序と混沌は使えません（役が2つの決まりのため）';
+    if (coop) return 'ふたりで協力では、秩序と混沌は使えません';
+    if (swap) return '秩序と混沌では、スワップは使えません（役が決まっているため）';
+    if (field && field !== 'plain') return '秩序と混沌は、ふつうの盤だけです';
+    return null;
+}
+
 // 連珠と一緒に使えない決まり（使えなければ理由、使えれば null）
 export function renjuConflict({ size, field, trio } = {}) {
     if (trio) return '3人では、連珠は使えません（禁じ手は黒と白の決まりのため）';
@@ -118,8 +134,10 @@ export function renjuConflict({ size, field, trio } = {}) {
 
 // オプションを確かめてそろえる（変な値は断る）。持ち時間（clock）は、あるときだけ入れる
 export function normalizeOptions(options = {}) {
-    const size = options.size ?? DEFAULT_OPTIONS.size;
-    if (!SIZES.includes(size)) throw new Error('盤の大きさが正しくありません');
+    // 秩序と混沌の盤は、指定にかかわらず 6×6
+    const order = options.variant === 'order';
+    const size = order ? ORDER_SIZE : options.size ?? DEFAULT_OPTIONS.size;
+    if (!order && !SIZES.includes(size)) throw new Error('盤の大きさが正しくありません');
     const seed = options.seed ?? 0;
     if (!Number.isInteger(seed) || seed < 0 || seed >= 2 ** 32) throw new Error('シードが正しくありません');
     const seats = options.trio ? TRIO_PLAYERS : PLAYERS;
@@ -134,6 +152,7 @@ export function normalizeOptions(options = {}) {
     if (field === 'gravity' && variant === 'vanish') throw new Error('重力と消える石は組み合わせられません');
     const conflict = (variant === 'special' ? specialConflict({ coop: options.coop, swap: options.swap, field, trio: options.trio }) : null)
         ?? (variant === 'renju' ? renjuConflict({ size, field, trio: options.trio }) : null)
+        ?? (variant === 'order' ? orderConflict({ coop: options.coop, swap: options.swap, field, trio: options.trio }) : null)
         ?? (options.trio ? trioConflict({ coop: options.coop, swap: options.swap, variant, clock }) : null);
     if (conflict) throw new Error(conflict);
     return { size, seed, black, ...(field !== 'plain' ? { field } : {}), ...(clock ? { clock } : {}), ...(variant !== 'standard' ? { variant } : {}), ...(options.swap ? { swap: true } : {}), ...(options.coop ? { coop: true } : {}), ...(options.trio ? { trio: true } : {}) };
@@ -309,16 +328,18 @@ export default class Game {
             return true;
         }
         if (command.type === 'card') return this.useCard(playerId, command);
-        const { sq } = command;
+        const { sq, stone } = command;
+        const order = this.variant === 'order';
+        if (order && stone !== BLACK && stone !== WHITE) return this.fail('置く石の色を選んでください');
         if (!Number.isInteger(sq) || sq < 0 || sq >= this.size * this.size) return this.fail('点が正しくありません');
         if (this.board[sq] === HOLE) return this.fail('そこは穴です');
         if (this.board[sq] !== EMPTY) return this.fail(sq === this.vanishNext(side) ? '次に消える石の点には置けません' : 'そこには石があります');
         if (this.field === 'gravity' && !this.moves().includes(sq)) return this.fail('石は下から積みます');
         const foul = this.foulApplies() ? renjuFoul(this.board, this.size, sq) : null;
         if (foul) return this.fail(`そこは禁じ手です（${FOUL_NAME[foul]}）`);
-        this.play(side, sq);
+        this.play(side, sq, order ? stone : this.colorOf(side));
         if (this.coop && side === 0) this.teamMoves++;
-        this.commands.push({ playerId, command: { type: 'move', sq } });
+        this.commands.push({ playerId, command: order ? { type: 'move', sq, stone } : { type: 'move', sq } });
         return true;
     }
 
@@ -362,8 +383,8 @@ export default class Game {
         return this.stones[seat][0];
     }
 
-    play(seat, sq) {
-        const color = this.colorOf(seat);
+    // color：置く石の色（秩序と混沌では、役と関係なく選べる）
+    play(seat, sq, color = this.colorOf(seat)) {
         const gone = this.vanishNext(seat);
         if (gone !== null) {
             this.stones[seat].shift();
@@ -375,15 +396,17 @@ export default class Game {
         this.moveNumber++;
         this.lastMove = { seat, sq };
         this.current = this.trio ? (seat + 1) % TRIO_PLAYERS : 1 - seat;
-        this.log(`${this.moveNumber}. ${COLOR_NAME[color]}：${sqName(sq, this.size)}${gone !== null ? `（${sqName(gone, this.size)} が消える）` : ''}`);
+        const who = this.variant === 'order' ? `${ROLE_NAME[this.colorOf(seat)]}：${COLOR_NAME[color]}を` : `${COLOR_NAME[color]}：`;
+        this.log(`${this.moveNumber}. ${who}${sqName(sq, this.size)}${gone !== null ? `（${sqName(gone, this.size)} が消える）` : ''}`);
         this.pushEvent({ type: 'move', seat, sq });
         this.judge(seat, sq);
     }
 
     // 置いたあとの盤で、勝ち・引き分けを決める（sq：最後に置いた点）
     judge(seat, sq) {
+        if (this.variant === 'order') return this.judgeOrder(sq);
         const exact = this.variant === 'renju' && this.board[sq] === BLACK;
-        const line = winningLine(this.board, this.size, sq, { wrap: this.field === 'torus', exact });
+        const line = winningLine(this.board, this.size, sq, { wrap: this.field === 'torus', exact, caro: this.variant === 'caro' });
         if (line && this.variant === 'misere') {
             this.end({ winner: 1 - seat, reason: 'misere', line });
             this.log(`五つ並べてしまいました。${resultText(this)}`);
@@ -402,9 +425,23 @@ export default class Game {
         }
     }
 
+    // 秩序と混沌：どちらが置いても、五が並べば秩序の勝ち。五ができなくなれば混沌の勝ち
+    judgeOrder(sq) {
+        const line = winningLine(this.board, this.size, sq);
+        const order = this.seatOf(BLACK);
+        if (line) {
+            this.end({ winner: order, reason: 'five', line });
+            this.log(`五つ並びました。${resultText(this)}`);
+        } else if (isFull(this.board) || !fivePossible(this.board)) {
+            this.end({ winner: 1 - order, reason: 'chaos', line: null });
+            this.log(`もう五つは並びません。${resultText(this)}`);
+        }
+    }
+
     end(result) {
         this.phase = 'end';
         this.result = { ...result, color: result.winner === null ? null : this.colorOf(result.winner) };
+        if (this.variant === 'order' && result.winner !== null) this.result.role = ROLE_NAME[this.result.color];
         this.pushEvent({ type: 'end', winner: result.winner, reason: result.reason });
     }
 
@@ -454,7 +491,8 @@ export function resultText(game) {
     const r = game.result;
     if (!r) return '';
     if (r.winner === null) return '引き分け';
-    const color = COLOR_NAME[r.color];
+    const color = r.role ?? COLOR_NAME[r.color];
+    if (r.reason === 'chaos') return `${color}の勝ち（五ができない）`;
     if (r.reason === 'resign') return `${color}の勝ち（投了）`;
     if (r.reason === 'timeout') return `${color}の勝ち（時間切れ）`;
     if (r.reason === 'misere') return `${color}の勝ち（相手が五連）`;

@@ -19,10 +19,12 @@ import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
-import Game, { resultText, PLAYERS, TRIO_PLAYERS, CLOCK_PRESETS, VARIANTS, VANISH_LIMIT, VANISH_MAX_MOVES, renjuConflict } from './game.js';
+import Game, { resultText, PLAYERS, TRIO_PLAYERS, CLOCK_PRESETS, VARIANTS, VANISH_LIMIT, VANISH_MAX_MOVES, renjuConflict, orderConflict, ROLE_NAME } from './game.js';
+import { ORDER_SIZE } from './order.js';
 import { createSeed } from './random.js';
 import { createGameView, blockedReason } from './game-view.js';
 import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
+import { createTurningView } from './turning-feed.js';
 import { paintClocks } from './clock-ui.js';
 import * as Motion from './motion/motion.js';
 import { symbolsSvg, stoneSvg, boardBaseSvg, boardExtent, pointXY, stoneAt, MARGIN } from './art.js';
@@ -30,6 +32,8 @@ import { pic } from './help-pictures.js';
 import { CARDS, CARD_FROM, cardCommand, cardTargets, previewBoard } from './special.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { cpuLevelSetting } from './cpu-levels.js';
+import { recordText } from './notation.js';
+import { showRecordCopy } from './record-copy.js';
 
 const SETTINGS_KEY = 'gomoku.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
@@ -51,10 +55,11 @@ const trioSuffix = (view) => (view.trio ? '・3人' : '');
 function effectiveSettings(settings) {
     if (!settings.trio) {
         const variant = (settings.variant === 'special' && specialBlockers(settings).length)
-            || (settings.variant === 'renju' && renjuConflict(settings)) ? 'standard' : settings.variant;
+            || (settings.variant === 'renju' && renjuConflict(settings))
+            || (settings.variant === 'order' && orderConflict({ ...settings, coop: settings.mode === 'coop' })) ? 'standard' : settings.variant;
         return { ...settings, variant, color: settings.color === 3 ? 0 : settings.color };
     }
-    return { ...settings, mode: settings.mode === 'coop' ? 'cpu' : settings.mode, variant: ['misere', 'special', 'renju'].includes(settings.variant) ? 'standard' : settings.variant, swap: false, clock: 'none' };
+    return { ...settings, mode: settings.mode === 'coop' ? 'cpu' : settings.mode, variant: ['misere', 'special', 'renju', 'caro', 'order'].includes(settings.variant) ? 'standard' : settings.variant, swap: false, clock: 'none' };
 }
 
 // 特別な手と一緒に選べないもの（選んでいれば名前を返す）
@@ -110,9 +115,18 @@ export default class UI {
         this.view = null;
         this.lastSeq = 0;
         this.review = createReview({ fields: ['board', 'lastMove', 'moveNumber', 'colors', 'vanishNext', 'result', 'swapped', 'special'], plyOf: view => view.moveNumber });
+        // 分かれ目（終局のあとの見返し）
+        this.turning = createTurningView({
+            review: this.review,
+            root: () => $('#screen-game'),
+            fill: () => this.reviewFill(),
+            step: (delta) => this.stepReview(delta),
+            render: () => this.render()
+        });
         this.anim = null;          // 置いた石の演出 { sq }
         this.pending = null;       // 仮に置いた点
         this.card = null;          // 特別な手を選んでいる途中 { picks }
+        this.symbol = 1;           // 秩序と混沌で、次に置く石の色
         this.hover = null;         // マウスの下の点
         this.press = null;         // 押している間の { sq, pointerId, hadPending, moved }
         this.confirmMode = false;
@@ -149,6 +163,13 @@ export default class UI {
             onExit: () => {
                 this.controller = null;
                 this.showTitle();
+            }
+        });
+        // ロビーの人数の表示と「CPU を追加」は、部屋の設定に合わせる（サーバーの maxPlayersFor と同じ）
+        Object.defineProperty(this.online, 'maxPlayers', {
+            get: () => {
+                const settings = this.online.controller?.lobby?.settings ?? {};
+                return settings.count === '3' ? TRIO_PLAYERS : PLAYERS;
             }
         });
         $('#symbols').innerHTML = symbolsSvg();
@@ -203,9 +224,11 @@ export default class UI {
         this.hint = null;
         this.view = null;
         this.review.reset();
+        this.turning.reset();
         this.anim = null;
         this.pending = null;
         this.card = null;
+        this.symbol = 1;
         this.hover = null;
         this.resultShown = false;
         $('#screen-title').hidden = true;
@@ -232,8 +255,9 @@ export default class UI {
         const clock = CLOCK_PRESETS[settings.clock]?.clock ?? null;
         const seed = createSeed();
         const cpu = { name: 'CPU', isCPU: true, cpuLevel: level };
+        const order = settings.variant === 'order';
         const players = mode === 'two'
-            ? [{ name: '黒', isCPU: false }, { name: '白', isCPU: false }]
+            ? (order ? ['秩序', '混沌'] : ['黒', '白']).map(name => ({ name, isCPU: false }))
             : mode === 'coop'
                 ? [{ name: currentUser() || 'ひとりめ', isCPU: false }, { name: 'ふたりめ', isCPU: false }, cpu]
                 : [{ name: currentUser() || 'あなた', isCPU: false }, cpu];
@@ -241,7 +265,7 @@ export default class UI {
             ? [{ name: '黒', isCPU: false }, { name: '白', isCPU: false }, { name: '赤', isCPU: false }]
             : [{ name: currentUser() || 'あなた', isCPU: false }, { ...cpu, name: 'CPU1' }, { ...cpu, name: 'CPU2' }]));
         const variant = settings.variant;
-        const options = { size, seed, ...(clock ? { clock } : {}), ...(variant !== 'standard' ? { variant } : {}), ...(settings.field !== 'plain' ? { field: settings.field } : {}), ...(settings.swap ? { swap: true } : {}), ...(trio ? { trio: true } : {}) };
+        const options = { size: order ? ORDER_SIZE : size, seed, ...(clock ? { clock } : {}), ...(variant !== 'standard' ? { variant } : {}), ...(settings.field !== 'plain' ? { field: settings.field } : {}), ...(settings.swap ? { swap: true } : {}), ...(trio ? { trio: true } : {}) };
         if (mode === 'coop') options.coop = true;
         if (mode === 'two') options.black = 0;
         else if (color === 1) options.black = 0;
@@ -266,6 +290,7 @@ export default class UI {
         this.controller?.stop();
         this.controller = null;
         this.review.reset();
+        this.turning.reset();
         clearInterval(this.clockTimer);
         this.clockTimer = null;
         this.cancelResult?.();
@@ -300,6 +325,13 @@ export default class UI {
         pick('#field', 'field');
         toggle('#swap', 'swap');
         $('#swap-now').addEventListener('click', () => this.swapNow());
+        $('#stone-pick').addEventListener('click', (event) => {
+            const button = event.target.closest('button[data-value]');
+            if (!button) return;
+            this.symbol = Number(button.dataset.value);
+            music.play('select');
+            this.renderBoard();
+        });
         $('#card-use').addEventListener('click', () => this.toggleCard());
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
@@ -334,7 +366,7 @@ export default class UI {
         });
         $('#resign').addEventListener('click', () => {
             // 2人で1台のときは、手番の側の投了になるので、どちらかを出す
-            $('#resign-title').textContent = !this.controller?.isOnline && this.view?.twoPlayers ? `${COLOR_NAME[this.view.toPlay]}が投了しますか？` : '投了しますか？';
+            $('#resign-title').textContent = !this.controller?.isOnline && this.view?.twoPlayers ? `${this.roleOrColor(this.view.toPlay)}が投了しますか？` : '投了しますか？';
             $('#resign-confirm').showModal();
         });
         $('#resign-yes').addEventListener('click', () => {
@@ -525,7 +557,17 @@ export default class UI {
         }
         this.pending = null;
         this.hover = null;
-        this.controller?.send({ type: 'move', sq });
+        this.controller?.send(v.variant === 'order' ? { type: 'move', sq, stone: this.symbol } : { type: 'move', sq });
+    }
+
+    // 色の呼び方（秩序と混沌では、席の色は役の名前）
+    roleOrColor(color) {
+        return this.view.variant === 'order' ? ROLE_NAME[color] : COLOR_NAME[color];
+    }
+
+    // 次に置く石の色
+    stoneToPlace(view) {
+        return view.variant === 'order' ? this.symbol : view.toPlay;
     }
 
     // 色を入れ替える（スワップ）
@@ -568,7 +610,7 @@ export default class UI {
         mark('#field', field);
         // 3人で使えない決まりは選べないようにして、理由を出す
         const off = (selector) => document.querySelectorAll(selector).forEach(b => { b.disabled = trio; });
-        off('#mode button[data-value="coop"], #variant button[data-value="misere"], #swap button, #clock button');
+        off('#mode button[data-value="coop"], #variant button[data-value="misere"], #variant button[data-value="caro"], #swap button, #clock button');
         // 連珠は15路のふつうの盤の2人だけ。選べないときは理由を出し、選んでいる間はほかを押せなくする
         const renju = variant === 'renju';
         const renjuWhy = renjuConflict(effective);
@@ -598,6 +640,20 @@ export default class UI {
         note.textContent = special
             ? '特別な手では、3人・協力・スワップ・重力・目隠しは使えません（札は1人1枚で、石が見えて浮かないことが必要なため）'
             : `「特別な手」は、${blockers.join('・')}を外すと選べます`;
+        // 秩序と混沌：6×6 のふつうの盤の2人だけ。色は役になる
+        const order = variant === 'order';
+        const orderWhy = orderConflict({ ...effective, coop: mode === 'coop' });
+        document.querySelector('#variant button[data-value="order"]').disabled = !order && Boolean(orderWhy);
+        document.querySelector('#size button[data-value="15"]').disabled = order;
+        if (order) document.querySelectorAll('#size button, #field button:not([data-value="plain"]), #mode button[data-value="coop"], #count button[data-value="3"], #swap button').forEach(b => { b.disabled = true; });
+        const orderNote = $('#order-note');
+        orderNote.hidden = !order && !orderWhy;
+        orderNote.textContent = order ? '秩序と混沌は、6×6・ふつうの盤・2人の決まりです' : `「秩序と混沌」は選べません：${orderWhy}`;
+        for (const [value, plain, role] of [[1, '黒（先手）', '秩序（先手）'], [2, '白', '混沌（後手）']]) {
+            const button = document.querySelector(`#color button[data-value="${value}"]`);
+            button.querySelector('.color-label').textContent = order ? role : plain;
+            button.querySelector('.stone').style.display = order ? 'none' : '';
+        }
         $('#variant-desc').textContent = [VARIANTS[variant].desc, FIELDS[field].desc].filter(Boolean).join('。');
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode === 'two'));
     }
@@ -629,7 +685,8 @@ export default class UI {
             <h3>操作</h3>
             <p>点を押すと置きます。盤が小さく表示されるとき（スマホの15路）は、押すと仮に置かれ、指を動かすと位置を直せます。もう一度押すか「ここに打つ」で置きます。直前の手には金の輪が付きます。</p>
             <p>上のボタン：待った（1手戻す。CPU 戦では CPU の手もいっしょに戻します）・棋譜・目隠し・投了・ヒント（おすすめの手を黄色の輪で示す）・サウンド・遊び方。</p>
-            <p>終局のあとは、下のボタンの両側の ‹ › で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。</p>
+            <p>終局のあとは、下のボタンの両側の ‹ › で、手順を1手ずつ見返せます（オンラインで途中からつないだときは、つないだ所から）。見返している間は、勝ち負けを分けた手（分かれ目）も示します（変わった遊び方の一部を除く）。</p>
+            <p>結果の窓の「棋譜をコピー」で、打った点の並びを文字でコピーできます（ふつう・連珠・カロ・逆ルールの、ふつうの盤の2人の対局）。</p>
             <h3 data-tab="3人">3人で打つ</h3>
             <p>タイトル画面の「人数」（オンラインはロビー）で「3人」を選ぶと、<strong>黒・白・赤</strong>（赤は白い輪の印つき）の3色で、黒 → 白 → 赤 の順に置きます。<strong>最初に5つ以上並べた人の勝ち</strong>です。盤が埋まったら引き分けです。</p>
             <p>すぐ次の人があと1手で勝てるとき、止められるのは自分だけのことがあります。<strong>止めなくても、反則にはならず、何も起きません</strong>（そのまま次の人の番になります）。</p>
@@ -654,9 +711,18 @@ export default class UI {
             <p>タイトル画面（オンラインはロビー）で「連珠」を選ぶと、先手の有利を抑えるため、<strong>黒にだけ禁じ手</strong>があります。黒の番には、打てない点に<strong>✕</strong>が出ます。</p>
             ${pic('renju')}
             <p><strong>三々</strong>（活三が同時に2つ）・<strong>四々</strong>（四が同時に2つ）・<strong>長連</strong>（6つ以上）が禁じ手です。ちょうど5つになる手は、禁じ手の形があっても打てて勝ちです。次の手が禁じ手で打てない三は、三と数えません。白に禁じ手はなく、6つ以上でも勝ちです。白は、黒が禁じ手の点でしか止められない形を作れば勝てます。15路のふつうの盤の2人で遊びます。</p>
+            <h3 data-tab="カロ">遊び方：カロ</h3>
+            <p>タイトル画面（オンラインはロビー）で「カロ」を選びます。ベトナムで親しまれている五目並べです。<strong>5つ並べても、両端を相手の石で止められていたら勝ちになりません</strong>（黒も白も同じ）。片端だけが止められた五と、<strong>6つ以上の並び</strong>は勝ちです。盤の端や穴は、止めた数に入れません。</p>
+            ${pic('caro')}
+            <p>相手の四は、片側を止めておけば、もう片側に先の石があるだけで勝ちを防げることがあります。CPU とも遊べます。禁じ手はありません。3人では使えません。</p>
+            <h3 data-tab="秩序と混沌">遊び方：秩序と混沌</h3>
+            <p>タイトル画面（オンラインはロビー）で「秩序と混沌」を選びます。<strong>6×6</strong>の盤で、2人は役が違います。<strong>秩序</strong>（先手）も<strong>混沌</strong>（後手）も、番が来たら<strong>黒か白の好きな石</strong>を1つ置きます（盤の下で色を選びます）。</p>
+            <p>縦・横・斜めのどれかに、<strong>同じ色が5つ以上</strong>並んだら秩序の勝ちです（混沌が置いた石で並んでも秩序の勝ち）。五つが並ぶ場所がどこにもなくなったら、混沌の勝ちです（盤が埋まる前でも終わります）。引き分けはありません。</p>
+            ${pic('order')}
+            <p>3人・協力・スワップ・盤の形とは一緒に選べません。持ち時間・目隠し・待った・ヒントは使えます。分かれ目は調べません。CPU とも遊べます。</p>
             <h3 data-tab="スワップ">スワップ</h3>
             <p>タイトル画面（オンラインはロビー）で「スワップあり」を選ぶと、黒（先手）の最初の1手のあとに、白は<strong>そのまま打つか、「色を入れ替える」</strong>かを選べます。</p>
-            <p>入れ替えると、盤の石はそのままで、2人の色だけが入れ替わります。最初の黒の石を持つ人が黒になり、最初に打った人が白になって、次に打ちます。先手が中央に打つと有利すぎるので、先手は強すぎない最初の1手を打つことになります。「入れ替える」は最初の1手のあと1回だけで、どの遊び方とも組み合わせられます。</p>
+            <p>入れ替えると、盤の石はそのままで、2人の色だけが入れ替わります。最初の黒の石を持つ人が黒になり、最初に打った人が白になって、次に打ちます。先手が中央に打つと有利すぎるので、先手は強すぎない最初の1手を打つことになります。「入れ替える」は最初の1手のあと1回だけです。3人・特別な手・秩序と混沌とは一緒に選べません。</p>
             <p>CPU は、後手のとき最初の黒の石が中央に近ければ入れ替えます。先手のときは、中央を避けて打ちます。</p>
             <h3>持ち時間</h3>
             <p>タイトル画面（オンラインはロビー）で選べます。<strong>3分・5分・10分</strong>は切れ負けで、使い切ると負けです。<strong>3分+2秒・5分+5秒</strong>は、1手置くたびに2秒・5秒が足されます。</p>
@@ -687,6 +753,7 @@ export default class UI {
         this.renderBoard();
         paintReviewButtons($('#screen-game'), this.reviewStatus());
         this.renderActions(view);
+        this.turning.update(view, this.reviewStatus());
         const online = Boolean(this.controller?.isOnline);
         // 待った・ヒントはローカル対戦だけ（オンラインのコントローラーはゲームの中身を持たない）
         ['#undo', '#hint'].forEach(sel => { $(sel).hidden = online; });
@@ -739,19 +806,20 @@ export default class UI {
         $('#players').classList.toggle('trio', Boolean(view.trio));
         // 打つ順（黒・白・赤）に、左から出す
         const seats = view.colors.map((_, seat) => seat).sort((a, b) => view.colors[a] - view.colors[b]);
+        const order = view.variant === 'order';
         $('#players').innerHTML = seats.map(seat => {
             const color = view.colors[seat];
             const active = !view.over && view.current === seat;
             const thinking = active && view.players[seat].isCPU;
             const won = view.over && view.winner === seat;
-            const name = named ? this.nameOf(seat) : COLOR_NAME[color];
+            const name = named ? this.nameOf(seat) : order ? ROLE_NAME[color] : COLOR_NAME[color];
             const turnName = active ? this.turnName(view) : null;
             const mine = online && !view.coop && view.you === seat;
             const card = view.special ? (view.special.used[seat] ? '札は使用済み' : `札：${CARDS[view.special.cards[seat]].name}`) : '';
-            const sub = turnName ? `${turnName}の番` : `${mine ? 'あなた・' : ''}${view.trio ? `${color === 1 ? 1 : color === 2 ? 2 : 3}番手` : color === 1 ? '先手' : '後手'}${card ? `・${card}` : ''}`;
+            const sub = order ? `${mine ? 'あなた・' : ''}${ROLE_NAME[color]}（${color === 1 ? '5つ並べる' : '防ぐ'}）` : turnName ? `${turnName}の番` : `${mine ? 'あなた・' : ''}${view.trio ? `${color === 1 ? 1 : color === 2 ? 2 : 3}番手` : color === 1 ? '先手' : '後手'}${card ? `・${card}` : ''}`;
             const clock = view.clock ? `<span class="clock" data-clock-seat="${seat}"></span>` : '';
             return `<div class="player ${active ? 'active' : ''} ${thinking ? 'thinking' : ''} ${won ? 'won' : ''}" data-seat="${seat}">
-                ${stoneSvg(color)}<span class="who"><span class="name">${escapeHtml(name)}</span><span class="sub">${escapeHtml(sub)}</span></span>${clock}</div>`;
+                ${order ? '' : stoneSvg(color)}<span class="who"><span class="name">${escapeHtml(name)}</span><span class="sub">${escapeHtml(sub)}</span></span>${clock}</div>`;
         }).join('');
         this.updateClocks();
     }
@@ -850,11 +918,13 @@ export default class UI {
             const [x, y] = pointXY(this.pending, size);
             const end = MARGIN + size - 1;
             parts.push(`<path class="cross" d="M${MARGIN} ${y}H${end}M${x} ${MARGIN}V${end}" stroke-width="0.06"/>`);
-            parts.push(stoneAt(this.pending, size, v.toPlay, 'ghost'));
+            parts.push(stoneAt(this.pending, size, this.stoneToPlace(v), 'ghost'));
         } else if (this.hover !== null && (blind || board[this.hover] === 0)) {
-            parts.push(stoneAt(this.hover, size, v.toPlay, 'ghost hover'));
+            parts.push(stoneAt(this.hover, size, this.stoneToPlace(v), 'ghost hover'));
         }
-        const hint = this.currentHint();
+        // 分かれ目の手の前の局面では、よさそうな手を盤に示す
+        const turn = this.view.over ? this.turning.markAt(v.moveNumber) : null;
+        const hint = turn ? { sq: turn.to } : this.currentHint();
         if (!this.card) {
             for (const sq of [hint?.sq, hint?.sq2, hint?.from, hint?.to]) {
                 if (sq === undefined) continue;
@@ -867,6 +937,11 @@ export default class UI {
         svg.classList.toggle('mine', this.canPlay());
         this.renderStatus();
         $('#swap-now').hidden = !(v.canSwap && this.canPlay());
+        $('#stone-pick').hidden = v.variant !== 'order' || this.view.over;
+        document.querySelectorAll('#stone-pick button').forEach(b => {
+            b.setAttribute('aria-checked', String(Number(b.dataset.value) === this.symbol));
+            b.disabled = !this.canPlay();
+        });
         $('#place').hidden = !this.confirmMode || v.over;
         $('#place').disabled = this.pending === null || !this.canPlay();
         $('#place').textContent = this.card ? 'ここにする' : 'ここに打つ';
@@ -886,7 +961,7 @@ export default class UI {
         const review = this.reviewStatus();
         if (review?.reviewing) {
             const last = v.lastMove;
-            el.innerHTML = `<span>${reviewLabel(review)}</span>${last ? `<span class="side">${stoneSvg(v.colors[last.seat])}<b>${sqName(last.sq, v.size)}</b></span>` : ''}`;
+            el.innerHTML = `<span>${reviewLabel(review)}</span>${last ? `<span class="side">${stoneSvg(v.variant === 'order' ? v.board[last.sq] : v.colors[last.seat])}<b>${sqName(last.sq, v.size)}</b></span>` : ''}`;
             return;
         }
         if (v.over) {
@@ -898,11 +973,15 @@ export default class UI {
             return;
         }
         if (this.pending !== null) {
-            el.innerHTML = `<span class="side">${stoneSvg(v.toPlay)}<b>${sqName(this.pending, v.size)}</b></span>`;
+            el.innerHTML = `<span class="side">${stoneSvg(this.stoneToPlace(v))}<b>${sqName(this.pending, v.size)}</b></span>`;
             return;
         }
         const last = v.lastMove;
         const turnName = this.turnName(v);
+        if (!last && v.variant === 'order') {
+            el.textContent = v.myTurn ? '黒か白を選んで置きます' : '';
+            return;
+        }
         if (!last) {
             el.textContent = turnName ? `${turnName}の番です（黒から置きます）` : v.myTurn ? '黒から置きます' : '';
             return;
@@ -911,7 +990,7 @@ export default class UI {
             el.textContent = turnName ? `${turnName}の番：打つか、色を入れ替えます` : '打つか、「色を入れ替える」を選べます';
             return;
         }
-        el.innerHTML = `${turnName ? `<span class="turn-name">${escapeHtml(turnName)}の番</span>` : ''}${v.variant && v.variant !== 'standard' ? `<span>${VARIANTS[v.variant].name}</span>` : ''}${v.field && v.field !== 'plain' ? `<span>${FIELDS[v.field].name}</span>` : ''}${v.swapped ? '<span>入れ替え済み</span>' : ''}${v.forbidden?.length && !this.hidden() ? '<span>✕は禁じ手</span>' : ''}<span>${v.moveNumber}手</span><span class="side">${stoneSvg(v.colors[last.seat])}<b>${sqName(last.sq, v.size)}</b></span>${this.hidden() ? '<span>目隠し</span>' : ''}`;
+        el.innerHTML = `${turnName ? `<span class="turn-name">${escapeHtml(turnName)}の番</span>` : ''}${v.variant && v.variant !== 'standard' ? `<span>${VARIANTS[v.variant].name}</span>` : ''}${v.field && v.field !== 'plain' ? `<span>${FIELDS[v.field].name}</span>` : ''}${v.swapped ? '<span>入れ替え済み</span>' : ''}${v.forbidden?.length && !this.hidden() ? '<span>✕は禁じ手</span>' : ''}<span>${v.moveNumber}手</span><span class="side">${stoneSvg(v.variant === 'order' ? v.board[last.sq] : v.colors[last.seat])}<b>${sqName(last.sq, v.size)}</b></span>${this.hidden() ? '<span>目隠し</span>' : ''}`;
     }
 
     renderActions(view) {
@@ -929,7 +1008,7 @@ export default class UI {
         const now = review?.reviewing ? review.ply : null;   // 見返している手に印を付ける
         const items = [];
         (v.special ? [] : v.history).forEach((sq, i) => {
-            const color = v.trio ? [1, 2, 4][i % 3] : i % 2 === 0 ? firstColor : 3 - firstColor;
+            const color = v.marks?.[i] ?? (v.trio ? [1, 2, 4][i % 3] : i % 2 === 0 ? firstColor : 3 - firstColor);
             items.push(`<li${now === i + 1 ? ' class="now"' : ''}><span class="n">${i + 1}</span>${stoneSvg(color)}${sqName(sq, v.size)}</li>`);
             if (v.swapAt === i + 1) items.push('<li class="swap"><span class="n">⇄</span>色を入れ替え</li>');
         });
@@ -1000,8 +1079,12 @@ export default class UI {
         this.card = null;
         this.hint = { at: this.controller.game.commands.length, command };
         if (command.type === 'move' && this.confirmMode) this.pending = command.sq;
+        if (command.stone) {
+            this.symbol = command.stone;
+            this.toast(`おすすめは、${COLOR_NAME[command.stone]}を置く手です`);
+        }
         const points = [command.from ?? command.sq, command.to ?? command.sq2].filter(sq => sq !== undefined && sq !== null);
-        if (points.length) this.sayHint(points.map(sq => sqName(sq, this.view.size)).join(command.from === undefined ? 'と' : 'から'));
+        if (points.length) this.sayHint((command.stone ? `${COLOR_NAME[command.stone]}を` : '') + points.map(sq => sqName(sq, this.view.size)).join(command.from === undefined ? 'と' : 'から'));
         this.renderBoard();
         this.renderActions(this.view);
     }
@@ -1018,12 +1101,18 @@ export default class UI {
     stepReview(delta) {
         const controller = this.controller;
         if (!controller || !this.view?.over) return;
-        this.review.step(delta, controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null)));
+        this.review.step(delta, this.reviewFill());
         // 見返し始めたら、結果の窓はあとから出さない
         this.cancelResult?.();
         this.cancelResult = null;
         this.resultShown = true;
         this.render();
+    }
+
+    // 「続きから」の対局の、はじめの方の局面を作り直す（端末の中の対局だけ）
+    reviewFill() {
+        const controller = this.controller;
+        return !controller || controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null));
     }
 
     // ---- ダイアログ ----
@@ -1036,10 +1125,11 @@ export default class UI {
         const twoPlayers = v.players.every(p => !p.isCPU) && !this.controller?.isOnline;
         const title = r.winner === null ? '引き分け'
             : v.coop ? (r.winner === 0 ? 'ふたりの勝ち' : 'ふたりの負け')
-            : twoPlayers ? `${COLOR_NAME[r.color]}の勝ち`
+            : twoPlayers ? `${r.role ?? COLOR_NAME[r.color]}の勝ち`
                 : r.winner === v.you ? 'あなたの勝ち' : `${this.nameOf(r.winner)}の勝ち`;
         $('#result-title').textContent = title;
         $('#result-sub').textContent = `${resultText({ result: r })}・${v.moveNumber}手${variantSuffix(v.variant)}${fieldSuffix(v.field)}${trioSuffix(v)}`;
+        showRecordCopy($('#record-copy'), recordText(v, { level: this.controller?.game?.players.find(p => p.isCPU)?.cpuLevel }));
         $('#result').showModal();
     }
 

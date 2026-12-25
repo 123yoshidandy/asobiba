@@ -8,6 +8,7 @@
  * - ふつう：五・四の止め、短い VCF（四の連続で勝つ筋）、3手先までの αβ 探索。ただし、ときどき読まずに打つ（五と四の止めは守る。ヒントは見落とさない）
  * - つよい：長い VCF、6手先までの αβ 探索。相手に VCF が残る手を避ける
  * スワップ（view.swap）：後手のとき、黒の最初の1手が中央に近ければ（中央から盤の幅の1/5以内）色を入れ替える。先手のときは、中央を避けて斜めにずらした点から始める
+ * 秩序と混沌（variant が order）：読みは order.js。手番の役は色（toPlay）で決まる（黒が秩序）
  * 逆ルール（variant が misere）：読みは ai-misere.js（五連を作らず、置ける手の予備を多く残す）
  * 特別な手（view.special）：札を使うかは ai-special.js で決め、使わなければふつうに打つ
  * 持ち時間があるときは、残りの時間から1手に使う時間を決め（clock.js の cpuBudget）、読みをその時間で打ち切る（時間切れにならない）
@@ -17,6 +18,7 @@ import { chooseMove, normalizeLevel } from './ai.js';
 import { chooseMisereMove } from './ai-misere.js';
 import { chooseTrioMove } from './ai-trio.js';
 import { chooseCard } from './ai-special.js';
+import { chooseOrderMove } from './order.js';
 import { EMPTY, centerPoint } from './rules.js';
 import { createGameView } from './game-view.js';
 import { cpuBudget } from './clock.js';
@@ -69,6 +71,10 @@ export function swapOpening(size, field = 'plain', board = null) {
 // slip：ふつうの見落としをするか（ヒントは false）
 export function decide(view, level = 'normal', { slip = true } = {}) {
     if (view.over || !view.myTurn) return null;
+    if (view.variant === 'order') {
+        const choice = chooseOrderMove(view.board, view.toPlay === 1 ? 'order' : 'chaos', { level: normalizeLevel(level), slip });
+        return choice ? { type: 'move', ...choice } : null;
+    }
     const maxMs = thinkMs(view);
     if (view.trio) {
         const gone = view.vanishNext?.[view.current] ?? null;
@@ -93,7 +99,7 @@ export function decide(view, level = 'normal', { slip = true } = {}) {
         const choice = chooseMove(board, view.size, view.toPlay, { level, maxMs, field: view.field, slip });
         if (choice && choice.sq !== gone) return { type: 'move', sq: choice.sq };
     }
-    const choice = chooseMove(view.board, view.size, view.toPlay, { level, maxMs, field: view.field, slip, renju: view.variant === 'renju' });
+    const choice = chooseMove(view.board, view.size, view.toPlay, { level, maxMs, field: view.field, slip, renju: view.variant === 'renju', caro: view.variant === 'caro' });
     return choice ? { type: 'move', sq: choice.sq } : null;
 }
 
@@ -118,7 +124,7 @@ export function applyDecision(game, seat, command, elapsed = 0) {
     if (game.isFlagged(elapsed)) return game.timeout(game.clockSeat(), elapsed);
     if (command && game.applyCommand(seat, command, elapsed)) return true;
     const free = game.moves()[0] ?? -1;
-    return free >= 0 && game.applyCommand(seat, { type: 'move', sq: free }, elapsed);
+    return free >= 0 && game.applyCommand(seat, { type: 'move', sq: free, ...(game.variant === 'order' ? { stone: 1 } : {}) }, elapsed);
 }
 
 // ヒント：人の手番に、ふつうの読み（見落としなし）が選ぶ手を返す。盤は全員に見えているので、隠す情報はない

@@ -1,7 +1,7 @@
 /**
  * 遊び方の図：盤と同じ部品（木目の #g-wood・石の #s-black / #s-white・消える石の薄い石と点線の輪）で、小さな盤の場面を描く
  * ui.js の renderHelp の文字列に ${pic('win')} の形で入れる（docs/help-pictures.md）
- *   場面：win / three / block / double / vanish
+ *   場面：win / three / block / double / vanish / renju / caro / order
  */
 
 import { VANISH_LIMIT } from './game.js';
@@ -38,6 +38,18 @@ const SCENES = {
     renju: () => `<div class="pic">${panel(mini(['.....', '..X..', '.XNX.', '..X..', '.....']))}${caption([
         '✕の点に黒が打つと、<b>活三が2つ</b>同時にできる',
         '三々は黒の禁じ手（打てない）'
+    ])}</div>`,
+
+    // 秩序と混沌：どちらが置いても、同じ色が5つ並べば秩序の勝ち
+    order: () => `<div class="pic">${panel(`${mini(['......', 'XXXXX.', 'O.O.O.'])}${mini(['......', 'XXOXX.', 'O.O.O.'])}`)}${caption([
+        '左：同じ色が5つ並んだら<b>秩序の勝ち</b>',
+        '右：違う色が入った所は、もう五にならない（<b>混沌</b>の守り）'
+    ])}</div>`,
+
+    // カロ：両端を止められた五は勝ちにならない
+    caro: () => `<div class="pic">${panel(`${mini(['OXXXXXO'])}${mini(['OXXXXX.'])}`)}${caption([
+        '上：両端を止められた五は、<b>勝ちにならない</b>',
+        '下：片端があいていれば勝ち'
     ])}</div>`,
 
     // 5つ並べたら勝ち（横・斜め）

@@ -16,7 +16,7 @@
  */
 
 import { createNormalizeLevel } from './cpu-levels.js';
-import { EMPTY, BLACK, WHITE, HOLE, DIRECTIONS, centerPoint, playableSquares, renjuFoul } from './rules.js';
+import { EMPTY, BLACK, WHITE, HOLE, DIRECTIONS, centerPoint, playableSquares, renjuFoul, caroWins } from './rules.js';
 import { createRandom } from './random.js';
 
 // ---- 形 ----
@@ -162,7 +162,9 @@ function prepare(size, wrap = false) {
 const WINDOW_VALUE = [0, 2, 14, 90, 650, 50000];
 
 export class Position {
-    constructor(board, size, { field = 'plain', renju = false } = {}) {
+    constructor(board, size, { field = 'plain', renju = false, caro = false } = {}) {
+        this.caro = caro;         // カロ：両端を止められた五は勝ちにしない（四の形も確かめ直す）
+        this.wrap = field === 'torus';
         this.renju = renju;       // 連珠：黒の禁じ手の点は打てず、黒の長連は五にしない
         this.size = size;
         this.gravity = field === 'gravity';
@@ -230,7 +232,64 @@ export class Position {
             const v = s < 0 ? 2 : this.board[s] === EMPTY ? 0 : this.board[s] === color ? 1 : 2;
             index += v * POW[k];
         }
-        return SHAPE_TABLE[index];
+        const result = SHAPE_TABLE[index];
+        return this.caro && result >= S.FOUR ? this.caroShape(sq, color, d, result) : result;
+    }
+
+    // カロ：表の形が四以上のとき、実際に勝ちになる点を数え直す（表の外の石で止まることがある）
+    caroShape(sq, color, d, shape) {
+        const { board, size, wrap } = this;
+        const [dr, dc] = DIRECTIONS[d];
+        const wins = (p) => caroWins(board, size, p, dr, dc, color, { wrap });
+        const keep = board[sq];
+        board[sq] = color;
+        let result = S.NONE;
+        if (shape === S.FIVE) {
+            if (wins(sq)) result = S.FIVE;
+        } else {
+            const points = [];
+            for (let step = -R; step <= R; step++) {
+                let r = Math.floor(sq / size) + dr * step;
+                let c = (sq % size) + dc * step;
+                if (wrap) {
+                    r = (r + size) % size;
+                    c = (c + size) % size;
+                }
+                const p = r * size + c;
+                if (!step || r < 0 || r >= size || c < 0 || c >= size || board[p] !== EMPTY) continue;
+                board[p] = color;
+                if (wins(p)) points.push(p);
+                board[p] = EMPTY;
+            }
+            if (points.length) {
+                // どこを止められても、ほかで勝てるなら活四
+                const open = points.every(p => {
+                    board[p] = 3 - color;
+                    const left = points.some(q => {
+                        if (q === p) return false;
+                        board[q] = color;
+                        const ok = wins(q);
+                        board[q] = EMPTY;
+                        return ok;
+                    });
+                    board[p] = EMPTY;
+                    return left;
+                });
+                result = open ? S.OPEN4 : S.FOUR;
+            }
+        }
+        board[sq] = keep;
+        return result;
+    }
+
+    // color の勝ちになる点が points のとき、そのすべてを1手で消せる点（相手の石を置く所）。なければ -1
+    stopper(points, color) {
+        return points.find(t => {
+            this.place(t, 3 - color);
+            const left = points.some(u => u !== t && this.value(u, color) >= VALUE.FIVE);
+            this.remove(t);
+            return !left;
+        }) ?? -1;
     }
 
     // sq に color を置いたときの値（4方向の形をまとめる）
@@ -287,6 +346,11 @@ export class Position {
             if (defense > bestDefense) bestDefense = defense;
             moves.push({ sq, attack, defense });
         }
+        // カロ：止める石で相手の別の五も消えるなら、止める手は1つ
+        if (this.caro && threats.length > 1) {
+            const stop = this.stopper(threats, other);
+            if (stop >= 0) threats.splice(0, threats.length, stop);
+        }
         return { moves, wins, threats, bestAttack, bestDefense };
     }
 
@@ -333,9 +397,9 @@ export function findVcf(pos, color, depth, budget = { left: 4000 }) {
         for (const s of pos.candidates()) {
             if (pos.value(s, color) >= VALUE.FIVE) points.push(s);
         }
-        if (points.length) block = points[0];
+        if (points.length) block = pos.caro && points.length >= 2 ? pos.stopper(points, color) : points[0];
         let line = null;
-        if (pos.renju && color === BLACK && points.length >= 2) line = [sq];   // 止めきれない
+        if ((pos.renju && color === BLACK && points.length >= 2) || (pos.caro && points.length >= 2 && block < 0)) line = [sq];   // 止めきれない
         else if (pos.renju && color === WHITE && block >= 0 && pos.foulAt(block)) line = [sq];   // 黒は禁じ手で止められない
         else if (block >= 0) {
             pos.place(block, other);
@@ -431,10 +495,10 @@ export const seeded = (seed) => createRandom(seed);
  * options：level（easy・normal・strong）、maxMs（読みを打ち切る時間）、slip（見落としをするか。CPU の手だけ true）
  * 返す：{ sq, reason（'win'・'block'・'vcf'・'search'・'easy'・'random'・'slip'）, line（VCF の手順） }
  */
-export function chooseMove(board, size, color, { level = 'normal', maxMs = 3000, now = () => Date.now(), field = 'plain', slip = false, renju = false } = {}) {
+export function chooseMove(board, size, color, { level = 'normal', maxMs = 3000, now = () => Date.now(), field = 'plain', slip = false, renju = false, caro = false } = {}) {
     level = normalizeLevel(level);
     const conf = SEARCH[level];
-    const pos = new Position(board, size, { field, renju });
+    const pos = new Position(board, size, { field, renju, caro });
     const foul = (sq) => renju && color === BLACK && pos.foulAt(sq);
     const random = seeded(pos.hash() ^ (pos.stones * 2654435761));
     const info = pos.scan(color);
