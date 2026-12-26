@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { normalizeLevel, LEVELS, chooseCommand } from '../public/js/cpu-player.js';
+import { normalizeLevel, LEVELS, chooseCommand, bestAction, searchAction } from '../public/js/cpu-player.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 
 describe('CPU の強さ', () => {
@@ -27,5 +27,35 @@ describe('CPU の強さ', () => {
         expect(r.wins).toBeGreaterThanOrEqual(12);
         expect(even.rounds / 20).toBeGreaterThan(5);
         expect(even.rounds / 20).toBeLessThan(11);
+    });
+});
+
+describe('版3のつよいは、相手の返しまで読む', () => {
+    const start = (options = {}) => {
+        const game = new Game([{ name: 'A', isCPU: true }, { name: 'B', isCPU: true }], { seed: 7, rules: 3, level: 'strong', ...options });
+        while (game.phase === 'setup') game.applyCommand(game.actors()[0], chooseCommand(game, game.actors()[0]));
+        return game;
+    };
+    const state = (game) => JSON.stringify([game.sides, game.current, game.round, game.logs, game.commands]);
+
+    it('対戦の状態も乱数も変えず、同じ局面なら同じ手', () => {
+        const game = start();
+        const twin = Game.replay(game.players, game.options, game.commands);
+        const before = state(game);
+        const command = searchAction(game, game.current);
+        expect(state(game)).toBe(before);
+        expect(searchAction(game, game.current)).toEqual(command);
+        expect(chooseCommand(game, game.current)).toEqual(command);
+        // 先を読んだあとも、対戦の乱数の進み方は変わらない
+        expect(game.applyCommand(game.current, command)).toBe(true);
+        expect(twin.applyCommand(twin.current, command)).toBe(true);
+        expect(state(game)).toBe(state(twin));
+    });
+
+    it('ジムめぐりと版2は、1手だけを見る', () => {
+        for (const options of [{ gym: 'g1' }, { rules: 2 }]) {
+            const game = start(options);
+            expect(chooseCommand(game, game.current)).toEqual(bestAction(game, game.current));
+        }
     });
 });

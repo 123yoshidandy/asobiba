@@ -3,7 +3,8 @@
  * 強さ（game.options.level）
  * - easy（やさしい）：85% は、動ける先と技と相手を合法な候補から無作為に選ぶ（攻撃しないこともある）。残りの 15% だけ「常時：最も近い敵を攻撃」の戦術ルールで動く
  * - normal（ふつう）：おすすめの戦術ルール（HPが減ったら離れて攻撃・射程内なら最も弱い敵・ほかは最も近い敵）で動く
- * - strong（つよい）：ルールを使わず、行動の候補をすべて比べる（与えるダメージ・たおせる見込み・動いた先で受ける反撃の見込み）
+ * - strong（つよい）：ルールを使わず、行動の候補をすべて比べる（与えるダメージ・たおせる見込み・動いた先で受ける反撃の見込み）。
+ *   版3では、上の候補を相手の返しのあとまで進めて比べる（searchAction）。ジムめぐりと版1・版2は、1手だけを見る（bestAction）
  * 版2（game.ver）の strong は、追加効果・状態異常をかける技・能力を上げる技・回復・まもる・地形も点にする
  * 版3の strong は、特性・持ち物を入れたダメージで比べる（traits.js の strike）
  * ヒント（suggest）は strong と同じ考え方で、その席の次の1手を返す。状態は変えない
@@ -126,7 +127,8 @@ function selfValue(s, seat, threats, u, m, c) {
 }
 
 // 強い手：まだ動いていないポケモンと、その行動の候補をすべて比べて、いちばんよいものを返す
-export function bestAction(s, seat) {
+// list を渡すと、比べた手をすべて積む（先を読むときの候補にする）
+export function bestAction(s, seat, list = null) {
     const own = unitsOf(s, seat);
     const foes = unitsOf(s, 1 - seat);
     const threats = threatMap(s, seat);
@@ -137,7 +139,11 @@ export function bestAction(s, seat) {
         const cells = reachable(s, seat, i);
         const consider = (score, to, move, target) => {
             const tie = [-score, i, key(to), move ?? -1, target ?? -1];
-            if (!top || less(tie, top.tie)) top = { tie, command: { type: 'act', unit: i, to: { x: to.x, y: to.y }, move, target } };
+            const best = !top || less(tie, top.tie);
+            if (!best && !list) return;
+            const entry = { tie, command: { type: 'act', unit: i, to: { x: to.x, y: to.y }, move, target } };
+            if (best) top = entry;
+            list?.push(entry);
         };
         const ver = verOf(s);
         for (const o of attackOptions(s, seat, i, cells)) {
@@ -197,12 +203,90 @@ function less(a, b) {
     return false;
 }
 
+// ---- 版3の「つよい」：上の候補を、相手の返しのあとまで進めて比べる ----
+
+// 比べる手の数（時間ではなく数で打ち切る）。4コアの端末でも1手 0.1 秒を超えにくい数にした
+export const SEARCH_CANDIDATES = 8;
+const STATUS_COST = { brn: 0.25, par: 0.25, psn: 0.2, tox: 0.3, frz: 0.4 };
+
+// 対戦の写し。記録は残さない。対戦の乱数はのぞかず、いつも真ん中の値で進める
+// （命中50%より高い技は当たり、ダメージは中くらい。50%以下の追加効果・しびれ・こおりがとけるは起きない）
+function copyOf(s) {
+    const game = Object.assign(Object.create(Object.getPrototypeOf(s)), s);
+    game.sides = s.sides.map(side => ({ units: side.units.map(u => ({ ...u, stages: { ...u.stages } })) }));
+    game.logs = [];
+    game.events = [];
+    game.commands = [];
+    game.log = () => {};
+    game.random = () => 0.5;
+    game.ends = 0; // 終わったフェイズの数
+    game.endPhase = function () {
+        this.ends++;
+        Object.getPrototypeOf(s).endPhase.call(this);
+    };
+    return game;
+}
+
+// 手を打ってから、残りの味方と相手のフェイズを、1手だけを見る考え方で最後まで進める
+function playOut(s, seat, command) {
+    const game = copyOf(s);
+    game.resolve(seat, command.unit, command.to, command.move, command.target);
+    while (!game.result && game.ends < 2) {
+        const c = bestAction(game, game.current);
+        if (c) game.resolve(game.current, c.unit, c.to, c.move, c.target);
+        else game.doEnd(game.current);
+    }
+    return game;
+}
+
+// 局面の点（seat から見て）。残っている数と残り HP、状態異常、能力の変化
+function evaluate(game, seat) {
+    if (game.result) return game.result.winner === null ? 0 : game.result.winner === seat ? 100 : -100;
+    let total = 0;
+    game.sides.forEach((side, at) => {
+        const sign = at === seat ? 1 : -1;
+        for (const u of side.units) {
+            if (u.fainted) continue;
+            const stages = Object.values(u.stages).reduce((a, b) => a + b, 0);
+            total += sign * (1 + u.hp / u.maxHp - (STATUS_COST[u.status] ?? 0) + stages * 0.05 + (u.veil ? 0.2 : 0));
+        }
+    });
+    // 同じなら、近づいているほうを取る（逃げ合いにしない）
+    const foes = unitsOf(game, 1 - seat).filter(f => !f.fainted);
+    for (const u of unitsOf(game, seat)) if (!u.fainted && foes.length) total -= Math.min(...foes.map(f => dist(u, f))) * 0.003;
+    return total;
+}
+
+export function searchAction(s, seat, candidates = SEARCH_CANDIDATES) {
+    const list = [];
+    if (!bestAction(s, seat, list)) return null;
+    list.sort((a, b) => (less(a.tie, b.tie) ? -1 : 1));
+    // 同じポケモン・技・相手は、いちばんよい行き先だけを候補にする
+    const seen = new Set();
+    let best = null;
+    for (const { command } of list) {
+        const id = `${command.unit}:${command.move}:${command.target}`;
+        if (seen.has(id)) continue;
+        seen.add(id);
+        const score = evaluate(playOut(s, seat, command), seat);
+        // 同じ点なら、1手だけを見て上だった手
+        if (!best || score > best.score + 1e-9) best = { score, command };
+        if (seen.size >= candidates) break;
+    }
+    return best.command;
+}
+
+// ジムめぐりは、難しさの表のとおりになるように、1手だけを見る。版1・版2も今までと同じ手
+function strongAction(game, seat) {
+    return verOf(game) >= 3 && !game.options.gym ? searchAction(game, seat) : bestAction(game, seat);
+}
+
 // 次の手（seat の席が今打てる操作）。打てなければ null
 export function chooseCommand(game, seat, level = levelOf(game)) {
     if (!game.actors().includes(seat)) return null;
     if (game.phase === 'setup') return { type: 'team', team: cpuTeam(game.options.seed, seat, level, game.ver) };
     level = normalizeLevel(level);
-    if (level === 'strong') return bestAction(game, seat) ?? { type: 'end' };
+    if (level === 'strong') return strongAction(game, seat) ?? { type: 'end' };
     const i = unitsOf(game, seat).findIndex(u => !u.fainted && !u.acted);
     if (i < 0) return { type: 'end' };
     if (level === 'easy') {
