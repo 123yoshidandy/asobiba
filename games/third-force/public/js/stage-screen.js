@@ -15,7 +15,7 @@ const stars = (n) => `<span class="stars" aria-label="星${n}">${'★'.repeat(n)
 const outcome = (game) => (game.win ? '勝利' : game.winner === null ? '引き分け' : '敗北');
 
 /**
- * deps: { play(run の中身), showScene(name), myTactic(), options(), pick(value), editTactic(tactic, stageId), sound(name), openFlow(対戦), openWork(3戦) }
+ * deps: { play(run の中身), showScene(name), myTactic(), options(), pick(value), editTactic(tactic, stageId, line, しばりから), sound(name), openFlow(対戦), openWork(3戦) }
  */
 export function createStageScreen({ play, showScene, myTactic, options, pick, editTactic, sound, openFlow, openWork }) {
     let progress = loadProgress();
@@ -207,7 +207,7 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
         const line = event.target.closest('[data-fix]')?.dataset.fix;
         if (line === undefined) return;
         $('stage-dialog').close();
-        editTactic(myTactic(), selected, Number(line));
+        editTactic(myTactic(), selected, Number(line), true);
     });
     $('stage-go').addEventListener('click', () => challenge(selected, myTactic()));
     $('stage-instant').addEventListener('click', () => challenge(selected, myTactic(), true));
@@ -225,7 +225,7 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
             const stage = stageOf(state);
             openWork({
                 records: stage.seeds.map((seed) => ({ seed, tactics: [state.tactic, stage.tactic], engine: state.series.engine })), tactic: state.tactic,
-                edit: (line) => { close(); editTactic(state.tactic, state.id, line); }
+                edit: (line) => { close(); editTactic(state.tactic, state.id, line, state.bind); }
             });
             return;
         }
@@ -233,7 +233,7 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
         close();
         if (go === 'next-game') playGame({ ...state, index: state.index + 1 });
         else if (go === 'summary') showSeries(state);
-        else if (go === 'edit') editTactic(state.tactic, state.id);
+        else if (go === 'edit') editTactic(state.tactic, state.id, undefined, state.bind);
         else if (go === 'retry') { showScene('stages'); openIntro(state.id); }
         else if (go === 'next-stage') { showScene('stages'); openIntro(STAGES[stageById(state.id).no].id); }
     });

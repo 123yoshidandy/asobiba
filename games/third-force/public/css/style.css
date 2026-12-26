@@ -280,7 +280,10 @@ a.link { display: inline-flex; align-items: center; min-height: 44px; color: var
 .share-url { width: 100%; padding: 10px; border-radius: 10px; border: 1px solid var(--line); background: rgba(0, 0, 0, .3); color: var(--ink); font-size: 14px; margin-bottom: 12px; user-select: text; -webkit-user-select: text; }
 .import-text { color: var(--muted); font-size: 14px; }
 .hint-line { list-style: none; margin: 6px 0 10px; padding: 0; }
-.hint-line li { padding: 10px; border-radius: 10px; background: var(--panel); }
+.hint-line li { padding: 10px; border-radius: 10px; background: var(--panel); overflow-wrap: anywhere; }
+.hint-line li small { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
+.hint-progress { display: block; width: 100%; height: 10px; accent-color: var(--accent); }
+.hint-undo { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--accent); background: #182529; font-size: 13px; }
 .toast { position: fixed; left: 50%; width: max-content; bottom: calc(24px + var(--safe-bottom)); transform: translateX(-50%); max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: 12px; background: rgba(0, 0, 0, .85); font-size: 14px; z-index: 30; pointer-events: none; }
 
 .submit-body { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 16px; max-width: 460px; width: 100%; margin: 0 auto; }
