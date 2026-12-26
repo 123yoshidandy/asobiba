@@ -1,5 +1,5 @@
 /**
- * ヒントの窓：直し方を探している間の進み具合と「やめる」、勧めの表示と「この直しを入れる」
+ * ヒントの窓：直し方を探している間の進み具合と「やめる」、勧めの表示と「直しを入れる」
  * 探すたびに Worker を1つ作り、やめる・窓を閉じるで止める
  */
 
@@ -60,7 +60,7 @@ export function createHintScreen({ editor, rival, condition, toast, sound }) {
         stop();
         slot.clear();
         const current = job = { cancelled: false, worker: null };
-        $('hint-body').innerHTML = `<p class="import-text">${esc(name)}を相手に、1か所の直し方を探しています…</p>
+        $('hint-body').innerHTML = `<p class="import-text">「${esc(name)}」を相手に、1か所の直し方を探しています…</p>
             ${cond ? `<p class="note">しばり（${esc(conditionText(cond))}）を守る直しだけを探します</p>` : ''}
             <progress id="hint-progress" class="hint-progress" max="1" value="0" aria-label="進み具合"></progress>
             <p id="hint-count" class="note">準備しています</p>`;
@@ -82,14 +82,14 @@ export function createHintScreen({ editor, rival, condition, toast, sound }) {
                 return;
             }
             if (result.status !== 'found') {
-                finish(`<p class="import-text">${esc(name)}への勝ちが増える直し方は、1か所では見つかりませんでした。2か所以上を変えるか、「行ごとの働き」を見て組み直してみよう。</p>`, false);
+                finish(`<p class="import-text">「${esc(name)}」への勝ちが増える直し方は、1か所では見つかりませんでした。2か所以上を変えるか、「行ごとの働き」を見て組み直してみよう。</p>`, false);
                 return;
             }
             const { change, before, after, games } = result;
             slot.put(change, adviceKey(tactic, opponent, cond));
-            finish(`<p class="import-text">${esc(name)}を相手に、直すならここ：</p>
+            finish(`<p class="import-text">「${esc(name)}」を相手に、直すならここ：</p>
                 <ul class="hint-line"><li><b>${esc(change.text)}</b>${change.detail ? `<small>${esc(change.detail)}</small>` : ''}</li></ul>
-                <p class="import-text">確かめの${games}戦：直す前 ${record(before)} → 直した後 ${record(after)}</p>
+                <p class="import-text">確かめの${games}戦<br>直す前：${record(before)}<br>直した後：${record(after)}</p>
                 <p class="note">本番とは別の戦いで確かめた成績です。</p>`, true);
             sound('notify');
         } catch (error) {
