@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#14334a">
+    <title>ぐるり陣地</title>
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="icon" href="favicon.png" type="image/png" sizes="64x64">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
+    <meta name="apple-mobile-web-app-title" content="ぐるり陣地">
+    <link rel="stylesheet" href="./css/style.css">
+</head>
+<body>
+    <main id="app">
+        <section id="screen-title" class="screen">
+            <div class="title-bar">
+                <a class="icon-btn portal-link" href="../" aria-label="ゲーム一覧" title="ゲーム一覧"><img class="portal-logo" src="js/asobiba-logo.svg" alt="" width="32" height="32"></a>
+                <div class="title-tools">
+                    <button id="open-help-title" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                    <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                    <a class="icon-btn feedback-link" href="../feedback/?game=loop-land" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+                </div>
+            </div>
+            <canvas id="title-art" class="title-art" aria-hidden="true"></canvas>
+            <h1 data-title-size="m" class="logo">ぐるり陣地</h1>
+            <p class="subtitle">線で囲んで、陣地を広げる</p>
+            <div class="setup">
+                <div class="field-group" role="radiogroup" aria-label="CPU">
+                    <span class="field-label">CPU</span>
+                    <button type="button" class="seg level-btn" role="radio" data-level="easy" aria-checked="false">やさしい</button>
+                    <button type="button" class="seg level-btn" role="radio" data-level="normal" aria-checked="true">ふつう</button>
+                    <button type="button" class="seg level-btn" role="radio" data-level="strong" aria-checked="false">つよい</button>
+                </div>
+                <div class="field-group" role="radiogroup" aria-label="遊び方">
+                    <span class="field-label">遊び方</span>
+                    <button type="button" class="seg mode-btn" role="radio" data-mode="survive" aria-checked="true">やられるまで</button>
+                    <button type="button" class="seg mode-btn" role="radio" data-mode="timed" aria-checked="false">3分勝負</button>
+                </div>
+                <div class="buttons">
+                    <button id="resume" class="btn primary" hidden>続きから</button>
+                    <button id="start" class="btn primary">ゲーム開始</button>
+                </div>
+                <p id="record" class="record"></p>
+            </div>
+        </section>
+
+        <section id="screen-game" class="screen" hidden>
+            <div class="topbar">
+                <button id="home" class="icon-btn" aria-label="ホーム" title="ホーム"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11 12 4l8.5 7M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg></button>
+                <div class="info">
+                    <span id="score" class="score"></span>
+                    <span id="status" class="counts"></span>
+                </div>
+                <button type="button" class="icon-btn sound-toggle" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
+                <button id="pause" class="icon-btn" aria-label="一時停止" title="一時停止"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
+                <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.2 9a2.8 2.8 0 0 1 5.5.8c0 1.8-2.7 2.2-2.7 3.7"/><path d="M12 16.5h.01"/></svg></button>
+                <a class="icon-btn feedback-link" href="../feedback/?game=loop-land" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
+            </div>
+            <div class="hud">
+                <ol class="ranks" aria-label="広さの順位">
+                    <li><i aria-hidden="true"></i><span id="rank0"></span></li>
+                    <li><i aria-hidden="true"></i><span id="rank1"></span></li>
+                    <li><i aria-hidden="true"></i><span id="rank2"></span></li>
+                    <li><i aria-hidden="true"></i><span id="rank3"></span></li>
+                </ol>
+                <canvas id="mini" class="mini" width="64" height="64" role="img" aria-label="盤の全体図"></canvas>
+            </div>
+            <div id="field" class="field">
+                <canvas id="board" class="board" role="img" aria-label="ぐるり陣地の盤。指をすべらせた向きへ曲がる"></canvas>
+                <div id="count" class="count" aria-live="assertive" hidden></div>
+            </div>
+        </section>
+    </main>
+
+    <dialog id="menu-dialog" class="sheet">
+        <h2 tabindex="-1" autofocus>一時停止</h2>
+        <p id="pause-note" class="muted note"></p>
+        <div class="buttons column">
+            <button id="resume-game" class="btn primary">再開</button>
+            <button id="new-game" class="btn secondary">最初から</button>
+        </div>
+        <h3>履歴</h3>
+        <ol id="log" class="log"></ol>
+    </dialog>
+
+    <dialog id="result" class="sheet">
+        <h2 id="result-title" tabindex="-1" autofocus>ゲーム終了</h2>
+        <p id="result-mode" class="muted note"></p>
+        <p id="result-main" class="result-score"></p>
+        <dl id="result-list" class="result-list"></dl>
+        <p id="result-best" class="best"></p>
+        <div class="buttons wrap">
+            <button id="again" class="btn primary">もう一度</button>
+            <button id="result-home" class="btn secondary">ホーム</button>
+        </div>
+    </dialog>
+
+    <dialog id="help" class="sheet help">
+        <div class="help-body" data-help-tabs>
+            <h2 tabindex="-1" autofocus>遊び方</h2>
+            <h3>目的</h3>
+            <p>線を引いて土地を囲み、自分の<strong>陣地</strong>を広げます。相手は CPU 5人です。盤の全部を取れば勝ちです。</p>
+            <h3>操作</h3>
+            <p>いつも前へ進みます。画面のどこでも、<strong>指をすべらせた向き</strong>へ曲がります。指を離さずに、続けて曲がれます。真後ろへは曲がれません。盤の端に当たると、端に沿って曲がります。</p>
+            <h3>囲み方</h3>
+            <p>陣地の外へ出ると、通ったあとに<strong>線</strong>が残ります。陣地に戻ると、線と、線で囲んだ所が自分のものになります。相手の陣地も取れます。</p>
+            <p>自分の陣地は白い点と白い縁、自分の線は白い芯が目印です。</p>
+            <h3 data-tab="やられる">やられるとき</h3>
+            <p>線を引いている間に<strong>線を踏まれる</strong>と、やられます。自分の線を自分で踏んでも同じです。相手の線を踏めば、相手を倒せます。</p>
+            <p>頭どうしがぶつかると両方やられます。ただし、自分の陣地の中にいる側は残ります。陣地を全部奪われてもやられます。</p>
+            <h3>遊び方</h3>
+            <p><strong>やられるまで</strong>は、やられたら終わりです。いちばん広かったときの広さと、倒した数が記録になります。</p>
+            <p><strong>3分勝負</strong>は、やられても2秒で出直します。終わったときに、いちばん広い人の勝ちです。</p>
+            <h3>相手</h3>
+            <p>CPU の強さは3段階です。強いほど大きく囲み、引いている線を踏みに来ます。</p>
+        </div>
+        <div class="buttons"><button class="btn secondary close">閉じる</button></div>
+    </dialog>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script type="module" src="./js/music.js"></script>
+    <script type="module" src="./js/main.js"></script>
+    <script type="module" src="./js/help-tabs/help-tabs.js"></script>
+</body>
+</html>
