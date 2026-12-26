@@ -277,8 +277,9 @@ export function searchAction(s, seat, candidates = SEARCH_CANDIDATES) {
 }
 
 // ジムめぐりは、難しさの表のとおりになるように、1手だけを見る。版1・版2も今までと同じ手
+// options.ai が 'one' の対戦（バトルファクトリーの序盤）も、1手だけを見る
 function strongAction(game, seat) {
-    return verOf(game) >= 3 && !game.options.gym ? searchAction(game, seat) : bestAction(game, seat);
+    return verOf(game) >= 3 && !game.options.gym && game.options.ai !== 'one' ? searchAction(game, seat) : bestAction(game, seat);
 }
 
 // 次の手（seat の席が今打てる操作）。打てなければ null
