@@ -134,7 +134,7 @@ function startBattle({ tactics, seed = createSeed(), mySide = 0, mode = 'cpu', o
         battle, mySide, mode, origin, names, level, stage, lesson, speed, paused, last: performance.now(), acc: 0,
         movedAt: performance.now(), record: { engine: ENGINE_VERSION, seed, tactics, ...(command ? { manual: command } : {}) }, logIndex: battle.events.length, lastSaved: battle.time, sounds: {}, finished: false
     };
-    $('match-title').textContent = mode === 'lesson' ? '手ほどき' : mode === 'command' ? `指揮　対 ${names[1 - mySide]}` : mode === 'stage' ? `${stageById(stage.id).title}　第${stage.index + 1}戦` : mode === 'watch' ? '観戦' : mode === 'replay' ? 'リプレイ' : mode === 'online' ? 'オンライン対戦' : `${levelLabel(level)}と対戦`;
+    $('match-title').textContent = mode === 'lesson' ? '手ほどき' : mode === 'command' ? `指揮　対 ${names[1 - mySide]}` : mode === 'stage' ? `${stageById(stage.id).title}　${stage.bind ? 'しばり　' : ''}第${stage.index + 1}戦` : mode === 'watch' ? '観戦' : mode === 'replay' ? 'リプレイ' : mode === 'online' ? 'オンライン対戦' : `${levelLabel(level)}と対戦`;
     $('name-own').textContent = names[mySide];
     $('name-enemy').textContent = names[1 - mySide];
     $('log').innerHTML = '';
@@ -232,7 +232,7 @@ function saveProgress() {
     if (!saves(run)) return;
     run.lastSaved = run.battle.time;
     if (run.battle.over) store.remove(KEYS.save);
-    else store.saveResume(KEYS.save, { kind: run.mode === 'command' ? 'command' : 'battle', record: run.record, tick: run.battle.time, names: run.names, level: run.level, ...(run.stage ? { stage: { id: run.stage.id, index: run.stage.index } } : {}) });
+    else store.saveResume(KEYS.save, { kind: run.mode === 'command' ? 'command' : 'battle', record: run.record, tick: run.battle.time, names: run.names, level: run.level, ...(run.stage ? { stage: { id: run.stage.id, index: run.stage.index, ...(run.stage.bind ? { bind: true } : {}) } } : {}) });
 }
 
 function skipToEnd() {
