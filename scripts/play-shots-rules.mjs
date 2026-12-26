@@ -135,6 +135,9 @@ export const SCREENS = {
         { scene: 'リーグ戦：終わった挑戦', name: 'league-over', click: ['#open-gym', '[data-league]'], restart: true, store: { 'pokemon-battle.league': { v: 1, seed: 3, phase: 'over', wins: 2, before: 4, team: OLD_RULES_TEAM, battle: null }, 'pokemon-battle.league-best': { v: 1, wins: 5, clears: 1, team: OLD_RULES_TEAM } } },
         { scene: '記録：リーグ戦', name: 'record-league', click: ['#open-record', '.record-team summary'], restart: true, scroll: '.record-team' }
     ],
+    go: [
+        { scene: 'タイトル：くわしい設定', name: 'more', click: '.more-settings summary', scroll: '.steppers' }
+    ],
     'third-force': [
         { scene: '勝ち抜きの一覧', name: 'stages', click: '#open-stages' },
         { scene: '勝ち抜き：挑む前', name: 'stage-intro', click: '[data-stage]' },
