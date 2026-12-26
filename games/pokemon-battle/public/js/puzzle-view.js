@@ -11,7 +11,7 @@ export function puzzleListHtml(solved) {
     const rows = PUZZLES.map(p => {
         const open = isOpenPuzzle(p.id, solved);
         return `<button type="button" class="slot gym-row" data-puzzle="${p.id}"${open ? '' : ' disabled'}>
-            <span class="slot-main"><span class="slot-name">${p.id}　${p.title}</span><span class="slot-sub">${p.own.length}匹で${p.foe.length}匹</span></span>
+            <span class="slot-main"><span class="slot-name">${p.id}　${p.title}</span><span class="slot-sub">${p.own.length}匹で相手${p.foe.length}体</span></span>
             <span class="gym-state">${solved.has(p.id) ? '✓ 解いた' : open ? '' : '未開放'}</span></button>`;
     }).join('');
     return `<p class="gym-total">解いた問題 ${solved.size}／${PUZZLES.length}</p>${rows}`;

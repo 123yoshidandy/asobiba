@@ -252,7 +252,11 @@ export default class UI {
     showPuzzles() {
         this.leaveGame();
         this.showScreen('puzzle');
-        $('puzzle-list').innerHTML = puzzleListHtml(loadSolved());
+        const solved = loadSolved();
+        $('puzzle-list').innerHTML = puzzleListHtml(solved);
+        // まだ解いていない問題が見える位置で開く
+        const next = PUZZLES.find(p => !solved.has(p.id) && isOpenPuzzle(p.id, solved));
+        if (next) $('puzzle-list').querySelector(`[data-puzzle="${next.id}"]`)?.scrollIntoView({ block: 'center' });
         this.guardUntil = performance.now() + GUARD_MS;
     }
 
