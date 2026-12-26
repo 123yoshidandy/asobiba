@@ -342,7 +342,13 @@ export default class Shell {
     }
 
     bind() {
-        $('screen-game').addEventListener('contextmenu', (e) => e.preventDefault());
+        const screen = $('screen-game');
+        screen.addEventListener('contextmenu', (e) => e.preventDefault());
+        // iPhone は、touch-action を付けていても、素早い連打で拡大したり虫めがねを出したりすることがある
+        // 指を置いた時に受けた（pointerdown を打ち消した）タッチだけ、続く touchstart でも打ち消す。click で受ける所はそのまま
+        let down = null;
+        screen.addEventListener('pointerdown', (e) => { down = e; }, true);
+        screen.addEventListener('touchstart', (e) => { if (down?.defaultPrevented && e.cancelable) e.preventDefault(); }, { passive: false });
         window.addEventListener('resize', () => this.resize());
         window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 200));
 
