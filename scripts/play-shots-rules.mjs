@@ -36,6 +36,16 @@ const HINT_CHAIN = [{
     }
 }];
 
+// 3rd Force の、11人目に1か所の直しでは勝てず、2か所を組にすると勝てるようになる戦術
+const HINT_PAIR = [{
+    id: 'pair', tactic: {
+        name: '組で直す例', arms: {}, formations: [], rules: [
+            { on: true, when: [{ k: 'threat', cls: 'air', dist: 75, unless: [] }], act: { k: 'spawn', unit: 'missile', at: 'target' }, wait: 0 },
+            { on: true, when: [{ k: 'always' }], act: { k: 'spawn', unit: 'tank', at: 'middle' }, wait: 0 }
+        ]
+    }
+}];
+
 export const SCREENS = {
     'pokemon-battle': [
         { scene: 'ジムめぐりの一覧', name: 'gym', click: '#open-gym' },
@@ -178,7 +188,9 @@ export const SCREENS = {
         { scene: '書きかけを残したまま、別の戦術を開く：戻った一覧', name: 'draft-kept-list', click: '#editor-back' },
         // 勧めが出た直後の押しは受け付けないので、勧めの行を見てから「次を探す」を押す
         { scene: 'ヒントを続けて探す：2つ目の勧め', name: 'hint-chain', click: ['#open-stages', '[data-stage="decoy"]', '#stage-edit', '#hint', '#hint-body .hint-line', '#hint-next', '#hint-body:has(.hint-done) .hint-line'], restart: true, wait: 120000, store: { 'thirdforce.rulesets': HINT_CHAIN, 'thirdforce.settings': { tactic: 'chain', level: 'sample' } } },
-        { scene: 'ヒントを続けて入れたあと', name: 'hint-chain-applied', click: '#hint-apply' }
+        { scene: 'ヒントを続けて入れたあと', name: 'hint-chain-applied', click: '#hint-apply' },
+        { scene: 'ヒント：1か所では見つからない', name: 'hint-none', click: ['#open-stages', '[data-stage="counter"]', '#stage-edit', '#hint', '#hint-body:not(:has(progress)) .import-text'], restart: true, wait: 120000, store: { 'thirdforce.rulesets': HINT_PAIR, 'thirdforce.settings': { tactic: 'pair', level: 'sample' } } },
+        { scene: 'ヒント：2か所を組にした勧め', name: 'hint-pair', click: ['#hint-pair', '#hint-body .hint-line'], wait: 240000 }
     ]
 };
 
