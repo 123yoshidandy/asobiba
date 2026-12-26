@@ -44,6 +44,7 @@ export const SCREENS = {
         { scene: 'ファクトリー：入口', name: 'factory', click: '#open-factory', restart: true },
         { scene: 'ファクトリー：借りる', name: 'factory-draft', click: '[data-do="new"]' },
         { scene: 'ファクトリー：次の相手', name: 'factory-ready', click: ['[data-pick="0"]', '[data-pick="1"]', '[data-pick="2"]', '[data-pick="3"]', '[data-pick="4"]', '[data-pick="5"]', '[data-do="draft"]'] },
+        { scene: 'ファクトリー：並べ替えたあと', name: 'factory-order', click: ['#factory-body .tb-cell[data-pos="0"]', '#factory-body .tb-cell[data-pos="5"]'] },
         { scene: 'ファクトリー：対戦', name: 'factory-battle', click: '[data-do="battle"]' },
         { scene: '編成を試す：始める前', name: 'trial-setup', click: ['#open-team', '#team-trial'], restart: true },
         { scene: '編成を試す：結果', name: 'trial', click: ['#trial-run', '#trial-setup [data-control]:not([disabled])', '#trial-run', '#trial-result .trial-mark'], wait: 60000 },
