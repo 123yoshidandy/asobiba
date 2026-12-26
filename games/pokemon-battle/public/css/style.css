@@ -52,7 +52,7 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 
 /* ---- タイトル ---- */
 
-.title { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 12px; }
+.title { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 12px 6px; }
 .title-art { display: grid; place-items: center; }
 .title-art .ball {
     position: relative; display: block; width: 84px; height: 84px; border-radius: 50%; border: 4px solid #10151f;
