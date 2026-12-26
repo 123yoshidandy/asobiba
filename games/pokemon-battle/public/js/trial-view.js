@@ -4,6 +4,8 @@
 
 import { SPECIES, TYPES } from './data.js';
 import { CPU_LEVEL_LABELS } from './cpu-levels.js';
+import { gymById } from './gym.js';
+import { gymLabel } from './gym-view.js';
 import { CONTROLS, standouts, topFoes, winRate, isLuck, trialGames, teamSig } from './trial.js';
 
 const typeBg = (types) => {
@@ -15,11 +17,14 @@ const avatar = (id, cls = '') => `<span class="avatar ${cls}" style="${typeBg(SP
 const percent = (v) => `${Math.round(v * 100)}%`;
 const names = (ids) => ids.map(id => SPECIES[id].name).join('・');
 
-export function trialSetupHtml({ control, level, running }) {
+export function trialSetupHtml({ control, level, gym, running }) {
+    const foe = gym
+        ? `${gymLabel(gym)}（CPU「${CPU_LEVEL_LABELS[gymById(gym).level]}」。手持ち・マップ・先手は本番と同じ）・${trialGames(control, level, gym)}試合ずつ。星や成績には数えません`
+        : `CPU「${CPU_LEVEL_LABELS[level]}」（タイトルで選んだ強さ）・${trialGames(control, level)}試合ずつ・先手と後手は交互`;
     const choices = Object.entries(CONTROLS).map(([k, label]) =>
         `<button type="button" class="act${k === control ? ' on' : ''}" data-control="${k}" aria-pressed="${k === control}"${running ? ' disabled' : ''}>${label}</button>`).join('');
     return `<p class="ucond">自分の側の動かし方</p><div class="trial-row">${choices}</div>
-        <p class="ucond">相手：CPU「${CPU_LEVEL_LABELS[level]}」（タイトルで選んだ強さ）・${trialGames(control, level)}試合ずつ・先手と後手は交互</p>`;
+        <p class="ucond">相手：${foe}</p>`;
 }
 
 // 前に試した別の編成との比べ

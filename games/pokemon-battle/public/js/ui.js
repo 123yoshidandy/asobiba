@@ -126,6 +126,8 @@ export default class UI {
         this.sheetKind = null;
         this.foeId = null;       // 紹介を開いている相手（ジムめぐり）
         this.teamReturn = null;  // 編成から戻る先（'foe' なら相手の紹介）
+        this.trialGym = null;    // 試す相手のジム（なければ CPU）
+        this.trialReturn = null; // 試すから戻る先：null（編成）| 'foe'（相手の紹介）| 'result'（対戦の結果）
         this.run = null;         // バトルファクトリーの挑戦
         this.review = null;      // ふり返り：{ record, data, stop, at（盤で見ている場面）, side }
         this.picks = [];         // 借りる候補の選び
@@ -646,13 +648,17 @@ export default class UI {
     // ---- 編成を試す ----
 
     bindTrial() {
+        $('foe-trial').addEventListener('click', () => {
+            music.play('select');
+            this.openTrial('foe', this.foeId);
+        });
         $('team-trial').addEventListener('click', () => {
             music.play('select');
-            this.showTrial();
+            this.openTrial(null, null);
         });
         $('trial-back').addEventListener('click', () => {
             music.play('cancel');
-            this.showTeam();
+            this.closeTrial();
         });
         $('trial-setup').addEventListener('click', event => {
             const button = event.target.closest('[data-control]');
@@ -677,6 +683,23 @@ export default class UI {
         });
     }
 
+    // 相手（gym がなければ CPU）と戻り先を決めて、試す画面を開く
+    openTrial(back, gym) {
+        this.trialReturn = back;
+        this.trialGym = gym;
+        this.showTrial();
+    }
+
+    closeTrial() {
+        if (this.trialReturn === 'foe') return this.showFoe(this.trialGym);
+        if (this.trialReturn === 'result') {
+            this.showScreen('game');
+            this.render();
+            return this.openResult();
+        }
+        this.showTeam();
+    }
+
     // ルールのヒント。state を省くと、探す前の表示
     showAdvice(state) {
         this.advice?.stop?.();
@@ -685,7 +708,7 @@ export default class UI {
     }
 
     runAdvice() {
-        const setup = { team: structuredClone(this.team), level: this.settings.level };
+        const setup = { team: structuredClone(this.team), level: this.settings.level, gym: this.trialGym };
         const advice = { ...setup, running: true, stop: null };
         this.guardUntil = performance.now() + GUARD_MS; // 同じ所のボタンが替わるので、二度押しで次のボタンを押さない
         this.showAdvice(advice);
@@ -731,7 +754,7 @@ export default class UI {
     renderAdvice() {
         const box = $('trial-advice');
         box.hidden = this.trialControl !== 'tactics';
-        box.innerHTML = adviceHtml(this.advice ?? { level: this.settings.level }, !!this.trial?.stop);
+        box.innerHTML = adviceHtml(this.advice ?? { level: this.settings.level, gym: this.trialGym }, !!this.trial?.stop);
     }
 
     showTrial(control = this.trialControl ?? 'tactics') {
@@ -746,16 +769,16 @@ export default class UI {
 
     renderTrial() {
         const running = !!this.trial?.stop;
-        $('trial-setup').innerHTML = trialSetupHtml({ control: this.trialControl, level: this.settings.level, running });
+        $('trial-setup').innerHTML = trialSetupHtml({ control: this.trialControl, level: this.settings.level, gym: this.trialGym, running });
         // 試したあとは、続きの試合を足せる（多いほど、勝率のぶれが小さくなる）
-        $('trial-run').textContent = running ? '止める' : this.trial?.stats.games ? `あと${trialGames(this.trialControl, this.settings.level)}試合試す` : '試す';
+        $('trial-run').textContent = running ? '止める' : this.trial?.stats.games ? `あと${trialGames(this.trialControl, this.settings.level, this.trialGym)}試合試す` : '試す';
         $('trial-run').disabled = !!this.advice?.running;
         this.renderAdvice();
     }
 
     runTrial() {
-        const setup = { team: structuredClone(this.team), control: this.trialControl, level: this.settings.level };
-        setup.games = trialGames(setup.control, setup.level);
+        const setup = { team: structuredClone(this.team), control: this.trialControl, level: this.settings.level, gym: this.trialGym };
+        setup.games = trialGames(setup.control, setup.level, setup.gym);
         setup.base = this.trial?.stats.games ? this.trial.stats : null;
         const trial = { setup, stats: setup.base ? { ...setup.base, total: setup.base.games + setup.games } : emptyStats(setup.games), previous: previousRecord(loadHistory(), setup), stop: null };
         this.trial?.stop?.();
@@ -1573,6 +1596,7 @@ export default class UI {
             items: [
                 ...(next ? [{ label: '次の相手', primary: true, run: () => this.showFoe(next.id) }] : []),
                 ...(gym ? [{ label: 'ジム一覧', run: () => this.showGyms() }] : []),
+                ...(gym && r.winner !== me ? [{ label: 'この相手で試す', run: () => { this.closeSheet(); this.openTrial('result', gym); } }] : []),
                 // オンラインは、ロビーを出し、ホストの「もう一度」で再戦する
                 { label: 'もう一度', primary: !next, run: () => (this.controller?.isOnline ? this.online.rematch() : this.playAgain()) },
                 { label: 'ホーム', id: 'result-home', run: () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()) },

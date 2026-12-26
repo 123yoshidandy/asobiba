@@ -1,6 +1,6 @@
 /**
  * ルールのヒントを、画面とは別のスレッドで探す
- * 受け取る：{ team, level }。返す：{ progress }（何度も）と、最後に { result } か { error }
+ * 受け取る：{ team, level, gym? }。返す：{ progress }（何度も）と、最後に { result } か { error }
  */
 
 import { advise } from './advice.js';

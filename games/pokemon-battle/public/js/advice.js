@@ -7,10 +7,14 @@
 
 import { playMatch, teamSig } from './trial.js';
 import { CONDITIONS2, ACTIONS5, SKIPPABLE, MAX_RULES } from './data.js';
+import { gymById } from './gym.js';
 
 // ふるい分け：{ 試合の数, 次に残す候補の数 }。確かめ：CONFIRM_GAMES 試合
 export const STAGES = [{ games: 6, keep: 80 }, { games: 60, keep: 14 }, { games: 300, keep: 1 }];
 export const CONFIRM_GAMES = 800;
+// 「つよい」のジムは1試合が重いので、候補（条件か行動の片方だけを変える）と試合を減らす。勧める基準は同じ
+export const HEAVY = { stages: [{ games: 3, keep: 30 }, { games: 20, keep: 6 }, { games: 100, keep: 1 }], confirm: 300, narrow: true };
+export const isHeavy = (gym) => gymById(gym)?.level === 'strong';
 const Z = 1.96; // およそ95%
 const SLICE = 20; // この試合の数ごとに、途中経過を返す
 
@@ -27,7 +31,8 @@ export function canonical(rules) {
 }
 
 // ルールを1つ変えた候補。{ slot, type: 'replace'|'add'|'remove'|'swap', at, to?, rules }
-export function candidates(team) {
+// narrow：置き換えは、条件か行動の片方が同じものだけ
+export function candidates(team, narrow = false) {
     const all = Object.keys(CONDITIONS2).flatMap(cond => Object.keys(ACTIONS5).map(act => ({ cond, act })));
     const out = [];
     team.forEach(({ rules }, slot) => {
@@ -46,7 +51,8 @@ export function candidates(team) {
                 add({ type: 'swap', at, to, rules: list });
             }
         }
-        rules.forEach((_, at) => all.forEach(rule => add({ type: 'replace', at, rules: rules.map((r, i) => (i === at ? rule : r)) })));
+        rules.forEach((old, at) => all.filter(rule => !narrow || rule.cond === old.cond || rule.act === old.act)
+            .forEach(rule => add({ type: 'replace', at, rules: rules.map((r, i) => (i === at ? rule : r)) })));
         if (rules.length < MAX_RULES) {
             for (let at = 0; at <= rules.length; at++) all.forEach(rule => add({ type: 'add', at, rules: [...rules.slice(0, at), rule, ...rules.slice(at)] }));
         }
@@ -65,8 +71,8 @@ function hash(text) {
     return (h >>> 0) % 100000;
 }
 
-export const seedBases = (team) => {
-    const h = hash(teamSig(team, 'tactics')) * 1000;
+export const seedBases = (team, gym) => {
+    const h = hash(teamSig(team, 'tactics') + (gym ?? '')) * 1000;
     return { select: 1_000_000 + h, confirm: 200_000_000 + h };
 };
 
@@ -81,10 +87,14 @@ function result(team, setup, n) {
 }
 
 // { done, total }（試合の数）を yield して、{ change, before, after, level } を返す。見つからなければ change は null
-export function* advise({ team, level, stages = STAGES, confirm = CONFIRM_GAMES }) {
-    const used = adviceLevel(level);
-    const seeds = seedBases(team);
-    let pool = candidates(team).map(change => ({ change, team: applyChange(team, change), score: 0, played: 0 }));
+// gym があれば、そのジムの相手に向けて探す（level は使わない）
+export function* advise({ team, level, gym, stages, confirm, narrow }) {
+    const preset = isHeavy(gym) ? HEAVY : { stages: STAGES, confirm: CONFIRM_GAMES, narrow: false };
+    stages ??= preset.stages;
+    confirm ??= preset.confirm;
+    const used = gym ? gymById(gym).level : adviceLevel(level);
+    const seeds = seedBases(team, gym);
+    let pool = candidates(team, narrow ?? preset.narrow).map(change => ({ change, team: applyChange(team, change), score: 0, played: 0 }));
     let total = 0;
     let size = pool.length;
     let from = 0;
@@ -96,7 +106,7 @@ export function* advise({ team, level, stages = STAGES, confirm = CONFIRM_GAMES 
     total += confirm * 2;
     let done = 0;
     const play = function* (t, seedBase, n) {
-        const r = result(t, { control: 'tactics', level: used, seedBase }, n);
+        const r = result(t, { control: 'tactics', level: used, gym, seedBase }, n);
         if (++done % SLICE === 0) yield { done, total };
         return r;
     };

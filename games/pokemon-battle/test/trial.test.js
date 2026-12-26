@@ -3,6 +3,7 @@ import { playMatch, emptyStats, addMatch, runTrial, standouts, topFoes, isLuck, 
 import { startTrial } from '../public/js/trial-thread.js';
 import { trialResultHtml, trialSetupHtml } from '../public/js/trial-view.js';
 import { defaultTeam } from '../public/js/team.js';
+import { gymById } from '../public/js/gym.js';
 
 const finish = (steps) => {
     let next = steps.next();
@@ -38,6 +39,18 @@ describe('編成を試す', () => {
         const half = finish(runTrial({ ...setup, games: 5 }));
         expect(finish(runTrial({ ...setup, games: 7, base: half }))).toEqual(stats);
         expect(half.games).toBe(5);
+    });
+
+    it('ジムの相手は、本番と同じ手持ち・マップ・強さ・先手で戦う', () => {
+        const gym = gymById('g4');
+        for (let n = 0; n < 2; n++) {
+            const { game } = finish(playMatch(defaultTeam(), { control: 'tactics', level: 'easy', gym: 'g4' }, n));
+            expect([game.first, game.options.level, game.options.gym, game.options.map]).toEqual([0, gym.level, 'g4', gym.map]);
+            expect(game.sides[1].units.map(u => u.id)).toEqual(gym.team.map(u => u.id));
+        }
+        expect([trialGames('tactics', 'easy', 'g4'), trialGames('tactics', 'strong', 'g1')]).toEqual([100, 200]);
+        const html = trialSetupHtml({ control: 'tactics', level: 'easy', gym: 'g4', running: false });
+        expect(html.includes('ジム4') && html.includes('100試合')).toBe(true);
     });
 
     it('画面に、勝率と試合の数・印の言葉を出す', () => {
@@ -88,6 +101,12 @@ describe('編成を試す', () => {
             const ruled = { ...a, team: a.team.map(t => ({ ...t, rules: [] })) };
             expect(teamSig(ruled.team, 'strong')).toBe(teamSig(a.team, 'strong'));
             expect(teamSig(ruled.team, 'tactics') === teamSig(a.team, 'tactics')).toBe(false);
+            // ジムの相手の結果は、CPU の結果と混ぜず、CPU の履歴も押し出さない
+            expect(previousRecord(loadHistory(), { ...b, gym: 'g4' })).toBe(null);
+            for (let n = 0; n < 15; n++) recordTrial({ ...a, gym: 'g4', team: a.team.map((u, i) => (i ? u : { ...u, rules: a.team[0].rules.slice(0, n % 4), item: n < 4 ? null : u.item, moves: [...u.moves.slice(n % 4), ...u.moves.slice(0, n % 4)] })) }, { wins: 1, games: 2 });
+            expect(previousRecord(loadHistory(), { ...b, gym: 'g4' }).wins).toBe(1);
+            expect(previousRecord(loadHistory(), { ...b, gym: 'g5' })).toBe(null);
+            expect(previousRecord(loadHistory(), b).wins).toBe(3);
             store.set(TRIAL_KEY, '[{"wins":9,"games":1},null,3]');
             expect(loadHistory()).toEqual([]);
             store.set(TRIAL_KEY, '{');

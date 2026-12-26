@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { advise, candidates, canonical, applyChange, isBetter, seedBases, adviceLevel } from '../public/js/advice.js';
+import { advise, candidates, canonical, applyChange, isBetter, seedBases, adviceLevel, isHeavy } from '../public/js/advice.js';
 import { adviceHtml, changeText } from '../public/js/advice-view.js';
 import { normalizeTeam } from '../public/js/game.js';
 import { defaultTeam } from '../public/js/team.js';
@@ -47,6 +47,21 @@ describe('ルールのヒント', () => {
         expect(select > 100000).toBe(true);
         expect(adviceLevel('strong')).toBe('normal');
         expect(adviceLevel('easy')).toBe('easy');
+    });
+
+    it('ジムの相手には、その相手に向けて探す。「つよい」のジムは候補を減らす', () => {
+        const team = defaultTeam();
+        expect([isHeavy('g1'), isHeavy('g4'), isHeavy(undefined)]).toEqual([false, true, false]);
+        const narrow = candidates(team, true);
+        expect(narrow.length < candidates(team).length).toBe(true);
+        for (const c of narrow.filter(c => c.type === 'replace')) {
+            const old = team[c.slot].rules[c.at];
+            expect(c.rules[c.at].cond === old.cond || c.rules[c.at].act === old.act).toBe(true);
+        }
+        expect(seedBases(team, 'g4').select === seedBases(team).select).toBe(false);
+        const got = finish(advise({ team, level: 'strong', gym: 'g1', ...small }));
+        expect(got.level).toBe('normal');
+        expect(adviceHtml({ level: 'normal', gym: 'g4', team }).includes('ジム')).toBe(true);
     });
 
     it('画面の言葉', () => {

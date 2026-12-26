@@ -419,7 +419,7 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 .foe-team .type + .type { margin-left: 3px; }
 .foe-moves { display: block; font-size: 11px; color: var(--muted); }
 .foe-buttons { flex: none; margin: 0; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); flex-wrap: nowrap; }
-.foe-buttons .btn { flex: 1; min-width: 0; }
+.foe-buttons .btn { flex: 1; min-width: 0; padding: 0 4px; font-size: 14px; white-space: nowrap; }
 
 /* ポケモンの一覧（ふだんは閉じておく） */
 .species-fold summary { min-height: 44px; display: flex; align-items: center; padding: 0 12px; border-radius: 10px; background: var(--panel); font-size: 14px; font-weight: 700; cursor: pointer; }
