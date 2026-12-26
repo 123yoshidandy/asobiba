@@ -1,13 +1,13 @@
 /**
  * 編成を試す対戦を、画面とは別のスレッドで回す
- * 受け取る：{ team, control, level, gym?, games, base }。返す：{ progress }（1試合ごと）と、最後に { result } か { error }
+ * 受け取る：{ team, control, level, gym?, games, base }（まとめて比べるときは teams）。返す：{ progress }（1試合ごと）と、最後に { result } か { error }
  */
 
-import { runTrial } from './trial.js';
+import { runTrial, runCompare } from './trial.js';
 
 self.addEventListener('message', ({ data }) => {
     try {
-        const steps = runTrial(data);
+        const steps = data.teams ? runCompare(data) : runTrial(data);
         for (;;) {
             const { value, done } = steps.next();
             if (done) return self.postMessage({ result: value });

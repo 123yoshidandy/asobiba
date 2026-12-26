@@ -6,6 +6,7 @@ import { SPECIES, TYPES } from './data.js';
 import { CPU_LEVEL_LABELS } from './cpu-levels.js';
 import { gymById } from './gym.js';
 import { gymLabel } from './gym-view.js';
+import { brokenBind } from './bind.js';
 import { CONTROLS, standouts, topFoes, winRate, isLuck, trialGames, teamSig } from './trial.js';
 
 const typeBg = (types) => {
@@ -25,6 +26,25 @@ export function trialSetupHtml({ control, level, gym, running }) {
         `<button type="button" class="act${k === control ? ' on' : ''}" data-control="${k}" aria-pressed="${k === control}"${running ? ' disabled' : ''}>${label}</button>`).join('');
     return `<p class="ucond">自分の側の動かし方</p><div class="trial-row">${choices}</div>
         <p class="ucond">相手：${foe}</p>`;
+}
+
+const teamName = (at) => (at === null ? '今の編成' : `控え${at + 1}`);
+const LUCK_Z = { 2: 1.96, 3: 2.24, 4: 2.39 }; // いちばん上と、ほかのすべてを比べるぶんだけ厳しくする
+
+// 控えとまとめて比べた結果。done（最後まで試した）なら勝率の高い順に並べ、差が言えるかを添える
+export function compareRowsHtml({ entries, rows, gym, done, running, swapped = null }) {
+    if (!rows[0]?.games) return '';
+    const list = entries.map((e, i) => ({ ...e, stats: rows[i] }));
+    if (done) list.sort((a, b) => winRate(b.stats) - winRate(a.stats));
+    const unsure = done && isLuck(list[0].stats, list[1].stats, LUCK_Z[list.length]);
+    const verdict = !done ? `<p class="ucond">各${rows[0].games}試合の途中の結果です。</p>`
+        : `<p class="trial-verdict">${unsure ? 'いちばん上と2番目に、差があるとは言えません。' : `${teamName(list[0].at)}が、ほかより勝ちやすいようです。`}</p>
+            <p class="ucond">何度も比べて高いものを選ぶと、たまたまの数字を拾いやすくなります。</p>`;
+    const items = list.map(({ at, team, stats }) => `<div class="slot trial-unit"><span class="slot-main"><span class="slot-name">${teamName(at)}　${percent(winRate(stats))}</span>
+        <span class="slot-sub">${team.map(t => SPECIES[t.id].short).join(' ')}</span><span class="slot-sub">${stats.games}試合${brokenBind(gym, team).length ? '' : '・■しばりを守れる'}</span></span>
+        ${at === null ? '' : `<button type="button" class="act" data-swap="${at}"${running ? ' disabled' : ''}>入れ替える</button>`}</div>`).join('');
+    const note = swapped === null ? '' : `<p class="ucond" role="status">控え${swapped + 1}と入れ替えました。控え${swapped + 1}の「入れ替える」で戻せます。</p>`;
+    return `${verdict}${note}${items}`;
 }
 
 // 前に試した別の編成との比べ

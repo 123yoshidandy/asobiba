@@ -103,6 +103,38 @@ export function* runTrial({ team, control, level, gym, games = trialGames(contro
     return stats;
 }
 
+// まとめて比べる編成：今の編成（at が null）と、中身の違う控え（at が枠の番号）。「つよい」は戦術ルールだけ違うものを同じに数える
+export function compareEntries(team, stash, control) {
+    const seen = new Set();
+    return [team, ...stash].flatMap((entry, i) => {
+        if (!entry) return [];
+        const sig = teamSig(entry, control);
+        if (seen.has(sig)) return [];
+        seen.add(sig);
+        return [{ at: i ? i - 1 : null, team: entry }];
+    });
+}
+
+// 1編成あたりの試合数：全部で「試す」の2倍まで（偶数）
+export const compareGames = (count, control, level, gym) => {
+    const one = trialGames(control, level, gym);
+    return Math.min(one, Math.floor(one / count) * 2);
+};
+
+// いくつかの編成を、同じ相手・同じシードで試す。1戦ずつ順に回すので、途中で止めても条件がそろう
+// yield するのは、全部の編成が同じ試合数になるたびの集計の列。途中の区切りは undefined
+export function* runCompare({ teams, control, level, gym, games }) {
+    const rows = teams.map(() => emptyStats(games));
+    for (let n = 0; n < games; n++) {
+        for (let i = 0; i < teams.length; i++) {
+            addMatch(rows[i], yield* playMatch(teams[i], { control, level, gym }, n));
+            if (i < teams.length - 1) yield;
+        }
+        yield structuredClone(rows);
+    }
+    return rows;
+}
+
 // いちばん働いた1匹と、早く倒れる1匹（番号）
 export function standouts(stats) {
     const order = (score) => stats.units.map((u, i) => i).sort((a, b) => {
@@ -123,11 +155,12 @@ export const topFoes = (stats, count = 3) => Object.entries(stats.foes)
 export const winRate = ({ wins, games }) => (games ? wins / games : 0);
 
 // 勝率の差が、偶然でも起こる範囲か（2つの割合の差の検定。およそ95%の目安）
-export function isLuck(a, b) {
+// いくつもの中でいちばん上を選ぶときは、z を大きくして厳しくする
+export function isLuck(a, b, z = 1.96) {
     if (!a.games || !b.games) return true;
     const p = (a.wins + b.wins) / (a.games + b.games);
     const se = Math.sqrt(p * (1 - p) * (1 / a.games + 1 / b.games));
-    return Math.abs(winRate(a) - winRate(b)) <= 1.96 * se;
+    return Math.abs(winRate(a) - winRate(b)) <= z * se;
 }
 
 // 編成の見分け。「つよい」は戦術ルールを使わないので、比べに入れない

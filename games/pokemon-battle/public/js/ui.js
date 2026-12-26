@@ -32,8 +32,8 @@ import { BINDS, brokenBind, keptBind, loadBindWins, saveBindWin } from './bind.j
 import { recordHtml } from './record-view.js';
 import { PUZZLES } from './puzzle-data.js';
 import { startTrial } from './trial-thread.js';
-import { emptyStats, trialGames, previousRecord, loadHistory, recordTrial } from './trial.js';
-import { trialSetupHtml, trialResultHtml } from './trial-view.js';
+import { emptyStats, trialGames, previousRecord, loadHistory, recordTrial, compareEntries, compareGames } from './trial.js';
+import { trialSetupHtml, trialResultHtml, compareRowsHtml } from './trial-view.js';
 import { startAdvice } from './advice-thread.js';
 import { applyChange } from './advice.js';
 import { adviceHtml, searchText } from './advice-view.js';
@@ -401,6 +401,13 @@ export default class UI {
             return true;
         };
         music.play('select');
+        if (act === 'swap' && saved) {
+            // teamUndo は消さない（入れ替え直して勝った編成に戻れば、また元の編成に戻せる）
+            if (!this.swapStash(at)) return;
+            this.renderTeam();
+            this.toast('控えと入れ替えました');
+            return this.openStash();
+        }
         if (act === 'over' && saved) {
             const opened = performance.now();
             this.openSheet({
@@ -415,13 +422,6 @@ export default class UI {
             return;
         }
         if (!put()) return;
-        if (act === 'swap' && saved) {
-            // teamUndo は消さない（入れ替え直して勝った編成に戻れば、また元の編成に戻せる）
-            this.team = saved;
-            saveTeam(saved);
-            this.renderTeam();
-            this.toast('控えと入れ替えました');
-        }
         this.openStash();
     }
 
@@ -859,6 +859,18 @@ export default class UI {
             if (this.trial?.stop) this.stopTrial();
             else this.runTrial();
         });
+        $('trial-compare').addEventListener('click', event => {
+            const button = event.target.closest('[data-compare]');
+            if (!button || button.disabled || this.guarded(event)) return;
+            music.play('select');
+            if (this.compare?.stop) this.stopCompare();
+            else this.runCompare();
+        });
+        $('trial-result').addEventListener('click', event => {
+            const button = event.target.closest('[data-swap]');
+            if (!button || button.disabled || this.guarded(event)) return;
+            this.swapCompared(Number(button.dataset.swap));
+        });
         $('trial-advice').addEventListener('click', event => {
             const button = event.target.closest('[data-advice]');
             if (!button || button.disabled || this.guarded(event)) return;
@@ -930,18 +942,24 @@ export default class UI {
         saveTeam(this.team);
         this.advice.applied = apply;
         this.guardUntil = performance.now() + GUARD_MS;
+        this.clearResults();
+        this.renderTrial();
+    }
+
+    clearResults() {
         this.trial?.stop?.();
         this.trial = null;
+        this.compare?.stop?.();
+        this.compare = null;
         $('trial-progress').textContent = '';
         $('trial-bar').hidden = true;
         $('trial-result').innerHTML = '';
-        this.renderTrial();
     }
 
     renderAdvice() {
         const box = $('trial-advice');
         box.hidden = this.trialControl !== 'tactics';
-        box.innerHTML = adviceHtml(this.advice ?? { level: this.settings.level, gym: this.trialGym }, !!this.trial?.stop);
+        box.innerHTML = adviceHtml(this.advice ?? { level: this.settings.level, gym: this.trialGym }, !!(this.trial?.stop || this.compare?.stop));
     }
 
     showTrial(control = this.trialControl ?? 'tactics') {
@@ -959,11 +977,107 @@ export default class UI {
         $('trial-setup').innerHTML = trialSetupHtml({ control: this.trialControl, level: this.settings.level, gym: this.trialGym, running });
         // 試したあとは、続きの試合を足せる（多いほど、勝率のぶれが小さくなる）
         $('trial-run').textContent = running ? '止める' : this.trial?.stats.games ? `あと${trialGames(this.trialControl, this.settings.level, this.trialGym)}試合試す` : '試す';
-        $('trial-run').disabled = !!this.advice?.running;
+        $('trial-run').disabled = !!(this.advice?.running || this.compare?.stop);
+        this.renderCompare();
         this.renderAdvice();
     }
 
+    // ジムの相手を試すとき、中身の違う控えがあれば、まとめて比べるボタンを出す
+    renderCompare() {
+        const box = $('trial-compare');
+        if (this.compare?.stop) {
+            box.innerHTML = '<button type="button" class="act" data-compare>比べるのを止める</button>';
+            return;
+        }
+        const count = this.trialGym && !this.trial?.stop ? compareEntries(this.team, loadStash(), this.trialControl).length : 0;
+        box.innerHTML = count < 2 ? '' : `<button type="button" class="act" data-compare${this.advice?.running ? ' disabled' : ''}>控えもまとめて比べる（${count}編成・各${compareGames(count, this.trialControl, this.settings.level, this.trialGym)}試合）</button>`;
+    }
+
+    showCompare() {
+        const { compare } = this;
+        $('trial-result').innerHTML = compareRowsHtml({ ...compare, gym: this.trialGym, running: !!compare.stop });
+    }
+
+    // 結果は履歴（前の結果との比べ）に残さない
+    runCompare() {
+        const entries = compareEntries(structuredClone(this.team), loadStash(), this.trialControl);
+        if (entries.length < 2) return this.renderTrial();
+        this.clearResults();
+        const games = compareGames(entries.length, this.trialControl, this.settings.level, this.trialGym);
+        const compare = { entries, rows: entries.map(() => emptyStats(games)), done: false, stop: null };
+        this.compare = compare;
+        this.guardUntil = performance.now() + GUARD_MS; // 同じボタンが「止める」に替わるので、二度押しで止めない
+        const progress = () => {
+            $('trial-progress').textContent = `${compare.rows[0].games}/${games}試合ずつ`;
+            $('trial-bar').value = compare.rows[0].games / games;
+            this.showCompare();
+        };
+        $('trial-bar').hidden = false;
+        progress();
+        compare.stop = startTrial({ teams: entries.map(e => e.team), control: this.trialControl, level: this.settings.level, gym: this.trialGym, games }, {
+            onProgress: (rows) => {
+                if (this.compare !== compare) return;
+                compare.rows = rows;
+                progress();
+            },
+            onDone: (rows) => {
+                if (this.compare !== compare) return;
+                Object.assign(compare, { rows, done: true, stop: null });
+                this.guardUntil = performance.now() + GUARD_MS;
+                progress();
+                this.renderTrial();
+            },
+            onError: () => {
+                if (this.compare !== compare) return;
+                this.clearResults();
+                this.renderTrial();
+                this.toast('試せませんでした');
+            }
+        });
+        this.showCompare();
+        this.renderTrial();
+    }
+
+    stopCompare() {
+        const { compare } = this;
+        compare.stop();
+        compare.stop = null;
+        this.showCompare();
+        this.renderTrial();
+        $('trial-progress').textContent = `${compare.rows[0].games}試合ずつで止めました`;
+    }
+
+    // 比べた結果の行から、控えと今の編成を入れ替える。行の名前も入れ替えるので、もう一度で戻せる
+    swapCompared(at) {
+        const { compare } = this;
+        if (!compare || compare.stop || !this.swapStash(at)) return;
+        music.play('select');
+        const now = compare.entries.find(e => e.at === null);
+        const other = compare.entries.find(e => e.at === at);
+        if (now) now.at = at;
+        if (other) other.at = null;
+        compare.swapped = at;
+        this.guardUntil = performance.now() + GUARD_MS;
+        this.showAdvice(null); // 探したヒントは、入れ替える前の編成のもの
+        this.showCompare();
+    }
+
+    // 枠 at の控えと、今の編成を入れ替える。できたら true
+    swapStash(at) {
+        const saved = loadStash()[at];
+        const mine = normalizeTeam(this.team, RULES_VERSION);
+        if (!saved || !mine || !putStash(at, mine)) {
+            this.toast('入れ替えられませんでした');
+            return false;
+        }
+        this.team = saved;
+        saveTeam(saved);
+        return true;
+    }
+
     runTrial() {
+        this.compare?.stop?.();
+        this.compare = null;
         const setup = { team: structuredClone(this.team), control: this.trialControl, level: this.settings.level, gym: this.trialGym };
         setup.games = trialGames(setup.control, setup.level, setup.gym);
         setup.base = this.trial?.stats.games ? this.trial.stats : null;
@@ -1014,6 +1128,8 @@ export default class UI {
     }
 
     endTrial() {
+        this.compare?.stop?.();
+        this.compare = null;
         this.trial?.stop?.();
         this.trial = null;
         this.advice?.stop?.();
