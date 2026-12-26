@@ -5,6 +5,7 @@ import { planTactics } from '../public/js/rules.js';
 import { loadTeam, saveTeam, defaultTeam } from '../public/js/team.js';
 import { canonical } from '../public/js/advice.js';
 import { RULES_VERSION, START_RULES, DEFAULT_RULES2 } from '../public/js/data.js';
+import { withOldSets } from './old-sets.js';
 
 // 版5を入れる前に取った、版4の対戦の指紋（手・記録・局面・結果）
 const BEFORE4 = {
@@ -55,8 +56,8 @@ describe('版5', () => {
         expect(RULES_VERSION).toBe(5);
         for (const [name, hash] of Object.entries(BEFORE4)) {
             const [level, seed] = name.split('/');
-            expect(`${name} ${digest(4, Number(seed), level)}`).toBe(`${name} ${hash}`);
-            expect(`${name} ${digest(5, Number(seed), level)}`).toBe(`${name} ${hash}`);
+            expect(`${name} ${withOldSets(() => digest(4, Number(seed), level))}`).toBe(`${name} ${hash}`);
+            expect(`${name} ${withOldSets(() => digest(5, Number(seed), level))}`).toBe(`${name} ${hash}`);
         }
     });
 

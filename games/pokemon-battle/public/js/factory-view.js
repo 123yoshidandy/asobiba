@@ -4,7 +4,7 @@
 
 import { MOVES, SPECIES, TYPES, TEAM_SIZE } from './data.js';
 import { ABILITIES, ABILITY_OF, ITEMS } from './traits.js';
-import { BOSS_EVERY, MILESTONES, opponent, canSwap } from './factory.js';
+import { BOSS_EVERY, MILESTONES, opponent, beaten, canSwap } from './factory.js';
 
 const chips = (types) => types.map(t => `<span class="type" style="background:${TYPES[t].color}">${TYPES[t].name}</span>`).join('');
 
@@ -57,7 +57,7 @@ export function readyHtml(run, best) {
 }
 
 export function swapHtml(run, own, foe) {
-    const foes = opponent(run.seed, run.streak).team;
+    const foes = beaten(run);
     const mine = run.team.map((m, i) => card(m, { attr: `data-own="${i}"`, on: own === i })).join('');
     const theirs = foes.map((m, i) => card(m, {
         attr: `data-foe="${i}"`,
