@@ -3,6 +3,7 @@ import { testOnline } from 'test-kit/online.js';
 import { withFastForward } from 'test-kit/fast-forward.js';
 import definition from '../server/src/game-definition.js';
 import { suggest as hint } from '../public/js/cpu-player.js';
+import OnlinePredictor from '../public/js/online.js';
 
 // 時計を進めずに終局まで打つための手（advance で刻みを早送りする）
 const suggest = (game, seat) => (game.players[seat].alive ? { type: 'move', dir: 0, advance: 600 } : null);
@@ -51,5 +52,15 @@ describe('時刻の早送り', () => {
         definition.actions.command({ game, seat: 0, message: { command: { type: 'move', dir: 0, advance: 600 } }, reject: () => {}, ignore: () => {}, now: () => 0 });
         expect(game.skew).toBe(0);
         expect(game.frame).toBe(before);
+    });
+});
+
+describe('観戦（爆破迷路）', () => {
+    it('観戦している人は、席0の人として扱わない', () => {
+        const game = definition.create({
+            players: [{ name: 'a', isCPU: false }, { name: 'b', isCPU: false }], random: () => 0.5, settings: { level: 'normal' }, now: 0
+        });
+        const view = definition.spectatorView(game);
+        expect(new OnlinePredictor({ getView: () => view, seat: null }).seat).toBe(null);
     });
 });

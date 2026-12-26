@@ -239,7 +239,8 @@ export default class UI extends Shell {
         if ($('result').open) return;
         const { winner } = this.net.view;
         const won = winner === this.seat;
-        music.play(won ? 'win' : 'lose');
+        const watching = this.seat === null;
+        music.play(watching ? 'notify' : won ? 'win' : 'lose');
         $('result-title').textContent = winner === -1 ? '引き分け' : won ? 'あなたの勝ち！' : `${this.state.players[winner].name} の勝ち`;
         $('result-mode').textContent = 'オンライン対戦';
         $('result-main').textContent = '';
@@ -249,7 +250,7 @@ export default class UI extends Shell {
     }
 
     playing() {
-        if (this.net) return this.state?.phase === 'play' && this.net.clock().wait === 0 && !document.querySelector('dialog[open]');
+        if (this.net) return this.seat !== null && this.state?.phase === 'play' && this.net.clock().wait === 0 && !document.querySelector('dialog[open]');
         return super.playing();
     }
 
@@ -292,13 +293,13 @@ export default class UI extends Shell {
 
     updateHud() {
         const state = this.state;
-        const me = state?.players[this.seat];
-        if (!me) return;
+        if (!state) return;
+        const me = state.players[this.seat];
         const rest = Math.ceil((rules.SHRINK_AT - state.frame) / rules.FPS);
         this.setText('score', rest > 0 ? `狭まる ${rest}秒` : '狭くなる！');
-        $('score').style.color = PLAYER_COLORS[this.seat];
+        $('score').style.color = me ? PLAYER_COLORS[this.seat] : '';
         const alive = state.players.filter(p => p.alive).length;
-        this.setText('status', me.alive ? `弾${me.maxBombs} 火${me.range} 速${me.speed + 1}・残り${alive}人` : `倒れました・残り${alive}人`);
+        this.setText('status', !me ? `観戦中・残り${alive}人` : me.alive ? `弾${me.maxBombs} 火${me.range} 速${me.speed + 1}・残り${alive}人` : `倒れました・残り${alive}人`);
     }
 
     result(state) {
