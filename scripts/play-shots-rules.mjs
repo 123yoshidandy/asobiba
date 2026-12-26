@@ -70,7 +70,10 @@ export const SCREENS = {
         { scene: '編成の控え：入れ替えたあと', name: 'stash-swap', click: '#sheet-body [data-stash="swap"]' },
         { scene: '相手の紹介：勝った編成が1つ', name: 'foe-teams-same', click: ['#open-gym', '[data-gym="g1"]'], restart: true, scroll: '.foe-use', store: { 'pokemon-battle.gym-teams': { g1: OLD_RULES_TEAM }, 'pokemon-battle.gym-bind-teams': { g1: OLD_RULES_TEAM }, 'pokemon-battle.team-stash': { v: 1, slots: [[...OLD_RULES_TEAM].reverse(), null, [...OLD_RULES_TEAM.slice(3), ...OLD_RULES_TEAM.slice(0, 3)]] }, 'pokemon-battle.team': OLD_RULES_TEAM } },
         { scene: '控えもまとめて比べる：結果', name: 'gym-compare', click: ['#foe-trial', '[data-compare]', '#trial-result .trial-verdict'], wait: 60000, scroll: '#trial-result .trial-verdict' },
-        { scene: '控えもまとめて比べる：入れ替えたあと', name: 'gym-compare-swap', click: '#trial-result [data-swap]:not([disabled])', scroll: '#trial-result .trial-verdict' }
+        { scene: '控えもまとめて比べる：入れ替えたあと', name: 'gym-compare-swap', click: '#trial-result [data-swap]:not([disabled])', scroll: '#trial-result .trial-verdict' },
+        { scene: '編成：開始の位置の盤', name: 'team-board', click: '#open-team', restart: true },
+        { scene: '編成：並べ替えの1匹目を選んだところ', name: 'team-board-pick', click: '.tb-cell[data-pos="0"]' },
+        { scene: '編成：並べ替えたあと', name: 'team-board-swap', click: '.tb-cell[data-pos="5"]' }
     ],
     'third-force': [
         { scene: '勝ち抜きの一覧', name: 'stages', click: '#open-stages' },
