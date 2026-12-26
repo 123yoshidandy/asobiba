@@ -36,6 +36,7 @@ export const SCREENS = {
         { scene: '記録：勝った編成', name: 'record-team', click: '.record-team summary' },
         { scene: '記録：編成を使う前の確かめ', name: 'record-use', click: '[data-use]' },
         { scene: '記録：ファクトリーの手持ち', name: 'record-factory', click: ['#open-record', '#record-body h3:last-of-type ~ details summary'], restart: true, scroll: '#record-body h3:last-of-type', store: { 'pokemon-battle.factory-best': 8, 'pokemon-battle.factory-longest': { v: 1, streak: 8, team: OLD_RULES_TEAM, foe: { n: 9, theme: '竜と大地', ids: ['garchomp', 'tyranitar', 'dragonite', 'rhyperior', 'milotic', 'scizor'] } } } },
+        { scene: '記録：全部取った相手', name: 'record-done', click: ['#open-record', '.record-done summary'], restart: true, store: { 'pokemon-battle.gym-rule-wins': { v: 1, done: ['g1'] }, 'pokemon-battle.gym-bind-wins': { v: 1, done: ['g1'] } } },
         { scene: 'ジムの相手で試す：結果', name: 'gym-trial', click: ['#open-gym', '[data-gym]', '#foe-trial', '#trial-run', '#trial-result .trial-mark'], restart: true, wait: 60000 },
         { scene: '編成', name: 'team', click: '#open-team', restart: true },
         { scene: '編成：1匹を直す', name: 'team-slot', click: '#slots button' },
