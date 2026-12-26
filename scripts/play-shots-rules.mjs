@@ -82,6 +82,11 @@ export const SCREENS = {
         { scene: '勝ち抜き：しばりと指揮の達成数', name: 'stages-bind-count', click: [], scroll: '.bind-count' },
         { scene: '勝ち抜き：上級編の挑む前', name: 'stage-upper-intro', click: '[data-stage="rush"]' },
         { scene: '勝ち抜き：しばり挑戦', name: 'stage-bind', click: ['#open-stages', '[data-stage="boss"]'], restart: true },
+        // 通信簿：前に調べた成績を入れておき、差も出す。最後の #card-diff は、調べ終わるのを待つため
+        { scene: '通信簿：調べる前', name: 'card-setup', click: ['#open-tactics', '#open-card'], restart: true, store: { 'thirdforce.settings': { tactic: 'b:sample', level: 'sample' }, 'thirdforce.card': { v: 1, list: [{ name: 'サンプル', content: '前の中身', rates: { wave: [10, 5, 5], edge: [20, 0, 0], wall: [4, 16, 0], sky: [20, 0, 0], decoy: [0, 20, 0] } }] } } },
+        { scene: '通信簿：結果', name: 'card', click: ['#card-start', '#card-diff:not([hidden])'], wait: 120000 },
+        { scene: '通信簿：相手の行を開く', name: 'card-open', click: '#card-list [data-foe]' },
+        { scene: '勝ち抜き：全員突破のあとの一覧', name: 'stages-all', click: '#open-stages', restart: true, store: { 'thirdforce.stages': { v: 1, stars: Object.fromEntries(['wave', 'edge', 'wall', 'sky', 'decoy', 'air', 'fort', 'charge', 'tide', 'range', 'counter', 'boss', 'turn', 'rush', 'zenith', 'mirror', 'cycle', 'sniper'].map((id) => [id, 1])) } } },
         // 動かない行と、重なる編成のある戦術を、保存に入れておく
         {
             scene: '戦術：動かない行の知らせ', name: 'editor-notices', click: ['#open-tactics', '#tactic-list [data-act="edit"]'], restart: true, store: {
