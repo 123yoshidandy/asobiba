@@ -11,6 +11,7 @@ import { ITEMS, ITEM_PICKS } from './traits.js';
 import { normalizeTeam } from './game.js';
 import { createRandom, shuffle } from './random.js';
 import { loadJson, saveJson } from './safe-storage.js';
+import { swapOrder } from './team-board.js';
 
 export const RUN_KEY = 'pokemon-battle.factory';
 export const BEST_KEY = 'pokemon-battle.factory-best';
@@ -148,6 +149,12 @@ export function swap(run, own = null, foe = null) {
     const team = [...fitted.slice(0, -1)];
     team.splice(own, 0, fitted.at(-1));
     return { ...run, phase: 'ready', team, foe: undefined };
+}
+
+// 次の対戦の前に、手持ちの a 番目と b 番目の並びを入れ替える
+export function reorder(run, a, b) {
+    if (run?.phase !== 'ready' || a === b || !run.team[a] || !run.team[b]) return null;
+    return { ...run, team: swapOrder(run.team, a, b) };
 }
 
 // 保存した状態を確かめる。壊れていれば null

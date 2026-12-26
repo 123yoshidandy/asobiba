@@ -524,8 +524,16 @@ export default class UI {
         $('factory-body').addEventListener('click', event => {
             const b = event.target.closest('button');
             if (!b || b.disabled || this.guarded(event)) return;
+            const { pick, own, foe, pos } = b.dataset;
+            if (pos !== undefined) {
+                return this.tapBoard(Number(pos), $('factory-body'), (x, y) => {
+                    const next = Factory.reorder(this.run, x, y);
+                    if (!next) return;
+                    this.run = next;
+                    Factory.saveRun(next);
+                }, () => this.renderFactory(true));
+            }
             music.play('select');
-            const { pick, own, foe } = b.dataset;
             if (pick !== undefined) {
                 const i = Number(pick);
                 if (this.picks.includes(i)) this.picks = this.picks.filter(x => x !== i);
@@ -553,6 +561,7 @@ export default class UI {
         if (this.run?.phase === 'battle') return this.startFactoryBattle({ ...this.run.battle });
         this.picks = [];
         this.trade = { own: null, foe: null };
+        this.moving = null;
         this.showScreen('factory');
         this.renderFactory();
     }
@@ -571,7 +580,7 @@ export default class UI {
             const rest = TEAM_SIZE - this.picks.length;
             buttons = button('draft', rest ? `あと${rest}匹選ぶ` : `この${TEAM_SIZE}匹を借りる`, 'primary', rest > 0);
         } else if (run.phase === 'ready') {
-            html = readyHtml(run, best);
+            html = readyHtml(run, best, this.moving);
             buttons = button('quit', 'やめる', 'secondary') + button('battle', '対戦する');
         } else if (run.phase === 'swap') {
             html = swapHtml(run, this.trade.own, this.trade.foe);
@@ -591,6 +600,10 @@ export default class UI {
     }
 
     factoryDo(action) {
+        if (this.moving !== null) { // 対戦する・やめるを押したら、並べ替えの選びは外す
+            this.moving = null;
+            this.renderFactory(true);
+        }
         if (action === 'battle') return this.startFactoryBattle(Factory.battleSetup(this.run, currentUser() || 'あなた'));
         if (action === 'quit') {
             this.openSheet({
@@ -618,6 +631,7 @@ export default class UI {
 
     setRun(run) {
         this.run = run;
+        this.moving = null;
         this.picks = [];
         this.trade = { own: null, foe: null };
         Factory.saveRun(run);
@@ -805,7 +819,11 @@ export default class UI {
         });
         $('team-board').addEventListener('click', event => {
             const cell = event.target.closest('[data-pos]');
-            if (cell) this.tapBoard(Number(cell.dataset.pos));
+            if (!cell) return;
+            this.tapBoard(Number(cell.dataset.pos), $('team-board'), (a, b) => {
+                this.team = swapOrder(this.team, a, b);
+                saveTeam(this.team);
+            }, () => this.renderTeam());
         });
         $('slots').addEventListener('click', event => {
             const slot = event.target.closest('[data-slot]');
@@ -815,8 +833,9 @@ export default class UI {
         });
     }
 
-    // 盤のコマ：1匹目を選び、2匹目で入れ替える。同じコマなら、やめる
-    tapBoard(pos) {
+    // 盤のコマ：1匹目を選び、2匹目で入れ替える。同じコマなら、やめる（編成の画面と、ファクトリーで使う）
+    // box：盤が入っている要素。swap(a, b) で並びを替えて保存し、render で描き直す
+    tapBoard(pos, box, swap, render) {
         const now = performance.now();
         if (pos === this.movedAt.pos && now < this.movedAt.until) return;
         this.movedAt = { pos, until: now + GUARD_MS };
@@ -827,13 +846,10 @@ export default class UI {
         } else {
             this.moving = null;
             music.play(from === pos ? 'cancel' : 'select');
-            if (from !== pos) {
-                this.team = swapOrder(this.team, from, pos);
-                saveTeam(this.team);
-            }
+            if (from !== pos) swap(from, pos);
         }
-        this.renderTeam();
-        $('team-board').querySelector(`[data-pos="${pos}"]`)?.focus?.(); // 作り直しても、キーボードの位置を残す
+        render();
+        box.querySelector(`[data-pos="${pos}"]`)?.focus?.(); // 作り直しても、キーボードの位置を残す
     }
 
     // 「最初の編成」：今の編成が消えるので、確かめてから戻す
