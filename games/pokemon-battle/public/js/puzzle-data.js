@@ -44,7 +44,7 @@ export const PUZZLES = [
         first: 0,
         map: { blocks: [[5,5],[4,5],[2,6],[6,5],[3,3],[0,7]] },
         own: [{ id: 'mamoswine', x: 4, y: 4 }, { id: 'magnezone', x: 5, y: 4 }, { id: 'blissey', x: 3, y: 4 }],
-        foe: [{ id: 'gengar', x: 5, y: 1, hp: 58 }, { id: 'excadrill', x: 6, y: 3, hp: 46 }, { id: 'milotic', x: 6, y: 1, hp: 82 }]
+        foe: [{ id: 'gengar', moves: ['shadowball', 'sludgebomb', 'focusblast', 'willowisp'], x: 5, y: 1, hp: 58 }, { id: 'excadrill', x: 6, y: 3, hp: 46 }, { id: 'milotic', x: 6, y: 1, hp: 82 }]
     },
     {
         id: 7, title: '技を吸う特性', note: 'ちくでんはでんき、ちょすいはみずの技を受けつけず、回復します。',
@@ -65,7 +65,7 @@ export const PUZZLES = [
         first: 0,
         map: { blocks: [[1,5],[2,6],[0,3],[2,5],[5,7],[3,3],[3,7],[4,7],[0,6],[5,5],[7,5],[0,2]] },
         own: [{ id: 'magnezone', x: 1, y: 4 }, { id: 'excadrill', x: 4, y: 4 }, { id: 'skarmory', x: 6, y: 7 }],
-        foe: [{ id: 'mimikyu', x: 1, y: 1, hp: 27 }, { id: 'gengar', x: 4, y: 2, hp: 60 }]
+        foe: [{ id: 'mimikyu', x: 1, y: 1, hp: 27 }, { id: 'gengar', moves: ['shadowball', 'sludgebomb', 'focusblast', 'willowisp'], x: 4, y: 2, hp: 60 }]
     },
     {
         id: 10, title: 'きあいのタスキ', note: 'HPが満タンなら1だけ残ってたえます。先に少しでも削ると、効きません。',
@@ -100,14 +100,14 @@ export const PUZZLES = [
         first: 0,
         map: { blocks: [[2,2],[1,2],[5,2],[7,2]], high: [[5,7],[3,3],[4,4]] },
         own: [{ id: 'charizard', x: 2, y: 4 }, { id: 'jolteon', x: 2, y: 7 }, { id: 'sceptile', x: 3, y: 7 }],
-        foe: [{ id: 'gengar', x: 6, y: 4, hp: 50 }, { id: 'mamoswine', x: 6, y: 2, hp: 79 }, { id: 'arcanine', x: 5, y: 1, hp: 24 }]
+        foe: [{ id: 'gengar', moves: ['shadowball', 'sludgebomb', 'focusblast', 'willowisp'], x: 6, y: 4, hp: 50 }, { id: 'mamoswine', x: 6, y: 2, hp: 79 }, { id: 'arcanine', x: 5, y: 1, hp: 24 }]
     },
     {
         id: 15, title: 'オボンのみ', note: 'HPが半分以下になると、1回だけ回復します。当てる順番を考えます。',
         first: 0,
         map: { blocks: [[7,7],[1,7],[5,7]] },
         own: [{ id: 'gyarados', x: 6, y: 4 }, { id: 'metagross', x: 6, y: 5 }, { id: 'magnezone', x: 5, y: 8 }],
-        foe: [{ id: 'milotic', x: 5, y: 4, hp: 96, item: 'sitrus' }, { id: 'alakazam', x: 3, y: 3, hp: 86 }]
+        foe: [{ id: 'milotic', x: 5, y: 4, hp: 96, item: 'sitrus' }, { id: 'alakazam', moves: ['psychic', 'shadowball', 'dazzlinggleam', 'recover'], x: 3, y: 3, hp: 86 }]
     },
     {
         id: 16, title: 'いのちのたま', note: 'いのちのたまを持つと、ダメージが増えるかわりに自分も減ります。',
@@ -128,7 +128,7 @@ export const PUZZLES = [
         first: 0,
         map: { blocks: [[2,6],[6,7],[4,5],[7,7],[0,4]] },
         own: [{ id: 'excadrill', x: 5, y: 5 }, { id: 'arcanine', x: 2, y: 4 }, { id: 'sceptile', x: 3, y: 7 }],
-        foe: [{ id: 'gengar', x: 4, y: 1 }, { id: 'sylveon', x: 3, y: 3, hp: 31 }, { id: 'breloom', x: 1, y: 4, hp: 45 }]
+        foe: [{ id: 'gengar', moves: ['shadowball', 'sludgebomb', 'focusblast', 'willowisp'], x: 4, y: 1 }, { id: 'sylveon', x: 3, y: 3, hp: 31 }, { id: 'breloom', x: 1, y: 4, hp: 45 }]
     },
     {
         id: 19, title: '水辺の総力戦', note: '地形と特性を見て、3匹の役目と順番を決めます。',

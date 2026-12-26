@@ -2,7 +2,7 @@
  * 詰め問題の盤：決まった盤・手持ち・残り HP から始める、自分の1フェイズだけの対戦
  * ルールは版3のまま。乱数はいつも真ん中の値（命中が50%より高い技は当たり、ダメージは中くらい）
  * フェイズが終わったときに相手が残っていれば失敗。普通の対戦の計算・記録・版は変えない
- * 問題：{ id, map: { blocks, grass, water, high }, own: [{ id, moves, x, y, hp?, item? }], foe: [{ id, x, y, hp?, item? }] }
+ * 問題：{ id, map: { blocks, grass, water, high }, own: [{ id, moves, x, y, hp?, item? }], foe: [{ id, moves?, x, y, hp?, item? }] }（moves を省くと、おすすめの4つ。おすすめを替えるときは、出てくる駒に前の4つを書いて固定する）
  */
 
 import Game, { makeUnit } from './game.js';
