@@ -877,8 +877,10 @@ async function shootScreens(page, steps, { add, shot, size }) {
             await page.open('');
             await page.evaluate(call(settle, 4000));
         }
-        if (!await page.waitFor(() => page.evaluate(call(clickShown, click)), 5000)) return add(scene, `撮れない：${click} が見えていない`, { problems: page.takeErrors() });
-        await sleep(GUARD_MS);
+        for (const selector of [click].flat()) {
+            if (!await page.waitFor(() => page.evaluate(call(clickShown, selector)), 5000)) return add(scene, `撮れない：${selector} が見えていない`, { problems: page.takeErrors() });
+            await sleep(GUARD_MS);
+        }
         await page.evaluate(call(settle, 3000));
         await shot(scene, name, '', { measure: size });
     }
