@@ -147,7 +147,7 @@ export function createEditor({ onChange = () => {}, onSound = () => {} } = {}) {
                     ${type === 'bomber' ? '<span class="note">撃たないので、弾切れや敵なしでは退却しません</span>' : `<button type="button" class="toggle" data-arm="${type}" data-flag="empty" aria-pressed="${card.retreat.empty}">弾切れ</button>`}
                     ${type === 'bomber' ? '' : `<button type="button" class="toggle" data-arm="${type}" data-flag="noTarget" aria-pressed="${card.retreat.noTarget}">撃てる敵なし</button>`}
                 </div></div>
-                <div class="setting"><span>体力</span>${seg('lowLife', LOW_LIFES, card.retreat.lowLife, (v) => (v ? `${v}%以下で退却` : 'なし'))}</div>
+                <div class="setting"><span>体力で<br>退却</span>${seg('lowLife', LOW_LIFES, card.retreat.lowLife, (v) => (v ? `${v}%以下` : 'なし'))}</div>
             </div>`;
         }).join('');
     }
