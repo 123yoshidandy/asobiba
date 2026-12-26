@@ -880,7 +880,7 @@ async function shootScreens(page, steps, { add, shot, size }) {
         }
         if (hash) await page.evaluate(`location.hash = ${JSON.stringify(hash)}`);   // 共有リンクを開いたところから始める
         for (const selector of [click].flat()) {
-            if (!await page.waitFor(() => page.evaluate(call(clickShown, selector)), wait)) return add(scene, `撮れない：${selector} が見えていない`, { problems: page.takeErrors() });
+            if (!await page.waitFor(() => page.evaluate(call(clickShown, selector)), wait)) return shot(scene, `${name}-missing`, `撮れない：${selector} が見えていない`);   // 原因を見分けられるよう、そのときの画面を残す
             await sleep(GUARD_MS);
         }
         if (scroll) await page.evaluate(call(scrollToElement, scroll, 'center'));
