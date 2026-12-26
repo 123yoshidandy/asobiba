@@ -9,6 +9,7 @@ import { CPU_LEVELS, cpuTactic, normalizeLevel } from './cpu-tactics.js';
 import { STAGES, stageById, loadProgress, isOpen } from './stages.js';
 import { orderSpawn, createCommandBattle } from './command.js';
 import { observe, summarize } from './report.js';
+import { rememberFlow } from './flow.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -114,6 +115,7 @@ export function createCommandScreen({ start, settings, save, myTactic, options, 
     function summaryMarkup(record, foe) {
         const battle = createCommandBattle({ seed: record.seed, tactics: record.tactics, manual: record.manual });
         const tally = observe({ seed: record.seed, tactics: record.tactics }, battle);
+        rememberFlow(record, tally.flow);
         const spawned = ARM_TYPES.filter((t) => tally.ownSpawns[t] > 0).map((t) => `${ARMS[t].name} ${tally.ownSpawns[t]}`).join('、');
         const { lines, mix } = summarize([tally], { rules: [] }, { manual: true });
         return `<h3 class="list-head">出した兵器</h3><p class="stage-mix">${spawned || 'なし'}</p>

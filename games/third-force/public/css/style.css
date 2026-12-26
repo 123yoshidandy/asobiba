@@ -311,6 +311,7 @@ a.link { display: inline-flex; align-items: center; min-height: 44px; color: var
 .stage-games li > span.won { color: var(--accent); }
 .stage-games li > span.lost { color: #ffb08a; }
 .stage-games small { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.stage-games button.small { flex: none; padding: 6px 8px; white-space: nowrap; }
 .stage-report { margin: 0; padding-left: 1.3em; font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
 .stage-mix { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 14px; font-size: 12px; }
 .stage-mix span { padding: 3px 8px; border-radius: 8px; background: rgba(226, 96, 79, .22); }
@@ -356,6 +357,27 @@ a.link { display: inline-flex; align-items: center; min-height: 44px; color: var
 .lesson-guide p { margin: 2px 0 0; }
 .lesson-guide .how { color: var(--accent); font-weight: 700; }
 .lesson-reason { margin: 6px 0 10px; font-size: 14px; line-height: 1.6; }
+
+/* 試合の流れ */
+.flow-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 4px; font-size: 13px; }
+.flow-legend i { display: inline-block; width: 24px; margin-right: 6px; vertical-align: middle; border-top: 3px solid var(--own); }
+.flow-legend i.enemy { border-top: 3px dashed var(--enemy); }
+.flow-chart { touch-action: pan-y; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.flow-head { display: flex; justify-content: space-between; gap: 8px; margin: 8px 0 2px; font-size: 12px; color: var(--muted); }
+.flow-head b { font-weight: 700; color: var(--ink); }
+.flow-axis { margin-top: 2px; }
+.flow-plot { position: relative; background: rgba(0, 0, 0, .25); }
+.flow-plot svg { display: block; width: 100%; height: 56px; }
+.flow-plot polyline { fill: none; stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+.flow-plot polyline.own { stroke: var(--own); }
+.flow-plot polyline.enemy { stroke: var(--enemy); stroke-dasharray: 6 4; }
+.flow-raids { height: 18px; }
+.flow-raids i:not(.flow-cursor) { position: absolute; top: 3px; width: 4px; height: 12px; margin-left: -2px; background: var(--enemy); }
+.flow-raids.enemy i:not(.flow-cursor) { background: none; border: 1px solid var(--own); }
+.flow-cursor { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--accent); pointer-events: none; }
+.flow-time { width: 100%; min-height: 40px; margin: 4px 0 0; accent-color: var(--accent); }
+.flow-now { margin: 4px 0 10px; font-size: 13px; min-height: 3.2em; }
+.flow-play { width: 100%; }
 
 /* title-bar（タイトル画面の上部バー。全ゲーム共通の書き方） */
 #screen-title:not([hidden]) { padding-top: 54px; }

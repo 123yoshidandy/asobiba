@@ -18,6 +18,7 @@ export const SCREENS = {
         { scene: '勝ち抜きの一覧', name: 'stages', click: '#open-stages' },
         { scene: '勝ち抜き：挑む前', name: 'stage-intro', click: '[data-stage]' },
         { scene: '勝ち抜き：結果', name: 'stage-result', click: '#stage-instant' },
+        { scene: '勝ち抜き：試合の流れ', name: 'stage-flow', click: '#stage-result-body [data-flow="0"]' },
         { scene: '指揮：始める前', name: 'command-setup', click: '#open-command', restart: true },
         { scene: '指揮：対戦', name: 'command', click: '#command-start' },
         { scene: '戦術の一覧', name: 'tactics', click: '#open-tactics', restart: true },
