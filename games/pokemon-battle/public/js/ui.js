@@ -959,6 +959,7 @@ export default class UI {
     renderAdvice() {
         const box = $('trial-advice');
         box.hidden = this.trialControl !== 'tactics';
+        box.classList.toggle('after-result', !!this.compare); // 比べた結果の行が、ヒントの下に隠れないように
         box.innerHTML = adviceHtml(this.advice ?? { level: this.settings.level, gym: this.trialGym }, !!(this.trial?.stop || this.compare?.stop));
     }
 
