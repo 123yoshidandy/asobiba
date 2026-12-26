@@ -5,7 +5,7 @@ export const RATIOS = [0.5, 0.9];
 // --scenes で選ぶ場面。play は、指定がないときと同じ、途中と終局の画面
 export const SCENES = ['title', 'help', 'lobby', 'first', 'screens', 'play'];
 
-// screens で撮る、そのゲームだけの画面。タイトルから順に click を押し、押すたびに撮る（click が配列なら、続けて全部押してから撮る）
+// screens で撮る、そのゲームだけの画面。タイトルから順に click を押し、押すたびに撮る（click が配列なら、続けて全部押してから撮る。wait は、押すものが出るまで待つ長さ（ミリ秒））
 export const SCREENS = {
     'pokemon-battle': [
         { scene: 'ジムめぐりの一覧', name: 'gym', click: '#open-gym' },
@@ -16,7 +16,9 @@ export const SCREENS = {
         { scene: 'ファクトリー：入口', name: 'factory', click: '#open-factory', restart: true },
         { scene: 'ファクトリー：借りる', name: 'factory-draft', click: '[data-do="new"]' },
         { scene: 'ファクトリー：次の相手', name: 'factory-ready', click: ['[data-pick="0"]', '[data-pick="1"]', '[data-pick="2"]', '[data-pick="3"]', '[data-pick="4"]', '[data-pick="5"]', '[data-do="draft"]'] },
-        { scene: 'ファクトリー：対戦', name: 'factory-battle', click: '[data-do="battle"]' }
+        { scene: 'ファクトリー：対戦', name: 'factory-battle', click: '[data-do="battle"]' },
+        { scene: 'ふり返り：一覧', name: 'review', click: ['#start', '#auto', '#open-review'], restart: true, wait: 240000 },
+        { scene: 'ふり返り：盤', name: 'review-scene', click: '[data-review="0"]', wait: 20000 }
     ],
     'third-force': [
         { scene: '勝ち抜きの一覧', name: 'stages', click: '#open-stages' },
