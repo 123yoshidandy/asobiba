@@ -22,6 +22,7 @@ import { createCardScreen } from './card-screen.js';
 import { createDuelScreen } from './duel-screen.js';
 import { findRef, resumedRef, isUntouched } from './edit-state.js';
 import { contentOf } from './card.js';
+import { loadMinLines } from './min-lines.js';
 import { createWorkScreen } from './work-screen.js';
 import { createFlowScreen } from './flow-screen.js';
 import { createStageScreen } from './stage-screen.js';
@@ -408,7 +409,7 @@ function resume() {
                 shareBack = BASE_SCENES.includes(origin.back) ? origin.back : 'title';
             }
             openEditor(tactic, save.id, origin.stage, null, origin.league);
-            editing.ref = resumedRef(tactic, save.id, rulesets, builtinRefs()); // 元が分からなければ、出るときに保存する
+            editing.ref = resumedRef(tactic, save.id, rulesets, [...builtinRefs(), ...recordRefs()]); // 元が分からなければ、出るときに保存する
             return;
         } catch {
             store.remove(KEYS.draft);
@@ -521,9 +522,11 @@ function openEditor(tactic, id, stageId = challenging, lessonId = null, fromLeag
 
 const builtinRefs = () => BUILTIN_LIST.map((l) => ({ id: `b:${l.id}`, tactic: builtinTactic(l.id) }));
 const untouched = () => isUntouched(editing, editor.draft, rulesets);
+const recordRefs = () => Object.entries(loadMinLines()).map(([id, v]) => ({ id: `r:${id}`, tactic: v.tactic }));
 
 // 出るときの保存。開いたときから変えていなければ、何も保存しない
-const commitEditor = () => untouched() || saveEditor({ quiet: true });
+// 記録の戦術（保存していないもの）で戦うときは、変えていなくても保存する
+const commitEditor = (fight = false) => (untouched() && !(fight && editing.ref.startsWith('r:'))) || saveEditor({ quiet: true });
 
 // 「対戦」「挑む」は、変えていなければ開いた元の戦術で戦う
 function useSource() {
@@ -532,12 +535,11 @@ function useSource() {
     saveSettings();
 }
 
-// 対戦で使った戦術を開く。保存してあればそれを、組み込みは写しを開く
+// 対戦で使った戦術を開く。保存してあればそれを、ほかは写しを開く
 function openSource(tactic, stageId) {
     const ref = findRef(tactic, rulesets, builtinRefs(), settings.tactic);
     const own = rulesets.find((r) => r.id === ref);
-    const copy = ref && !own; // 組み込み
-    openEditor(own ? own.tactic : copy ? { ...structuredClone(tactic), name: `${tactic.name}の写し`.slice(0, 16) } : tactic, own?.id ?? null, stageId);
+    openEditor(own ? own.tactic : { ...structuredClone(tactic), name: `${tactic.name}の写し`.slice(0, 16) }, own?.id ?? null, stageId);
     editing.ref = ref;
 }
 
@@ -604,7 +606,7 @@ function leaveEditor() {
 
 // 勝ち抜きから直しに来たときの「挑む」：保存して、そのステージの説明に戻る
 function backToStage() {
-    if (!commitEditor()) return;
+    if (!commitEditor(true)) return;
     useSource();
     const id = challenging;
     store.remove(KEYS.draft);
@@ -636,7 +638,7 @@ function editForShare(foe, back) {
 
 // 勝ち抜き以外の「対戦」：保存して、今の相手とすぐ戦う
 function fightRival() {
-    if (!commitEditor()) return;
+    if (!commitEditor(true)) return;
     useSource();
     const level = rivalLevel ?? settings.level;
     store.remove(KEYS.draft);
@@ -947,6 +949,11 @@ const stages = createStageScreen({
     pick: (value) => { settings.tactic = value; saveSettings(); },
     editTactic: (tactic, stageId, line, bind) => { run = null; editForStage(tactic, stageId, bind); if (line !== undefined) editor.showLine(line); },
     hintTactic: (tactic, stageId, bind) => { run = null; editForStage(tactic, stageId, bind); hintScreen.open(); },
+    openRecord: (tactic, stageId) => {
+        run = null;
+        editForStage(tactic, stageId);
+        editing.ref ??= `r:${stageId}`;
+    },
     commandFoe: (stageId) => { settings.commandFoe = `stage:${stageId}`; saveSettings(); commandScreen.open(); },
     sound: (name) => music.play(name)
 });
@@ -1074,7 +1081,7 @@ function setup() {
     $('stages-card').addEventListener('click', () => openCard('stages'));
     $('card-back').addEventListener('click', () => { showScene(cardBack); music.play('cancel'); });
     $('challenge').addEventListener('click', () => {
-        if (rivalShare) { if (commitEditor()) { useSource(); backToDuel(); } }
+        if (rivalShare) { if (commitEditor(true)) { useSource(); backToDuel(); } }
         else if (challenging) backToStage();
         else fightRival();
     });

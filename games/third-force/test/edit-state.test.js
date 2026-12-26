@@ -28,6 +28,8 @@ describe('開いたときから変えていないか', () => {
         expect(isUntouched(editing, structuredClone(copy), [])).toBe(true);
         expect(isUntouched(editing, { ...copy, name: 'ほか' }, [])).toBe(false);
         expect(isUntouched({ ref: 't1', opened: mine.tactic }, mine.tactic, [mine])).toBe(true);
+        // 最少の行数の記録を開いただけのときも、保存しない
+        expect(isUntouched({ ref: 'r:wave', opened: copy }, copy, [])).toBe(true);
     });
 
     it('元が分からない・消えたときは、保存する', () => {

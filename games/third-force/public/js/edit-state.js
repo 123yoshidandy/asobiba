@@ -1,7 +1,7 @@
 /**
  * エディタで「開いたときから変えていないか」の判定（DOM は使わない）
  * 変えていなければ、出るときに保存しない（組み込みを開いて出るだけで写しが増えないように）
- * ref は、開いた元の戦術（自分の戦術の id か、組み込みの 'b:…'）。分からなければ null で、今までどおり保存する
+ * ref は、開いた元の戦術（自分の戦術の id か、組み込みの 'b:…'、最少の行数の記録の 'r:…'）。分からなければ null で、今までどおり保存する
  */
 
 import { normalizeTactic } from './rules.js';
@@ -22,7 +22,7 @@ export function findRef(tactic, rulesets, builtins, prefer = null) {
     return hit?.id ?? null;
 }
 
-// 「続きから」で開いた下書きの元。保存してある戦術と同じか、組み込みの写しのままのときだけ分かる
+// 「続きから」で開いた下書きの元。保存してある戦術と同じか、組み込み・記録の写しのままのときだけ分かる
 export function resumedRef(draft, id, rulesets, builtins) {
     const own = rulesets.find((r) => r.id === id);
     if (own) return sameTactic(own.tactic, draft) ? own.id : null;
@@ -32,6 +32,6 @@ export function resumedRef(draft, id, rulesets, builtins) {
 // 保存せずに出てよいか。editing は { ref, opened }
 export function isUntouched(editing, draft, rulesets) {
     const ref = editing?.ref;
-    if (!ref || !(ref.startsWith('b:') || rulesets.some((r) => r.id === ref))) return false;
+    if (!ref || !(/^[br]:/.test(ref) || rulesets.some((r) => r.id === ref))) return false;
     return sameTactic(editing.opened, draft);
 }

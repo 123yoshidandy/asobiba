@@ -8,6 +8,8 @@ import { BOOST_NAMES } from './boost.js';
 import { CHALLENGES, conditionText, violations, loadChallenges, recordChallenge, challengeTally } from './challenges.js';
 import { loadMarks, markTally } from './command-marks.js';
 import { report } from './report.js';
+import { loadMinLines, recordMinLines } from './min-lines.js';
+import { ENGINE_VERSION } from './battle.js';
 import { ARMS } from './arms.js';
 
 const $ = (id) => document.getElementById(id);
@@ -16,9 +18,9 @@ const stars = (n) => `<span class="stars" aria-label="星${n}">${'★'.repeat(n)
 const outcome = (game) => (game.win ? '勝利' : game.winner === null ? '引き分け' : '敗北');
 
 /**
- * deps: { play(run の中身), showScene(name), myTactic(), options(), pick(value), editTactic(tactic, stageId, line, しばりから), hintTactic(tactic, stageId, しばりから), commandFoe(stageId), sound(name), openFlow(対戦), openWork(3戦) }
+ * deps: { play(run の中身), showScene(name), myTactic(), options(), pick(value), editTactic(tactic, stageId, line, しばりから), hintTactic(tactic, stageId, しばりから), commandFoe(stageId), openRecord(記録の戦術, stageId), sound(name), openFlow(対戦), openWork(3戦) }
  */
-export function createStageScreen({ play, showScene, myTactic, options, pick, editTactic, hintTactic, commandFoe, sound, openFlow, openWork }) {
+export function createStageScreen({ play, showScene, myTactic, options, pick, editTactic, hintTactic, commandFoe, openRecord, sound, openFlow, openWork }) {
     let progress = loadProgress();
     let selected = null; // 説明を開いているステージの id
 
@@ -32,6 +34,7 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
         const upper = upperOpen(progress);
         const done = loadChallenges();
         const marked = loadMarks();
+        const fewest = loadMinLines();
         const mark = (id) => {
             const bind = done.includes(id) ? '<small class="bind-mark done">◎ しばり達成</small>' : progress[id] ? '<small class="bind-mark">○ しばりに挑める</small>' : '';
             const command = marked.includes(id) ? '<small class="bind-mark done">◎ 指揮勝ち</small>' : '';
@@ -44,7 +47,7 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
             return `<li><button type="button" class="stage-card${progress[s.id] ? ' cleared' : ''}" data-stage="${s.id}"${open ? '' : ' disabled'}>
                 <span class="no">${s.no}</span>
                 <span class="info"><b>${open ? esc(s.title) : '？？？'}</b><span>${open ? esc(s.who) : '前の相手を突破すると挑める'}</span>${mark(s.id)}</span>
-                ${stars(progress[s.id] ?? 0)}
+                <span class="card-end">${stars(progress[s.id] ?? 0)}${fewest[s.id] ? `<small class="min-lines">最少${fewest[s.id].n}行</small>` : ''}</span>
             </button></li>`;
         });
         const tally = challengeTally(done, progress, upper);
@@ -69,6 +72,9 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
         $('stage-boost').textContent = boost ? `相手の強化：${boost}` : '';
         $('stage-boost').hidden = !boost;
         $('stage-goals').innerHTML = STAR_TEXT.map((text, i) => `<li class="${(progress[id] ?? 0) > i ? 'done' : ''}">★ ${esc(text)}</li>`).join('');
+        const best = loadMinLines()[id];
+        $('stage-min').hidden = !best;
+        $('stage-min-text').textContent = best ? `全勝の最少の行数：${best.n}行` : '';
         $('stage-tactic').innerHTML = options();
         renderBind();
         const dialog = $('stage-dialog');
@@ -176,6 +182,11 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
         // 節目の文は、この3戦で初めて届いたときに出す（結果を開き直しても残るように、series に覚える）
         series.notice ??= state.bind ? '' : !allCleared(before) && allCleared(progress) ? `${STAGES.length}人を全員突破！これで勝ち抜きは制覇です`
             : !upperOpen(before) && upperOpen(progress) ? `${BASE_COUNT}人を全員突破！上級編が開きました` : '';
+        // 最少の行数は、本番の3戦に全勝したときだけ（今の版の対戦）。結果を開き直しても同じ文を出す
+        if (!state.bind && series.sweep && series.engine === ENGINE_VERSION) series.min ??= recordMinLines(stage.id, tactic);
+        const best = state.bind ? null : loadMinLines()[stage.id];
+        const fewest = series.min ? `<p class="stage-notice">最少の行数を${series.min.before ? `更新：${series.min.before}行 → ` : '記録：'}${series.min.n}行</p>`
+            : best ? `<p class="note">この相手に全勝した最少の行数：${best.n}行</p>` : '';
         renderList(); // 窓の後ろの一覧も、今の星に合わせる
         $('stage-result-title').textContent = state.bind ? (series.cleared ? 'しばり達成！' : 'しばり失敗') : series.cleared ? '突破！' : '突破ならず';
         $('stage-result-title').classList.toggle('win', series.cleared);
@@ -188,7 +199,7 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
             <ul class="stage-report">${lines.map((t) => `<li>${esc(t)}</li>`).join('') || '<li>あと一歩。行の順番や数を変えてみよう</li>'}</ul>`;
         const goals = !state.bind && series.sweep && series.stars < 3 ? `<p class="note">次の星：${esc(STAR_TEXT[2])}（今は${tactic.rules.length}行）</p>` : '';
         $('stage-result-body').innerHTML = `<p class="result-life">${esc(stage.who)}に ${series.wins}勝　${state.bind ? `しばり：${esc(conditionText(CHALLENGES[stage.id]))}` : stars(series.stars)}</p>
-            ${series.notice ? `<p class="stage-notice">${esc(series.notice)}</p>` : ''}<ul class="stage-games">${rows}</ul>${goals}${why}
+            ${series.notice ? `<p class="stage-notice">${esc(series.notice)}</p>` : ''}${fewest}<ul class="stage-games">${rows}</ul>${goals}${why}
             <h3 class="list-head">相手が出した兵器</h3>
             <p class="stage-mix">${mix.map((m) => `<span>${esc(ARMS[m.type].name)} ${m.percent}%</span>`).join('') || '<span>なし</span>'}</p>`;
         const next = STAGES[stage.no];
@@ -223,6 +234,13 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
     $('stage-go').addEventListener('click', () => challenge(selected, myTactic()));
     $('stage-instant').addEventListener('click', () => challenge(selected, myTactic(), true));
     $('stage-edit').addEventListener('click', () => { $('stage-dialog').close(); editTactic(myTactic(), selected); });
+    $('stage-min-open').addEventListener('click', () => {
+        const best = loadMinLines()[selected];
+        if (!best) return;
+        $('stage-dialog').close();
+        sound('select');
+        openRecord(best.tactic, selected);
+    });
     $('stage-command').addEventListener('click', () => { $('stage-dialog').close(); sound('select'); commandFoe(selected); });
     $('stage-close').addEventListener('click', () => { $('stage-dialog').close(); sound('cancel'); });
 
