@@ -4,7 +4,8 @@
 
 import { SPECIES, CONDITIONS2, ACTIONS5 } from './data.js';
 import { CPU_LEVEL_LABELS } from './cpu-levels.js';
-import { adviceLevel } from './advice.js';
+import { adviceLevel, isHeavy } from './advice.js';
+import { gymLabel } from './gym-view.js';
 
 const NO = '①②③';
 const ruleText = (r) => `「${CONDITIONS2[r.cond]} → ${ACTIONS5[r.act]}」`;
@@ -23,9 +24,11 @@ const button = (act, label, off = false, extra = '') => `<button type="button" c
 
 export const searchText = ({ done = 0, total = 0 }) => `直し方を探しています… ${total ? Math.floor(done / total * 100) : 0}%`;
 
-// state：{ level, team（探したときの編成）, running, done, total, result, applied }。busy：試している間
-export function adviceHtml({ level, team, running = false, done = 0, total = 0, result = null, applied = false }, busy = false) {
-    const note = level === 'strong'
+// state：{ level, gym, team（探したときの編成）, running, done, total, result, applied }。busy：試している間
+export function adviceHtml({ level, gym, team, running = false, done = 0, total = 0, result = null, applied = false }, busy = false) {
+    const note = gym
+        ? (isHeavy(gym) ? '<p class="ucond">相手が「つよい」のジムは1試合が重いので、調べる直し方と試合を減らします。1分ほどかかることがあります。</p>' : '')
+        : level === 'strong'
         ? `<p class="ucond">相手が「つよい」は1試合が重いので、「${CPU_LEVEL_LABELS[adviceLevel(level)]}」を相手に選んで確かめます（「つよい」への勝率が上がるとは限りません）。</p>`
         : '';
     const head = `<h3>ルールのヒント</h3>${note}`;
@@ -38,6 +41,6 @@ export function adviceHtml({ level, team, running = false, done = 0, total = 0, 
     if (!change) return `${head}<p class="ucond">今のルールより良くなる直し方は見つかりませんでした。</p>`;
     const t = team[change.slot];
     return `${head}<p class="trial-advice"><b>${SPECIES[t.id].name}</b>：${changeText(change, t.rules)}</p>
-        <p class="ucond">確かめの対戦（相手は「${CPU_LEVEL_LABELS[result.level]}」・${after.games}試合）で、勝率 ${percent(before)} → ${percent(after)}</p>
+        <p class="ucond">確かめの対戦（相手は${gym ? gymLabel(gym) : `「${CPU_LEVEL_LABELS[result.level]}」`}・${after.games}試合）で、勝率 ${percent(before)} → ${percent(after)}</p>
         ${applied ? `<p class="ucond" role="status">編成に入れて保存しました。</p>${button('undo', '元に戻す', busy)}${button('run', '次のヒントを探す', busy)}` : button('apply', 'このルールを編成に入れる', busy, ' primary-act')}`;
 }

@@ -1,6 +1,6 @@
 /**
  * 編成を試す対戦を、画面とは別のスレッドで回す
- * 受け取る：{ team, control, level, games, base }。返す：{ progress }（1試合ごと）と、最後に { result } か { error }
+ * 受け取る：{ team, control, level, gym?, games, base }。返す：{ progress }（1試合ごと）と、最後に { result } か { error }
  */
 
 import { runTrial } from './trial.js';

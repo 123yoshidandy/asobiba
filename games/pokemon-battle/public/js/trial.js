@@ -8,28 +8,39 @@ import Game from './game.js';
 import { chooseCommand } from './cpu-player.js';
 import { RULES_VERSION, SPECIES, TEAM_SIZE } from './data.js';
 import { loadJson, saveJson } from './safe-storage.js';
+import { gymById } from './gym.js';
 
 export const TRIAL_KEY = 'pokemon-battle.trial';
 export const CONTROLS = { tactics: '戦術ルール', strong: 'つよい' };
 // 試合の数（偶数）。どれも手元の計算機で10秒以内に終わる数（測ると「つよい」は1試合で0.5〜1秒、ほかは数ミリ秒）
-export const trialGames = (control, level) => {
+// ジムの相手は1手だけを読むので軽い（「つよい」のジムは 6〜27ミリ秒）。「つよい」のジムは半分にする
+export const trialGames = (control, level, gym) => {
+    if (gym) return gymById(gym).level === 'strong' ? 100 : 200;
     const strong = (control === 'strong') + (level === 'strong');
     return strong === 2 ? 8 : strong === 1 ? 16 : 200;
 };
 const SEED_BASE = 9060;
-const HISTORY_MAX = 12;
+const GYM_SEED_BASE = 7_000_000; // ジムの相手を試すときのシード（本番の対戦は時刻と乱数から作る）
+const HISTORY_MAX = 12; // 相手（CPU の強さ・ジム）ごとに残す数
+
+// 履歴で相手を見分ける名前
+export const foeKey = ({ level, gym }) => (gym ? `gym:${gym}` : level);
 
 // 1手ずつ yield する1試合。戻り値：{ game, kills, falls, taken }
-export function* playMatch(team, { control, level, seedBase = SEED_BASE }, n) {
+// gym があれば、本番と同じ相手・マップ・強さ・先手（強さの指定は使わない。どちらの「つよい」も1手だけを読む）
+export function* playMatch(team, { control, level: chosen, gym, seedBase }, n) {
+    const foe = gym ? gymById(gym) : null;
+    const level = foe ? foe.level : chosen;
     const game = new Game(
         [{ name: '自分' }, { name: 'CPU', isCPU: true }],
-        { seed: seedBase + Math.floor(n / 2), first: n % 2, level, rules: RULES_VERSION }
+        foe ? { seed: (seedBase ?? GYM_SEED_BASE) + n, first: 0, level, rules: RULES_VERSION, map: foe.map, gym }
+            : { seed: (seedBase ?? SEED_BASE) + Math.floor(n / 2), first: n % 2, level, rules: RULES_VERSION }
     );
     const send = (seat, command) => {
         if (!game.applyCommand(seat, command)) throw new Error(game.lastError ?? '手が打てません');
     };
     send(0, { type: 'team', team: JSON.parse(JSON.stringify(team)) });
-    send(1, chooseCommand(game, 1, level));
+    send(1, foe ? { type: 'team', team: structuredClone(foe.team) } : chooseCommand(game, 1, level));
     const kills = Array(TEAM_SIZE).fill(0); // 自分の攻撃で相手をたおした数
     const falls = Array(TEAM_SIZE).fill(null); // 自分が倒れたターン
     const taken = []; // 自分のポケモンをたおした相手
@@ -79,14 +90,14 @@ export function addMatch(stats, { game, kills, falls, taken }) {
     return stats;
 }
 
-// setup: { team, control, level, games, base }。1試合ごとに途中の集計を yield する
+// setup: { team, control, level, gym?, games, base }。1試合ごとに途中の集計を yield する
 // base（前の集計）があれば、その続きの番号から games 試合を足す。一度に試したときと同じ結果になる
-export function* runTrial({ team, control, level, games = trialGames(control, level), base = null }) {
+export function* runTrial({ team, control, level, gym, games = trialGames(control, level, gym), base = null }) {
     const stats = base ? structuredClone(base) : emptyStats(games);
     const start = stats.games;
     stats.total = start + games;
     for (let n = start; n < stats.total; n++) {
-        const match = yield* playMatch(team, { control, level }, n);
+        const match = yield* playMatch(team, { control, level, gym }, n);
         yield structuredClone(addMatch(stats, match));
     }
     return stats;
@@ -137,15 +148,18 @@ export function loadHistory() {
 }
 
 // 同じ条件で、ちがう編成を試した中のいちばん新しいもの
-export function previousRecord(history, { team, control, level }) {
+export function previousRecord(history, { team, control, ...foe }) {
     const sig = teamSig(team, control);
+    const level = foeKey(foe);
     // 決まりの版がちがう結果は、比べない
     return history.find(r => r.ver === RULES_VERSION && r.control === control && r.level === level && r.sig !== sig) ?? null;
 }
 
 // 最後まで試した結果を残す（新しい順）
-export function recordTrial({ team, control, level }, stats) {
+export function recordTrial({ team, control, ...foe }, stats) {
+    const level = foeKey(foe);
     const record = { ver: RULES_VERSION, control, level, sig: teamSig(team, control), ids: team.map(t => t.id), wins: stats.wins, games: stats.games };
     const rest = loadHistory().filter(r => !(r.ver === RULES_VERSION && r.control === control && r.level === level && r.sig === record.sig));
-    saveJson(TRIAL_KEY, [record, ...rest].slice(0, HISTORY_MAX));
+    const count = {};
+    saveJson(TRIAL_KEY, [record, ...rest].filter(r => (count[r.level] = (count[r.level] ?? 0) + 1) <= HISTORY_MAX));
 }
