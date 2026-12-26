@@ -3,7 +3,7 @@
  * 対戦の再生は main.js の startBattle を使う。ここは、何戦目かと結果の表示を受け持つ
  */
 
-import { STAGES, BASE_COUNT, STAR_TEXT, stageById, judge, loadProgress, recordStage, isOpen, totalStars, upperOpen, allCleared } from './stages.js';
+import { STAGES, BASE_COUNT, STAR_TEXT, stageById, judge, loadProgress, recordStage, isOpen, totalStars, upperOpen, allCleared, countFailures } from './stages.js';
 import { BOOST_NAMES } from './boost.js';
 import { CHALLENGES, conditionText, violations, loadChallenges, recordChallenge, challengeTally } from './challenges.js';
 import { loadMarks, markTally } from './command-marks.js';
@@ -159,6 +159,7 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
     }
 
     let shown = null; // 結果のダイアログが指している対戦
+    const failures = {}; // 相手ごとの、続けて突破できなかった回数（保存しない）
     let openedAt = 0; // 結果を開いた時刻。「結果だけ」の二度押しで、結果のボタンまで押さない
 
     function openResult(state) {
@@ -188,6 +189,9 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
         const fewest = series.min ? `<p class="stage-notice">最少の行数を${series.min.before ? `更新：${series.min.before}行 → ` : '記録：'}${series.min.n}行</p>`
             : best ? `<p class="note">この相手に全勝した最少の行数：${best.n}行</p>` : '';
         renderList(); // 窓の後ろの一覧も、今の星に合わせる
+        // 3戦ごとに1回だけ数える（結果を開き直しても増えない）。しばり挑戦は数えない
+        if (!state.bind) series.fails ??= countFailures(failures, stage.id, series.cleared);
+        const tip = series.fails >= 2 ? '<p class="note">ヒントは1回で1か所。何度でも使えます</p>' : '';
         $('stage-result-title').textContent = state.bind ? (series.cleared ? 'しばり達成！' : 'しばり失敗') : series.cleared ? '突破！' : '突破ならず';
         $('stage-result-title').classList.toggle('win', series.cleared);
         const rows = series.games.map((g, i) => `<li><span class="${g.win ? 'won' : 'lost'}">第${i + 1}戦 ${outcome(g)}</span>
@@ -199,7 +203,7 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
             <ul class="stage-report">${lines.map((t) => `<li>${esc(t)}</li>`).join('') || '<li>あと一歩。行の順番や数を変えてみよう</li>'}</ul>`;
         const goals = !state.bind && series.sweep && series.stars < 3 ? `<p class="note">次の星：${esc(STAR_TEXT[2])}（今は${tactic.rules.length}行）</p>` : '';
         $('stage-result-body').innerHTML = `<p class="result-life">${esc(stage.who)}に ${series.wins}勝　${state.bind ? `しばり：${esc(conditionText(CHALLENGES[stage.id]))}` : stars(series.stars)}</p>
-            ${series.notice ? `<p class="stage-notice">${esc(series.notice)}</p>` : ''}${fewest}<ul class="stage-games">${rows}</ul>${goals}${why}
+            ${series.notice ? `<p class="stage-notice">${esc(series.notice)}</p>` : ''}${fewest}<ul class="stage-games">${rows}</ul>${goals}${why}${tip}
             <h3 class="list-head">相手が出した兵器</h3>
             <p class="stage-mix">${mix.map((m) => `<span>${esc(ARMS[m.type].name)} ${m.percent}%</span>`).join('') || '<span>なし</span>'}</p>`;
         const next = STAGES[stage.no];

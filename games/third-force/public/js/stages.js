@@ -85,7 +85,7 @@ const RAW = [
     {
         id: 'decoy', title: '囮と本命', who: 'キツネ中尉',
         quote: 'その歩兵、本当に相手をしていていいのかな？',
-        hint: 'たまに来る歩兵は囮。お金がたまると爆撃機の群れが来る。空への備えを残しておくこと。',
+        hint: 'たまに来る歩兵は囮で、本命はお金がたまってからの爆撃機の群れ。空への備えを残しつつ、地上を寄ってくる兵器も近くで止めること。',
         tactic: {
             rules: [
                 line([threat('rocket', 50, ['attacker'])], spawn('attacker', 'weakest'), 1),
@@ -469,6 +469,12 @@ export const STAGES = [...RAW, ...UPPER].map((s, i) => ({
 }));
 
 export const stageById = (id) => STAGES.find((s) => s.id === id) ?? null;
+
+// 同じ相手に続けて突破できなかった回数。突破で 0 に戻る。counts は、開いている間だけの { id: 回数 }
+export function countFailures(counts, id, cleared) {
+    counts[id] = cleared ? 0 : (counts[id] ?? 0) + 1;
+    return counts[id];
+}
 
 // ---------- 突破の判定と星 ----------
 
