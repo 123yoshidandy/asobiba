@@ -128,6 +128,7 @@ export const SCREENS = {
         },
         { scene: '戦術：ヒントの直しを入れたあと', name: 'hint-applied', click: '#hint-apply' },
         { scene: '対 CPU で負けた結果', name: 'lost', click: ['#start', '#skip'], restart: true, store: { 'thirdforce.settings': { tactic: 'shot', level: 'offense' }, 'thirdforce.rulesets': WEAK_TACTIC } },
+        { scene: '対戦の結果：ふり返る', name: 'result-review', click: '#review-from-result' },
         // 共有リンクで戦術を受け取ったところから
         { scene: '共有された戦術', name: 'import', click: [], restart: true, hash: '#r=ARLlj4vjgaDjgaHjga7miKbooZMHEQEBBAIRAgIBCAAEACECAQEiAwABAAIAEQIBASIABgAhAQAVBwwBACEBABUHCgEBEQEAFQECAAACAQEKAgEBAQIBAQACAwEAAgEBAwIDAQACAwAAAgEDCAEAAgcBDgIVAk8BVgJdAWQEAwADBwNdA2QEAAAABwBdAGQ' },
         { scene: '挑戦状：戦術を選ぶ', name: 'duel-setup', click: '[data-import="duel"]' },
@@ -141,7 +142,10 @@ export const SCREENS = {
         { scene: '最少の行数：更新した結果', name: 'min-result', click: '#stage-instant' },
         // 発数の文がいちばん長い強化と、変わらない強化
         { scene: '戦術：強化で変わる発数', name: 'editor-hits', click: ['#open-tactics', '#tactic-list [data-act="edit"]', '#screen-editor [data-tab="arms"]'], restart: true, scroll: '[data-boost="tank"][data-stat="life"]', store: { 'thirdforce.rulesets': [{ id: 'boosted', tactic: { name: '強化の例', arms: {}, formations: [], boost: { tank: { life: 1, attack: 1 }, missile: { attack: 3 } }, rules: [{ on: true, when: [{ k: 'always' }], act: { k: 'spawn', unit: 'tank', at: 'target' }, wait: 0 }] } }] } },
-        { scene: '戦術：発数が変わらない強化', name: 'editor-hits-none', click: [], scroll: '[data-boost="missile"][data-stat="life"]' }
+        { scene: '戦術：発数が変わらない強化', name: 'editor-hits-none', click: [], scroll: '[data-boost="missile"][data-stat="life"]' },
+        // 変えずに戻ると、一覧に増えず、選びも変わらない
+        { scene: '共有された戦術：中を見る', name: 'shared-view', click: '[data-import="edit"]', restart: true, hash: '#r=ARLlj4vjgaDjgaHjga7miKbooZMHEQEBBAIRAgIBCAAEACECAQEiAwABAAIAEQIBASIABgAhAQAVBwwBACEBABUHCgEBEQEAFQECAAACAQEKAgEBAQIBAQACAwEAAgEBAwIDAQACAwAAAgEDCAEAAgcBDgIVAk8BVgJdAWQEAwADBwNdA2QEAAAABwBdAGQ' },
+        { scene: '共有された戦術：変えずに戻った一覧', name: 'shared-back', click: '#editor-back' }
     ]
 };
 
