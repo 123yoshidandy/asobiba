@@ -8,7 +8,8 @@ import { armSvg } from './art.js';
 import { CPU_LEVELS, cpuTactic, normalizeLevel } from './cpu-tactics.js';
 import { STAGES, stageById, loadProgress, isOpen } from './stages.js';
 import { orderSpawn, createCommandBattle } from './command.js';
-import { loadMarks } from './command-marks.js';
+import { loadMarks, stageOfFoe } from './command-marks.js';
+import { normalizeTactic } from './rules.js';
 import { observe, summarize } from './report.js';
 import { rememberFlow } from './flow.js';
 
@@ -26,6 +27,16 @@ export function foeOf(id, progress = loadProgress()) {
     }
     const level = normalizeLevel(kind === 'level' ? key : 'sample');
     return { id: `level:${level}`, name: CPU_LEVELS.find((l) => l.id === level).label, tactic: cpuTactic(level) };
+}
+
+// 対戦の相手の戦術から、相手の id。分からなければ null
+export function foeIdOf(tactic) {
+    const stage = stageOfFoe(tactic);
+    if (stage) return `stage:${stage}`;
+    const key = (t) => JSON.stringify(normalizeTactic(t));
+    const target = key(tactic);
+    const level = CPU_LEVELS.find((l) => key(cpuTactic(l.id)) === target);
+    return level ? `level:${level.id}` : null;
 }
 
 /**
@@ -54,9 +65,9 @@ export function createCommandScreen({ start, settings, save, myTactic, options, 
         $('command-dialog').showModal();
     }
 
-    // 今の選びで始める
-    function begin() {
-        const foe = foeOf(settings().commandFoe);
+    // 今の選びで始める。「もう一度」は、終わった対戦の相手（foeId）にする
+    function begin(foeId) {
+        const foe = foeOf(foeId ?? settings().commandFoe);
         start({ foe, tactic: myTactic(), help: settings().commandHelp === true, speed: speed() });
     }
 

@@ -99,6 +99,15 @@ describe('戦術のエディタ', () => {
         expect(body().innerHTML).not.toContain('hint-undo');
     });
 
+    it('編成の中身を変えるヒントは、編成のタブを開いて印を付ける', () => {
+        const formed = normalizeTactic({ ...tactic(), formations: [[{ type: 'tank', y: 40 }], [{ type: 'tank', y: 60 }]] });
+        editor.open(formed);
+        editor.applyHint({ tactic: { ...formed, formations: [formed.formations[0], [{ type: 'infantry', y: 60 }]] }, line: 0 });
+        expect(body().innerHTML.match(/formation recommended/g)).toHaveLength(1);
+        body().click({}, 'hint-undo');
+        expect(body().innerHTML).not.toContain('recommended');
+    });
+
     it('ヒントのあとで手を加えたら、「元に戻す」は出さない', () => {
         editor.applyHint({ tactic: { ...tactic(), rules: [] }, arm: 'tank' });
         expect(body().innerHTML).toContain('arm-card recommended');
