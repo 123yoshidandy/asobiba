@@ -427,7 +427,7 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 /* ポケモンの一覧（ふだんは閉じておく） */
 .species-fold summary { min-height: 44px; display: flex; align-items: center; padding: 0 12px; border-radius: 10px; background: var(--panel); font-size: 14px; font-weight: 700; cursor: pointer; }
 .species-fold summary::before { content: "▸"; margin-right: 8px; }
-.species-fold[open] summary::before { content: "▾"; }
+.species-fold[open] > summary::before { content: "▾"; }
 .species-fold[open] .species { margin-top: 8px; }
 
 /* 持ち物の一覧 */
@@ -469,7 +469,8 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 #record-body h3 { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
 #record-body .act { min-height: 44px; }
 .record-note { margin: 0 4px; }
-.record-done > :not(summary) { width: 100%; margin-top: 6px; }
+.record-done > :not(summary) { width: calc(100% - 10px); margin: 6px 0 0 10px; }
+.record-done[open] { border-left: 2px solid var(--accent); border-radius: 10px 0 0 10px; }
 .rule-mark { color: var(--accent); font-weight: 800; white-space: nowrap; }
 .gym-state:has(.rule-mark) { text-align: right; }
 .gym-state .rule-mark { display: block; font-size: 11px; text-align: right; }
