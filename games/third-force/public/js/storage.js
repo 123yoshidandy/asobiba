@@ -3,12 +3,13 @@
  * - thirdforce.rulesets：名前を付けた戦術（最大 20）
  * - thirdforce.settings：タイトル画面の選択（自分の戦術・相手）
  * - thirdforce.save：続きから（対戦中の記録と tick）
+ * - thirdforce.league：総当たりの顔ぶれ
  * - thirdforce.draft：編集中の戦術の下書き（前の版は thirdforce.save に入れていた。起動時に移す）
  */
 
 import { normalizeTactic } from './rules.js';
 
-export const KEYS = { rulesets: 'thirdforce.rulesets', settings: 'thirdforce.settings', save: 'thirdforce.save', draft: 'thirdforce.draft' };
+export const KEYS = { rulesets: 'thirdforce.rulesets', settings: 'thirdforce.settings', save: 'thirdforce.save', draft: 'thirdforce.draft', league: 'thirdforce.league' };
 export const MAX_SAVED = 20;
 
 export const store = {

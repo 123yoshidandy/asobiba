@@ -17,6 +17,7 @@ import { createEditor } from './editor.js';
 import { armSvg } from './art.js';
 import { helpMarkup } from './help.js';
 import { music } from './music.js';
+import { createLeagueScreen } from './league-screen.js';
 import { createFlowScreen } from './flow-screen.js';
 import { createStageScreen } from './stage-screen.js';
 import { stageById } from './stages.js';
@@ -69,11 +70,13 @@ function toast(text) {
 }
 
 function showScene(name) {
-    for (const id of ['title', 'tactics', 'stages', 'editor', 'game', 'submit']) $(`screen-${id}`).hidden = id !== name;
-    if (name === 'title' || name === 'tactics') challenging = null;
+    for (const id of ['title', 'tactics', 'league', 'stages', 'editor', 'game', 'submit']) $(`screen-${id}`).hidden = id !== name;
+    if (name !== 'league') league.leave(); // 総当たりの計算は、画面を離れたら止める
+    if (name === 'title' || name === 'tactics' || name === 'league') challenging = null;
     if (name !== 'editor' && name !== 'game') learning = null;
     if (name === 'title') renderTitle();
     if (name === 'tactics') renderTactics();
+    if (name === 'league') league.show();
     if (name === 'stages') stages.renderList();
 }
 
@@ -289,8 +292,8 @@ function showResult(s) {
     $('share-battle').hidden = Boolean(manual); // 手の出撃は、共有の URL には入らない
     const tactic = run.record.tactics[mySide];
     $('result-counts').innerHTML = manual ? '' : tactic.rules.map((line, i) => `<li class="${line.on ? '' : 'off'}">${esc(lineText(line))}<span>${s.counts[mySide][i] ?? 0}回</span></li>`).join('') || '<li>行がありません</li>';
-    $('edit-from-result').hidden = origin === 'watch' || origin === 'replay';
-    $('again').textContent = mode === 'watch' ? '次の観戦' : 'もう一度';
+    $('edit-from-result').hidden = origin === 'watch' || origin === 'replay' || origin === 'league';
+    $('again').textContent = origin === 'league' ? '総当たりに戻る' : mode === 'watch' ? '次の観戦' : 'もう一度';
     const dialog = $('result-dialog');
     if (!dialog.open) dialog.showModal();
 }
@@ -445,14 +448,15 @@ function onTacticsClick(event) {
 
 // ---------- エディタ ----------
 
-function openEditor(tactic, id, stageId = challenging, lessonId = null) {
+function openEditor(tactic, id, stageId = challenging, lessonId = null, fromLeague = false) {
     stopBattle();
+    editorFromLeague = fromLeague; // 総当たりから直しに来たら、戻る先は総当たり
     challenging = stageId;
     learning = lessonId;
     $('lesson-guide').hidden = $('lesson-reset').hidden = $('lesson-try').hidden = !lessonId;
     for (const name of ['trial', 'hint', 'save-tactic']) $(name).hidden = Boolean(lessonId);
     $('challenge').hidden = !stageId;
-    $('editor-back').setAttribute('aria-label', stageId ? '勝ち抜きへ' : '戦術の一覧へ');
+    $('editor-back').setAttribute('aria-label', stageId ? '勝ち抜きへ' : fromLeague ? '総当たりへ' : '戦術の一覧へ');
     editing = { id };
     editor.open(tactic);
     $('trial-result').hidden = true;
@@ -500,7 +504,7 @@ function leaveEditor() {
     if (!saveEditor({ quiet: true })) return;
     store.remove(KEYS.draft);
     editing = null;
-    showScene(challenging ? 'stages' : 'tactics');
+    showScene(challenging ? 'stages' : editorFromLeague ? 'league' : 'tactics');
     music.play('cancel');
 }
 
@@ -744,6 +748,16 @@ function submitOnline() {
 
 const flowScreen = createFlowScreen({ sound: (name) => music.play(name) });
 
+// ---------- 総当たり ----------
+
+let editorFromLeague = false;
+const league = createLeagueScreen({
+    rulesets: () => rulesets,
+    watch: (options) => startBattle({ ...options, mode: 'replay', origin: 'league' }),
+    edit: (tactic, id) => { openEditor(tactic, id, null, null, true); music.play('select'); },
+    sound: (name) => music.play(name)
+});
+
 const stages = createStageScreen({
     openFlow: (options) => flowScreen.open(options),
     play: (options) => startBattle({ ...options, mode: 'stage' }),
@@ -851,6 +865,8 @@ function setup() {
     $('open-tactics').addEventListener('click', () => { showScene('tactics'); music.play('select'); });
     $('online').addEventListener('click', () => online.open());
 
+    $('open-league').addEventListener('click', () => { showScene('league'); music.play('select'); });
+    $('league-back').addEventListener('click', () => { showScene('tactics'); music.play('cancel'); });
     $('tactics-back').addEventListener('click', () => { showScene('title'); music.play('cancel'); });
     $('new-tactic').addEventListener('click', () => {
         if (rulesets.length >= MAX_SAVED) { toast(`保存できるのは ${MAX_SAVED} までです`); music.play('error'); return; }
@@ -922,6 +938,7 @@ function setup() {
     $('again').addEventListener('click', () => {
         $('result-dialog').close();
         if (run?.origin === 'online') return online.rematch();
+        if (run?.origin === 'league') { stopBattle(); run = null; return showScene('league'); }
         if (run?.origin === 'watch') return startWatch();
         if (run?.origin === 'command') return commandScreen.begin();
         if (run?.origin === 'replay') return playRecord(run.record, 'replay', run.names); // 共有された記録

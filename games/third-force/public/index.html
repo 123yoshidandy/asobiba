@@ -60,6 +60,40 @@
             </div>
         </section>
 
+        <!-- 戦術どうしの総当たり -->
+        <section id="screen-league" class="screen" hidden>
+            <header class="topbar">
+                <button id="league-back" type="button" class="icon-button" aria-label="戦術の一覧へ" title="戦術の一覧へ">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+                </button>
+                <h2 class="bar-title">総当たり</h2>
+                <span class="league-space"></span>
+            </header>
+            <div class="scroll">
+                <div id="league-setup">
+                    <p class="note">2〜8個を選んで、全部の組を席を入れ替えながら戦わせます。勝ち点は勝ち1・分け0.5です。</p>
+                    <div id="league-list"></div>
+                    <div class="league-foot">
+                        <p id="league-count" aria-live="polite"></p>
+                        <button id="league-start" type="button" class="primary">総当たりを始める</button>
+                    </div>
+                </div>
+                <div id="league-progress" hidden>
+                    <p class="league-wait">戦わせています… <span id="league-done"></span></p>
+                    <progress id="league-bar" value="0" max="1"></progress>
+                    <button id="league-stop" type="button" class="secondary">止める</button>
+                </div>
+                <div id="league-result" hidden>
+                    <h3 class="list-head">順位</h3>
+                    <ol id="league-ranks" class="league-ranks"></ol>
+                    <h3 class="list-head">組ごとの勝ち-負け（行の戦術から見て）</h3>
+                    <p class="note">列の番号は行の番号と同じ。マスを押すと1戦を見ます（負けがあれば負けた戦い）。表は横に動かせます。</p>
+                    <div class="league-scroll"><table id="league-table" class="league-table"></table></div>
+                    <button id="league-again" type="button" class="secondary league-open">顔ぶれを変える</button>
+                </div>
+            </div>
+        </section>
+
         <!-- 戦術の一覧 -->
         <section id="screen-tactics" class="screen" hidden>
             <header class="topbar">
@@ -72,6 +106,7 @@
                 </button>
             </header>
             <div class="scroll">
+                <button id="open-league" type="button" class="secondary league-open">戦術どうしの総当たり</button>
                 <ul id="tactic-list" class="tactic-list"></ul>
                 <h3 class="list-head">組み込みの戦術</h3>
                 <ul id="builtin-list" class="tactic-list"></ul>
