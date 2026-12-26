@@ -16,7 +16,7 @@ import { ABILITIES, ABILITY_OF, ITEMS } from './traits.js';
 import { planAttack, rivalAttacks } from './game-view.js';
 import { normalizeLevel } from './cpu-player.js';
 import { loadTeam, saveTeam, defaultTeam } from './team.js';
-import { gymById, nextGym, isOpen, loadProgress, recordGym } from './gym.js';
+import { GYMS, gymById, nextGym, isOpen, loadProgress, recordGym, starCount } from './gym.js';
 import { listHtml, foeHtml, resultHtml, gymLabel } from './gym-view.js';
 import * as Factory from './factory.js';
 import Game from './game.js';
@@ -208,6 +208,22 @@ export default class UI {
         $('start').className = $('resume').hidden ? 'btn primary' : 'btn secondary'; // 途中の対局があるときは「続きから」が主
         $('online-button').hidden = !this.online.available;
         $('team-preview').innerHTML = this.team.map(t => avatar(t.id)).join('');
+        this.renderProgress();
+    }
+
+    // タイトルのボタンの下に、進み具合を添える（まだ何もなければ出さない）
+    renderProgress() {
+        const progress = loadProgress();
+        const stars = GYMS.reduce((n, g) => n + starCount(progress[g.id] ?? 0), 0);
+        const solved = loadSolved().size;
+        const best = Factory.loadBest();
+        const set = (id, label, note) => {
+            $(id).innerHTML = note ? `<span>${label}</span><small>${note}</small>` : label;
+            $(id).classList.toggle('stack', !!note);
+        };
+        set('open-gym', 'ジムめぐり', stars ? `★${stars}/${GYMS.length * starCount(7)}` : '');
+        set('open-puzzle', '詰め問題', solved ? `${solved}/${PUZZLES.length}` : '');
+        set('open-factory', 'ファクトリー', best ? `最高${best}連勝` : '');
     }
 
     showScreen(name) {
@@ -579,17 +595,43 @@ export default class UI {
             else this.showTitle();
         });
         $('team-send').addEventListener('click', () => this.sendTeam());
-        $('team-reset').addEventListener('click', () => {
-            music.play('select');
-            this.team = defaultTeam();
-            saveTeam(this.team);
-            this.renderTeam();
-        });
+        $('team-reset').addEventListener('click', () => this.askReset());
         $('slots').addEventListener('click', event => {
             const slot = event.target.closest('[data-slot]');
             if (!slot) return;
             music.play('select');
             this.openSlot(Number(slot.dataset.slot));
+        });
+    }
+
+    // 「最初の編成」：今の編成が消えるので、確かめてから戻す
+    askReset() {
+        const first = defaultTeam();
+        if (JSON.stringify(normalizeTeam(this.team, RULES_VERSION)) === JSON.stringify(normalizeTeam(first, RULES_VERSION))) {
+            music.play('select');
+            this.toast('今は最初の編成です');
+            return;
+        }
+        music.play('select');
+        const opened = performance.now();
+        this.openSheet({
+            kind: 'reset',
+            title: '最初の編成に戻しますか？',
+            html: '<p class="ucond">今の編成（ポケモン・技・持ち物・戦術ルール）は消えます。</p>',
+            items: [
+                {
+                    label: '戻す',
+                    run: () => {
+                        if (performance.now() - opened < GUARD_MS) return; // 二度押しで素通りさせない
+                        music.play('select');
+                        this.closeSheet();
+                        this.team = defaultTeam();
+                        saveTeam(this.team);
+                        this.renderTeam();
+                    }
+                },
+                { label: 'やめる', primary: true, run: () => this.closeSheet() }
+            ]
         });
     }
 
@@ -1369,6 +1411,10 @@ export default class UI {
         const recent = attacks.length ? `<ul class="rival">${attacks.map(a => `<li>${escapeHtml(a.text)}</li>`).join('')}</ul>`
             : last ? `<p class="last">${escapeHtml(last.text)}</p>` : '';
         $('info').innerHTML = info + (!this.sel && !this.inspect && !this.land ? recent : '');
+        if (v.phase !== 'setup' && this.sel && this.isMyTurn()) {
+            const guide = this.nextStep(v.sides[me].units[this.sel.unit]);
+            if (guide) $('info').insertAdjacentHTML('beforeend', `<p class="guide">${guide}</p>`);
+        }
         // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
         if (v.result) actions = this.controller.puzzle ? `<button type="button" class="act" data-act="result">結果</button>${this.puzzleButtons()}`
             : `<button type="button" class="act" data-act="result">結果</button>${this.controller?.lobby?.spectator ? '' : '<button type="button" class="act" data-act="again">もう一度</button>'}`;
@@ -1378,6 +1424,15 @@ export default class UI {
         this.shownButtons = buttons;
         $('actions').innerHTML = actions;
         $('hint').disabled = !this.isMyTurn() || !!this.controller?.isOnline || this.autoOn;
+    }
+
+    // 選んでいるポケモンで、次にできること（説明の下に1行。攻撃の見込みを出している間は、そちらに書いてある）
+    nextStep(u) {
+        const { aim, move, to } = this.sel;
+        if (aim) return '';
+        if (move !== null) return isSelfMove(u.moves[move]) ? '「使う」を押して決定' : '相手を押して攻撃';
+        if (to.x !== u.x || to.y !== u.y) return '相手を押して攻撃、動くだけなら「待機」';
+        return '光るマスへ動くか、相手を押して攻撃';
     }
 
     // 詰め問題の、戻る系のボタン
