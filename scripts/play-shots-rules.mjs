@@ -133,7 +133,8 @@ export const SCREENS = {
         { scene: '共有された戦術', name: 'import', click: [], restart: true, hash: '#r=ARLlj4vjgaDjgaHjga7miKbooZMHEQEBBAIRAgIBCAAEACECAQEiAwABAAIAEQIBASIABgAhAQAVBwwBACEBABUHCgEBEQEAFQECAAACAQEKAgEBAQIBAQACAwEAAgEBAwIDAQACAwAAAgEDCAEAAgcBDgIVAk8BVgJdAWQEAwADBwNdA2QEAAAABwBdAGQ' },
         { scene: '挑戦状：戦術を選ぶ', name: 'duel-setup', click: '[data-import="duel"]' },
         { scene: '挑戦状：結果', name: 'duel-result', click: '[data-duel="go"]' },
-        { scene: '挑戦状：1戦を見る', name: 'duel-watch', click: '[data-watch="0"]' },
+        { scene: '挑戦状：返事を送る', name: 'duel-reply', click: '[data-duel="reply"]' },
+        { scene: '挑戦状：1戦を見る', name: 'duel-watch', click: ['#share-close', '[data-watch="0"]'] },
         { scene: '挑戦状：直す画面', name: 'duel-edit', click: ['#skip', '#duel-buttons [data-duel="edit"]'] },
         { scene: 'タイトル：手ほどきの途中', name: 'title-lessons', click: [], restart: true, store: { 'thirdforce.lessons': { v: 1, done: ['spawn', 'target'] } } },
         // 1行の戦術で全勝して、最少の行数を更新する
@@ -145,7 +146,9 @@ export const SCREENS = {
         { scene: '戦術：発数が変わらない強化', name: 'editor-hits-none', click: [], scroll: '[data-boost="missile"][data-stat="life"]' },
         // 変えずに戻ると、一覧に増えず、選びも変わらない
         { scene: '共有された戦術：中を見る', name: 'shared-view', click: '[data-import="edit"]', restart: true, hash: '#r=ARLlj4vjgaDjgaHjga7miKbooZMHEQEBBAIRAgIBCAAEACECAQEiAwABAAIAEQIBASIABgAhAQAVBwwBACEBABUHCgEBEQEAFQECAAACAQEKAgEBAQIBAQACAwEAAgEBAwIDAQACAwAAAgEDCAEAAgcBDgIVAk8BVgJdAWQEAwADBwNdA2QEAAAABwBdAGQ' },
-        { scene: '共有された戦術：変えずに戻った一覧', name: 'shared-back', click: '#editor-back' }
+        { scene: '共有された戦術：変えずに戻った一覧', name: 'shared-back', click: '#editor-back' },
+        // 上級編の相手は強化を使うので、その相手に効く強化が分かる
+        { scene: '戦術：相手の強化込みの発数', name: 'editor-hits-foe', click: ['#open-stages', '[data-stage="zenith"]', '#stage-edit', '#screen-editor [data-tab="arms"]'], restart: true, scroll: '[data-boost="missile"][data-stat="life"]', store: { 'thirdforce.settings': { tactic: 'boosted', level: 'sample' }, 'thirdforce.stages': { v: 1, stars: Object.fromEntries(['wave', 'edge', 'wall', 'sky', 'decoy', 'air', 'tide', 'charge', 'fort', 'range', 'counter', 'boss', 'turn', 'rush'].map((id) => [id, 1])) }, 'thirdforce.rulesets': [{ id: 'boosted', tactic: { name: '強化の例', arms: {}, formations: [], boost: { tank: { life: 1, attack: 1 }, missile: { attack: 3 } }, rules: [{ on: true, when: [{ k: 'always' }], act: { k: 'spawn', unit: 'tank', at: 'target' }, wait: 0 }] } }] } }
     ]
 };
 
