@@ -155,8 +155,10 @@ a.link { display: inline-flex; align-items: center; min-height: 44px; color: var
 .formation { padding: 10px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); margin-bottom: 10px; display: flex; flex-direction: column; gap: 6px; }
 .formation-head { display: flex; align-items: center; gap: 8px; font-weight: 700; }
 .formation-head span { flex: 1; }
-.member { display: flex; align-items: center; gap: 6px; }
-.member .select { flex: 1; }
+/* 狭い画面では、兵種を1段目、高さのボタンを2段目に分ける（1段だと、兵種の名前が見えない） */
+.member { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.member .select { flex: 1 1 130px; min-width: 130px; }
+.member .stepper button { height: 44px; }
 
 .stepper { display: flex; align-items: center; gap: 4px; }
 .stepper button { width: 40px; height: 36px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255, 255, 255, .08); font-weight: 700; padding: 0; }
