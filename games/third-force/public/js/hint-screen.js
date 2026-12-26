@@ -118,6 +118,10 @@ export function createHintScreen({ editor, rival, condition, toast, sound }) {
                 finish('<p class="import-text">しばりの条件に合わない行があります。先に直してから、もう一度押してください。</p>', false);
                 return;
             }
+            if (result.perfect) {
+                finish(`${doneHtml(done)}<p class="import-text">「${esc(name)}」を相手に、今の戦術は確かめの${result.games}戦を全部勝っています。行を減らしても勝てるか、試してみよう。</p>`, false);
+                return;
+            }
             if (result.status !== 'found') {
                 const where = pair ? '1か所でも、2か所の組でも' : '1か所では';
                 const rest = pair ? '「行ごとの働き」を見て組み直してみよう。' : '2か所を組にすると、見つかることがあります。';
