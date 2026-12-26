@@ -31,3 +31,13 @@ export function putStash(at, team) {
     slots[at] = team;
     return saveJson(STASH_KEY, { v: 1, slots });
 }
+
+// 編成を残しておける枠：{ at, had }。had は、同じ編成がもう入っているとき。空きがなければ null
+// 読めない値の枠は、空きとみなさない（だまって上書きしないため）
+export function keepSpot(team) {
+    const key = JSON.stringify(normalizeTeam(team, RULES_VERSION));
+    const same = loadStash().findIndex(t => t && JSON.stringify(t) === key);
+    if (same >= 0) return { at: same, had: true };
+    const at = loadRaw().indexOf(null);
+    return at >= 0 ? { at, had: false } : null;
+}

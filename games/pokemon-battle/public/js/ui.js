@@ -27,12 +27,13 @@ import { introHtml, draftHtml, readyHtml, swapHtml, overHtml, overLine } from '.
 import PuzzleController, { puzzleById, loadSolved, recordSolved, isOpenPuzzle } from './puzzle.js';
 import { puzzleListHtml, puzzleForecast } from './puzzle-view.js';
 import { saveWin, loadWins, isRuleOnly, loadRuleWins, saveRuleWin, BIND_TEAMS_KEY } from './record.js';
-import { loadStash, putStash } from './stash.js';
+import { loadStash, putStash, keepSpot } from './stash.js';
 import { boardHtml, boardNote, swapOrder } from './team-board.js';
 import { BINDS, brokenBind, keptBind, loadBindWins, saveBindWin } from './bind.js';
 import { recordHtml } from './record-view.js';
 import { PUZZLES } from './puzzle-data.js';
 import { startTrial } from './trial-thread.js';
+import { needsSwap } from './order.js';
 import { emptyStats, trialGames, previousRecord, loadHistory, recordTrial, compareEntries, compareGames } from './trial.js';
 import { trialSetupHtml, trialResultHtml, compareRowsHtml, orderHtml, swapinHtml } from './trial-view.js';
 import { startAdvice } from './advice-thread.js';
@@ -1069,8 +1070,9 @@ export default class UI {
         let html = '';
         if (show) {
             html = orderHtml(order ?? { team: this.team, running: false }, busy || !!swapin?.running);
-            const next = order?.result && (!order.result.better || order.applied);
-            if (swapin || next) html += swapinHtml(swapin ?? { team: this.team, running: false }, busy || !!order?.running);
+            const next = order?.result && (!order.result.better || order.applied) && needsSwap(order.result);
+            const spot = swapin?.applied ? swapin.kept : keepSpot(this.team);
+            if (swapin || next) html += swapinHtml({ ...(swapin ?? { team: this.team, running: false }), spot }, busy || !!order?.running);
         }
         $('trial-order').innerHTML = html;
     }
@@ -1141,6 +1143,15 @@ export default class UI {
     applySwapin(apply) {
         const swapin = this.swapin;
         if (!swapin?.result?.better) return;
+        if (apply) {
+            // 外れる1匹の技や戦術ルールが消えないように、入れる前の編成を空いている控えに残す
+            const spot = keepSpot(this.team);
+            swapin.kept = spot && (spot.had || putStash(spot.at, normalizeTeam(this.team, RULES_VERSION))) ? spot : null;
+        } else {
+            const spot = keepSpot(swapin.team);
+            if (swapin.kept && !swapin.kept.had && spot?.had && spot.at === swapin.kept.at) putStash(spot.at, null); // 戻したら、残した分を空きに返す
+            swapin.kept = null;
+        }
         this.team = structuredClone(apply ? swapin.result.swap.team : swapin.team);
         swapin.applied = apply;
         this.keepAfterChange({ swapin });
@@ -2107,7 +2118,7 @@ export default class UI {
         this.openSheet({
             kind: 'result',
             title: gym && r.winner === me ? '突破！' : title,
-            html: `<p class="sheet-text">${END_REASONS[r.reason]}（${v.round}ターン）</p>${lost ? TURNING_BOX : ''}${gym ? resultHtml(gym, r, v.round) : ''}${gym && r.winner === me && isRuleOnly(this.controller.game.commands) ? '<p class="rule-mark got">◎ おまかせ勝ち：この相手に印が付きました</p>' : ''}${gym && r.winner === me && keptBind(gym, this.controller.game.commands) ? '<p class="rule-mark got">■ しばり勝ち：この相手に印が付きました</p>' : ''}${row(me)}${row(1 - me)}${gym && r.winner !== me ? '<p class="ucond order-tip">「この相手で試す」で、勝ちやすい並び順も探せます</p>' : ''}`,
+            html: `<p class="sheet-text">${END_REASONS[r.reason]}（${v.round}ターン）</p>${lost ? TURNING_BOX : ''}${gym ? resultHtml(gym, r, v.round) : ''}${gym === 'champion' && r.winner === me ? '<p class="ucond">次は、残りの★・■しばり勝ち・バトルファクトリーの連勝に挑めます</p>' : ''}${gym && r.winner === me && isRuleOnly(this.controller.game.commands) ? '<p class="rule-mark got">◎ おまかせ勝ち：この相手に印が付きました</p>' : ''}${gym && r.winner === me && keptBind(gym, this.controller.game.commands) ? '<p class="rule-mark got">■ しばり勝ち：この相手に印が付きました</p>' : ''}${row(me)}${row(1 - me)}${gym && r.winner !== me ? '<p class="ucond order-tip">「この相手で試す」で、勝ちやすい並び順も探せます</p>' : ''}`,
             items: [
                 ...(next ? [{ label: '次の相手', primary: true, run: () => { this.foeReturn = null; this.showFoe(next.id); } }] : []),
                 // 記録から挑んだときは、記録へ戻る
