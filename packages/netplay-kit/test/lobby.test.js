@@ -76,6 +76,9 @@ describe('OnlineGameController（ローカル対戦と同じ形）', () => {
 });
 
 // 条件を満たすまで待つ
+// 待合室の画面が出て、部屋の情報も届いたか（画面のほうが先に切り替わることがある）
+const inLobby = (lobby) => lobby.mode === 'lobby' && Boolean(lobby.controller?.lobby);
+
 async function waitFor(check, timeout = 3000) {
     const start = Date.now();
     while (Date.now() - start < timeout) {
@@ -282,7 +285,7 @@ describe('NetplayLobby の画面（部屋はすべて公開で、部屋番号は
         dom = installFakeDom({ storage: { 'netplay.name': 'あお' } });
         const lobby = newLobby();
         lobby.open();
-        await waitFor(() => lobby.mode === 'lobby');
+        await waitFor(() => inLobby(lobby));
         const start = lobby.root.querySelector('[data-act="start"]');
         const note = lobby.root.querySelector('[data-ref="need-humans"]');
         expect(start.disabled).toBe(true);
@@ -300,7 +303,7 @@ describe('NetplayLobby の画面（部屋はすべて公開で、部屋番号は
         dom = installFakeDom({ storage: { 'netplay.name': 'あお' } });
         const lobby = newLobby();
         lobby.open();
-        await waitFor(() => lobby.mode === 'lobby'); // 名前がわかるので、すぐ部屋を作る
+        await waitFor(() => inLobby(lobby)); // 名前がわかるので、すぐ部屋を作る
         const code = lobby.controller.lobby.roomCode;
 
         const guest = newClient('test.lobby.guest33');
@@ -388,7 +391,7 @@ describe('NetplayLobby の入口：待っている部屋がなければ、すぐ
         dom = installFakeDom({ storage: { 'netplay.name': 'あお' } });
         const lobby = newLobby();
         lobby.open();
-        await waitFor(() => lobby.mode === 'lobby');
+        await waitFor(() => inLobby(lobby));
         expect(lobby.controller.lobby.public).toBe(true);
         expect(lobby.controller.isHost()).toBe(true);
         const rooms = await newClient('test.lobby.auto.finder').listRooms();
@@ -630,7 +633,7 @@ describe('NetplayLobby のゲームの変更（setGame）', () => {
         dom = installFakeDom({ storage: { 'netplay.name': 'あお' } });
         const lobby = newLobby();
         lobby.open();
-        await waitFor(() => lobby.mode === 'lobby');
+        await waitFor(() => inLobby(lobby));
         const code = lobby.controller.lobby.roomCode;
 
         // 2人そろえる（変える先のゲームは2人から）
@@ -659,7 +662,7 @@ describe('NetplayLobby のゲームの変更（setGame）', () => {
         dom = installFakeDom({ storage: { 'netplay.name': 'あお' } });
         const lobby = newLobby();
         lobby.open();
-        await waitFor(() => lobby.mode === 'lobby');
+        await waitFor(() => inLobby(lobby));
         const code = lobby.controller.lobby.roomCode;
 
         // 2人そろえる（変える先のゲームは2人から）
@@ -684,7 +687,7 @@ describe('NetplayLobby のゲームの変更（setGame）', () => {
         dom = installFakeDom({ storage: { 'netplay.name': 'あお' } });
         const host = newLobby();
         host.open();
-        await waitFor(() => host.mode === 'lobby');
+        await waitFor(() => inLobby(host));
         const code = host.controller.lobby.roomCode;
         dom.restore();
 
@@ -692,7 +695,7 @@ describe('NetplayLobby のゲームの変更（setGame）', () => {
         dom = installFakeDom({ href: `http://localhost:5173/?room=${code}`, storage: { 'netplay.name': 'みどり' } });
         const guest = newLobby({ storageKey: 'test.setgame.guest' });
         expect(await guest.boot()).toBe(true);
-        await waitFor(() => guest.mode === 'lobby');
+        await waitFor(() => inLobby(guest));
         expect(guest.ref('change-game').hidden).toBe(true);
     });
 });
@@ -996,7 +999,7 @@ describe('NetplayLobby の複数を選ぶ設定（type: multi。1.26.0）', () =
         const lobby = new NetplayLobby({ title: 'はやとき', game: 'race', serverUrl: url, storageKey: 'test.lobby.multi', settings });
         opened.push({ close: () => lobby.controller?.net.close() });
         lobby.open();
-        await waitFor(() => lobby.mode === 'lobby');
+        await waitFor(() => inLobby(lobby));
         await waitFor(() => lobby.controller.lobby?.settings?.sets);
         return lobby;
     };
