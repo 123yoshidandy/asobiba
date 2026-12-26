@@ -17,12 +17,16 @@ import { armOrders, decideSpawns } from './rules.js';
 import { createRandom, hashSeed } from './random.js';
 import { specOf } from './boost.js';
 
-// 対戦の結果が変わる直しをしたら上げる（古い記録は「この版では再現できない」と出す）
-export const ENGINE_VERSION = 1;
+// 対戦の結果が変わる直しをしたら上げる。前の版の記録は、その版の計算のまま流す（版ごとの違いは engine で分ける）
+// 版1：座標は足し算のまま　版2：動かしたあとの座標を 1/1024 の目に丸める（0.8 などの誤差で、射程や重なりの境目が左右でずれないように）
+export const ENGINE_VERSION = 2;
+export const supportsEngine = (engine) => engine === 1 || engine === 2;
+const grid = (v) => Math.round(v * 1024) / 1024;
 
 const SHOT_TICKS = 6; // 射撃の線を描きに残す tick 数
 
-export function createBattle({ seed, tactics }) {
+export function createBattle({ seed, tactics, engine = ENGINE_VERSION }) {
+    if (!supportsEngine(engine)) throw new Error('この版では再現できない記録です');
     const root = createRandom(seed >>> 0);
     const seeds = [0, 1, 2].map(() => Math.floor(root() * 2 ** 32));
     const side = (i) => ({
@@ -31,7 +35,7 @@ export function createBattle({ seed, tactics }) {
         stats: { spawned: 0, lost: 0, killed: 0, raids: 0, retreats: 0 }
     });
     return {
-        engine: ENGINE_VERSION,
+        engine,
         seed: seed >>> 0,
         tactics,
         time: 0,
@@ -109,6 +113,10 @@ function move(battle) {
             arm.x = Math.min(arm.x + (arm.side === 0 ? arm.speed : 0.5 * arm.speed), arm.dest); // 後ろへは半分の速さ
         } else if (arm.x > arm.dest) {
             arm.x = Math.max(arm.x - (arm.side === 0 ? 0.5 * arm.speed : arm.speed), arm.dest);
+        }
+        if (battle.engine >= 2) {
+            arm.x = grid(arm.x);
+            arm.y = grid(arm.y);
         }
     }
 }
@@ -224,8 +232,8 @@ export function advanceTo(battle, tick) {
     return battle;
 }
 
-export function runBattle({ seed, tactics }) {
-    const battle = createBattle({ seed, tactics });
+export function runBattle({ seed, tactics, engine }) {
+    const battle = createBattle({ seed, tactics, engine });
     while (!battle.over) step(battle);
     return battle;
 }

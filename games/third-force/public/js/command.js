@@ -22,7 +22,7 @@ export function normalizeManual(manual) {
 }
 
 // manual.inputs は呼んだ側と同じ配列（対戦の途中で足していける）
-export function createCommandBattle({ seed, tactics, manual }) {
+export function createCommandBattle({ seed, tactics, manual, engine }) {
     const own = normalizeTactic(tactics[0]);
     const waits = [];
     const counts = [];
@@ -49,7 +49,7 @@ export function createCommandBattle({ seed, tactics, manual }) {
         return { spawns, orders: armOrders({ own: mine, enemy }, own) };
     };
     commander.boost = own.boost; // 兵器の強化は、指揮でも使う
-    battle = createBattle({ seed, tactics: [commander, normalizeTactic(tactics[1])] });
+    battle = createBattle({ seed, tactics: [commander, normalizeTactic(tactics[1])], engine });
     return battle;
 }
 

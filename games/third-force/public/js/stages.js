@@ -5,7 +5,7 @@
  */
 
 import { defaultArms, normalizeTactic } from './rules.js';
-import { runBattle } from './battle.js';
+import { runBattle, ENGINE_VERSION } from './battle.js';
 import { loadJson, saveJson } from './safe-storage.js';
 
 // ---------- 戦術を短く書く道具 ----------
@@ -479,16 +479,16 @@ export const STAR_LINES = 4;   // 星3つ目：全勝を、この行数以内の
 export const STAR_TEXT = ['3戦で2勝して突破', '3戦全勝', `出撃ルール${STAR_LINES}行以内で全勝`];
 
 // 1ステージの3戦。こちらは席0。同じ戦術なら同じ結果になる
-export function judge(stage, tactic) {
+export function judge(stage, tactic, engine = ENGINE_VERSION) {
     const games = stage.seeds.map((seed) => {
-        const battle = runBattle({ seed, tactics: [tactic, stage.tactic] });
+        const battle = runBattle({ seed, tactics: [tactic, stage.tactic], engine });
         return { seed, winner: battle.winner, win: battle.winner === 0, time: battle.time, life: battle.sides.map((s) => s.life) };
     });
     const wins = games.filter((g) => g.win).length;
     const cleared = wins >= 2;
     const sweep = wins === games.length;
     const stars = Number(cleared) + Number(sweep) + Number(sweep && tactic.rules.length <= STAR_LINES);
-    return { games, wins, cleared, sweep, stars };
+    return { engine, games, wins, cleared, sweep, stars };
 }
 
 // ---------- 進み具合 ----------

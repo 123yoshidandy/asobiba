@@ -1,33 +1,64 @@
 {
-  "engine": 1,
-  "cases": [
-    {
-      "seed": 1,
-      "a": "offense",
-      "b": "sample",
-      "hash": "d51732d5",
-      "winner": 0
-    },
-    {
-      "seed": 2,
-      "a": "sample",
-      "b": "random",
-      "hash": "45b5c338",
-      "winner": 0
-    },
-    {
-      "seed": 3,
-      "a": "defense",
-      "b": "offense",
-      "hash": "a5cb0dad",
-      "winner": null
-    },
-    {
-      "seed": 123456789,
-      "a": "random",
-      "b": "random",
-      "hash": "2393faa1",
-      "winner": 0
-    }
-  ]
+  "engines": {
+    "1": [
+      {
+        "seed": 1,
+        "a": "offense",
+        "b": "sample",
+        "hash": "d51732d5",
+        "winner": 0
+      },
+      {
+        "seed": 2,
+        "a": "sample",
+        "b": "random",
+        "hash": "45b5c338",
+        "winner": 0
+      },
+      {
+        "seed": 3,
+        "a": "defense",
+        "b": "offense",
+        "hash": "a5cb0dad",
+        "winner": null
+      },
+      {
+        "seed": 123456789,
+        "a": "random",
+        "b": "random",
+        "hash": "2393faa1",
+        "winner": 0
+      }
+    ],
+    "2": [
+      {
+        "seed": 1,
+        "a": "offense",
+        "b": "sample",
+        "hash": "27b55f8f",
+        "winner": 0
+      },
+      {
+        "seed": 2,
+        "a": "sample",
+        "b": "random",
+        "hash": "db117181",
+        "winner": 0
+      },
+      {
+        "seed": 3,
+        "a": "defense",
+        "b": "offense",
+        "hash": "06e85ea4",
+        "winner": null
+      },
+      {
+        "seed": 123456789,
+        "a": "random",
+        "b": "random",
+        "hash": "214fc011",
+        "winner": 0
+      }
+    ]
+  }
 }

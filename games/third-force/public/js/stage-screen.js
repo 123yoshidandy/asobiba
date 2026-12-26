@@ -82,14 +82,14 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
 
     function playGame(state, startTick = 0) {
         const stage = stageById(state.id);
-        play({ tactics: [state.tactic, stage.tactic], seed: stage.seeds[state.index], names: [state.tactic.name, stage.who], stage: state, startTick });
+        play({ tactics: [state.tactic, stage.tactic], seed: stage.seeds[state.index], engine: state.series.engine, names: [state.tactic.name, stage.who], stage: state, startTick });
     }
 
     // index 戦目の流れ。リプレイが終わったら back() で元の結果に戻る
     function showFlow(state, index, back) {
         const stage = stageById(state.id);
         openFlow({
-            record: { seed: stage.seeds[index], tactics: [state.tactic, stage.tactic] }, names: [state.tactic.name, stage.who],
+            record: { seed: stage.seeds[index], tactics: [state.tactic, stage.tactic], engine: state.series.engine }, names: [state.tactic.name, stage.who],
             play: (startTick) => { close(); playGame({ ...state, index, replay: true, back }, startTick); }
         });
     }
@@ -114,8 +114,9 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
         const tactic = record.tactics[0];
         if (bind && (!progress[id] || violations(CHALLENGES[id], tactic).length > 0)) return false;
         play({
-            tactics: [tactic, stage.tactic], seed: record.seed, names: [tactic.name, stage.who],
-            stage: { ...runOf(stage, tactic, judge(stage, tactic), index), bind: bind === true }, startTick: tick
+            tactics: [tactic, stage.tactic], seed: record.seed, engine: record.engine, names: [tactic.name, stage.who],
+            // 前の版で始めた挑戦は、残りの戦いも判定も、その版のまま通す
+            stage: { ...runOf(stage, tactic, judge(stage, tactic, record.engine), index), bind: bind === true }, startTick: tick
         });
         return true;
     }
@@ -169,7 +170,7 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
             <small>${Math.max(0, g.life[0])} 対 ${Math.max(0, g.life[1])}</small>
             <button type="button" class="tertiary small" data-flow="${i}" aria-label="第${i + 1}戦の流れ">流れ</button>
             <button type="button" class="tertiary small" data-watch="${i}" aria-label="第${i + 1}戦を見る">見る</button></li>`).join('');
-        const { lines, mix } = report(stage, tactic);
+        const { lines, mix } = report(stage, tactic, series.engine);
         const why = series.sweep ? '' : `<h3 class="list-head">${series.cleared ? '落とした戦いの理由' : '負けた理由'}</h3>
             <ul class="stage-report">${lines.map((t) => `<li>${esc(t)}</li>`).join('') || '<li>あと一歩。行の順番や数を変えてみよう</li>'}</ul>`;
         const goals = !state.bind && series.sweep && series.stars < 3 ? `<p class="note">次の星：${esc(STAR_TEXT[2])}（今は${tactic.rules.length}行）</p>` : '';
@@ -220,7 +221,7 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
         if (go === 'work') { // 3戦の合計。結果は開いたまま
             const stage = stageById(state.id);
             openWork({
-                records: stage.seeds.map((seed) => ({ seed, tactics: [state.tactic, stage.tactic] })), tactic: state.tactic,
+                records: stage.seeds.map((seed) => ({ seed, tactics: [state.tactic, stage.tactic], engine: state.series.engine })), tactic: state.tactic,
                 edit: (line) => { close(); editTactic(state.tactic, state.id, line); }
             });
             return;

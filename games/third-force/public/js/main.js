@@ -4,7 +4,7 @@
  * 描画の速さ（×1・×2・×4・結果へ）は、対戦の中身に影響しない
  */
 
-import { createBattle, step, advanceTo, summaryOf, ENGINE_VERSION } from './battle.js';
+import { createBattle, step, advanceTo, summaryOf, ENGINE_VERSION, supportsEngine } from './battle.js';
 import { battleFromRecord, endedByTime } from './match.js';
 import { TICKS_PER_SECOND, MAX_TICKS } from './arms.js';
 import { emptyTactic, normalizeTactic } from './rules.js';
@@ -125,14 +125,15 @@ function renderTitle() {
 
 // ---------- 対戦の再生 ----------
 
-function startBattle({ tactics, seed = createSeed(), mySide = 0, mode = 'cpu', origin = mode, names, level = null, startTick = 0, stage = null, lesson = null, command = null, speed = viewSpeed, paused = false }) {
+function startBattle({ tactics, seed = createSeed(), mySide = 0, mode = 'cpu', origin = mode, names, level = null, startTick = 0, stage = null, lesson = null, command = null, speed = viewSpeed, paused = false, engine = ENGINE_VERSION }) {
     stopBattle();
-    const battle = command ? createCommandBattle({ seed, tactics, manual: command }) : createBattle({ seed, tactics });
+    // engine は、流し直す記録の版（新しい対戦は今の版）
+    const battle = command ? createCommandBattle({ seed, tactics, manual: command, engine }) : createBattle({ seed, tactics, engine });
     if (startTick > 0) advanceTo(battle, startTick);
     run = {
         // origin は元の対戦の種類。結果から見るリプレイは mode だけが 'replay' になる（ホーム・もう一度などは origin で分ける）
         battle, mySide, mode, origin, names, level, stage, lesson, speed, paused, last: performance.now(), acc: 0,
-        movedAt: performance.now(), record: { engine: ENGINE_VERSION, seed, tactics, ...(command ? { manual: command } : {}) }, logIndex: battle.events.length, lastSaved: battle.time, sounds: {}, finished: false
+        movedAt: performance.now(), record: { engine, seed, tactics, ...(command ? { manual: command } : {}) }, logIndex: battle.events.length, lastSaved: battle.time, sounds: {}, finished: false
     };
     $('match-title').textContent = mode === 'lesson' ? '手ほどき' : mode === 'command' ? `指揮　対 ${names[1 - mySide]}` : mode === 'stage' ? `${stageById(stage.id).title}　${stage.bind ? 'しばり　' : ''}第${stage.index + 1}戦` : mode === 'watch' ? '観戦' : mode === 'replay' ? 'リプレイ' : mode === 'online' ? 'オンライン対戦' : `${levelLabel(level)}と対戦`;
     $('name-own').textContent = names[mySide];
@@ -328,7 +329,7 @@ function playRecord(record, mode = 'replay', names = null) {
         toast(error.message);
         return;
     }
-    startBattle({ tactics: battle.tactics, seed: record.seed, mode, names: names ?? battle.tactics.map((t) => t.name), mySide: run?.mySide ?? 0 });
+    startBattle({ tactics: battle.tactics, seed: record.seed, engine: record.engine, mode, names: names ?? battle.tactics.map((t) => t.name), mySide: run?.mySide ?? 0 });
 }
 
 function resume() {
@@ -337,9 +338,9 @@ function resume() {
         try {
             const tactics = save.record.tactics.map(normalizeTactic);
             const command = normalizeManual(save.record.manual);
-            if (save.record.engine !== ENGINE_VERSION) throw new Error('この版では再現できない記録です');
+            if (!supportsEngine(save.record.engine)) throw new Error('この版では再現できない記録です');
             // 急に始まらないように、止めた状態で戻る
-            startBattle({ tactics, seed: save.record.seed, names: save.names, mode: 'command', command, speed: commandScreen.speed(), paused: true, startTick: Math.min(save.tick, MAX_TICKS) });
+            startBattle({ tactics, seed: save.record.seed, engine: save.record.engine, names: save.names, mode: 'command', command, speed: commandScreen.speed(), paused: true, startTick: Math.min(save.tick, MAX_TICKS) });
             return;
         } catch {
             store.remove(KEYS.save);
@@ -350,10 +351,10 @@ function resume() {
         try {
             const battle = battleFromRecord(save.record);
             if (save.stage) {
-                if (!stages.resume(save.stage, { seed: save.record.seed, tactics: battle.tactics }, Math.min(save.tick, MAX_TICKS))) throw new Error('ステージの記録が合いません');
+                if (!stages.resume(save.stage, { seed: save.record.seed, tactics: battle.tactics, engine: save.record.engine }, Math.min(save.tick, MAX_TICKS))) throw new Error('ステージの記録が合いません');
                 return;
             }
-            startBattle({ tactics: battle.tactics, seed: save.record.seed, names: save.names, level: save.level, mode: 'cpu', startTick: Math.min(save.tick, MAX_TICKS) });
+            startBattle({ tactics: battle.tactics, seed: save.record.seed, engine: save.record.engine, names: save.names, level: save.level, mode: 'cpu', startTick: Math.min(save.tick, MAX_TICKS) });
             return;
         } catch {
             store.remove(KEYS.save);
@@ -665,7 +666,7 @@ function importFromHash() {
             };
         } else {
             const record = decodeRecord(code);
-            if (record.engine !== ENGINE_VERSION) throw new Error('この版では再現できない記録です');
+            if (!supportsEngine(record.engine)) throw new Error('この版では再現できない記録です');
             $('import-title').textContent = '共有された対戦';
             $('import-text').textContent = `${record.tactics[0].name} 対 ${record.tactics[1].name}`;
             $('import-buttons').innerHTML = '<button type="button" class="primary" data-import="play">見る</button><button type="button" class="tertiary" data-import="close">閉じる</button>';
@@ -724,9 +725,9 @@ function onlineUpdate() {
             toast(error.message);
             return;
         }
-        if (view.battle.engine !== ENGINE_VERSION) { toast('この版では再現できない対戦です'); return; }
+        if (!supportsEngine(view.battle.engine)) { toast('この版では再現できない対戦です'); return; }
         $('result-dialog').open && $('result-dialog').close();
-        startBattle({ tactics, seed: view.battle.seed, mySide: view.seat ?? 0, mode: 'online', names: view.players.map((p) => p.name) });
+        startBattle({ tactics, seed: view.battle.seed, engine: view.battle.engine, mySide: view.seat ?? 0, mode: 'online', names: view.players.map((p) => p.name) });
     }
 }
 
@@ -751,7 +752,7 @@ function renderSubmit(view) {
 function submitOnline() {
     const tactic = tacticRef($('submit-tactic').value);
     if (!tactic || !onlineController) return;
-    if (onlineController.send({ type: 'submit', tactic: encodeTactic(withoutBoost(tactic)) }) !== false) music.play('place');
+    if (onlineController.send({ type: 'submit', tactic: encodeTactic(withoutBoost(tactic)), engine: ENGINE_VERSION }) !== false) music.play('place');
 }
 
 // ---------- 勝ち抜き ----------
@@ -959,7 +960,7 @@ function setup() {
     const replay = (startTick = 0) => {
         $('result-dialog').close();
         const { record, names, origin, mySide, level } = run;
-        startBattle({ tactics: record.tactics, seed: record.seed, command: record.manual ?? null, names, mySide, level, origin, mode: origin === 'watch' ? 'watch' : 'replay', startTick });
+        startBattle({ tactics: record.tactics, seed: record.seed, engine: record.engine, command: record.manual ?? null, names, mySide, level, origin, mode: origin === 'watch' ? 'watch' : 'replay', startTick });
     };
     $('replay').addEventListener('click', () => replay());
     $('flow-from-result').addEventListener('click', () => {

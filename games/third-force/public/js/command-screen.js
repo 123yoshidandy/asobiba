@@ -113,8 +113,8 @@ export function createCommandScreen({ start, settings, save, myTactic, options, 
 
     // 終わったあとのまとめ（出した兵種と数・お金の余り・負けた理由）
     function summaryMarkup(record, foe) {
-        const battle = createCommandBattle({ seed: record.seed, tactics: record.tactics, manual: record.manual });
-        const tally = observe({ seed: record.seed, tactics: record.tactics }, battle);
+        const battle = createCommandBattle(record);
+        const tally = observe(record, battle);
         rememberFlow(record, tally.flow);
         const spawned = ARM_TYPES.filter((t) => tally.ownSpawns[t] > 0).map((t) => `${ARMS[t].name} ${tally.ownSpawns[t]}`).join('、');
         const { lines, mix } = summarize([tally], { rules: [] }, { manual: true });

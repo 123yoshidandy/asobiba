@@ -29,7 +29,7 @@ export function felledBy(battle, before, t, side) {
 }
 
 // 1戦を流して数える
-export function observe({ seed, tactics }, battle = createBattle({ seed, tactics })) {
+export function observe({ seed, tactics, engine }, battle = createBattle({ seed, tactics, engine })) {
     const tally = {
         winner: null,
         raids: zero(),        // こちらの陣地を攻撃した敵の兵種ごとの回数
@@ -124,8 +124,8 @@ export function summarize(tallies, tactic, { manual = false } = {}) {
     return { lines, mix };
 }
 
-export const report = (stage, tactic) => summarize(stage.seeds.map((seed) => {
-    const record = { seed, tactics: [tactic, stage.tactic] };
+export const report = (stage, tactic, engine) => summarize(stage.seeds.map((seed) => {
+    const record = { seed, tactics: [tactic, stage.tactic], engine };
     const tally = observe(record);
     rememberFlow(record, tally.flow);
     return tally;

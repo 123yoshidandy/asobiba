@@ -13,8 +13,8 @@ const blank = () => ({ fired: 0, spawned: 0, spent: 0, refund: 0, killed: 0, rea
  * side の行ごとの { fired 動いた回数, spawned 出した数, spent 使ったお金, refund 退却で戻ったお金, killed 倒した数, reached 敵陣に着いた数 }
  * side の戦術はルールの形（手の出撃の対戦には使わない）
  */
-export function workOf({ seed, tactics }, side = 0) {
-    const battle = createBattle({ seed, tactics });
+export function workOf({ seed, tactics, engine }, side = 0) {
+    const battle = createBattle({ seed, tactics, engine });
     const lines = tactics[side].rules.map(blank);
     const lineOf = new Map(); // 兵器の番号 → 出した行
     let spawnedIds = 0;

@@ -3,7 +3,7 @@
  * 記録 { engine, seed, tactics: [A, B] } があれば、リプレイ・URL の共有・オンラインのどれでも同じ対戦を流せる
  */
 
-import { ENGINE_VERSION, createBattle } from './battle.js';
+import { ENGINE_VERSION, createBattle, supportsEngine } from './battle.js';
 import { MAX_TICKS } from './arms.js';
 import { normalizeTactic } from './rules.js';
 
@@ -45,8 +45,8 @@ export const recordOf = (match) => ({ engine: match.engine, seed: match.seed, ta
 // 打ち切りで決着したか（どちらの体力も残っている）。結果の画面で理由を添える
 export const endedByTime = (summary) => summary.time >= MAX_TICKS && summary.life.every((life) => life > 0);
 
-// 記録から対戦を作る。エンジンの版が違えば作らない
+// 記録から対戦を作る。記録の版の計算で流す。知らない版は作らない
 export function battleFromRecord(record) {
-    if (record.engine !== ENGINE_VERSION) throw new Error('この版では再現できない記録です');
-    return createBattle({ seed: record.seed, tactics: record.tactics.map(normalizeTactic) });
+    if (!supportsEngine(record.engine)) throw new Error('この版では再現できない記録です');
+    return createBattle({ seed: record.seed, tactics: record.tactics.map(normalizeTactic), engine: record.engine });
 }
