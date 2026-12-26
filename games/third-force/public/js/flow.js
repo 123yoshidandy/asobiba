@@ -4,7 +4,7 @@
  */
 
 import { ARMS, TICKS_PER_SECOND } from './arms.js';
-import { createBattle, step } from './battle.js';
+import { createBattle, step, ENGINE_VERSION } from './battle.js';
 import { createCommandBattle } from './command.js';
 
 export const SAMPLE_TICKS = 50;
@@ -39,7 +39,7 @@ export function createRecorder() {
 
 // 同じ対戦を2回流さないように、数えた流れを少しだけ覚えておく
 const cache = new Map();
-const keyOf = (record) => JSON.stringify([record.seed, record.tactics, record.manual ?? null]);
+const keyOf = (record) => JSON.stringify([record.engine ?? ENGINE_VERSION, record.seed, record.tactics, record.manual ?? null]);
 export function rememberFlow(record, flow) {
     cache.set(keyOf(record), flow);
     if (cache.size > 6) cache.delete(cache.keys().next().value);
@@ -48,8 +48,7 @@ export function rememberFlow(record, flow) {
 export function flowOf(record) {
     const hit = cache.get(keyOf(record));
     if (hit) return hit;
-    const { seed, tactics, manual } = record;
-    const battle = manual ? createCommandBattle({ seed, tactics, manual }) : createBattle({ seed, tactics });
+    const battle = record.manual ? createCommandBattle(record) : createBattle(record);
     const recorder = createRecorder();
     recorder.tick(battle);
     while (!battle.over) {

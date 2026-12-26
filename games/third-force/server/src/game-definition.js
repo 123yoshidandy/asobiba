@@ -6,6 +6,7 @@
  * - 対戦のあとのビューには、記録（エンジンの版・シード・両方の戦術）を入れる。端末は同じ対戦を手元で流して見せる
  *   （対戦はもう決まっているので、シードを見せても先の乱数は読まれない。testOnline のシードの検査は notRandomKeys で外す）
  * - 抜けた人の席は CPU にし、組み込みの戦術を出す
+ * - 対戦の版は、両方の席が今の版で出したときだけ今の版にする。提出に engine がない前の画面がいれば版1（前の画面でも見られるように）
  */
 
 import { runBattle, ENGINE_VERSION } from '../../public/js/battle.js';
@@ -21,7 +22,8 @@ const cpuSeatToSubmit = (game) => game.players.findIndex((p, seat) => p.isCPU &&
 function finish(game, random) {
     if (game.phase !== 'submit' || submittedCount(game) < 2) return;
     game.seed = Math.floor(random() * 2 ** 32);
-    const battle = runBattle({ seed: game.seed, tactics: game.tactics.map(decodeTactic) });
+    game.engine = [0, 1].every((seat) => game.engines?.[seat] === ENGINE_VERSION) ? ENGINE_VERSION : 1;
+    const battle = runBattle({ seed: game.seed, tactics: game.tactics.map(decodeTactic), engine: game.engine });
     game.result = { winner: battle.winner, life: battle.sides.map((s) => s.life), time: battle.time };
     if (battle.winner !== null) game.wins[battle.winner]++;
     game.phase = 'over';
@@ -40,6 +42,7 @@ function submit(game, seat, command, random) {
         return error.message;
     }
     game.tactics[seat] = code;
+    (game.engines ??= [1, 1])[seat] = command.engine === ENGINE_VERSION ? ENGINE_VERSION : 1;
     game.commands.push({ seat, command: { type: 'submit', tactic: code } });
     finish(game, random);
     return null;
@@ -51,7 +54,7 @@ function publicView(game) {
         phase: game.phase,
         players: game.players.map((p, seat) => ({ name: p.name, isCPU: p.isCPU, submitted: Boolean(game.tactics[seat]) })),
         wins: [...game.wins],
-        battle: over ? { engine: ENGINE_VERSION, seed: game.seed, tactics: [...game.tactics] } : null,
+        battle: over ? { engine: game.engine ?? 1, seed: game.seed, tactics: [...game.tactics] } : null,
         result: over ? game.result : null
     };
 }
@@ -109,7 +112,7 @@ export default {
         step: (game, { random }) => {
             const seat = cpuSeatToSubmit(game);
             if (game.phase !== 'submit' || seat < 0) return false;
-            return submit(game, seat, { type: 'submit', tactic: encodeTactic(BUILTIN[normalizeLevel(game.cpu)]) }, random) === null;
+            return submit(game, seat, { type: 'submit', tactic: encodeTactic(BUILTIN[normalizeLevel(game.cpu)]), engine: ENGINE_VERSION }, random) === null;
         },
         progress: (game) => game.commands.length
     },

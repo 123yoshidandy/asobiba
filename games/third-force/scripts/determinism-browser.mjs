@@ -30,21 +30,22 @@ try {
     chrome = await launchChrome({ port: 0 });
     const page = await chrome.openPage(`http://127.0.0.1:${webPort}/`, { ready: '!!window.__app' });
     const results = JSON.parse(await page.eval(`(async () => {
-        const { runBattle, hashBattle, ENGINE_VERSION } = await import('./js/battle.js');
+        const { runBattle, hashBattle } = await import('./js/battle.js');
         const { BUILTIN } = await import('./js/cpu-tactics.js');
-        const cases = ${JSON.stringify(golden.cases)};
-        return JSON.stringify({ engine: ENGINE_VERSION, cases: cases.map(({ seed, a, b }) => {
-            const battle = runBattle({ seed, tactics: [BUILTIN[a], BUILTIN[b]] });
+        const engines = ${JSON.stringify(golden.engines)};
+        return JSON.stringify(Object.fromEntries(Object.entries(engines).map(([engine, cases]) => [engine, cases.map(({ seed, a, b }) => {
+            const battle = runBattle({ seed, tactics: [BUILTIN[a], BUILTIN[b]], engine: Number(engine) });
             return { hash: hashBattle(battle), winner: battle.winner };
-        }) });
+        })])));
     })()`));
-    if (results.engine !== golden.engine) { console.log(`NG エンジンの版が違う（ブラウザ ${results.engine}・記録 ${golden.engine}）`); failed++; }
-    golden.cases.forEach((c, i) => {
-        const r = results.cases[i];
-        const ok = r.hash === c.hash && r.winner === c.winner;
-        if (!ok) failed++;
-        console.log(`${ok ? 'OK' : 'NG'} ${c.a} 対 ${c.b}（シード ${c.seed}）：ブラウザ ${r.hash}・node ${c.hash}`);
-    });
+    for (const [engine, cases] of Object.entries(golden.engines)) {
+        cases.forEach((c, i) => {
+            const r = results[engine][i];
+            const ok = r.hash === c.hash && r.winner === c.winner;
+            if (!ok) failed++;
+            console.log(`${ok ? 'OK' : 'NG'} 版${engine} ${c.a} 対 ${c.b}（シード ${c.seed}）：ブラウザ ${r.hash}・node ${c.hash}`);
+        });
+    }
 } catch (error) {
     console.log(`NG ブラウザで流せない：${error.message}`);
     failed++;

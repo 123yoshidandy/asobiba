@@ -28,11 +28,13 @@ describe('決定性', () => {
     });
 
     it('決めた組の最後の状態のハッシュが、記録した値と同じ（ブラウザの確かめでも同じ値を使う）', () => {
-        expect(GOLDEN.engine).toBe(ENGINE_VERSION);
-        for (const { seed, a, b, hash, winner } of GOLDEN.cases) {
-            const battle = runBattle({ seed, tactics: [BUILTIN[a], BUILTIN[b]] });
-            expect(hashBattle(battle), `${a} vs ${b} seed ${seed}`).toBe(hash);
-            expect(battle.winner).toBe(winner);
+        expect(Object.keys(GOLDEN.engines)).toContain(String(ENGINE_VERSION));
+        for (const [engine, cases] of Object.entries(GOLDEN.engines)) {
+            for (const { seed, a, b, hash, winner } of cases) {
+                const battle = runBattle({ seed, tactics: [BUILTIN[a], BUILTIN[b]], engine: Number(engine) });
+                expect(hashBattle(battle), `版${engine} ${a} vs ${b} seed ${seed}`).toBe(hash);
+                expect(battle.winner).toBe(winner);
+            }
         }
     });
 
@@ -67,6 +69,9 @@ describe('記録からの再現', () => {
     });
 
     it('エンジンの版が違う記録は、再現しない', () => {
+        const old = { engine: 1, seed: 3, tactics: [BUILTIN.defense, BUILTIN.offense] };
+        expect(battleFromRecord(old).engine).toBe(1);
+        expect(hashBattle(advanceTo(battleFromRecord(old), Infinity))).toBe(hashBattle(runBattle(old)));
         expect(() => battleFromRecord({ engine: ENGINE_VERSION + 1, seed: 1, tactics: [BUILTIN.random, BUILTIN.random] })).toThrow('再現できない');
     });
 
@@ -158,6 +163,16 @@ describe('対戦のルール', () => {
         }
         expect(a).toBe(6);
         expect(b).toBe(6);
+    });
+
+    // 同じ戦術どうしなら、どちらの席が勝つかは半々になるはず。座標の誤差が残ると、片方の席に大きく偏る
+    it('鉄壁の守りどうしで、席による勝ちの偏りがない', () => {
+        const wins = [0, 0];
+        for (let seed = 1; seed <= 24; seed++) {
+            const { winner } = runBattle({ seed, tactics: [BUILTIN.defense, BUILTIN.defense] });
+            if (winner !== null) wins[winner]++;
+        }
+        expect(Math.abs(wins[0] - wins[1])).toBeLessThanOrEqual(6);
     });
 
     it('ルールごとの発動回数を数える', () => {

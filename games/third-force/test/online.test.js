@@ -4,7 +4,8 @@ import { createTestServer } from 'netplay-kit/server/testing.js';
 import definition from '../server/src/game-definition.js';
 import { encodeTactic, decodeTactic } from '../public/js/codec.js';
 import { BUILTIN } from '../public/js/cpu-tactics.js';
-import { runBattle, hashBattle } from '../public/js/battle.js';
+import { runBattle, hashBattle, advanceTo } from '../public/js/battle.js';
+import { battleFromRecord } from '../public/js/match.js';
 
 // 席の今の手：まだ戦術を出していなければ、組み込みの戦術を出す
 const pick = (game, seat) => (game.phase === 'submit' && !game.tactics[seat] ? { type: 'submit', tactic: encodeTactic(BUILTIN.sample) } : null);
@@ -42,10 +43,39 @@ describe('オンライン対戦（3rd Force）', () => {
         const view = a.last('state').view;
         expect(view.phase).toBe('over');
         expect(b.last('state').view.battle).toEqual(view.battle);
-        const local = runBattle({ seed: view.battle.seed, tactics: view.battle.tactics.map(decodeTactic) });
+        const { seed, engine } = view.battle;
+        const local = runBattle({ seed, engine, tactics: view.battle.tactics.map(decodeTactic) });
         expect(local.winner).toBe(view.result.winner);
         expect(local.sides.map((s) => s.life)).toEqual(view.result.life);
-        expect(hashBattle(local)).toBe(hashBattle(runBattle({ seed: view.battle.seed, tactics: [BUILTIN.offense, BUILTIN.random] })));
+        expect(hashBattle(local)).toBe(hashBattle(runBattle({ seed, engine, tactics: [BUILTIN.offense, BUILTIN.random] })));
+    });
+
+    // 前の画面は提出に engine を付けない。前のサーバーは engine を読まず、版1の記録を返す
+    it('両方の画面が今の版のときだけ版2で流し、前の画面がいれば版1で流す', async () => {
+        for (const [engines, expected] of [[[2, 2], 2], [[2, undefined], 1], [[undefined, 2], 1], [[undefined, undefined], 1]]) {
+            const server = createTestServer(definition);
+            const clients = await server.createRoom(['あお', 'あか']);
+            await clients[0].send('start');
+            const tactics = [BUILTIN.offense, BUILTIN.random];
+            for (const seat of [0, 1]) await clients[seat].send('command', { command: { type: 'submit', tactic: encodeTactic(tactics[seat]), engine: engines[seat] } });
+            const view = clients[0].last('state').view;
+            expect(view.battle.engine, String(engines)).toBe(expected);
+            expect(battleFromRecord({ ...view.battle, tactics }).engine).toBe(expected);
+            const local = runBattle({ seed: view.battle.seed, tactics, engine: view.battle.engine });
+            expect(local.winner).toBe(view.result.winner);
+            expect(local.sides.map((s) => s.life)).toEqual(view.result.life);
+        }
+    });
+
+    it('前のサーバーが返す版1の記録も、今の画面で流せる', () => {
+        const record = { engine: 1, seed: 5, tactics: [BUILTIN.offense, BUILTIN.random] };
+        expect(hashBattle(advanceTo(battleFromRecord(record), Infinity))).toBe(hashBattle(runBattle(record)));
+    });
+
+    it('抜けた人の席の CPU は今の版として数える', async () => {
+        const a = await startWithCpu('offense');
+        await a.send('command', { command: { type: 'submit', tactic: encodeTactic(BUILTIN.random), engine: 2 } });
+        expect(a.last('state').view.battle.engine).toBe(2);
     });
 
     it('オンラインでは、兵器の強化を外して持つ', async () => {
