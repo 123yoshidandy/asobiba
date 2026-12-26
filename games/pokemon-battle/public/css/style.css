@@ -153,6 +153,8 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 .cell.reach::after { content: ''; position: absolute; inset: 2px; border-radius: 4px; background: rgba(74, 163, 255, .42); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .5); }
 .cell.range::before { content: ''; position: absolute; inset: 0; background: rgba(255, 100, 100, .28); }
 .cell.dest::after { background: rgba(255, 255, 255, .55); }
+/* 光らせたマスが、上にいるポケモンを隠さないように、マスの層を分ける */
+.cells { isolation: isolate; }
 .cell.recommended { z-index: 1; }
 
 .units, .fx { position: absolute; inset: 0; pointer-events: none; }
