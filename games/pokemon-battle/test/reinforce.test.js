@@ -41,6 +41,9 @@ describe('1匹の入れ替えを探す', () => {
         const html = swapinHtml({ team, result });
         for (const word of ['1番目のリザードン', 'マンムー', '技：', '持ち物：', '引き継ぐ', '20%', '60%', 'しばり', 'data-swapin="apply"']) expect(html.includes(word)).toBe(true);
         expect(swapinHtml({ team, result, applied: true }).includes('data-swapin="undo"')).toBe(true);
+        expect(html.includes('控えに空きがない')).toBe(true);
+        expect(swapinHtml({ team, result, spot: { at: 1, had: false } }).includes('控え2に残します')).toBe(true);
+        expect(swapinHtml({ team, result, applied: true, spot: { at: 1, had: false } }).includes('控え2に残しました')).toBe(true);
         expect(swapinHtml({ team, result: { ...result, better: false } }).includes('data-swapin="apply"')).toBe(false);
     });
 });

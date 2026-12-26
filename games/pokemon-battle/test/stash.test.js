@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { loadStash, putStash, STASH_KEY } from '../public/js/stash.js';
+import { loadStash, putStash, keepSpot, STASH_KEY } from '../public/js/stash.js';
 import { saveWin, loadWins, BIND_TEAMS_KEY } from '../public/js/record.js';
 import { foeHtml } from '../public/js/gym-view.js';
 import { recordHtml } from '../public/js/record-view.js';
@@ -26,6 +26,17 @@ describe('編成の控えと、勝った編成', () => {
         }
         store.set(STASH_KEY, JSON.stringify({ v: 1, slots: ['x', [null], defaultTeam()] }));
         expect(loadStash()).toEqual([null, null, defaultTeam()]);
+    }));
+
+    it('編成を残す枠は、同じ編成の枠か、最初の空き。読めない値の枠は空きとみなさない', () => withStore((store) => {
+        const other = defaultTeam().reverse();
+        expect(keepSpot(defaultTeam())).toEqual({ at: 0, had: false });
+        putStash(2, defaultTeam());
+        expect(keepSpot(defaultTeam())).toEqual({ at: 2, had: true });
+        store.set(STASH_KEY, JSON.stringify({ v: 1, slots: ['x', null, defaultTeam()] }));
+        expect(keepSpot(other)).toEqual({ at: 1, had: false });
+        putStash(1, other);
+        expect(keepSpot([...other.slice(1), other[0]])).toBe(null);
     }));
 
     it('しばりで勝った編成は、ふつうの勝ちとは別に残り、紹介と記録から呼べる', () => withStore(() => {

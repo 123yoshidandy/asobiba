@@ -66,8 +66,8 @@ export function orderHtml({ team, running, result = null, applied = false }, dis
         ${applied ? button('undo', '元の並びに戻す') : button('apply', 'この並びを入れる')}`;
 }
 
-// 1匹の入れ替えを探した結果。state：{ team（探し始めたときの編成）, running, result, applied }
-export function swapinHtml({ team, running, result = null, applied = false }, disabled = false) {
+// 1匹の入れ替えを探した結果。state：{ team（探し始めたときの編成）, running, result, applied, spot（入れる前の編成を残す控えの枠。stash.js の keepSpot） }
+export function swapinHtml({ team, running, result = null, applied = false, spot = null }, disabled = false) {
     const button = (act, label) => `<button type="button" class="act" data-swapin="${act}"${disabled ? ' disabled' : ''}>${label}</button>`;
     if (running) return button('stop', '入れ替えを探すのを止める');
     if (!result) return button('run', '1匹の入れ替えも探す');
@@ -76,12 +76,16 @@ export function swapinHtml({ team, running, result = null, applied = false }, di
     const { slot, team: next } = result.swap;
     const member = next[slot];
     const rate = (wins) => percent(wins / result.games);
+    const kept = !spot ? '控えに空きがないので、この画面を離れると元の編成に戻せません。'
+        : spot.had ? `${applied ? '元' : '今'}の編成は、控え${spot.at + 1}にもあります。`
+            : applied ? `元の編成は、控え${spot.at + 1}に残しました。` : `入れると、今の編成を控え${spot.at + 1}に残します。`;
     const rules = member.rules.map((r, i) => `${'①②③'[i]}${CONDITIONS2[r.cond]}→${ACTIONS5[r.act]}`).join(' ') || 'ルールなし';
     return `<p class="trial-verdict" role="status">${applied ? '入れ替えました。' : '1匹替えると、勝ちやすくなりそうです。'}</p>
         <p class="ucond">${slot + 1}番目の${SPECIES[team[slot].id].name} → <b>${SPECIES[member.id].name}</b></p>
         <p class="ucond">技：${member.moves.map(m => MOVES[m].name).join('・')}　持ち物：${member.item ? ITEMS[member.item].name : 'なし'}</p>
         <p class="ucond">戦術ルール（${SPECIES[team[slot].id].name}のものを引き継ぐ）：${rules}</p>
         <p class="ucond">同じ${result.games}戦で確かめ直すと、${applied ? '元' : '今'}の編成 ${rate(result.before)} → 入れ替えた編成 ${rate(result.after)}（自分の側は戦術ルール）</p>${note}
+        <p class="ucond">${kept}</p>
         ${applied ? `${button('undo', '元の編成に戻す')}<p class="ucond">並び順も探し直すと、さらに上がることがあります。</p>` : button('apply', 'この入れ替えを入れる')}`;
 }
 

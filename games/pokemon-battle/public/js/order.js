@@ -58,9 +58,12 @@ export function isBetter(before, after) {
     return gained + lost > 0 && (gained - lost - 1) / Math.sqrt(gained + lost) > 1.96;
 }
 
+// 並び順を直しても勝率が6割に届かないときだけ、1匹の入れ替えを勧める
+export const needsSwap = ({ better, before, after, games, rate }) => (rate ?? (better ? after : before) / games) < 0.6;
+
 /**
  * setup: { team, control, gym }。yield するのは { done, total }
- * 戻り値：{ order, better, before, after, games }。order は勧める順（team の番号の列。見つからなければ null）
+ * 戻り値：{ order, better, before, after, games }。order は勧める順（team の番号の列。見つからなければ null で、選ぶ試合での今の並びの勝率 rate を付ける）
  */
 export function* findOrder({ team, control, gym }) {
     let done = 0;
@@ -83,7 +86,7 @@ export function* findOrder({ team, control, gym }) {
         list = list.sort((a, b) => b.wins - a.wins || a.at - b.at).slice(0, keep);
     }
     const best = list[0];
-    if (best.at === 0) return { order: null, better: false, before: null, after: null, games: CHECK_GAMES };
+    if (best.at === 0) return { order: null, better: false, before: null, after: null, games: CHECK_GAMES, rate: best.wins / played };
     const base = candidateOrders()[0];
     const before = [], after = [];
     for (let n = 0; n < CHECK_GAMES; n++) {

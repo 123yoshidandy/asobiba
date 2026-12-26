@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { candidateOrders, isBetter, findOrder, CANDIDATES, ORDER_GAMES, CHECK_GAMES } from '../public/js/order.js';
+import { candidateOrders, isBetter, findOrder, needsSwap, CANDIDATES, ORDER_GAMES, CHECK_GAMES } from '../public/js/order.js';
 import { orderHtml } from '../public/js/trial-view.js';
 import { defaultTeam } from '../public/js/team.js';
 
@@ -26,6 +26,13 @@ describe('並び順を探す', () => {
         expect(isBetter(games(70), games(110))).toBe(true);
         expect(isBetter(games(110), games(70))).toBe(false);
         expect(isBetter(games(150), games(150))).toBe(false);
+    });
+
+    it('並び順を直しても6割に届かないときだけ、1匹の入れ替えを勧める', () => {
+        expect(needsSwap({ better: true, before: 30, after: 89, games: 150 })).toBe(true);
+        expect(needsSwap({ better: true, before: 30, after: 90, games: 150 })).toBe(false);
+        expect(needsSwap({ better: false, before: 51, after: 62, games: 150 })).toBe(true);
+        expect(needsSwap({ better: false, before: null, after: null, games: 150, rate: 0.9 })).toBe(false);
     });
 
     it('同じ条件なら同じ結果で、元の編成は変えない', () => {
