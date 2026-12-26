@@ -62,9 +62,9 @@ export function createEditor({ onChange = () => {}, onSound = () => {}, foe = ()
     let recommended = -1;   // ヒントで直した行（印を付ける）
     let recommendedFormation = -1; // ヒントで中身を直した編成
     let recommendedArm = null; // ヒントで直した兵器（印を付ける）
-    let beforeHint = null;  // ヒントを入れる前の戦術。ほかの直しをするまで「元に戻す」で戻せる
+    let hintUndo = [];      // ヒントを入れる前の戦術（古い順）。ほかの直しをするまで「元に戻す」で1つずつ戻せる
 
-    const changed = () => { beforeHint = null; onChange(draft); };
+    const changed = () => { hintUndo = []; onChange(draft); };
 
     // ---------- 出撃ルール ----------
 
@@ -191,7 +191,8 @@ export function createEditor({ onChange = () => {}, onSound = () => {}, foe = ()
         document.querySelectorAll('#screen-editor .tabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
         $('tactic-name').textContent = draft.name;
         const body = $('editor-body');
-        const undo = beforeHint ? '<div class="hint-undo"><span>ヒントの直しを入れました</span><button type="button" id="hint-undo" class="tertiary small">元に戻す</button></div>' : '';
+        const count = hintUndo.length;
+        const undo = count ? `<div class="hint-undo"><span>ヒントの直しを${count > 1 ? `${count}か所` : ''}入れました</span><span class="hint-undo-buttons"><button type="button" id="hint-undo" class="tertiary small">${count > 1 ? '1つ戻す' : '元に戻す'}</button>${count > 1 ? '<button type="button" id="hint-undo-all" class="tertiary small">全部戻す</button>' : ''}</span></div>` : '';
         body.innerHTML = undo + (tab === 'rules' ? renderRules() : tab === 'arms' ? renderArms() : renderFormations());
     }
 
@@ -345,13 +346,19 @@ export function createEditor({ onChange = () => {}, onSound = () => {}, foe = ()
         if (!button || button.disabled) return;
         const d = button.dataset;
         if (d.line !== undefined) { openLine(Number(d.line)); onSound('select'); return; }
-        if (button.id === 'hint-undo') {
-            if (!beforeHint) return;
-            draft = beforeHint;
+        if (button.id === 'hint-undo' || button.id === 'hint-undo-all') {
+            if (!hintUndo.length) return;
+            const at = button.id === 'hint-undo' ? hintUndo.length - 1 : 0;
+            const rest = hintUndo.slice(0, at);
+            draft = hintUndo[at];
             recommended = -1;
             recommendedFormation = -1;
             recommendedArm = null;
-            return finish('cancel');
+            changed();
+            hintUndo = rest; // まだ前の直しがあれば、続けて戻せる
+            render();
+            onSound('cancel');
+            return;
         }
         if (button.id === 'add-line') {
             // 最後の行が「いつでも」の受け皿なら、その上に足す（下に足すと、まず動かない）
@@ -432,7 +439,7 @@ export function createEditor({ onChange = () => {}, onSound = () => {}, foe = ()
             recommended = -1;
             recommendedArm = null;
             recommendedFormation = -1;
-            beforeHint = null;
+            hintUndo = [];
             render();
         },
         get draft() { return draft; },
@@ -449,8 +456,9 @@ export function createEditor({ onChange = () => {}, onSound = () => {}, foe = ()
             const before = normalizeTactic(previous).formations;
             recommendedFormation = change.tactic.formations.findIndex((f, i) => JSON.stringify(f) !== JSON.stringify(before[i]));
             tab = change.arm ? 'arms' : recommendedFormation >= 0 ? 'formations' : 'rules';
+            const undo = [...hintUndo, previous];
             changed();
-            beforeHint = previous;
+            hintUndo = undo;
             render();
             $('editor-body').querySelector?.('.recommended')?.scrollIntoView({ block: 'center' });
         },
