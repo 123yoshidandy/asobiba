@@ -7,7 +7,7 @@
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { MIN_PLAYERS, MAX_PLAYERS, END_REASONS, normalizeTeam, downgradeTeam } from './game.js';
 import {
-    W, H, TYPES, MOVES, SPECIES, SPECIES_IDS, CONDITIONS2, ACTIONS2, MAX_RULES, MOVE_SLOTS2, TEAM_SIZE,
+    W, H, TYPES, MOVES, SPECIES, SPECIES_IDS, CONDITIONS2, ACTIONS5, MAX_RULES, MOVE_SLOTS2, TEAM_SIZE,
     TERRAINS, RULES_VERSION, poolOf, statsOf, moveRangeOf
 } from './data.js';
 import { reachable, targetsFrom, key, dist, rangeOf, movOf, terrainAt, forecast, isSelfMove, selfUsable, verOf } from './rules.js';
@@ -105,7 +105,7 @@ const moveLine = (moveId) => {
     const effect = effectText(moveId);
     return `<span class="type" style="background:${TYPES[m.type].color}">${TYPES[m.type].name}</span><b>${m.name}</b><small>${cat}${moveNumbers(moveId)}${effect ? `・${effect}` : ''}</small>`;
 };
-const rulesText = (rules) => (rules.length ? rules.map((r, i) => `${'①②③'[i]}${CONDITIONS2[r.cond]}→${ACTIONS2[r.act]}`).join(' ') : 'ルールなし（最も近い敵を攻撃）');
+const rulesText = (rules) => (rules.length ? rules.map((r, i) => `${'①②③'[i]}${CONDITIONS2[r.cond]}→${ACTIONS5[r.act]}`).join(' ') : 'ルールなし（最も近い敵を攻撃）');
 
 export default class UI {
     constructor() {
@@ -823,7 +823,7 @@ export default class UI {
         const select = (name, map, value, i, none) => `<select data-rule="${i}" data-field="${name}" aria-label="ルール${i + 1}の${name === 'cond' ? '条件' : '行動'}">${none ? '<option value="">（なし）</option>' : ''}${Object.entries(map).map(([k, v]) => `<option value="${k}"${k === value ? ' selected' : ''}>${v}</option>`).join('')}</select>`;
         const rules = Array.from({ length: MAX_RULES }, (_, i) => {
             const r = e.rules[i];
-            return `<div class="rule-row"><span class="rule-no">${'①②③'[i]}</span>${select('cond', CONDITIONS2, r?.cond ?? '', i, true)}${r ? select('act', ACTIONS2, r.act, i, false) : '<span class="rule-off">—</span>'}</div>`;
+            return `<div class="rule-row"><span class="rule-no">${'①②③'[i]}</span>${select('cond', CONDITIONS2, r?.cond ?? '', i, true)}${r ? select('act', ACTIONS5, r.act, i, false) : '<span class="rule-off">—</span>'}</div>`;
         }).join('');
         this.openSheet({
             kind: 'slot',
@@ -832,7 +832,8 @@ export default class UI {
                 <p class="ucond">特性 ${ability.name}：${ability.text}</p>
                 <h3>技（${MOVE_SLOTS2}つ。外してから選ぶ）</h3><div class="moves">${moves}</div>
                 <h3>持ち物</h3><div class="moves">${items}</div>
-                <h3>戦術ルール（上から順に評価）</h3><div class="rules">${rules}</div>`,
+                <h3>戦術ルール（上から順に評価）</h3><div class="rules">${rules}</div>
+                <p class="ucond">「${ACTIONS5.ko}」「${ACTIONS5.weakness}」は、狙える敵がいなければ次の行に進みます。</p>`,
             items: [
                 { label: '決定', primary: true, run: () => this.commitSlot() },
                 { label: 'やめる', run: () => this.closeSheet() }

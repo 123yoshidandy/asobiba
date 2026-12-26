@@ -4,7 +4,7 @@ import { chooseCommand } from '../public/js/cpu-player.js';
 import { tieKey, key } from '../public/js/rules.js';
 import { strike } from '../public/js/traits.js';
 import { createGameView } from '../public/js/game-view.js';
-import { RULES_VERSION, W, H } from '../public/js/data.js';
+import { W, H } from '../public/js/data.js';
 
 // 版4を入れる前に取った、版1〜3の対戦の指紋（手・記録・局面・結果）
 const BEFORE = {
@@ -69,8 +69,7 @@ describe('版4', () => {
         }
     });
 
-    it('新しい対戦は版4。同点のマスは、席1では盤を回して比べる', () => {
-        expect(RULES_VERSION).toBe(4);
+    it('版4から、同点のマスは、席1では盤を回して比べる', () => {
         const cell = { x: 2, y: 3 };
         const turned = { x: W - 1 - cell.x, y: H - 1 - cell.y };
         expect(tieKey({ ver: 4 }, 1, turned)).toBe(tieKey({ ver: 4 }, 0, cell));

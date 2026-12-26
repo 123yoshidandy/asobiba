@@ -262,6 +262,16 @@ export function planAction(s, seat, i, act, cells = reachable(s, seat, i), all =
     const options = all.filter(o => isAttack(u.moves[o.move]));
     const cell = (c) => tieKey(s, seat, c);
     if (act === 'wait' || foes.length === 0) return stay(u);
+    // 版5の2つは、狙える敵がいなければ null（戦術ルールは次の行へ）
+    if (act === 'ko' || act === 'weakness') {
+        const them = unitsOf(s, 1 - seat);
+        const list = options.filter(o => {
+            const t = them[o.target];
+            const hit = strike(s, seat, u, t, u.moves[o.move], (ROLL_MIN + ROLL_MAX) / 2, o.to);
+            return !t.guard && (act === 'ko' ? hit.damage >= t.hp : hit.eff > 1 && hit.damage > 0);
+        });
+        return list.length ? asCommand(best(cell, list, o => o.exp)) : null;
+    }
     if (act === 'heal') return planHeal(s, seat, i) ?? planAction(s, seat, i, 'kite', cells, all);
     if (act === 'support') return planSupport(s, seat, i, all) ?? planAction(s, seat, i, 'nearest', cells, all);
     if (act === 'kite') {
@@ -297,8 +307,12 @@ export function planTactics(s, seat, i, rules = unitsOf(s, seat)[i].rules ?? [])
     const all = attackOptions(s, seat, i, cells);
     const moves = unitsOf(s, seat)[i].moves;
     const options = all.filter(o => isAttack(moves[o.move]));
-    const rule = rules.find(r => conditionMet(s, seat, i, r.cond, options));
-    return { ...planAction(s, seat, i, rule?.act ?? 'nearest', cells, all), rule: rule ? rules.indexOf(rule) : null };
+    for (const [n, rule] of rules.entries()) {
+        if (!conditionMet(s, seat, i, rule.cond, options)) continue;
+        const plan = planAction(s, seat, i, rule.act, cells, all);
+        if (plan) return { ...plan, rule: n };
+    }
+    return { ...planAction(s, seat, i, 'nearest', cells, all), rule: null };
 }
 
 // 決着の判定用：残りHPの割合の合計

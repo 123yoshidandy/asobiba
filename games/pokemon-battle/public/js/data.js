@@ -218,7 +218,7 @@ export function startCell(seat, i) {
 
 /* ---- ここから決まりの版2（options.rules = 2）で使うもの。版1は上の内容だけで動く ---- */
 
-export const RULES_VERSION = 4;   // 新しく始める対戦の版
+export const RULES_VERSION = 5;   // 新しく始める対戦の版
 export const MOVE_SLOTS2 = 4;
 export const STAB = 1.5;          // 技とポケモンのタイプが同じときの倍率
 export const GRASS_ACC = 0.75;    // 草むらにいる相手への命中の倍率
@@ -339,7 +339,16 @@ export const poolOf = (id, ver = 1) => (ver >= 2 ? [...SPECIES[id].pool, ...SPEC
 export const CONDITIONS2 = { ...CONDITIONS, canKo: 'たおせる敵が射程内', weakness: '弱点をつける敵が射程内' };
 export const ACTIONS2 = { ...ACTIONS, heal: '回復・まもる', support: '補助技を使う' };
 export const conditionsOf = (ver = 1) => (ver >= 2 ? CONDITIONS2 : CONDITIONS);
-export const actionsOf = (ver = 1) => (ver >= 2 ? ACTIONS2 : ACTIONS);
+export const actionsOf = (ver = 1) => (ver >= 5 ? ACTIONS5 : ver >= 2 ? ACTIONS2 : ACTIONS);
+// 版5で足した行動。狙える敵がいなければ、次の行へ進む
+export const ACTIONS5 = { ...ACTIONS2, ko: 'たおせる敵を攻撃', weakness: '弱点をつける敵を攻撃' };
+export const SKIPPABLE = ['ko', 'weakness'];
+// 最初の編成の戦術ルール（CPU・ジム・ファクトリーは DEFAULT_RULES2 のまま）
+export const START_RULES = [
+    { cond: 'lowHp', act: 'heal' },
+    { cond: 'always', act: 'weakness' },
+    { cond: 'inRange', act: 'weakest' }
+];
 export const DEFAULT_RULES2 = [
     { cond: 'lowHp', act: 'heal' },
     { cond: 'inRange', act: 'weakest' },

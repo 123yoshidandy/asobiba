@@ -131,7 +131,7 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 .rules { display: flex; flex-direction: column; gap: 5px; }
 .rule-row { display: flex; align-items: center; gap: 4px; }
 .rule-no { flex: none; width: 18px; color: var(--accent); font-weight: 800; }
-.rule-row select { flex: 1; min-width: 0; height: 38px; padding: 0 4px; border: 1px solid var(--panel-line); border-radius: 8px; background: #22324f; font-size: 13px; }
+.rule-row select { flex: 1; min-width: 0; height: 38px; padding: 0 4px; border: 1px solid var(--panel-line); border-radius: 8px; background: #22324f; font-size: 12px; }
 .rule-off { flex: 1; text-align: center; color: var(--muted); }
 
 /* ---- 対戦 ---- */
