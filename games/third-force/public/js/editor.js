@@ -58,6 +58,7 @@ export function createEditor({ onChange = () => {}, onSound = () => {} } = {}) {
     let lineIndex = -1;     // シートで開いている行
     let slot = null;        // シートで直している部分（'c0'・'c1'・'act'）
     let recommended = -1;   // ヒントで直した行（印を付ける）
+    let recommendedFormation = -1; // ヒントで中身を直した編成
     let recommendedArm = null; // ヒントで直した兵器（印を付ける）
     let beforeHint = null;  // ヒントを入れる前の戦術。ほかの直しをするまで「元に戻す」で戻せる
 
@@ -149,7 +150,7 @@ export function createEditor({ onChange = () => {}, onSound = () => {} } = {}) {
                 <button type="button" class="icon-button" data-form="${i}" data-member="${j}" data-remove="member" aria-label="外す" title="外す"${f.length <= 1 ? ' disabled' : ''}><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
             </div>${blocked[j] ? `<p class="note warn">！ ${ARMS[m.type].name}（高さ${m.y}）は上の兵器と近いので、ふつうは出撃しません。差を${OVERLAP + 1}以上に</p>` : ''}`).join('');
             const cost = f.reduce((sum, m) => sum + ARMS[m.type].cost, 0);
-            return `<div class="formation">
+            return `<div class="formation${i === recommendedFormation ? ' recommended' : ''}">
                 <div class="formation-head"><span>${FORMATION_NAMES[i]}（${cost}）</span>
                     <button type="button" class="icon-button" data-form="${i}" data-remove="formation" aria-label="編成を消す" title="${used(i) ? '使っている行があるので消せません' : '編成を消す'}"${used(i) || i !== draft.formations.length - 1 ? ' disabled' : ''}><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
                 </div>
@@ -325,6 +326,7 @@ export function createEditor({ onChange = () => {}, onSound = () => {} } = {}) {
             if (!beforeHint) return;
             draft = beforeHint;
             recommended = -1;
+            recommendedFormation = -1;
             recommendedArm = null;
             return finish('cancel');
         }
@@ -406,6 +408,7 @@ export function createEditor({ onChange = () => {}, onSound = () => {} } = {}) {
             tab = firstTab;
             recommended = -1;
             recommendedArm = null;
+            recommendedFormation = -1;
             beforeHint = null;
             render();
         },
@@ -419,7 +422,10 @@ export function createEditor({ onChange = () => {}, onSound = () => {} } = {}) {
             draft = { ...structuredClone(change.tactic), name: previous.name };
             recommended = change.line ?? -1;
             recommendedArm = change.arm ?? null;
-            tab = change.arm ? 'arms' : 'rules';
+            // 編成の中身を変えた直しは、編成のタブを開いて印を付ける
+            const before = normalizeTactic(previous).formations;
+            recommendedFormation = change.tactic.formations.findIndex((f, i) => JSON.stringify(f) !== JSON.stringify(before[i]));
+            tab = change.arm ? 'arms' : recommendedFormation >= 0 ? 'formations' : 'rules';
             changed();
             beforeHint = previous;
             render();

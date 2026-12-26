@@ -3,7 +3,8 @@ import { COMMAND_MARK_KEY, loadMarks, stageOfFoe, markResult, markTally } from '
 import { STAGES, BASE_COUNT } from '../public/js/stages.js';
 import { normalizeTactic } from '../public/js/rules.js';
 import { normalizeManual } from '../public/js/command.js';
-import { BUILTIN } from '../public/js/cpu-tactics.js';
+import { BUILTIN, cpuTactic, CPU_LEVELS } from '../public/js/cpu-tactics.js';
+import { foeIdOf } from '../public/js/command-screen.js';
 
 const data = new Map();
 globalThis.localStorage = {
@@ -19,6 +20,12 @@ describe('指揮の印', () => {
     it('相手の戦術から、ステージが分かる。組み込みの相手は null', () => {
         for (const stage of STAGES) expect(stageOfFoe(stage.tactic)).toBe(stage.id);
         for (const tactic of Object.values(BUILTIN)) expect(stageOfFoe(tactic)).toBe(null);
+    });
+
+    it('対戦の相手の戦術から、相手の id が分かる', () => {
+        expect(foeIdOf(STAGES[3].tactic)).toBe(`stage:${STAGES[3].id}`);
+        for (const l of CPU_LEVELS) expect(foeIdOf(cpuTactic(l.id))).toBe(`level:${l.id}`);
+        expect(foeIdOf(normalizeTactic({ ...BUILTIN.sample, rules: [] }))).toBe(null);
     });
 
     it('手伝いなしで勝つと、印が残る', () => {
