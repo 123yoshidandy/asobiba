@@ -90,7 +90,10 @@ export const SCREENS = {
         { scene: '合う並び順を探す：勧め', name: 'trial-order', click: ['#open-gym', '[data-gym="g3"]', '#foe-trial', '[data-order="run"]', '#trial-order .trial-verdict'], restart: true, wait: 90000, store: { 'pokemon-battle.gym': { g1: 1, g2: 1 }, 'pokemon-battle.team': null }, scroll: '#trial-order .trial-verdict' },
         { scene: '合う並び順を探す：入れたあと', name: 'trial-order-applied', click: '[data-order="apply"]', scroll: '#trial-order .trial-verdict' },
         // 最初の編成は、ジム4に自動ではまず勝てない（まれに勝つと、この場面は撮れない）
-        { scene: 'ジムで負けた結果', name: 'gym-lost', click: ['#open-gym', '[data-gym="g4"]', '#foe-start', '.order-tip'], restart: true, wait: 240000, store: { 'pokemon-battle.gym': { g1: 1, g2: 1, g3: 1 }, 'pokemon-battle.team': null, 'pokemon-battle.settings': { level: 'normal', auto: true } } }
+        { scene: 'ジムで負けた結果', name: 'gym-lost', click: ['#open-gym', '[data-gym="g4"]', '#foe-start', '.order-tip'], restart: true, wait: 240000, store: { 'pokemon-battle.gym': { g1: 1, g2: 1, g3: 1 }, 'pokemon-battle.team': null, 'pokemon-battle.settings': { level: 'normal', auto: true } } },
+        // 最初の編成で四天王2を相手にすると、並び順の勧めはなく、入れ替えの勧めが出る（同じ条件なら同じ結果）
+        { scene: '1匹の入れ替えを探す：勧め', name: 'trial-swapin', click: ['#open-gym', '[data-gym="e2"]', '#foe-trial', '[data-order="run"]', '[data-swapin="run"]', '#trial-order .trial-verdict'], restart: true, wait: 120000, store: { 'pokemon-battle.gym': { g1: 1, g2: 1, g3: 1, g4: 1, g5: 1, g6: 1, g7: 1, g8: 1, e1: 1 }, 'pokemon-battle.team': null }, scroll: '#trial-order .trial-verdict' },
+        { scene: '1匹の入れ替えを探す：入れたあと', name: 'trial-swapin-applied', click: '[data-swapin="apply"]', scroll: '#trial-order .trial-verdict' }
     ],
     'third-force': [
         { scene: '勝ち抜きの一覧', name: 'stages', click: '#open-stages' },
