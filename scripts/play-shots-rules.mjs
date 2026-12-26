@@ -225,8 +225,9 @@ export const SCREENS = {
         // 連破（上の12人を突破すると開く）
         { scene: '連破：開く前の入口', name: 'streak-locked', click: '#open-stages', restart: true, store: { 'thirdforce.stages': { v: 1, stars: { wave: 1 } } } },
         { scene: '連破：始める前', name: 'streak', click: ['#open-stages', '#stages-streak'], restart: true, store: { 'thirdforce.stages': { v: 1, stars: { wave: 1, edge: 1, wall: 1, sky: 1, decoy: 1, air: 1, fort: 1, charge: 1, tide: 1, range: 1, counter: 1, boss: 1 } }, 'thirdforce.settings': { tactic: 'b:sample' } } },
-        { scene: '連破：結果', name: 'streak-result', click: ['#streak-start', '#streak-skip', '#streak-summary .streak-count'], wait: 60000 },
-        { scene: '連破：直す画面', name: 'streak-edit', click: '[data-streak="edit"]' }
+        { scene: '連破：結果', name: 'streak-result', click: ['#streak-start', '#streak-summary .streak-count'], wait: 60000 },
+        { scene: '連破：直す画面', name: 'streak-edit', click: '[data-streak="edit"]' },
+        { scene: '勝ち抜きの一覧：入口が全部ある', name: 'stages-entries', click: '#open-stages', restart: true, store: { 'thirdforce.stages': { v: 1, stars: { wave: 1, edge: 1, wall: 1, sky: 1, decoy: 1, air: 1, fort: 1, charge: 1, tide: 1, range: 1, counter: 1, boss: 1, turn: 1, rush: 1, zenith: 1, mirror: 1, cycle: 1, sniper: 1 } } } }
     ]
 };
 
