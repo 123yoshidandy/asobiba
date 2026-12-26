@@ -139,11 +139,15 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
     }
 
     let shown = null; // 結果のダイアログが指している対戦
+    let openedAt = 0; // 結果を開いた時刻。「結果だけ」の二度押しで、結果のボタンまで押さない
 
     function openResult(state) {
         shown = state;
         const dialog = $('stage-result-dialog');
-        if (!dialog.open) dialog.showModal();
+        if (!dialog.open) {
+            dialog.showModal();
+            openedAt = performance.now();
+        }
         dialog.scrollTop = 0;
     }
 
@@ -206,6 +210,9 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
     $('stage-edit').addEventListener('click', () => { $('stage-dialog').close(); editTactic(myTactic(), selected); });
     $('stage-close').addEventListener('click', () => { $('stage-dialog').close(); sound('cancel'); });
 
+    $('stage-result-dialog').addEventListener('click', (event) => {
+        if (event.detail > 0 && performance.now() - openedAt < 450) event.stopPropagation();
+    }, true);
     $('stage-result-buttons').addEventListener('click', (event) => {
         const go = event.target.closest('[data-go]')?.dataset.go;
         if (!go || !shown) return;
