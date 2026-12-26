@@ -1,5 +1,6 @@
 // 対局の途中と終局の画面を撮る（scripts/play-shots.mjs）の、ブラウザを使わない部分。テストは scripts/play-shots.test.mjs
 import { seatOf } from './end-check-rules.mjs';
+import { createGame, advanceTo } from '../games/loop-land/public/js/game.js';
 
 export const RATIOS = [0.5, 0.9];
 // --scenes で選ぶ場面。play は、指定がないときと同じ、途中と終局の画面
@@ -46,12 +47,22 @@ const HINT_PAIR = [{
     }
 }];
 
+// ぐるり陣地の、1分たった局面（自分は陣地の外に線を引いている）。CPU だけで進めてから、席0を人に替える
+function loopLandMiddle() {
+    const seat = () => ({ isCPU: true, level: 'strong' });
+    const state = advanceTo(createGame({ seed: 8, level: 'strong', mode: 'timed', players: Array.from({ length: 6 }, seat) }), 3600);
+    Object.assign(state.players[0], { isCPU: false, ai: null });
+    state.log.push([0, 0, 1]);
+    return state;
+}
+
 export const SCREENS = {
     'loop-land': [
         // 何も操作しないと、盤の端に沿って回り、自分の線に当たって終わる
         { scene: '始めた直後', name: 'count', click: '#start' },
-        { scene: '一時停止', name: 'pause', click: ['#count[hidden]', '#pause'], wait: 20000 },
-        { scene: 'やられた結果', name: 'result', click: ['#resume-game', '#result[open] #result-title'], wait: 90000 },
+        { scene: '一時停止', name: 'pause', click: '#pause' },
+        { scene: 'やられた結果', name: 'result', click: ['#resume-game', '#result-title'], wait: 90000 },
+        { scene: '1分たった盤（続きから）', name: 'middle', click: '#resume', restart: true, store: { get 'loop-land.save'() { return loopLandMiddle(); } } },
         { scene: '3分勝負を選んだタイトル', name: 'timed', click: '[data-mode="timed"]', restart: true }
     ],
     'pokemon-battle': [
