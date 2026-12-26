@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { hitsToKill, hitChanges, nextHitLevel, HIT_STATS } from '../public/js/hits.js';
 import { ARMS, ARM_TYPES, canHit } from '../public/js/arms.js';
 import { boostStats, specOf, BOOST_MAX_LEVEL } from '../public/js/boost.js';
+import { STAGES } from '../public/js/stages.js';
 import { createBattle, step } from '../public/js/battle.js';
 
 // 撃つ側と撃たれる側を1体ずつ出して、実際の対戦の計算で、倒すまでの発数を数える
@@ -54,6 +55,36 @@ describe('倒すのに要る発数', () => {
         }
         for (const stat of ['speed', 'range', 'bullets']) expect(hitChanges('tank', stat, 3)).toEqual([]);
         expect(hitChanges('tank', 'life', 0)).toEqual([]);
+    });
+
+    it('強化を使う勝ち抜きの相手には、相手の強化込みで数え、実際の対戦の発数と合う', () => {
+        const boosted = STAGES.filter((s) => s.tactic.boost);
+        expect(boosted.length).toBeGreaterThan(0);
+        let differs = false;
+        for (const { tactic: { boost } } of boosted) {
+            for (const shooter of ARM_TYPES) {
+                for (const target of ARM_TYPES.filter((t) => canHit(ARMS[shooter], ARMS[t]))) {
+                    const foeLife = boost[target]?.life ?? 0;
+                    const foeAttack = boost[shooter]?.attack ?? 0;
+                    if (boostStats(shooter).includes('attack')) {
+                        // 自分が撃つ側：相手の体力の強化が効く
+                        const before = shotsInBattle(shooter, target, 0, foeLife);
+                        const after = shotsInBattle(shooter, target, 3, foeLife);
+                        const change = hitChanges(shooter, 'attack', 3, boost).find((c) => c.type === target);
+                        expect(change ? [change.before, change.after] : [before, before]).toEqual([before, after]);
+                        differs ||= before !== shotsInBattle(shooter, target, 0, 0);
+                    }
+                    if (boostStats(target).includes('life')) {
+                        // 自分が撃たれる側：相手の攻撃の強化が効く
+                        const before = shotsInBattle(shooter, target, foeAttack, 0);
+                        const after = shotsInBattle(shooter, target, foeAttack, 3);
+                        const change = hitChanges(target, 'life', 3, boost).find((c) => c.type === shooter);
+                        expect(change ? [change.before, change.after] : [before, before]).toEqual([before, after]);
+                    }
+                }
+            }
+        }
+        expect(differs).toBe(true);
     });
 
     it('次に結果が変わる段を返す', () => {
