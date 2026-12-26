@@ -4,6 +4,7 @@
  * - thirdforce.settings：タイトル画面の選択（自分の戦術・相手）
  * - thirdforce.save：続きから（対戦中の記録と tick）
  * - thirdforce.league：総当たりの顔ぶれ
+ * - thirdforce.card：通信簿の前回の成績（card.js）
  * - thirdforce.draft：編集中の戦術の下書き（前の版は thirdforce.save に入れていた。起動時に移す）
  */
 
@@ -69,11 +70,11 @@ export const saveRulesets = (list) => store.save(KEYS.rulesets, list.slice(0, MA
 export const newId = () => `t${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
 
 // 編集の下書き。どこから直しに来たか（勝ち抜きの相手・しばり・総当たり・対 CPU の強さ）も残し、「続きから」で同じ所に戻す
-export function draftRecord({ id, draft, stage = null, bind = false, league = false, level = null }) {
+export function draftRecord({ id, draft, stage = null, bind = false, league = false, card = false, level = null }) {
     return {
         kind: 'edit', id, draft,
         ...(stage ? { stage, ...(bind ? { bind: true } : {}) } : {}),
-        ...(league ? { from: 'league' } : {}),
+        ...(card ? { from: 'card' } : league ? { from: 'league' } : {}),
         ...(level ? { level } : {})
     };
 }
@@ -81,5 +82,5 @@ export function draftRecord({ id, draft, stage = null, bind = false, league = fa
 // 下書きの「どこから」。項目のない前の下書きや、いなくなった id は、戦術の一覧から来たことにする
 export function draftOrigin(save, isStage, isLevel) {
     const stage = isStage(save?.stage) ? save.stage : null;
-    return { stage, bind: Boolean(stage) && save.bind === true, league: !stage && save?.from === 'league', level: isLevel(save?.level) ? save.level : null };
+    return { stage, bind: Boolean(stage) && save.bind === true, league: !stage && save?.from === 'league', level: isLevel(save?.level) ? save.level : null, ...(save?.from === 'card' ? { card: true } : {}) };
 }

@@ -3,10 +3,11 @@
  * 画面を離れたら計算を止める。記録や成績には数えない
  */
 
-import { GAMES_PER_PAIR, MIN_ENTRIES, MAX_ENTRIES, pairsOf, playPair, standings, gameToWatch, sanitizeSelection } from './league.js';
+import { GAMES_PER_PAIR, MIN_ENTRIES, MAX_ENTRIES, pairsOf, standings, gameToWatch, sanitizeSelection } from './league.js';
 import { BUILTIN, BUILTIN_LIST, builtinTactic } from './cpu-tactics.js';
 import { STAGES, loadProgress } from './stages.js';
 import { KEYS, store } from './storage.js';
+import { runJobs } from './league-run.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -64,42 +65,6 @@ export function createLeagueScreen({ rulesets, watch, edit, sound }) {
         job = null;
     }
 
-    // tactics の全部の組を流す。1組ごとに onGames。Worker が動かなければ、画面の側で1組ずつ流す
-    function compute(tactics, onGames, onError) {
-        let worker = null;
-        let timer = null;
-        let count = 0;
-        const direct = () => {
-            worker?.terminate();
-            worker = null;
-            const pairs = pairsOf(tactics.length);
-            const next = () => {
-                try {
-                    const [i, j] = pairs[count++];
-                    const games = playPair(tactics[i], tactics[j]);
-                    if (count < pairs.length) timer = setTimeout(next, 0);
-                    onGames(games);
-                } catch (error) {
-                    onError(error.message);
-                }
-            };
-            timer = setTimeout(next, 0);
-        };
-        try {
-            worker = new Worker(new URL('./league-worker.js', import.meta.url), { type: 'module' });
-            worker.addEventListener('message', ({ data }) => {
-                if (data.error) { onError(data.error); return; }
-                count++;
-                onGames(data.games);
-            });
-            worker.addEventListener('error', () => { if (count === 0) direct(); else onError('計算できませんでした'); });
-            worker.postMessage({ tactics });
-        } catch {
-            direct();
-        }
-        return { stop: () => { worker?.terminate(); clearTimeout(timer); } };
-    }
-
     function start() {
         const entries = entriesOf(selected);
         if (entries.length < MIN_ENTRIES || job) return;
@@ -113,7 +78,7 @@ export function createLeagueScreen({ rulesets, watch, edit, sound }) {
         progress();
         view('progress');
         sound('select');
-        job = compute(entries.map((e) => e.tactic), (games) => {
+        job = runJobs(entries.map((e) => e.tactic), pairsOf(entries.length), (games) => {
             pairs.push(games);
             progress();
             if (pairs.length < total) return;
