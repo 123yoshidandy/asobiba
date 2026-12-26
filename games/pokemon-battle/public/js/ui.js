@@ -21,7 +21,7 @@ import { listHtml, foeHtml, resultHtml, gymLabel } from './gym-view.js';
 import * as Factory from './factory.js';
 import Game from './game.js';
 import { startReview } from './review-thread.js';
-import { reviewHtml } from './review-view.js';
+import { reviewHtml, turningHtml } from './review-view.js';
 import { createGameView } from './game-view.js';
 import { introHtml, draftHtml, readyHtml, swapHtml, overHtml } from './factory-view.js';
 import PuzzleController, { puzzleById, loadSolved, recordSolved, isOpenPuzzle } from './puzzle.js';
@@ -106,6 +106,8 @@ const moveLine = (moveId) => {
     return `<span class="type" style="background:${TYPES[m.type].color}">${TYPES[m.type].name}</span><b>${m.name}</b><small>${cat}${moveNumbers(moveId)}${effect ? `・${effect}` : ''}</small>`;
 };
 const rulesText = (rules) => (rules.length ? rules.map((r, i) => `${'①②③'[i]}${CONDITIONS2[r.cond]}→${ACTIONS5[r.act]}`).join(' ') : 'ルールなし（最も近い敵を攻撃）');
+// 負けた結果の窓の「分かれ目」の場所（あとから入るので、高さを先に取っておく）
+const TURNING_BOX = '<div class="result-turn" id="result-turn"></div>';
 
 export default class UI {
     constructor() {
@@ -1590,10 +1592,11 @@ export default class UI {
         const next = gym && r.winner === me ? nextGym(gym) : null;
         if (!this.controller?.isOnline && this.controller?.factory) return this.openFactoryResult(title, row(me) + row(1 - me));
         const review = this.reviewItem();
+        const lost = r.winner === 1 - me && review.length > 0;
         this.openSheet({
             kind: 'result',
             title: gym && r.winner === me ? '突破！' : title,
-            html: `<p class="sheet-text">${END_REASONS[r.reason]}（${v.round}ターン）</p>${gym ? resultHtml(gym, r, v.round) : ''}${row(me)}${row(1 - me)}`,
+            html: `<p class="sheet-text">${END_REASONS[r.reason]}（${v.round}ターン）</p>${lost ? TURNING_BOX : ''}${gym ? resultHtml(gym, r, v.round) : ''}${row(me)}${row(1 - me)}`,
             items: [
                 ...(next ? [{ label: '次の相手', primary: true, run: () => this.showFoe(next.id) }] : []),
                 ...(gym ? [{ label: 'ジム一覧', run: () => this.showGyms() }] : []),
@@ -1605,15 +1608,18 @@ export default class UI {
                 { label: '盤面を見る', run: () => this.closeSheet() }
             ]
         });
+        if (lost) this.findTurning();
     }
 
     openFactoryResult(title, rows) {
         const run = Factory.loadRun();
         const won = run?.phase === 'swap';
+        const v = this.view;
+        const lost = v.result.winner === 1 - (v.you ?? 0) && this.reviewItem().length > 0;
         this.openSheet({
             kind: 'result',
             title,
-            html: `<p class="sheet-text">${run?.streak ?? 0} 連勝（最高記録 ${Factory.loadBest()} 連勝）</p>${rows}`,
+            html: `<p class="sheet-text">${run?.streak ?? 0} 連勝（最高記録 ${Factory.loadBest()} 連勝）</p>${lost ? TURNING_BOX : ''}${rows}`,
             items: [
                 { label: won ? '入れ替えへ' : 'ファクトリーへ', primary: true, run: () => this.showFactory() },
                 { label: 'ホーム', id: 'result-home', run: () => this.showTitle() },
@@ -1621,9 +1627,25 @@ export default class UI {
                 { label: '盤面を見る', run: () => this.closeSheet() }
             ]
         });
+        if (lost) this.findTurning();
     }
 
     // ---- ふり返り ----
+
+    // 負けた結果の窓：調べ終わっていれば1行を出し、まだなら裏で調べ始める（窓は待たせない）
+    findTurning() {
+        $('sheet-body').onclick = (event) => {
+            const button = event.target.closest('[data-turning]');
+            if (button && this.review?.data) this.showScene(Number(button.dataset.turning), 'actual');
+        };
+        this.startAnalysis();
+        this.showTurning();
+    }
+
+    showTurning() {
+        const box = $('result-turn');
+        if (box && this.review?.data) box.innerHTML = turningHtml(this.review.data);
+    }
 
     // 結果の窓のボタン。版3の、この端末の対戦だけ（オンラインは記録が手元になく、前の版は特性のない決まりのため）
     reviewItem() {
@@ -1634,10 +1656,7 @@ export default class UI {
 
     openReview() {
         if (this.sheetKind === 'review') return;
-        const record = this.controller.game.persist();
         if (this.review?.data) return this.openReviewList();
-        this.endReview();
-        this.review = { record, data: null };
         music.play('select');
         this.openSheet({
             kind: 'review',
@@ -1645,8 +1664,15 @@ export default class UI {
             html: '<p class="sheet-text" id="review-progress" role="status">調べています…</p><progress id="review-bar" class="rv-bar" max="1" value="0"></progress>',
             items: [{ label: 'やめる', run: () => { this.endReview(); this.openResult(); } }]
         });
-        const current = this.review;
-        current.stop = startReview(record, 0, {
+        this.startAnalysis();
+    }
+
+    // 対戦を1回だけ調べる。届いたときに開いている窓（ふり返りか結果）にだけ出し、閉じていれば持っておく
+    startAnalysis() {
+        if (this.review) return;
+        const current = { record: this.controller.game.persist(), data: null };
+        this.review = current;
+        current.stop = startReview(current.record, 0, {
             onProgress: ({ done, total }) => {
                 if (this.review !== current || this.sheetKind !== 'review') return;
                 $('review-progress').textContent = `調べています… ${done}/${total}手`;
@@ -1655,11 +1681,14 @@ export default class UI {
             onDone: (data) => {
                 if (this.review !== current) return;
                 current.data = data;
-                this.openReviewList();
+                if (this.sheetKind === 'review') this.openReviewList();
+                else if (this.sheetKind === 'result') this.showTurning();
             },
             onError: () => {
                 if (this.review !== current) return;
+                const asked = this.sheetKind === 'review';
                 this.endReview();
+                if (!asked) return;
                 this.openResult();
                 this.toast('ふり返りを作れませんでした');
             }

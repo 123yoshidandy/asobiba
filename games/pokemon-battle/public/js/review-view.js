@@ -19,6 +19,21 @@ function chart(points) {
     return `<ol class="rv-chart">${rows}</ol>`;
 }
 
+// 負けた結果の窓に出す1行は、差が「大きい」以上の場面だけ
+export const NOTABLE_LOSS = 1;
+
+// 差がいちばん大きい場面の番号。目立った場面がなければ null
+export function turningPoint({ picks }) {
+    let top = null;
+    picks.forEach((p, i) => { if (p.loss >= NOTABLE_LOSS && (top === null || p.loss > picks[top].loss)) top = i; });
+    return top;
+}
+
+export function turningHtml(data) {
+    const at = turningPoint(data);
+    return at === null ? '' : `<button type="button" class="rv-pick rv-turning" data-turning="${at}">分かれ目は${data.picks[at].turn}ターン目。この場面を見る</button>`;
+}
+
 export function reviewHtml({ points, picks, luck }) {
     const list = picks.length
         ? picks.map((p, i) => `<button type="button" class="rv-pick" data-review="${i}">
