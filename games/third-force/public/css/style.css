@@ -242,6 +242,7 @@ a.link { display: inline-flex; align-items: center; min-height: 44px; color: var
 .result-counts { margin: 0 0 12px; padding-left: 1.6em; font-size: 13px; display: flex; flex-direction: column; gap: 3px; }
 .result-counts li span { color: var(--accent); font-weight: 700; margin-left: 6px; white-space: nowrap; }
 .result-counts li.off { opacity: .5; }
+.result-review { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 .result-links { display: flex; justify-content: center; gap: 20px; margin-top: 8px; }
 .result-links #hint-from-result { color: var(--accent); }
 .help { font-size: 14px; line-height: 1.65; }

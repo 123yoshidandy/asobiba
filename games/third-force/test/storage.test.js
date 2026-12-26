@@ -69,6 +69,8 @@ describe('下書きの「どこから」', () => {
         expect(origin(draftRecord({ ...base, stage: 'edge', card: true }))).toEqual({ ...none, stage: 'edge', card: true });
         // 挑戦状から直しに来たときは、相手と受け取った画面を残す
         expect(origin(draftRecord({ ...base, share: 'abc', back: 'tactics' }))).toEqual({ ...none, share: 'abc', back: 'tactics' });
+        // 共有された戦術を見ているだけの下書きは、その印を残す
+        expect(origin(draftRecord({ ...base, seen: true }))).toEqual({ ...none, seen: true });
         expect(draftRecord(base)).toEqual({ kind: 'edit', ...base });
     });
 
