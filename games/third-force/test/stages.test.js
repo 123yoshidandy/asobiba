@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { STAGES, STAR_LINES, judge, loadProgress, recordStage, isOpen, totalStars, PROGRESS_KEY } from '../public/js/stages.js';
+import { STAGES, BASE_COUNT, STAR_LINES, judge, loadProgress, recordStage, isOpen, upperOpen, allCleared, totalStars, PROGRESS_KEY } from '../public/js/stages.js';
 import { observe, summarize, report, MONEY_LEFT } from '../public/js/report.js';
 import { normalizeTactic, emptyTactic } from '../public/js/rules.js';
 import { decodeTactic, encodeTactic } from '../public/js/codec.js';
@@ -15,9 +15,11 @@ globalThis.localStorage = {
 };
 
 describe('勝ち抜きの相手', () => {
-    it('10〜12 人で、id とシードが重ならず、戦術はエディタで作れる形', () => {
-        expect(STAGES.length).toBeGreaterThanOrEqual(10);
-        expect(STAGES.length).toBeLessThanOrEqual(12);
+    it('12 人と上級編の 6 人で、id とシードが重ならず、戦術はエディタで作れる形', () => {
+        expect(BASE_COUNT).toBe(12);
+        expect(STAGES.length).toBe(18);
+        expect(STAGES.slice(0, BASE_COUNT).every((s) => !s.tactic.boost)).toBe(true);
+        expect(STAGES.slice(BASE_COUNT).every((s) => s.tactic.boost)).toBe(true);
         expect(new Set(STAGES.map((s) => s.id)).size).toBe(STAGES.length);
         expect(new Set(STAGES.flatMap((s) => s.seeds)).size).toBe(STAGES.length * 3);
         for (const stage of STAGES) {
@@ -37,8 +39,11 @@ describe('勝ち抜きの相手', () => {
 
     it('1つの戦術の写しだけでは、全員は突破できない', () => {
         const tactics = [...Object.values(SOLUTIONS).map(decodeTactic), ...Object.values(BUILTIN)];
-        for (const tactic of tactics) expect(STAGES.filter((s) => judge(s, tactic).cleared).length).toBeLessThan(STAGES.length);
-    }, 60000);
+        for (const tactic of tactics) {
+            expect(STAGES.slice(0, BASE_COUNT).filter((s) => judge(s, tactic).cleared).length).toBeLessThan(BASE_COUNT);
+            expect(STAGES.slice(BASE_COUNT).filter((s) => judge(s, tactic).cleared).length).toBeLessThan(STAGES.length - BASE_COUNT);
+        }
+    }, 120000);
 });
 
 describe('突破の判定', () => {
@@ -81,6 +86,28 @@ describe('進み具合の保存', () => {
         expect(isOpen(progress, 2)).toBe(false);
         expect(loadProgress()).toEqual({ [STAGES[0].id]: 3 });
         expect(totalStars(progress)).toBe(3);
+    });
+});
+
+describe('上級編', () => {
+    beforeEach(() => data.clear());
+    const cleared = (list) => Object.fromEntries(list.map((s) => [s.id, 1]));
+
+    it('12 人を全員突破すると開き、前の版の保存もそのまま読める', () => {
+        const almost = cleared(STAGES.slice(0, BASE_COUNT - 1));
+        expect(upperOpen(almost)).toBe(false);
+        expect(isOpen(almost, BASE_COUNT)).toBe(false);
+        data.set(PROGRESS_KEY, JSON.stringify({ v: 1, stars: cleared(STAGES.slice(0, BASE_COUNT)) }));
+        const progress = loadProgress();
+        expect(totalStars(progress)).toBe(BASE_COUNT);
+        expect(upperOpen(progress)).toBe(true);
+        expect(isOpen(progress, BASE_COUNT)).toBe(true);
+        expect(isOpen(progress, BASE_COUNT + 1)).toBe(false);
+        const next = recordStage(progress, STAGES[BASE_COUNT].id, 2);
+        expect(isOpen(next, BASE_COUNT + 1)).toBe(true);
+        expect(allCleared(next)).toBe(false);
+        expect(allCleared(cleared(STAGES))).toBe(true);
+        expect(loadProgress()).toEqual(next);
     });
 });
 
