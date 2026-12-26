@@ -12,7 +12,11 @@ export const SCREENS = {
         { scene: 'ジムめぐり：相手の紹介', name: 'gym-foe', click: '[data-gym]' },
         { scene: 'ジムめぐり：対戦', name: 'gym-battle', click: '#foe-start' },
         { scene: '編成', name: 'team', click: '#open-team', restart: true },
-        { scene: '編成：1匹を直す', name: 'team-slot', click: '#slots button' }
+        { scene: '編成：1匹を直す', name: 'team-slot', click: '#slots button' },
+        { scene: 'ファクトリー：入口', name: 'factory', click: '#open-factory', restart: true },
+        { scene: 'ファクトリー：借りる', name: 'factory-draft', click: '[data-do="new"]' },
+        { scene: 'ファクトリー：次の相手', name: 'factory-ready', click: ['[data-pick="0"]', '[data-pick="1"]', '[data-pick="2"]', '[data-pick="3"]', '[data-pick="4"]', '[data-pick="5"]', '[data-do="draft"]'] },
+        { scene: 'ファクトリー：対戦', name: 'factory-battle', click: '[data-do="battle"]' }
     ],
     'third-force': [
         { scene: '勝ち抜きの一覧', name: 'stages', click: '#open-stages' },
