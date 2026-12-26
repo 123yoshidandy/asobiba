@@ -17,7 +17,8 @@ export const SCREENS = {
         { scene: 'ファクトリー：借りる', name: 'factory-draft', click: '[data-do="new"]' },
         { scene: 'ファクトリー：次の相手', name: 'factory-ready', click: ['[data-pick="0"]', '[data-pick="1"]', '[data-pick="2"]', '[data-pick="3"]', '[data-pick="4"]', '[data-pick="5"]', '[data-do="draft"]'] },
         { scene: 'ファクトリー：対戦', name: 'factory-battle', click: '[data-do="battle"]' },
-        { scene: 'ふり返り：一覧', name: 'review', click: ['#start', '#auto', '#open-review'], restart: true, wait: 240000 },
+        // 前の場面の途中の対戦が残っているので、開始は2回押す（1回目は押し間違いの確かめ）
+        { scene: 'ふり返り：一覧', name: 'review', click: ['#start', '#start', '#auto', '#open-review'], restart: true, wait: 240000 },
         { scene: 'ふり返り：盤', name: 'review-scene', click: '[data-review="0"]', wait: 20000 }
     ],
     'third-force': [
