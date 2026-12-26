@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import Game, { normalizeTeam } from '../public/js/game.js';
 import { SPECIES, SPECIES_IDS } from '../public/js/data.js';
 import * as F from '../public/js/factory.js';
-import { overLine, milestoneText } from '../public/js/factory-view.js';
+import { overLine, milestoneText, readyHtml } from '../public/js/factory-view.js';
 
 const ready = (seed = 3) => F.draft(F.newRun(seed), [0, 1, 2, 3, 4, 5]);
 const win = { winner: 0 };
@@ -78,6 +78,20 @@ describe('バトルファクトリー', () => {
         const won = F.settle(ready(seed), { options: { factory: 1 }, commands: [{ seat: 1, command: { type: 'team', team: fought } }] }, win);
         expect(F.beaten(won)[at].moves).toEqual(fought[at].moves);
         expect(F.swap(won).foe).toBe(undefined);
+    });
+
+    it('並べ替えは次の相手の前だけ。相手とシードは変わらず、保存も読める', () => {
+        const run = ready();
+        const next = F.reorder(run, 0, 5);
+        expect([next.team[0], next.team[5]]).toEqual([run.team[5], run.team[0]]);
+        expect(F.checkRun(next)).toEqual(next);
+        const [a, b] = [F.battleSetup(run, 'A'), F.battleSetup(next, 'A')];
+        expect([b.options, b.foeTeam]).toEqual([a.options, a.foeTeam]);
+        expect(b.team[0].id).toBe(a.team[5].id);
+        expect(F.reorder(run, 0, 0)).toBe(null);
+        expect(F.reorder(run, 0, 6)).toBe(null);
+        for (const phase of ['draft', 'battle', 'swap', 'over']) expect(F.reorder({ ...run, phase }, 0, 1)).toBe(null);
+        expect(readyHtml(next, 0).includes('data-pos="0"')).toBe(true);
     });
 
     it('壊れた保存は捨てる', () => {

@@ -485,6 +485,7 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 .tb-note { flex: none; margin: 0 8px 2px; }
 .team-board { flex: none; display: grid; grid-template-columns: repeat(8, 1fr); margin: 0 4px 6px; border-radius: 8px; background: rgba(255, 255, 255, .06); }
 .tb-cell { grid-row: 1; min-width: 0; height: 46px; padding: 0; display: flex; align-items: center; justify-content: center; border: 2px solid transparent; border-radius: 8px; background: none; cursor: pointer; }
+.foe-body .team-board { margin: 4px -8px 6px; } /* 本文の余白へはみ出して、360幅でも1コマ44pxにする */
 .tb-cell.on { border-color: var(--accent); background: rgba(255, 210, 80, .2); }
 .stash-row { margin: 8px 0; padding: 6px 8px; border-radius: 10px; background: rgba(255, 255, 255, .05); }
 .stash-row p { margin: 0 0 6px; font-size: 13px; }
