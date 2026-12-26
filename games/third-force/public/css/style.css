@@ -373,7 +373,10 @@ a.link { display: inline-flex; align-items: center; min-height: 44px; color: var
 
 /* ---------- 戦術の手ほどき ---------- */
 .lesson-link { padding: 4px 6px; min-height: 36px; color: var(--accent); margin: -6px 0 4px; }
-.lesson-entry { margin: 0 auto 10px; display: block; max-width: 520px; }
+/* 勝ち抜きの一覧の上の入口。通信簿がない間は、連破が2列分 */
+.stage-entries { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 8px; max-width: 520px; margin: 0 auto 12px; }
+.stage-entries > button { min-width: 0; min-height: 44px; padding-left: 6px; padding-right: 6px; font-size: 14px; }
+#stages-card[hidden] + #stages-streak { grid-column: 1 / -1; }
 .lesson-guide { flex: none; margin: 0 10px 8px; padding: 8px 10px; border-radius: 10px; background: rgba(232, 176, 74, .15); font-size: 13px; line-height: 1.5; max-height: 34dvh; overflow-y: auto; }
 .lesson-guide p { margin: 2px 0 0; }
 .lesson-guide .how { color: var(--accent); font-weight: 700; }

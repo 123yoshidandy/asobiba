@@ -1046,7 +1046,7 @@ function renderStreakEntry() {
     const open = streakOpen(loadProgress());
     const best = loadStreak();
     $('stages-streak').disabled = !open;
-    $('stages-streak').textContent = !open ? '連破：12人の全員突破で開きます' : best ? `連破（最高 ${best.n}人）` : '連破（1つの戦術で勝ち抜く）';
+    $('stages-streak').textContent = !open ? '連破：12人の全員突破で開きます' : best ? `連破（最高 ${best.n}人）` : '連破';
 }
 
 function openCard(back) {
