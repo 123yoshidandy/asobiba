@@ -4,7 +4,7 @@
  */
 
 import Shell, { $, escapeHtml } from './shell.js';
-import { KINDS, MAX_PATH } from './game.js';
+import { KINDS, MAX_PATH, MAX_TURNS } from './game.js';
 import { BOARD, R, TICK_MS, LIMIT, startDrag, stepDrag, encodePath, decodePath, distance } from './physics.js';
 import { CPU_OPTIONS } from './cpu-player.js';
 import { music } from './music.js';
@@ -53,8 +53,9 @@ export default class UI extends Shell {
     }
 
     began() {
-        this.drag = null;
-        this.anim = null;
+        // オンラインの再戦は stopped() を通らないので、前の対局の引き・演出のタイマーをここでも止める
+        this.stopDrag();
+        this.stopAnimation();
         this.sentLogs = -1;
     }
 
@@ -294,7 +295,9 @@ export default class UI extends Shell {
     }
 
     resultText(view) {
-        const note = view.players.map(p => `${p.name} ${view.scores[p.id]}点`).join('・');
+        const points = view.players.map(p => `${p.name} ${view.scores[p.id]}点`).join('・');
+        const limited = view.turns >= MAX_TURNS && view.pieces.some(p => !p.out);
+        const note = limited ? `${MAX_TURNS}番で終了。${points}` : points;
         if (view.winner === 'draw') return { title: '引き分け', note };
         const mine = !view.hotseat && view.you !== null;
         return { title: mine && view.winner === view.you ? 'あなたの勝ち！' : `${view.players[view.winner].name}の勝ち`, note };
