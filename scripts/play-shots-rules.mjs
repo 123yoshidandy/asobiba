@@ -90,6 +90,9 @@ export const SCREENS = {
         { scene: '通信簿：調べる前', name: 'card-setup', click: ['#open-tactics', '#open-card'], restart: true, store: { 'thirdforce.settings': { tactic: 'b:sample', level: 'sample' }, 'thirdforce.card': { v: 1, list: [{ name: 'サンプル', content: '前の中身', rates: { tide: [5, 15, 0], boss: [0, 20, 0], rush: [20, 0, 0], counter: [0, 20, 0], wall: [4, 16, 0] } }] } } },
         { scene: '通信簿：結果', name: 'card', click: ['#card-start', '#card-diff:not([hidden])'], wait: 120000 },
         { scene: '通信簿：相手の行を開く', name: 'card-open', click: '#card-list [data-foe]' },
+        // 何も直さずに戻ると、調べた結果と選んだ戦術がそのまま残る（消えていれば、最後の要素が見えず撮れない）
+        { scene: '通信簿：直さずに戻る', name: 'card-back', click: ['#card-list [data-act="edit"]', '#editor-back', '#card-diff:not([hidden])'] },
+        { scene: '通信簿：戻ったあとの戦術の一覧', name: 'card-back-tactics', click: '#card-back' },
         { scene: '勝ち抜き：全員突破のあとの一覧', name: 'stages-all', click: '#open-stages', restart: true, store: { 'thirdforce.stages': { v: 1, stars: Object.fromEntries(['wave', 'edge', 'wall', 'sky', 'decoy', 'air', 'fort', 'charge', 'tide', 'range', 'counter', 'boss', 'turn', 'rush', 'zenith', 'mirror', 'cycle', 'sniper'].map((id) => [id, 1])) } } },
         // 動かない行と、重なる編成のある戦術を、保存に入れておく
         {
