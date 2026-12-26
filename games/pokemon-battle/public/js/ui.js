@@ -278,7 +278,8 @@ export default class UI {
             buttons = button('new', '挑戦する');
         } else if (run.phase === 'draft') {
             html = draftHtml(Factory.candidates(run.seed), this.picks);
-            buttons = button('draft', `この${TEAM_SIZE}匹を借りる`, 'primary', this.picks.length !== TEAM_SIZE);
+            const rest = TEAM_SIZE - this.picks.length;
+            buttons = button('draft', rest ? `あと${rest}匹選ぶ` : `この${TEAM_SIZE}匹を借りる`, 'primary', rest > 0);
         } else if (run.phase === 'ready') {
             html = readyHtml(run, best);
             buttons = button('quit', 'やめる', 'secondary') + button('battle', '対戦する');
