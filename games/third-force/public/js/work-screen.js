@@ -4,7 +4,7 @@
  */
 
 import { workOf, sumWork, judgeLines } from './work.js';
-import { lineText } from './rules-text.js';
+import { lineText, firedText } from './rules-text.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -28,7 +28,7 @@ export function createWorkScreen({ sound }) {
         $('work-list').innerHTML = lines.map((w, i) => {
             const save = tactic.rules[i].act.k === 'save';
             const fact = (label, value) => `<span>${label} <b>${value}</b></span>`;
-            const facts = save ? fact('動いた', `${w.fired}回`) : [
+            const facts = save ? fact('ためた時間', firedText(tactic.rules[i], w.fired)) : [
                 fact('動いた', `${w.fired}回`), fact('出した', `${w.spawned}体`), fact('使った', w.spent),
                 w.refund ? fact('退却で戻った', w.refund) : '', fact('倒した', w.killed), fact('敵陣に着いた', w.reached)
             ].join('');
