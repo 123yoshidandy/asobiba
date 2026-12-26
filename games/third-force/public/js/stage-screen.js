@@ -3,7 +3,8 @@
  * 対戦の再生は main.js の startBattle を使う。ここは、何戦目かと結果の表示を受け持つ
  */
 
-import { STAGES, STAR_TEXT, stageById, judge, loadProgress, recordStage, isOpen, totalStars } from './stages.js';
+import { STAGES, BASE_COUNT, STAR_TEXT, stageById, judge, loadProgress, recordStage, isOpen, totalStars, upperOpen, allCleared } from './stages.js';
+import { BOOST_NAMES } from './boost.js';
 import { report } from './report.js';
 import { ARMS } from './arms.js';
 
@@ -19,19 +20,26 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
     let progress = loadProgress();
     let selected = null; // 説明を開いているステージの id
 
-    const label = () => `勝ち抜き　★${totalStars(progress)}/${STAGES.length * 3}`;
+    // 星の合計の分母は、上級編が開くまでは12人ぶん
+    const total = () => `★${totalStars(progress)}/${(upperOpen(progress) ? STAGES.length : BASE_COUNT) * 3}`;
+    const label = () => `勝ち抜き　${total()}`;
 
     function renderList() {
         progress = loadProgress();
-        $('stage-total').textContent = `★${totalStars(progress)}/${STAGES.length * 3}`;
-        $('stage-list').innerHTML = STAGES.map((s, i) => {
+        $('stage-total').textContent = total();
+        const upper = upperOpen(progress);
+        const head = (text) => `<li class="stage-head list-head">${text}</li>`;
+        // 上級編は、開くまで条件だけを出す（名前も中身も出さない）
+        const cards = (upper ? STAGES : STAGES.slice(0, BASE_COUNT)).map((s, i) => {
             const open = isOpen(progress, i);
             return `<li><button type="button" class="stage-card${progress[s.id] ? ' cleared' : ''}" data-stage="${s.id}"${open ? '' : ' disabled'}>
                 <span class="no">${s.no}</span>
                 <span class="info"><b>${open ? esc(s.title) : '？？？'}</b><span>${open ? esc(s.who) : '前の相手を突破すると挑める'}</span></span>
                 ${stars(progress[s.id] ?? 0)}
             </button></li>`;
-        }).join('');
+        });
+        $('stage-list').innerHTML = `${head(`${BASE_COUNT}人抜き`)}${cards.slice(0, BASE_COUNT).join('')}${head('上級編')}${upper
+            ? cards.slice(BASE_COUNT).join('') : `<li class="stage-locked">上の${BASE_COUNT}人を全員突破すると開きます</li>`}`;
     }
 
     function openIntro(id) {
@@ -41,6 +49,9 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
         $('stage-title').textContent = `${stage.no}. ${stage.title}`;
         $('stage-quote').textContent = `${stage.who}「${stage.quote}」`;
         $('stage-hint').textContent = stage.hint;
+        const boost = Object.entries(stage.tactic.boost ?? {}).map(([type, levels]) => `${ARMS[type].name} ${Object.entries(levels).map(([k, n]) => `${BOOST_NAMES[k]}+${n}`).join('・')}`).join('、');
+        $('stage-boost').textContent = boost ? `相手の強化：${boost}` : '';
+        $('stage-boost').hidden = !boost;
         $('stage-goals').innerHTML = STAR_TEXT.map((text, i) => `<li class="${(progress[id] ?? 0) > i ? 'done' : ''}">★ ${esc(text)}</li>`).join('');
         $('stage-tactic').innerHTML = options();
         const dialog = $('stage-dialog');
@@ -117,7 +128,11 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
         const stage = stageById(state.id);
         const { series, tactic } = state;
         const first = !progress[stage.id];
+        const before = progress;
         progress = recordStage(progress, stage.id, series.stars);
+        // 節目の文は、この3戦で初めて届いたときに出す（結果を開き直しても残るように、series に覚える）
+        series.notice ??= !allCleared(before) && allCleared(progress) ? `${STAGES.length}人を全員突破！これで勝ち抜きは制覇です`
+            : !upperOpen(before) && upperOpen(progress) ? `${BASE_COUNT}人を全員突破！上級編が開きました` : '';
         renderList(); // 窓の後ろの一覧も、今の星に合わせる
         $('stage-result-title').textContent = series.cleared ? '突破！' : '突破ならず';
         $('stage-result-title').classList.toggle('win', series.cleared);
@@ -130,11 +145,11 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
             <ul class="stage-report">${lines.map((t) => `<li>${esc(t)}</li>`).join('') || '<li>あと一歩。行の順番や数を変えてみよう</li>'}</ul>`;
         const goals = series.sweep && series.stars < 3 ? `<p class="note">次の星：${esc(STAR_TEXT[2])}（今は${tactic.rules.length}行）</p>` : '';
         $('stage-result-body').innerHTML = `<p class="result-life">${esc(stage.who)}に ${series.wins}勝　${stars(series.stars)}</p>
-            <ul class="stage-games">${rows}</ul>${goals}${why}
+            ${series.notice ? `<p class="stage-notice">${esc(series.notice)}</p>` : ''}<ul class="stage-games">${rows}</ul>${goals}${why}
             <h3 class="list-head">相手が出した兵器</h3>
             <p class="stage-mix">${mix.map((m) => `<span>${esc(ARMS[m.type].name)} ${m.percent}%</span>`).join('') || '<span>なし</span>'}</p>`;
         const next = STAGES[stage.no];
-        const forward = series.cleared && next ? `<button type="button" class="${first || series.stars === 3 ? 'primary' : 'secondary'}" data-go="next-stage">次の相手へ</button>` : '';
+        const forward = series.cleared && next && isOpen(progress, stage.no) ? `<button type="button" class="${first || series.stars === 3 ? 'primary' : 'secondary'}" data-go="next-stage">次の相手へ</button>` : '';
         $('stage-result-buttons').innerHTML = `${forward}
             <button type="button" class="${series.cleared ? 'secondary' : 'primary'}" data-go="edit">戦術を直す</button>
             <button type="button" class="secondary" data-go="retry">もう一度挑む</button>`;

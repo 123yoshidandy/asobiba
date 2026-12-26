@@ -307,7 +307,164 @@ const RAW = [
     }
 ];
 
-export const STAGES = RAW.map((s, i) => ({
+
+// ---------- 上級編（12人を全員突破すると開く。相手は兵器の強化を使う） ----------
+
+const UPPER = [
+    {
+        id: 'rush', seedNo: 13, title: '止まらない足', who: 'ハヤテ大佐',
+        quote: '止めたつもりか？ もう次が来ているぞ。',
+        hint: '速くて硬い歩兵が、ロケット砲を2台連れて切れ目なく走り込む。迎え撃ちは早めに並べよう。',
+        tactic: {
+            boost: { infantry: { life: 3, speed: 3 } },
+            rules: [
+                line([threat('air', 50, ['missile'])], spawn('missile', 'target')),
+                line([threat('rocket', 100, ['rocket'])], spawn('rocket', 'target'), 0.5),
+                line([threat('ground', 25, ['cannon'])], spawn('cannon', 'target'), 0.5),
+                line([money('ge', 9500)], spawn('infantry', 'weakest'), 3),
+                line([threat('infantry', 25)], spawn('cannon', 'target'), 5),
+                line([money('ge', 3000)], form(0)),
+                line([threat('air', 150, ['missile'])], spawn('missile', 'target'), 3),
+                line([threat('infantry', 100)], spawn('cannon', 'target'), 1),
+                line([{ k: 'always' }], save)
+            ],
+            arms: {
+                rocket: { keepFrom: 'ground', keepDist: 40 },
+                missile: { advance: 'enemyBase', keepFrom: 'ground' }
+            },
+            formations: [
+                mix([['infantry', 5], ['infantry', 20], ['infantry', 35], ['infantry', 50], ['rocket', 65], ['rocket', 80], ['infantry', 95]])
+            ]
+        }
+    },
+    {
+        id: 'mirror', seedNo: 16, title: '空を数える', who: 'ヨミ准将',
+        quote: '空に何機いる？ それで、私の手は決まる。',
+        hint: 'こちらの空の兵器が2機以上なら対空ミサイル・戦闘機・戦車の隊、1機以下なら攻撃機の隊を出す。空の数で、相手の手を引き出せる。',
+        tactic: {
+            boost: { attacker: { attack: 2, speed: 2 }, fighter: { attack: 2 } },
+            rules: [
+                line([{ k: 'count', who: 'enemy', cls: 'air', op: 'ge', n: 2 }, threat('air', 75, ['fighter'])], spawn('fighter', 'target'), 3),
+                line([threat('tank', 50, ['attacker'])], spawn('attacker', 'target')),
+                line([threat('air', 150, ['missile','fighter'])], spawn('missile', 'target')),
+                line([threat('ground', 150, ['tank','attacker'])], spawn('tank', 'target')),
+                line([threat('ground', 100, ['cannon'])], spawn('cannon', 'target')),
+                line([{ k: 'count', who: 'enemy', cls: 'air', op: 'ge', n: 2 }, money('ge', 5000)], form(1)),
+                line([threat('air', 50, ['fighter'])], spawn('fighter', 'target'), 5),
+                line([{ k: 'count', who: 'enemy', cls: 'air', op: 'le', n: 1 }, money('ge', 6000)], form(0)),
+                line([{ k: 'always' }], save)
+            ],
+            arms: {
+                rocket: { advance: 'center', keepFrom: 'antiAir' },
+                missile: { advance: 'enemyBase' },
+                cannon: { advance: 'center', keepFrom: 'attacker', keepDist: 40 },
+                attacker: { advance: 'enemyBase', keepFrom: 'antiAir', keepDist: 80 },
+                fighter: { advance: 'center', keepFrom: 'ground', keepDist: 20 }
+            },
+            formations: [
+                mix([['attacker', 10], ['attacker', 37], ['attacker', 63], ['infantry', 90]]),
+                mix([['missile', 15], ['tank', 35], ['fighter', 50], ['tank', 65], ['missile', 85]])
+            ]
+        }
+    },
+    {
+        id: 'turn', seedNo: 17, title: '終盤の転換', who: 'クレハ少将',
+        quote: '前半は、くれてやってもいい。',
+        hint: '40秒までは陣地の前で固く守り、そのあと爆撃機の群れに切り替える。前半に押し込み、終盤には空を撃てる兵器を残そう。',
+        tactic: {
+            boost: { bomber: { speed: 3 }, cannon: { life: 3 } },
+            rules: [
+                line([threat('air', 100, ['missile', 'cannon'])], spawn('missile', 'target')),
+                line([threat('ground', 75, ['cannon'])], spawn('cannon', 'target')),
+                line([time('ge', 40), money('ge', 8000)], form(0), 1),
+                line([time('lt', 40), money('ge', 9000)], form(1)),
+                line([time('ge', 40), money('ge', 3000)], spawn('infantry', 'weakest'), 1),
+                line([{ k: 'always' }], save)
+            ],
+            arms: { cannon: { advance: 'home' }, missile: { advance: 'home' } },
+            formations: [
+                mix([['bomber', 5], ['bomber', 35], ['bomber', 65], ['bomber', 95]]),
+                mix([['cannon', 10], ['cannon', 30], ['cannon', 50], ['cannon', 70], ['cannon', 90]])
+            ]
+        }
+    },
+    {
+        id: 'zenith', seedNo: 18, title: '精鋭部隊', who: 'ゼン中将',
+        quote: '数はいらぬ。鍛えた兵だけで足りる。',
+        hint: '大きくためて、鍛えた戦車と戦闘機と攻撃機をまとめて出す。ためる間に攻めるか、出た所を対空と数で囲もう。',
+        tactic: {
+            boost: { tank: { life: 2, attack: 2 }, fighter: { life: 2 } },
+            rules: [
+                line([threat('air', 25, ['missile'])], spawn('missile', 'target'), 3),
+                line([threat('ground', 150, ['tank','attacker'])], spawn('tank', 'target')),
+                line([money('ge', 10000)], form(0), 3),
+                line([money('ge', 6000), time('ge', 45)], form(1), 3),
+                line([threat('air', 100)], spawn('fighter', 'target'), 5),
+                line([threat('infantry', 25, ['cannon'])], spawn('cannon', 'target'), 1),
+                line([threat('air', 50, ['missile','fighter'])], spawn('missile', 'target')),
+                line([threat('infantry', 150)], spawn('cannon', 'target'), 0.5),
+                line([{ k: 'always' }], save)
+            ],
+            arms: {
+                missile: { advance: 'center', keepFrom: 'ground', keepDist: 20 },
+                cannon: { keepFrom: 'antiAir' },
+                attacker: { keepFrom: 'attacker', keepDist: 20 },
+                fighter: { keepFrom: 'antiAir', retreat: { lowLife: 25 } }
+            },
+            formations: [
+                mix([['tank', 15], ['attacker', 30], ['fighter', 50], ['attacker', 70], ['tank', 85]]),
+                mix([['fighter', 0], ['infantry', 25], ['fighter', 75], ['infantry', 100]])
+            ]
+        }
+    },
+    {
+        id: 'cycle', seedNo: 15, title: '払い戻し', who: 'メグリ大将',
+        quote: '下がれば、まるごと戻る。何度でも出直せるのさ。',
+        hint: '傷ついた兵器は下がって消え、費用がそのまま戻る。半分まで削ったら逃がさず、一気に倒し切ろう。',
+        tactic: {
+            boost: { tank: { life: 3, speed: 3 } },
+            rules: [
+                line([threat('air', 100, ['missile'])], spawn('missile', 'target')),
+                line([threat('ground', 75, ['tank'])], spawn('tank', 'target')),
+                line([money('ge', 7000)], form(0), 1),
+                line([money('ge', 2000), chance(10)], spawn('tank', 'weakest'), 1),
+                line([{ k: 'always' }], save)
+            ],
+            arms: {
+                infantry: { keepFrom: 'antiAir', keepDist: 40 },
+                tank: { retreat: { lowLife: 50 } },
+                missile: { retreat: { noTarget: true, lowLife: 50 } },
+                attacker: { retreat: { lowLife: 50 } }
+            },
+            formations: [mix([['tank', 10], ['infantry', 25], ['tank', 50], ['infantry', 75], ['tank', 90]])]
+        }
+    },
+    {
+        id: 'sniper', seedNo: 14, title: '射程の壁', who: 'ハルカ総帥',
+        quote: 'あと一歩。その一歩が、いちばん遠いの。',
+        hint: '射程を伸ばしたロケット砲と対空ミサイルが、下がりながら撃つ。弾切れを誘うか、横に広く攻めよう。',
+        tactic: {
+            boost: { rocket: { range: 3, attack: 1 }, missile: { range: 2 } },
+            rules: [
+                line([threat('air', 150, ['missile'])], spawn('missile', 'target')),
+                line([threat('ground', 25, ['cannon'])], spawn('cannon', 'target'), 0.5),
+                line([threat('ground', 150, ['rocket'])], spawn('rocket', 'target')),
+                line([money('ge', 8000)], form(0), 3),
+                line([money('ge', 6000), time('ge', 30)], spawn('infantry', 'weakest'), 1),
+                line([{ k: 'always' }], save)
+            ],
+            arms: {
+                rocket: { advance: 'center', keepFrom: 'ground', keepDist: 60 },
+                missile: { advance: 'center', keepFrom: 'ground', keepDist: 60 }
+            },
+            formations: [mix([['rocket', 8], ['missile', 22], ['rocket', 36], ['rocket', 64], ['missile', 78], ['rocket', 92]])]
+        }
+    }
+];
+
+export const BASE_COUNT = RAW.length; // 上級編の手前の人数
+
+export const STAGES = [...RAW, ...UPPER].map((s, i) => ({
     ...s,
     no: i + 1,
     seeds: [1, 2, 3].map((k) => (s.seedNo ?? i + 1) * 1000 + k), // seedNo：並びを変えても、対戦の結果が変わらないように決めた番号
@@ -353,6 +510,12 @@ export function recordStage(progress, id, stars) {
     return next;
 }
 
-// 最初のステージと、前のステージを突破したステージ（一度突破したステージは、いつでも）に挑める
-export const isOpen = (progress, index) => index === 0 || Boolean(progress[STAGES[index]?.id] || progress[STAGES[index - 1]?.id]);
+// 12人の全員を突破したか（上級編が開く）
+export const upperOpen = (progress) => STAGES.slice(0, BASE_COUNT).every((s) => progress[s.id]);
+export const allCleared = (progress) => STAGES.every((s) => progress[s.id]);
+
+// 最初のステージと、前のステージを突破したステージ（一度突破したステージは、いつでも）に挑める。上級編の1人目は、12人の全員の突破が要る
+export const isOpen = (progress, index) => Boolean(progress[STAGES[index]?.id])
+    || (index < BASE_COUNT ? index === 0 || Boolean(progress[STAGES[index - 1]?.id])
+        : upperOpen(progress) && (index === BASE_COUNT || Boolean(progress[STAGES[index - 1]?.id])));
 export const totalStars = (progress) => Object.values(progress).reduce((sum, n) => sum + n, 0);
