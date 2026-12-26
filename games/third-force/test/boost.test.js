@@ -6,7 +6,7 @@ import { encodeTactic, decodeTactic, encodeRecord, decodeRecord } from '../publi
 import { runBattle, hashBattle, createBattle, step } from '../public/js/battle.js';
 import { createCommandBattle } from '../public/js/command.js';
 import { BUILTIN } from '../public/js/cpu-tactics.js';
-import { STAGES } from '../public/js/stages.js';
+import { STAGES, BASE_COUNT } from '../public/js/stages.js';
 
 const boosted = normalizeTactic({ ...BUILTIN.sample, boost: { tank: { life: 3, attack: 1 }, infantry: { speed: 2 } } });
 const formatOf = (code) => Buffer.from(code, 'base64url')[0];
@@ -20,7 +20,7 @@ describe('兵器の強化', () => {
         }
         expect(formatOf(encodeTactic(BUILTIN.sample))).toBe(1);
         for (const type of ARM_TYPES) expect(specOf(type, undefined)).toBe(ARMS[type]);
-        for (const stage of STAGES) expect('boost' in stage.tactic).toBe(false);
+        for (const stage of STAGES.slice(0, BASE_COUNT)) expect('boost' in stage.tactic).toBe(false);
     });
 
     it('合計・段階・振れない項目を超えると読まない', () => {
