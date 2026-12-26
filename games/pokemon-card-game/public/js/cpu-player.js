@@ -6,6 +6,7 @@
  *   ・写しでは、自分の山札とサイド、相手の山札・サイド・手札を混ぜなおす（見えないカードを知らずに判断する）
  *   ・写しの乱数は、写しごとの別の乱数（ゲームの乱数は進めない）。コインを投げる操作は、2通りの乱数の平均で見る
  *   ・1手を決めるあいだに試す操作の数に上限がある（スマホでも重くならないように）
+ * 強さ（game.level）：やさしい＝打てる手から無作為に近く選ぶ／ふつう＝下の決め方／つよい＝候補を先まで進めて比べる（CPU_STYLES）
  * 先読みで決めること：ワザ（ダメージ・きぜつ・サイド）、ワザの前の操作（ボスの指令・入れ替え・にげる・エネルギー・ダメージを上げるカード）、
  *   自分の番に出た「ポケモンを1匹選ぶ」などの選択
  * ルールで決めること：ベンチ・進化・山札を探す・山札を引く（山札が少なければ控える）・エネルギーの育て先・手札を捨てる順
@@ -14,6 +15,9 @@
 import { isBasicEnergy, hasRule, isPokemonEx, baseOfStage1, CARDS } from './card-data.js';
 import { DECKS, expandDeck } from './decks.js';
 import { createRandom, shuffle } from './random.js';
+import { createNormalizeLevel } from './cpu-levels.js';
+
+export const normalizeLevel = createNormalizeLevel();
 
 const SIM_BUDGET = 160; // 1手を決めるあいだに試す操作の数
 // 1手を決める時間の安全弁（ミリ秒）。ふだんは SIM_BUDGET（試す数）で打ち切るので、端末の速さで手が変わらない。
@@ -38,6 +42,16 @@ const SHARED = new WeakSet(Object.values(CARDS));
 export const DEFAULT_TUNING = Object.freeze({ reply: 0, next: 0, pivot: 0, energy: 0, draw: 0, rollout: 0, keep: 0, sims: 24 });
 const ROLLOUT_CANDIDATES = 12; // 進めて比べる候補の数
 const ROLLOUT_MARGIN = 80;     // いつもの手より、平均の点数がこれより大きくよいときだけ替える
+
+// 強さごとの決め方。easy：true なら、打てる手から無作為に近く選ぶ
+export const CPU_STYLES = Object.freeze({
+    easy: Object.freeze({ tuning: DEFAULT_TUNING, easy: true }),
+    normal: Object.freeze({ tuning: DEFAULT_TUNING, easy: false }),
+    strong: Object.freeze({ tuning: Object.freeze({ ...DEFAULT_TUNING, rollout: 4, keep: 3, sims: 24 }), easy: false })
+});
+const EASY_USUAL = 0.15;  // やさしい：手番の操作で、ふつうの手を選ぶ割合
+const EASY_FINISH = 0.3;  // やさしい：残りの準備をやめて、ワザか番を終えるに進む割合
+const EASY_ABILITIES = 3; // やさしい：同じ特性を1つの番に使う回数の上限
 let tuning = DEFAULT_TUNING;
 
 let simDepth = 0; // 写しの中で判断しているときは 1 以上（写しの中では、選択への答えを先読みしない）
@@ -60,20 +74,22 @@ export function actingPlayerId(game) {
     return null;
 }
 
-// CPU を1手だけ進める。進めたら true（options.tuning：調整値を変えて測るとき）
+// CPU を1手だけ進める。進めたら true
+//   options.level：強さ（省くと game.level）。options.tuning：調整値を変えて測るとき（強さより優先する）
 export function runCpuStep(game, options = {}) {
-    tuning = options.tuning ?? DEFAULT_TUNING;
+    const style = CPU_STYLES[normalizeLevel(options.level ?? game.level)];
+    tuning = options.tuning ?? style.tuning;
     try {
-        return cpuStep(game);
+        return cpuStep(game, style.easy && !options.tuning);
     } finally {
         tuning = DEFAULT_TUNING;
     }
 }
 
-function cpuStep(game) {
+function cpuStep(game, easy = false) {
     const playerId = actingPlayerId(game);
     if (playerId === null || !game.players[playerId].isCPU) return false;
-    const command = safely(() => chooseCpuCommand(game, playerId));
+    const command = safely(() => (easy ? chooseEasyCommand : chooseCpuCommand)(game, playerId));
     if (command && game.applyCommand(playerId, command)) return true;
     // 断られたら、カードの効果の答え方 → 最小の答え（または番を終える）で、必ずゲームを前に進める
     const prompt = game.pendingPrompt;
@@ -122,6 +138,45 @@ export function chooseCpuCommand(game, playerId) {
     if (game.phase !== 'main' || game.current !== playerId) return null;
     if (tuning.rollout > 0) return chooseByRollout(game, playerId);
     return chooseMainAction(game, game.players[playerId]);
+}
+
+// ===== やさしい =====
+
+// 打てる手から無作為に近く選ぶ。乱数は対戦のシードと操作の数から作る（ゲームの乱数は進めない：記録からの再現がずれないように）
+function chooseEasyCommand(game, playerId) {
+    if (game.phase === 'deck') return chooseCpuCommand(game, playerId);
+    const random = createRandom((Math.imul((game.seed ?? 0) ^ 0x2c1b3c6d, 31) + (game.commands?.length ?? 0) * 7919 + game.turn * 17 + playerId) >>> 0);
+    const pickOne = list => list[Math.floor(random() * list.length)];
+    const prompt = game.pendingPrompt;
+    if (prompt) {
+        // 1匹・1つを選ぶ選択は無作為に。ほか（対戦準備・山札を探す・手札を捨てる）は、ふつうの答え方
+        if (prompt.player.id === playerId && (prompt.type === 'pokemon' || prompt.type === 'choose')
+            && prompt.min === 1 && prompt.max === 1 && prompt.purpose !== 'first-player') {
+            const items = game.promptItems(prompt);
+            if (items.length) return { type: 'answer', answer: [Math.floor(random() * items.length)] };
+        }
+        return chooseCpuCommand(game, playerId);
+    }
+    if (game.phase !== 'main' || game.current !== playerId) return null;
+    if (random() < EASY_USUAL) return chooseCpuCommand(game, playerId);
+    const player = game.players[playerId];
+    const legal = game.getLegalActions(playerId);
+    if (random() >= EASY_FINISH) {
+        const moves = [];
+        for (const [uid, targets] of Object.entries(legal.hand)) {
+            const card = game.cardOf(player.hand.find(inst => inst.uid === uid));
+            const type = card.kind === 'energy' ? 'attachEnergy' : card.kind === 'pokemon' ? (card.stage > 0 ? 'evolve' : 'playBasic') : 'playTrainer';
+            if (type === 'playBasic' || (type === 'playTrainer' && card.trainerType !== 'tool')) moves.push({ type, uid });
+            else if (targets.length) moves.push({ type, uid, target: pickOne(targets) });
+        }
+        legal.abilities.forEach(target => {
+            if ((game.turnState.abilityUseCount[target] ?? 0) < EASY_ABILITIES) moves.push({ type: 'useAbility', target });
+        });
+        if (legal.retreat.length && random() < 0.1) moves.push({ type: 'retreat', target: pickOne(legal.retreat) });
+        if (moves.length) return pickOne(moves);
+    }
+    const attacks = legal.attacks.flatMap((ok, index) => (ok ? [index] : []));
+    return attacks.length ? { type: 'attack', index: pickOne(attacks) } : { type: 'endTurn' };
 }
 
 // ===== 先まで進めて比べる =====

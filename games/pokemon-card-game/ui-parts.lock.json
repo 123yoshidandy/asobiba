@@ -2,6 +2,7 @@
   "version": "0.2.0",
   "dir": "public/js",
   "files": {
-    "public/js/announce.js": "1259ece9967e4383e2231bf7f1ec26bf1ef647e0ab3e052386f9dc351cba2897"
+    "public/js/announce.js": "1259ece9967e4383e2231bf7f1ec26bf1ef647e0ab3e052386f9dc351cba2897",
+    "public/js/cpu-thread.js": "a4c015317e305cb6884fa48a39d473f81d69df6685b539e0644aa0bf3bc31ee9"
   }
 }

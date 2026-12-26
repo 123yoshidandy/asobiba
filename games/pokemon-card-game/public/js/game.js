@@ -57,7 +57,7 @@ export function paysExactly(units, indices, need) {
 export default class Game {
     // players: [{ name, isCPU }] / options: { seed, decks: [[カードID...], [カードID...]] }
     // decks を渡さなければ、各プレイヤーが { type: 'deck' } でデッキを決めてから始める（オンライン対戦）
-    constructor(players, { seed = 0, decks = null, rules = RULES_VERSION } = {}) {
+    constructor(players, { seed = 0, decks = null, rules = RULES_VERSION, level = 'normal' } = {}) {
         if (players.length !== 2) throw new Error('プレイヤーは2人です');
         if (decks) {
             if (decks.length !== 2) throw new Error('デッキが2つ必要です');
@@ -67,6 +67,7 @@ export default class Game {
         }
         this.seed = seed >>> 0;
         this.rules = rules;
+        this.level = level; // CPU の強さ（cpu-player.js。ないもの＝前の保存・オンラインは、ふつう）
         this.random = createRandom(this.seed);
         this.decks = decks ? [...decks] : [null, null];
         this.players = players.map((player, id) => ({
