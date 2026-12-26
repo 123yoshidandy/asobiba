@@ -16,6 +16,8 @@ export const COND_HELP = {
     time: '始まってからの秒数',
     chance: '判断のたびにくじを引く'
 };
+// 行が動いた量。「ためる」は判断のたび（1秒に30回）に数えるので、回数ではなく秒にする
+export const firedText = (line, count) => (line.act.k === 'save' ? `約${Math.round(count / 30)}秒` : `${count}回`);
 export const ACT_NAMES = { spawn: '出撃', formation: '編成', save: 'ためる' };
 export const POSITION_NAMES = {
     target: '対象の高さ', top: '上端', upper: '上', middle: '中', lower: '下', bottom: '下端', random: 'ランダム', weakest: '一番手薄'

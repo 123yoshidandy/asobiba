@@ -8,7 +8,7 @@ import { createBattle, step, advanceTo, summaryOf, ENGINE_VERSION } from './batt
 import { battleFromRecord, endedByTime } from './match.js';
 import { TICKS_PER_SECOND, MAX_TICKS } from './arms.js';
 import { emptyTactic, normalizeTactic } from './rules.js';
-import { lineText, actText } from './rules-text.js';
+import { lineText, firedText, actText } from './rules-text.js';
 import { BUILTIN, BUILTIN_LIST, CPU_LEVELS, builtinTactic, cpuTactic, cpuId, normalizeLevel } from './cpu-tactics.js';
 import { encodeTactic, decodeTactic, encodeRecord, decodeRecord } from './codec.js';
 import { createSeed } from './random.js';
@@ -293,7 +293,7 @@ function showResult(s) {
     $('share-battle').hidden = Boolean(manual); // 手の出撃は、共有の URL には入らない
     $('work-from-result').hidden = Boolean(manual) || (origin !== 'cpu' && origin !== 'online'); // 自分の戦術の対戦だけ
     const tactic = run.record.tactics[mySide];
-    $('result-counts').innerHTML = manual ? '' : tactic.rules.map((line, i) => `<li class="${line.on ? '' : 'off'}">${esc(lineText(line))}<span>${s.counts[mySide][i] ?? 0}回</span></li>`).join('') || '<li>行がありません</li>';
+    $('result-counts').innerHTML = manual ? '' : tactic.rules.map((line, i) => `<li class="${line.on ? '' : 'off'}">${esc(lineText(line))}<span>${firedText(line, s.counts[mySide][i] ?? 0)}</span></li>`).join('') || '<li>行がありません</li>';
     $('edit-from-result').hidden = origin === 'watch' || origin === 'replay' || origin === 'league';
     $('again').textContent = origin === 'league' ? '総当たりに戻る' : mode === 'watch' ? '次の観戦' : 'もう一度';
     const dialog = $('result-dialog');
