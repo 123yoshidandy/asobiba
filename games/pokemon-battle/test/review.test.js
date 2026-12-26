@@ -50,6 +50,10 @@ describe('対戦のふり返り', () => {
         expect(turningHtml({ picks }).includes('3ターン目') && turningHtml({ picks }).includes('data-turning="1"')).toBe(true);
         expect(turningPoint({ picks: [{ turn: 1, loss: NOTABLE_LOSS - 0.1 }] })).toBe(null);
         expect(turningHtml({ picks: [] })).toBe('');
+        // もう大差で負けていた場面は選ばない。勝敗の点が入った差は、1匹ぶんとして比べる
+        expect(turningPoint({ picks: [{ turn: 1, loss: 1.4, gap: 0 }, { turn: 4, loss: 2.5, gap: -5 }] })).toBe(0);
+        expect(turningPoint({ picks: [{ turn: 1, loss: 2.4, gap: 0 }, { turn: 9, loss: 96, gap: -2 }] })).toBe(0);
+        expect(turningPoint({ picks: [{ turn: 4, loss: 2.5, gap: -5 }] })).toBe(null);
     });
 
     it('すぐに終わる対戦（フェイズを終えるだけ）でも調べられる', () => {

@@ -97,7 +97,7 @@ export function* analyze(record, seat = 0) {
             const best = searchAction(game, seat);
             if (best && !sameAction(best, action)) {
                 const loss = evaluate(playOut(game, seat, best), seat) - evaluate(playOut(game, seat, action), seat);
-                if (loss >= MIN_LOSS) judged = { index, turn: round, loss, actual: action, best, actualText: moveText(game, seat, action), bestText: moveText(game, seat, best), auto: command.type === 'auto' };
+                if (loss >= MIN_LOSS) judged = { index, turn: round, loss, gap: balance(game, seat), actual: action, best, actualText: moveText(game, seat, action), bestText: moveText(game, seat, best), auto: command.type === 'auto' };
             }
         }
         const before = { logCount: game.logs.length };

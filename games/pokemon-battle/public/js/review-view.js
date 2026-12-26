@@ -21,11 +21,18 @@ function chart(points) {
 
 // 負けた結果の窓に出す1行は、差が「大きい」以上の場面だけ
 export const NOTABLE_LOSS = 1;
+// 手を打つ前から、これ以上の戦力の差（元気な2匹ぶん）で負けていた場面は、分かれ目にしない
+export const DECIDED_GAP = -4;
+// 最後の1匹がたおれる手は、勝敗の点が入って差がとても大きい。1匹ぶんの差として比べる
+const weight = (loss) => (loss > 20 ? 2 : loss);
 
 // 差がいちばん大きい場面の番号。目立った場面がなければ null
 export function turningPoint({ picks }) {
     let top = null;
-    picks.forEach((p, i) => { if (p.loss >= NOTABLE_LOSS && (top === null || p.loss > picks[top].loss)) top = i; });
+    picks.forEach((p, i) => {
+        if (p.loss < NOTABLE_LOSS || p.gap <= DECIDED_GAP) return;
+        if (top === null || weight(p.loss) > weight(picks[top].loss)) top = i;
+    });
     return top;
 }
 
