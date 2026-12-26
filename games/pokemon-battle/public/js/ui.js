@@ -27,6 +27,7 @@ import { introHtml, draftHtml, readyHtml, swapHtml, overHtml, overLine } from '.
 import PuzzleController, { puzzleById, loadSolved, recordSolved, isOpenPuzzle } from './puzzle.js';
 import { puzzleListHtml, puzzleForecast } from './puzzle-view.js';
 import { saveWin, loadWins, isRuleOnly, loadRuleWins, saveRuleWin } from './record.js';
+import { BINDS, brokenBind, keptBind, loadBindWins, saveBindWin } from './bind.js';
 import { recordHtml } from './record-view.js';
 import { PUZZLES } from './puzzle-data.js';
 import { startTrial } from './trial-thread.js';
@@ -303,7 +304,7 @@ export default class UI {
 
     renderRecord() {
         const run = Factory.loadRun();
-        $('record-body').innerHTML = recordHtml({ progress: loadProgress(), solved: loadSolved(), best: Factory.loadBest(), longest: Factory.loadLongest(), running: run && run.phase !== 'over' ? run.streak : 0, wins: loadWins(), ruleWins: loadRuleWins(), undo: this.undoable()?.gym });
+        $('record-body').innerHTML = recordHtml({ progress: loadProgress(), solved: loadSolved(), best: Factory.loadBest(), longest: Factory.loadLongest(), running: run && run.phase !== 'over' ? run.streak : 0, wins: loadWins(), ruleWins: loadRuleWins(), bindWins: loadBindWins(), undo: this.undoable()?.gym });
     }
 
     // 元に戻せるのは、入れた編成をそのまま持っている間だけ（直したあとに戻すと、直しが消える）
@@ -604,7 +605,7 @@ export default class UI {
         this.foeReturn = null;
         this.leaveGame();
         this.showScreen('gym');
-        $('gym-list').innerHTML = listHtml(loadProgress(), loadRuleWins());
+        $('gym-list').innerHTML = listHtml(loadProgress(), loadRuleWins(), loadBindWins());
     }
 
     showFoe(id) {
@@ -614,7 +615,7 @@ export default class UI {
         this.showScreen('foe');
         const g = gymById(id);
         $('foe-name').textContent = `${g.rank} ${g.name}`;
-        $('foe-body').innerHTML = foeHtml(id, loadProgress(), loadRuleWins());
+        $('foe-body').innerHTML = foeHtml(id, loadProgress(), loadRuleWins(), loadBindWins(), this.team);
         $('foe-body').scrollTop = 0;
     }
 
@@ -954,7 +955,14 @@ export default class UI {
     }
 
     renderTeam() {
+        // 相手の紹介から開いたときは、その相手のしばりと、守れていない所を出す
+        const gym = this.teamReturn === 'foe' && !this.inOnlineSetup() ? this.foeId : null;
+        const broken = gym ? brokenBind(gym, this.team) : [];
+        const note = $('team-bind');
+        note.hidden = !gym;
+        note.textContent = gym ? `${gymLabel(gym)}のしばり：${BINDS[gym].text}（${broken.length ? `守れていない ${broken.length}匹` : '守れています'}）` : '';
         $('slots').innerHTML = this.team.map((t, i) => {
+            const why = broken.find(b => b.slot === i)?.why;
             const sp = SPECIES[t.id];
             const st = statsOf(t.id);
             return `<button type="button" class="slot" data-slot="${i}">${avatar(t.id)}
@@ -962,7 +970,7 @@ export default class UI {
                 <span class="slot-sub">HP${st.hp} 攻${st.atk} 防${st.def} 特攻${st.spa} 特防${st.spd} 速${st.spe}・移動${moveRangeOf(t.id)}</span>
                 <span class="slot-sub">${t.moves.map(m => MOVES[m].name).join('・')}</span>
                 <span class="slot-sub">特性 ${ABILITIES[ABILITY_OF[t.id]].name}・持ち物 ${t.item ? ITEMS[t.item].name : 'なし'}</span>
-                <span class="slot-sub rules">${escapeHtml(rulesText(t.rules))}</span></span></button>`;
+                <span class="slot-sub rules">${escapeHtml(rulesText(t.rules))}</span>${why ? `<span class="slot-sub bind-broken">しばり外：${[...new Set(why)].join('・')}</span>` : ''}</span></button>`;
         }).join('');
     }
 
@@ -1176,6 +1184,7 @@ export default class UI {
                 if (v.result.winner === v.you) {
                     saveWin(this.controller.gym, this.controller.game.commands);
                     if (isRuleOnly(this.controller.game.commands)) saveRuleWin(this.controller.gym);
+                    if (keptBind(this.controller.gym, this.controller.game.commands)) saveBindWin(this.controller.gym);
                 }
             }
             this.resultTimer = Motion.afterIdle(() => this.openResult(), 900);
@@ -1711,7 +1720,7 @@ export default class UI {
         this.openSheet({
             kind: 'result',
             title: gym && r.winner === me ? '突破！' : title,
-            html: `<p class="sheet-text">${END_REASONS[r.reason]}（${v.round}ターン）</p>${lost ? TURNING_BOX : ''}${gym ? resultHtml(gym, r, v.round) : ''}${gym && r.winner === me && isRuleOnly(this.controller.game.commands) ? '<p class="rule-mark got">◎ ルール勝ち：この相手に印が付きました</p>' : ''}${row(me)}${row(1 - me)}`,
+            html: `<p class="sheet-text">${END_REASONS[r.reason]}（${v.round}ターン）</p>${lost ? TURNING_BOX : ''}${gym ? resultHtml(gym, r, v.round) : ''}${gym && r.winner === me && isRuleOnly(this.controller.game.commands) ? '<p class="rule-mark got">◎ ルール勝ち：この相手に印が付きました</p>' : ''}${gym && r.winner === me && keptBind(gym, this.controller.game.commands) ? '<p class="rule-mark got">◎ しばり勝ち：この相手に印が付きました</p>' : ''}${row(me)}${row(1 - me)}`,
             items: [
                 ...(next ? [{ label: '次の相手', primary: true, run: () => { this.foeReturn = null; this.showFoe(next.id); } }] : []),
                 // 記録から挑んだときは、記録へ戻る

@@ -473,6 +473,9 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 .gym-state:has(.rule-mark) { text-align: right; }
 .gym-state .rule-mark { display: block; font-size: 11px; text-align: right; }
 .rule-mark.got { margin: 0 0 8px; font-size: 13px; }
+.note.bind-note { color: var(--accent); font-weight: 700; }
+.slot-sub.bind-broken { color: var(--accent); font-weight: 700; }
+.bind-status { font-weight: 700; }
 .record-team ul { margin: 4px 0 8px; padding: 0 0 0 4px; list-style: none; font-size: 12px; line-height: 1.45; }
 .record-team li { display: flex; flex-direction: column; margin-bottom: 6px; }
 .record-team .act { width: 100%; margin-top: 6px; }
