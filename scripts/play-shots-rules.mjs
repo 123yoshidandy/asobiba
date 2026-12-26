@@ -5,7 +5,16 @@ export const RATIOS = [0.5, 0.9];
 // --scenes で選ぶ場面。play は、指定がないときと同じ、途中と終局の画面
 export const SCENES = ['title', 'help', 'lobby', 'first', 'screens', 'play'];
 
-// screens で撮る、そのゲームだけの画面。タイトルから順に click を押し、押すたびに撮る（click が配列なら、続けて全部押してから撮る。wait は、押すものが出るまで待つ長さ（ミリ秒）。store は、restart で開き直す前に入れる保存）
+// screens で撮る、そのゲームだけの画面。タイトルから順に click を押し、押すたびに撮る（click が配列なら、続けて全部押してから撮る。wait は、押すものが出るまで待つ長さ（ミリ秒）。store は、restart で開き直す前に入れる保存。scroll は、撮る前に見える所まで動かすもの）
+// 前の既定の戦術ルールの編成（今の最初の編成には、ルールのヒントの勧めが出ない）
+const OLD_RULES_TEAM = [
+    ['charizard', 'flamethrower airslash fireblast roost', 'lifeorb'], ['blastoise', 'surf icebeam darkpulse protect', 'leftovers'],
+    ['venusaur', 'energyball sludgebomb earthpower synthesis', 'sitrus'], ['pikachu', 'thunderbolt wildcharge irontail thunderwave', 'sash'],
+    ['snorlax', 'bodyslam earthquake crunch curse', 'lum'], ['gengar', 'shadowball sludgebomb focusblast willowisp', 'expertbelt']
+].map(([id, moves, item]) => ({
+    id, moves: moves.split(' '), item, rules: [{ cond: 'lowHp', act: 'heal' }, { cond: 'inRange', act: 'weakest' }, { cond: 'always', act: 'nearest' }]
+}));
+
 export const SCREENS = {
     'pokemon-battle': [
         { scene: 'ジムめぐりの一覧', name: 'gym', click: '#open-gym' },
@@ -13,13 +22,14 @@ export const SCREENS = {
         { scene: 'ジムめぐり：対戦', name: 'gym-battle', click: '#foe-start' },
         { scene: '編成', name: 'team', click: '#open-team', restart: true },
         { scene: '編成：1匹を直す', name: 'team-slot', click: '#slots button' },
+        { scene: '編成：戦術ルール', name: 'team-rules', click: [], scroll: '.rules' },
         { scene: 'ファクトリー：入口', name: 'factory', click: '#open-factory', restart: true },
         { scene: 'ファクトリー：借りる', name: 'factory-draft', click: '[data-do="new"]' },
         { scene: 'ファクトリー：次の相手', name: 'factory-ready', click: ['[data-pick="0"]', '[data-pick="1"]', '[data-pick="2"]', '[data-pick="3"]', '[data-pick="4"]', '[data-pick="5"]', '[data-do="draft"]'] },
         { scene: 'ファクトリー：対戦', name: 'factory-battle', click: '[data-do="battle"]' },
         { scene: '編成を試す：始める前', name: 'trial-setup', click: ['#open-team', '#team-trial'], restart: true },
         { scene: '編成を試す：結果', name: 'trial', click: ['#trial-run', '#trial-setup [data-control]:not([disabled])', '#trial-run', '#trial-result .trial-mark'], wait: 60000 },
-        { scene: 'ルールのヒント', name: 'trial-advice', click: ['#open-team', '#team-trial', '[data-advice="run"]', '#trial-advice .trial-advice'], wait: 120000, restart: true },
+        { scene: 'ルールのヒント', name: 'trial-advice', click: ['#open-team', '#team-trial', '[data-advice="run"]', '#trial-advice .trial-advice'], wait: 120000, restart: true, store: { 'pokemon-battle.team': OLD_RULES_TEAM } },
         { scene: '詰め問題：一覧', name: 'puzzle', click: '#open-puzzle', restart: true },
         { scene: '詰め問題：盤', name: 'puzzle-board', click: '[data-puzzle="1"]' },
         // 前の場面の途中の対戦が残っているので、開始は2回押す（1回目は押し間違いの確かめ）。最後の .rv-chart は、調べ終わるのを待つため
