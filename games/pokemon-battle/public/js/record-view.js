@@ -5,7 +5,7 @@
 import { SPECIES, MOVES, CONDITIONS2, ACTIONS5 } from './data.js';
 import { ITEMS } from './traits.js';
 import { GYMS, isOpen, starCount } from './gym.js';
-import { goals, gymLabel } from './gym-view.js';
+import { goals, gymLabel, RULE_MARK, ruleTally } from './gym-view.js';
 import { PUZZLES } from './puzzle-data.js';
 import { isOpenPuzzle } from './puzzle.js';
 
@@ -25,7 +25,7 @@ function winHtml(id, team) {
 }
 
 // wins：loadWins() の結果。undo：直前に入れた編成のジム（元に戻すボタンを出す）
-export function recordHtml({ progress, solved, best, wins, undo = null }) {
+export function recordHtml({ progress, solved, best, wins, ruleWins = [], undo = null }) {
     const total = GYMS.reduce((sum, g) => sum + starCount(progress[g.id] ?? 0), 0);
     const gyms = GYMS.map(g => {
         const open = isOpen(g.id, progress);
@@ -34,7 +34,7 @@ export function recordHtml({ progress, solved, best, wins, undo = null }) {
         const sub = !open ? g.title : rest.length ? `まだ：${rest.join('・')}` : '星を全部取りました';
         return `<button type="button" class="slot gym-row" data-gym="${g.id}"${open ? '' : ' disabled'}>
             <span class="slot-main"><span class="slot-name">${g.rank}　${g.name}</span><span class="slot-sub">${sub}</span></span>
-            <span class="gym-state">${open ? stars(got) : '未開放'}</span></button>${got & 1 ? winHtml(g.id, wins[g.id]) : ''}`;
+            <span class="gym-state">${open ? stars(got) : '未開放'}${ruleWins.includes(g.id) ? RULE_MARK : ''}</span></button>${got & 1 ? winHtml(g.id, wins[g.id]) : ''}`;
     }).join('');
     const puzzles = PUZZLES.filter(p => !solved.has(p.id)).map(p => {
         const open = isOpenPuzzle(p.id, solved);
@@ -43,7 +43,7 @@ export function recordHtml({ progress, solved, best, wins, undo = null }) {
             <span class="gym-state">${open ? '' : '未開放'}</span></button>`;
     }).join('');
     return `${undo ? `<p class="ucond" role="status">${gymLabel(undo)}に勝った編成を入れました。</p><button type="button" class="act" data-undo>元の編成に戻す</button>` : ''}
-        <h3>ジムめぐり　星 ${total}／${GYMS.length * starCount(7)}</h3>${gyms}
+        <h3>ジムめぐり　星 ${total}／${GYMS.length * starCount(7)}${ruleTally(progress, ruleWins)}</h3>${gyms}
         <h3>詰め問題　解いた ${solved.size}／${PUZZLES.length}</h3>${puzzles || '<p class="ucond">全部解きました。</p>'}
         <h3>バトルファクトリー</h3><p class="ucond">${best ? `最高 ${best} 連勝` : 'まだ記録がありません。'}</p>`;
 }

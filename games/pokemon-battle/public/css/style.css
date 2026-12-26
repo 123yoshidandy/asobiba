@@ -468,6 +468,9 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 #record-body h3 { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
 #record-body .act { min-height: 44px; }
 .record-note { margin: 0 4px; }
+.rule-mark { color: var(--accent); font-weight: 800; white-space: nowrap; }
+.gym-state .rule-mark { display: block; font-size: 11px; text-align: right; }
+.rule-mark.got { margin: 0 0 8px; font-size: 13px; }
 .record-team ul { margin: 4px 0 8px; padding: 0 0 0 4px; list-style: none; font-size: 12px; line-height: 1.45; }
 .record-team li { display: flex; flex-direction: column; margin-bottom: 6px; }
 .record-team .act { width: 100%; margin-top: 6px; }
