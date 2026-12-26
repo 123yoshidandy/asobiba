@@ -314,6 +314,7 @@ a.link { display: inline-flex; align-items: center; min-height: 44px; color: var
 .stage-link { display: block; margin: 8px auto 0; }
 .stage-links { display: flex; justify-content: center; gap: 32px; }
 .stage-links .stage-link { margin: 8px 0 0; }
+#duel-buttons > button { white-space: nowrap; }
 #duel-body > .row { margin: 8px 0 14px; }
 .stage-games { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .stage-games li { display: flex; align-items: center; gap: 8px; font-size: 14px; }

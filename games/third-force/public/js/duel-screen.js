@@ -9,15 +9,21 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DOUBLE_TAP_MS = 450; // 結果が出た直後のタップは数えない
 
-/** deps: { tactic(), options(), pick(value), edit(相手, 戻る画面), watch(対戦), leave(戻る画面), sound(name) } */
-export function createDuelScreen({ tactic, options, pick, edit, watch, leave, sound }) {
-    let state = null; // { foe, back, mine, games }
+/** deps: { tactic(), options(), pick(value), edit(相手, 戻る画面), saved(相手), save(相手), watch(対戦), leave(戻る画面), sound(name) } */
+export function createDuelScreen({ tactic, options, pick, edit, saved, save, watch, leave, sound }) {
+    let state = null; // { foe, back, mine, games, justSaved }
     let shownAt = 0;
 
     function show() {
         const dialog = $('duel-dialog');
         if (!dialog.open) dialog.showModal();
         shownAt = performance.now();
+    }
+
+    // 受け取った戦術の保存。同じ中身が一覧にあれば、保存済み
+    function saveButton() {
+        const done = saved(state.foe);
+        return `<button type="button" class="tertiary" data-duel="save"${done ? ' disabled' : ''}>${state.justSaved ? '保存しました' : done ? '保存済み' : '相手の戦術を保存'}</button>`;
     }
 
     function renderSetup() {
@@ -27,6 +33,7 @@ export function createDuelScreen({ tactic, options, pick, edit, watch, leave, so
             <div class="row"><label class="row-label" for="duel-tactic">戦術</label><select id="duel-tactic" class="select">${options()}</select></div>`;
         $('duel-buttons').innerHTML = `<button type="button" class="primary" data-duel="go">挑む（${DUEL_GAMES}戦）</button>
             <button type="button" class="secondary" data-duel="edit">戦術を直す</button>
+            ${saveButton()}
             <button type="button" class="tertiary" data-duel="close">閉じる</button>`;
     }
 
@@ -39,13 +46,14 @@ export function createDuelScreen({ tactic, options, pick, edit, watch, leave, so
             <button type="button" class="tertiary small" data-watch="${i}" aria-label="第${i + 1}戦を見る">見る</button></li>`).join('');
         $('duel-body').innerHTML = `<p class="result-life">「${esc(state.foe.name)}」に ${wins}勝${losses}敗${draws ? `${draws}分` : ''}（${esc(state.mine.name)}）</p><ul class="stage-games">${rows}</ul>`;
         $('duel-buttons').innerHTML = `<button type="button" class="primary" data-duel="edit">戦術を直す</button>
-            <button type="button" class="secondary" data-duel="again">もう一度</button>
+            <button type="button" class="secondary" data-duel="again">戦術を選び直す</button>
+            ${saveButton()}
             <button type="button" class="tertiary" data-duel="close">閉じる</button>`;
     }
 
     // 受け取った画面や、エディタから戻ったとき
     function open(foe, back) {
-        state = { foe, back, mine: null, games: null };
+        state = { foe, back, mine: null, games: null, justSaved: false };
         renderSetup();
         show();
     }
@@ -84,6 +92,12 @@ export function createDuelScreen({ tactic, options, pick, edit, watch, leave, so
             sound(wins > losses ? 'win' : wins < losses ? 'lose' : 'notify');
             renderResult();
             show();
+        } else if (action === 'save') {
+            if (!save(state.foe)) return;
+            state.justSaved = true;
+            // 開いている方を描き直す
+            if ($('duel-buttons').innerHTML.includes('data-duel="go"')) renderSetup();
+            else renderResult();
         } else if (action === 'again') {
             renderSetup();
             sound('select');

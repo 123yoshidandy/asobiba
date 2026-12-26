@@ -45,6 +45,9 @@ describe('通信簿', () => {
         expect(previousOf('ためし', before)).toBe(null);
         expect(previousOf('ためし', contentOf(BUILTIN.offense))).toEqual({ wave: { wins: 3, losses: 17, draws: 0 } });
         expect(previousOf('ほか', before)).toBe(null);
+        // 写しは、元の名前の成績と比べる
+        expect(previousOf('ためしの写し', contentOf(BUILTIN.offense))).toEqual({ wave: { wins: 3, losses: 17, draws: 0 } });
+        expect(previousOf('ためしの写し', before)).toBe(null);
     });
 
     it('名前は上限まで。壊れた保存でも開ける', () => {

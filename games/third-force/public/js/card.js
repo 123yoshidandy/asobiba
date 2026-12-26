@@ -47,8 +47,10 @@ export function loadCards() {
 }
 
 // 前に同じ名前で調べた成績 { ステージの id: tally }。なければ、または中身が同じなら null
+// 「〜の写し」で初めて調べるときは、元の名前の成績と比べる
 export function previousOf(name, content) {
-    const card = loadCards().find((c) => c.name === name);
+    const cards = loadCards();
+    const card = cards.find((c) => c.name === name) ?? cards.find((c) => c.name === name.replace(/の写し$/, ''));
     if (!card || card.content === content) return null;
     return Object.fromEntries(Object.entries(card.rates).filter(([, v]) => isTally(v)).map(([id, [wins, losses, draws]]) => [id, { wins, losses, draws }]));
 }
