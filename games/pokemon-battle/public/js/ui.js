@@ -30,6 +30,9 @@ import { PUZZLES } from './puzzle-data.js';
 import { startTrial } from './trial-thread.js';
 import { emptyStats, trialGames, previousRecord, loadHistory, recordTrial } from './trial.js';
 import { trialSetupHtml, trialResultHtml } from './trial-view.js';
+import { startAdvice } from './advice-thread.js';
+import { applyChange } from './advice.js';
+import { adviceHtml, searchText } from './advice-view.js';
 import { HELP_HTML } from './help.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -621,13 +624,79 @@ export default class UI {
             if (this.trial?.stop) this.stopTrial();
             else this.runTrial();
         });
+        $('trial-advice').addEventListener('click', event => {
+            const button = event.target.closest('[data-advice]');
+            if (!button || button.disabled || this.guarded(event)) return;
+            const act = button.dataset.advice;
+            music.play(act === 'stop' || act === 'undo' ? 'cancel' : 'select');
+            if (act === 'run') this.runAdvice();
+            else if (act === 'stop') this.showAdvice(null);
+            else this.applyAdvice(act === 'apply');
+        });
+    }
+
+    // ルールのヒント。state を省くと、探す前の表示
+    showAdvice(state) {
+        this.advice?.stop?.();
+        this.advice = state;
+        this.renderTrial();
+    }
+
+    runAdvice() {
+        const setup = { team: structuredClone(this.team), level: this.settings.level };
+        const advice = { ...setup, running: true, stop: null };
+        this.guardUntil = performance.now() + GUARD_MS; // 同じ所のボタンが替わるので、二度押しで次のボタンを押さない
+        this.showAdvice(advice);
+        advice.stop = startAdvice(setup, {
+            onProgress: ({ done, total }) => {
+                if (this.advice !== advice) return;
+                // ボタンごと作り直すと、押している間に消えて「やめる」が効かないので、文字と棒だけを替える
+                Object.assign(advice, { done, total });
+                const box = $('trial-advice');
+                box.querySelector('[role="status"]').textContent = searchText(advice);
+                box.querySelector('progress').value = done / total;
+            },
+            onDone: (result) => {
+                if (this.advice !== advice) return;
+                Object.assign(advice, { running: false, stop: null, result });
+                this.guardUntil = performance.now() + GUARD_MS;
+                this.renderTrial();
+            },
+            onError: () => {
+                if (this.advice !== advice) return;
+                this.showAdvice(null);
+                this.toast('ヒントを探せませんでした');
+            }
+        });
+        this.renderTrial();
+    }
+
+    // 勧められたルールを入れる（apply が false なら、入れる前に戻す）。前に試した結果は、今の編成のものではないので消す
+    applyAdvice(apply) {
+        const { team, result } = this.advice;
+        this.team = apply ? applyChange(team, result.change) : structuredClone(team);
+        saveTeam(this.team);
+        this.advice.applied = apply;
+        this.guardUntil = performance.now() + GUARD_MS;
+        this.trial?.stop?.();
+        this.trial = null;
+        $('trial-progress').textContent = '';
+        $('trial-bar').hidden = true;
+        $('trial-result').innerHTML = '';
+        this.renderTrial();
+    }
+
+    renderAdvice() {
+        const box = $('trial-advice');
+        box.hidden = this.trialControl !== 'tactics';
+        box.innerHTML = adviceHtml(this.advice ?? { level: this.settings.level }, !!this.trial?.stop);
     }
 
     showTrial(control = this.trialControl ?? 'tactics') {
         this.showScreen('trial');
         this.endTrial();
         this.trialControl = control;
-        this.renderTrial();
+        this.showAdvice(null);
         $('trial-progress').textContent = '';
         $('trial-bar').hidden = true;
         $('trial-result').innerHTML = '';
@@ -638,6 +707,8 @@ export default class UI {
         $('trial-setup').innerHTML = trialSetupHtml({ control: this.trialControl, level: this.settings.level, running });
         // 試したあとは、続きの試合を足せる（多いほど、勝率のぶれが小さくなる）
         $('trial-run').textContent = running ? '止める' : this.trial?.stats.games ? `あと${trialGames(this.trialControl, this.settings.level)}試合試す` : '試す';
+        $('trial-run').disabled = !!this.advice?.running;
+        this.renderAdvice();
     }
 
     runTrial() {
@@ -645,7 +716,7 @@ export default class UI {
         setup.games = trialGames(setup.control, setup.level);
         setup.base = this.trial?.stats.games ? this.trial.stats : null;
         const trial = { setup, stats: setup.base ? { ...setup.base, total: setup.base.games + setup.games } : emptyStats(setup.games), previous: previousRecord(loadHistory(), setup), stop: null };
-        this.endTrial();
+        this.trial?.stop?.();
         this.trial = trial;
         this.guardUntil = performance.now() + GUARD_MS; // 同じボタンが「止める」に替わるので、二度押しで止めない
         const show = () => {
@@ -693,6 +764,8 @@ export default class UI {
     endTrial() {
         this.trial?.stop?.();
         this.trial = null;
+        this.advice?.stop?.();
+        this.advice = null;
     }
 
     // オンラインの編成フェーズ：編成画面で決めた編成を送る（保存した編成の自動送信はしない）

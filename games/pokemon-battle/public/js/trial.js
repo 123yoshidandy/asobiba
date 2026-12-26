@@ -20,10 +20,10 @@ const SEED_BASE = 9060;
 const HISTORY_MAX = 12;
 
 // 1手ずつ yield する1試合。戻り値：{ game, kills, falls, taken }
-export function* playMatch(team, { control, level }, n) {
+export function* playMatch(team, { control, level, seedBase = SEED_BASE }, n) {
     const game = new Game(
         [{ name: '自分' }, { name: 'CPU', isCPU: true }],
-        { seed: SEED_BASE + Math.floor(n / 2), first: n % 2, level, rules: RULES_VERSION }
+        { seed: seedBase + Math.floor(n / 2), first: n % 2, level, rules: RULES_VERSION }
     );
     const send = (seat, command) => {
         if (!game.applyCommand(seat, command)) throw new Error(game.lastError ?? '手が打てません');
