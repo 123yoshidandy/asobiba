@@ -41,6 +41,7 @@ import * as Motion from './motion/motion.js';
 import { withoutBoost } from './boost.js';
 import { createLessonScreen } from './lesson-screen.js';
 import { loadDone, lessonEntry } from './lessons.js';
+import { createPuzzleScreen } from './puzzle-screen.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -94,7 +95,7 @@ function clearOrigin() {
 }
 
 function showScene(name) {
-    for (const id of ['title', 'tactics', 'league', 'card', 'stages', 'editor', 'game', 'submit']) $(`screen-${id}`).hidden = id !== name;
+    for (const id of ['title', 'tactics', 'league', 'card', 'stages', 'puzzle', 'editor', 'game', 'submit']) $(`screen-${id}`).hidden = id !== name;
     if (name !== 'league') league.leave(); // 総当たりの計算は、画面を離れたら止める
     if (name !== 'card') card.leave();
     if (['title', 'tactics', 'league', 'card'].includes(name)) clearOrigin();
@@ -106,6 +107,7 @@ function showScene(name) {
     if (name === 'card') card.show();
     if (name === 'stages') {
         stages.renderList();
+        $('stages-puzzles').textContent = puzzles.entry();
         $('stages-card').hidden = !allCleared(loadProgress());
         $('stages-back').setAttribute('aria-label', fromCard ? '通信簿へ' : 'タイトルへ');
     }
@@ -156,17 +158,17 @@ function renderTitle() {
 
 // ---------- 対戦の再生 ----------
 
-function startBattle({ tactics, seed = createSeed(), mySide = 0, mode = 'cpu', origin = mode, names, level = null, startTick = 0, stage = null, lesson = null, command = null, duel = null, speed = viewSpeed, paused = false, engine = ENGINE_VERSION }) {
+function startBattle({ tactics, seed = createSeed(), mySide = 0, mode = 'cpu', origin = mode, names, level = null, startTick = 0, stage = null, lesson = null, command = null, duel = null, puzzle = null, speed = viewSpeed, paused = false, engine = ENGINE_VERSION }) {
     stopBattle();
     // engine は、流し直す記録の版（新しい対戦は今の版）
     const battle = command ? createCommandBattle({ seed, tactics, manual: command, engine }) : createBattle({ seed, tactics, engine });
     if (startTick > 0) advanceTo(battle, startTick);
     run = {
         // origin は元の対戦の種類。結果から見るリプレイは mode だけが 'replay' になる（ホーム・もう一度などは origin で分ける）
-        battle, mySide, mode, origin, names, level, stage, lesson, duel, speed, paused, last: performance.now(), acc: 0,
+        battle, mySide, mode, origin, names, level, stage, lesson, duel, puzzle, speed, paused, last: performance.now(), acc: 0,
         movedAt: performance.now(), record: { engine, seed, tactics, ...(command ? { manual: command } : {}) }, logIndex: battle.events.length, lastSaved: battle.time, sounds: {}, finished: false
     };
-    $('match-title').textContent = duel ? `挑戦状　第${duel}戦` : mode === 'lesson' ? '手ほどき' : mode === 'command' ? `指揮　対 ${names[1 - mySide]}` : mode === 'stage' ? `${stageById(stage.id).title}　${stage.bind ? 'しばり　' : ''}第${stage.index + 1}戦` : mode === 'watch' ? '観戦' : mode === 'replay' ? 'リプレイ' : mode === 'online' ? 'オンライン対戦' : `${levelLabel(level)}と対戦`;
+    $('match-title').textContent = puzzle ? `詰め第${puzzle.number}問　第${puzzle.game}戦` : duel ? `挑戦状　第${duel}戦` : mode === 'lesson' ? '手ほどき' : mode === 'command' ? `指揮　対 ${names[1 - mySide]}` : mode === 'stage' ? `${stageById(stage.id).title}　${stage.bind ? 'しばり　' : ''}第${stage.index + 1}戦` : mode === 'watch' ? '観戦' : mode === 'replay' ? 'リプレイ' : mode === 'online' ? 'オンライン対戦' : `${levelLabel(level)}と対戦`;
     $('name-own').textContent = names[mySide];
     $('name-enemy').textContent = names[1 - mySide];
     $('log').innerHTML = '';
@@ -304,6 +306,7 @@ function showOutcome(s) {
     if (run.lesson) lessons.showResult(run.lesson, run.record.tactics[0]);
     else if (run.stage) stages.showResult(run.stage);
     else if (run.duel) duelScreen.showResult();
+    else if (run.puzzle) puzzles.showResult();
     else showResult(s);
 }
 
@@ -1067,6 +1070,14 @@ function openLessons() {
     music.play('select');
 }
 
+// ---------- 詰め戦術 ----------
+
+const puzzles = createPuzzleScreen({
+    show: () => { stopBattle(); run = null; showScene('puzzle'); },
+    play: (options) => startBattle({ ...options, mode: 'puzzle' }),
+    sound: (name) => music.play(name)
+});
+
 // ---------- 指揮（手で出撃する） ----------
 
 function startCommand({ foe, tactic, help, speed }) {
@@ -1101,7 +1112,7 @@ function setup() {
         run.paused = run.heldByHelp = false;
         renderSpeed();
     });
-    ['open-help-title', 'open-help-game', 'open-help-editor', 'open-help-submit'].forEach((id) => $(id).addEventListener('click', openHelp));
+    ['open-help-title', 'open-help-game', 'open-help-editor', 'open-help-puzzle', 'open-help-submit'].forEach((id) => $(id).addEventListener('click', openHelp));
 
     $('my-tactic').addEventListener('change', (e) => { settings.tactic = e.target.value; saveSettings(); music.play('select'); });
     $('cpu-level').addEventListener('click', (e) => {
@@ -1131,6 +1142,8 @@ function setup() {
 
     $('lesson-link').addEventListener('click', openLessons);
     $('stages-lessons').addEventListener('click', openLessons);
+    $('stages-puzzles').addEventListener('click', () => { puzzles.openList(); music.play('select'); });
+    $('puzzle-back').addEventListener('click', () => { showScene('stages'); puzzles.openList(); music.play('cancel'); });
     $('help').addEventListener('click', (e) => { if (e.target.closest('[data-open-lessons]')) openLessons(); });
     $('lesson-try').addEventListener('click', () => {
         let tactic;
@@ -1285,7 +1298,7 @@ function setup() {
     online.boot();
     // 確かめるときに使う
     window.__app = {
-        get run() { return run; }, get editor() { return editor; }, get rulesets() { return rulesets; }, online, stages, lessons, command: commandScreen,
+        get run() { return run; }, get editor() { return editor; }, get rulesets() { return rulesets; }, online, stages, lessons, puzzles, command: commandScreen,
         startCpu, startWatch, skipToEnd, openEditor
     };
 }
