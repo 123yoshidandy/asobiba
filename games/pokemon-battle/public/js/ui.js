@@ -1017,7 +1017,7 @@ export default class UI {
     renderAdvice() {
         const box = $('trial-advice');
         box.hidden = this.trialControl !== 'tactics';
-        box.classList.toggle('after-result', !!this.compare); // 比べた結果の行が、ヒントの下に隠れないように
+        box.classList.toggle('after-result', !!(this.compare || this.trial)); // 試した勝率と比べた結果の行が、ヒントの下に隠れないように
         box.innerHTML = adviceHtml(this.advice ?? { level: this.settings.level, gym: this.trialGym }, !!(this.trial?.stop || this.compare?.stop || this.order?.stop));
     }
 
@@ -1177,7 +1177,9 @@ export default class UI {
         music.play('select');
         const now = compare.entries.find(e => e.at === null);
         const other = compare.entries.find(e => e.at === at);
-        this.order = null; // 探した並びは、入れ替える前の編成のもの
+        // 探した並びは、入れ替える前の編成のもの。探している途中なら止める
+        if (this.order?.stop) this.stopOrder();
+        this.order = null;
         if (now) now.at = at;
         if (other) other.at = null;
         compare.swapped = at;
@@ -2057,7 +2059,7 @@ export default class UI {
         this.openSheet({
             kind: 'result',
             title: gym && r.winner === me ? '突破！' : title,
-            html: `<p class="sheet-text">${END_REASONS[r.reason]}（${v.round}ターン）</p>${lost ? TURNING_BOX : ''}${gym ? resultHtml(gym, r, v.round) : ''}${gym && r.winner === me && isRuleOnly(this.controller.game.commands) ? '<p class="rule-mark got">◎ おまかせ勝ち：この相手に印が付きました</p>' : ''}${gym && r.winner === me && keptBind(gym, this.controller.game.commands) ? '<p class="rule-mark got">■ しばり勝ち：この相手に印が付きました</p>' : ''}${row(me)}${row(1 - me)}`,
+            html: `<p class="sheet-text">${END_REASONS[r.reason]}（${v.round}ターン）</p>${lost ? TURNING_BOX : ''}${gym ? resultHtml(gym, r, v.round) : ''}${gym && r.winner === me && isRuleOnly(this.controller.game.commands) ? '<p class="rule-mark got">◎ おまかせ勝ち：この相手に印が付きました</p>' : ''}${gym && r.winner === me && keptBind(gym, this.controller.game.commands) ? '<p class="rule-mark got">■ しばり勝ち：この相手に印が付きました</p>' : ''}${row(me)}${row(1 - me)}${gym && r.winner !== me ? '<p class="ucond order-tip">手持ちの並び順でも、勝ちやすさが変わります。「この相手で試す」で、合う並びを探せます。</p>' : ''}`,
             items: [
                 ...(next ? [{ label: '次の相手', primary: true, run: () => { this.foeReturn = null; this.showFoe(next.id); } }] : []),
                 // 記録から挑んだときは、記録へ戻る
