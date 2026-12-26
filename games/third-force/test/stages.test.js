@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { STAGES, BASE_COUNT, STAR_LINES, judge, loadProgress, recordStage, isOpen, upperOpen, allCleared, totalStars, PROGRESS_KEY } from '../public/js/stages.js';
+import { STAGES, BASE_COUNT, STAR_LINES, judge, loadProgress, recordStage, isOpen, upperOpen, allCleared, totalStars, PROGRESS_KEY, countFailures } from '../public/js/stages.js';
 import { observe, summarize, report, MONEY_LEFT } from '../public/js/report.js';
 import { normalizeTactic, emptyTactic } from '../public/js/rules.js';
 import { decodeTactic, encodeTactic } from '../public/js/codec.js';
@@ -152,5 +152,16 @@ describe('負けた理由のまとめ', () => {
         expect(killed).toBeLessThanOrEqual(battle.sides[0].stats.lost);
         expect(summarize([tally], tactics[0]).lines.length).toBeGreaterThan(0);
         expect(MONEY_LEFT).toBeGreaterThan(0);
+    });
+});
+
+describe('続けて突破できなかった回数', () => {
+    it('相手ごとに数え、突破で 0 に戻る', () => {
+        const counts = {};
+        expect(countFailures(counts, 'decoy', false)).toBe(1);
+        expect(countFailures(counts, 'wave', false)).toBe(1);
+        expect(countFailures(counts, 'decoy', false)).toBe(2);
+        expect(countFailures(counts, 'decoy', true)).toBe(0);
+        expect(countFailures(counts, 'decoy', false)).toBe(1);
     });
 });
