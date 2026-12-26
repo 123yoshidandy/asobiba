@@ -181,7 +181,7 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
         if (!state.bind) progress = recordStage(progress, stage.id, series.stars);
         else if (series.cleared) recordChallenge(stage.id);
         // 節目の文は、この3戦で初めて届いたときに出す（結果を開き直しても残るように、series に覚える）
-        series.notice ??= state.bind ? '' : !allCleared(before) && allCleared(progress) ? `${STAGES.length}人を全員突破！これで勝ち抜きは制覇です`
+        series.notice ??= state.bind ? '' : !allCleared(before) && allCleared(progress) ? `${STAGES.length}人を全員突破！これで勝ち抜きは制覇です。次は、しばり挑戦・★3・最少の行数に挑めます`
             : !upperOpen(before) && upperOpen(progress) ? `${BASE_COUNT}人を全員突破！上級編が開きました` : '';
         // 最少の行数は、本番の3戦に全勝したときだけ（今の版の対戦）。結果を開き直しても同じ文を出す
         if (!state.bind && series.sweep && series.engine === ENGINE_VERSION) series.min ??= recordMinLines(stage.id, tactic);

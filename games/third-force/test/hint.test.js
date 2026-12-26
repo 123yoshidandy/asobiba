@@ -114,7 +114,9 @@ describe('ヒントの勧め', () => {
 
     it('全部勝てる戦術には、「見つからない」', () => {
         const strong = tactic([line([always], spawn('infantry'))]);
-        expect(finish(advise(strong, idle)).status).toBe('none');
+        const result = finish(advise(strong, idle));
+        expect(result.status).toBe('none');
+        expect(result.perfect).toBe(true); // 組の探しも勧めない
     });
 
     it('途中経過は、全体の数を超えない', () => {

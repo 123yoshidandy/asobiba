@@ -235,19 +235,24 @@ export function* advise(tactic, opponent, condition = null) {
         }
         if (!left && sum > target) best = { c, sum };
     }
-    if (!best) return { status: 'none', games };
-
     const before = { wins: 0, losses: 0, draws: 0 };
     const after = { wins: 0, losses: 0, draws: 0 };
     const count = (tally, r) => { tally[r.winner === 0 ? 'wins' : r.winner === null ? 'draws' : 'losses']++; };
+    // 見つからないとき：今の戦術が確かめの戦いを全勝するなら perfect を付ける（それ以上は増えないので、組の探しを勧めない）
+    const none = function* () {
+        while (before.wins < games && !before.losses && !before.draws) count(before, yield* play(base, HINT_SEEDS.check[before.wins]));
+        return { status: 'none', games, perfect: before.wins === games };
+    };
+    if (!best) return yield* none();
+
     const points = (t) => t.wins + t.draws / 2;
     let left = games;
     for (const seed of HINT_SEEDS.check) {
-        if (points(after) + left-- <= points(before)) return { status: 'none', games }; // もう上回れない
+        if (points(after) + left-- <= points(before)) return yield* none(); // もう上回れない
         count(before, yield* play(base, seed));
         count(after, yield* play(best.c.tactic, seed));
     }
-    if (points(after) <= points(before)) return { status: 'none', games };
+    if (points(after) <= points(before)) return yield* none();
     return { status: 'found', change: best.c, before, after, games };
 }
 
