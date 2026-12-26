@@ -6,6 +6,7 @@
 import { STAGES, BASE_COUNT, STAR_TEXT, stageById, judge, loadProgress, recordStage, isOpen, totalStars, upperOpen, allCleared } from './stages.js';
 import { BOOST_NAMES } from './boost.js';
 import { CHALLENGES, conditionText, violations, loadChallenges, recordChallenge, challengeTally } from './challenges.js';
+import { loadMarks, markTally } from './command-marks.js';
 import { report } from './report.js';
 import { ARMS } from './arms.js';
 
@@ -15,9 +16,9 @@ const stars = (n) => `<span class="stars" aria-label="星${n}">${'★'.repeat(n)
 const outcome = (game) => (game.win ? '勝利' : game.winner === null ? '引き分け' : '敗北');
 
 /**
- * deps: { play(run の中身), showScene(name), myTactic(), options(), pick(value), editTactic(tactic, stageId, line, しばりから), hintTactic(tactic, stageId, しばりから), sound(name), openFlow(対戦), openWork(3戦) }
+ * deps: { play(run の中身), showScene(name), myTactic(), options(), pick(value), editTactic(tactic, stageId, line, しばりから), hintTactic(tactic, stageId, しばりから), commandFoe(stageId), sound(name), openFlow(対戦), openWork(3戦) }
  */
-export function createStageScreen({ play, showScene, myTactic, options, pick, editTactic, hintTactic, sound, openFlow, openWork }) {
+export function createStageScreen({ play, showScene, myTactic, options, pick, editTactic, hintTactic, commandFoe, sound, openFlow, openWork }) {
     let progress = loadProgress();
     let selected = null; // 説明を開いているステージの id
 
@@ -30,7 +31,12 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
         $('stage-total').textContent = total();
         const upper = upperOpen(progress);
         const done = loadChallenges();
-        const mark = (id) => (done.includes(id) ? '<small class="bind-mark done">◎ しばり達成</small>' : progress[id] ? '<small class="bind-mark">○ しばりに挑める</small>' : '');
+        const marked = loadMarks();
+        const mark = (id) => {
+            const bind = done.includes(id) ? '<small class="bind-mark done">◎ しばり達成</small>' : progress[id] ? '<small class="bind-mark">○ しばりに挑める</small>' : '';
+            const command = marked.includes(id) ? '<small class="bind-mark done">◎ 指揮勝ち</small>' : '';
+            return bind || command ? `<span class="marks">${bind}${command}</span>` : '';
+        };
         const head = (text) => `<li class="stage-head list-head">${text}</li>`;
         // 上級編は、開くまで条件だけを出す（名前も中身も出さない）
         const cards = (upper ? STAGES : STAGES.slice(0, BASE_COUNT)).map((s, i) => {
@@ -43,7 +49,9 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
         });
         const tally = challengeTally(done, progress, upper);
         const bound = tally ? `<small class="bind-count">◎ しばり ${tally.done}/${tally.total}</small>` : '';
-        $('stage-list').innerHTML = `${head(`${BASE_COUNT}人抜き${bound}`)}${cards.slice(0, BASE_COUNT).join('')}${head('上級編')}${upper
+        const wins = markTally(marked, progress, upper);
+        const commanded = wins ? `<small class="bind-count">◎ 指揮 ${wins.done}/${wins.total}</small>` : '';
+        $('stage-list').innerHTML = `${head(`${BASE_COUNT}人抜き${bound}${commanded}`)}${cards.slice(0, BASE_COUNT).join('')}${head('上級編')}${upper
             ? cards.slice(BASE_COUNT).join('') : `<li class="stage-locked">上の${BASE_COUNT}人を全員突破すると開きます</li>`}`;
         // 次に挑む相手が見える位置で開く
         const next = STAGES.find((s, i) => !progress[s.id] && isOpen(progress, i));
@@ -215,6 +223,7 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
     $('stage-go').addEventListener('click', () => challenge(selected, myTactic()));
     $('stage-instant').addEventListener('click', () => challenge(selected, myTactic(), true));
     $('stage-edit').addEventListener('click', () => { $('stage-dialog').close(); editTactic(myTactic(), selected); });
+    $('stage-command').addEventListener('click', () => { $('stage-dialog').close(); sound('select'); commandFoe(selected); });
     $('stage-close').addEventListener('click', () => { $('stage-dialog').close(); sound('cancel'); });
 
     $('stage-result-dialog').addEventListener('click', (event) => {

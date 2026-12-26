@@ -239,6 +239,7 @@
     <dialog id="result-dialog" class="dialog result-dialog">
         <h2 id="result-title" class="result-title"></h2>
         <p id="result-life" class="result-life"></p>
+        <p id="result-mark" class="note result-mark" hidden></p>
         <table id="result-stats" class="result-stats"></table>
         <div id="result-command" hidden></div>
         <h3 id="result-counts-head" class="list-head">ルールごとの発動回数</h3>
@@ -330,7 +331,10 @@
                 <button id="bind-instant" type="button" class="tertiary">結果だけ</button>
             </div>
         </div>
-        <button id="stage-close" type="button" class="link stage-link">閉じる</button>
+        <div class="stage-links">
+            <button id="stage-command" type="button" class="link stage-link">指揮で戦う</button>
+            <button id="stage-close" type="button" class="link stage-link">閉じる</button>
+        </div>
     </dialog>
 
     <!-- 勝ち抜き：結果 -->

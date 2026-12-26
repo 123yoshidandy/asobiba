@@ -8,6 +8,7 @@ import { armSvg } from './art.js';
 import { CPU_LEVELS, cpuTactic, normalizeLevel } from './cpu-tactics.js';
 import { STAGES, stageById, loadProgress, isOpen } from './stages.js';
 import { orderSpawn, createCommandBattle } from './command.js';
+import { loadMarks } from './command-marks.js';
 import { observe, summarize } from './report.js';
 import { rememberFlow } from './flow.js';
 
@@ -40,7 +41,8 @@ export function createCommandScreen({ start, settings, save, myTactic, options, 
         const progress = loadProgress();
         const current = foeOf(settings().commandFoe, progress).id;
         const option = (value, label) => `<option value="${value}"${value === current ? ' selected' : ''}>${esc(label)}</option>`;
-        const stages = STAGES.filter((s, i) => isOpen(progress, i)).map((s) => option(`stage:${s.id}`, `${s.no}. ${s.title}`)).join('');
+        const marked = loadMarks(); // 手伝いなしで勝った相手
+        const stages = STAGES.filter((s, i) => isOpen(progress, i)).map((s) => option(`stage:${s.id}`, `${marked.includes(s.id) ? '✓ ' : ''}${s.no}. ${s.title}`)).join('');
         $('command-foe').innerHTML = `<optgroup label="組み込み">${CPU_LEVELS.map((l) => option(`level:${l.id}`, l.label)).join('')}</optgroup><optgroup label="勝ち抜きの相手">${stages}</optgroup>`;
         $('command-tactic').innerHTML = options();
         $('command-help').setAttribute('aria-pressed', String(settings().commandHelp === true));
