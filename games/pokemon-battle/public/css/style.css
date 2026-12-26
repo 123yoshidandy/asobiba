@@ -107,6 +107,8 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 /* ---- 編成 ---- */
 
 .team-screen { display: flex; flex-direction: column; }
+.team-screen .topbar { height: 56px; }
+.team-screen .topbar .btn.tiny { min-height: 44px; }
 .team-screen h2 { margin: 0 0 0 6px; font-size: 17px; }
 .note { flex: none; margin: 0 10px 6px; font-size: 12px; color: var(--muted); line-height: 1.5; }
 .slots { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; display: flex; flex-direction: column; gap: 6px; padding: 0 8px 10px; }
@@ -214,6 +216,7 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 .act.move.on small { color: #5a4300; }
 .act.ghost { background: rgba(255, 255, 255, .06); }
 .act:active { transform: translateY(2px); }
+.act:disabled { opacity: .4; transform: none; cursor: default; }
 .assist { flex: none; width: 44px; height: 44px; padding: 0; border: 1px solid var(--panel-line); border-radius: 10px; background: var(--panel); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .assist:disabled { opacity: .35; cursor: default; }
 #hint svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
@@ -453,4 +456,3 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 /* ---- 詰め問題 ---- */
 .setup .pair:has(#open-puzzle) { gap: 6px; }
 .setup .pair:has(#open-puzzle) .btn { font-size: 14px; padding: 0 2px; }
-#screen-puzzle .btn.tiny { min-height: 44px; }
