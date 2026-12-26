@@ -13,9 +13,9 @@ const stars = (n) => `<span class="stars" aria-label="星${n}">${'★'.repeat(n)
 const outcome = (game) => (game.win ? '勝利' : game.winner === null ? '引き分け' : '敗北');
 
 /**
- * deps: { play(run の中身), showScene(name), myTactic(), options(), pick(value), editTactic(tactic, stageId), sound(name) }
+ * deps: { play(run の中身), showScene(name), myTactic(), options(), pick(value), editTactic(tactic, stageId), sound(name), openFlow(対戦) }
  */
-export function createStageScreen({ play, showScene, myTactic, options, pick, editTactic, sound }) {
+export function createStageScreen({ play, showScene, myTactic, options, pick, editTactic, sound, openFlow }) {
     let progress = loadProgress();
     let selected = null; // 説明を開いているステージの id
 
@@ -49,9 +49,18 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
 
     const runOf = (stage, tactic, series, index, replay = false) => ({ id: stage.id, index, tactic, series, replay });
 
-    function playGame(state) {
+    function playGame(state, startTick = 0) {
         const stage = stageById(state.id);
-        play({ tactics: [state.tactic, stage.tactic], seed: stage.seeds[state.index], names: [state.tactic.name, stage.who], stage: state });
+        play({ tactics: [state.tactic, stage.tactic], seed: stage.seeds[state.index], names: [state.tactic.name, stage.who], stage: state, startTick });
+    }
+
+    // index 戦目の流れ。リプレイが終わったら back() で元の結果に戻る
+    function showFlow(state, index, back) {
+        const stage = stageById(state.id);
+        openFlow({
+            record: { seed: stage.seeds[index], tactics: [state.tactic, stage.tactic] }, names: [state.tactic.name, stage.who],
+            play: (startTick) => { close(); playGame({ ...state, index, replay: true, back }, startTick); }
+        });
     }
 
     // 挑む。instant なら、盤を流さずに3戦の結果を出す
@@ -79,6 +88,7 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
 
     // 1戦が終わったとき（結果を開き直すときも）
     function showResult(state) {
+        if (state.back) { state.back(); return; }
         const last = state.replay || state.index >= state.series.games.length - 1;
         if (last) { showSeries(state); return; }
         const stage = stageById(state.id);
@@ -89,6 +99,7 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
         $('stage-result-body').innerHTML = `<p class="result-life">${esc(stage.who)}に ここまで${wins}勝・残り体力 ${Math.max(0, game.life[0])} 対 ${Math.max(0, game.life[1])}</p>`;
         $('stage-result-buttons').innerHTML = `<button type="button" class="primary" data-go="next-game">次の戦いへ</button>
             <button type="button" class="secondary" data-go="summary">まとめて結果</button>
+            <button type="button" class="secondary" data-go="flow">試合の流れ</button>
             <button type="button" class="secondary" data-go="edit">戦術を直す</button>`;
         openResult(state);
     }
@@ -112,7 +123,8 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
         $('stage-result-title').classList.toggle('win', series.cleared);
         const rows = series.games.map((g, i) => `<li><span class="${g.win ? 'won' : 'lost'}">第${i + 1}戦 ${outcome(g)}</span>
             <small>${Math.max(0, g.life[0])} 対 ${Math.max(0, g.life[1])}</small>
-            <button type="button" class="tertiary small" data-watch="${i}">見る</button></li>`).join('');
+            <button type="button" class="tertiary small" data-flow="${i}" aria-label="第${i + 1}戦の流れ">流れ</button>
+            <button type="button" class="tertiary small" data-watch="${i}" aria-label="第${i + 1}戦を見る">見る</button></li>`).join('');
         const { lines, mix } = report(stage, tactic);
         const why = series.sweep ? '' : `<h3 class="list-head">${series.cleared ? '落とした戦いの理由' : '負けた理由'}</h3>
             <ul class="stage-report">${lines.map((t) => `<li>${esc(t)}</li>`).join('') || '<li>あと一歩。行の順番や数を変えてみよう</li>'}</ul>`;
@@ -149,6 +161,7 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
         const go = event.target.closest('[data-go]')?.dataset.go;
         if (!go || !shown) return;
         const state = shown;
+        if (go === 'flow') { showFlow(state, state.index, () => showResult(state)); return; } // 結果は開いたまま
         close();
         if (go === 'next-game') playGame({ ...state, index: state.index + 1 });
         else if (go === 'summary') showSeries(state);
@@ -157,6 +170,12 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
         else if (go === 'next-stage') { showScene('stages'); openIntro(STAGES[stageById(state.id).no].id); }
     });
     $('stage-result-body').addEventListener('click', (event) => {
+        const flow = event.target.closest('[data-flow]');
+        if (flow && shown) {
+            const state = shown;
+            showFlow(state, Number(flow.dataset.flow), () => showSeries(state));
+            return;
+        }
         const button = event.target.closest('[data-watch]');
         if (!button || !shown) return;
         const state = shown;

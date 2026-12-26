@@ -5,6 +5,7 @@
 
 import { ARMS, ARM_TYPES, canHit } from './arms.js';
 import { createBattle, step } from './battle.js';
+import { createRecorder, rememberFlow } from './flow.js';
 
 const zero = () => Object.fromEntries(ARM_TYPES.map((t) => [t, 0]));
 
@@ -24,11 +25,14 @@ export function observe({ seed, tactics }, battle = createBattle({ seed, tactics
     };
     let samples = 0;
     let read = 0;
+    const recorder = createRecorder(); // 試合の流れの図も、同じ流し直しで取る
+    recorder.tick(battle);
     while (!battle.over) {
         // 射撃の前にいた兵器を控える（撃った兵器も撃たれた兵器も、この tick のうちに消えることがある）
         const before = battle.sides.map((s) => s.arms.slice());
         const t = battle.time;
         step(battle);
+        recorder.tick(battle);
         const fallen = new Set();
         for (const shot of battle.shots) {
             if (shot.t !== t || shot.side !== 1) continue;
@@ -58,6 +62,7 @@ export function observe({ seed, tactics }, battle = createBattle({ seed, tactics
     tally.money = Math.round(tally.money / Math.max(1, samples));
     tally.counts = (tactics[0].rules ?? []).map((_, i) => battle.sides[0].counts[i] ?? 0);
     tally.winner = battle.winner;
+    tally.flow = recorder.result();
     return tally;
 }
 
@@ -106,4 +111,9 @@ export function summarize(tallies, tactic, { manual = false } = {}) {
     return { lines, mix };
 }
 
-export const report = (stage, tactic) => summarize(stage.seeds.map((seed) => observe({ seed, tactics: [tactic, stage.tactic] })), tactic);
+export const report = (stage, tactic) => summarize(stage.seeds.map((seed) => {
+    const record = { seed, tactics: [tactic, stage.tactic] };
+    const tally = observe(record);
+    rememberFlow(record, tally.flow);
+    return tally;
+}), tactic);

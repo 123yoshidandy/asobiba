@@ -17,6 +17,7 @@ import { createEditor } from './editor.js';
 import { armSvg } from './art.js';
 import { helpMarkup } from './help.js';
 import { music } from './music.js';
+import { createFlowScreen } from './flow-screen.js';
 import { createStageScreen } from './stage-screen.js';
 import { stageById } from './stages.js';
 import { createCommandScreen, foeOf } from './command-screen.js';
@@ -696,7 +697,7 @@ function onlineUpdate() {
     if (!view) return;
     if (view.phase === 'submit') {
         // 再戦が始まったら、再生中のリプレイも片づけてから提出の画面にする
-        if (run) { stopBattle(); run = null; $('result-dialog').open && $('result-dialog').close(); }
+        if (run) { stopBattle(); run = null; flowScreen.close(); $('result-dialog').open && $('result-dialog').close(); }
         renderSubmit(view);
         return;
     }
@@ -741,7 +742,10 @@ function submitOnline() {
 
 // ---------- 勝ち抜き ----------
 
+const flowScreen = createFlowScreen({ sound: (name) => music.play(name) });
+
 const stages = createStageScreen({
+    openFlow: (options) => flowScreen.open(options),
     play: (options) => startBattle({ ...options, mode: 'stage' }),
     showScene: (name) => { stopBattle(); run = null; showScene(name); },
     myTactic,
@@ -923,10 +927,16 @@ function setup() {
         if (run?.origin === 'replay') return playRecord(run.record, 'replay', run.names); // 共有された記録
         startCpu(run?.level);
     });
-    $('replay').addEventListener('click', () => {
+    const replay = (startTick = 0) => {
         $('result-dialog').close();
         const { record, names, origin, mySide, level } = run;
-        startBattle({ tactics: record.tactics, seed: record.seed, command: record.manual ?? null, names, mySide, level, origin, mode: origin === 'watch' ? 'watch' : 'replay' });
+        startBattle({ tactics: record.tactics, seed: record.seed, command: record.manual ?? null, names, mySide, level, origin, mode: origin === 'watch' ? 'watch' : 'replay', startTick });
+    };
+    $('replay').addEventListener('click', () => replay());
+    $('flow-from-result').addEventListener('click', () => {
+        if (!run) return;
+        const { record, names, mySide, origin, mode } = run;
+        flowScreen.open({ record, names, mySide, watch: origin === 'watch' || mode === 'watch', play: replay });
     });
     $('edit-from-result').addEventListener('click', () => {
         $('result-dialog').close();
