@@ -16,6 +16,9 @@ export const RUN_KEY = 'pokemon-battle.factory';
 export const BEST_KEY = 'pokemon-battle.factory-best';
 export const BOSS_EVERY = 7;
 export const CANDIDATES = 12;
+export const LONGEST_KEY = 'pokemon-battle.factory-longest';
+// 節目の連勝数。4戦目から相手が「つよい」、7戦目と14戦目は強敵
+export const MILESTONES = [4, 7, 14];
 
 // 無作為の対戦の勝率で3段に分けたもの。候補は各段から同じ数を出して、強さが片寄らないようにする
 export const TIERS = [
@@ -166,4 +169,30 @@ export function loadBest() {
 
 export function recordBest(streak) {
     if (streak > loadBest()) saveJson(BEST_KEY, streak);
+}
+
+// 終わった挑戦が、残してある中でいちばん長ければ、手持ちと最後の相手を残す（同じ長さなら新しいほう）
+// lost：負けるか引き分けたか（途中でやめたときは、最後の相手を残さない）
+export function recordLongest(run, lost) {
+    if (run?.phase !== 'over' || run.streak < 1 || run.streak < (loadLongest()?.streak ?? 0)) return;
+    const foe = lost ? opponent(run.seed, run.streak + 1) : null;
+    saveJson(LONGEST_KEY, {
+        v: 1, streak: run.streak,
+        team: run.team.map(m => ({ ...m, rules: rules() })),
+        foe: foe ? { n: foe.n, theme: foe.theme, ids: foe.team.map(m => m.id) } : null
+    });
+}
+
+// { streak, team（今は使えなければ null）, foe }。残っていないか、壊れていれば null
+export function loadLongest() {
+    try {
+        const saved = loadJson(LONGEST_KEY, null);
+        if (saved?.v !== 1 || !Number.isInteger(saved.streak) || saved.streak < 1) return null;
+        const f = saved.foe;
+        const foe = f && Number.isInteger(f.n) && typeof f.theme === 'string' && Array.isArray(f.ids) && f.ids.every(id => Object.hasOwn(SPECIES, id))
+            ? { n: f.n, theme: f.theme, ids: f.ids } : null;
+        return { streak: saved.streak, team: normalizeTeam(saved.team, RULES_VERSION), foe };
+    } catch {
+        return null;
+    }
 }

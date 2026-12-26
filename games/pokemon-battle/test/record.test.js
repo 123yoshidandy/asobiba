@@ -82,6 +82,11 @@ describe('記録', () => {
         expect(html.includes('data-puzzle="1"')).toBe(false);
         expect(html.includes(`data-puzzle="${PUZZLES.length}" disabled`)).toBe(true);
         expect(html.includes('最高 3 連勝')).toBe(true);
+        // 記録を更新している途中の挑戦は、手持ちがまだ残っていなくても、前の版の記録とは言わない
+        expect(html.includes('前の版の記録')).toBe(true);
+        const running = recordHtml({ progress: {}, solved: new Set(), best: 3, running: 3, wins: {} });
+        expect(running.includes('前の版の記録')).toBe(false);
+        expect(running.includes('今の挑戦で記録を更新')).toBe(true);
         const won = recordHtml({ progress: { g1: 7 }, solved: new Set(), best: 0, wins: { g1: defaultTeam() }, undo: 'g1' });
         expect(won.includes('data-use="g1"') && won.includes('data-undo') && won.includes('星を全部取りました')).toBe(true);
         expect(won.includes(`星 3／${GYMS.length * 3}`)).toBe(true);

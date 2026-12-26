@@ -4,7 +4,7 @@
 
 import { MOVES, SPECIES, TYPES, TEAM_SIZE } from './data.js';
 import { ABILITIES, ABILITY_OF, ITEMS } from './traits.js';
-import { BOSS_EVERY, opponent, canSwap } from './factory.js';
+import { BOSS_EVERY, MILESTONES, opponent, canSwap } from './factory.js';
 
 const chips = (types) => types.map(t => `<span class="type" style="background:${TYPES[t].color}">${TYPES[t].name}</span>`).join('');
 
@@ -27,10 +27,23 @@ function hint(run) {
         <p>手持ちに ${names} がいるようだ。</p>`;
 }
 
+// 届いたことのある節目（最高連勝から決まる）
+export const milestoneText = (best) => `節目 ${MILESTONES.map(n => `${best >= n ? '◆' : '◇'}${n}連勝`).join('　')}`;
+
+// 挑戦が終わったときの1行。before：挑む前の最高記録（分からなければ undefined）
+export function overLine(streak, before) {
+    if (before !== undefined && streak > before) {
+        const reached = MILESTONES.filter(n => n > before && n <= streak).at(-1);
+        return reached ? `新記録。節目の${reached}連勝に届きました` : '新記録です';
+    }
+    const next = MILESTONES.find(n => n > streak);
+    return next ? `次の節目の${next}連勝まで、あと${next - streak}勝でした` : 'すべての節目を越えました';
+}
+
 export function introHtml(best) {
     return `<p>借りた6匹で、何連勝できるかに挑みます。勝つたびに、倒した相手の1匹と自分の1匹を入れ替えられます。</p>
         <p>${BOSS_EVERY}戦目ごとに強敵が出ます。負けるか引き分けると終わりです。</p>
-        <p class="foe-title">最高記録 ${best} 連勝</p>`;
+        <p class="foe-title">最高記録 ${best} 連勝</p><p>${milestoneText(best)}</p>`;
 }
 
 export function draftHtml(list, picks) {
@@ -58,6 +71,6 @@ export function swapHtml(run, own, foe) {
 }
 
 export function overHtml(run, best) {
-    return `<p class="foe-title">挑戦はここまで</p><p>${run.streak} 連勝（最高記録 ${best} 連勝）</p>
+    return `<p class="foe-title">挑戦はここまで</p><p>${run.streak} 連勝（最高記録 ${best} 連勝）</p><p>${overLine(run.streak, run.before)}</p>
         <h3>最後の手持ち</h3><ul class="foe-team">${run.team.map(m => card(m)).join('')}</ul>`;
 }

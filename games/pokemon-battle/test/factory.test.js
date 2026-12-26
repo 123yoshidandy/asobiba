@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import Game, { normalizeTeam } from '../public/js/game.js';
 import { SPECIES_IDS } from '../public/js/data.js';
 import * as F from '../public/js/factory.js';
+import { overLine, milestoneText } from '../public/js/factory-view.js';
 
 const ready = (seed = 3) => F.draft(F.newRun(seed), [0, 1, 2, 3, 4, 5]);
 const win = { winner: 0 };
@@ -71,5 +72,45 @@ describe('バトルファクトリー', () => {
         for (const bad of [null, 1, { ...run, phase: 'x' }, { ...run, team: [] }, { ...run, streak: -1 }, { ...run, phase: 'battle', battle: null }]) {
             expect(F.checkRun(bad)).toBe(null);
         }
+    });
+});
+
+describe('節目と、いちばん続いた挑戦', () => {
+    const withStore = (run) => {
+        const store = new Map();
+        globalThis.localStorage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) };
+        try {
+            run(store);
+        } finally {
+            delete globalThis.localStorage;
+        }
+    };
+
+    it('終わった挑戦の手持ちと最後の相手を残す。同じ長さなら新しいほう、短ければ残さない', () => withStore((store) => {
+        const over = (seed, streak) => ({ ...ready(seed), phase: 'over', streak });
+        F.recordLongest(over(3, 0), true);
+        F.recordLongest({ ...ready(3), streak: 2 }, true);
+        expect(F.loadLongest()).toBe(null);
+        F.recordLongest(over(3, 2), true);
+        expect([F.loadLongest().streak, F.loadLongest().foe.n, F.loadLongest().team.length]).toEqual([2, 3, 6]);
+        F.recordLongest(over(4, 1), true);
+        expect(F.loadLongest().foe.ids).toEqual(F.opponent(3, 3).team.map(m => m.id));
+        F.recordLongest(over(4, 2), false);
+        expect(F.loadLongest().foe).toBe(null);
+        for (const text of ['{', '3', '{"v":1,"streak":"9"}']) {
+            store.set(F.LONGEST_KEY, text);
+            expect(F.loadLongest()).toBe(null);
+        }
+        store.set(F.LONGEST_KEY, '{"v":1,"streak":9,"team":[null],"foe":{"n":1}}');
+        expect([F.loadLongest().team, F.loadLongest().foe]).toEqual([null, null]);
+    }));
+
+    it('終わりの1行は、新記録か、次の節目まで', () => {
+        expect(overLine(7, 3)).toBe('新記録。節目の7連勝に届きました');
+        expect(overLine(3, 2)).toBe('新記録です');
+        expect(overLine(3, 8)).toBe('次の節目の4連勝まで、あと1勝でした');
+        expect(overLine(5, undefined)).toBe('次の節目の7連勝まで、あと2勝でした');
+        expect(overLine(15, 20)).toBe('すべての節目を越えました');
+        expect(milestoneText(7)).toBe('節目 ◆4連勝　◆7連勝　◇14連勝');
     });
 });

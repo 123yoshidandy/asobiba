@@ -8,6 +8,7 @@ import { GYMS, isOpen, starCount } from './gym.js';
 import { goals, gymLabel, RULE_MARK, ruleTally } from './gym-view.js';
 import { PUZZLES } from './puzzle-data.js';
 import { isOpenPuzzle } from './puzzle.js';
+import { milestoneText } from './factory-view.js';
 
 const stars = (bits = 0) => [1, 2, 4].map(b => (bits & b ? '★' : '☆')).join('');
 const memberText = (t) => {
@@ -24,8 +25,20 @@ function winHtml(id, team) {
         <button type="button" class="act" data-use="${id}">この編成を使う</button><ul>${team.map(memberText).join('')}</ul></details>`;
 }
 
+// いちばん続いた挑戦（借り物なので、見るだけ）。longest：loadLongest() の結果。running：続いている挑戦の連勝数
+function factoryHtml(best, longest, running) {
+    if (!best) return '<p class="ucond">まだ記録がありません。</p>';
+    const head = `<p class="ucond">最高 ${best} 連勝</p><p class="ucond">${milestoneText(best)}</p>`;
+    const older = !longest || longest.streak < best ? `<p class="ucond record-note">${running >= best ? '今の挑戦で記録を更新しています。終わると、手持ちが残ります。' : `${best}連勝の手持ちは残っていません（前の版の記録です）。`}</p>` : '';
+    if (!longest) return head + older;
+    const { streak, team, foe } = longest;
+    const lost = foe ? `<p class="ucond">${foe.n}戦目で止まった相手（${foe.theme}）：${foe.ids.map(id => SPECIES[id].name).join('・')}</p>` : '<p class="ucond">途中でやめた挑戦です。</p>';
+    return `${head}${older}<details class="species-fold record-team"><summary>${streak}連勝した手持ち</summary>
+        ${team ? `<ul>${team.map(memberText).join('')}</ul>` : '<p class="ucond">この手持ちは、今は表示できません。</p>'}${lost}</details>`;
+}
+
 // wins：loadWins() の結果。undo：直前に入れた編成のジム（元に戻すボタンを出す）
-export function recordHtml({ progress, solved, best, wins, ruleWins = [], undo = null }) {
+export function recordHtml({ progress, solved, best, longest = null, running = 0, wins, ruleWins = [], undo = null }) {
     const total = GYMS.reduce((sum, g) => sum + starCount(progress[g.id] ?? 0), 0);
     const gyms = GYMS.map(g => {
         const open = isOpen(g.id, progress);
@@ -45,5 +58,5 @@ export function recordHtml({ progress, solved, best, wins, ruleWins = [], undo =
     return `${undo ? `<p class="ucond" role="status">${gymLabel(undo)}に勝った編成を入れました。</p><button type="button" class="act" data-undo>元の編成に戻す</button>` : ''}
         <h3>ジムめぐり　星 ${total}／${GYMS.length * starCount(7)}${ruleTally(progress, ruleWins)}</h3>${gyms}
         <h3>詰め問題　解いた ${solved.size}／${PUZZLES.length}</h3>${puzzles || '<p class="ucond">全部解きました。</p>'}
-        <h3>バトルファクトリー</h3><p class="ucond">${best ? `最高 ${best} 連勝` : 'まだ記録がありません。'}</p>`;
+        <h3>バトルファクトリー</h3>${factoryHtml(best, longest, running)}`;
 }
