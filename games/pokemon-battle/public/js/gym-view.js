@@ -12,7 +12,7 @@ export const gymLabel = (id) => {
     const g = gymById(id);
     return g ? `${g.rank} ${g.name}` : '';
 };
-const goals = (g) => ['勝つ', `${g.keep}体以上残して勝つ`, `${g.turns}ターン以内に勝つ`];
+export const goals = (g) => ['勝つ', `${g.keep}体以上残して勝つ`, `${g.turns}ターン以内に勝つ`];
 
 export function listHtml(progress) {
     const total = GYMS.reduce((sum, g) => sum + starCount(progress[g.id] ?? 0), 0);

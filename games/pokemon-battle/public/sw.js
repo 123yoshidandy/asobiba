@@ -11,9 +11,10 @@ const PRECACHE = [
     'js/help.js', 'js/job-thread.js', 'js/main.js', 'js/motion/motion.js', 'js/music.js',
     'js/netplay/netplay-client.js', 'js/netplay/netplay-client.mjs', 'js/netplay/netplay-lobby.js',
     'js/netplay/user-stats.js', 'js/online-config.js', 'js/puzzle-data.js', 'js/puzzle-engine.js', 'js/puzzle-view.js',
-    'js/puzzle.js', 'js/pwa.js', 'js/pwa.mjs', 'js/random.js', 'js/review-thread.js', 'js/review-view.js',
-    'js/review-worker.js', 'js/review.js', 'js/rules.js', 'js/safe-storage.js', 'js/sound/bgm.js',
-    'js/sound/effects.js', 'js/sound/engine.js', 'js/sound/engine.mjs', 'js/sw-core.js', 'js/team.js', 'js/traits.js',
-    'js/trial-thread.js', 'js/trial-view.js', 'js/trial-worker.js', 'js/trial.js', 'js/ui.js'
+    'js/puzzle.js', 'js/pwa.js', 'js/pwa.mjs', 'js/random.js', 'js/record-view.js', 'js/record.js',
+    'js/review-thread.js', 'js/review-view.js', 'js/review-worker.js', 'js/review.js', 'js/rules.js',
+    'js/safe-storage.js', 'js/sound/bgm.js', 'js/sound/effects.js', 'js/sound/engine.js', 'js/sound/engine.mjs',
+    'js/sw-core.js', 'js/team.js', 'js/traits.js', 'js/trial-thread.js', 'js/trial-view.js', 'js/trial-worker.js',
+    'js/trial.js', 'js/ui.js'
 ];
 importScripts('js/sw-core.js');

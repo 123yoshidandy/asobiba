@@ -48,6 +48,7 @@
                     </div>
                     <div class="pair">
                         <button type="button" id="open-factory" class="btn secondary">ファクトリー</button>
+                        <button type="button" id="open-record" class="btn secondary">記録</button>
                         <!-- オンライン対戦の接続先がないとき（デプロイ前の公開ページ）は隠す -->
                         <button type="button" id="online-button" class="btn secondary" hidden>オンライン</button>
                     </div>
@@ -117,6 +118,15 @@
             </div>
             <p class="note">1フェイズで相手を全員たおします。解いていなくても3問先まで選べます。</p>
             <div class="slots" id="puzzle-list"></div>
+        </section>
+
+        <!-- 記録 -->
+        <section id="screen-record" class="screen team-screen" hidden>
+            <div class="topbar">
+                <button type="button" id="record-back" class="btn secondary tiny">← 戻る</button>
+                <h2>記録</h2>
+            </div>
+            <div class="slots" id="record-body"></div>
         </section>
 
         <!-- バトルファクトリー -->
