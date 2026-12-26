@@ -57,7 +57,7 @@ export function createFlowScreen({ sound }) {
             const names = [...new Set(near.filter((r) => r.side === side).map((r) => ARMS[r.type].name))].join('・');
             return names ? `${esc(who[i])}の陣地に${names}が到達` : '';
         }).filter(Boolean).join('、');
-        $('flow-now').innerHTML = `<b>${sec(at)}秒ごろ</b>　体力 ${pair('life')}　戦力 ${pair('force')}　お金 ${pair('money')}${attacks ? `<br>${attacks}` : ''}`;
+        $('flow-now').innerHTML = `<span><b>${sec(at)}秒ごろ</b></span><span>体力 ${pair('life')}</span><span>戦力 ${pair('force')}</span><span>お金 ${pair('money')}</span>${attacks ? `<br>${attacks}` : ''}`;
         $('flow-play').textContent = `ここから見る（${sec(replayStart(flow, at))}秒〜）`;
     }
 
@@ -74,8 +74,8 @@ export function createFlowScreen({ sound }) {
         $('flow-time').max = String(Math.ceil(flow.end / TICKS_PER_SECOND));
         dialog.showModal();
         dialog.scrollTop = 0;
-        // 最初は、こちらの陣地が初めて攻撃された時
-        select(flow.raids.find((r) => r.side !== mySide)?.t ?? flow.end);
+        // 最初は、こちらの陣地が初めて攻撃された時。なければ、相手の陣地に初めて届いた時
+        select((flow.raids.find((r) => r.side !== mySide) ?? flow.raids[0])?.t ?? flow.end);
         sound('select');
     }
 
