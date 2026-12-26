@@ -53,7 +53,8 @@ const stepper = (arg, value, step, text = String(value), big = 0) => `<div class
     ${big ? `<button type="button" class="wide" data-arg="${arg}" data-delta="${big}">＋${big}</button>` : ''}</div>`;
 const arg = (label, body) => `<div class="arg"><span>${esc(label)}</span>${body}</div>`;
 
-export function createEditor({ onChange = () => {}, onSound = () => {} } = {}) {
+// foe() は、直している戦術の相手 { name, boost }（いなければ null）。倒すのに要る発数を、相手の強化込みで数える
+export function createEditor({ onChange = () => {}, onSound = () => {}, foe = () => null } = {}) {
     let draft = null;
     let tab = 'rules';
     let lineIndex = -1;     // シートで開いている行
@@ -86,12 +87,18 @@ export function createEditor({ onChange = () => {}, onSound = () => {} } = {}) {
 
     // ---------- 兵器の動き ----------
 
+    // 強化を使う相手。いない・使わないときは null（発数の文は、強化していない相手の形のまま）
+    const boostedFoe = () => {
+        const rival = foe();
+        return rival?.boost ? rival : null;
+    };
+
     // 強化の点（兵器の動きの上に残りを出す）
     function boostHead() {
         const used = boostUsed(draft.boost);
         return `<div class="boost-head"><span>強化の点　残り <b>${BOOST_TOTAL - used}</b>/${BOOST_TOTAL}</span>
             <button type="button" class="tertiary small" id="boost-reset"${used ? '' : ' disabled'}>全部戻す</button></div>
-            <p class="note">兵種ごとの項目に、1つ${BOOST_MAX_LEVEL}段階まで振れます。勝ち抜きと指揮でも効きます（オンラインは強化なしで戦います）。発数は、強化していない相手の場合です。</p>`;
+            <p class="note">兵種ごとの項目に、1つ${BOOST_MAX_LEVEL}段階まで振れます。勝ち抜きと指揮でも効きます（オンラインは強化なしで戦います）。発数は、${boostedFoe() ? `${esc(boostedFoe().name)}の強化込みで数えます` : '強化していない相手の場合です'}。</p>`;
     }
 
     function boostRows(type) {
@@ -109,11 +116,12 @@ export function createEditor({ onChange = () => {}, onSound = () => {} } = {}) {
         return HIT_STATS.map((stat) => {
             const level = draft.boost?.[type]?.[stat] ?? 0;
             if (!level) return '';
-            const changes = hitChanges(type, stat, level);
-            const next = nextHitLevel(type, stat, level);
+            const rival = boostedFoe();
+            const changes = hitChanges(type, stat, level, rival?.boost);
+            const next = nextHitLevel(type, stat, level, rival?.boost);
             const text = changes.length
-                ? `${stat === 'attack' ? '倒す発数' : '倒されるまで'}　${changes.map((c) => `${ARMS[c.type].name}${stat === 'attack' ? 'を' : 'に'} ${c.before}発→${c.after}発`).join('、')}`
-                : '強化していない相手には、発数は変わりません';
+                ? `${rival ? `対${esc(rival.name)}　` : ''}${stat === 'attack' ? '倒す発数' : '倒されるまで'}　${changes.map((c) => `${ARMS[c.type].name}${stat === 'attack' ? 'を' : 'に'} ${c.before}発→${c.after}発`).join('、')}`
+                : `${rival ? esc(rival.name) : '強化していない相手'}には、発数は変わりません`;
             return `<p class="hit-note">${BOOST_NAMES[stat]}+${level}：${text}${next ? `（+${next}で${changes.length ? 'さらに' : ''}変わります）` : ''}</p>`;
         }).join('');
     }

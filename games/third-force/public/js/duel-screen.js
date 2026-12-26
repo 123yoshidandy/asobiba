@@ -4,13 +4,14 @@
  */
 
 import { playDuel, tallyDuel, DUEL_GAMES } from './duel.js';
+import { sameTactic } from './edit-state.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const DOUBLE_TAP_MS = 450; // 結果が出た直後のタップは数えない
 
-/** deps: { tactic(), options(), pick(value), edit(相手, 戻る画面), saved(相手), save(相手), watch(対戦), leave(戻る画面), sound(name) } */
-export function createDuelScreen({ tactic, options, pick, edit, saved, save, watch, leave, sound }) {
+/** deps: { tactic(), options(), pick(value), edit(相手, 戻る画面), saved(相手), save(相手), share(自分の戦術), watch(対戦), leave(戻る画面), sound(name) } */
+export function createDuelScreen({ tactic, options, pick, edit, saved, save, share, watch, leave, sound }) {
     let state = null; // { foe, back, mine, games, justSaved }
     let shownAt = 0;
 
@@ -25,6 +26,10 @@ export function createDuelScreen({ tactic, options, pick, edit, saved, save, wat
         const done = saved(state.foe);
         return `<button type="button" class="tertiary" data-duel="save"${done ? ' disabled' : ''}>${state.justSaved ? '保存しました' : done ? '保存済み' : '相手の戦術を保存'}</button>`;
     }
+
+    // 相手と同じ中身（名前だけ違う）の戦術は、返事にしない
+    const replyButton = () => (sameTactic(state.mine, { ...state.foe, name: state.mine.name })
+        ? '' : '<button type="button" class="secondary" data-duel="reply">この戦術で返事を送る</button>');
 
     function renderSetup() {
         $('duel-title').textContent = '挑戦状';
@@ -47,6 +52,7 @@ export function createDuelScreen({ tactic, options, pick, edit, saved, save, wat
         $('duel-body').innerHTML = `<p class="result-life">「${esc(state.foe.name)}」に ${wins}勝${losses}敗${draws ? `${draws}分` : ''}（${esc(state.mine.name)}）</p><ul class="stage-games">${rows}</ul>`;
         $('duel-buttons').innerHTML = `<button type="button" class="primary" data-duel="edit">戦術を直す</button>
             <button type="button" class="secondary" data-duel="again">戦術を選び直す</button>
+            ${replyButton()}
             ${saveButton()}
             <button type="button" class="tertiary" data-duel="close">閉じる</button>`;
     }
@@ -98,6 +104,8 @@ export function createDuelScreen({ tactic, options, pick, edit, saved, save, wat
             // 開いている方を描き直す
             if ($('duel-buttons').innerHTML.includes('data-duel="go"')) renderSetup();
             else renderResult();
+        } else if (action === 'reply') {
+            share(state.mine); // 共有の窓は上に重なる。閉じると、この結果に戻る
         } else if (action === 'again') {
             renderSetup();
             sound('select');

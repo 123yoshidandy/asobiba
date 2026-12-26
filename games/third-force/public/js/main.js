@@ -71,7 +71,8 @@ const board = createBoard($('board'));
 const editor = createEditor({
     // 手ほどきの直しかけは、下書きに入れない
     onChange: () => saveDraft(),
-    onSound: (name) => music.play(name)
+    onSound: (name) => music.play(name),
+    foe: () => boostRival()
 });
 
 // ---------- 小さな道具 ----------
@@ -681,6 +682,14 @@ function rival() {
     return stage ? { name: stage.who, tactic: stage.tactic } : { name: levelLabel(level), tactic: cpuTactic(level) };
 }
 
+// 発数を数える相手：挑戦状の相手か、勝ち抜きの相手（対 CPU の相手は強化を使わない）
+function boostRival() {
+    if (learning) return null;
+    if (rivalShare) return { name: `「${rivalShare.name}」`, boost: rivalShare.boost };
+    const stage = stageById(challenging);
+    return stage ? { name: stage.who, boost: stage.tactic.boost } : null;
+}
+
 const hintScreen = createHintScreen({
     editor, rival, toast,
     condition: () => (binding && challenging ? CHALLENGES[challenging] : null),
@@ -835,6 +844,7 @@ const duelScreen = createDuelScreen({
     options: () => tacticOptions(tacticRef(settings.tactic) ? settings.tactic : 'b:sample'),
     pick: (value) => { settings.tactic = value; saveSettings(); },
     edit: editForShare,
+    share: (mine) => openShare(`「${mine.name}」で返事`, `${baseUrl()}#r=${encodeTactic(mine)}`),
     saved: (foe) => rulesets.some((r) => contentOf(r.tactic) === contentOf(foe)),
     // 受け取った戦術を一覧に入れる。選んでいる自分の戦術は変えない
     save: (foe) => {
