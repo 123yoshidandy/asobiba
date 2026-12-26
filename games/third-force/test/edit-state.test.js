@@ -1,0 +1,44 @@
+import { describe, it, expect } from 'vitest';
+import { sameTactic, findRef, resumedRef, isUntouched } from '../public/js/edit-state.js';
+import { BUILTIN_LIST, builtinTactic } from '../public/js/cpu-tactics.js';
+
+const builtins = BUILTIN_LIST.map((l) => ({ id: `b:${l.id}`, tactic: builtinTactic(l.id) }));
+const sample = builtinTactic('sample');
+const copy = { ...sample, name: `${sample.name}の写し` };
+const mine = { id: 't1', tactic: { ...sample, name: 'わたし' } };
+
+describe('開いたときから変えていないか', () => {
+    it('中身も名前も同じなら同じ。JSON を通しても同じ', () => {
+        expect(sameTactic(sample, JSON.parse(JSON.stringify(sample)))).toBe(true);
+        expect(sameTactic(sample, copy)).toBe(false);
+        expect(sameTactic(sample, { ...sample, rules: sample.rules.slice(1) })).toBe(false);
+        expect(sameTactic(sample, { rules: 'こわれ' })).toBe(false);
+    });
+
+    it('元の戦術を探す。今の選びを先に見る', () => {
+        const twin = { id: 't2', tactic: mine.tactic };
+        expect(findRef(mine.tactic, [mine, twin], builtins)).toBe('t1');
+        expect(findRef(mine.tactic, [mine, twin], builtins, 't2')).toBe('t2');
+        expect(findRef(sample, [mine], builtins)).toBe('b:sample');
+        expect(findRef({ ...sample, name: 'ない' }, [mine], builtins)).toBe(null);
+    });
+
+    it('元があって変えていなければ、保存しない', () => {
+        const editing = { ref: 'b:sample', opened: copy };
+        expect(isUntouched(editing, structuredClone(copy), [])).toBe(true);
+        expect(isUntouched(editing, { ...copy, name: 'ほか' }, [])).toBe(false);
+        expect(isUntouched({ ref: 't1', opened: mine.tactic }, mine.tactic, [mine])).toBe(true);
+    });
+
+    it('元が分からない・消えたときは、保存する', () => {
+        expect(isUntouched({ ref: null, opened: sample }, sample, [mine])).toBe(false);
+        expect(isUntouched({ ref: 't1', opened: mine.tactic }, mine.tactic, [])).toBe(false);
+    });
+
+    it('「続きから」の下書きは、保存してある中身か、組み込みの写しのままのときだけ元が分かる', () => {
+        expect(resumedRef(mine.tactic, 't1', [mine], builtins)).toBe('t1');
+        expect(resumedRef({ ...mine.tactic, name: '直した' }, 't1', [mine], builtins)).toBe(null);
+        expect(resumedRef(copy, null, [mine], builtins)).toBe('b:sample');
+        expect(resumedRef({ ...copy, rules: copy.rules.slice(1) }, null, [mine], builtins)).toBe(null);
+    });
+});
