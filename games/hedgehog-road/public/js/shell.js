@@ -1,4 +1,4 @@
-// packages/shell-kit 0.1.1 からコピーしたファイル。ここでは直さず、packages/shell-kit で直してから同期する
+// packages/shell-kit 0.1.2 からコピーしたファイル。ここでは直さず、packages/shell-kit で直してから同期する
 /**
  * 画面の流れの土台（タイトル・ゲーム・一時停止・結果・遊び方）と、固定の刻みのループ
  *
@@ -343,6 +343,11 @@ export default class Shell {
         screen.addEventListener('pointerup', (e) => { if (this.drag?.id === e.pointerId) this.onUp(e); });
         screen.addEventListener('pointercancel', (e) => { if (this.drag?.id === e.pointerId) { this.releaseDrag(); this.render(); } });
         screen.addEventListener('contextmenu', (e) => e.preventDefault());
+        // iPhone は、touch-action を付けていても、素早い連打で拡大したり虫めがねを出したりすることがある
+        // 指を置いた時に受けた（pointerdown を打ち消した）タッチだけ、続く touchstart でも打ち消す。click で受ける所はそのまま
+        let down = null;
+        screen.addEventListener('pointerdown', (e) => { down = e; }, true);
+        screen.addEventListener('touchstart', (e) => { if (down?.defaultPrevented && e.cancelable) e.preventDefault(); }, { passive: false });
         window.addEventListener('resize', () => this.resize());
         window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 200));
 

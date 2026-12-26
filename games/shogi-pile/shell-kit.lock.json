@@ -1,7 +1,7 @@
 {
-  "version": "0.1.1",
+  "version": "0.1.2",
   "dir": "public/js",
   "files": {
-    "public/js/shell.js": "9a4d7d0485ed9f8efca7ce41b2c269e53c40c5c61da6c2f1a74d19a467be368b"
+    "public/js/shell.js": "e111d5c9d5e3f5b00b1c931cd11cbea87ffe53d17a2e1b6845a4c95970f774eb"
   }
 }
