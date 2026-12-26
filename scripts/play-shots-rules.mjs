@@ -5,7 +5,7 @@ export const RATIOS = [0.5, 0.9];
 // --scenes で選ぶ場面。play は、指定がないときと同じ、途中と終局の画面
 export const SCENES = ['title', 'help', 'lobby', 'first', 'screens', 'play'];
 
-// screens で撮る、そのゲームだけの画面。タイトルから順に click を押し、押すたびに撮る（click が配列なら、続けて全部押してから撮る。wait は、押すものが出るまで待つ長さ（ミリ秒））
+// screens で撮る、そのゲームだけの画面。タイトルから順に click を押し、押すたびに撮る（click が配列なら、続けて全部押してから撮る。wait は、押すものが出るまで待つ長さ（ミリ秒）。store は、restart で開き直す前に入れる保存）
 export const SCREENS = {
     'pokemon-battle': [
         { scene: 'ジムめぐりの一覧', name: 'gym', click: '#open-gym' },
@@ -36,7 +36,10 @@ export const SCREENS = {
         { scene: '手ほどきの一覧', name: 'lessons', click: '#lesson-link', restart: true },
         { scene: '手ほどき：直す画面', name: 'lesson-edit', click: '[data-lesson="save"]' },
         { scene: '手ほどき：対戦', name: 'lesson-battle', click: '#lesson-try' },
-        { scene: '手ほどき：結果', name: 'lesson-result', click: '#skip' }
+        { scene: '手ほどき：結果', name: 'lesson-result', click: '#skip' },
+        // 上級編は、12人を突破した保存があると開く
+        { scene: '勝ち抜き：上級編の一覧', name: 'stages-upper', click: '#open-stages', restart: true, store: { 'thirdforce.stages': { v: 1, stars: Object.fromEntries(['wave', 'edge', 'wall', 'sky', 'decoy', 'air', 'tide', 'charge', 'fort', 'range', 'counter', 'boss'].map((id) => [id, 1])) } } },
+        { scene: '勝ち抜き：上級編の挑む前', name: 'stage-upper-intro', click: '[data-stage="rush"]' }
     ]
 };
 
