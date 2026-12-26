@@ -23,7 +23,7 @@ import Game from './game.js';
 import { startReview } from './review-thread.js';
 import { reviewHtml, turningHtml } from './review-view.js';
 import { createGameView } from './game-view.js';
-import { introHtml, draftHtml, readyHtml, swapHtml, overHtml } from './factory-view.js';
+import { introHtml, draftHtml, readyHtml, swapHtml, overHtml, overLine } from './factory-view.js';
 import PuzzleController, { puzzleById, loadSolved, recordSolved, isOpenPuzzle } from './puzzle.js';
 import { puzzleListHtml, puzzleForecast } from './puzzle-view.js';
 import { saveWin, loadWins, isRuleOnly, loadRuleWins, saveRuleWin } from './record.js';
@@ -302,7 +302,8 @@ export default class UI {
     }
 
     renderRecord() {
-        $('record-body').innerHTML = recordHtml({ progress: loadProgress(), solved: loadSolved(), best: Factory.loadBest(), wins: loadWins(), ruleWins: loadRuleWins(), undo: this.undoable()?.gym });
+        const run = Factory.loadRun();
+        $('record-body').innerHTML = recordHtml({ progress: loadProgress(), solved: loadSolved(), best: Factory.loadBest(), longest: Factory.loadLongest(), running: run && run.phase !== 'over' ? run.streak : 0, wins: loadWins(), ruleWins: loadRuleWins(), undo: this.undoable()?.gym });
     }
 
     // 元に戻せるのは、入れた編成をそのまま持っている間だけ（直したあとに戻すと、直しが消える）
@@ -517,13 +518,18 @@ export default class UI {
                 title: '挑戦をやめる',
                 html: `<p class="sheet-text">${this.run.streak} 連勝の記録を残して、この挑戦を終えます。</p>`,
                 items: [
-                    { label: 'やめる', primary: true, run: () => { this.closeSheet(); this.setRun({ ...this.run, phase: 'over' }); } },
+                    { label: 'やめる', primary: true, run: () => {
+                        this.closeSheet();
+                        this.setRun({ ...this.run, phase: 'over' });
+                        Factory.recordLongest(this.run, false);
+                    } },
                     { label: '続ける', run: () => this.closeSheet() }
                 ]
             });
             return;
         }
-        const next = action === 'new' ? Factory.newRun(createSeed())
+        // before：挑む前の最高記録（終わったときに、新記録かを伝える）
+        const next = action === 'new' ? { ...Factory.newRun(createSeed()), before: Factory.loadBest() }
             : action === 'draft' ? Factory.draft(this.run, this.picks)
                 : action === 'keep' ? Factory.swap(this.run)
                     : Factory.swap(this.run, this.trade.own, this.trade.foe);
@@ -548,6 +554,7 @@ export default class UI {
                 if (!next) return;
                 Factory.saveRun(next);
                 Factory.recordBest(next.streak);
+                Factory.recordLongest(next, true);
             }
         });
     }
@@ -1723,12 +1730,13 @@ export default class UI {
     openFactoryResult(title, rows) {
         const run = Factory.loadRun();
         const won = run?.phase === 'swap';
+        const line = run?.phase === 'over' ? `<p class="sheet-text">${overLine(run.streak, run.before)}</p>` : '';
         const v = this.view;
         const lost = v.result.winner === 1 - (v.you ?? 0) && this.reviewItem().length > 0;
         this.openSheet({
             kind: 'result',
             title,
-            html: `<p class="sheet-text">${run?.streak ?? 0} 連勝（最高記録 ${Factory.loadBest()} 連勝）</p>${lost ? TURNING_BOX : ''}${rows}`,
+            html: `<p class="sheet-text">${run?.streak ?? 0} 連勝（最高記録 ${Factory.loadBest()} 連勝）</p>${line}${lost ? TURNING_BOX : ''}${rows}`,
             items: [
                 { label: won ? '入れ替えへ' : 'ファクトリーへ', primary: true, run: () => this.showFactory() },
                 { label: 'ホーム', id: 'result-home', run: () => this.showTitle() },
