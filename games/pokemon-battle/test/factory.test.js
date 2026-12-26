@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game, { normalizeTeam } from '../public/js/game.js';
-import { SPECIES_IDS } from '../public/js/data.js';
+import { SPECIES, SPECIES_IDS } from '../public/js/data.js';
 import * as F from '../public/js/factory.js';
 import { overLine, milestoneText } from '../public/js/factory-view.js';
 
@@ -64,6 +64,20 @@ describe('バトルファクトリー', () => {
                 }
             });
         }
+    });
+
+    it('入れ替えの相手は、戦ったときの技のまま（おすすめの技を替える前に保存した挑戦も）', () => {
+        // gengar がおすすめの組で出る1戦目を探す
+        const has = (seed) => F.opponent(seed, 1).team.some(m => m.id === 'gengar' && m.moves.join() === SPECIES.gengar.set.join());
+        let seed = 1;
+        while (!has(seed)) seed++;
+        const at = F.opponent(seed, 1).team.findIndex(m => m.id === 'gengar');
+        const old = F.beaten({ seed, streak: 1 })[at].moves;
+        expect(old.includes('willowisp') && !old.includes('nastyplot')).toBe(true);
+        const fought = F.opponent(seed, 1).team;
+        const won = F.settle(ready(seed), { options: { factory: 1 }, commands: [{ seat: 1, command: { type: 'team', team: fought } }] }, win);
+        expect(F.beaten(won)[at].moves).toEqual(fought[at].moves);
+        expect(F.swap(won).foe).toBe(undefined);
     });
 
     it('壊れた保存は捨てる', () => {

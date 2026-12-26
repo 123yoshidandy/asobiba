@@ -5,6 +5,7 @@ import { tieKey, key } from '../public/js/rules.js';
 import { strike } from '../public/js/traits.js';
 import { createGameView } from '../public/js/game-view.js';
 import { W, H } from '../public/js/data.js';
+import { withOldSets } from './old-sets.js';
 
 // 版4を入れる前に取った、版1〜3の対戦の指紋（手・記録・局面・結果）
 const BEFORE = {
@@ -65,7 +66,7 @@ describe('版4', () => {
     it('版1〜3の対戦は、前と同じ結果になる', () => {
         for (const [name, hash] of Object.entries(BEFORE)) {
             const [rules, level, seed] = name.split('/');
-            expect(`${name} ${digest(Number(rules), Number(seed), level)}`).toBe(`${name} ${hash}`);
+            expect(`${name} ${withOldSets(() => digest(Number(rules), Number(seed), level))}`).toBe(`${name} ${hash}`);
         }
     });
 

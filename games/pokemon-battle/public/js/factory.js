@@ -115,9 +115,20 @@ export function settle(run, record, result) {
     if (run?.phase !== 'battle' && run?.phase !== 'ready') return null;
     if (record.options.factory !== run.streak + 1) return null;
     if (!result) return { ...run, phase: 'battle', battle: record };
+    const fought = record.commands?.find(c => c.seat === 1 && c.command?.type === 'team')?.command.team;
     return result.winner === 0
-        ? { ...run, phase: 'swap', streak: run.streak + 1, battle: null }
+        ? { ...run, phase: 'swap', streak: run.streak + 1, battle: null, foe: fought }
         : { ...run, phase: 'over', battle: null };
+}
+
+// run.foe を残す前の版は、この2匹のおすすめの技が違った。その版で入れ替え中に保存した挑戦は、戦ったときの技に読み替える
+const OLD_SETS = { gengar: ['shadowball', 'sludgebomb', 'focusblast', 'willowisp'], alakazam: ['psychic', 'shadowball', 'dazzlinggleam', 'recover'] };
+
+// 倒した相手の手持ち（入れ替えの画面と、引き取るポケモン）
+export function beaten(run) {
+    const saved = normalizeTeam(run.foe, RULES_VERSION);
+    if (saved) return saved;
+    return opponent(run.seed, run.streak).team.map(m => (OLD_SETS[m.id] && m.moves.join() === SPECIES[m.id].set.join() ? { ...m, moves: [...OLD_SETS[m.id]] } : m));
 }
 
 // 倒した相手の foe 番目を、自分の own 番目と入れ替えられるか（同じポケモンは2匹にしない）
@@ -128,15 +139,15 @@ export function canSwap(team, own, taken) {
 // 入れ替えて（own が null ならそのまま）次の相手へ。持ち物が重なれば、来たポケモンが持ち直す
 export function swap(run, own = null, foe = null) {
     if (run?.phase !== 'swap') return null;
-    if (own === null) return { ...run, phase: 'ready' };
-    const taken = opponent(run.seed, run.streak).team[foe];
+    if (own === null) return { ...run, phase: 'ready', foe: undefined };
+    const taken = beaten(run)[foe];
     if (!canSwap(run.team, own, taken)) return null;
     const others = run.team.filter((_, i) => i !== own);
     const came = { id: taken.id, moves: [...taken.moves], item: taken.item ?? run.team[own].item };
     const fitted = fitItems([...others, came]);
     const team = [...fitted.slice(0, -1)];
     team.splice(own, 0, fitted.at(-1));
-    return { ...run, phase: 'ready', team };
+    return { ...run, phase: 'ready', team, foe: undefined };
 }
 
 // 保存した状態を確かめる。壊れていれば null
