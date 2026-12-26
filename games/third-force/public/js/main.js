@@ -25,6 +25,7 @@ import { stageById } from './stages.js';
 import { CHALLENGES } from './challenges.js';
 import { createHintScreen } from './hint-screen.js';
 import { createCommandScreen, foeOf } from './command-screen.js';
+import { markResult } from './command-marks.js';
 import { createCommandBattle, normalizeManual } from './command.js';
 import { KEYS, store, loadRulesets, saveRulesets, newId, MAX_SAVED, migrateSave, loadResume, draftRecord, draftOrigin } from './storage.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -258,6 +259,7 @@ function finishBattle() {
     const { mySide, mode } = run;
     if (mode === 'command') $('skip').hidden = false; // 「結果を見る」で開き直せるようにする（盤の大きさは変えない）
     const won = s.winner === mySide;
+    run.markNote = markResult(mode, run.record, won);
     if (s.winner === null) music.play('notify');
     else if (mode === 'watch' || mode === 'replay') music.play('notify');
     else music.play(won ? 'win' : 'lose');
@@ -288,6 +290,8 @@ function showResult(s) {
     else title.textContent = s.winner === mySide ? '勝利' : '敗北';
     title.classList.toggle('win', s.winner === mySide && mode !== 'watch');
     $('result-life').textContent = `${endedByTime(s) ? '時間切れ（体力の多い方の勝ち）　' : ''}${names[mySide]} ${Math.max(0, s.life[mySide])}　・　${names[1 - mySide]} ${Math.max(0, s.life[1 - mySide])}`;
+    $('result-mark').textContent = run.markNote ?? '';
+    $('result-mark').hidden = !run.markNote;
     const st = s.stats;
     const row = (label, key) => `<tr><th>${label}</th><td>${st[mySide][key]}</td><td>${st[1 - mySide][key]}</td></tr>`;
     $('result-stats').innerHTML = `<tr><th></th><th>${esc(names[mySide])}</th><th>${esc(names[1 - mySide])}</th></tr>${row('出撃', 'spawned')}${row('撃破', 'killed')}${row('陣地への攻撃', 'raids')}${row('退却', 'retreats')}`;
@@ -774,6 +778,7 @@ const stages = createStageScreen({
     pick: (value) => { settings.tactic = value; saveSettings(); },
     editTactic: (tactic, stageId, line, bind) => { run = null; editForStage(tactic, stageId, bind); if (line !== undefined) editor.showLine(line); },
     hintTactic: (tactic, stageId, bind) => { run = null; editForStage(tactic, stageId, bind); hintScreen.open(); },
+    commandFoe: (stageId) => { settings.commandFoe = `stage:${stageId}`; saveSettings(); commandScreen.open(); },
     sound: (name) => music.play(name)
 });
 
