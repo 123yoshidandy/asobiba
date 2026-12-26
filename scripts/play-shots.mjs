@@ -872,12 +872,13 @@ async function shootFirst(page, config, { add, shot, size }, game) {
 async function shootScreens(page, steps, { add, shot, size }) {
     await page.open('');
     await page.evaluate(call(settle, 4000));
-    for (const { scene, name, click, restart = false, wait = 5000, store = {}, scroll = null } of steps) {
+    for (const { scene, name, click, restart = false, wait = 5000, store = {}, hash = '', scroll = null } of steps) {
         if (restart) {   // タイトルから開き直す（store があれば、先に保存へ入れる）
             for (const [key, value] of Object.entries(store)) await page.evaluate(`localStorage.setItem(${JSON.stringify(key)}, ${JSON.stringify(JSON.stringify(value))})`);
             await page.open('');
             await page.evaluate(call(settle, 4000));
         }
+        if (hash) await page.evaluate(`location.hash = ${JSON.stringify(hash)}`);   // 共有リンクを開いたところから始める
         for (const selector of [click].flat()) {
             if (!await page.waitFor(() => page.evaluate(call(clickShown, selector)), wait)) return add(scene, `撮れない：${selector} が見えていない`, { problems: page.takeErrors() });
             await sleep(GUARD_MS);

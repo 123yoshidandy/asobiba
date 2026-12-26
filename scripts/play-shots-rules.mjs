@@ -113,6 +113,12 @@ export const SCREENS = {
         },
         { scene: '戦術：ヒントの直しを入れたあと', name: 'hint-applied', click: '#hint-apply' },
         { scene: '対 CPU で負けた結果', name: 'lost', click: ['#start', '#skip'], restart: true, store: { 'thirdforce.settings': { tactic: 'shot', level: 'offense' }, 'thirdforce.rulesets': WEAK_TACTIC } },
+        // 共有リンクで戦術を受け取ったところから
+        { scene: '共有された戦術', name: 'import', click: [], restart: true, hash: '#r=ARLlj4vjgaDjgaHjga7miKbooZMHEQEBBAIRAgIBCAAEACECAQEiAwABAAIAEQIBASIABgAhAQAVBwwBACEBABUHCgEBEQEAFQECAAACAQEKAgEBAQIBAQACAwEAAgEBAwIDAQACAwAAAgEDCAEAAgcBDgIVAk8BVgJdAWQEAwADBwNdA2QEAAAABwBdAGQ' },
+        { scene: '挑戦状：戦術を選ぶ', name: 'duel-setup', click: '[data-import="duel"]' },
+        { scene: '挑戦状：結果', name: 'duel-result', click: '[data-duel="go"]' },
+        { scene: '挑戦状：1戦を見る', name: 'duel-watch', click: '[data-watch="0"]' },
+        { scene: '挑戦状：直す画面', name: 'duel-edit', click: ['#skip', '#duel-buttons [data-duel="edit"]'] },
         { scene: 'タイトル：手ほどきの途中', name: 'title-lessons', click: [], restart: true, store: { 'thirdforce.lessons': { v: 1, done: ['spawn', 'target'] } } }
     ]
 };
