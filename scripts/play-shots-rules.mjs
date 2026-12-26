@@ -55,13 +55,18 @@ export const SCREENS = {
         // 「つよい」に自動で負ける。最後は、分かれ目の1行が入るのを待つため（枠を押しても何も起きない）
         { scene: '負けた結果：分かれ目', name: 'lost', click: ['#start', '#result-turn:has(.rv-turning)'], restart: true, wait: 240000, store: { 'pokemon-battle.settings': { level: 'strong', auto: true } } },
         { scene: '負けた結果：分かれ目の場面', name: 'lost-scene', click: '.rv-turning', wait: 20000 },
-        { scene: 'ルール勝ち：ジムの一覧', name: 'rule-list', click: '#open-gym', restart: true, store: { 'pokemon-battle.gym-rule-wins': { v: 1, done: ['g2'] }, 'pokemon-battle.settings': { level: 'normal', auto: true } } },
-        { scene: 'ルール勝ち：対戦中の印', name: 'rule-battle', click: ['[data-gym]', '#foe-start'] },
+        { scene: 'おまかせ勝ち：ジムの一覧', name: 'rule-list', click: '#open-gym', restart: true, store: { 'pokemon-battle.gym-rule-wins': { v: 1, done: ['g2'] }, 'pokemon-battle.settings': { level: 'normal', auto: true } } },
+        { scene: 'おまかせ勝ち：対戦中の印', name: 'rule-battle', click: ['[data-gym]', '#foe-start'] },
         // ジム1に AUTO で勝つのを待つ（印の文を押しても何も起きない。まれに負けると、この場面は撮れない）
-        { scene: 'ルール勝ち：結果', name: 'rule-result', click: '.rule-mark.got', wait: 240000 },
+        { scene: 'おまかせ勝ち：結果', name: 'rule-result', click: '.rule-mark.got', wait: 240000 },
         { scene: 'しばり勝ち：ジムの一覧', name: 'bind-list', click: '#open-gym', restart: true, store: { 'pokemon-battle.gym-rule-wins': { v: 1, done: ['g1', 'g2'] }, 'pokemon-battle.gym-bind-wins': { v: 1, done: ['g1', 'g3'] } } },
         { scene: 'しばり勝ち：相手の紹介', name: 'bind-foe', click: '[data-gym="g2"]' },
-        { scene: 'しばり勝ち：紹介から開いた編成', name: 'bind-team', click: '#foe-team' }
+        { scene: 'しばり勝ち：紹介から開いた編成', name: 'bind-team', click: '#foe-team' },
+        // 今の編成と違うと分かるように、しばりで勝った編成は並びを逆にしておく。控えは、それを入れたあとに開く
+        { scene: '相手の紹介：勝った編成を呼べる', name: 'foe-teams', click: ['#open-gym', '[data-gym="g1"]'], restart: true, store: { 'pokemon-battle.gym-teams': { g1: OLD_RULES_TEAM }, 'pokemon-battle.gym-bind-teams': { g1: [...OLD_RULES_TEAM].reverse() }, 'pokemon-battle.team-stash': { v: 1, slots: [OLD_RULES_TEAM, null, null] }, 'pokemon-battle.team': OLD_RULES_TEAM } },
+        { scene: '相手の紹介：しばりで勝った編成を入れたあと', name: 'foe-used', click: ['#foe-body [data-kind="bind"]', '#sheet-buttons [data-i="0"]', '#foe-body .bind-status'] },
+        { scene: '編成の控え', name: 'stash', click: ['#open-team', '#team-stash'], restart: true },
+        { scene: '編成の控え：入れ替えたあと', name: 'stash-swap', click: '#sheet-body [data-stash="swap"]' }
     ],
     'third-force': [
         { scene: '勝ち抜きの一覧', name: 'stages', click: '#open-stages' },
