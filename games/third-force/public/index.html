@@ -247,10 +247,19 @@
             <button id="again" type="button" class="primary">もう一度</button>
             <button id="replay" type="button" class="secondary">リプレイ</button>
             <button id="flow-from-result" type="button" class="secondary">試合の流れ</button>
+            <button id="work-from-result" type="button" class="secondary">行ごとの働き</button>
             <button id="edit-from-result" type="button" class="secondary">戦術を直す</button>
             <button id="share-battle" type="button" class="secondary">共有</button>
         </div>
         <button id="result-home" type="button" class="link">タイトルへ</button>
+    </dialog>
+
+    <!-- 行ごとの働き -->
+    <dialog id="work-dialog" class="dialog">
+        <h2 class="dialog-title">行ごとの働き</h2>
+        <p id="work-note" class="note"></p>
+        <ol id="work-list" class="work-list"></ol>
+        <form method="dialog"><button class="link stage-link">閉じる</button></form>
     </dialog>
 
     <!-- 試合の流れ -->

@@ -363,6 +363,22 @@ a.link { display: inline-flex; align-items: center; min-height: 44px; color: var
 .stage-boost { color: var(--accent); }
 .stage-notice { margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--accent); border-radius: 10px; color: var(--accent); font-weight: 700; text-align: center; }
 
+.rule-row.focused { border: 2px solid var(--accent); }
+
+/* 行ごとの働き */
+.work-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.work-row { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); text-align: left; }
+.work-row.best { border: 3px solid var(--accent); }
+.work-row.none, .work-row.idle, .work-row.off { border-style: dashed; }
+.work-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; font-size: 13px; }
+.work-head i { font-style: normal; font-weight: 700; color: var(--muted); }
+.work-row.best .work-head i { color: var(--accent); }
+.work-rule { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.work-facts { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12px; }
+.work-facts b { font-size: 14px; font-variant-numeric: tabular-nums; }
+.work-bar { display: block; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .1); }
+.work-bar i { display: block; height: 100%; border-radius: 3px; background: var(--accent); }
+
 /* 試合の流れ */
 .flow-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 4px; font-size: 13px; }
 .flow-legend i { display: inline-block; width: 24px; margin-right: 6px; vertical-align: middle; border-top: 3px solid var(--own); }
