@@ -508,6 +508,7 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 .trial-unit .act { flex: none; margin-left: auto; min-height: 44px; }
 #trial-compare .act { width: 100%; min-height: 44px; }
 #trial-compare:empty { display: none; }
+#trial-advice.after-result { order: 1; }
 .trial-verdict { font-weight: 800; }
 .trial-mark { font-size: 12px; font-weight: 800; color: var(--accent); }
 
