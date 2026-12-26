@@ -13,7 +13,6 @@ import { titleState } from './scene.js';
 const SWIPE = 16;               // これだけ指が動いたら向きとみなす（画素）
 const SEEN = 19;                // 画面の短い辺に見えるマスの数
 const RANK_ROWS = 4;
-const KEYS = { ArrowUp: 1, ArrowRight: 2, ArrowDown: 3, ArrowLeft: 4 };
 
 const clock = (frames) => {
     const seconds = Math.ceil(frames / rules.FPS);
@@ -85,13 +84,6 @@ export default class UI extends Shell {
         const lift = (e) => { if (e.pointerId === this.swipe?.id) this.swipe = null; };
         screen.addEventListener('pointerup', lift);
         screen.addEventListener('pointercancel', lift);
-
-        window.addEventListener('keydown', (e) => {
-            const dir = KEYS[e.key];
-            if (!dir || $('screen-game').hidden || document.querySelector('dialog[open]')) return;
-            e.preventDefault();
-            this.turn(dir);
-        });
     }
 
     // 数えている間の向きも受ける（始まってすぐ効く）
