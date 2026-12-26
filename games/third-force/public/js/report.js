@@ -9,6 +9,25 @@ import { createRecorder, rememberFlow } from './flow.js';
 
 const zero = () => Object.fromEntries(ARM_TYPES.map((t) => [t, 0]));
 
+/**
+ * 直前の step（tick は t、before は step の前の兵器）で、side の射撃で倒れた相手を { shooter, target } で返す
+ * 同じ tick に何体もが撃ったときは、射撃の順で先の兵器（先に出撃した方）に数える
+ */
+export function felledBy(battle, before, t, side) {
+    const fallen = new Set();
+    const out = [];
+    for (const shot of battle.shots) {
+        if (shot.t !== t || shot.side !== side) continue;
+        const shooter = before[side].find((a) => a.x === shot.x1 && a.y === shot.y1);
+        // 同じ位置に何体かいることがあるので、まだ数えていない倒れた兵器を探す
+        const target = before[1 - side].find((a) => a.x === shot.x2 && a.y === shot.y2 && a.life <= 0 && !fallen.has(a));
+        if (!shooter || !target) continue;
+        fallen.add(target);
+        out.push({ shooter, target });
+    }
+    return out;
+}
+
 // 1戦を流して数える
 export function observe({ seed, tactics }, battle = createBattle({ seed, tactics })) {
     const tally = {
@@ -33,13 +52,7 @@ export function observe({ seed, tactics }, battle = createBattle({ seed, tactics
         const t = battle.time;
         step(battle);
         recorder.tick(battle);
-        const fallen = new Set();
-        for (const shot of battle.shots) {
-            if (shot.t !== t || shot.side !== 1) continue;
-            const shooter = before[1].find((a) => a.x === shot.x1 && a.y === shot.y1);
-            const target = before[0].find((a) => a.x === shot.x2 && a.y === shot.y2);
-            if (!shooter || !target || target.life > 0 || fallen.has(target)) continue;
-            fallen.add(target);
+        for (const { shooter, target } of felledBy(battle, before, t, 1)) {
             tally.killers[shooter.type]++;
             tally.victims[shooter.type][target.type]++;
         }

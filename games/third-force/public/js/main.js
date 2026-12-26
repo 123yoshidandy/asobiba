@@ -18,6 +18,7 @@ import { armSvg } from './art.js';
 import { helpMarkup } from './help.js';
 import { music } from './music.js';
 import { createLeagueScreen } from './league-screen.js';
+import { createWorkScreen } from './work-screen.js';
 import { createFlowScreen } from './flow-screen.js';
 import { createStageScreen } from './stage-screen.js';
 import { stageById } from './stages.js';
@@ -290,6 +291,7 @@ function showResult(s) {
     $('result-command').hidden = !manual;
     $('result-command').innerHTML = manual ? commandScreen.summaryMarkup(run.record, names[1 - mySide]) : '';
     $('share-battle').hidden = Boolean(manual); // 手の出撃は、共有の URL には入らない
+    $('work-from-result').hidden = Boolean(manual) || (origin !== 'cpu' && origin !== 'online'); // 自分の戦術の対戦だけ
     const tactic = run.record.tactics[mySide];
     $('result-counts').innerHTML = manual ? '' : tactic.rules.map((line, i) => `<li class="${line.on ? '' : 'off'}">${esc(lineText(line))}<span>${s.counts[mySide][i] ?? 0}回</span></li>`).join('') || '<li>行がありません</li>';
     $('edit-from-result').hidden = origin === 'watch' || origin === 'replay' || origin === 'league';
@@ -701,7 +703,7 @@ function onlineUpdate() {
     if (!view) return;
     if (view.phase === 'submit') {
         // 再戦が始まったら、再生中のリプレイも片づけてから提出の画面にする
-        if (run) { stopBattle(); run = null; flowScreen.close(); $('result-dialog').open && $('result-dialog').close(); }
+        if (run) { stopBattle(); run = null; flowScreen.close(); workScreen.close(); $('result-dialog').open && $('result-dialog').close(); }
         renderSubmit(view);
         return;
     }
@@ -747,6 +749,7 @@ function submitOnline() {
 // ---------- 勝ち抜き ----------
 
 const flowScreen = createFlowScreen({ sound: (name) => music.play(name) });
+const workScreen = createWorkScreen({ sound: (name) => music.play(name) });
 
 // ---------- 総当たり ----------
 
@@ -760,12 +763,13 @@ const league = createLeagueScreen({
 
 const stages = createStageScreen({
     openFlow: (options) => flowScreen.open(options),
+    openWork: (options) => workScreen.open(options),
     play: (options) => startBattle({ ...options, mode: 'stage' }),
     showScene: (name) => { stopBattle(); run = null; showScene(name); },
     myTactic,
     options: () => tacticOptions(tacticRef(settings.tactic) ? settings.tactic : 'b:sample'),
     pick: (value) => { settings.tactic = value; saveSettings(); },
-    editTactic: (tactic, stageId) => { run = null; editForStage(tactic, stageId); },
+    editTactic: (tactic, stageId, line) => { run = null; editForStage(tactic, stageId); if (line !== undefined) editor.showLine(line); },
     sound: (name) => music.play(name)
 });
 
@@ -955,7 +959,8 @@ function setup() {
         const { record, names, mySide, origin, mode } = run;
         flowScreen.open({ record, names, mySide, watch: origin === 'watch' || mode === 'watch', play: replay });
     });
-    $('edit-from-result').addEventListener('click', () => {
+    // 結果から戦術を直す。line があれば、その行が見える位置で開く
+    const editFromResult = (line) => {
         $('result-dialog').close();
         const tactic = run.record.tactics[run.mySide];
         const ref = settings.tactic;
@@ -964,6 +969,13 @@ function setup() {
         // オンラインの記録は強化を外してあるので、外して同じなら、保存してある戦術を開く
         const same = own && JSON.stringify(run.origin === 'online' ? withoutBoost(own.tactic) : own.tactic) === JSON.stringify(tactic);
         openEditor(same ? own.tactic : tactic, same ? own.id : null);
+        if (line !== undefined) editor.showLine(line);
+    };
+    $('edit-from-result').addEventListener('click', () => editFromResult());
+    $('work-from-result').addEventListener('click', () => {
+        if (!run) return;
+        const { record, mySide } = run;
+        workScreen.open({ records: [record], side: mySide, tactic: record.tactics[mySide], edit: editFromResult });
     });
     $('share-battle').addEventListener('click', () => openShare('この対戦を共有', `${baseUrl()}#b=${encodeRecord(run.record)}`));
     $('result-home').addEventListener('click', () => {

@@ -394,6 +394,16 @@ export function createEditor({ onChange = () => {}, onSound = () => {} } = {}) {
             changed();
             render();
         },
+        // i 行目が見える位置にする（結果の「行ごとの働き」から来たとき）
+        showLine(i) {
+            tab = 'rules';
+            render();
+            const row = $('editor-body').querySelector(`[data-line="${i}"]`);
+            if (!row) return;
+            row.classList.add('focused');
+            row.scrollIntoView({ block: 'center' });
+            row.focus({ preventScroll: true });
+        },
         render
     };
 }

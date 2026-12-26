@@ -14,9 +14,9 @@ const stars = (n) => `<span class="stars" aria-label="星${n}">${'★'.repeat(n)
 const outcome = (game) => (game.win ? '勝利' : game.winner === null ? '引き分け' : '敗北');
 
 /**
- * deps: { play(run の中身), showScene(name), myTactic(), options(), pick(value), editTactic(tactic, stageId), sound(name), openFlow(対戦) }
+ * deps: { play(run の中身), showScene(name), myTactic(), options(), pick(value), editTactic(tactic, stageId), sound(name), openFlow(対戦), openWork(3戦) }
  */
-export function createStageScreen({ play, showScene, myTactic, options, pick, editTactic, sound, openFlow }) {
+export function createStageScreen({ play, showScene, myTactic, options, pick, editTactic, sound, openFlow, openWork }) {
     let progress = loadProgress();
     let selected = null; // 説明を開いているステージの id
 
@@ -155,7 +155,8 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
         const forward = series.cleared && next && isOpen(progress, stage.no) ? `<button type="button" class="${first || series.stars === 3 ? 'primary' : 'secondary'}" data-go="next-stage">次の相手へ</button>` : '';
         $('stage-result-buttons').innerHTML = `${forward}
             <button type="button" class="${series.cleared ? 'secondary' : 'primary'}" data-go="edit">戦術を直す</button>
-            <button type="button" class="secondary" data-go="retry">もう一度挑む</button>`;
+            <button type="button" class="secondary" data-go="retry">もう一度挑む</button>
+            <button type="button" class="secondary" data-go="work">行ごとの働き</button>`;
         openResult(state);
     }
 
@@ -179,6 +180,14 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
         const go = event.target.closest('[data-go]')?.dataset.go;
         if (!go || !shown) return;
         const state = shown;
+        if (go === 'work') { // 3戦の合計。結果は開いたまま
+            const stage = stageById(state.id);
+            openWork({
+                records: stage.seeds.map((seed) => ({ seed, tactics: [state.tactic, stage.tactic] })), tactic: state.tactic,
+                edit: (line) => { close(); editTactic(state.tactic, state.id, line); }
+            });
+            return;
+        }
         if (go === 'flow') { showFlow(state, state.index, () => showResult(state)); return; } // 結果は開いたまま
         close();
         if (go === 'next-game') playGame({ ...state, index: state.index + 1 });
