@@ -27,6 +27,9 @@ import { introHtml, draftHtml, readyHtml, swapHtml, overHtml } from './factory-v
 import PuzzleController, { puzzleById, loadSolved, recordSolved, isOpenPuzzle } from './puzzle.js';
 import { puzzleListHtml, puzzleForecast } from './puzzle-view.js';
 import { PUZZLES } from './puzzle-data.js';
+import { startTrial } from './trial-thread.js';
+import { emptyStats, trialGames, previousRecord, loadHistory, recordTrial } from './trial.js';
+import { trialSetupHtml, trialResultHtml } from './trial-view.js';
 import { HELP_HTML } from './help.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -152,6 +155,7 @@ export default class UI {
         this.bindGym();
         this.bindFactory();
         this.bindPuzzle();
+        this.bindTrial();
         this.bindGame();
         // 動きの速さ：CSS の長さに倍率を渡し、タイトル画面に切り替えを出す
         const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
@@ -204,7 +208,8 @@ export default class UI {
     }
 
     showScreen(name) {
-        ['title', 'team', 'gym', 'foe', 'factory', 'puzzle', 'game'].forEach(s => { $(`screen-${s}`).hidden = s !== name; });
+        ['title', 'team', 'gym', 'foe', 'factory', 'puzzle', 'trial', 'game'].forEach(s => { $(`screen-${s}`).hidden = s !== name; });
+        if (name !== 'trial') this.endTrial();
     }
 
     showTitle() {
@@ -589,7 +594,103 @@ export default class UI {
         this.showScreen('team');
         // オンラインの編成フェーズだけ、「この編成で対戦」を出す
         $('team-send').hidden = !this.inOnlineSetup();
+        $('team-trial').hidden = this.inOnlineSetup();
         this.renderTeam();
+    }
+
+    // ---- 編成を試す ----
+
+    bindTrial() {
+        $('team-trial').addEventListener('click', () => {
+            music.play('select');
+            this.showTrial();
+        });
+        $('trial-back').addEventListener('click', () => {
+            music.play('cancel');
+            this.showTeam();
+        });
+        $('trial-setup').addEventListener('click', event => {
+            const button = event.target.closest('[data-control]');
+            if (!button || button.disabled) return;
+            music.play('select');
+            this.showTrial(button.dataset.control);
+        });
+        $('trial-run').addEventListener('click', event => {
+            if (this.guarded(event)) return;
+            music.play('select');
+            if (this.trial?.stop) this.stopTrial();
+            else this.runTrial();
+        });
+    }
+
+    showTrial(control = this.trialControl ?? 'tactics') {
+        this.showScreen('trial');
+        this.endTrial();
+        this.trialControl = control;
+        this.renderTrial();
+        $('trial-progress').textContent = '';
+        $('trial-bar').hidden = true;
+        $('trial-result').innerHTML = '';
+    }
+
+    renderTrial() {
+        const running = !!this.trial?.stop;
+        $('trial-setup').innerHTML = trialSetupHtml({ control: this.trialControl, level: this.settings.level, running });
+        // 試したあとは、続きの試合を足せる（多いほど、勝率のぶれが小さくなる）
+        $('trial-run').textContent = running ? '止める' : this.trial?.stats.games ? `あと${trialGames(this.trialControl, this.settings.level)}試合試す` : '試す';
+    }
+
+    runTrial() {
+        const setup = { team: structuredClone(this.team), control: this.trialControl, level: this.settings.level };
+        setup.games = trialGames(setup.control, setup.level);
+        setup.base = this.trial?.stats.games ? this.trial.stats : null;
+        const trial = { setup, stats: setup.base ? { ...setup.base, total: setup.base.games + setup.games } : emptyStats(setup.games), previous: previousRecord(loadHistory(), setup), stop: null };
+        this.endTrial();
+        this.trial = trial;
+        const show = () => {
+            const { stats } = trial;
+            $('trial-progress').textContent = `${stats.games}/${stats.total}試合`;
+            $('trial-bar').value = stats.games / stats.total;
+            $('trial-result').innerHTML = trialResultHtml(stats, { ...setup, previous: trial.previous });
+        };
+        $('trial-bar').hidden = false;
+        show();
+        trial.stop = startTrial(setup, {
+            onProgress: (stats) => {
+                if (this.trial !== trial) return;
+                trial.stats = stats;
+                show();
+            },
+            onDone: (stats) => {
+                if (this.trial !== trial) return;
+                trial.stats = stats;
+                trial.stop = null;
+                recordTrial(setup, stats);
+                show();
+                this.renderTrial();
+            },
+            onError: () => {
+                if (this.trial !== trial) return;
+                this.endTrial();
+                this.renderTrial();
+                this.toast('試せませんでした');
+            }
+        });
+        this.renderTrial();
+    }
+
+    // 途中で止める。そこまでの結果は見たままで、続きから足せる（端末に残すのは最後まで試した分だけ）
+    stopTrial() {
+        const { stats } = this.trial;
+        this.trial.stop();
+        this.trial.stop = null;
+        this.renderTrial();
+        $('trial-progress').textContent = `${stats.games}/${stats.total}試合で止めました`;
+    }
+
+    endTrial() {
+        this.trial?.stop?.();
+        this.trial = null;
     }
 
     // オンラインの編成フェーズ：編成画面で決めた編成を送る（保存した編成の自動送信はしない）

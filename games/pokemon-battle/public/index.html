@@ -62,10 +62,26 @@
                 <h2>編成と戦術</h2>
                 <span class="spacer"></span>
                 <button type="button" id="team-send" class="btn primary tiny" hidden>この編成で対戦</button>
+                <button type="button" id="team-trial" class="btn secondary tiny">試す</button>
                 <button type="button" id="team-reset" class="btn secondary tiny">最初の編成</button>
             </div>
             <p class="note">ポケモンを押すと、入れ替え・技・戦術ルールを決められます。ルールは上から順に見て、最初に合ったものを行います。</p>
             <div class="slots" id="slots"></div>
+        </section>
+
+        <!-- 編成を試す -->
+        <section id="screen-trial" class="screen team-screen" hidden>
+            <div class="topbar">
+                <button type="button" id="trial-back" class="btn secondary tiny">← 戻る</button>
+                <h2>編成を試す</h2>
+            </div>
+            <div class="slots">
+                <div id="trial-setup"></div>
+                <button type="button" id="trial-run" class="btn primary">試す</button>
+                <p class="ucond" id="trial-progress" role="status"></p>
+                <progress id="trial-bar" class="rv-bar" max="1" value="0" hidden></progress>
+                <div id="trial-result"></div>
+            </div>
         </section>
 
         <!-- ジムめぐりの一覧 -->

@@ -456,3 +456,16 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 /* ---- 詰め問題 ---- */
 .setup .pair:has(#open-puzzle) { gap: 6px; }
 .setup .pair:has(#open-puzzle) .btn { font-size: 14px; padding: 0 2px; }
+
+/* ---- 編成を試す ---- */
+#screen-trial .slots > *, #trial-result > * { flex-shrink: 0; }
+#screen-trial p, #screen-trial h3 { margin: 4px 0; }
+.trial-row { display: flex; gap: 8px; }
+.trial-row .act { flex: 1; min-height: 44px; }
+.trial-row .act.on { background: linear-gradient(#fbe08f, var(--accent)); color: #2a1a00; }
+#trial-run { flex-shrink: 0; min-height: 44px; }
+#trial-result { display: flex; flex-direction: column; gap: 6px; }
+.trial-rate { font-size: 17px; }
+.trial-rate b { font-size: 30px; }
+.trial-unit { cursor: default; }
+.trial-mark { font-size: 12px; font-weight: 800; color: var(--accent); }
