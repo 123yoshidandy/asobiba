@@ -215,7 +215,13 @@ export const SCREENS = {
         { scene: 'ヒントを続けて探す：2つ目の勧め', name: 'hint-chain', click: ['#open-stages', '[data-stage="decoy"]', '#stage-edit', '#hint', '#hint-body .hint-line', '#hint-next', '#hint-body:has(.hint-done) .hint-line'], restart: true, wait: 120000, store: { 'thirdforce.rulesets': HINT_CHAIN, 'thirdforce.settings': { tactic: 'chain', level: 'sample' } } },
         { scene: 'ヒントを続けて入れたあと', name: 'hint-chain-applied', click: '#hint-apply' },
         { scene: 'ヒント：1か所では見つからない', name: 'hint-none', click: ['#open-stages', '[data-stage="counter"]', '#stage-edit', '#hint', '#hint-body:not(:has(progress)) .import-text'], restart: true, wait: 120000, store: { 'thirdforce.rulesets': HINT_PAIR, 'thirdforce.settings': { tactic: 'pair', level: 'sample' } } },
-        { scene: 'ヒント：2か所を組にした勧め', name: 'hint-pair', click: ['#hint-pair', '#hint-body .hint-line'], wait: 240000 }
+        { scene: 'ヒント：2か所を組にした勧め', name: 'hint-pair', click: ['#hint-pair', '#hint-body .hint-line'], wait: 240000 },
+        // 詰め戦術
+        { scene: '詰め戦術：問題の一覧', name: 'puzzle-list', click: ['#open-stages', '#stages-puzzles'], restart: true, store: { 'thirdforce.puzzles': { v: 1, done: ['timing'] } } },
+        { scene: '詰め戦術：第1問', name: 'puzzle-first', click: ['[data-puzzle="guard"]', '[data-card="1"]', '[data-card="4"]'] },
+        { scene: '詰め戦術：外れ', name: 'puzzle-miss', click: ['#puzzle-go', '#skip', '#puzzle-result-title'] },
+        { scene: '詰め戦術：正解', name: 'puzzle-solved', click: ['#puzzle-result-buttons [data-go="think"]', '[data-move="1"][data-at="0"]', '#puzzle-go', '#skip', '#puzzle-result-title'] },
+        { scene: '詰め戦術：4行の問題', name: 'puzzle-final', click: ['#open-stages', '#stages-puzzles', '[data-puzzle="final"]', '[data-card="1"]', '[data-card="4"]', '[data-card="2"]', '[data-card="3"]'], restart: true, store: { 'thirdforce.puzzles': { v: 1, done: ['life'] } } }
     ]
 };
 
