@@ -135,7 +135,10 @@ export const SCREENS = {
         // 1行の戦術で全勝して、最少の行数を更新する
         { scene: '最少の行数：勝ち抜きの一覧', name: 'min-list', click: '#open-stages', restart: true, store: { 'thirdforce.minlines': { v: 1, best: { wave: { n: 5, code: 'AQzjgrXjg7Pjg5fjg6sFEQEBCAIRAgIDCAAEABECAQMCAAIAEQcCAAAGEQcEAAEGAAACAQEAAgEBAAIBAQACAQEAAgEBAAIBAQACAQAAAgEA' }, wall: { n: 5, code: 'AQzjgrXjg7Pjg5fjg6sFEQEBCAIRAgIDCAAEABECAQMCAAIAEQcCAAAGEQcEAAEGAAACAQEAAgEBAAIBAQACAQEAAgEBAAIBAQACAQAAAgEA' } } }, 'thirdforce.settings': { tactic: 'few', level: 'sample' }, 'thirdforce.rulesets': [{ id: 'few', tactic: { name: '歩兵だけ', arms: {}, formations: [], rules: [{ on: true, when: [{ k: 'always' }], act: { k: 'spawn', unit: 'infantry', at: 'random' }, wait: 0 }] } }] } },
         { scene: '最少の行数：挑む前', name: 'min-intro', click: '[data-stage="wave"]' },
-        { scene: '最少の行数：更新した結果', name: 'min-result', click: '#stage-instant' }
+        { scene: '最少の行数：更新した結果', name: 'min-result', click: '#stage-instant' },
+        // 発数の文がいちばん長い強化と、変わらない強化
+        { scene: '戦術：強化で変わる発数', name: 'editor-hits', click: ['#open-tactics', '#tactic-list [data-act="edit"]', '#screen-editor [data-tab="arms"]'], restart: true, scroll: '[data-boost="tank"][data-stat="life"]', store: { 'thirdforce.rulesets': [{ id: 'boosted', tactic: { name: '強化の例', arms: {}, formations: [], boost: { tank: { life: 1, attack: 1 }, missile: { attack: 3 } }, rules: [{ on: true, when: [{ k: 'always' }], act: { k: 'spawn', unit: 'tank', at: 'target' }, wait: 0 }] } }] } },
+        { scene: '戦術：発数が変わらない強化', name: 'editor-hits-none', click: [], scroll: '[data-boost="missile"][data-stat="life"]' }
     ]
 };
 
