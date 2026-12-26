@@ -26,7 +26,7 @@ import { createGameView } from './game-view.js';
 import { introHtml, draftHtml, readyHtml, swapHtml, overHtml } from './factory-view.js';
 import PuzzleController, { puzzleById, loadSolved, recordSolved, isOpenPuzzle } from './puzzle.js';
 import { puzzleListHtml, puzzleForecast } from './puzzle-view.js';
-import { saveWin, loadWins } from './record.js';
+import { saveWin, loadWins, isRuleOnly, loadRuleWins, saveRuleWin } from './record.js';
 import { recordHtml } from './record-view.js';
 import { PUZZLES } from './puzzle-data.js';
 import { startTrial } from './trial-thread.js';
@@ -134,7 +134,8 @@ export default class UI {
         this.trialReturn = null; // 試すから戻る先：null（編成）| 'foe'（相手の紹介）| 'result'（対戦の結果）
         this.foeReturn = null;   // 相手の紹介から戻る先（'record' なら記録）
         this.puzzleReturn = null; // 詰め問題から戻る先（'record' なら記録）
-        this.teamUndo = null;    // 記録から入れる前の編成：{ gym, team }
+        this.teamUndo = null;    // 記録から入れる前の編成：{ gym, team（前）, applied（入れた編成） }
+        this.recordGuard = 0;    // 「元に戻す」の直後は、記録の押しものを受けない
         this.run = null;         // バトルファクトリーの挑戦
         this.review = null;      // ふり返り：{ record, data, stop, at（盤で見ている場面）, side }
         this.picks = [];         // 借りる候補の選び
@@ -236,12 +237,13 @@ export default class UI {
     }
 
     showScreen(name) {
-        if (name !== 'record') this.teamUndo = null;
         ['title', 'team', 'gym', 'foe', 'factory', 'puzzle', 'record', 'trial', 'game'].forEach(s => { $(`screen-${s}`).hidden = s !== name; });
         if (name !== 'trial') this.endTrial();
     }
 
     showTitle() {
+        this.teamUndo = null;
+        this.foeReturn = null;
         this.endReview();
         this.controller?.stop();
         this.controller = null;
@@ -300,13 +302,18 @@ export default class UI {
     }
 
     renderRecord() {
-        $('record-body').innerHTML = recordHtml({ progress: loadProgress(), solved: loadSolved(), best: Factory.loadBest(), wins: loadWins(), undo: this.teamUndo?.gym });
+        $('record-body').innerHTML = recordHtml({ progress: loadProgress(), solved: loadSolved(), best: Factory.loadBest(), wins: loadWins(), ruleWins: loadRuleWins(), undo: this.undoable()?.gym });
+    }
+
+    // 元に戻せるのは、入れた編成をそのまま持っている間だけ（直したあとに戻すと、直しが消える）
+    undoable() {
+        return this.teamUndo && this.sameTeam(this.teamUndo.applied) ? this.teamUndo : null;
     }
 
     // 記録の画面の押しもの：相手の紹介・問題へ進む。勝った編成を入れる・元に戻す
     onRecord(target) {
         const hit = target.closest('[data-gym], [data-puzzle], [data-use], [data-undo]');
-        if (!hit || hit.disabled) return;
+        if (!hit || hit.disabled || performance.now() < this.recordGuard) return;
         const { gym, puzzle, use } = hit.dataset;
         if (use) return this.askUseTeam(use);
         music.play('select');
@@ -316,10 +323,11 @@ export default class UI {
         } else if (puzzle) {
             this.puzzleReturn = 'record';
             this.startPuzzle(Number(puzzle));
-        } else if (this.teamUndo) {
+        } else if (this.undoable()) {
             this.team = this.teamUndo.team;
             this.teamUndo = null;
             saveTeam(this.team);
+            this.recordGuard = performance.now() + GUARD_MS; // 下の行が上がってくるので、二度押しを受けない
             this.renderRecord();
             this.toast('元の編成に戻しました');
         }
@@ -332,7 +340,7 @@ export default class UI {
         if (this.sameTeam(team)) return this.toast('今の編成と同じです');
         this.confirmReplace(`${gymLabel(gym)}に勝った編成を使いますか？`, '使う', () => {
             // 続けて入れても、戻る先は最初の編成
-            this.teamUndo = { gym, team: this.teamUndo?.team ?? this.team };
+            this.teamUndo = { gym, team: this.undoable()?.team ?? this.team, applied: team };
             this.team = team;
             saveTeam(team);
             this.renderRecord();
@@ -589,7 +597,7 @@ export default class UI {
         this.foeReturn = null;
         this.leaveGame();
         this.showScreen('gym');
-        $('gym-list').innerHTML = listHtml(loadProgress());
+        $('gym-list').innerHTML = listHtml(loadProgress(), loadRuleWins());
     }
 
     showFoe(id) {
@@ -599,7 +607,7 @@ export default class UI {
         this.showScreen('foe');
         const g = gymById(id);
         $('foe-name').textContent = `${g.rank} ${g.name}`;
-        $('foe-body').innerHTML = foeHtml(id, loadProgress());
+        $('foe-body').innerHTML = foeHtml(id, loadProgress(), loadRuleWins());
         $('foe-body').scrollTop = 0;
     }
 
@@ -634,6 +642,7 @@ export default class UI {
     }
 
     startWith(setup) {
+        this.teamUndo = null; // 対戦を始めたら、入れた編成で確定
         let controller;
         try {
             controller = new LocalGameController(setup, {
@@ -737,7 +746,8 @@ export default class UI {
         });
         $('team-trial').addEventListener('click', () => {
             music.play('select');
-            this.openTrial(null, null);
+            // 相手の紹介から編成を開いたときは、そのジムを相手に試す
+            this.openTrial(null, this.teamReturn === 'foe' ? this.foeId : null);
         });
         $('trial-back').addEventListener('click', () => {
             music.play('cancel');
@@ -1156,7 +1166,10 @@ export default class UI {
             } else if (!this.controller.isOnline) recordResult({ game: GAME, id: `${GAME}-${this.controller.seed}`, outcome });
             if (this.controller.gym) {
                 recordGym(this.controller.gym, v.result, v.round);
-                if (v.result.winner === v.you) saveWin(this.controller.gym, this.controller.game.commands);
+                if (v.result.winner === v.you) {
+                    saveWin(this.controller.gym, this.controller.game.commands);
+                    if (isRuleOnly(this.controller.game.commands)) saveRuleWin(this.controller.gym);
+                }
             }
             this.resultTimer = Motion.afterIdle(() => this.openResult(), 900);
         }
@@ -1375,7 +1388,7 @@ export default class UI {
         $('auto').hidden = !!this.controller.puzzle;
         const me = this.you;
         const phaseText = v.result ? '決着' : v.phase === 'setup' ? '編成中' : v.current === me ? 'あなたのフェイズ' : `${escapeHtml(v.players[v.current].name)}のフェイズ`;
-        $('turn').innerHTML = `<b>${v.phase === 'setup' ? '準備' : this.controller.puzzle ? `詰め ${this.controller.puzzle}` : this.controller.factory ? `${this.controller.factory}戦目 ターン${v.round}` : this.controller.gym ? `ターン ${v.round}（★${gymById(this.controller.gym)?.turns}）` : `ターン ${v.round}/${v.maxRounds}`}</b><span class="phase ${v.current === me ? 'mine' : 'foe'}">${phaseText}</span>`;
+        $('turn').innerHTML = `<b>${v.phase === 'setup' ? '準備' : this.controller.puzzle ? `詰め ${this.controller.puzzle}` : this.controller.factory ? `${this.controller.factory}戦目 ターン${v.round}` : this.controller.gym ? `ターン ${v.round}（★${gymById(this.controller.gym)?.turns}）${this.ruleMark()}` : `ターン ${v.round}/${v.maxRounds}`}</b><span class="phase ${v.current === me ? 'mine' : 'foe'}">${phaseText}</span>`;
         this.renderBoard();
         this.renderPanel();
     }
@@ -1545,6 +1558,11 @@ export default class UI {
         return '光るマスへ動くか、相手を押して攻撃';
     }
 
+    // ジムの対戦で、まだ手で動かしていなければ、ルール勝ちを狙える印
+    ruleMark() {
+        return isRuleOnly(this.controller.game.commands) ? ' <small class="rule-mark" title="ルール勝ちを狙えます" aria-label="ルール勝ちを狙えます">◎</small>' : '';
+    }
+
     // 詰め問題の、戻る系のボタン
     puzzleButtons() {
         const off = this.controller.moves ? '' : ' disabled';
@@ -1680,10 +1698,11 @@ export default class UI {
         this.openSheet({
             kind: 'result',
             title: gym && r.winner === me ? '突破！' : title,
-            html: `<p class="sheet-text">${END_REASONS[r.reason]}（${v.round}ターン）</p>${lost ? TURNING_BOX : ''}${gym ? resultHtml(gym, r, v.round) : ''}${row(me)}${row(1 - me)}`,
+            html: `<p class="sheet-text">${END_REASONS[r.reason]}（${v.round}ターン）</p>${lost ? TURNING_BOX : ''}${gym ? resultHtml(gym, r, v.round) : ''}${gym && r.winner === me && isRuleOnly(this.controller.game.commands) ? '<p class="rule-mark got">◎ ルール勝ち：この相手に印が付きました</p>' : ''}${row(me)}${row(1 - me)}`,
             items: [
                 ...(next ? [{ label: '次の相手', primary: true, run: () => { this.foeReturn = null; this.showFoe(next.id); } }] : []),
-                ...(gym ? [{ label: 'ジム一覧', run: () => this.showGyms() }] : []),
+                // 記録から挑んだときは、記録へ戻る
+                ...(gym ? [this.foeReturn === 'record' ? { label: '記録へ', run: () => this.showRecord() } : { label: 'ジム一覧', run: () => this.showGyms() }] : []),
                 ...(gym && r.winner !== me ? [{ label: 'この相手で試す', run: () => { this.closeSheet(); this.openTrial('result', gym); } }] : []),
                 // オンラインは、ロビーを出し、ホストの「もう一度」で再戦する
                 { label: 'もう一度', primary: !next, run: () => (this.controller?.isOnline ? this.online.rematch() : this.playAgain()) },

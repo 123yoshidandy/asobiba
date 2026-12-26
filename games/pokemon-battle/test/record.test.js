@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { saveWin, loadWins, GYM_TEAMS_KEY } from '../public/js/record.js';
+import { saveWin, loadWins, GYM_TEAMS_KEY, isRuleOnly, loadRuleWins, saveRuleWin, RULE_WINS_KEY } from '../public/js/record.js';
 import { recordHtml } from '../public/js/record-view.js';
+import { listHtml, foeHtml } from '../public/js/gym-view.js';
+import Game from '../public/js/game.js';
+import { chooseCommand } from '../public/js/cpu-player.js';
+import { RULES_VERSION } from '../public/js/data.js';
 import { defaultTeam } from '../public/js/team.js';
 import { GYMS } from '../public/js/gym.js';
 import { PUZZLES } from '../public/js/puzzle-data.js';
@@ -35,6 +39,39 @@ describe('記録', () => {
         old[0].moves = ['nothing', ...old[0].moves.slice(1)];
         store.set(GYM_TEAMS_KEY, JSON.stringify({ g1: old, g2: [null], g3: 'x', zzz: 1 }));
         expect(loadWins()).toEqual({ g1: false, g2: false, g3: false });
+    }));
+
+    it('ルール勝ちは、手で動かした手がないこと。おまかせは auto で残り、再開しても同じ', () => {
+        const gym = GYMS[0];
+        const game = new Game([{ name: 'A' }, { name: 'B', isCPU: true }], { seed: 5, first: 0, level: gym.level, rules: RULES_VERSION, map: gym.map, gym: gym.id });
+        game.applyCommand(0, { type: 'team', team: defaultTeam() });
+        game.applyCommand(1, { type: 'team', team: gym.team });
+        for (let n = 0; n < 6; n++) {
+            const seat = game.actors()[0];
+            const unit = game.sides[0].units.findIndex(u => !u.fainted && !u.acted);
+            expect(game.applyCommand(seat, seat === 0 ? { type: 'auto', unit } : chooseCommand(game, seat))).toBe(true);
+        }
+        const saved = game.persist();
+        const resumed = Game.replay(saved.players, saved.options, saved.commands);
+        expect(isRuleOnly(resumed.commands)).toBe(true);
+        expect(isRuleOnly([...resumed.commands, { seat: 0, command: { type: 'end' } }])).toBe(true);
+        expect(isRuleOnly([...resumed.commands, { seat: 0, command: { type: 'act' } }])).toBe(false);
+    });
+
+    it('ルール勝ちの印は、新しいキーに残し、一覧・紹介・記録に出る', () => withStore((store) => {
+        for (const text of ['{', '3', '{"done":"g1"}']) {
+            store.set(RULE_WINS_KEY, text);
+            expect(loadRuleWins()).toEqual([]);
+        }
+        saveRuleWin('g2');
+        saveRuleWin('g1');
+        saveRuleWin('g1');
+        expect(loadRuleWins()).toEqual(['g1', 'g2']);
+        expect(listHtml({ g1: 1 }, ['g1']).includes('◎ ルール勝ち')).toBe(true);
+        expect(listHtml({ g1: 1 }, ['g1']).includes(`◎ 1／${GYMS.length}`)).toBe(true);
+        expect(listHtml({}, []).includes('◎')).toBe(false);
+        expect(foeHtml('g1', {}, ['g1']).includes('取得ずみ')).toBe(true);
+        expect(recordHtml({ progress: { g1: 1 }, solved: new Set(), best: 0, wins: {}, ruleWins: ['g1'] }).includes('◎ ルール勝ち')).toBe(true);
     }));
 
     it('開いていない相手と問題は押せない。編成がない突破ずみは、その旨を出す', () => {

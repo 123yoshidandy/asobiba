@@ -14,19 +14,23 @@ export const gymLabel = (id) => {
 };
 export const goals = (g) => ['勝つ', `${g.keep}体以上残して勝つ`, `${g.turns}ターン以内に勝つ`];
 
-export function listHtml(progress) {
+export const RULE_MARK = '<small class="rule-mark">◎ ルール勝ち</small>';
+// 一覧の見出しに添える数。まだ誰にも勝っていなければ出さない
+export const ruleTally = (progress, ruleWins) => (ruleWins.length || GYMS.some(g => progress[g.id] & 1) ? `　◎ ${ruleWins.length}／${GYMS.length}` : '');
+
+export function listHtml(progress, ruleWins = []) {
     const total = GYMS.reduce((sum, g) => sum + starCount(progress[g.id] ?? 0), 0);
     const rows = GYMS.map(g => {
         const open = isOpen(g.id, progress);
         return `<button type="button" class="slot gym-row" data-gym="${g.id}"${open ? '' : ' disabled'}>
             <span class="slot-main"><span class="slot-name">${g.rank}　${g.name}</span><span class="slot-sub">${g.title}・CPU ${LEVEL[g.level]}</span></span>
-            <span class="gym-state">${open ? stars(progress[g.id]) : '未開放'}</span></button>`;
+            <span class="gym-state">${open ? stars(progress[g.id]) : '未開放'}${ruleWins.includes(g.id) ? RULE_MARK : ''}</span></button>`;
     }).join('');
-    return `<p class="gym-total">星 ${total}／${GYMS.length * 3}</p>${rows}`;
+    return `<p class="gym-total">星 ${total}／${GYMS.length * 3}${ruleTally(progress, ruleWins)}</p>${rows}`;
 }
 
 // 相手の紹介：戦う前に、手持ち・技・マップ・星の条件を見せる
-export function foeHtml(id, progress) {
+export function foeHtml(id, progress, ruleWins = []) {
     const g = gymById(id);
     const map = MAPS2[g.map];
     const land = Object.entries(TERRAINS).filter(([k]) => map[k].length).map(([, t]) => `<li><b>${t.mark}</b> ${t.name}：${t.text}</li>`).join('');
@@ -39,6 +43,7 @@ export function foeHtml(id, progress) {
     }).join('');
     return `<p class="foe-title">${g.title}</p><p class="foe-quote">「${g.quote}」</p><p class="foe-theme">${g.theme}</p>
         <h3>星の条件</h3><ul class="foe-goals">${goals(g).map((text, i) => `<li>${got & (1 << i) ? '★' : '☆'} ${text}</li>`).join('')}</ul>
+        <p class="ucond">◎ ルール勝ち：手で動かさず、おまかせ・フェイズを終えるだけで勝つと付く印${ruleWins.includes(g.id) ? '（取得ずみ）' : ''}</p>
         <h3>相手の手持ち（CPU ${LEVEL[g.level]}）</h3><ul class="foe-team">${team}</ul>
         <h3>マップ「${map.name}」</h3><ul class="foe-goals">${land || '<li>特別な地形はありません</li>'}</ul>`;
 }
