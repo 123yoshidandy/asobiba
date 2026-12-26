@@ -10,6 +10,7 @@ import { renderHelpPictures } from './help-pictures.js';
 
 const SPEED = 1 / 16;        // 1区間を16刻みで通る
 const REACH = 11;            // ピンを押せる半径（盤の単位）
+const GUARD_MS = 450;        // 結果の窓のボタンの押し直しが、下の盤に抜けても受けない
 const FAILS = { mix: '色が混ざりました', wrong: '違う色の器に落ちました', hole: '穴に落ちました' };
 
 export default class UI extends Shell {
@@ -19,6 +20,7 @@ export default class UI extends Shell {
         this.canvas = $('board');
         this.anim = null;
         this.hint = null;
+        this.guardUntil = 0;
         this.bind();
         $('stage-prev').addEventListener('click', () => this.moveStage(-1));
         $('stage-next').addEventListener('click', () => this.moveStage(1));
@@ -27,6 +29,7 @@ export default class UI extends Shell {
         this.canvas.addEventListener('pointerdown', (e) => {
             if (e.button > 0 || !this.playing() || this.anim) return;
             e.preventDefault();
+            if (performance.now() < this.guardUntil) return;
             const rect = this.canvas.getBoundingClientRect();
             if (!rect.width) return;
             const k = W / rect.width;
@@ -78,6 +81,7 @@ export default class UI extends Shell {
         $('result').close();
         if (!this.state.failed) this.state.stage = (this.state.stage + 1) % rules.stageCount(this.state.level);
         this.startGame();
+        this.guardUntil = performance.now() + GUARD_MS;
     }
 
     entered() {
