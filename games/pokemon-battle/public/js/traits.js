@@ -34,7 +34,7 @@ export const ABILITIES = {
     protean: { name: 'へんげんじざい', text: 'どの技も、タイプ一致（1.5倍）になる' },
     speedy: { name: 'かそく', text: '移動力が1多い' },
     serenegrace: { name: 'てんのめぐみ', text: '技の追加効果が起きる確率が2倍' },
-    moldbreaker: { name: 'かたやぶり', text: '相手の特性を無視して攻撃する' }
+    moldbreaker: { name: 'かたやぶり', text: '相手の特性（守り・いかくなど）を無視して攻撃する。当てた後に起きる特性（さめはだ・シンクロ）は起きる' }
 };
 
 export const ABILITY_OF = {
@@ -143,7 +143,8 @@ export function strike(s, seat, u, t, moveId, roll, at = u) {
     else if (mine === 'chlorophyll' && onTerrain(s, 'grass', at)) by(1.3, ABILITIES.chlorophyll.name);
     else if (mine === 'sniper' && onTerrain(s, 'high', at)) by(1.3, ABILITIES.sniper.name);
     else if (mine === 'pursuit' && lonely) by(1.25, ABILITIES.pursuit.name);
-    if (cowed) by(0.75, ABILITIES.intimidate.name);
+    // 版4：かたやぶりは、相手のいかくも受けない
+    if (cowed && !(ver >= 4 && mine === 'moldbreaker')) by(0.75, ABILITIES.intimidate.name);
     if (guarded && mine !== 'moldbreaker') by(0.75, ABILITIES.friendguard.name);
     if (def === 'quickattack') by(0.7, ABILITIES.quickattack.name);
     else if (def === 'multiscale' && t.hp === t.maxHp) by(0.5, ABILITIES.multiscale.name);

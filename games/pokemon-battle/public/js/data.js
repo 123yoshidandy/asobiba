@@ -218,7 +218,7 @@ export function startCell(seat, i) {
 
 /* ---- ここから決まりの版2（options.rules = 2）で使うもの。版1は上の内容だけで動く ---- */
 
-export const RULES_VERSION = 3;   // 新しく始める対戦の版
+export const RULES_VERSION = 4;   // 新しく始める対戦の版
 export const MOVE_SLOTS2 = 4;
 export const STAB = 1.5;          // 技とポケモンのタイプが同じときの倍率
 export const GRASS_ACC = 0.75;    // 草むらにいる相手への命中の倍率

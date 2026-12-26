@@ -58,7 +58,7 @@ describe('ジムめぐり', () => {
         const g = gymById('g1');
         const controller = new LocalGameController({
             players: [{ name: 'あなた' }, { name: g.name, isCPU: true }],
-            options: { seed: 5, first: 0, level: g.level, rules: 3, map: g.map, gym: g.id },
+            options: { seed: 5, first: 0, level: g.level, rules: 4, map: g.map, gym: g.id },
             team: defaultTeam(),
             foeTeam: g.team
         });
@@ -75,7 +75,7 @@ describe('ジムめぐり', () => {
 
     it.each(GYMS.map(g => g.id))('%s との対戦は最後まで進む', (id) => {
         const g = gymById(id);
-        const game = new Game([{ name: 'A' }, { name: 'B', isCPU: true }], { seed: 11, first: 0, rules: 3, map: g.map, level: g.level, gym: id });
+        const game = new Game([{ name: 'A' }, { name: 'B', isCPU: true }], { seed: 11, first: 0, rules: 4, map: g.map, level: g.level, gym: id });
         expect(game.applyCommand(0, { type: 'team', team: defaultTeam() })).toBe(true);
         expect(game.applyCommand(1, { type: 'team', team: g.team })).toBe(true);
         let steps = 0;

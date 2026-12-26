@@ -16,7 +16,7 @@ import { SPECIES, TEAM_SIZE, MOVE_SLOTS, MOVES, EFFECTS, DEFAULT_RULES, DEFAULT_
 import { accuracy, ROLL_MIN } from './damage.js';
 import { strike, accuracyOf, pickItems } from './traits.js';
 import {
-    reachable, attackOptions, distanceField, enemiesOf, unitsOf, dist, key,
+    reachable, attackOptions, distanceField, enemiesOf, unitsOf, dist, key, tieKey,
     verOf, terrainAt, rangeOf, movOf, expectedOf, isAttack, isSelfMove, selfUsable, immuneTo
 } from './rules.js';
 import { createNormalizeLevel } from './cpu-levels.js';
@@ -138,7 +138,7 @@ export function bestAction(s, seat, list = null) {
         if (u.fainted || u.acted) return;
         const cells = reachable(s, seat, i);
         const consider = (score, to, move, target) => {
-            const tie = [-score, i, key(to), move ?? -1, target ?? -1];
+            const tie = [-score, i, tieKey(s, seat, to), move ?? -1, target ?? -1];
             const best = !top || less(tie, top.tie);
             if (!best && !list) return;
             const entry = { tie, command: { type: 'act', unit: i, to: { x: to.x, y: to.y }, move, target } };

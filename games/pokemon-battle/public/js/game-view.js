@@ -7,6 +7,8 @@
 import { MAX_ROUNDS } from './data.js';
 import { attackOptions, key, isAttack } from './rules.js';
 
+const RULE_TAG = /（(ルール\d+|おまかせ)）/;
+
 const unitView = (u, own) => ({
     ...u,
     types: [...u.types],
@@ -30,7 +32,8 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         players: game.players.map((p, i) => ({ name: p.name, isCPU: p.isCPU, ready: !!game.teams[i] })),
         sides: game.sides ? game.sides.map((side, s) => ({ units: side.units.map(u => unitView(u, s === seat)) })) : null,
         result: game.result ? { ...game.result, scores: [...game.result.scores], left: [...game.result.left] } : null,
-        logs: game.logs.filter(l => l.n > since).map(l => ({ ...l })),
+        // 相手（観戦者には両方）の戦術ルールの番号は出さない
+        logs: game.logs.filter(l => l.n > since).map(l => (l.seat === null || l.seat === seat ? { ...l } : { ...l, text: l.text.replace(RULE_TAG, '') })),
         logTotal: game.logTotal,
         events: game.events.map(e => ({ ...e, ...(e.from ? { from: { ...e.from }, to: { ...e.to } } : {}) }))
     };
@@ -44,7 +47,7 @@ export function rivalAttacks(view) {
         const log = view.logs[i];
         if (log.text.startsWith('ターン ') || log.seat === null) continue;
         if (log.seat === view.you) break;
-        if (log.target !== undefined) lines.push({ unit: log.unit, target: log.target, text: log.text.replace(/（(ルール\d+|おまかせ)）/, '') });
+        if (log.target !== undefined) lines.push({ unit: log.unit, target: log.target, text: log.text.replace(RULE_TAG, '') });
     }
     return lines.reverse();
 }

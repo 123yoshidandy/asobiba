@@ -3,6 +3,7 @@ import { testOnline } from 'test-kit/online.js';
 import { createTestServer } from 'netplay-kit/server/testing.js';
 import definition from '../server/src/game-definition.js';
 import { suggest } from '../public/js/cpu-player.js';
+import { RULES_VERSION } from '../public/js/data.js';
 import { team, TEAM_B } from './helpers.js';
 
 testOnline({ definition, suggest });
@@ -23,8 +24,8 @@ describe('オンライン対戦（ポケモン6対6）', () => {
         expect(view.phase).toBe('battle');
         expect(view.sides[1].units.map(u => u.id)).toEqual(TEAM_B);
         expect(view.sides[1].units[0].rules).toBe(null);
-        // 新しい対戦は版3。前の版の画面が技2つで送っても、4つにして受け取る
-        expect(view.ver).toBe(3);
+        // 新しい対戦は今の版。前の版の画面が技2つで送っても、4つにして受け取る
+        expect(view.ver).toBe(RULES_VERSION);
         expect(view.sides[1].units[0].moves).toHaveLength(4);
         expect(JSON.stringify(view)).not.toMatch(/"(seed|random|teams)"/);
     });

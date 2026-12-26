@@ -16,7 +16,8 @@
  *
  * 決まりの版（options.rules）：省くと 1。2 はタイプ一致・追加効果と状態異常・能力の変化・地形・技4つ
  * 3 は特性・持ち物と、新しいポケモン（traits.js）
- * 版1・版2の局面と記録は、乱数の使い方も含めて変えない（版3の処理は this.ver >= 3 のときだけ通る）
+ * 4 は版3の偏りと説明違いを直したもの（同点の行き先を席で同じ向きにする・技の追加効果で上がった能力がそのフェイズで戻らない・かたやぶりはいかくを受けない）
+ * 前の版の局面と記録は、乱数の使い方も含めて変えない（版3の処理は this.ver >= 3、版4の処理は this.ver >= 4 のときだけ通る）
  */
 
 import { createRandom } from './random.js';
@@ -54,6 +55,7 @@ export function upgradeMoves(id, moves) {
 // 前の版の対戦（遊びかけの部屋など）に、今の編成を送るときの形にする
 // 持ち物は外し、前の版にいないポケモンは、ほかのポケモンに入れ替える
 export function downgradeTeam(team, ver = 1) {
+    if (ver >= 3) return team; // 版3からは、持てるものが同じ
     const old = speciesOf(ver);
     const used = new Set(team.map(t => t.id).filter(id => old.includes(id)));
     return team.map(t => {
@@ -125,7 +127,7 @@ export default class Game {
         this.players = players.map((p, i) => ({ id: i, name: String(p.name ?? `P${i + 1}`), isCPU: !!p.isCPU }));
         this.options = { ...options, seed: (options.seed ?? 1) >>> 0 };
         this.random = createRandom(this.options.seed);
-        this.ver = options.rules === 2 || options.rules === 3 ? options.rules : 1;
+        this.ver = [2, 3, 4].includes(options.rules) ? options.rules : 1;
         const maps = mapsOf(this.ver);
         const mapId = isInt(options.map) && maps[options.map] ? options.map : Math.floor(this.random() * maps.length);
         this.first = options.first === 0 || options.first === 1 ? options.first : (this.random() < 0.5 ? 0 : 1);
@@ -445,6 +447,8 @@ export default class Game {
             } else if (chance && this.random() * 100 < chance) {
                 if (effect.self) {
                     const text = this.changeStages(u, effect.self);
+                    // 版4：上がった分が、このフェイズの終わりに戻らないようにする
+                    if (text && this.ver >= 4) u.fresh = true;
                     if (text) more.push(`${u.name} の${text}`);
                 } else if (!t.fainted && effect.status) {
                     const extra = [];
