@@ -125,7 +125,7 @@ export const teamSig = (team, control) => JSON.stringify(team.map(t => [t.id, t.
 const isCount = (v) => Number.isInteger(v) && v >= 0;
 const validRecord = (r) => r !== null && typeof r === 'object' && Object.hasOwn(CONTROLS, r.control) && typeof r.level === 'string' && typeof r.sig === 'string'
     && Array.isArray(r.ids) && r.ids.length === TEAM_SIZE && r.ids.every(id => Object.hasOwn(SPECIES, id))
-    && isCount(r.wins) && isCount(r.games) && r.games > 0 && r.wins <= r.games;
+    && isCount(r.ver) && isCount(r.wins) && isCount(r.games) && r.games > 0 && r.wins <= r.games;
 
 export function loadHistory() {
     try {
@@ -139,12 +139,13 @@ export function loadHistory() {
 // 同じ条件で、ちがう編成を試した中のいちばん新しいもの
 export function previousRecord(history, { team, control, level }) {
     const sig = teamSig(team, control);
-    return history.find(r => r.control === control && r.level === level && r.sig !== sig) ?? null;
+    // 決まりの版がちがう結果は、比べない
+    return history.find(r => r.ver === RULES_VERSION && r.control === control && r.level === level && r.sig !== sig) ?? null;
 }
 
 // 最後まで試した結果を残す（新しい順）
 export function recordTrial({ team, control, level }, stats) {
-    const record = { control, level, sig: teamSig(team, control), ids: team.map(t => t.id), wins: stats.wins, games: stats.games };
-    const rest = loadHistory().filter(r => !(r.control === control && r.level === level && r.sig === record.sig));
+    const record = { ver: RULES_VERSION, control, level, sig: teamSig(team, control), ids: team.map(t => t.id), wins: stats.wins, games: stats.games };
+    const rest = loadHistory().filter(r => !(r.ver === RULES_VERSION && r.control === control && r.level === level && r.sig === record.sig));
     saveJson(TRIAL_KEY, [record, ...rest].slice(0, HISTORY_MAX));
 }

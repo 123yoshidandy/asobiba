@@ -193,12 +193,15 @@ export function conditionMet(s, seat, i, cond, options) {
     return cond === 'always';
 }
 
-// 候補を比べる：先の値が大きいほうを選ぶ。同じなら歩数が少ないほう、マスの番号が小さいほう（決定的にする）
-function best(list, ...scores) {
+// 同点を決めるマスの番号（小さいほうを選ぶ）。版4は、席1では盤を180度回した番号にして、席で向きが偏らないようにする
+export const tieKey = (s, seat, c) => (verOf(s) >= 4 && seat === 1 ? W * H - 1 - key(c) : key(c));
+
+// 候補を比べる：先の値が大きいほうを選ぶ。同じなら歩数が少ないほう、マスの番号（cell）が小さいほう（決定的にする）
+function best(cell, list, ...scores) {
     let top = null;
     let topVals = null;
     for (const item of list) {
-        const vals = [...scores.map(f => f(item)), -(item.steps ?? 0), -key(item.to ?? item)];
+        const vals = [...scores.map(f => f(item)), -(item.steps ?? 0), -cell(item.to ?? item)];
         if (!topVals || greater(vals, topVals)) {
             top = item;
             topVals = vals;
@@ -220,7 +223,7 @@ const stay = (u) => ({ to: { x: u.x, y: u.y }, move: null, target: null });
 // 敵 t へ近づく：岩をよけた歩数がいちばん小さくなるマスへ動き、攻撃はしない
 function approach(s, seat, i, t, cells) {
     const field = distanceField(s, t);
-    const c = best([...cells.values()].map(c => ({ ...c, to: c })), c => -field[key(c)]);
+    const c = best(x => tieKey(s, seat, x), [...cells.values()].map(c => ({ ...c, to: c })), c => -field[key(c)]);
     return { to: { x: c.x, y: c.y }, move: null, target: null };
 }
 
@@ -249,7 +252,7 @@ function planSupport(s, seat, i, all) {
         const t = foes[o.target];
         return status && !t.status && !t.guard && !immuneTo(t.types, status, u.moves[o.move]);
     });
-    return list.length ? asCommand(best(list, o => foes[o.target].hp, o => minFoeDist(s, seat, o.to))) : null;
+    return list.length ? asCommand(best(x => tieKey(s, seat, x), list, o => foes[o.target].hp, o => minFoeDist(s, seat, o.to))) : null;
 }
 
 // 行動 act を、操作 { to, move, target } にする（move・target が null なら待機）
@@ -257,19 +260,22 @@ export function planAction(s, seat, i, act, cells = reachable(s, seat, i), all =
     const u = unitsOf(s, seat)[i];
     const foes = enemiesOf(s, seat);
     const options = all.filter(o => isAttack(u.moves[o.move]));
+    const cell = (c) => tieKey(s, seat, c);
     if (act === 'wait' || foes.length === 0) return stay(u);
     if (act === 'heal') return planHeal(s, seat, i) ?? planAction(s, seat, i, 'kite', cells, all);
     if (act === 'support') return planSupport(s, seat, i, all) ?? planAction(s, seat, i, 'nearest', cells, all);
     if (act === 'kite') {
-        if (options.length) return asCommand(best(options, o => minFoeDist(s, seat, o.to), o => o.exp));
-        const c = best([...cells.values()].map(c => ({ ...c, to: c })), c => minFoeDist(s, seat, c));
+        if (options.length) return asCommand(best(cell, options, o => minFoeDist(s, seat, o.to), o => o.exp));
+        const c = best(cell, [...cells.values()].map(c => ({ ...c, to: c })), c => minFoeDist(s, seat, c));
         return { to: { x: c.x, y: c.y }, move: null, target: null };
     }
     if (act === 'weakest') {
         if (options.length) {
             const targets = [...new Set(options.map(o => o.target))];
+            // 版4：残り HP が同じ相手は、番号の小さいほう（動けるマスを調べる向きに左右されないようにする）
+            if (verOf(s) >= 4) targets.sort((a, b) => a - b);
             const t = targets.reduce((a, b) => (unitsOf(s, 1 - seat)[b].hp < unitsOf(s, 1 - seat)[a].hp ? b : a));
-            return asCommand(best(options.filter(o => o.target === t), o => o.exp));
+            return asCommand(best(cell, options.filter(o => o.target === t), o => o.exp));
         }
         const t = foes.reduce((a, b) => (b.u.hp < a.u.hp ? b : a));
         return approach(s, seat, i, t.u, cells);
@@ -281,7 +287,7 @@ export function planAction(s, seat, i, act, cells = reachable(s, seat, i), all =
         return db < da || (db === da && b.u.hp < a.u.hp) ? b : a;
     });
     const onT = options.filter(o => o.target === t.i);
-    if (onT.length) return asCommand(best(onT, o => o.exp));
+    if (onT.length) return asCommand(best(cell, onT, o => o.exp));
     return approach(s, seat, i, t.u, cells);
 }
 
