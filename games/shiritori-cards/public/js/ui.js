@@ -12,6 +12,7 @@ import { music } from './music.js';
 import { currentUser } from './netplay/user-stats.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 
+const GUARD_MS = 450;  // 場の字が替わった直後の、押し直しは無視する
 const PING_MS = 800;   // オンラインで CPU がいるときに、サーバーへ時間を確かめさせる間隔
 const HAND_VALUES = HAND_SIZES.map((n) => ({ value: n, label: `${n}枚` }));
 const ROWS = [
@@ -95,6 +96,8 @@ export default class UI extends Shell {
         if (!this.controller.isOnline && this.controller.game.commands.length) this.controller.pause();
         this.html = '';
         this.sent = '';
+        this.fieldId = null;
+        this.guardUntil = 0;
         $('#word').value = '';
         clearInterval(this.pinger);
         if (this.controller.isOnline) {
@@ -116,7 +119,8 @@ export default class UI extends Shell {
 
     tapped(el) {
         if (el.dataset.tap === 'resume') return this.setPaused(false);
-        if (!this.canAct()) return undefined;
+        // 「むり」の二度押しで、替わったばかりの字をパスしない（「交換」も同じ）
+        if (!this.canAct() || performance.now() < this.guardUntil) return undefined;
         this.hint = null;
         this.controller.send({ type: el.dataset.tap, field: this.view.fieldId });
         return undefined;
@@ -168,6 +172,10 @@ export default class UI extends Shell {
     render() {
         const view = this.view;
         if (!view) return;
+        if (view.fieldId !== this.fieldId) {
+            if (this.fieldId !== null) this.guardUntil = performance.now() + GUARD_MS;
+            this.fieldId = view.fieldId;
+        }
         // 自分の言葉が出たら、欄を空にする
         if (view.last?.type === 'say' && view.last.seat === view.you && view.last.word === this.sent) {
             $('#word').value = '';
