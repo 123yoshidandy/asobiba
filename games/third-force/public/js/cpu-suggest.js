@@ -2,6 +2,7 @@
  * ヒント（戦術の直し方を1つ勧める）と「試す」
  * advise(tactic, opponent)：1か所だけ変えた候補（行を足す・順番を動かす・消す・条件の数字を隣へ・出す兵種・出す高さ・編成・兵器の動き）を
  *   1戦でふるい、上位8つを6戦で比べ、残った1つを別の10戦で直す前と比べる。勝ちが増えたときだけ勧める
+ * advisePair(tactic, opponent)：1か所で見つからないときに、2か所を組にした直しを探す（遊ぶ人が選んだときだけ）
  *   勝ち抜きの本番の3戦のシードは使わない（本番の答えを先に調べないため）。同じ戦術と相手なら、いつも同じ勧めになる
  * trial(tactic, opponent, n)：相手と n 回戦わせた勝ち負け（席は交互にする）
  * どちらも重いので、画面からは Web Worker（hint-worker.js）で回す
@@ -248,6 +249,90 @@ export function* advise(tactic, opponent, condition = null) {
     }
     if (points(after) <= points(before)) return { status: 'none', games };
     return { status: 'found', change: best.c, before, after, games };
+}
+
+// 2か所の組を探すときの打ち切り（時間でなく数で決める。全部で4000戦ほど）
+// first：1戦のふるいの上位から、比べ直す1か所目の数　parents：そのうち、2か所目を足す数
+// budget：2か所の組を1戦ずつ試す数の上限　keep：上位の何組を、残りのシードで比べるか
+export const PAIR_LIMITS = { first: 60, parents: 16, budget: 3200, keep: 32 };
+
+// 直しの種類と対象。同じ種類ばかりが1か所目に残らないように分ける
+const family = (c) => `${c.kind}:${c.arm ?? c.tactic.rules.map((r) => r.act.unit ?? r.act.k).join()}`;
+
+/**
+ * 2か所を組にした直しを探す。返り値と yield は advise と同じで、change は { kind: 'pair', tactic, changes: [1つ目, 2つ目], line, arm }
+ * 選ぶのには HINT_SEEDS.search だけを使い、HINT_SEEDS.check で勝ちの数が増えたときだけ勧める
+ */
+export function* advisePair(tactic, opponent, condition = null, limits = PAIR_LIMITS) {
+    const base = normalizeTactic(tactic);
+    if (condition && violations(condition, base).length > 0) return { status: 'blocked' };
+    const [screen, ...rest] = HINT_SEEDS.search;
+    const opening = runBattle({ seed: screen, tactics: [base, opponent] });
+    const list = candidates(base, condition, opening.sides[0].counts);
+    const games = HINT_SEEDS.check.length;
+    const total = list.length + Math.min(limits.first, list.length) * 3 + limits.budget + (limits.keep + 1) * rest.length + games * 2;
+    let done = 0;
+    const play = function* (t, seed) {
+        const battle = runBattle({ seed, tactics: [t, opponent] });
+        yield { done: Math.min(++done, total), total };
+        return { winner: battle.winner, diff: battle.sides[0].life - battle.sides[1].life };
+    };
+    const score = (r) => (r.winner === 0 ? 1 : r.winner === null ? 0.5 : 0) + r.diff / 2000;
+
+    // 1か所目：1戦のふるいの上位と、種類ごとの先頭を、4戦で比べる
+    const singles = [];
+    for (const c of list) singles.push({ c, one: score(yield* play(c.tactic, screen)) });
+    singles.sort((a, b) => b.one - a.one);
+    const kinds = new Map();
+    for (const e of singles) if (!kinds.has(family(e.c))) kinds.set(family(e.c), e);
+    const pool = [...new Set([...singles.slice(0, Math.ceil(limits.first / 2)), ...kinds.values()])].slice(0, limits.first);
+    for (const e of pool) {
+        e.sum = e.one;
+        for (const seed of rest.slice(0, 3)) e.sum += score(yield* play(e.c.tactic, seed));
+    }
+    const parents = pool.sort((a, b) => b.sum - a.sum).slice(0, limits.parents);
+
+    // 2か所目：それぞれの1か所目に、候補を等しい間隔で抜き出して足す
+    const seen = new Set([base, ...list.map((c) => c.tactic)].map((t) => JSON.stringify(t)));
+    const each = Math.floor(limits.budget / Math.max(1, parents.length));
+    const pairs = [];
+    for (const { c: first } of parents) {
+        const next = candidates(first.tactic, condition).filter((c) => !seen.has(JSON.stringify(c.tactic)));
+        const n = Math.min(next.length, each);
+        for (let i = 0; i < n; i++) {
+            const second = next[Math.floor(i * next.length / n)];
+            seen.add(JSON.stringify(second.tactic));
+            pairs.push({ first, second, one: score(yield* play(second.tactic, screen)) });
+        }
+    }
+    pairs.sort((a, b) => b.one - a.one);
+
+    let baseSum = score({ winner: opening.winner, diff: opening.sides[0].life - opening.sides[1].life });
+    for (const seed of rest) baseSum += score(yield* play(base, seed));
+    let best = null;
+    for (const pair of pairs.slice(0, limits.keep)) {
+        let sum = pair.one;
+        let left = rest.length;
+        const target = Math.max(baseSum, best?.sum ?? baseSum);
+        for (const seed of rest) {
+            if (sum + left * BEST_SCORE <= target) break;
+            sum += score(yield* play(pair.second.tactic, seed));
+            left--;
+        }
+        if (!left && sum > target) best = { ...pair, sum };
+    }
+    if (!best) return { status: 'none', games };
+
+    const before = { wins: 0, losses: 0, draws: 0 };
+    const after = { wins: 0, losses: 0, draws: 0 };
+    const count = (tally, r) => { tally[r.winner === 0 ? 'wins' : r.winner === null ? 'draws' : 'losses']++; };
+    for (const seed of HINT_SEEDS.check) {
+        count(before, yield* play(base, seed));
+        count(after, yield* play(best.second.tactic, seed));
+    }
+    if (after.wins <= before.wins) return { status: 'none', games };
+    const { line, arm, tactic: fixed } = best.second;
+    return { status: 'found', change: { kind: 'pair', tactic: fixed, changes: [best.first, best.second], line, arm }, before, after, games };
 }
 
 // 勧めた時の戦術・相手・しばりの条件。どれかが変わっていたら、その勧めは入れない

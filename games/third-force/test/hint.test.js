@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { advise, adviceKey, candidates, createAdviceSlot, runSliced, trial, HINT_SEEDS, TEMPLATES } from '../public/js/cpu-suggest.js';
+import { advise, advisePair, adviceKey, candidates, createAdviceSlot, runSliced, trial, HINT_SEEDS, TEMPLATES } from '../public/js/cpu-suggest.js';
 import { normalizeTactic, emptyTactic, MAX_RULES } from '../public/js/rules.js';
 import { ARMS } from '../public/js/arms.js';
 import { BUILTIN } from '../public/js/cpu-tactics.js';
@@ -172,3 +172,26 @@ describe('ヒントの勧め', () => {
         expect(r.wins + r.losses + r.draws).toBe(4);
     });
 }, 60000); // 1回の勧めで約200戦を流すので、遅い機械でも切れないようにする
+
+describe('2か所を組にしたヒント', () => {
+    const small = { first: 4, parents: 2, budget: 8, keep: 2 };
+
+    it('2つの直しを返し、確かめで勝ちが増える。同じ入力なら同じ勧め', () => {
+        const result = finish(advisePair(idle, idle, null, small));
+        expect(result.status).toBe('found');
+        expect(result.change.kind).toBe('pair');
+        expect(result.change.changes).toHaveLength(2);
+        expect(result.change.tactic).toEqual(result.change.changes[1].tactic);
+        expect(result.after.wins).toBeGreaterThan(result.before.wins);
+        expect(finish(advisePair(idle, idle, null, small))).toEqual(result);
+    });
+
+    it('試す数は決めた数まで', () => {
+        const steps = advisePair(idle, idle, null, small);
+        let next = steps.next();
+        while (!next.done) {
+            expect(next.value.done).toBeLessThanOrEqual(next.value.total);
+            next = steps.next();
+        }
+    });
+});

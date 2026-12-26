@@ -5,7 +5,7 @@
  * 探すたびに Worker を1つ作り、やめる・窓を閉じるで止める
  */
 
-import { advise, adviceKey, createAdviceSlot, runSliced } from './cpu-suggest.js';
+import { advise, advisePair, adviceKey, createAdviceSlot, runSliced } from './cpu-suggest.js';
 import { conditionText } from './challenges.js';
 import { runInWorker } from './worker-run.js';
 
@@ -17,6 +17,10 @@ const record = (t) => `${t.wins}勝${t.losses}敗${t.draws ? `${t.draws}分` : '
 // 続けて入れた直し（入れた順）。まだなければ空
 export const doneHtml = (done) => (done.length
     ? `<p class="note">入れた直し</p><ol class="hint-done">${done.map((text) => `<li>${esc(text)}</li>`).join('')}</ol>` : '');
+
+// 勧めの中身。2か所の組は、入れる順に2つ並べる
+export const changeHtml = (change) => `<ul class="hint-line">${(change.changes ?? [change]).map((c, i, all) =>
+    `<li><b>${all.length > 1 ? `${i + 1}. ` : ''}${esc(c.text)}</b>${c.detail ? `<small>${esc(c.detail)}</small>` : ''}</li>`).join('')}</ul>`;
 
 // 確かめの戦いの成績。続けて探したとき（first がある）は、最初の戦術・今・直した後を並べる
 export const recordHtml = (games, first, before, after) => `<p class="import-text">確かめの${games}戦<br>${first
@@ -41,10 +45,11 @@ export function createHintScreen({ editor, rival, condition, toast, sound }) {
         job = null;
     }
 
-    function search(current, tactic, opponent, cond, onProgress) {
-        const here = () => runSliced(advise(tactic, opponent, cond), current, onProgress);
+    // pair なら、2か所を組にして探す
+    function search(current, pair, tactic, opponent, cond, onProgress) {
+        const here = () => runSliced((pair ? advisePair : advise)(tactic, opponent, cond), current, onProgress);
         return new Promise((resolve, reject) => {
-            current.stop = runInWorker(createWorker, { id: 1, type: 'advise', tactic, opponent, condition: cond }, {
+            current.stop = runInWorker(createWorker, { id: 1, type: pair ? 'pair' : 'advise', tactic, opponent, condition: cond }, {
                 onData: (data, end) => {
                     if (current.cancelled) return;
                     if (data.progress) { onProgress(data.progress); return; }
@@ -62,6 +67,7 @@ export function createHintScreen({ editor, rival, condition, toast, sound }) {
     const showApply = (found, more = found) => {
         $('hint-apply').hidden = !found;
         $('hint-next').hidden = !more;
+        $('hint-pair').hidden = true;
         $('hint-apply').className = more ? 'secondary' : 'primary';
     };
 
@@ -79,7 +85,7 @@ export function createHintScreen({ editor, rival, condition, toast, sound }) {
     }
 
     // 今の戦術の直し方を探す。窓が開いていれば、そのまま中身を入れ替える
-    async function look() {
+    async function look(pair = false) {
         let tactic;
         try { tactic = editor.normalized(); } catch (error) { toast(error.message); sound('error'); return; }
         const { name, tactic: opponent } = rival();
@@ -87,7 +93,8 @@ export function createHintScreen({ editor, rival, condition, toast, sound }) {
         stop();
         slot.clear();
         const current = job = { cancelled: false, stop: null };
-        $('hint-body').innerHTML = `${doneHtml(done)}<p class="import-text">「${esc(name)}」を相手に、1か所の${done.length ? '次の' : ''}直し方を探しています…</p>
+        $('hint-body').innerHTML = `${doneHtml(done)}<p class="import-text">「${esc(name)}」を相手に、${pair ? '2か所を組にした' : done.length ? '次の1か所の' : '1か所の'}直し方を探しています…</p>
+            ${pair ? '<p class="note">時間がかかります（30秒から2分ほど）。「やめる」でいつでも止められます</p>' : ''}
             ${cond ? `<p class="note">しばり（${esc(conditionText(cond))}）を守る直しだけを探します</p>` : ''}
             <progress id="hint-progress" class="hint-progress" max="1" value="0" aria-label="進み具合"></progress>
             <p id="hint-count" class="note">準備しています</p>`;
@@ -99,7 +106,7 @@ export function createHintScreen({ editor, rival, condition, toast, sound }) {
             sound('select');
         }
         try {
-            const result = await search(current, tactic, opponent, cond, ({ done: played, total }) => {
+            const result = await search(current, pair, tactic, opponent, cond, ({ done: played, total }) => {
                 if (current.cancelled) return;
                 $('hint-progress').max = total;
                 $('hint-progress').value = played;
@@ -112,18 +119,19 @@ export function createHintScreen({ editor, rival, condition, toast, sound }) {
                 return;
             }
             if (result.status !== 'found') {
-                if (done.length) {
-                    finish(`${doneHtml(done)}<p class="import-text">これ以上、勝ちが増える直し方は、1か所では見つかりませんでした。入れた直しは残ります。足りなければ、「行ごとの働き」を見て組み直してみよう。</p>`, false);
-                    return;
-                }
-                finish(`<p class="import-text">「${esc(name)}」への勝ちが増える直し方は、1か所では見つかりませんでした。2か所以上を変えるか、「行ごとの働き」を見て組み直してみよう。</p>`, false);
+                const where = pair ? '1か所でも、2か所の組でも' : '1か所では';
+                const rest = pair ? '「行ごとの働き」を見て組み直してみよう。' : '2か所を組にすると、見つかることがあります。';
+                finish(done.length
+                    ? `${doneHtml(done)}<p class="import-text">これ以上、勝ちが増える直し方は、${where}見つかりませんでした。入れた直しは残ります。${rest}</p>`
+                    : `<p class="import-text">「${esc(name)}」への勝ちが増える直し方は、${where}見つかりませんでした。${rest}</p>`, false);
+                $('hint-pair').hidden = pair; // 自動では始めない
                 return;
             }
             const { change, before, after, games } = result;
             slot.put(change, adviceKey(tactic, opponent, cond));
-            pending = { text: change.text, before };
-            finish(`${doneHtml(done)}<p class="import-text">「${esc(name)}」を相手に、${done.length ? '次に' : ''}直すならここ：</p>
-                <ul class="hint-line"><li><b>${esc(change.text)}</b>${change.detail ? `<small>${esc(change.detail)}</small>` : ''}</li></ul>
+            pending = { text: (change.changes ?? [change]).map((c) => c.text).join('、続けて '), before };
+            finish(`${doneHtml(done)}<p class="import-text">「${esc(name)}」を相手に、${done.length ? '次に' : ''}直すなら${pair ? 'この2か所（まとめて入れます）' : 'ここ'}：</p>
+                ${changeHtml(change)}
                 ${recordHtml(games, first, before, after)}
                 <p class="note">本番とは別の戦いで確かめた成績です。</p>`, true, after.wins < games);
             sound('notify');
@@ -165,6 +173,7 @@ export function createHintScreen({ editor, rival, condition, toast, sound }) {
     $('hint').addEventListener('click', open);
     $('hint-apply').addEventListener('click', () => apply());
     $('hint-next').addEventListener('click', () => apply(true));
+    $('hint-pair').addEventListener('click', () => { if (!tooSoon()) look(true); });
     // 「入れて、次を探す」の二度押しで、探し始めた直後の「やめる」を押さない
     $('hint-close').addEventListener('click', (event) => {
         if (event.detail > 0 && tooSoon()) return;
