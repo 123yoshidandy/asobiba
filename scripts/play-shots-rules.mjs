@@ -22,7 +22,7 @@ export const SCREENS = {
         { scene: 'ジムめぐり：対戦', name: 'gym-battle', click: '#foe-start' },
         { scene: '編成', name: 'team', click: '#open-team', restart: true },
         { scene: '編成：1匹を直す', name: 'team-slot', click: '#slots button' },
-        { scene: '編成：戦術ルール', name: 'team-rules', click: [], scroll: '.rules' },
+        { scene: '編成：戦術ルール', name: 'team-rules', click: [], scroll: '#sheet-body .rules' },
         { scene: 'ファクトリー：入口', name: 'factory', click: '#open-factory', restart: true },
         { scene: 'ファクトリー：借りる', name: 'factory-draft', click: '[data-do="new"]' },
         { scene: 'ファクトリー：次の相手', name: 'factory-ready', click: ['[data-pick="0"]', '[data-pick="1"]', '[data-pick="2"]', '[data-pick="3"]', '[data-pick="4"]', '[data-pick="5"]', '[data-do="draft"]'] },
@@ -73,7 +73,22 @@ export const SCREENS = {
                 }]
             }
         },
-        { scene: '戦術：編成の重なりの知らせ', name: 'editor-formation', click: '#screen-editor [data-tab="formations"]' }
+        { scene: '戦術：編成の重なりの知らせ', name: 'editor-formation', click: '#screen-editor [data-tab="formations"]' },
+        // 勧めが出る、弱い戦術を入れておく（最初の強さの相手には勧めが出ないので、相手も決める）
+        {
+            scene: '戦術：ヒント', name: 'hint', click: ['#open-tactics', '#tactic-list [data-act="edit"]', '#hint', '#hint-body .hint-line'], restart: true, wait: 90000, store: {
+                'thirdforce.settings': { level: 'random' },
+                'thirdforce.rulesets': [{
+                    id: 'shot', tactic: {
+                        name: 'ヒントの例', arms: {}, formations: [], rules: [
+                            { on: true, when: [{ k: 'money', op: 'ge', n: 3000 }], act: { k: 'spawn', unit: 'tank', at: 'middle' }, wait: 0 },
+                            { on: true, when: [{ k: 'chance', n: 20 }], act: { k: 'spawn', unit: 'infantry', at: 'random' }, wait: 0 }
+                        ]
+                    }
+                }]
+            }
+        },
+        { scene: '戦術：ヒントの直しを入れたあと', name: 'hint-applied', click: '#hint-apply' }
     ]
 };
 
