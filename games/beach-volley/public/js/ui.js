@@ -173,7 +173,8 @@ export default class UI extends Shell {
         const state = this.state;
         if (!state) return;
         this.setText('score', `${state.points[0]} - ${state.points[1]}`);
-        this.setText('status', `${rules.POINTS}点先取・${this.nameOf(state.server)}のサーブ`);
+        // 360px の帯に収まる短さにする（何点先取かは遊び方にある）
+        this.setText('status', `${this.nameOf(state.server)}のサーブ`);
     }
 
     result(state) {
