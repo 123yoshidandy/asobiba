@@ -41,7 +41,7 @@ describe('記録', () => {
         expect(loadWins()).toEqual({ g1: false, g2: false, g3: false });
     }));
 
-    it('ルール勝ちは、手で動かした手がないこと。おまかせは auto で残り、再開しても同じ', () => {
+    it('おまかせ勝ちは、手で動かした手がないこと。おまかせは auto で残り、再開しても同じ', () => {
         const gym = GYMS[0];
         const game = new Game([{ name: 'A' }, { name: 'B', isCPU: true }], { seed: 5, first: 0, level: gym.level, rules: RULES_VERSION, map: gym.map, gym: gym.id });
         game.applyCommand(0, { type: 'team', team: defaultTeam() });
@@ -58,7 +58,7 @@ describe('記録', () => {
         expect(isRuleOnly([...resumed.commands, { seat: 0, command: { type: 'act' } }])).toBe(false);
     });
 
-    it('ルール勝ちの印は、新しいキーに残し、一覧・紹介・記録に出る', () => withStore((store) => {
+    it('おまかせ勝ちの印は、新しいキーに残し、一覧・紹介・記録に出る', () => withStore((store) => {
         for (const text of ['{', '3', '{"done":"g1"}']) {
             store.set(RULE_WINS_KEY, text);
             expect(loadRuleWins()).toEqual([]);
@@ -67,11 +67,11 @@ describe('記録', () => {
         saveRuleWin('g1');
         saveRuleWin('g1');
         expect(loadRuleWins()).toEqual(['g1', 'g2']);
-        expect(listHtml({ g1: 1 }, ['g1']).includes('◎ ルール勝ち')).toBe(true);
-        expect(listHtml({ g1: 1 }, ['g1']).includes(`◎ルール 1／${GYMS.length}`)).toBe(true);
+        expect(listHtml({ g1: 1 }, ['g1']).includes('◎ おまかせ勝ち')).toBe(true);
+        expect(listHtml({ g1: 1 }, ['g1']).includes(`◎おまかせ 1／${GYMS.length}`)).toBe(true);
         expect(listHtml({}, []).includes('◎')).toBe(false);
         expect(foeHtml('g1', {}, ['g1']).includes('取得ずみ')).toBe(true);
-        expect(recordHtml({ progress: { g1: 1 }, solved: new Set(), best: 0, wins: {}, ruleWins: ['g1'] }).includes('◎ ルール勝ち')).toBe(true);
+        expect(recordHtml({ progress: { g1: 1 }, solved: new Set(), best: 0, wins: {}, ruleWins: ['g1'] }).includes('◎ おまかせ勝ち')).toBe(true);
     }));
 
     it('開いていない相手と問題は押せない。編成がない突破ずみは、その旨を出す', () => {

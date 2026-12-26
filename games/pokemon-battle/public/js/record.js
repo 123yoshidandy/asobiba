@@ -8,12 +8,13 @@ import { GYMS } from './gym.js';
 import { loadJson, saveJson } from './safe-storage.js';
 
 export const GYM_TEAMS_KEY = 'pokemon-battle.gym-teams';
+export const BIND_TEAMS_KEY = 'pokemon-battle.gym-bind-teams'; // しばりを守って勝った編成
 export const RULE_WINS_KEY = 'pokemon-battle.gym-rule-wins';
 
 // 手で動かした手がないか。おまかせ・全員おまかせ・AUTO は { type: 'auto' }、「フェイズを終える」は { type: 'end' } で残る
 export const isRuleOnly = (commands, seat = 0) => !commands.some(c => c.seat === seat && c.command?.type === 'act');
 
-// ルール勝ちの印が付いた相手の id の列。壊れた値・いない id は、ないものとして読む
+// おまかせ勝ちの印が付いた相手の id の列（保存の名前は、前の呼び方のまま）。壊れた値・いない id は、ないものとして読む
 export function loadRuleWins() {
     const done = loadJson(RULE_WINS_KEY, null)?.done;
     return Array.isArray(done) ? GYMS.filter(g => done.includes(g.id)).map(g => g.id) : [];
@@ -24,20 +25,20 @@ export function saveRuleWin(gym) {
     if (!done.includes(gym)) saveJson(RULE_WINS_KEY, { v: 1, done: [...done, gym] });
 }
 
-function loadRaw() {
-    const saved = loadJson(GYM_TEAMS_KEY, {});
+function loadRaw(key) {
+    const saved = loadJson(key, {});
     return saved && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
 }
 
 // 勝った対戦の記録から、自分（席0）の編成を残す
-export function saveWin(gym, commands) {
+export function saveWin(gym, commands, key = GYM_TEAMS_KEY) {
     const sent = commands.find(c => c.seat === 0 && c.command?.type === 'team');
-    if (sent) saveJson(GYM_TEAMS_KEY, { ...loadRaw(), [gym]: sent.command.team });
+    if (sent) saveJson(key, { ...loadRaw(key), [gym]: sent.command.team });
 }
 
 // { ジムの番号: 編成 }。残っていても今は使えない編成（壊れた値・今はない技など）は false
-export function loadWins() {
-    const saved = loadRaw();
+export function loadWins(key = GYM_TEAMS_KEY) {
+    const saved = loadRaw(key);
     const out = {};
     for (const { id } of GYMS) {
         if (!Object.hasOwn(saved, id)) continue;
