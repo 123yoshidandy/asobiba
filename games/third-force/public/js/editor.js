@@ -6,9 +6,9 @@
  * 状態は draft（戦術のオブジェクト）だけ。変えるたびに onChange で知らせる（続きからの保存）
  */
 
-import { ARMS, ARM_TYPES, HEIGHT } from './arms.js';
+import { ARMS, ARM_TYPES, HEIGHT, OVERLAP } from './arms.js';
 import {
-    CLASSES, NEAR_CLASSES, THREAT_DISTS, MONEY_STEP, MONEY_MAX, COUNT_MAX, LIFE_STEP, LIFE_MIN, LIFE_MAX, TIME_STEP, TIME_MAX,
+    CLASSES, NEAR_CLASSES, THREAT_DISTS, MONEY_STEP, MONEY_MAX, COUNT_MAX, LIFE_STEP, LIFE_MIN, LIFE_MAX, TIME_STEP, TIME_PICK_MAX,
     CHANCE_STEP, WAITS, UNITS, POSITIONS, ADVANCES, KEEP_FROM, KEEP_DISTS, LOW_LIFES, MAX_RULES, MAX_CONDS, MAX_FORMATIONS,
     MAX_FORMATION_SIZE, COND_KINDS, lineHasThreat, normalizeTactic
 } from './rules.js';
@@ -16,6 +16,7 @@ import {
     condText, actText, armName, unitName, COND_NAMES, COND_HELP, ACT_NAMES, POSITION_NAMES, ADVANCE_NAMES, OP_NAMES,
     WHO_NAMES, LIFE_WHO_NAMES, FORMATION_NAMES, CLASS_NAMES
 } from './rules-text.js';
+import { lineNotices, blockedMembers, freeHeight } from './notices.js';
 import { armSvg } from './art.js';
 import { BOOST_NAMES, BOOST_MAX_LEVEL, BOOST_TOTAL, boostStats, boostUsed, specOf } from './boost.js';
 
@@ -62,17 +63,18 @@ export function createEditor({ onChange = () => {}, onSound = () => {} } = {}) {
 
     // ---------- 出撃ルール ----------
 
-    function ruleRow(line, i) {
+    function ruleRow(line, i, notices) {
         const conds = line.when.length > 0 ? line.when : [{ k: 'always' }];
         const warn = line.act.k === 'spawn' && line.act.at === 'target' && !lineHasThreat(line);
         return `<li><button type="button" class="rule-row${line.on ? '' : ' off'}${i === recommended ? ' recommended' : ''}" data-line="${i}">
             <span class="no">${i + 1}</span>
-            <span class="chips">${conds.map((c) => `<span class="chip cond">${esc(condText(c))}</span>`).join('')}<span class="arrow">→</span><span class="chip act${warn ? ' warn' : ''}">${esc(actText(line.act))}</span>${line.wait ? `<span class="chip wait">${line.wait}秒休む</span>` : ''}</span>
+            <span class="chips">${conds.map((c) => `<span class="chip cond">${esc(condText(c))}</span>`).join('')}<span class="arrow">→</span><span class="chip act${warn ? ' warn' : ''}">${esc(actText(line.act))}</span>${line.wait && line.act.k !== 'save' ? `<span class="chip wait">${line.wait}秒休む</span>` : ''}${notices.length ? `<span class="line-notice">！ ${esc(notices[0])}${notices.length > 1 ? `（ほか${notices.length - 1}件）` : ''}</span>` : ''}</span>
         </button></li>`;
     }
 
     function renderRules() {
-        const rows = draft.rules.map(ruleRow).join('');
+        const notices = lineNotices(draft);
+        const rows = draft.rules.map((line, i) => ruleRow(line, i, notices[i])).join('');
         return `<ul class="rule-list">${rows || '<li class="empty">行がありません</li>'}</ul>
             <button type="button" id="add-line" class="secondary add-row"${draft.rules.length >= MAX_RULES ? ' disabled' : ''}>行を足す（${draft.rules.length}/${MAX_RULES}）</button>
             <p class="note">上から見て、条件の合った最初の 1 行だけが動きます。お金が足りない行で止まって貯めます。最後の行が「いつでも」なら、足す行はその上に入ります。</p>`;
@@ -124,7 +126,7 @@ export function createEditor({ onChange = () => {}, onSound = () => {} } = {}) {
                 <div class="setting"><span>間合い</span><select class="select" data-arm="${type}" data-key="keepFrom" aria-label="間合いを取る相手">${keepOptions}</select>
                     ${card.keepFrom === 'none' ? '' : seg('keepDist', KEEP_DISTS, card.keepDist, (v) => v)}</div>
                 <div class="setting"><span>退却</span><div class="toggles">
-                    <button type="button" class="toggle" data-arm="${type}" data-flag="empty" aria-pressed="${card.retreat.empty}">弾切れ</button>
+                    ${type === 'bomber' ? '<span class="note">撃たないので、弾切れや敵なしでは退却しません</span>' : `<button type="button" class="toggle" data-arm="${type}" data-flag="empty" aria-pressed="${card.retreat.empty}">弾切れ</button>`}
                     ${type === 'bomber' ? '' : `<button type="button" class="toggle" data-arm="${type}" data-flag="noTarget" aria-pressed="${card.retreat.noTarget}">撃てる敵なし</button>`}
                 </div></div>
                 <div class="setting"><span>体力</span>${seg('lowLife', LOW_LIFES, card.retreat.lowLife, (v) => (v ? `${v}%以下で退却` : 'なし'))}</div>
@@ -137,18 +139,20 @@ export function createEditor({ onChange = () => {}, onSound = () => {} } = {}) {
     function renderFormations() {
         const used = (i) => draft.rules.some((line) => line.act.k === 'formation' && line.act.i === i);
         const blocks = draft.formations.map((f, i) => {
+            const blocked = blockedMembers(f);
+            const room = freeHeight(f) !== null;
             const members = f.map((m, j) => `<div class="member">
                 <select class="select" data-form="${i}" data-member="${j}" data-key="type" aria-label="兵種">${ARM_TYPES.map((t) => `<option value="${t}"${t === m.type ? ' selected' : ''}>${ARMS[t].name}</option>`).join('')}</select>
                 <div class="stepper"><button type="button" data-form="${i}" data-member="${j}" data-dy="-10" class="wide">−10</button><button type="button" data-form="${i}" data-member="${j}" data-dy="-1" aria-label="上へ">−</button><output>${m.y}</output><button type="button" data-form="${i}" data-member="${j}" data-dy="1" aria-label="下へ">＋</button><button type="button" data-form="${i}" data-member="${j}" data-dy="10" class="wide">＋10</button></div>
                 <button type="button" class="icon-button" data-form="${i}" data-member="${j}" data-remove="member" aria-label="外す" title="外す"${f.length <= 1 ? ' disabled' : ''}><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-            </div>`).join('');
+            </div>${blocked[j] ? `<p class="note warn">！ ${ARMS[m.type].name}（高さ${m.y}）は上の兵器と近いので、ふつうは出撃しません。差を${OVERLAP + 1}以上に</p>` : ''}`).join('');
             const cost = f.reduce((sum, m) => sum + ARMS[m.type].cost, 0);
             return `<div class="formation">
                 <div class="formation-head"><span>${FORMATION_NAMES[i]}（${cost}）</span>
                     <button type="button" class="icon-button" data-form="${i}" data-remove="formation" aria-label="編成を消す" title="${used(i) ? '使っている行があるので消せません' : '編成を消す'}"${used(i) || i !== draft.formations.length - 1 ? ' disabled' : ''}><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
                 </div>
                 ${members}
-                <button type="button" class="tertiary small" data-form="${i}" data-add="member"${f.length >= MAX_FORMATION_SIZE ? ' disabled' : ''}>兵器を足す（${f.length}/${MAX_FORMATION_SIZE}）</button>
+                <button type="button" class="tertiary small" data-form="${i}" data-add="member"${f.length >= MAX_FORMATION_SIZE || !room ? ' disabled' : ''}>兵器を足す（${f.length}/${MAX_FORMATION_SIZE}）</button>${room ? '' : '<p class="note warn">！ 空いている高さがないので足せません</p>'}
             </div>`;
         }).join('');
         return `${blocks || '<p class="empty">編成はまだありません</p>'}
@@ -216,11 +220,12 @@ export function createEditor({ onChange = () => {}, onSound = () => {} } = {}) {
         const conds = line.when.map((c, j) => `<div class="part"><span>条件 ${j + 1}</span><button type="button" class="part-button cond" data-slot="c${j}">${esc(condText(c))}</button>
             <button type="button" class="icon-button" data-remove-cond="${j}" aria-label="条件を外す" title="条件を外す"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>`).join('');
         const addCond = line.when.length < MAX_CONDS ? `<div class="part"><span>条件 ${line.when.length + 1}</span><button type="button" class="part-button" data-slot="c${line.when.length}">＋ 条件を足す（AND）</button></div>` : '';
+        const notices = lineNotices(draft)[lineIndex].map((text) => `<p class="note warn">！ ${esc(text)}</p>`).join('');
         body.innerHTML = `<div class="sheet-head"><h2>ルール ${lineIndex + 1}</h2>
                 <button type="button" class="icon-button" data-sheet="close" aria-label="閉じる" title="閉じる"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
-            ${conds}${addCond}
+            ${conds}${addCond}${notices}
             <div class="part"><span>行動</span><button type="button" class="part-button act" data-slot="act">${esc(actText(line.act))}</button></div>
-            <div class="part"><span>休み</span>${segmented('wait', WAITS, line.wait, (v) => (v ? `${v}秒` : 'なし'))}</div>
+            ${line.act.k === 'save' ? '' : `<div class="part"><span>休み</span>${segmented('wait', WAITS, line.wait, (v) => (v ? `${v}秒` : 'なし'))}</div>`}
             <div class="line-ops">
                 <button type="button" data-op="up"${lineIndex === 0 ? ' disabled' : ''}>↑ 上へ</button>
                 <button type="button" data-op="down"${lineIndex === draft.rules.length - 1 ? ' disabled' : ''}>↓ 下へ</button>
@@ -241,7 +246,7 @@ export function createEditor({ onChange = () => {}, onSound = () => {} } = {}) {
     function applyArg(part, key, value, delta) {
         if (delta !== undefined) {
             const n = part.n + delta;
-            const ranges = { money: [0, MONEY_MAX], count: [0, COUNT_MAX], life: [LIFE_MIN, LIFE_MAX], time: [0, TIME_MAX], chance: [CHANCE_STEP, 100 - CHANCE_STEP] };
+            const ranges = { money: [0, MONEY_MAX], count: [0, COUNT_MAX], life: [LIFE_MIN, LIFE_MAX], time: [0, Math.max(TIME_PICK_MAX, part.n)], chance: [CHANCE_STEP, 100 - CHANCE_STEP] };
             const [min, max] = ranges[part.k];
             part.n = clamp(n, min, max);
             return;
@@ -340,7 +345,10 @@ export function createEditor({ onChange = () => {}, onSound = () => {} } = {}) {
         if (d.form !== undefined) {
             const f = draft.formations[Number(d.form)];
             if (d.dy) f[Number(d.member)].y = clamp(f[Number(d.member)].y + Number(d.dy), 0, HEIGHT);
-            else if (d.add === 'member') f.push({ type: 'infantry', y: clamp((f.at(-1)?.y ?? 40) + 10, 0, HEIGHT) });
+            else if (d.add === 'member') {
+                const y = freeHeight(f);
+                if (y !== null) f.push({ type: 'infantry', y });
+            }
             else if (d.remove === 'member') f.splice(Number(d.member), 1);
             else if (d.remove === 'formation') draft.formations.splice(Number(d.form), 1);
             return finish(d.remove ? 'cancel' : 'select');

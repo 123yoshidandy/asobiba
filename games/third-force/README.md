@@ -187,6 +187,7 @@ node scripts/golden.mjs > test/golden.json # エンジンの版を上げたと�
 ```
 
 - `public/js/battle.js`：対戦のシミュレーター（DOM・時刻・Math.random を使わない）。`createBattle`・`step`・`runBattle`
+- `public/js/notices.js`：エディタの知らせ（動かない行・効かない設定・編成の重なり）。戦術は変えない
 - `public/js/rules.js`：戦術の形・検証・評価。`public/js/codec.js`：共有コード
 - `public/js/match.js`：記録（`applyCommand`・`replay`）。記録は `{ engine, seed, tactics }` だけ
 - `public/js/stages.js`：勝ち抜きの相手・判定・保存。`report.js`：負けた理由。`stage-screen.js`：勝ち抜きの画面

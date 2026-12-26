@@ -123,6 +123,7 @@ a.link { display: inline-flex; align-items: center; min-height: 44px; color: var
 .chip.cond { background: rgba(79, 155, 232, .22); }
 .chip.act { background: rgba(232, 176, 74, .25); }
 .chip.wait { background: none; color: var(--muted); padding: 0; }
+.line-notice { flex-basis: 100%; min-width: 0; font-size: 12px; font-weight: 700; line-height: 1.4; color: #ffb08a; }
 .arrow { color: var(--muted); font-size: 13px; }
 .add-row { width: 100%; margin-top: 8px; }
 .note { color: var(--muted); font-size: 12px; margin: 8px 2px; }
