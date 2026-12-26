@@ -40,5 +40,6 @@ describe('しばり勝ち', () => {
         expect(listHtml({ g1: 1 }, [], ['g1']).includes('◎ しばり勝ち')).toBe(true);
         const html = foeHtml('g1', {}, [], ['g1'], defaultTeam());
         expect(html.includes(BINDS.g1.text) && html.includes('守れていない：リザードン') && html.includes('取得ずみ')).toBe(true);
+        expect(foeHtml('g2', {}, [], [], defaultTeam()).includes('守れていない：全員')).toBe(true);
     });
 });
