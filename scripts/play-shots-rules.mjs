@@ -57,11 +57,11 @@ export const SCREENS = {
         { scene: '負けた結果：分かれ目の場面', name: 'lost-scene', click: '.rv-turning', wait: 20000 },
         { scene: 'ルール勝ち：ジムの一覧', name: 'rule-list', click: '#open-gym', restart: true, store: { 'pokemon-battle.gym-rule-wins': { v: 1, done: ['g2'] }, 'pokemon-battle.settings': { level: 'normal', auto: true } } },
         { scene: 'ルール勝ち：対戦中の印', name: 'rule-battle', click: ['[data-gym]', '#foe-start'] },
+        // ジム1に AUTO で勝つのを待つ（印の文を押しても何も起きない。まれに負けると、この場面は撮れない）
+        { scene: 'ルール勝ち：結果', name: 'rule-result', click: '.rule-mark.got', wait: 240000 },
         { scene: 'しばり勝ち：ジムの一覧', name: 'bind-list', click: '#open-gym', restart: true, store: { 'pokemon-battle.gym-rule-wins': { v: 1, done: ['g1', 'g2'] }, 'pokemon-battle.gym-bind-wins': { v: 1, done: ['g1', 'g3'] } } },
         { scene: 'しばり勝ち：相手の紹介', name: 'bind-foe', click: '[data-gym="g2"]' },
-        { scene: 'しばり勝ち：紹介から開いた編成', name: 'bind-team', click: '#foe-team' },
-        // ジム1に AUTO で勝つのを待つ（印の文を押しても何も起きない。まれに負けると、この場面は撮れない）
-        { scene: 'ルール勝ち：結果', name: 'rule-result', click: '.rule-mark.got', wait: 240000 }
+        { scene: 'しばり勝ち：紹介から開いた編成', name: 'bind-team', click: '#foe-team' }
     ],
     'third-force': [
         { scene: '勝ち抜きの一覧', name: 'stages', click: '#open-stages' },
