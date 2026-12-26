@@ -20,6 +20,8 @@ import { music } from './music.js';
 import { createLeagueScreen } from './league-screen.js';
 import { createCardScreen } from './card-screen.js';
 import { createDuelScreen } from './duel-screen.js';
+import { createStreakScreen } from './streak-screen.js';
+import { streakOpen, loadStreak } from './streak.js';
 import { runInWorker } from './worker-run.js';
 import { findRef, resumedRef, isUntouched, needsSaveToFight, pendingDraft, SHARED_REF } from './edit-state.js';
 import { contentOf } from './card.js';
@@ -63,6 +65,7 @@ let binding = false; // しばり挑戦から直しに来た（ヒントは条�
 let rivalLevel = null; // 対 CPU の結果から直しに来たときの、相手の強さ（なければタイトルの選び）
 let fromCard = false; // 通信簿から直す・挑むに進んだ（戻る先は通信簿）
 let cardBack = 'tactics'; // 通信簿の「戻る」の先
+let fromStreak = false; // 連破から直しに来た（戻る先は連破）
 let rivalShare = null; // 挑戦状から直しに来たときの、受け取った戦術
 let shareBack = 'title'; // 挑戦状を受け取った画面
 let run = null;       // 再生中の対戦
@@ -88,27 +91,30 @@ function toast(text) {
     toastTimer = setTimeout(() => { el.hidden = true; }, 2600);
 }
 
-const BASE_SCENES = ['title', 'tactics', 'league', 'card', 'stages'];
+const BASE_SCENES = ['title', 'tactics', 'league', 'card', 'stages', 'streak'];
 // どこから直しに来たかの印を消す
 function clearOrigin() {
-    challenging = null; binding = false; rivalLevel = null; fromCard = false; rivalShare = null;
+    challenging = null; binding = false; rivalLevel = null; fromCard = false; fromStreak = false; rivalShare = null;
 }
 
 function showScene(name) {
-    for (const id of ['title', 'tactics', 'league', 'card', 'stages', 'puzzle', 'editor', 'game', 'submit']) $(`screen-${id}`).hidden = id !== name;
+    for (const id of ['title', 'tactics', 'league', 'card', 'stages', 'streak', 'puzzle', 'editor', 'game', 'submit']) $(`screen-${id}`).hidden = id !== name;
     if (name !== 'league') league.leave(); // 総当たりの計算は、画面を離れたら止める
     if (name !== 'card') card.leave();
-    if (['title', 'tactics', 'league', 'card'].includes(name)) clearOrigin();
+    if (name !== 'streak') streak.leave();
+    if (['title', 'tactics', 'league', 'card', 'streak'].includes(name)) clearOrigin();
     if (name !== 'editor' && name !== 'game') rivalShare = null;
     if (name !== 'editor' && name !== 'game') learning = null;
     if (name === 'title') renderTitle();
     if (name === 'tactics') renderTactics();
     if (name === 'league') league.show();
     if (name === 'card') card.show();
+    if (name === 'streak') streak.show();
     if (name === 'stages') {
         stages.renderList();
         $('stages-puzzles').textContent = puzzles.entry();
         $('stages-card').hidden = !allCleared(loadProgress());
+        renderStreakEntry();
         $('stages-back').setAttribute('aria-label', fromCard ? '通信簿へ' : 'タイトルへ');
     }
 }
@@ -333,11 +339,11 @@ function showResult(s) {
     $('work-from-result').hidden = Boolean(manual) || (origin !== 'cpu' && origin !== 'online'); // 自分の戦術の対戦だけ
     const tactic = run.record.tactics[mySide];
     $('result-counts').innerHTML = manual ? '' : tactic.rules.map((line, i) => `<li class="${line.on ? '' : 'off'}">${esc(lineText(line))}<span>${firedText(line, s.counts[mySide][i] ?? 0)}</span></li>`).join('') || '<li>行がありません</li>';
-    $('edit-from-result').hidden = origin === 'watch' || origin === 'replay' || origin === 'league';
+    $('edit-from-result').hidden = origin === 'watch' || origin === 'replay' || origin === 'league' || origin === 'streak';
     // 対 CPU で負けたときは、相手を引き継いでヒントを探せる
     $('hint-from-result').hidden = origin !== 'cpu' || Boolean(manual) || s.winner === null || s.winner === mySide;
     openReview(false); // 「ふり返る」は閉じた状態から
-    $('again').textContent = origin === 'league' ? '総当たりに戻る' : mode === 'watch' ? '次の観戦' : 'もう一度';
+    $('again').textContent = origin === 'league' ? '総当たりに戻る' : origin === 'streak' ? '連破に戻る' : mode === 'watch' ? '次の観戦' : 'もう一度';
     const dialog = $('result-dialog');
     if (!dialog.open) dialog.showModal();
 }
@@ -417,6 +423,7 @@ function resume() {
             binding = origin.bind;
             rivalLevel = origin.level;
             fromCard = origin.card === true;
+            fromStreak = origin.streak === true;
             rivalShare = null;
             if (origin.share) {
                 try { rivalShare = decodeTactic(origin.share); } catch { /* 読めない相手は、ふつうの下書きとして開く */ }
@@ -551,8 +558,8 @@ function openEditor(tactic, id, stageId = challenging, lessonId = null, fromLeag
     for (const name of ['trial', 'hint', 'save-tactic']) $(name).hidden = Boolean(lessonId);
     // 勝ち抜きからなら「挑む」、ほかは「試す」「ヒント」と同じ相手との「対戦」
     $('challenge').hidden = Boolean(lessonId);
-    $('challenge').textContent = stageId || rivalShare ? '挑む' : '対戦';
-    $('editor-back').setAttribute('aria-label', rivalShare ? '挑戦状へ' : fromCard ? '通信簿へ' : stageId ? '勝ち抜きへ' : fromLeague ? '総当たりへ' : '戦術の一覧へ');
+    $('challenge').textContent = stageId || rivalShare || fromStreak ? '挑む' : '対戦';
+    $('editor-back').setAttribute('aria-label', rivalShare ? '挑戦状へ' : fromStreak ? '連破へ' : fromCard ? '通信簿へ' : stageId ? '勝ち抜きへ' : fromLeague ? '総当たりへ' : '戦術の一覧へ');
     editor.open(tactic);
     editing = { id, ref: id, opened: structuredClone(editor.draft) };
     $('trial-result').hidden = true;
@@ -594,7 +601,7 @@ function openShared(tactic) {
 // 下書きを書く。手ほどきの直しかけは入れない
 function saveDraft() {
     if (learning) return;
-    store.save(KEYS.draft, draftRecord({ id: editing?.id ?? null, draft: editor.draft, stage: challenging, bind: binding, league: editorFromLeague, card: fromCard, level: rivalLevel, share: rivalShare ? encodeTactic(rivalShare) : null, back: shareBack, seen: editing?.ref === SHARED_REF && untouched() }));
+    store.save(KEYS.draft, draftRecord({ id: editing?.id ?? null, draft: editor.draft, stage: challenging, bind: binding, league: editorFromLeague, card: fromCard, streak: fromStreak, level: rivalLevel, share: rivalShare ? encodeTactic(rivalShare) : null, back: shareBack, seen: editing?.ref === SHARED_REF && untouched() }));
 }
 
 // 保存する。だめなら false
@@ -648,7 +655,7 @@ function leaveEditor() {
     if (rivalShare) { backToDuel(); return; }
     store.remove(KEYS.draft);
     editing = null;
-    showScene(fromCard ? 'card' : challenging ? 'stages' : editorFromLeague ? 'league' : 'tactics');
+    showScene(fromStreak ? 'streak' : fromCard ? 'card' : challenging ? 'stages' : editorFromLeague ? 'league' : 'tactics');
     music.play('cancel');
 }
 
@@ -662,6 +669,16 @@ function backToStage() {
     showScene('stages');
     stages.openIntro(id);
     music.play('select');
+}
+
+// 連破から直しに来たときの「挑む」：保存して、連破に戻って挑み直す
+function backToStreak() {
+    if (!commitEditor(true)) return;
+    useSource();
+    store.remove(KEYS.draft);
+    editing = null;
+    showScene('streak');
+    streak.start();
 }
 
 // 挑戦状から直しに来たとき：受け取った画面に戻って、挑戦状の窓を開き直す（保存は呼ぶ側）
@@ -1001,6 +1018,37 @@ const card = createCardScreen({
     sound: (name) => music.play(name)
 });
 
+const streak = createStreakScreen({
+    tactic: myTactic,
+    options: () => tacticOptions(tacticRef(settings.tactic) ? settings.tactic : 'b:sample'),
+    pick: (value) => { settings.tactic = value; saveSettings(); },
+    watch: (options) => startBattle({ ...options, mode: 'replay', origin: 'streak' }),
+    // 止まった相手を「試す」「ヒント」の相手にする
+    edit: (tactic, stageId) => {
+        if (!keepDraft()) return;
+        clearOrigin();
+        fromStreak = true;
+        music.play('select');
+        openSource(tactic, stageId);
+    },
+    // 最高記録の戦術の中を見る（変えなければ保存しない）
+    openRecord: (tactic) => {
+        if (!keepDraft()) return;
+        clearOrigin();
+        fromStreak = true;
+        music.play('select');
+        openShared(tactic);
+    },
+    sound: (name) => music.play(name)
+});
+
+function renderStreakEntry() {
+    const open = streakOpen(loadProgress());
+    const best = loadStreak();
+    $('stages-streak').disabled = !open;
+    $('stages-streak').textContent = !open ? '連破：12人の全員突破で開きます' : best ? `連破（最高 ${best.n}人）` : '連破（1つの戦術で勝ち抜く）';
+}
+
 function openCard(back) {
     cardBack = back;
     showScene('card');
@@ -1157,9 +1205,12 @@ function setup() {
     $('stage-close').addEventListener('click', () => { if (fromCard) showScene('card'); });
     $('open-card').addEventListener('click', () => openCard('tactics'));
     $('stages-card').addEventListener('click', () => openCard('stages'));
+    $('stages-streak').addEventListener('click', () => { showScene('streak'); music.play('select'); });
+    $('streak-back').addEventListener('click', () => { showScene('stages'); music.play('cancel'); });
     $('card-back').addEventListener('click', () => { showScene(cardBack); music.play('cancel'); });
     $('challenge').addEventListener('click', () => {
         if (rivalShare) { if (commitEditor(true)) { useSource(); backToDuel(); } }
+        else if (fromStreak) backToStreak();
         else if (challenging) backToStage();
         else fightRival();
     });
@@ -1196,8 +1247,9 @@ function setup() {
         if (run?.origin === 'online') return online.confirmLeave();
         if (saves(run) && !run.battle.over) saveProgress();
         stopBattle();
+        const back = run?.origin === 'streak' ? 'streak' : 'title'; // 連破の戦いを見ていたら、結果に戻る
         run = null;
-        showScene('title');
+        showScene(back);
     });
     $('submit-home').addEventListener('click', () => online.confirmLeave());
     $('submit').addEventListener('click', submitOnline);
@@ -1206,6 +1258,7 @@ function setup() {
         $('result-dialog').close();
         if (run?.origin === 'online') return online.rematch();
         if (run?.origin === 'league') { stopBattle(); run = null; return showScene('league'); }
+        if (run?.origin === 'streak') { stopBattle(); run = null; return showScene('streak'); }
         if (run?.origin === 'watch') return startWatch();
         if (run?.origin === 'command') return commandScreen.begin(foeIdOf(run.record.tactics[1]));
         if (run?.origin === 'replay') return playRecord(run.record, 'replay', run.names); // 共有された記録

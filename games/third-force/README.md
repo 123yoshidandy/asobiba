@@ -144,6 +144,17 @@
 - 同じ名前で前に調べた成績との差を出す（`thirdforce.card`。名前10件まで）。中身が同じなら出さない
 - 星・しばり・指揮の印には数えない
 
+## 連破
+
+上の12人を全員突破すると開く（入口は勝ち抜きの一覧の上。開くまでは条件だけ）。選んだ戦術1つで、18人に一覧の順で挑む（`streak.js`・`streak-screen.js`。`streak-worker.js` で1人ずつ計算し、使えなければ画面の側で流す）。
+
+- 1人につき決まった3戦、2勝で突破。こちらは左の席。シードは勝ち抜き・ヒント・通信簿とは別の固定の値で、同じ戦術ならいつも同じ結果。突破できなかった所で終わる。兵器の強化は使える
+- 結果は1人ずつ順に出る（「すぐ結果へ」で飛ばせる。動きを減らす設定では間を置かない）。○✕を押すとその戦いを見られ、戻ると同じ結果
+- 「戦術を直す」は、止まった相手を「試す」「ヒント」の相手にして編集する。「挑む」で保存して連破に挑み直し、戻るでも連破に戻る
+- 最高の人数と、そのときの戦術を残す（`thirdforce.streak`。人数が増えたときだけ書き換える。壊れた値は捨てる）。「最高記録の戦術を見る」は、開いて戻るだけでは保存しない
+- 勝ち抜きの星・しばり・指揮の印・最少の行数・通信簿・対 CPU の成績・「続きから」の対戦には影響しない
+- `node scripts/streak-check.mjs`：組み込み・勝ち抜きの解の例・CPU の戦術が、何人続けて破れるかの表
+
 ## 挑戦状
 
 共有リンク（`#r=`）で受け取った戦術の窓の「挑む」から、自分の戦術を選んで3戦する（`duel.js`・`duel-screen.js`）。受け取った戦術は一覧に入れなくてよい。共有コードの形式は変えない。
@@ -267,6 +278,7 @@ node scripts/golden.mjs > test/golden.json # エンジンの版を上げたと�
 - `public/js/rules.js`：戦術の形・検証・評価。`public/js/codec.js`：共有コード
 - `public/js/match.js`：記録（`applyCommand`・`replay`）。記録は `{ engine, seed, tactics }` だけ。`engine` は対戦の計算の版で、記録はその版のまま流す。今は 2（動かしたあとの座標を 1/1024 の目に丸め、席による勝ちの偏りを抑える）。版1の計算は、前の記録・途中の保存・共有リンクのために残す
 - `public/js/stages.js`：勝ち抜きの相手・判定・保存。`report.js`：負けた理由。`stage-screen.js`：勝ち抜きの画面
+- `public/js/streak.js`：連破の計算と保存。`streak-screen.js`：連破の画面（`streak-worker.js` で回す）
 - `public/js/puzzles.js`：詰め戦術の問題・判定・解いた問題の保存。`puzzle-screen.js`：詰め戦術の画面
 - `public/js/challenges.js`：しばり挑戦の条件・判定・達成の保存
 - `public/js/lessons.js`：手ほどきの課と合格の判定。`lesson-screen.js`：手ほどきの画面
@@ -275,6 +287,6 @@ node scripts/golden.mjs > test/golden.json # エンジンの版を上げたと�
 - `public/js/league.js`：総当たりの計算。`league-screen.js`：総当たりの画面（`league-worker.js` で回す）
 - `public/js/boost.js`：兵器の強化（値・点の上限・確かめ）
 - `public/js/command.js`：指揮の対戦（手の出撃の列）。`command-screen.js`：指揮の画面
-- `public/js/worker-run.js`：Web Worker に仕事を頼む共通の形。動き始めの合図も返事も 8 秒なければ、画面の側で計算する（試す・ヒント・総当たり・通信簿）
+- `public/js/worker-run.js`：Web Worker に仕事を頼む共通の形。動き始めの合図も返事も 8 秒なければ、画面の側で計算する（試す・ヒント・総当たり・通信簿・連破）
 - `public/js/cpu-suggest.js`：ヒントと「試す」（画面からは `hint-worker.js` の Web Worker で回す）。`hint-screen.js`：ヒントの窓
 - 描画は requestAnimationFrame で、経過時間に合わせて 60 tick/秒で進める。描画の速さは対戦の中身に影響しない
