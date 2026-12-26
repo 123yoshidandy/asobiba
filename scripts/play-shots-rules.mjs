@@ -131,7 +131,11 @@ export const SCREENS = {
         { scene: '挑戦状：結果', name: 'duel-result', click: '[data-duel="go"]' },
         { scene: '挑戦状：1戦を見る', name: 'duel-watch', click: '[data-watch="0"]' },
         { scene: '挑戦状：直す画面', name: 'duel-edit', click: ['#skip', '#duel-buttons [data-duel="edit"]'] },
-        { scene: 'タイトル：手ほどきの途中', name: 'title-lessons', click: [], restart: true, store: { 'thirdforce.lessons': { v: 1, done: ['spawn', 'target'] } } }
+        { scene: 'タイトル：手ほどきの途中', name: 'title-lessons', click: [], restart: true, store: { 'thirdforce.lessons': { v: 1, done: ['spawn', 'target'] } } },
+        // 1行の戦術で全勝して、最少の行数を更新する
+        { scene: '最少の行数：勝ち抜きの一覧', name: 'min-list', click: '#open-stages', restart: true, store: { 'thirdforce.minlines': { v: 1, best: { wave: { n: 5, code: 'AQzjgrXjg7Pjg5fjg6sFEQEBCAIRAgIDCAAEABECAQMCAAIAEQcCAAAGEQcEAAEGAAACAQEAAgEBAAIBAQACAQEAAgEBAAIBAQACAQAAAgEA' }, wall: { n: 5, code: 'AQzjgrXjg7Pjg5fjg6sFEQEBCAIRAgIDCAAEABECAQMCAAIAEQcCAAAGEQcEAAEGAAACAQEAAgEBAAIBAQACAQEAAgEBAAIBAQACAQAAAgEA' } } }, 'thirdforce.settings': { tactic: 'few', level: 'sample' }, 'thirdforce.rulesets': [{ id: 'few', tactic: { name: '歩兵だけ', arms: {}, formations: [], rules: [{ on: true, when: [{ k: 'always' }], act: { k: 'spawn', unit: 'infantry', at: 'random' }, wait: 0 }] } }] } },
+        { scene: '最少の行数：挑む前', name: 'min-intro', click: '[data-stage="wave"]' },
+        { scene: '最少の行数：更新した結果', name: 'min-result', click: '#stage-instant' }
     ]
 };
 
