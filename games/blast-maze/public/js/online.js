@@ -22,7 +22,8 @@ export default class OnlinePredictor {
         this.sync();
     }
 
-    get seat() { return this.view?.you ?? this.controller.seat ?? 0; }
+    // 観戦している人は席がない（null）
+    get seat() { return this.view ? this.view.you : this.controller.seat ?? 0; }
 
     // サーバーの時刻から見た、始まりまでの秒と、今の刻み
     clock() {
