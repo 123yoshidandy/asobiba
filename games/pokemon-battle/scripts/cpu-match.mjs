@@ -2,9 +2,13 @@
  * CPU 同士を多数回対戦させて、強さごとの勝率・決着のしかた・進まなくなった試合を数える
  * 使い方: node scripts/cpu-match.mjs [試合数] [最初のシード] [決まりの版（省くと2）]
  *   強さの組（やさしい・ふつう・つよい）ごとに、先手と後手を入れ替えて半分ずつ遊ぶ
+ *         node scripts/cpu-match.mjs gym [相手の番号（カンマ区切り。省くと全員）] [試合数（省くと600）] [最初のシード]
+ *   ジムめぐりの相手ごとの勝率。自分の側は、シードごとに「つよい」が選ぶいろいろな編成で、どちらも1手読み（README の難しさの表）
  */
 
 import Game from '../public/js/game.js';
+import { GYMS, gymById, starsOf } from '../public/js/gym.js';
+import { RULES_VERSION } from '../public/js/data.js';
 import { chooseCommand, bestAction, searchAction, LEVELS, LEVEL_NAMES } from '../public/js/cpu-player.js';
 
 const MAX_STEPS = 2000;
@@ -43,6 +47,29 @@ export function runMatches({ a, b, games, seedBase = 1, rules = 1 }) {
     return r;
 }
 
+// ジムめぐりの相手と games 試合。win は勝率、keep・fast は勝った試合のうち星の条件を満たした割合
+// team を渡すと、その編成（技・持ち物・戦術ルール）で挑む
+export function measureGym(gym, { games = 600, seedBase = 910000, team = null } = {}) {
+    let wins = 0, keep = 0, fast = 0;
+    for (let n = 0; n < games; n++) {
+        const game = new Game([{ name: 'A', isCPU: true }, { name: 'B', isCPU: true }], { seed: seedBase + n, first: 0, level: gym.level, rules: RULES_VERSION, map: gym.map, gym: gym.id });
+        const send = (seat, command) => {
+            if (!game.applyCommand(seat, command)) throw new Error(`${gym.id} ${game.lastError}`);
+        };
+        send(0, team ? { type: 'team', team: structuredClone(team) } : chooseCommand(game, 0, 'strong'));
+        send(1, { type: 'team', team: structuredClone(gym.team) });
+        for (let i = 0; i < MAX_STEPS && !game.isOver(); i++) {
+            const seat = game.actors()[0];
+            send(seat, chooseCommand(game, seat, seat === 0 ? 'strong' : gym.level));
+        }
+        const stars = starsOf(gym, game.result, game.round);
+        if (stars & 1) wins++;
+        if (stars & 2) keep++;
+        if (stars & 4) fast++;
+    }
+    return { win: wins / games, keep: wins ? keep / wins : 0, fast: wins ? fast / wins : 0, games };
+}
+
 // 版3の「つよい」（相手の返しまで読む）と、1手だけを見る考え方の対戦。先手後手と席を4局で一巡させる
 export function compareSearch({ games, seedBase = 1, candidates }) {
     let wins = 0;
@@ -72,6 +99,15 @@ if (import.meta.url === `file://${process.argv[1]}` && process.argv[2] === 'sear
     const r = compareSearch({ games: Number(process.argv[3] ?? 400), seedBase: Number(process.argv[4] ?? 1), candidates: process.argv[5] ? Number(process.argv[5]) : undefined });
     console.log(`先を読む つよい 対 1手だけ：勝率 ${(r.rate * 100).toFixed(1)}%（${r.games} 戦）`);
     console.log(`1手の時間 ms：中央 ${r.median.toFixed(1)}・90% ${r.p90.toFixed(1)}・最大 ${r.max.toFixed(1)}`);
+} else if (import.meta.url === `file://${process.argv[1]}` && process.argv[2] === 'gym') {
+    const ids = process.argv[3] && process.argv[3] !== 'all' ? process.argv[3].split(',') : GYMS.map(g => g.id);
+    const options = { games: Number(process.argv[4] ?? 600), seedBase: Number(process.argv[5] ?? 910000) };
+    const percent = (v) => `${Math.round(v * 100)}%`;
+    for (const id of ids) {
+        const gym = gymById(id);
+        const r = measureGym(gym, options);
+        console.log(`${id} ${gym.name}：勝率 ${percent(r.win)}（${r.games}戦）・勝った中で、残す星 ${percent(r.keep)}・ターンの星 ${percent(r.fast)}`);
+    }
 } else if (import.meta.url === `file://${process.argv[1]}`) {
     const games = Number(process.argv[2] ?? 40);
     const seedBase = Number(process.argv[3] ?? 1);
