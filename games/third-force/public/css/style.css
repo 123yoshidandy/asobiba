@@ -365,6 +365,16 @@ a.link { display: inline-flex; align-items: center; min-height: 44px; color: var
 
 .rule-row.focused { border: 2px solid var(--accent); }
 
+/* しばり挑戦 */
+.bind-mark { display: block; font-size: 12px; color: var(--muted); }
+.bind-mark.done { color: var(--accent); font-weight: 700; }
+.stage-bind { margin-top: 12px; padding: 10px; border: 1px dashed var(--line); border-radius: 12px; }
+.stage-bind p { margin: 0 0 8px; font-size: 13px; }
+.bind-issues { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.bind-issues li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.bind-issues span { min-width: 0; color: #ffb08a; }
+.bind-issues button { flex: none; }
+
 /* 行ごとの働き */
 .work-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .work-row { display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); text-align: left; }

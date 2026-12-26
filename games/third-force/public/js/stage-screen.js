@@ -5,6 +5,7 @@
 
 import { STAGES, BASE_COUNT, STAR_TEXT, stageById, judge, loadProgress, recordStage, isOpen, totalStars, upperOpen, allCleared } from './stages.js';
 import { BOOST_NAMES } from './boost.js';
+import { CHALLENGES, conditionText, violations, loadChallenges, recordChallenge } from './challenges.js';
 import { report } from './report.js';
 import { ARMS } from './arms.js';
 
@@ -28,13 +29,15 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
         progress = loadProgress();
         $('stage-total').textContent = total();
         const upper = upperOpen(progress);
+        const done = loadChallenges();
+        const mark = (id) => (done.includes(id) ? '<small class="bind-mark done">◎ しばり達成</small>' : progress[id] ? '<small class="bind-mark">○ しばりに挑める</small>' : '');
         const head = (text) => `<li class="stage-head list-head">${text}</li>`;
         // 上級編は、開くまで条件だけを出す（名前も中身も出さない）
         const cards = (upper ? STAGES : STAGES.slice(0, BASE_COUNT)).map((s, i) => {
             const open = isOpen(progress, i);
             return `<li><button type="button" class="stage-card${progress[s.id] ? ' cleared' : ''}" data-stage="${s.id}"${open ? '' : ' disabled'}>
                 <span class="no">${s.no}</span>
-                <span class="info"><b>${open ? esc(s.title) : '？？？'}</b><span>${open ? esc(s.who) : '前の相手を突破すると挑める'}</span></span>
+                <span class="info"><b>${open ? esc(s.title) : '？？？'}</b><span>${open ? esc(s.who) : '前の相手を突破すると挑める'}</span>${mark(s.id)}</span>
                 ${stars(progress[s.id] ?? 0)}
             </button></li>`;
         });
@@ -57,8 +60,22 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
         $('stage-boost').hidden = !boost;
         $('stage-goals').innerHTML = STAR_TEXT.map((text, i) => `<li class="${(progress[id] ?? 0) > i ? 'done' : ''}">★ ${esc(text)}</li>`).join('');
         $('stage-tactic').innerHTML = options();
+        renderBind();
         const dialog = $('stage-dialog');
         if (!dialog.open) dialog.showModal();
+    }
+
+    // しばり挑戦の欄：突破した相手にだけ出す。選んだ戦術が条件に合わなければ、合わない所を出して挑めなくする
+    function renderBind() {
+        const condition = CHALLENGES[selected];
+        const open = Boolean(condition && progress[selected]);
+        $('stage-bind').hidden = !open;
+        if (!open) return;
+        const bad = violations(condition, myTactic());
+        $('bind-text').textContent = `${loadChallenges().includes(selected) ? '◎ 達成　' : ''}しばり挑戦：${conditionText(condition)}（兵器の強化は使えます・星は変わりません）`;
+        $('bind-issues').innerHTML = bad.slice(0, 4).map((v) => `<li><span>× ${esc(v.text)}</span><button type="button" class="tertiary small" data-fix="${v.line}">直す</button></li>`).join('')
+            + (bad.length > 4 ? `<li><span>ほかに${bad.length - 4}件</span></li>` : '');
+        $('bind-go').disabled = $('bind-instant').disabled = bad.length > 0;
     }
 
     const runOf = (stage, tactic, series, index, replay = false) => ({ id: stage.id, index, tactic, series, replay });
@@ -78,24 +95,27 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
     }
 
     // 挑む。instant なら、盤を流さずに3戦の結果を出す
-    function challenge(id, tactic, instant = false) {
+    function challenge(id, tactic, instant = false, bind = false) {
         const stage = stageById(id);
+        if (bind && (!progress[id] || violations(CHALLENGES[id], tactic).length > 0)) return;
         const series = judge(stage, tactic);
+        const state = { ...runOf(stage, tactic, series, 0), bind };
         $('stage-dialog').close();
         if (instant) {
             sound(series.cleared ? 'win' : 'lose');
-            showSeries(runOf(stage, tactic, series, 0));
-        } else playGame(runOf(stage, tactic, series, 0));
+            showSeries(state);
+        } else playGame(state);
     }
 
     // 「続きから」。保存の中身が今のステージと合わなければ false
-    function resume({ id, index }, record, tick) {
+    function resume({ id, index, bind = false }, record, tick) {
         const stage = stageById(id);
         if (!stage || !Number.isInteger(index) || stage.seeds[index] !== record.seed) return false;
         const tactic = record.tactics[0];
+        if (bind && (!progress[id] || violations(CHALLENGES[id], tactic).length > 0)) return false;
         play({
             tactics: [tactic, stage.tactic], seed: record.seed, names: [tactic.name, stage.who],
-            stage: runOf(stage, tactic, judge(stage, tactic), index), startTick: tick
+            stage: { ...runOf(stage, tactic, judge(stage, tactic), index), bind: bind === true }, startTick: tick
         });
         return true;
     }
@@ -107,7 +127,7 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
         if (last) { showSeries(state); return; }
         const stage = stageById(state.id);
         const game = state.series.games[state.index];
-        $('stage-result-title').textContent = `第${state.index + 1}戦 ${outcome(game)}`;
+        $('stage-result-title').textContent = `${state.bind ? 'しばり　' : ''}第${state.index + 1}戦 ${outcome(game)}`;
         $('stage-result-title').classList.toggle('win', game.win);
         const wins = state.series.games.slice(0, state.index + 1).filter((g) => g.win).length;
         $('stage-result-body').innerHTML = `<p class="result-life">${esc(stage.who)}に ここまで${wins}勝・残り体力 ${Math.max(0, game.life[0])} 対 ${Math.max(0, game.life[1])}</p>`;
@@ -132,12 +152,14 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
         const { series, tactic } = state;
         const first = !progress[stage.id];
         const before = progress;
-        progress = recordStage(progress, stage.id, series.stars);
+        // しばり挑戦は、星と勝ち抜きの保存を変えない
+        if (!state.bind) progress = recordStage(progress, stage.id, series.stars);
+        else if (series.cleared) recordChallenge(stage.id);
         // 節目の文は、この3戦で初めて届いたときに出す（結果を開き直しても残るように、series に覚える）
-        series.notice ??= !allCleared(before) && allCleared(progress) ? `${STAGES.length}人を全員突破！これで勝ち抜きは制覇です`
+        series.notice ??= state.bind ? '' : !allCleared(before) && allCleared(progress) ? `${STAGES.length}人を全員突破！これで勝ち抜きは制覇です`
             : !upperOpen(before) && upperOpen(progress) ? `${BASE_COUNT}人を全員突破！上級編が開きました` : '';
         renderList(); // 窓の後ろの一覧も、今の星に合わせる
-        $('stage-result-title').textContent = series.cleared ? '突破！' : '突破ならず';
+        $('stage-result-title').textContent = state.bind ? (series.cleared ? 'しばり達成！' : 'しばり失敗') : series.cleared ? '突破！' : '突破ならず';
         $('stage-result-title').classList.toggle('win', series.cleared);
         const rows = series.games.map((g, i) => `<li><span class="${g.win ? 'won' : 'lost'}">第${i + 1}戦 ${outcome(g)}</span>
             <small>${Math.max(0, g.life[0])} 対 ${Math.max(0, g.life[1])}</small>
@@ -146,13 +168,13 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
         const { lines, mix } = report(stage, tactic);
         const why = series.sweep ? '' : `<h3 class="list-head">${series.cleared ? '落とした戦いの理由' : '負けた理由'}</h3>
             <ul class="stage-report">${lines.map((t) => `<li>${esc(t)}</li>`).join('') || '<li>あと一歩。行の順番や数を変えてみよう</li>'}</ul>`;
-        const goals = series.sweep && series.stars < 3 ? `<p class="note">次の星：${esc(STAR_TEXT[2])}（今は${tactic.rules.length}行）</p>` : '';
-        $('stage-result-body').innerHTML = `<p class="result-life">${esc(stage.who)}に ${series.wins}勝　${stars(series.stars)}</p>
+        const goals = !state.bind && series.sweep && series.stars < 3 ? `<p class="note">次の星：${esc(STAR_TEXT[2])}（今は${tactic.rules.length}行）</p>` : '';
+        $('stage-result-body').innerHTML = `<p class="result-life">${esc(stage.who)}に ${series.wins}勝　${state.bind ? `しばり：${esc(conditionText(CHALLENGES[stage.id]))}` : stars(series.stars)}</p>
             ${series.notice ? `<p class="stage-notice">${esc(series.notice)}</p>` : ''}<ul class="stage-games">${rows}</ul>${goals}${why}
             <h3 class="list-head">相手が出した兵器</h3>
             <p class="stage-mix">${mix.map((m) => `<span>${esc(ARMS[m.type].name)} ${m.percent}%</span>`).join('') || '<span>なし</span>'}</p>`;
         const next = STAGES[stage.no];
-        const forward = series.cleared && next && isOpen(progress, stage.no) ? `<button type="button" class="${first || series.stars === 3 ? 'primary' : 'secondary'}" data-go="next-stage">次の相手へ</button>` : '';
+        const forward = !state.bind && series.cleared && next && isOpen(progress, stage.no) ? `<button type="button" class="${first || series.stars === 3 ? 'primary' : 'secondary'}" data-go="next-stage">次の相手へ</button>` : '';
         $('stage-result-buttons').innerHTML = `${forward}
             <button type="button" class="${series.cleared ? 'secondary' : 'primary'}" data-go="edit">戦術を直す</button>
             <button type="button" class="secondary" data-go="retry">もう一度挑む</button>
@@ -170,7 +192,15 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
         sound('select');
         openIntro(card.dataset.stage);
     });
-    $('stage-tactic').addEventListener('change', (event) => { pick(event.target.value); sound('select'); });
+    $('stage-tactic').addEventListener('change', (event) => { pick(event.target.value); renderBind(); sound('select'); });
+    $('bind-go').addEventListener('click', () => challenge(selected, myTactic(), false, true));
+    $('bind-instant').addEventListener('click', () => challenge(selected, myTactic(), true, true));
+    $('bind-issues').addEventListener('click', (event) => {
+        const line = event.target.closest('[data-fix]')?.dataset.fix;
+        if (line === undefined) return;
+        $('stage-dialog').close();
+        editTactic(myTactic(), selected, Number(line));
+    });
     $('stage-go').addEventListener('click', () => challenge(selected, myTactic()));
     $('stage-instant').addEventListener('click', () => challenge(selected, myTactic(), true));
     $('stage-edit').addEventListener('click', () => { $('stage-dialog').close(); editTactic(myTactic(), selected); });
