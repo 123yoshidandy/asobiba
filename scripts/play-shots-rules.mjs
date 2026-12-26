@@ -47,7 +47,10 @@ export const SCREENS = {
         { scene: '詰め問題：盤', name: 'puzzle-board', click: '[data-puzzle="1"]' },
         // 前の場面の途中の対戦が残っているので、開始は2回押す（1回目は押し間違いの確かめ）。最後の .rv-chart は、調べ終わるのを待つため
         { scene: 'ふり返り：一覧', name: 'review', click: ['#start', '#start', '#auto', '#open-review', '.rv-chart'], restart: true, wait: 240000 },
-        { scene: 'ふり返り：盤', name: 'review-scene', click: '[data-review="0"]', wait: 20000 }
+        { scene: 'ふり返り：盤', name: 'review-scene', click: '[data-review="0"]', wait: 20000 },
+        // 「つよい」に自動で負ける。最後は、分かれ目の1行が入るのを待つため（枠を押しても何も起きない）
+        { scene: '負けた結果：分かれ目', name: 'lost', click: ['#start', '#result-turn:has(.rv-turning)'], restart: true, wait: 240000, store: { 'pokemon-battle.settings': { level: 'strong', auto: true } } },
+        { scene: '負けた結果：分かれ目の場面', name: 'lost-scene', click: '.rv-turning', wait: 20000 }
     ],
     'third-force': [
         { scene: '勝ち抜きの一覧', name: 'stages', click: '#open-stages' },
