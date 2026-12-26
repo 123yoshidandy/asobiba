@@ -50,7 +50,7 @@ const PINCER = arms({ tank: { keepFrom: 'attacker', keepDist: 60 }, attacker: { 
  */
 export const PUZZLES = [
     {
-        id: 'guard', title: '守りを上に', intro: '歩兵が次々に来る。爆撃機で陣地を削りたい。',
+        id: 'guard', title: '攻めと守り', intro: '歩兵が次々に来る。爆撃機で陣地を削りたい。',
         foe: COLUMN, seeds: [1, 2, 3], slots: 2,
         cards: [
             line(money(2000), save),
