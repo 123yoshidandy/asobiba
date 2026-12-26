@@ -3,6 +3,7 @@ import Game from '../public/js/game.js';
 import { chooseCommand } from '../public/js/cpu-player.js';
 import { analyze, analyzeAll, luckNotes, sameAction, MAX_PICKS, MIN_LOSS } from '../public/js/review.js';
 import { startReview } from '../public/js/review-thread.js';
+import { turningPoint, turningHtml, NOTABLE_LOSS } from '../public/js/review-view.js';
 
 // 席0を level の強さで打たせて、終わりまで進める
 function finished(seed, level = 'normal', first = 0) {
@@ -41,6 +42,14 @@ describe('対戦のふり返り', () => {
         expect(luckNotes(before, 0, {}, { events: [event(false)], sides, logs: [] }, { events: [event(true)] })).toEqual(['ピカチュウのかみなりは外れた']);
         expect(luckNotes(before, 0, {}, { events: [event(true)], sides, logs: [] }, { events: [event(true)] })).toEqual([]);
         expect(luckNotes(before, 0, {}, { events: [], sides, logs: [{ text: 'ギャラドス は体がしびれて動けない' }] }, { events: [] })).toEqual(['ギャラドスは体がしびれて動けなかった']);
+    });
+
+    it('分かれ目は、差がいちばん大きい場面。小さい差だけなら出さない', () => {
+        const picks = [{ turn: 1, loss: NOTABLE_LOSS }, { turn: 3, loss: 2 }, { turn: 4, loss: 2 }];
+        expect(turningPoint({ picks })).toBe(1);
+        expect(turningHtml({ picks }).includes('3ターン目') && turningHtml({ picks }).includes('data-turning="1"')).toBe(true);
+        expect(turningPoint({ picks: [{ turn: 1, loss: NOTABLE_LOSS - 0.1 }] })).toBe(null);
+        expect(turningHtml({ picks: [] })).toBe('');
     });
 
     it('すぐに終わる対戦（フェイズを終えるだけ）でも調べられる', () => {
