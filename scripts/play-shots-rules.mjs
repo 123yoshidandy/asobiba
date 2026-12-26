@@ -17,6 +17,8 @@ export const SCREENS = {
         { scene: 'ファクトリー：借りる', name: 'factory-draft', click: '[data-do="new"]' },
         { scene: 'ファクトリー：次の相手', name: 'factory-ready', click: ['[data-pick="0"]', '[data-pick="1"]', '[data-pick="2"]', '[data-pick="3"]', '[data-pick="4"]', '[data-pick="5"]', '[data-do="draft"]'] },
         { scene: 'ファクトリー：対戦', name: 'factory-battle', click: '[data-do="battle"]' },
+        { scene: '編成を試す：始める前', name: 'trial-setup', click: ['#open-team', '#team-trial'], restart: true },
+        { scene: '編成を試す：結果', name: 'trial', click: ['#trial-run', '#trial-setup [data-control]:not([disabled])', '#trial-run', '#trial-result .trial-mark'], wait: 60000 },
         { scene: '詰め問題：一覧', name: 'puzzle', click: '#open-puzzle', restart: true },
         { scene: '詰め問題：盤', name: 'puzzle-board', click: '[data-puzzle="1"]' },
         // 前の場面の途中の対戦が残っているので、開始は2回押す（1回目は押し間違いの確かめ）。最後の .rv-chart は、調べ終わるのを待つため
@@ -43,7 +45,8 @@ export const SCREENS = {
         { scene: '手ほどき：結果', name: 'lesson-result', click: '#skip' },
         // 上級編は、12人を突破した保存があると開く
         { scene: '勝ち抜き：上級編の一覧', name: 'stages-upper', click: '#open-stages', restart: true, store: { 'thirdforce.stages': { v: 1, stars: Object.fromEntries(['wave', 'edge', 'wall', 'sky', 'decoy', 'air', 'tide', 'charge', 'fort', 'range', 'counter', 'boss'].map((id) => [id, 1])) } } },
-        { scene: '勝ち抜き：上級編の挑む前', name: 'stage-upper-intro', click: '[data-stage="rush"]' }
+        { scene: '勝ち抜き：上級編の挑む前', name: 'stage-upper-intro', click: '[data-stage="rush"]' },
+        { scene: '勝ち抜き：しばり挑戦', name: 'stage-bind', click: ['#open-stages', '[data-stage="boss"]'], restart: true }
     ]
 };
 
