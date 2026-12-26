@@ -89,6 +89,23 @@ describe('進み具合の保存', () => {
     });
 });
 
+describe('並びを変える前の保存', () => {
+    const open = (ids, id) => isOpen(Object.fromEntries(ids.map((i) => [i, 1])), STAGES.findIndex((s) => s.id === id));
+    const upToAir = ['wave', 'edge', 'wall', 'sky', 'decoy', 'air'];
+
+    it('前に挑めた相手は閉じず、突破した相手はいつでも挑める', () => {
+        expect(open(upToAir, 'tide')).toBe(true);
+        expect(open(upToAir, 'fort')).toBe(true);
+        expect(open([...upToAir, 'tide'], 'charge')).toBe(true);
+        expect(open([...upToAir, 'tide'], 'tide')).toBe(true);
+        expect(open(upToAir, 'range')).toBe(false);
+        const base = STAGES.slice(0, BASE_COUNT).map((s) => s.id);
+        expect(open(base, 'rush')).toBe(true);
+        expect(open(base, 'turn')).toBe(true);
+        expect(open([...base, 'rush'], 'mirror')).toBe(true);
+    });
+});
+
 describe('上級編', () => {
     beforeEach(() => data.clear());
     const cleared = (list) => Object.fromEntries(list.map((s) => [s.id, 1]));
@@ -102,9 +119,10 @@ describe('上級編', () => {
         expect(totalStars(progress)).toBe(BASE_COUNT);
         expect(upperOpen(progress)).toBe(true);
         expect(isOpen(progress, BASE_COUNT)).toBe(true);
-        expect(isOpen(progress, BASE_COUNT + 1)).toBe(false);
-        const next = recordStage(progress, STAGES[BASE_COUNT].id, 2);
-        expect(isOpen(next, BASE_COUNT + 1)).toBe(true);
+        // 2人目は、前の並びの1人目だったので開いている
+        expect(isOpen(progress, BASE_COUNT + 2)).toBe(false);
+        const next = recordStage(progress, STAGES[BASE_COUNT + 1].id, 2);
+        expect(isOpen(next, BASE_COUNT + 2)).toBe(true);
         expect(allCleared(next)).toBe(false);
         expect(allCleared(cleared(STAGES))).toBe(true);
         expect(loadProgress()).toEqual(next);
