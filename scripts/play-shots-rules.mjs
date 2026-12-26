@@ -19,6 +19,7 @@ export const SCREENS = {
         { scene: 'ファクトリー：対戦', name: 'factory-battle', click: '[data-do="battle"]' },
         { scene: '編成を試す：始める前', name: 'trial-setup', click: ['#open-team', '#team-trial'], restart: true },
         { scene: '編成を試す：結果', name: 'trial', click: ['#trial-run', '#trial-setup [data-control]:not([disabled])', '#trial-run', '#trial-result .trial-mark'], wait: 60000 },
+        { scene: 'ルールのヒント', name: 'trial-advice', click: ['#open-team', '#team-trial', '[data-advice="run"]', '#trial-advice .trial-advice'], wait: 120000, restart: true },
         { scene: '詰め問題：一覧', name: 'puzzle', click: '#open-puzzle', restart: true },
         { scene: '詰め問題：盤', name: 'puzzle-board', click: '[data-puzzle="1"]' },
         // 前の場面の途中の対戦が残っているので、開始は2回押す（1回目は押し間違いの確かめ）。最後の .rv-chart は、調べ終わるのを待つため
