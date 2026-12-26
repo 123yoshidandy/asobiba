@@ -1,0 +1,63 @@
+/**
+ * バトルファクトリーの画面の中身。HTML の文字列を返すだけ
+ */
+
+import { MOVES, SPECIES, TYPES, TEAM_SIZE } from './data.js';
+import { ABILITIES, ABILITY_OF, ITEMS } from './traits.js';
+import { BOSS_EVERY, opponent, canSwap } from './factory.js';
+
+const chips = (types) => types.map(t => `<span class="type" style="background:${TYPES[t].color}">${TYPES[t].name}</span>`).join('');
+
+// 1匹の札。押せるものは data-*、押せないものは disabled
+function card(m, { attr = '', on = false, off = false } = {}) {
+    const sp = SPECIES[m.id];
+    const body = `<span class="foe-name">${sp.name}</span> ${chips(sp.types)}
+        <span class="foe-moves">${m.moves.map(x => MOVES[x].name).join('・')}</span>
+        <span class="foe-moves">特性 ${ABILITIES[ABILITY_OF[m.id]].name}・持ち物 ${m.item ? ITEMS[m.item].name : 'なし'}</span>`;
+    return attr
+        ? `<li><button type="button" class="rental${on ? ' on' : ''}" ${attr} aria-pressed="${on}"${off ? ' disabled' : ''}>${body}</button></li>`
+        : `<li>${body}</li>`;
+}
+
+// 次の相手の手がかり：テーマと、6匹のうち2匹
+function hint(run) {
+    const foe = opponent(run.seed, run.streak + 1);
+    const names = foe.team.slice(0, 2).map(m => SPECIES[m.id].name).join('・');
+    return `<p class="foe-title">次は${foe.n}戦目${foe.boss ? '（強敵）' : ''}：${foe.theme}</p>
+        <p>手持ちに ${names} がいるようだ。</p>`;
+}
+
+export function introHtml(best) {
+    return `<p>借りた6匹で、何連勝できるかに挑みます。勝つたびに、倒した相手の1匹と自分の1匹を入れ替えられます。</p>
+        <p>${BOSS_EVERY}戦目ごとに強敵が出ます。負けるか引き分けると終わりです。</p>
+        <p class="foe-title">最高記録 ${best} 連勝</p>`;
+}
+
+export function draftHtml(list, picks) {
+    return `<p>${list.length}匹から${TEAM_SIZE}匹を借ります（${picks.length}/${TEAM_SIZE}）。持ち物が重なると、あとから選んだポケモンは持ち直します。</p>
+        <ul class="foe-team">${list.map((m, i) => card(m, { attr: `data-pick="${i}"`, on: picks.includes(i) })).join('')}</ul>`;
+}
+
+export function readyHtml(run, best) {
+    return `<p class="foe-title">${run.streak} 連勝中（最高 ${best}）</p>${hint(run)}
+        <h3>自分の手持ち</h3><ul class="foe-team">${run.team.map(m => card(m)).join('')}</ul>`;
+}
+
+export function swapHtml(run, own, foe) {
+    const foes = opponent(run.seed, run.streak).team;
+    const mine = run.team.map((m, i) => card(m, { attr: `data-own="${i}"`, on: own === i })).join('');
+    const theirs = foes.map((m, i) => card(m, {
+        attr: `data-foe="${i}"`,
+        on: foe === i,
+        off: own !== null && !canSwap(run.team, own, m)
+    })).join('');
+    return `<p class="foe-title">${run.streak} 連勝！</p>${hint(run)}
+        <p>入れ替えるなら、自分の1匹と相手の1匹を選びます。</p>
+        <h3>自分の手持ち</h3><ul class="foe-team">${mine}</ul>
+        <h3>倒した相手</h3><ul class="foe-team">${theirs}</ul>`;
+}
+
+export function overHtml(run, best) {
+    return `<p class="foe-title">挑戦はここまで</p><p>${run.streak} 連勝（最高記録 ${best} 連勝）</p>
+        <h3>最後の手持ち</h3><ul class="foe-team">${run.team.map(m => card(m)).join('')}</ul>`;
+}

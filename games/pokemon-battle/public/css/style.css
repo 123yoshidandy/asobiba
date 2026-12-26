@@ -426,3 +426,13 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 
 /* 持ち物の一覧 */
 .move-pick:disabled { opacity: .4; cursor: default; }
+
+/* ---- バトルファクトリー ---- */
+.factory-screen .foe-body { font-size: 14px; }
+.factory-screen .foe-body .type, .factory-screen .foe-moves { font-size: 12px; }
+.factory-screen .btn.tiny { min-height: 44px; }
+.rental { display: block; box-sizing: border-box; width: calc(100% + 16px); min-height: 44px; margin: -5px -8px; padding: 5px 8px; border: 2px solid transparent; border-radius: 8px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.rental.on { border-color: var(--accent); background: rgba(244, 200, 74, .18); }
+.rental:disabled { opacity: .4; cursor: default; }
+.factory-screen .btn:disabled { opacity: .45; }
+

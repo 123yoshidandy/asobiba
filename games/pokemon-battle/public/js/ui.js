@@ -18,6 +18,8 @@ import { normalizeLevel } from './cpu-player.js';
 import { loadTeam, saveTeam, defaultTeam } from './team.js';
 import { gymById, nextGym, isOpen, loadProgress, recordGym } from './gym.js';
 import { listHtml, foeHtml, resultHtml, gymLabel } from './gym-view.js';
+import * as Factory from './factory.js';
+import { introHtml, draftHtml, readyHtml, swapHtml, overHtml } from './factory-view.js';
 import { HELP_HTML } from './help.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -111,6 +113,9 @@ export default class UI {
         this.sheetKind = null;
         this.foeId = null;       // 紹介を開いている相手（ジムめぐり）
         this.teamReturn = null;  // 編成から戻る先（'foe' なら相手の紹介）
+        this.run = null;         // バトルファクトリーの挑戦
+        this.picks = [];         // 借りる候補の選び
+        this.trade = { own: null, foe: null }; // 入れ替えの選び
         ['home', 'open-help-game', 'open-log'].forEach(id => {
             $(id).innerHTML = ICONS[{ home: 'home', 'open-help-game': 'help', 'open-log': 'log' }[id]];
         });
@@ -137,6 +142,7 @@ export default class UI {
         this.bindTitle();
         this.bindTeam();
         this.bindGym();
+        this.bindFactory();
         this.bindGame();
         // 動きの速さ：CSS の長さに倍率を渡し、タイトル画面に切り替えを出す
         const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
@@ -189,7 +195,7 @@ export default class UI {
     }
 
     showScreen(name) {
-        ['title', 'team', 'gym', 'foe', 'game'].forEach(s => { $(`screen-${s}`).hidden = s !== name; });
+        ['title', 'team', 'gym', 'foe', 'factory', 'game'].forEach(s => { $(`screen-${s}`).hidden = s !== name; });
     }
 
     showTitle() {
@@ -211,6 +217,128 @@ export default class UI {
             players: [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true }],
             options: { seed, first: 0, level: this.settings.level, rules: RULES_VERSION },
             team: this.team
+        });
+    }
+
+    // ---- バトルファクトリー ----
+
+    bindFactory() {
+        $('open-factory').addEventListener('click', () => {
+            music.play('select');
+            this.showFactory();
+        });
+        $('factory-back').addEventListener('click', () => {
+            music.play('cancel');
+            this.showTitle();
+        });
+        $('factory-body').addEventListener('click', event => {
+            const b = event.target.closest('button');
+            if (!b || b.disabled || this.guarded(event)) return;
+            music.play('select');
+            const { pick, own, foe } = b.dataset;
+            if (pick !== undefined) {
+                const i = Number(pick);
+                if (this.picks.includes(i)) this.picks = this.picks.filter(x => x !== i);
+                else if (this.picks.length < TEAM_SIZE) this.picks = [...this.picks, i];
+            } else if (own !== undefined) {
+                // 自分の側を変えると、選べない相手の選びは外す
+                this.trade = { own: this.trade.own === Number(own) ? null : Number(own), foe: null };
+            } else {
+                this.trade = { ...this.trade, foe: this.trade.foe === Number(foe) ? null : Number(foe) };
+            }
+            this.renderFactory(true);
+        });
+        $('factory-buttons').addEventListener('click', event => {
+            const b = event.target.closest('[data-do]');
+            if (!b || b.disabled || this.guarded(event)) return;
+            music.play('select');
+            this.factoryDo(b.dataset.do);
+        });
+    }
+
+    showFactory() {
+        this.leaveGame();
+        this.run = Factory.loadRun();
+        // 対戦の途中なら、そのまま続きの盤に戻る（選び直しや、やり直しはできない）
+        if (this.run?.phase === 'battle') return this.startFactoryBattle({ ...this.run.battle });
+        this.picks = [];
+        this.trade = { own: null, foe: null };
+        this.showScreen('factory');
+        this.renderFactory();
+    }
+
+    renderFactory(keepScroll = false) {
+        const run = this.run;
+        const best = Factory.loadBest();
+        const button = (id, label, cls = 'primary', off = false) => `<button type="button" class="btn ${cls}" data-do="${id}"${off ? ' disabled' : ''}>${label}</button>`;
+        let html;
+        let buttons;
+        if (!run) {
+            html = introHtml(best);
+            buttons = button('new', '挑戦する');
+        } else if (run.phase === 'draft') {
+            html = draftHtml(Factory.candidates(run.seed), this.picks);
+            buttons = button('draft', `この${TEAM_SIZE}匹を借りる`, 'primary', this.picks.length !== TEAM_SIZE);
+        } else if (run.phase === 'ready') {
+            html = readyHtml(run, best);
+            buttons = button('quit', 'やめる', 'secondary') + button('battle', '対戦する');
+        } else if (run.phase === 'swap') {
+            html = swapHtml(run, this.trade.own, this.trade.foe);
+            const ready = this.trade.own !== null && this.trade.foe !== null;
+            buttons = button('keep', '入れ替えない', 'secondary') + button('swap', '入れ替える', 'primary', !ready);
+        } else {
+            html = overHtml(run, best);
+            buttons = button('new', 'もう一度挑む');
+        }
+        const body = $('factory-body');
+        const top = body.scrollTop;
+        body.innerHTML = html;
+        body.scrollTop = keepScroll ? top : 0;
+        $('factory-buttons').innerHTML = buttons;
+        // 段階が変わった直後の、押し直しは受けない（同じ場所のボタンが続けて押されないように）
+        if (!keepScroll) this.guardUntil = performance.now() + GUARD_MS;
+    }
+
+    factoryDo(action) {
+        if (action === 'battle') return this.startFactoryBattle(Factory.battleSetup(this.run, currentUser() || 'あなた'));
+        if (action === 'quit') {
+            this.openSheet({
+                kind: 'confirm',
+                title: '挑戦をやめる',
+                html: `<p class="sheet-text">${this.run.streak} 連勝の記録を残して、この挑戦を終えます。</p>`,
+                items: [
+                    { label: 'やめる', primary: true, run: () => { this.closeSheet(); this.setRun({ ...this.run, phase: 'over' }); } },
+                    { label: '続ける', run: () => this.closeSheet() }
+                ]
+            });
+            return;
+        }
+        const next = action === 'new' ? Factory.newRun(createSeed())
+            : action === 'draft' ? Factory.draft(this.run, this.picks)
+                : action === 'keep' ? Factory.swap(this.run)
+                    : Factory.swap(this.run, this.trade.own, this.trade.foe);
+        if (next) this.setRun(next);
+    }
+
+    setRun(run) {
+        this.run = run;
+        this.picks = [];
+        this.trade = { own: null, foe: null };
+        Factory.saveRun(run);
+        this.renderFactory();
+    }
+
+    // setup は、新しい対戦か、保存した記録。記録は挑戦の状態に残し、決着もそこで1回だけ進める
+    startFactoryBattle(setup) {
+        if (!setup) return;
+        this.startWith({
+            ...setup,
+            store: (game) => {
+                const next = Factory.settle(Factory.loadRun(), game.persist(), game.result);
+                if (!next) return;
+                Factory.saveRun(next);
+                Factory.recordBest(next.streak);
+            }
         });
     }
 
@@ -284,6 +412,7 @@ export default class UI {
 
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
     playAgain() {
+        if (this.controller?.factory) return this.showFactory();
         if (this.controller?.gym) return this.startGym(this.controller.gym);
         const used = loadStartSettings(START_KEY);
         if (!used) return this.start();
@@ -311,7 +440,9 @@ export default class UI {
             });
         } catch (error) {
             console.error(error);
-            clearSavedGame();
+            // 壊れた記録は捨てる
+            if (setup.store) Factory.saveRun(null);
+            else clearSavedGame();
             this.toast('続きを読み込めませんでした');
             this.renderTitle();
             return;
@@ -820,7 +951,7 @@ export default class UI {
         $('auto').setAttribute('aria-pressed', String(this.settings.auto));
         const me = this.you;
         const phaseText = v.result ? '決着' : v.phase === 'setup' ? '編成中' : v.current === me ? 'あなたのフェイズ' : `${escapeHtml(v.players[v.current].name)}のフェイズ`;
-        $('turn').innerHTML = `<b>${v.phase === 'setup' ? '準備' : this.controller.gym ? `ターン ${v.round}（★${gymById(this.controller.gym)?.turns}）` : `ターン ${v.round}/${v.maxRounds}`}</b><span class="phase ${v.current === me ? 'mine' : 'foe'}">${phaseText}</span>`;
+        $('turn').innerHTML = `<b>${v.phase === 'setup' ? '準備' : this.controller.factory ? `${this.controller.factory}戦目 ターン${v.round}` : this.controller.gym ? `ターン ${v.round}（★${gymById(this.controller.gym)?.turns}）` : `ターン ${v.round}/${v.maxRounds}`}</b><span class="phase ${v.current === me ? 'mine' : 'foe'}">${phaseText}</span>`;
         this.renderBoard();
         this.renderPanel();
     }
@@ -1081,6 +1212,7 @@ export default class UI {
         // ジムめぐり：今回の星と、次の相手への道
         const gym = this.controller?.isOnline ? null : this.controller?.gym;
         const next = gym && r.winner === me ? nextGym(gym) : null;
+        if (!this.controller?.isOnline && this.controller?.factory) return this.openFactoryResult(title, row(me) + row(1 - me));
         this.openSheet({
             kind: 'result',
             title: gym && r.winner === me ? '突破！' : title,
@@ -1091,6 +1223,21 @@ export default class UI {
                 // オンラインは、ロビーを出し、ホストの「もう一度」で再戦する
                 { label: 'もう一度', primary: !next, run: () => (this.controller?.isOnline ? this.online.rematch() : this.playAgain()) },
                 { label: 'ホーム', id: 'result-home', run: () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()) },
+                { label: '盤面を見る', run: () => this.closeSheet() }
+            ]
+        });
+    }
+
+    openFactoryResult(title, rows) {
+        const run = Factory.loadRun();
+        const won = run?.phase === 'swap';
+        this.openSheet({
+            kind: 'result',
+            title,
+            html: `<p class="sheet-text">${run?.streak ?? 0} 連勝（最高記録 ${Factory.loadBest()} 連勝）</p>${rows}`,
+            items: [
+                { label: won ? '入れ替えへ' : 'ファクトリーへ', primary: true, run: () => this.showFactory() },
+                { label: 'ホーム', id: 'result-home', run: () => this.showTitle() },
                 { label: '盤面を見る', run: () => this.closeSheet() }
             ]
         });
