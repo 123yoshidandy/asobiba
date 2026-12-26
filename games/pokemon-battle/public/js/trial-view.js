@@ -47,13 +47,23 @@ export function compareRowsHtml({ entries, rows, gym, done, running, swapped = n
     return `${verdict}${note}${items}`;
 }
 
+// 並び順を無視した編成の見分け
+const unordered = (sig) => {
+    try {
+        return JSON.parse(sig).map(entry => JSON.stringify(entry)).sort().join();
+    } catch {
+        return sig;
+    }
+};
+
 // 前に試した別の編成との比べ
 export function compareHtml(stats, previous, { team, control }) {
     if (!previous) return '<p class="ucond">比べる相手はまだありません。編成を変えて、同じ条件で試すと比べられます。</p>';
     const out = previous.ids.filter(id => !team.some(t => t.id === id));
     const into = team.map(t => t.id).filter(id => !previous.ids.includes(id));
     const change = out.length ? `入れ替え：${names(out)} → ${names(into)}`
-        : teamSig(team, control) === previous.sig ? '同じ編成' : `同じ6匹で、技・持ち物${control === 'tactics' ? '・ルール' : ''}がちがう`;
+        : teamSig(team, control) === previous.sig ? '同じ編成'
+        : unordered(teamSig(team, control)) === unordered(previous.sig) ? '同じ編成で、並びがちがう' : `同じ6匹で、技・持ち物${control === 'tactics' ? '・ルール' : ''}がちがう`;
     const diff = Math.round((winRate(stats) - winRate(previous)) * 100);
     return `<p class="ucond">前に試した編成（${names(previous.ids)}）：勝率 ${percent(winRate(previous))}（${previous.games}試合）</p>
         <p class="ucond">${change}。今回は ${diff > 0 ? `+${diff}` : diff}ポイント。${isLuck(stats, previous) ? '差は小さく、たまたまかもしれません。' : 'たまたまとは考えにくい差です。'}</p>`;

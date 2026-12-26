@@ -28,6 +28,7 @@ import PuzzleController, { puzzleById, loadSolved, recordSolved, isOpenPuzzle } 
 import { puzzleListHtml, puzzleForecast } from './puzzle-view.js';
 import { saveWin, loadWins, isRuleOnly, loadRuleWins, saveRuleWin, BIND_TEAMS_KEY } from './record.js';
 import { loadStash, putStash } from './stash.js';
+import { boardHtml, boardNote, swapOrder } from './team-board.js';
 import { BINDS, brokenBind, keptBind, loadBindWins, saveBindWin } from './bind.js';
 import { recordHtml } from './record-view.js';
 import { PUZZLES } from './puzzle-data.js';
@@ -138,6 +139,8 @@ export default class UI {
         this.puzzleReturn = null; // 詰め問題から戻る先（'record' なら記録）
         this.teamUndo = null;    // 勝った編成を入れる前の編成：{ gym, team（前）, applied（入れた編成） }
         this.stashGuard = 0;     // 控えの窓の、二度押しを受けない時刻
+        this.moving = null;      // 並べ替えで選んだ1匹目の番号
+        this.movedAt = { pos: null, until: 0 }; // 同じコマの二度押しを受けない
         this.recordGuard = 0;    // 「元に戻す」の直後は、記録の押しものを受けない
         this.run = null;         // バトルファクトリーの挑戦
         this.review = null;      // ふり返り：{ record, data, stop, at（盤で見ている場面）, side }
@@ -370,6 +373,7 @@ export default class UI {
     // ---- 編成の控え ----
 
     openStash() {
+        this.moving = null; // 控えと入れ替えると、選んだ番号が別のポケモンになる
         const stash = loadStash();
         const names = (team) => team.map(t => SPECIES[t.id].short).join(' ');
         const button = (act, at, label) => `<button type="button" class="act" data-stash="${act}" data-at="${at}">${label}</button>`;
@@ -799,6 +803,10 @@ export default class UI {
             music.play('select');
             this.openStash();
         });
+        $('team-board').addEventListener('click', event => {
+            const cell = event.target.closest('[data-pos]');
+            if (cell) this.tapBoard(Number(cell.dataset.pos));
+        });
         $('slots').addEventListener('click', event => {
             const slot = event.target.closest('[data-slot]');
             if (!slot) return;
@@ -807,8 +815,30 @@ export default class UI {
         });
     }
 
+    // 盤のコマ：1匹目を選び、2匹目で入れ替える。同じコマなら、やめる
+    tapBoard(pos) {
+        const now = performance.now();
+        if (pos === this.movedAt.pos && now < this.movedAt.until) return;
+        this.movedAt = { pos, until: now + GUARD_MS };
+        const from = this.moving;
+        if (from === null) {
+            music.play('select');
+            this.moving = pos;
+        } else {
+            this.moving = null;
+            music.play(from === pos ? 'cancel' : 'select');
+            if (from !== pos) {
+                this.team = swapOrder(this.team, from, pos);
+                saveTeam(this.team);
+            }
+        }
+        this.renderTeam();
+        $('team-board').querySelector(`[data-pos="${pos}"]`)?.focus?.(); // 作り直しても、キーボードの位置を残す
+    }
+
     // 「最初の編成」：今の編成が消えるので、確かめてから戻す
     askReset() {
+        this.moving = null;
         const first = defaultTeam();
         if (this.sameTeam(first)) {
             music.play('select');
@@ -828,6 +858,7 @@ export default class UI {
         // オンラインの編成フェーズだけ、「この編成で対戦」を出す
         $('team-send').hidden = !this.inOnlineSetup();
         $('team-trial').hidden = this.inOnlineSetup();
+        this.moving = null;
         this.renderTeam();
     }
 
@@ -1158,6 +1189,8 @@ export default class UI {
     }
 
     renderTeam() {
+        $('team-board-note').textContent = boardNote(this.team, this.moving);
+        $('team-board').innerHTML = boardHtml(this.team, this.moving);
         // 相手の紹介から開いたときは、その相手のしばりと、守れていない所を出す
         const gym = this.teamReturn === 'foe' && !this.inOnlineSetup() ? this.foeId : null;
         const broken = gym ? brokenBind(gym, this.team) : [];
@@ -1178,6 +1211,10 @@ export default class UI {
     }
 
     openSlot(slot) {
+        if (this.moving !== null) {
+            this.moving = null;
+            this.renderTeam();
+        }
         const t = this.team[slot];
         this.edit = { slot, id: t.id, moves: [...t.moves], rules: t.rules.map(r => ({ ...r })), item: t.item ?? null };
         this.renderSlot();
