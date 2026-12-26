@@ -8,6 +8,6 @@ import { startJob } from './job-thread.js';
 
 const createWorker = () => new Worker(new URL('./review-worker.js', import.meta.url), { type: 'module' });
 
-export function startReview(record, seat, handlers, { create = createWorker, schedule } = {}) {
-    return startJob({ create, message: { record, seat }, steps: () => analyze(record, seat) }, handlers, schedule);
+export function startReview(record, seat, handlers, { create = createWorker, schedule, clock } = {}) {
+    return startJob({ create, message: { record, seat }, steps: () => analyze(record, seat) }, handlers, schedule, clock);
 }

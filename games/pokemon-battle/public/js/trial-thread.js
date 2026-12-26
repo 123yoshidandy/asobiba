@@ -7,6 +7,6 @@ import { startJob } from './job-thread.js';
 
 const createWorker = () => new Worker(new URL('./trial-worker.js', import.meta.url), { type: 'module' });
 
-export function startTrial(setup, handlers, { create = createWorker, schedule } = {}) {
-    return startJob({ create, message: setup, steps: () => (setup.teams ? runCompare(setup) : runTrial(setup)) }, handlers, schedule);
+export function startTrial(setup, handlers, { create = createWorker, schedule, clock } = {}) {
+    return startJob({ create, message: setup, steps: () => (setup.teams ? runCompare(setup) : runTrial(setup)) }, handlers, schedule, clock);
 }
