@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { advise, adviceKey, candidates, createAdviceSlot, runSliced, trial, HINT_SEEDS, TEMPLATES } from '../public/js/cpu-suggest.js';
 import { normalizeTactic, emptyTactic, MAX_RULES } from '../public/js/rules.js';
+import { ARMS } from '../public/js/arms.js';
 import { BUILTIN } from '../public/js/cpu-tactics.js';
 import { CHALLENGES, violations } from '../public/js/challenges.js';
 import { STAGES } from '../public/js/stages.js';
@@ -65,6 +66,33 @@ describe('ヒントの候補', () => {
     it('出撃させる兵器の動きを1つ変える', () => {
         expect(of('arm').map((c) => c.text)).toContain('戦車の進む先を「中央」に');
         expect([...new Set(of('arm').map((c) => c.arm))]).toEqual(['tank', 'missile']);
+    });
+
+    it('出す兵種と高さを、1か所変える', () => {
+        const units = of('unit').map((c) => c.text);
+        expect(units).toContain('2行目の対空ミサイルを戦車に変える');
+        expect(of('at').map((c) => c.text)).toContain('3行目の出す高さを「ランダム」から「上」に変える');
+        // 「脅威」のない行に、「対象の高さ」は勧めない
+        expect(of('at').some((c) => c.line === 2 && c.tactic.rules[2].act.at === 'target')).toBe(false);
+    });
+
+    it('編成の中の兵種と、行が使う編成を変える', () => {
+        const formed = normalizeTactic({
+            ...emptyTactic('編成'),
+            rules: [line([always], { k: 'formation', i: 0 })],
+            formations: [[{ type: 'tank', y: 40 }, { type: 'tank', y: 60 }], [{ type: 'infantry', y: 50 }]]
+        });
+        const forms = candidates(formed).filter((c) => c.kind === 'form');
+        expect(forms.map((c) => c.text)).toContain('1行目の編成Aを編成Bに変える');
+        const swapped = forms.find((c) => c.text === '編成Aの戦車（2体）を歩兵に変える');
+        expect(swapped.tactic.formations[0].map((e) => e.type)).toEqual(['infantry', 'infantry']);
+        expect(swapped.tactic.rules).toEqual(formed.rules);
+    });
+
+    it('一度も動かなかった行は、安くする直しだけにする', () => {
+        const idleLines = candidates(mixed, null, [1, 0, 1]).filter((c) => c.kind === 'unit' && c.line === 1);
+        expect(idleLines.every((c) => ARMS[c.tactic.rules[1].act.unit].cost < ARMS.missile.cost)).toBe(true);
+        expect(candidates(mixed, null, [1, 0, 1]).some((c) => c.kind === 'at' && c.line === 1)).toBe(false);
     });
 
     it('行が上限なら、足す候補を出さない。強化は変えない', () => {
