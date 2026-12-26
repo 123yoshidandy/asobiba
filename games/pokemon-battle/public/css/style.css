@@ -141,6 +141,7 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 .topbar .spacer { flex: 1; }
 .turn { display: flex; flex-direction: column; line-height: 1.15; font-size: 12px; }
 .turn b { font-size: 13px; }
+.turn-goals { font-size: 11px; font-weight: 700; color: var(--accent); }
 .phase.mine { color: var(--own); font-weight: 800; }
 .phase.foe { color: var(--foe); font-weight: 800; }
 
