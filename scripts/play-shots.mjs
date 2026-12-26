@@ -457,18 +457,20 @@ function measureCards() {
 
 // ---- 1つのゲーム
 
-// 保存のないページを1つ開く。時間の上限はこのページ全体で GAME_TIMEOUT
+// 保存のないページを1つ開く。時間の上限はこのページ全体で GAME_TIMEOUT（page.renew で数え直す）
 async function openPage(chrome, baseUrl, game, size) {
-    const started = Date.now();
+    let started = Date.now();
     const errors = [];
     const { browserContextId } = await chrome.cdp('Target.createBrowserContext', { disposeOnDetach: true });
     const page = { sessionId: null, errors };
     let loaded = false;
-    const left = () => Math.max(500, started + GAME_TIMEOUT - Date.now());
+    let limit = GAME_TIMEOUT;
+    const left = () => Math.max(500, started + limit - Date.now());
+    page.renew = (ms) => { started = Date.now(); limit = ms; };
     page.evaluate = async (expression) => {
         const result = await Promise.race([
             chrome.cdp('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }, page.sessionId),
-            sleep(left()).then(() => { throw new Error(`時間切れ（${GAME_TIMEOUT / 1000} 秒）`); })
+            sleep(left()).then(() => { throw new Error(`時間切れ（${limit / 1000} 秒）`); })
         ]);
         if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description ?? result.exceptionDetails.text);
         return result.result.value;
@@ -873,6 +875,7 @@ async function shootScreens(page, steps, { add, shot, size }) {
     await page.open('');
     await page.evaluate(call(settle, 4000));
     for (const { scene, name, click, restart = false, wait = 5000, store = {}, hash = '', scroll = null } of steps) {
+        page.renew(GAME_TIMEOUT + wait);   // 場面が増えても、あとの場面が時間切れにならないように、場面ごとに数え直す
         if (restart) {   // タイトルから開き直す（store があれば、先に保存へ入れる）
             for (const [key, value] of Object.entries(store)) await page.evaluate(`localStorage.setItem(${JSON.stringify(key)}, ${JSON.stringify(JSON.stringify(value))})`);
             await page.open('');
