@@ -47,7 +47,23 @@ export const SCREENS = {
         // 上級編は、12人を突破した保存があると開く
         { scene: '勝ち抜き：上級編の一覧', name: 'stages-upper', click: '#open-stages', restart: true, store: { 'thirdforce.stages': { v: 1, stars: Object.fromEntries(['wave', 'edge', 'wall', 'sky', 'decoy', 'air', 'tide', 'charge', 'fort', 'range', 'counter', 'boss'].map((id) => [id, 1])) } } },
         { scene: '勝ち抜き：上級編の挑む前', name: 'stage-upper-intro', click: '[data-stage="rush"]' },
-        { scene: '勝ち抜き：しばり挑戦', name: 'stage-bind', click: ['#open-stages', '[data-stage="boss"]'], restart: true }
+        { scene: '勝ち抜き：しばり挑戦', name: 'stage-bind', click: ['#open-stages', '[data-stage="boss"]'], restart: true },
+        // 動かない行と、重なる編成のある戦術を、保存に入れておく
+        {
+            scene: '戦術：動かない行の知らせ', name: 'editor-notices', click: ['#open-tactics', '#tactic-list [data-act="edit"]'], restart: true, store: {
+                'thirdforce.rulesets': [{
+                    id: 'shot', tactic: {
+                        name: '知らせの例', arms: {}, formations: [[{ type: 'tank', y: 50 }, { type: 'infantry', y: 52 }]], rules: [
+                            { on: true, when: [{ k: 'near', cls: 'tank', has: true }, { k: 'threat', cls: 'ground', dist: 50, unless: [] }], act: { k: 'spawn', unit: 'tank', at: 'target' }, wait: 0 },
+                            { on: true, when: [{ k: 'time', op: 'ge', n: 90 }], act: { k: 'formation', i: 0 }, wait: 0 },
+                            { on: true, when: [{ k: 'always' }], act: { k: 'save' }, wait: 5 },
+                            { on: true, when: [{ k: 'money', op: 'ge', n: 3000 }], act: { k: 'spawn', unit: 'tank', at: 'middle' }, wait: 0 }
+                        ]
+                    }
+                }]
+            }
+        },
+        { scene: '戦術：編成の重なりの知らせ', name: 'editor-formation', click: '#screen-editor [data-tab="formations"]' }
     ]
 };
 
