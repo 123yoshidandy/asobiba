@@ -15,6 +15,16 @@ const OLD_RULES_TEAM = [
     id, moves: moves.split(' '), item, rules: [{ cond: 'lowHp', act: 'heal' }, { cond: 'inRange', act: 'weakest' }, { cond: 'always', act: 'nearest' }]
 }));
 
+// 3rd Force の弱い戦術。ヒントの勧めが出て、「つよい」にはまず負ける
+const WEAK_TACTIC = [{
+    id: 'shot', tactic: {
+        name: 'ヒントの例', arms: {}, formations: [], rules: [
+            { on: true, when: [{ k: 'money', op: 'ge', n: 3000 }], act: { k: 'spawn', unit: 'tank', at: 'middle' }, wait: 0 },
+            { on: true, when: [{ k: 'chance', n: 20 }], act: { k: 'spawn', unit: 'infantry', at: 'random' }, wait: 0 }
+        ]
+    }
+}];
+
 export const SCREENS = {
     'pokemon-battle': [
         { scene: 'ジムめぐりの一覧', name: 'gym', click: '#open-gym' },
@@ -55,7 +65,8 @@ export const SCREENS = {
         { scene: '手ほどき：対戦', name: 'lesson-battle', click: '#lesson-try' },
         { scene: '手ほどき：結果', name: 'lesson-result', click: '#skip' },
         // 上級編は、12人を突破した保存があると開く
-        { scene: '勝ち抜き：上級編の一覧', name: 'stages-upper', click: '#open-stages', restart: true, store: { 'thirdforce.stages': { v: 1, stars: Object.fromEntries(['wave', 'edge', 'wall', 'sky', 'decoy', 'air', 'tide', 'charge', 'fort', 'range', 'counter', 'boss'].map((id) => [id, 1])) } } },
+        { scene: '勝ち抜き：上級編の一覧', name: 'stages-upper', click: '#open-stages', restart: true, store: { 'thirdforce.stages': { v: 1, stars: Object.fromEntries(['wave', 'edge', 'wall', 'sky', 'decoy', 'air', 'tide', 'charge', 'fort', 'range', 'counter', 'boss'].map((id) => [id, 1])) }, 'thirdforce.challenges': { v: 1, done: ['wave', 'edge'] } } },
+        { scene: '勝ち抜き：しばりの達成数', name: 'stages-bind-count', click: [], scroll: '.bind-count' },
         { scene: '勝ち抜き：上級編の挑む前', name: 'stage-upper-intro', click: '[data-stage="rush"]' },
         { scene: '勝ち抜き：しばり挑戦', name: 'stage-bind', click: ['#open-stages', '[data-stage="boss"]'], restart: true },
         // 動かない行と、重なる編成のある戦術を、保存に入れておく
@@ -78,17 +89,12 @@ export const SCREENS = {
         {
             scene: '戦術：ヒント', name: 'hint', click: ['#open-tactics', '#tactic-list [data-act="edit"]', '#hint', '#hint-body .hint-line'], restart: true, wait: 90000, store: {
                 'thirdforce.settings': { level: 'random' },
-                'thirdforce.rulesets': [{
-                    id: 'shot', tactic: {
-                        name: 'ヒントの例', arms: {}, formations: [], rules: [
-                            { on: true, when: [{ k: 'money', op: 'ge', n: 3000 }], act: { k: 'spawn', unit: 'tank', at: 'middle' }, wait: 0 },
-                            { on: true, when: [{ k: 'chance', n: 20 }], act: { k: 'spawn', unit: 'infantry', at: 'random' }, wait: 0 }
-                        ]
-                    }
-                }]
+                'thirdforce.rulesets': WEAK_TACTIC
             }
         },
-        { scene: '戦術：ヒントの直しを入れたあと', name: 'hint-applied', click: '#hint-apply' }
+        { scene: '戦術：ヒントの直しを入れたあと', name: 'hint-applied', click: '#hint-apply' },
+        { scene: '対 CPU で負けた結果', name: 'lost', click: ['#start', '#skip'], restart: true, store: { 'thirdforce.settings': { tactic: 'shot', level: 'offense' }, 'thirdforce.rulesets': WEAK_TACTIC } },
+        { scene: 'タイトル：手ほどきの途中', name: 'title-lessons', click: [], restart: true, store: { 'thirdforce.lessons': { v: 1, done: ['spawn', 'target'] } } }
     ]
 };
 
