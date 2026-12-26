@@ -647,6 +647,7 @@ export default class UI {
         const trial = { setup, stats: setup.base ? { ...setup.base, total: setup.base.games + setup.games } : emptyStats(setup.games), previous: previousRecord(loadHistory(), setup), stop: null };
         this.endTrial();
         this.trial = trial;
+        this.guardUntil = performance.now() + GUARD_MS; // 同じボタンが「止める」に替わるので、二度押しで止めない
         const show = () => {
             const { stats } = trial;
             $('trial-progress').textContent = `${stats.games}/${stats.total}試合`;
@@ -666,6 +667,7 @@ export default class UI {
                 trial.stats = stats;
                 trial.stop = null;
                 recordTrial(setup, stats);
+                this.guardUntil = performance.now() + GUARD_MS; // 「止める」を押すつもりで、続きを始めない
                 show();
                 this.renderTrial();
             },
