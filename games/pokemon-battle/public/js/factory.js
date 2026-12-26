@@ -39,7 +39,7 @@ export const THEMES = [
     { name: '雷と氷', types: ['electric', 'ice', 'psychic'] }
 ];
 
-const mix = (seed, n) => (Math.imul((seed ^ (n * 0x9e3779b9)) >>> 0, 0x85ebca6b) >>> 0);
+export const mix = (seed, n) => (Math.imul((seed ^ (n * 0x9e3779b9)) >>> 0, 0x85ebca6b) >>> 0);
 const rules = () => DEFAULT_RULES2.map(r => ({ ...r }));
 
 // 技は、いつもの4つか、攻撃3つと補助1つの組
