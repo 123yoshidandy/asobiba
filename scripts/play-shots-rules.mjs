@@ -47,6 +47,13 @@ const HINT_PAIR = [{
 }];
 
 export const SCREENS = {
+    'loop-land': [
+        // 何も操作しないと、盤の端に沿って回り、自分の線に当たって終わる
+        { scene: '始めた直後', name: 'count', click: '#start' },
+        { scene: '一時停止', name: 'pause', click: ['#count[hidden]', '#pause'], wait: 20000 },
+        { scene: 'やられた結果', name: 'result', click: ['#resume-game', '#result[open] #result-title'], wait: 90000 },
+        { scene: '3分勝負を選んだタイトル', name: 'timed', click: '[data-mode="timed"]', restart: true }
+    ],
     'pokemon-battle': [
         { scene: 'ジムめぐりの一覧', name: 'gym', click: '#open-gym' },
         { scene: 'ジムめぐり：相手の紹介', name: 'gym-foe', click: '[data-gym]' },
