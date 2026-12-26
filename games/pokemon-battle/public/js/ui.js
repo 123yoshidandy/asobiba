@@ -1388,7 +1388,7 @@ export default class UI {
         $('auto').hidden = !!this.controller.puzzle;
         const me = this.you;
         const phaseText = v.result ? '決着' : v.phase === 'setup' ? '編成中' : v.current === me ? 'あなたのフェイズ' : `${escapeHtml(v.players[v.current].name)}のフェイズ`;
-        $('turn').innerHTML = `<b>${v.phase === 'setup' ? '準備' : this.controller.puzzle ? `詰め ${this.controller.puzzle}` : this.controller.factory ? `${this.controller.factory}戦目 ターン${v.round}` : this.controller.gym ? `ターン ${v.round}（★${gymById(this.controller.gym)?.turns}）${this.ruleMark()}` : `ターン ${v.round}/${v.maxRounds}`}</b><span class="phase ${v.current === me ? 'mine' : 'foe'}">${phaseText}</span>`;
+        $('turn').innerHTML = `<b>${v.phase === 'setup' ? '準備' : this.controller.puzzle ? `詰め ${this.controller.puzzle}` : this.controller.factory ? `${this.controller.factory}戦目 ターン${v.round}` : this.controller.gym ? this.gymTurn(v.round) : `ターン ${v.round}/${v.maxRounds}`}</b><span class="phase ${v.current === me ? 'mine' : 'foe'}">${phaseText}</span>`;
         this.renderBoard();
         this.renderPanel();
     }
@@ -1556,6 +1556,12 @@ export default class UI {
         if (move !== null) return isSelfMove(u.moves[move]) ? '「使う」を押して決定' : '相手を押して攻撃';
         if (to.x !== u.x || to.y !== u.y) return '相手を押して攻撃、動くだけなら「待機」';
         return '光るマスへ動くか、相手を押して攻撃';
+    }
+
+    // ジムの対戦のターン。星が取れるターンを過ぎたら、★は出さない（帯の幅が狭いので短く）
+    gymTurn(round) {
+        const turns = gymById(this.controller.gym)?.turns ?? 0;
+        return `ターン${round}${round <= turns ? ` ★${turns}` : ''}${this.ruleMark()}`;
     }
 
     // ジムの対戦で、まだ手で動かしていなければ、ルール勝ちを狙える印
