@@ -21,7 +21,7 @@ import { createLeagueScreen } from './league-screen.js';
 import { createCardScreen } from './card-screen.js';
 import { createDuelScreen } from './duel-screen.js';
 import { runInWorker } from './worker-run.js';
-import { findRef, resumedRef, isUntouched, needsSaveToFight, SHARED_REF } from './edit-state.js';
+import { findRef, resumedRef, isUntouched, needsSaveToFight, pendingDraft, SHARED_REF } from './edit-state.js';
 import { contentOf } from './card.js';
 import { loadMinLines } from './min-lines.js';
 import { createWorkScreen } from './work-screen.js';
@@ -483,8 +483,9 @@ function onTacticsClick(event) {
     const entry = rulesets.find((r) => r.id === card.dataset.id);
     const builtin = card.dataset.builtin;
     const act = button.dataset.act;
-    if (act === 'edit' && entry) openEditor(entry.tactic, entry.id);
-    if (act === 'copy' && builtin) {
+    // 書きかけを保存すると entry の中身が変わるので、中身は保存のあとで読む
+    if (act === 'edit' && entry && keepDraft()) openEditor(entry.tactic, entry.id);
+    if (act === 'copy' && builtin && keepDraft()) {
         openEditor({ ...builtinTactic(builtin), name: `${BUILTIN[builtin].name}の写し` }, null);
         editing.ref = `b:${builtin}`;
     }
@@ -513,6 +514,29 @@ function onTacticsClick(event) {
 }
 
 // ---------- エディタ ----------
+
+// 閉じる前の書きかけが残っていたら、別の戦術を開く（下書きを書き換える）前に一覧へ保存する。開いてよければ true
+// 保存先は「続きから」→戻る と同じ（元の戦術があれば書き換え、なければ足す）。選んでいる戦術は変えない
+function keepDraft() {
+    // 戦術を直している最中の下書きは、今の戦術のもの（手ほどきは下書きを書かないので、残っている分を見る）
+    if (editing && !learning && !$('screen-editor').hidden) return true;
+    migrateSave();
+    const left = pendingDraft(store.load(KEYS.draft), rulesets, [...builtinRefs(), ...recordRefs()]);
+    if (!left) return true;
+    const entry = rulesets.find((r) => r.id === left.id);
+    if (!entry && rulesets.length >= MAX_SAVED) {
+        if (!window.confirm(`保存が ${MAX_SAVED} 個いっぱいで、書きかけの「${left.tactic.name}」を保存できません。書きかけを消して開きますか？`)) return false;
+        store.remove(KEYS.draft);
+        return true;
+    }
+    if (entry) entry.tactic = left.tactic;
+    else rulesets.push({ id: newId(), tactic: left.tactic });
+    saveRulesets(rulesets);
+    store.remove(KEYS.draft);
+    if (!$('screen-tactics').hidden) renderTactics();
+    toast('書きかけを保存しました');
+    return true;
+}
 
 function openEditor(tactic, id, stageId = challenging, lessonId = null, fromLeague = false) {
     stopBattle();
@@ -649,6 +673,7 @@ function backToDuel() {
 
 // 挑戦状の「戦術を直す」：相手は受け取った戦術のまま
 function editForShare(foe, back) {
+    if (!keepDraft()) { duelScreen.open(foe, back); return; }
     stopBattle();
     run = null;
     clearOrigin();
@@ -670,9 +695,12 @@ function fightRival() {
 
 // 勝ち抜きの相手・前の結果の戦術を、エディタで開く。組み込みは写しにする
 function editForStage(tactic, stageId, bind = false) {
+    const entry = rulesets.find((r) => r.tactic === tactic); // 書きかけの保存で、中身が入れ替わることがある
+    if (!keepDraft()) return false;
     binding = bind === true;
     rivalShare = null;
-    openSource(tactic, stageId);
+    openSource(entry?.tactic ?? tactic, stageId);
+    return true;
 }
 
 // エディタの「試す」「ヒント」の相手：勝ち抜きからならそのステージ、ほかはタイトルで選んだ強さ
@@ -779,7 +807,7 @@ function importFromHash() {
                 } else if (b.dataset.import === 'edit') {
                     // 直している途中なら、先に保存する（保存できなければ、そのまま直し続ける）
                     if (!$('screen-editor').hidden && editing && !learning && !commitEditor()) return;
-                    if (!clearForImport()) return;
+                    if (!keepDraft() || !clearForImport()) return;
                     clearOrigin();
                     openShared(tactic);
                 }
@@ -941,7 +969,12 @@ let editorFromLeague = false;
 const league = createLeagueScreen({
     rulesets: () => rulesets,
     watch: (options) => startBattle({ ...options, mode: 'replay', origin: 'league' }),
-    edit: (tactic, id) => { openEditor(tactic, id, null, null, true); music.play('select'); },
+    edit: (tactic, id) => {
+        const entry = rulesets.find((r) => r.id === id);
+        if (!keepDraft()) return;
+        openEditor(entry?.tactic ?? tactic, id, null, null, true);
+        music.play('select');
+    },
     sound: (name) => music.play(name)
 });
 
@@ -954,8 +987,7 @@ function fromCardTo(action, stageId) {
         stages.openIntro(stageId);
         return;
     }
-    editForStage(myTactic(), stageId);
-    if (action === 'hint') hintScreen.open();
+    if (editForStage(myTactic(), stageId) && action === 'hint') hintScreen.open();
 }
 
 const card = createCardScreen({
@@ -980,12 +1012,11 @@ const stages = createStageScreen({
     myTactic,
     options: () => tacticOptions(tacticRef(settings.tactic) ? settings.tactic : 'b:sample'),
     pick: (value) => { settings.tactic = value; saveSettings(); },
-    editTactic: (tactic, stageId, line, bind) => { run = null; editForStage(tactic, stageId, bind); if (line !== undefined) editor.showLine(line); },
-    hintTactic: (tactic, stageId, bind) => { run = null; editForStage(tactic, stageId, bind); hintScreen.open(); },
+    editTactic: (tactic, stageId, line, bind) => { run = null; if (editForStage(tactic, stageId, bind) && line !== undefined) editor.showLine(line); },
+    hintTactic: (tactic, stageId, bind) => { run = null; if (editForStage(tactic, stageId, bind)) hintScreen.open(); },
     openRecord: (tactic, stageId) => {
         run = null;
-        editForStage(tactic, stageId);
-        editing.ref ??= `r:${stageId}`;
+        if (editForStage(tactic, stageId)) editing.ref ??= `r:${stageId}`;
     },
     commandFoe: (stageId) => { settings.commandFoe = `stage:${stageId}`; saveSettings(); commandScreen.open(); },
     sound: (name) => music.play(name)
@@ -1091,6 +1122,7 @@ function setup() {
     $('league-back').addEventListener('click', () => { showScene('tactics'); music.play('cancel'); });
     $('tactics-back').addEventListener('click', () => { showScene('title'); music.play('cancel'); });
     $('new-tactic').addEventListener('click', () => {
+        if (!keepDraft()) return;
         if (rulesets.length >= MAX_SAVED) { toast(`保存できるのは ${MAX_SAVED} までです`); music.play('error'); return; }
         openEditor(emptyTactic(), null);
         music.play('select');
@@ -1186,6 +1218,7 @@ function setup() {
     });
     // 結果から戦術を直す。line があれば、その行が見える位置で開く
     const editFromResult = (line) => {
+        if (!keepDraft()) return false;
         $('result-dialog').close();
         const tactic = run.record.tactics[run.mySide];
         const ref = settings.tactic;
@@ -1203,9 +1236,10 @@ function setup() {
         if (same) openEditor(own.tactic, own.id, stageId);
         else openSource(tactic, stageId);
         if (line !== undefined) editor.showLine(line);
+        return true;
     };
     $('edit-from-result').addEventListener('click', () => editFromResult());
-    $('hint-from-result').addEventListener('click', () => { editFromResult(); hintScreen.open(); });
+    $('hint-from-result').addEventListener('click', () => { if (editFromResult()) hintScreen.open(); });
     $('work-from-result').addEventListener('click', () => {
         if (!run) return;
         const { record, mySide } = run;
