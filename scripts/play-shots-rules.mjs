@@ -173,7 +173,8 @@ export const SCREENS = {
         // 閉じる前の書きかけは、「続きから」を押さずに別の戦術を開いても、一覧に残る
         { scene: '書きかけを残したまま、別の戦術を開く', name: 'draft-kept', click: ['#open-tactics', '[data-builtin] [data-act="copy"]'], restart: true, store: { 'thirdforce.draft': { kind: 'edit', id: null, draft: { ...WEAK_TACTIC[0].tactic, name: '書きかけの例' }, stage: null } } },
         { scene: '書きかけを残したまま、別の戦術を開く：戻った一覧', name: 'draft-kept-list', click: '#editor-back' },
-        { scene: 'ヒントを続けて探す：2つ目の勧め', name: 'hint-chain', click: ['#open-stages', '[data-stage="decoy"]', '#stage-edit', '#hint', '#hint-next', '#hint-body:has(.hint-done) .hint-line'], restart: true, wait: 120000, store: { 'thirdforce.rulesets': HINT_CHAIN, 'thirdforce.settings': { tactic: 'chain', level: 'sample' } } },
+        // 勧めが出た直後の押しは受け付けないので、勧めの行を見てから「次を探す」を押す
+        { scene: 'ヒントを続けて探す：2つ目の勧め', name: 'hint-chain', click: ['#open-stages', '[data-stage="decoy"]', '#stage-edit', '#hint', '#hint-body .hint-line', '#hint-next', '#hint-body:has(.hint-done) .hint-line'], restart: true, wait: 120000, store: { 'thirdforce.rulesets': HINT_CHAIN, 'thirdforce.settings': { tactic: 'chain', level: 'sample' } } },
         { scene: 'ヒントを続けて入れたあと', name: 'hint-chain-applied', click: '#hint-apply' }
     ]
 };
