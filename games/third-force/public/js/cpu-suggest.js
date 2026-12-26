@@ -1,6 +1,6 @@
 /**
  * ヒント（戦術の直し方を1つ勧める）と「試す」
- * advise(tactic, opponent)：1か所だけ変えた候補（行を足す・順番を動かす・消す・条件の数字を隣へ・兵器の動き）を
+ * advise(tactic, opponent)：1か所だけ変えた候補（行を足す・順番を動かす・消す・条件の数字を隣へ・出す兵種・出す高さ・編成・兵器の動き）を
  *   1戦でふるい、上位8つを6戦で比べ、残った1つを別の10戦で直す前と比べる。勝ちが増えたときだけ勧める
  *   勝ち抜きの本番の3戦のシードは使わない（本番の答えを先に調べないため）。同じ戦術と相手なら、いつも同じ勧めになる
  * trial(tactic, opponent, n)：相手と n 回戦わせた勝ち負け（席は交互にする）
@@ -10,10 +10,10 @@
 import { runBattle } from './battle.js';
 import {
     MAX_RULES, MONEY_MAX, COUNT_MAX, LIFE_STEP, LIFE_MIN, LIFE_MAX, TIME_PICK_MAX, CHANCE_STEP, THREAT_DISTS, WAITS,
-    ADVANCES, KEEP_DISTS, LOW_LIFES, normalizeTactic
+    POSITIONS, ADVANCES, KEEP_DISTS, LOW_LIFES, lineHasThreat, normalizeTactic
 } from './rules.js';
-import { ARM_TYPES } from './arms.js';
-import { armName, condText, lineText, ADVANCE_NAMES } from './rules-text.js';
+import { ARMS, ARM_TYPES } from './arms.js';
+import { armName, unitName, condText, lineText, ADVANCE_NAMES, POSITION_NAMES, FORMATION_NAMES } from './rules-text.js';
 import { violations } from './challenges.js';
 
 const line = (when, act) => ({ on: true, when, act, wait: 0 });
@@ -86,11 +86,13 @@ const waitName = (v) => (v ? `${v}秒` : 'なし');
 const lowLifeName = (v) => (v ? `${v}%以下で退却` : 'なし');
 
 /**
- * 1か所だけ変えた候補の列 [{ kind: 'add'|'move'|'del'|'num'|'arm', tactic, text, detail, line?, arm? }]
+ * 1か所だけ変えた候補の列 [{ kind: 'add'|'move'|'del'|'num'|'unit'|'at'|'form'|'arm', tactic, text, detail, line?, arm? }]
  * line は直したあとの行の位置、arm は直した兵種（印を付ける）。兵器の強化は変えない
  * condition（しばりの条件）があれば、守れる候補だけにする
+ * fired（行ごとの発動回数）を渡すと、一度も動かなかった行の兵種・高さ・編成は、安くする直しだけにする
+ * （お金が足りずに止まっていた行は、安くすれば動くことがある）
  */
-export function candidates(tactic, condition = null) {
+export function candidates(tactic, condition = null, fired = null) {
     const out = [];
     const seen = new Set([JSON.stringify(normalizeTactic(tactic))]);
     const add = (info, change) => {
@@ -129,6 +131,41 @@ export function candidates(tactic, condition = null) {
             add({ kind: 'num', line: i, text: `${no}の休みを「${waitName(rule.wait)}」から「${waitName(wait)}」に`, detail: lineText(rule) }, (t) => { t.rules[i].wait = wait; });
         }
     });
+    // 出す兵種・出す高さ・編成
+    rules.forEach((rule, i) => {
+        const act = rule.act;
+        if (!rule.on || act.k === 'save') return;
+        const no = `${i + 1}行目`;
+        const idle = Boolean(fired) && !fired[i];
+        const detail = lineText(rule);
+        if (act.k === 'spawn') {
+            for (const unit of ARM_TYPES) {
+                if (unit === act.unit || (idle && !(ARMS[unit].cost < ARMS[act.unit]?.cost))) continue;
+                add({ kind: 'unit', line: i, text: `${no}の${unitName(act.unit)}を${armName(unit)}に変える`, detail }, (t) => { t.rules[i].act.unit = unit; });
+            }
+            if (idle) return;
+            // 「対象の高さ」は、対象を決める「脅威」の条件がある行だけ
+            for (const at of POSITIONS) {
+                if (at === act.at || (at === 'target' && !lineHasThreat(rule))) continue;
+                add({ kind: 'at', line: i, text: `${no}の出す高さを「${POSITION_NAMES[act.at]}」から「${POSITION_NAMES[at]}」に変える`, detail }, (t) => { t.rules[i].act.at = at; });
+            }
+            return;
+        }
+        const members = tactic.formations[act.i] ?? [];
+        const cost = (list) => list.reduce((sum, e) => sum + ARMS[e.type].cost, 0);
+        tactic.formations.forEach((other, f) => {
+            if (f === act.i || (idle && !(cost(other) < cost(members)))) return;
+            add({ kind: 'form', line: i, text: `${no}の${FORMATION_NAMES[act.i]}を${FORMATION_NAMES[f]}に変える`, detail }, (t) => { t.rules[i].act.i = f; });
+        });
+        for (const from of new Set(members.map((e) => e.type))) {
+            const count = members.filter((e) => e.type === from).length;
+            for (const to of ARM_TYPES) {
+                if (to === from || (idle && !(ARMS[to].cost < ARMS[from].cost))) continue;
+                add({ kind: 'form', line: i, text: `${FORMATION_NAMES[act.i]}の${ARMS[from].name}${count > 1 ? `（${count}体）` : ''}を${ARMS[to].name}に変える`, detail },
+                    (t) => { for (const e of t.formations[act.i]) if (e.type === from) e.type = to; });
+            }
+        }
+    });
     const used = new Set(rules.filter((l) => l.on).flatMap((l) => (l.act.k === 'spawn' ? (l.act.unit === 'random' ? ARM_TYPES : [l.act.unit])
         : l.act.k === 'formation' ? (tactic.formations[l.act.i] ?? []).map((e) => e.type) : [])));
     for (const unit of ARM_TYPES.filter((u) => used.has(u))) {
@@ -150,6 +187,7 @@ export function candidates(tactic, condition = null) {
 const range = (from, n) => Array.from({ length: n }, (_, i) => from + i);
 export const HINT_SEEDS = { search: range(3100001, 6), check: range(4100001, 10) };
 export const KEEP = 8;
+const BEST_SCORE = 1.5; // 1戦の点の上限（勝ち1＋体力の差 0.5）
 
 /**
  * 1戦ごとに { done, total } を返しながら探す。返り値は
@@ -160,7 +198,9 @@ export const KEEP = 8;
 export function* advise(tactic, opponent, condition = null) {
     const base = normalizeTactic(tactic);
     if (condition && violations(condition, base).length > 0) return { status: 'blocked' };
-    const list = candidates(base, condition);
+    // 最初の1戦で動いた行を調べて、候補を絞る
+    const opening = runBattle({ seed: HINT_SEEDS.search[0], tactics: [base, opponent] });
+    const list = candidates(base, condition, opening.sides[0].counts);
     const games = HINT_SEEDS.check.length;
     const total = list.length + 1 + (Math.min(KEEP, list.length) + 1) * (HINT_SEEDS.search.length - 1) + games * 2;
     let done = 0;
@@ -172,7 +212,8 @@ export function* advise(tactic, opponent, condition = null) {
     // 勝ち1・分け0.5。同じ勝ち負けは、残り体力の差で比べる
     const score = (r) => (r.winner === 0 ? 1 : r.winner === null ? 0.5 : 0) + r.diff / 2000;
 
-    const first = score(yield* play(base, HINT_SEEDS.search[0]));
+    const first = score({ winner: opening.winner, diff: opening.sides[0].life - opening.sides[1].life });
+    yield { done: ++done, total };
     const screened = [];
     for (const c of list) {
         const s = score(yield* play(c.tactic, HINT_SEEDS.search[0]));
@@ -184,19 +225,27 @@ export function* advise(tactic, opponent, condition = null) {
     let best = null;
     for (const { c, one } of screened.slice(0, KEEP)) {
         let sum = one;
-        for (const seed of HINT_SEEDS.search.slice(1)) sum += score(yield* play(c.tactic, seed));
-        if (sum > baseSum && (!best || sum > best.sum)) best = { c, sum };
+        let left = HINT_SEEDS.search.length - 1;
+        const target = Math.max(baseSum, best?.sum ?? baseSum);
+        for (const seed of HINT_SEEDS.search.slice(1)) {
+            if (sum + left * BEST_SCORE <= target) break; // 残りを全部勝っても届かない
+            sum += score(yield* play(c.tactic, seed));
+            left--;
+        }
+        if (!left && sum > target) best = { c, sum };
     }
     if (!best) return { status: 'none', games };
 
     const before = { wins: 0, losses: 0, draws: 0 };
     const after = { wins: 0, losses: 0, draws: 0 };
     const count = (tally, r) => { tally[r.winner === 0 ? 'wins' : r.winner === null ? 'draws' : 'losses']++; };
+    const points = (t) => t.wins + t.draws / 2;
+    let left = games;
     for (const seed of HINT_SEEDS.check) {
+        if (points(after) + left-- <= points(before)) return { status: 'none', games }; // もう上回れない
         count(before, yield* play(base, seed));
         count(after, yield* play(best.c.tactic, seed));
     }
-    const points = (t) => t.wins + t.draws / 2;
     if (points(after) <= points(before)) return { status: 'none', games };
     return { status: 'found', change: best.c, before, after, games };
 }
