@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { sameTactic, findRef, resumedRef, isUntouched, needsSaveToFight, SHARED_REF } from '../public/js/edit-state.js';
+import { sameTactic, findRef, resumedRef, isUntouched, needsSaveToFight, pendingDraft, SHARED_REF } from '../public/js/edit-state.js';
+import { emptyTactic } from '../public/js/rules.js';
 import { BUILTIN_LIST, builtinTactic } from '../public/js/cpu-tactics.js';
 
 const builtins = BUILTIN_LIST.map((l) => ({ id: `b:${l.id}`, tactic: builtinTactic(l.id) }));
@@ -52,5 +53,30 @@ describe('開いたときから変えていないか', () => {
         expect(resumedRef({ ...mine.tactic, name: '直した' }, 't1', [mine], builtins)).toBe(null);
         expect(resumedRef(copy, null, [mine], builtins)).toBe('b:sample');
         expect(resumedRef({ ...copy, rules: copy.rules.slice(1) }, null, [mine], builtins)).toBe(null);
+    });
+});
+
+describe('閉じる前の下書きを、一覧に残すか', () => {
+    const draft = (tactic, id = null, more = {}) => ({ kind: 'edit', id, draft: tactic, ...more });
+    const changed = { ...sample, name: '直しかけ' };
+
+    it('変えた書きかけは残す。元の戦術があれば、その id を返す', () => {
+        expect(pendingDraft(draft(changed, 't1'), [mine], builtins)).toEqual({ id: 't1', tactic: changed });
+        expect(pendingDraft(draft(changed, 'gone'), [mine], builtins)).toEqual({ id: null, tactic: changed });
+        expect(pendingDraft(draft(changed), [], builtins).id).toBe(null);
+    });
+
+    it('一覧・組み込みと同じもの、写しのまま、見ただけの共有、新しい戦術のままは残さない', () => {
+        expect(pendingDraft(draft(mine.tactic, 't1'), [mine], builtins)).toBe(null);
+        expect(pendingDraft(draft(sample), [mine], builtins)).toBe(null);
+        expect(pendingDraft(draft(copy), [mine], builtins)).toBe(null);
+        expect(pendingDraft(draft(changed, null, { seen: true }), [mine], builtins)).toBe(null);
+        expect(pendingDraft(draft(emptyTactic()), [mine], builtins)).toBe(null);
+    });
+
+    it('下書きがない・壊れているときは、何もしない', () => {
+        expect(pendingDraft(null, [mine], builtins)).toBe(null);
+        expect(pendingDraft({ kind: 'battle' }, [mine], builtins)).toBe(null);
+        expect(pendingDraft(draft({ name: '壊れた', rules: 3 }), [mine], builtins)).toBe(null);
     });
 });

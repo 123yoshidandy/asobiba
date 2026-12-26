@@ -4,7 +4,7 @@
  * ref は、開いた元の戦術（自分の戦術の id か、組み込みの 'b:…'、最少の行数の記録の 'r:…'、共有された戦術で一覧にないものの SHARED_REF）。分からなければ null で、今までどおり保存する
  */
 
-import { normalizeTactic } from './rules.js';
+import { normalizeTactic, emptyTactic } from './rules.js';
 
 // 共有された戦術の「中を見る」で開いた、どの一覧にもない元
 export const SHARED_REF = 's:';
@@ -33,6 +33,21 @@ export function resumedRef(draft, id, rulesets, builtins) {
     const own = rulesets.find((r) => r.id === id);
     if (own) return sameTactic(own.tactic, draft) ? own.id : null;
     return builtins.find((b) => sameTactic({ ...b.tactic, name: `${b.tactic.name}の写し`.slice(0, 16) }, draft))?.id ?? null;
+}
+
+// 閉じる前の下書きのうち、別の戦術を開く前に一覧へ残すもの { id（書き換える自分の戦術。新しく足すなら null）, tactic }
+// 残さなくてよい（一覧・組み込み・記録と同じ、その写しのまま、見ただけの共有、新しい戦術のまま）・読めないときは null
+export function pendingDraft(save, rulesets, builtins) {
+    if (save?.kind !== 'edit' || save.seen === true) return null;
+    let tactic;
+    try {
+        tactic = normalizeTactic(save.draft);
+    } catch {
+        return null;
+    }
+    const id = rulesets.some((r) => r.id === save.id) ? save.id : null;
+    if (findRef(tactic, rulesets, builtins) || (!id && resumedRef(tactic, null, rulesets, builtins)) || sameTactic(tactic, emptyTactic())) return null;
+    return { id, tactic };
 }
 
 // 保存せずに出てよいか。editing は { ref, opened }
