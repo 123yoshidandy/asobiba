@@ -112,7 +112,7 @@ button { font: inherit; color: inherit; }
 
 #screen-title {
     display: flex;
-    align-items: center;
+    align-items: safe center; /* あふれたときは上端から並べる（題名が上部バーの下に潜らないように） */
     justify-content: center;
     padding: 12px;
 }
@@ -133,7 +133,7 @@ button { font: inherit; color: inherit; }
 .title-art {
     position: relative;
     width: clamp(160px, calc(var(--app-h) * 0.46), 300px);
-    height: clamp(96px, calc(var(--app-h) * 0.3), 200px);
+    height: clamp(68px, calc(var(--app-h) * 0.195), 126px); /* 真ん中のカードの高さ（幅の34% × 1.21）に合わせる */
     margin-bottom: clamp(4px, calc(var(--app-h) * 0.03), 18px); /* 回したカードの端が、下のボタンに重ならないように */
 }
 .fan {
@@ -1709,6 +1709,7 @@ dialog button:focus { outline: none; }
 .title-bar > * { pointer-events: auto; }
 .title-tools { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
 .title-bar .icon-btn, .title-bar .portal-link { position: static; display: grid; place-items: center; box-sizing: border-box; flex: none; width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 0; }
+.title-bar .title-tools .icon-btn svg { width: 22px; height: 22px; }
 .title-bar .icon-btn:focus-visible, .title-bar .portal-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 @media (max-height: 700px) { #screen-title:not([hidden]) { overflow-y: auto; justify-content: safe center; touch-action: pan-y; } }
 
