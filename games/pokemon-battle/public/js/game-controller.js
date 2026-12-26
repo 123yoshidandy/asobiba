@@ -5,7 +5,7 @@
  * ジムめぐりは、相手の決まった手持ち（foeTeam）を先に送る。記録に残るので、「続きから」もそのまま再現できる
  * 操作のたびに { players, options, commands } を保存し、「続きから」で記録から再現する
  * 待ったはない（命中と乱数の幅を見たあとに戻すと、有利になるため）
- * setup.store(game) を渡すと、記録はそちらに残す（バトルファクトリー。普通の対局の「続きから」は変えない）
+ * setup.store(game) を渡すと、記録はそちらに残す（バトルファクトリーとリーグ戦。普通の対局の「続きから」は変えない）
  */
 
 import Game from './game.js';
@@ -56,6 +56,11 @@ export default class LocalGameController {
     // バトルファクトリーの対戦なら、何戦目か
     get factory() {
         return this.game.options.factory ?? null;
+    }
+
+    // リーグ戦の対戦なら、何人目か
+    get league() {
+        return this.game.options.league ?? null;
     }
 
     // ジムめぐりの対戦なら、相手の番号

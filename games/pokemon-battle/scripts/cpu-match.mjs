@@ -4,11 +4,16 @@
  *   強さの組（やさしい・ふつう・つよい）ごとに、先手と後手を入れ替えて半分ずつ遊ぶ
  *         node scripts/cpu-match.mjs gym [相手の番号（カンマ区切り。省くと全員）] [試合数（省くと600）] [最初のシード]
  *   ジムめぐりの相手ごとの勝率。自分の側は、シードごとに「つよい」が選ぶいろいろな編成で、どちらも1手読み（README の難しさの表）
+ *         node scripts/cpu-match.mjs league [試合数（省くと100）] [最初のシード]
+ *   リーグ戦の相手ごとの勝率と、5人通しの割合。決まった10編成を、1手読みと返しまで読む「つよい」の2通りで動かす
  */
 
 import Game from '../public/js/game.js';
 import { GYMS, gymById, starsOf } from '../public/js/gym.js';
-import { RULES_VERSION } from '../public/js/data.js';
+import { RULES_VERSION, SPECIES, START_RULES } from '../public/js/data.js';
+import { pickItems } from '../public/js/traits.js';
+import { defaultTeam } from '../public/js/team.js';
+import { FOES, newLeague, leagueSetup } from '../public/js/league.js';
 import { chooseCommand, bestAction, searchAction, LEVELS, LEVEL_NAMES } from '../public/js/cpu-player.js';
 
 const MAX_STEPS = 2000;
@@ -70,6 +75,56 @@ export function measureGym(gym, { games = 600, seedBase = 910000, team = null } 
     return { win: wins / games, keep: wins ? keep / wins : 0, fast: wins ? fast / wins : 0, games };
 }
 
+// README「ジムめぐり」の表の編成（技と持ち物はおすすめ）
+const TABLE_TEAMS = [
+    ['表・四天王1向け', ['arcanine', 'breloom', 'charizard', 'alakazam', 'jolteon', 'venusaur']],
+    ['表・四天王2向け', ['venusaur', 'sylveon', 'blissey', 'togekiss', 'sceptile', 'gyarados']],
+    ['表・四天王3向け', ['golem', 'milotic', 'excadrill', 'tyranitar', 'snorlax', 'mamoswine']],
+    ['表・四天王4向け', ['excadrill', 'venusaur', 'dragonite', 'jolteon', 'machamp', 'arcanine']],
+    ['表・チャンピオン向け', ['gengar', 'lapras', 'dragonite', 'sylveon', 'charizard', 'mamoswine']]
+];
+const recommended = (ids) => {
+    const items = pickItems(ids);
+    return ids.map((id, i) => ({ id, moves: [...SPECIES[id].set], rules: START_RULES.map(r => ({ ...r })), item: items[i] }));
+};
+
+// 表の5編成・はじめの編成・「つよい」が選ぶ4編成
+export function leagueTeams() {
+    const picked = [1, 2, 3, 4].map(seed => {
+        const game = new Game([{ name: 'A', isCPU: true }, { name: 'B', isCPU: true }], { seed, first: 0, rules: RULES_VERSION });
+        const team = chooseCommand(game, 0, 'strong').team;
+        return [`おまかせ編成${seed}`, team.map(m => ({ ...m, rules: START_RULES.map(r => ({ ...r })) }))];
+    });
+    return [...TABLE_TEAMS.map(([name, ids]) => [name, recommended(ids)]), ['はじめの編成', defaultTeam()], ...picked];
+}
+
+// 同じ編成で games 回の挑戦。相手ごとの勝率は、途中で負けても5戦とも遊んで数える。clear は5人全部に勝った割合
+export function measureLeague(team, { games = 100, seedBase = 1, pick = searchAction } = {}) {
+    const wins = FOES.map(() => 0);
+    let clear = 0;
+    for (let k = 0; k < games; k++) {
+        const run = newLeague(seedBase + k, team);
+        let all = true;
+        FOES.forEach((foe, i) => {
+            const setup = leagueSetup({ ...run, wins: i }, 'A');
+            const game = new Game(setup.players, setup.options);
+            const send = (seat, command) => {
+                if (!game.applyCommand(seat, command)) throw new Error(`${foe.id} ${game.lastError}`);
+            };
+            send(0, { type: 'team', team: setup.team });
+            send(1, { type: 'team', team: setup.foeTeam });
+            for (let n = 0; n < MAX_STEPS && !game.isOver(); n++) {
+                const seat = game.actors()[0];
+                send(seat, seat === 0 ? pick(game, seat) ?? { type: 'end' } : chooseCommand(game, seat, setup.options.level));
+            }
+            if (game.result?.winner === 0) wins[i]++;
+            else all = false;
+        });
+        if (all) clear++;
+    }
+    return { rates: wins.map(w => w / games), clear: clear / games, games };
+}
+
 // 版3の「つよい」（相手の返しまで読む）と、1手だけを見る考え方の対戦。先手後手と席を4局で一巡させる
 export function compareSearch({ games, seedBase = 1, candidates }) {
     let wins = 0;
@@ -99,6 +154,19 @@ if (import.meta.url === `file://${process.argv[1]}` && process.argv[2] === 'sear
     const r = compareSearch({ games: Number(process.argv[3] ?? 400), seedBase: Number(process.argv[4] ?? 1), candidates: process.argv[5] ? Number(process.argv[5]) : undefined });
     console.log(`先を読む つよい 対 1手だけ：勝率 ${(r.rate * 100).toFixed(1)}%（${r.games} 戦）`);
     console.log(`1手の時間 ms：中央 ${r.median.toFixed(1)}・90% ${r.p90.toFixed(1)}・最大 ${r.max.toFixed(1)}`);
+} else if (import.meta.url === `file://${process.argv[1]}` && process.argv[2] === 'league') {
+    const games = Number(process.argv[3] ?? 100);
+    const seedBase = Number(process.argv[4] ?? 1);
+    const percent = (v) => `${Math.round(v * 100)}%`;
+    console.log(`リーグ戦・${games}回ずつ・シード${seedBase}〜`);
+    console.log(`| 編成 | 自分の読み | ${FOES.map(f => f.rank).join(' | ')} | 5人通し |`);
+    console.log(`|---|---|${FOES.map(() => '---').join('|')}|---|`);
+    for (const [name, team] of leagueTeams()) {
+        for (const [label, pick] of [['1手', bestAction], ['返しまで', searchAction]]) {
+            const r = measureLeague(team, { games, seedBase, pick });
+            console.log(`| ${name} | ${label} | ${r.rates.map(percent).join(' | ')} | ${percent(r.clear)} |`);
+        }
+    }
 } else if (import.meta.url === `file://${process.argv[1]}` && process.argv[2] === 'gym') {
     const ids = process.argv[3] && process.argv[3] !== 'all' ? process.argv[3].split(',') : GYMS.map(g => g.id);
     const options = { games: Number(process.argv[4] ?? 600), seedBase: Number(process.argv[5] ?? 910000) };

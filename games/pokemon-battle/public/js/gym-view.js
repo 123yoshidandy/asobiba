@@ -50,11 +50,16 @@ function teamButtons(id, { win, bind }, undo) {
     return buttons ? `<div class="foe-use">${buttons}</div>` : '';
 }
 
+// マップの名前と、特別な地形の説明
+export function mapHtml(g) {
+    const map = MAPS2[g.map];
+    const land = Object.entries(TERRAINS).filter(([k]) => map[k].length).map(([, t]) => `<li><b>${t.mark}</b> ${t.name}：${t.text}</li>`).join('');
+    return `<h3>マップ「${map.name}」</h3><ul class="foe-goals">${land || '<li>特別な地形はありません</li>'}</ul>`;
+}
+
 // 相手の紹介：戦う前に、手持ち・技・マップ・星の条件を見せる
 export function foeHtml(id, progress, ruleWins = [], bindWins = [], mine = null, teams = {}, undo = false) {
     const g = gymById(id);
-    const map = MAPS2[g.map];
-    const land = Object.entries(TERRAINS).filter(([k]) => map[k].length).map(([, t]) => `<li><b>${t.mark}</b> ${t.name}：${t.text}</li>`).join('');
     const got = progress[g.id] ?? 0;
     const team = g.team.map(t => {
         const sp = SPECIES[t.id];
@@ -68,7 +73,7 @@ export function foeHtml(id, progress, ruleWins = [], bindWins = [], mine = null,
         <li>■ しばり勝ち：${BINDS[g.id].text}${bindWins.includes(g.id) ? '（取得ずみ）' : ''}</li></ul>
         ${mine ? `<p class="ucond bind-status">${bindStatus(g.id, mine)}</p>` : ''}${teamButtons(g.id, teams, undo)}
         <h3>相手の手持ち（CPU ${LEVEL[g.level]}）</h3><ul class="foe-team">${team}</ul>
-        <h3>マップ「${map.name}」</h3><ul class="foe-goals">${land || '<li>特別な地形はありません</li>'}</ul>`;
+        ${mapHtml(g)}`;
 }
 
 // 結果のシートに出す、今回の星

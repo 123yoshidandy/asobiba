@@ -32,6 +32,8 @@ import { boardHtml, boardNote, swapOrder } from './team-board.js';
 import { BINDS, brokenBind, keptBind, loadBindWins, saveBindWin } from './bind.js';
 import { recordHtml } from './record-view.js';
 import { PUZZLES } from './puzzle-data.js';
+import LeagueScreen from './league-ui.js';
+import { isLeagueOpen, loadLeagueBest } from './league.js';
 import { startTrial } from './trial-thread.js';
 import { needsSwap } from './order.js';
 import { emptyStats, trialGames, previousRecord, loadHistory, recordTrial, compareEntries, compareGames } from './trial.js';
@@ -174,6 +176,7 @@ export default class UI {
         this.bindTeam();
         this.bindGym();
         this.bindFactory();
+        this.league = new LeagueScreen(this);
         this.bindPuzzle();
         this.bindTrial();
         this.bindGame();
@@ -244,7 +247,7 @@ export default class UI {
     }
 
     showScreen(name) {
-        ['title', 'team', 'gym', 'foe', 'factory', 'puzzle', 'record', 'trial', 'game'].forEach(s => { $(`screen-${s}`).hidden = s !== name; });
+        ['title', 'team', 'gym', 'foe', 'factory', 'league', 'puzzle', 'record', 'trial', 'game'].forEach(s => { $(`screen-${s}`).hidden = s !== name; });
         if (name !== 'trial') this.endTrial();
     }
 
@@ -310,7 +313,7 @@ export default class UI {
 
     renderRecord() {
         const run = Factory.loadRun();
-        $('record-body').innerHTML = recordHtml({ progress: loadProgress(), solved: loadSolved(), best: Factory.loadBest(), longest: Factory.loadLongest(), running: run && run.phase !== 'over' ? run.streak : 0, wins: loadWins(), bindTeams: loadWins(BIND_TEAMS_KEY), ruleWins: loadRuleWins(), bindWins: loadBindWins(), undo: this.undoable()?.gym });
+        $('record-body').innerHTML = recordHtml({ progress: loadProgress(), solved: loadSolved(), best: Factory.loadBest(), longest: Factory.loadLongest(), running: run && run.phase !== 'over' ? run.streak : 0, wins: loadWins(), bindTeams: loadWins(BIND_TEAMS_KEY), ruleWins: loadRuleWins(), bindWins: loadBindWins(), undo: this.undoable()?.gym, league: isLeagueOpen() ? loadLeagueBest() : null });
     }
 
     // 元に戻せるのは、入れた編成をそのまま持っている間だけ（直したあとに戻すと、直しが消える）
@@ -644,6 +647,7 @@ export default class UI {
         if (!setup) return;
         this.startWith({
             ...setup,
+            discard: () => Factory.saveRun(null),
             store: (game) => {
                 const next = Factory.settle(Factory.loadRun(), game.persist(), game.result);
                 if (!next) return;
@@ -700,7 +704,7 @@ export default class UI {
         this.foeReturn = null;
         this.leaveGame();
         this.showScreen('gym');
-        $('gym-list').innerHTML = listHtml(loadProgress(), loadRuleWins(), loadBindWins());
+        $('gym-list').innerHTML = this.league.listHtml(listHtml(loadProgress(), loadRuleWins(), loadBindWins()));
     }
 
     showFoe(id) {
@@ -764,7 +768,7 @@ export default class UI {
         } catch (error) {
             console.error(error);
             // 壊れた記録は捨てる
-            if (setup.store) Factory.saveRun(null);
+            if (setup.discard) setup.discard();
             else clearSavedGame();
             this.toast('続きを読み込めませんでした');
             this.renderTitle();
@@ -810,6 +814,7 @@ export default class UI {
             // オンラインの編成フェーズでは対戦を抜けず、対戦画面に戻る
             if (this.inOnlineSetup()) this.showScreen('game');
             else if (this.teamReturn === 'foe') this.showFoe(this.foeId);
+            else if (this.teamReturn === 'league') this.league.show();
             else this.showTitle();
         });
         $('team-send').addEventListener('click', () => this.sendTeam());
@@ -1573,7 +1578,7 @@ export default class UI {
             const outcome = v.result.winner === null ? 'draw' : v.result.winner === v.you ? 'win' : 'loss';
             if (this.controller.puzzle) {
                 if (v.result.winner === v.you) recordSolved(this.controller.puzzle);
-            } else if (!this.controller.isOnline) recordResult({ game: GAME, id: `${GAME}-${this.controller.seed}`, outcome });
+            } else if (!this.controller.isOnline && !this.controller.league) recordResult({ game: GAME, id: `${GAME}-${this.controller.seed}`, outcome });
             if (this.controller.gym) {
                 recordGym(this.controller.gym, v.result, v.round);
                 if (v.result.winner === v.you) {
@@ -1802,7 +1807,7 @@ export default class UI {
         $('auto').hidden = !!this.controller.puzzle;
         const me = this.you;
         const phaseText = v.result ? '決着' : v.phase === 'setup' ? '編成中' : v.current === me ? 'あなたのフェイズ' : `${escapeHtml(v.players[v.current].name)}のフェイズ`;
-        $('turn').innerHTML = `<b>${v.phase === 'setup' ? '準備' : this.controller.puzzle ? `詰め ${this.controller.puzzle}` : this.controller.factory ? `${this.controller.factory}戦目 ターン${v.round}` : this.controller.gym ? `ターン ${v.round}` : `ターン ${v.round}/${v.maxRounds}`}</b><span class="phase ${v.current === me ? 'mine' : 'foe'}">${phaseText}</span>${this.controller.gym ? this.gymGoals(v.round) : ''}`;
+        $('turn').innerHTML = `<b>${v.phase === 'setup' ? '準備' : this.controller.puzzle ? `詰め ${this.controller.puzzle}` : this.controller.factory || this.controller.league ? `${this.controller.factory ?? this.controller.league}戦目 ターン${v.round}` : this.controller.gym ? `ターン ${v.round}` : `ターン ${v.round}/${v.maxRounds}`}</b><span class="phase ${v.current === me ? 'mine' : 'foe'}">${phaseText}</span>${this.controller.gym ? this.gymGoals(v.round) : ''}`;
         this.renderBoard();
         this.renderPanel();
     }
@@ -2113,12 +2118,13 @@ export default class UI {
         const gym = this.controller?.isOnline ? null : this.controller?.gym;
         const next = gym && r.winner === me ? nextGym(gym) : null;
         if (!this.controller?.isOnline && this.controller?.factory) return this.openFactoryResult(title, row(me) + row(1 - me));
+        if (!this.controller?.isOnline && this.controller?.league) return this.league.openResult(title, row(me) + row(1 - me), TURNING_BOX);
         const review = this.reviewItem();
         const lost = r.winner === 1 - me && review.length > 0;
         this.openSheet({
             kind: 'result',
             title: gym && r.winner === me ? '突破！' : title,
-            html: `<p class="sheet-text">${END_REASONS[r.reason]}（${v.round}ターン）</p>${lost ? TURNING_BOX : ''}${gym ? resultHtml(gym, r, v.round) : ''}${gym === 'champion' && r.winner === me ? '<p class="ucond">次は、残りの★・■しばり勝ち・バトルファクトリーの連勝に挑めます</p>' : ''}${gym && r.winner === me && isRuleOnly(this.controller.game.commands) ? '<p class="rule-mark got">◎ おまかせ勝ち：この相手に印が付きました</p>' : ''}${gym && r.winner === me && keptBind(gym, this.controller.game.commands) ? '<p class="rule-mark got">■ しばり勝ち：この相手に印が付きました</p>' : ''}${row(me)}${row(1 - me)}${gym && r.winner !== me ? '<p class="ucond order-tip">「この相手で試す」で、勝ちやすい並び順も探せます</p>' : ''}`,
+            html: `<p class="sheet-text">${END_REASONS[r.reason]}（${v.round}ターン）</p>${lost ? TURNING_BOX : ''}${gym ? resultHtml(gym, r, v.round) : ''}${gym === 'champion' && r.winner === me ? '<p class="ucond">次は、残りの★・■しばり勝ち・リーグ戦・バトルファクトリーの連勝に挑めます</p>' : ''}${gym && r.winner === me && isRuleOnly(this.controller.game.commands) ? '<p class="rule-mark got">◎ おまかせ勝ち：この相手に印が付きました</p>' : ''}${gym && r.winner === me && keptBind(gym, this.controller.game.commands) ? '<p class="rule-mark got">■ しばり勝ち：この相手に印が付きました</p>' : ''}${row(me)}${row(1 - me)}${gym && r.winner !== me ? '<p class="ucond order-tip">「この相手で試す」で、勝ちやすい並び順も探せます</p>' : ''}`,
             items: [
                 ...(next ? [{ label: '次の相手', primary: true, run: () => { this.foeReturn = null; this.showFoe(next.id); } }] : []),
                 // 記録から挑んだときは、記録へ戻る

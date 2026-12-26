@@ -10,6 +10,7 @@ import { PUZZLES } from './puzzle-data.js';
 import { isOpenPuzzle } from './puzzle.js';
 import { sameWin } from './record.js';
 import { milestoneText } from './factory-view.js';
+import { LOCKED_TEXT, bestLine } from './league-view.js';
 
 const stars = (bits = 0) => [1, 2, 4].map(b => (bits & b ? '★' : '☆')).join('');
 const memberText = (t) => {
@@ -38,6 +39,14 @@ function factoryHtml(best, longest, running) {
     const lost = foe ? `<p class="ucond">${foe.n}戦目で止まった相手（${foe.theme}）：${foe.ids.map(id => SPECIES[id].name).join('・')}</p>` : '<p class="ucond">途中でやめた挑戦です。</p>';
     return `${head}${older}<details class="species-fold record-team"><summary>${streak}連勝した手持ち</summary>
         ${team ? `<ul>${team.map(memberText).join('')}</ul>` : '<p class="ucond">この手持ちは、今は表示できません。</p>'}${lost}</details>`;
+}
+
+// リーグ戦の欄。league：loadLeagueBest() の結果（開いていなければ null）
+function leagueHtml(league) {
+    if (!league) return `<p class="ucond">${LOCKED_TEXT}</p>`;
+    const { wins, team } = league;
+    const fold = wins && team ? `<details class="species-fold record-team"><summary>最高記録の編成：${team.map(t => SPECIES[t.id].short).join(' ')}</summary><ul>${team.map(memberText).join('')}</ul></details>` : '';
+    return `<p class="ucond">${bestLine(league)}</p>${fold}`;
 }
 
 // 突破した相手に残っている目標（短い言い方）。全部取っていれば空
@@ -79,10 +88,11 @@ function puzzlesHtml(solved) {
 }
 
 // wins：loadWins() の結果。undo：直前に入れた編成のジム（元に戻すボタンを出す）
-export function recordHtml({ progress, solved, best, longest = null, running = 0, wins, bindTeams = {}, ruleWins = [], bindWins = [], undo = null }) {
+export function recordHtml({ progress, solved, best, longest = null, running = 0, wins, bindTeams = {}, ruleWins = [], bindWins = [], undo = null, league = null }) {
     const total = GYMS.reduce((sum, g) => sum + starCount(progress[g.id] ?? 0), 0);
     return `${undo ? `<p class="ucond" role="status">${gymLabel(undo)}に勝った編成を入れました。</p><button type="button" class="act" data-undo>元の編成に戻す</button>` : ''}
         <h3>ジムめぐり　星 ${total}／${GYMS.length * starCount(7)}${ruleTally(progress, ruleWins, bindWins)}</h3>${gymsHtml({ progress, wins, bindTeams, ruleWins, bindWins })}
+        <h3>リーグ戦</h3>${leagueHtml(league)}
         <h3>詰め問題　解いた ${solved.size}／${PUZZLES.length}</h3>${puzzlesHtml(solved)}
         <h3>バトルファクトリー</h3>${factoryHtml(best, longest, running)}`;
 }

@@ -10,7 +10,7 @@ import { BOSS_EVERY, MILESTONES, opponent, beaten, canSwap } from './factory.js'
 const chips = (types) => types.map(t => `<span class="type" style="background:${TYPES[t].color}">${TYPES[t].name}</span>`).join('');
 
 // 1匹の札。押せるものは data-*、押せないものは disabled
-function card(m, { attr = '', on = false, off = false } = {}) {
+export function card(m, { attr = '', on = false, off = false } = {}) {
     const sp = SPECIES[m.id];
     const body = `<span class="foe-name">${sp.name}</span> ${chips(sp.types)}
         <span class="foe-moves">${m.moves.map(x => MOVES[x].name).join('・')}</span>
