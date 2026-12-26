@@ -116,6 +116,25 @@ describe('戦術のエディタ', () => {
         expect(body().innerHTML).not.toContain('recommended');
     });
 
+    it('続けて入れたヒントの直しは、1つずつ戻すことも、全部戻すこともできる', () => {
+        const rule = (n) => ({ on: true, when: [{ k: 'chance', n }], act: { k: 'save' }, wait: 0 });
+        const one = { ...tactic(), rules: [rule(20)] };
+        const two = { ...tactic(), rules: [rule(30)] };
+        const apply = () => { editor.applyHint({ tactic: one, line: 0 }); editor.applyHint({ tactic: two, line: 0 }); };
+        apply();
+        expect(body().innerHTML).toContain('2か所入れました');
+        body().click({}, 'hint-undo');
+        expect(editor.draft.rules).toEqual(one.rules);
+        expect(body().innerHTML).toContain('元に戻す');
+        body().click({}, 'hint-undo');
+        expect(editor.draft.rules).toEqual(tactic().rules);
+        expect(body().innerHTML).not.toContain('hint-undo');
+        apply();
+        body().click({}, 'hint-undo-all');
+        expect(editor.draft.rules).toEqual(tactic().rules);
+        expect(body().innerHTML).not.toContain('hint-undo');
+    });
+
     it('ヒントのあとで手を加えたら、「元に戻す」は出さない', () => {
         editor.applyHint({ tactic: { ...tactic(), rules: [] }, arm: 'tank' });
         expect(body().innerHTML).toContain('arm-card recommended');
