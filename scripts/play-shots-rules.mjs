@@ -74,7 +74,10 @@ export const SCREENS = {
         { scene: '控えもまとめて比べる：入れ替えたあと', name: 'gym-compare-swap', click: '#trial-result [data-swap]:not([disabled])', scroll: '#trial-result .trial-verdict' },
         { scene: '編成：開始の位置の盤', name: 'team-board', click: '#open-team', restart: true },
         { scene: '編成：並べ替えの1匹目を選んだところ', name: 'team-board-pick', click: '.tb-cell[data-pos="0"]' },
-        { scene: '編成：並べ替えたあと', name: 'team-board-swap', click: '.tb-cell[data-pos="5"]' }
+        { scene: '編成：並べ替えたあと', name: 'team-board-swap', click: '.tb-cell[data-pos="5"]' },
+        // 最初の編成でジム3を相手にすると、必ず勧めが出る（同じ条件なら同じ結果）
+        { scene: '合う並び順を探す：勧め', name: 'trial-order', click: ['#open-gym', '[data-gym="g3"]', '#foe-trial', '[data-order="run"]', '#trial-order .trial-verdict'], restart: true, wait: 90000, store: { 'pokemon-battle.gym': { g1: 1, g2: 1 }, 'pokemon-battle.team': null }, scroll: '#trial-order .trial-verdict' },
+        { scene: '合う並び順を探す：入れたあと', name: 'trial-order-applied', click: '[data-order="apply"]', scroll: '#trial-order .trial-verdict' }
     ],
     'third-force': [
         { scene: '勝ち抜きの一覧', name: 'stages', click: '#open-stages' },
