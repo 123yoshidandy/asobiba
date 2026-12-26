@@ -7,6 +7,6 @@ import { startJob } from './job-thread.js';
 
 const createWorker = () => new Worker(new URL('./advice-worker.js', import.meta.url), { type: 'module' });
 
-export function startAdvice(setup, handlers, { create = createWorker, schedule } = {}) {
-    return startJob({ create, message: setup, steps: () => advise(setup) }, handlers, schedule);
+export function startAdvice(setup, handlers, { create = createWorker, schedule, clock } = {}) {
+    return startJob({ create, message: setup, steps: () => advise(setup) }, handlers, schedule, clock);
 }

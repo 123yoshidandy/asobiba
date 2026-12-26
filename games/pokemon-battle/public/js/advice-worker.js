@@ -6,6 +6,7 @@
 import { advise } from './advice.js';
 
 self.addEventListener('message', ({ data }) => {
+    if (data.wantsReady) self.postMessage({ ready: true }); // 読み込めて動ける合図（計算を始める前に返す）
     try {
         const steps = advise(data);
         for (;;) {
