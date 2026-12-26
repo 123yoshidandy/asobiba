@@ -25,7 +25,8 @@ export const ruleTally = (progress, ruleWins, bindWins = []) => (ruleWins.length
 // 編成がしばりを守れているか（挑む前と、編成の画面に出す）
 export function bindStatus(id, team) {
     const broken = brokenBind(id, team);
-    return broken.length ? `守れていない：${broken.map(b => SPECIES[b.id].name).join('・')}` : '今の編成は守れています';
+    if (!broken.length) return '今の編成は守れています';
+    return `守れていない：${broken.length === team.length ? '全員' : broken.map(b => SPECIES[b.id].name).join('・')}`;
 }
 
 export function listHtml(progress, ruleWins = [], bindWins = []) {
