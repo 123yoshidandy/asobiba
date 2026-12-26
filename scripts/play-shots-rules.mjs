@@ -67,8 +67,8 @@ export const SCREENS = {
         { scene: '手ほどき：対戦', name: 'lesson-battle', click: '#lesson-try' },
         { scene: '手ほどき：結果', name: 'lesson-result', click: '#skip' },
         // 上級編は、12人を突破した保存があると開く
-        { scene: '勝ち抜き：上級編の一覧', name: 'stages-upper', click: '#open-stages', restart: true, store: { 'thirdforce.stages': { v: 1, stars: Object.fromEntries(['wave', 'edge', 'wall', 'sky', 'decoy', 'air', 'tide', 'charge', 'fort', 'range', 'counter', 'boss'].map((id) => [id, 1])) }, 'thirdforce.challenges': { v: 1, done: ['wave', 'edge'] } } },
-        { scene: '勝ち抜き：しばりの達成数', name: 'stages-bind-count', click: [], scroll: '.bind-count' },
+        { scene: '勝ち抜き：上級編の一覧', name: 'stages-upper', click: '#open-stages', restart: true, store: { 'thirdforce.stages': { v: 1, stars: Object.fromEntries(['wave', 'edge', 'wall', 'sky', 'decoy', 'air', 'tide', 'charge', 'fort', 'range', 'counter', 'boss'].map((id) => [id, 1])) }, 'thirdforce.challenges': { v: 1, done: ['wave', 'edge'] }, 'thirdforce.command': { v: 1, done: ['wave', 'wall'] } } },
+        { scene: '勝ち抜き：しばりと指揮の達成数', name: 'stages-bind-count', click: [], scroll: '.bind-count' },
         { scene: '勝ち抜き：上級編の挑む前', name: 'stage-upper-intro', click: '[data-stage="rush"]' },
         { scene: '勝ち抜き：しばり挑戦', name: 'stage-bind', click: ['#open-stages', '[data-stage="boss"]'], restart: true },
         // 動かない行と、重なる編成のある戦術を、保存に入れておく
