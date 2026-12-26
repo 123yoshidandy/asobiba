@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { LESSONS, LESSONS_KEY, passes, loadDone, markDone } from '../public/js/lessons.js';
+import { LESSONS, LESSONS_KEY, passes, loadDone, markDone, nextLesson, lessonEntry } from '../public/js/lessons.js';
 import { normalizeTactic } from '../public/js/rules.js';
 import { lineText } from '../public/js/rules-text.js';
 
@@ -52,5 +52,18 @@ describe('出撃ルールの文', () => {
         expect(text([{ k: 'money', op: 'lt', n: 2000 }], { k: 'save' })).toBe('お金が2000未満 → 出さずにためる');
         expect(text([{ k: 'count', who: 'enemy', cls: 'air', op: 'ge', n: 2 }, { k: 'near', cls: 'antiAir', has: false }], { k: 'formation', i: 1 }))
             .toBe('敵の空の兵器が2体以上、対象の高さに空を撃てる敵がいない → 編成Bを出撃');
+    });
+});
+
+describe('タイトルの手ほどきの入口', () => {
+    const ids = LESSONS.map((l) => l.id);
+
+    it('1課も終えていない・途中・全部で、文と次の課が変わる', () => {
+        expect(lessonEntry([])).toBe('はじめての方は「戦術の手ほどき」');
+        expect(nextLesson([])).toBe(LESSONS[0]);
+        expect(lessonEntry(ids.slice(0, 2))).toBe(`手ほどきの続き（2/${LESSONS.length}）`);
+        expect(nextLesson([ids[0], ids[2]])).toBe(LESSONS[1]);
+        expect(lessonEntry(ids)).toBeNull();
+        expect(nextLesson(ids)).toBeNull();
     });
 });

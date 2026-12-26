@@ -3,7 +3,7 @@
  * エディタと対戦の再生は main.js のものを使う。直している戦術は、課ごとにこの画面が持つ（保存した戦術は変えない）
  */
 
-import { LESSONS, LESSON_SEED, lessonById, loadDone, markDone } from './lessons.js';
+import { LESSONS, LESSON_SEED, lessonById, loadDone, markDone, nextLesson } from './lessons.js';
 import { observe, summarize } from './report.js';
 
 const $ = (id) => document.getElementById(id);
@@ -19,10 +19,12 @@ export function createLessonScreen({ edit, play, finish, leave, sound }) {
 
     function open() {
         const done = loadDone();
-        $('lesson-list').innerHTML = LESSONS.map((l, i) => `<li><button type="button" class="stage-card${done.includes(l.id) ? ' cleared' : ''}" data-lesson="${l.id}">
-            <span class="no">${i + 1}</span><span class="info"><b>${esc(l.title)}</b></span><span class="stars">${done.includes(l.id) ? '✓' : ''}</span></button></li>`).join('');
+        const next = nextLesson(done); // 次に進む課に印を付ける
+        $('lesson-list').innerHTML = LESSONS.map((l, i) => `<li><button type="button" class="stage-card${done.includes(l.id) ? ' cleared' : ''}${l === next ? ' next' : ''}" data-lesson="${l.id}">
+            <span class="no">${i + 1}</span><span class="info"><b>${esc(l.title)}</b></span><span class="stars">${done.includes(l.id) ? '✓' : l === next ? '次' : ''}</span></button></li>`).join('');
         const dialog = $('lesson-dialog');
         if (!dialog.open) dialog.showModal();
+        $('lesson-list').querySelector?.('.next')?.scrollIntoView({ block: 'nearest' });
     }
 
     function start(id) {

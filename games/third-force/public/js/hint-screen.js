@@ -124,5 +124,5 @@ export function createHintScreen({ editor, rival, condition, toast, sound }) {
     // 戻るボタンや Esc で閉じたときも、探すのをやめる
     $('hint-dialog').addEventListener('close', () => { stop(); slot.clear(); });
 
-    return { close };
+    return { open, close };
 }

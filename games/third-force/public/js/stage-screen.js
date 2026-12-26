@@ -5,7 +5,7 @@
 
 import { STAGES, BASE_COUNT, STAR_TEXT, stageById, judge, loadProgress, recordStage, isOpen, totalStars, upperOpen, allCleared } from './stages.js';
 import { BOOST_NAMES } from './boost.js';
-import { CHALLENGES, conditionText, violations, loadChallenges, recordChallenge } from './challenges.js';
+import { CHALLENGES, conditionText, violations, loadChallenges, recordChallenge, challengeTally } from './challenges.js';
 import { report } from './report.js';
 import { ARMS } from './arms.js';
 
@@ -15,9 +15,9 @@ const stars = (n) => `<span class="stars" aria-label="星${n}">${'★'.repeat(n)
 const outcome = (game) => (game.win ? '勝利' : game.winner === null ? '引き分け' : '敗北');
 
 /**
- * deps: { play(run の中身), showScene(name), myTactic(), options(), pick(value), editTactic(tactic, stageId, line, しばりから), sound(name), openFlow(対戦), openWork(3戦) }
+ * deps: { play(run の中身), showScene(name), myTactic(), options(), pick(value), editTactic(tactic, stageId, line, しばりから), hintTactic(tactic, stageId, しばりから), sound(name), openFlow(対戦), openWork(3戦) }
  */
-export function createStageScreen({ play, showScene, myTactic, options, pick, editTactic, sound, openFlow, openWork }) {
+export function createStageScreen({ play, showScene, myTactic, options, pick, editTactic, hintTactic, sound, openFlow, openWork }) {
     let progress = loadProgress();
     let selected = null; // 説明を開いているステージの id
 
@@ -41,7 +41,9 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
                 ${stars(progress[s.id] ?? 0)}
             </button></li>`;
         });
-        $('stage-list').innerHTML = `${head(`${BASE_COUNT}人抜き`)}${cards.slice(0, BASE_COUNT).join('')}${head('上級編')}${upper
+        const tally = challengeTally(done, progress, upper);
+        const bound = tally ? `<small class="bind-count">◎ しばり ${tally.done}/${tally.total}</small>` : '';
+        $('stage-list').innerHTML = `${head(`${BASE_COUNT}人抜き${bound}`)}${cards.slice(0, BASE_COUNT).join('')}${head('上級編')}${upper
             ? cards.slice(BASE_COUNT).join('') : `<li class="stage-locked">上の${BASE_COUNT}人を全員突破すると開きます</li>`}`;
         // 次に挑む相手が見える位置で開く
         const next = STAGES.find((s, i) => !progress[s.id] && isOpen(progress, i));
@@ -185,6 +187,7 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
         const forward = !state.bind && series.cleared && next && isOpen(progress, stage.no) ? `<button type="button" class="${first || series.stars === 3 ? 'primary' : 'secondary'}" data-go="next-stage">次の相手へ</button>` : '';
         $('stage-result-buttons').innerHTML = `${forward}
             <button type="button" class="${series.cleared ? 'secondary' : 'primary'}" data-go="edit">戦術を直す</button>
+            ${series.cleared ? '' : '<button type="button" class="secondary" data-go="hint">ヒントを探す</button>'}
             <button type="button" class="secondary" data-go="retry">もう一度挑む</button>
             <button type="button" class="secondary" data-go="work">行ごとの働き</button>`;
         openResult(state);
@@ -234,6 +237,7 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
         if (go === 'next-game') playGame({ ...state, index: state.index + 1 });
         else if (go === 'summary') showSeries(state);
         else if (go === 'edit') editTactic(state.tactic, state.id, undefined, state.bind);
+        else if (go === 'hint') hintTactic(state.tactic, state.id, state.bind);
         else if (go === 'retry') { showScene('stages'); openIntro(state.id); }
         else if (go === 'next-stage') { showScene('stages'); openIntro(STAGES[stageById(state.id).no].id); }
     });
