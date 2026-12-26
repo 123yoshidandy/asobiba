@@ -73,6 +73,14 @@ describe('戦術のエディタ', () => {
         expect(normalizeTactic(JSON.parse(JSON.stringify(saved)))).toEqual(saved);
     });
 
+    it('体力・攻撃を振ると、倒す発数の変化を出す', () => {
+        const tab = { ...tactic(), boost: { missile: { attack: 3 }, infantry: { attack: 3, speed: 1 } } };
+        editor.open(tab, { tab: 'arms' });
+        expect(body().innerHTML).toContain('戦車を 4発→3発');
+        expect(body().innerHTML).toContain('発数は変わりません');
+        expect(body().innerHTML.match(/hit-note/g)).toHaveLength(2);
+    });
+
     it('兵器の強化は合計6点まで振れて、全部戻せる', () => {
         const up = (boost, stat) => body().click({ boost, stat, delta: '1' });
         for (let i = 0; i < 4; i++) up('tank', 'life');

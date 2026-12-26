@@ -151,6 +151,7 @@ a.link { display: inline-flex; align-items: center; min-height: 44px; color: var
 .boost button { flex: none; width: 36px; height: 36px; padding: 0; border-radius: 10px; border: 1px solid var(--line); background: rgba(255, 255, 255, .08); font-weight: 700; }
 .boost output { min-width: 1.2em; text-align: center; font-weight: 700; }
 .boost.on, .boost.on output { color: var(--accent); }
+.hit-note { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
 
 .formation { padding: 10px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); margin-bottom: 10px; display: flex; flex-direction: column; gap: 6px; }
 .formation-head { display: flex; align-items: center; gap: 8px; font-weight: 700; }
