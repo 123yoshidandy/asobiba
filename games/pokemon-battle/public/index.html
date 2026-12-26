@@ -44,6 +44,7 @@
                     <div class="pair">
                         <button type="button" id="open-team" class="btn secondary">編成と戦術</button>
                         <button type="button" id="open-gym" class="btn secondary">ジムめぐり</button>
+                        <button type="button" id="open-puzzle" class="btn secondary">詰め問題</button>
                     </div>
                     <div class="pair">
                         <button type="button" id="open-factory" class="btn secondary">ファクトリー</button>
@@ -88,6 +89,16 @@
                 <button type="button" id="foe-team" class="btn secondary">編成を変える</button>
                 <button type="button" id="foe-start" class="btn primary">挑戦する</button>
             </div>
+        </section>
+
+        <!-- 詰め問題の一覧 -->
+        <section id="screen-puzzle" class="screen team-screen" hidden>
+            <div class="topbar">
+                <button type="button" id="puzzle-back" class="btn secondary tiny">← 戻る</button>
+                <h2>詰め問題</h2>
+            </div>
+            <p class="note">1フェイズで相手を全員たおします。解いていなくても3問先まで選べます。</p>
+            <div class="slots" id="puzzle-list"></div>
         </section>
 
         <!-- バトルファクトリー -->

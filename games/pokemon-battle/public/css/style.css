@@ -449,3 +449,8 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 .rv-track i.down { right: 50%; background: repeating-linear-gradient(45deg, var(--foe) 0 3px, transparent 3px 6px); border: 1px solid var(--foe); box-sizing: border-box; }
 .rv-value { white-space: nowrap; }
 .act.on[data-act^="review"] { background: linear-gradient(#fbe08f, var(--accent)); color: #2a1a00; }
+
+/* ---- 詰め問題 ---- */
+.setup .pair:has(#open-puzzle) { gap: 6px; }
+.setup .pair:has(#open-puzzle) .btn { font-size: 14px; padding: 0 2px; }
+#screen-puzzle .btn.tiny { min-height: 44px; }

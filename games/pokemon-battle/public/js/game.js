@@ -102,7 +102,7 @@ export function normalizeTeam(team, ver = 1) {
 
 const newStages = () => ({ atk: 0, def: 0, spa: 0, spd: 0, spe: 0 });
 
-function makeUnit(entry, seat, i, ver) {
+export function makeUnit(entry, seat, i, ver) {
     const sp = SPECIES[entry.id];
     const stats = statsOf(entry.id);
     return {
