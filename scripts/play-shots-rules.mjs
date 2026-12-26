@@ -25,6 +25,17 @@ const WEAK_TACTIC = [{
     }
 }];
 
+// 3rd Force の、ヒントを2回続けて入れると5人目に勝てるようになる戦術
+const HINT_CHAIN = [{
+    id: 'chain', tactic: {
+        name: '続けて直す例', arms: {}, formations: [], rules: [
+            { on: true, when: [{ k: 'threat', cls: 'air', dist: 50, unless: [] }], act: { k: 'spawn', unit: 'fighter', at: 'target' }, wait: 0 },
+            { on: true, when: [{ k: 'threat', cls: 'ground', dist: 50, unless: [] }], act: { k: 'spawn', unit: 'cannon', at: 'target' }, wait: 1 },
+            { on: true, when: [{ k: 'always' }], act: { k: 'spawn', unit: 'attacker', at: 'weakest' }, wait: 0 }
+        ]
+    }
+}];
+
 export const SCREENS = {
     'pokemon-battle': [
         { scene: 'ジムめぐりの一覧', name: 'gym', click: '#open-gym' },
@@ -161,7 +172,9 @@ export const SCREENS = {
         { scene: '勝ち抜き：5人目の説明', name: 'stage-decoy', click: ['#open-stages', '[data-stage="decoy"]'], restart: true },
         // 閉じる前の書きかけは、「続きから」を押さずに別の戦術を開いても、一覧に残る
         { scene: '書きかけを残したまま、別の戦術を開く', name: 'draft-kept', click: ['#open-tactics', '[data-builtin] [data-act="copy"]'], restart: true, store: { 'thirdforce.draft': { kind: 'edit', id: null, draft: { ...WEAK_TACTIC[0].tactic, name: '書きかけの例' }, stage: null } } },
-        { scene: '書きかけを残したまま、別の戦術を開く：戻った一覧', name: 'draft-kept-list', click: '#editor-back' }
+        { scene: '書きかけを残したまま、別の戦術を開く：戻った一覧', name: 'draft-kept-list', click: '#editor-back' },
+        { scene: 'ヒントを続けて探す：2つ目の勧め', name: 'hint-chain', click: ['#open-stages', '[data-stage="decoy"]', '#stage-edit', '#hint', '#hint-next', '#hint-body:has(.hint-done) .hint-line'], restart: true, wait: 120000, store: { 'thirdforce.rulesets': HINT_CHAIN, 'thirdforce.settings': { tactic: 'chain', level: 'sample' } } },
+        { scene: 'ヒントを続けて入れたあと', name: 'hint-chain-applied', click: '#hint-apply' }
     ]
 };
 
