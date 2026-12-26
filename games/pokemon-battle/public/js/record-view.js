@@ -8,6 +8,7 @@ import { GYMS, isOpen, starCount } from './gym.js';
 import { goals, gymLabel, ruleTally } from './gym-view.js';
 import { PUZZLES } from './puzzle-data.js';
 import { isOpenPuzzle } from './puzzle.js';
+import { sameWin } from './record.js';
 import { milestoneText } from './factory-view.js';
 
 const stars = (bits = 0) => [1, 2, 4].map(b => (bits & b ? '★' : '☆')).join('');
@@ -60,7 +61,9 @@ function gymsHtml({ progress, wins, bindTeams, ruleWins, bindWins }) {
         }
         const got = progress[g.id] ?? 0;
         const rest = got & 1 ? restGoals(g, got, ruleWins.includes(g.id), bindWins.includes(g.id)) : goals(g);
-        const teams = (got & 1 ? winHtml(g.id, wins[g.id]) : '') + (bindTeams[g.id] ? teamHtml(g.id, bindTeams[g.id], 'bind', 'しばりで勝った編成') : '');
+        const bind = bindTeams[g.id];
+        const teams = sameWin(wins[g.id], bind) ? teamHtml(g.id, bind, 'bind', '勝った編成（しばり勝ち）')
+            : (got & 1 ? winHtml(g.id, wins[g.id]) : '') + (bind ? teamHtml(g.id, bind, 'bind', 'しばりで勝った編成') : '');
         const row = rowHtml(`data-gym="${g.id}"`, `${g.rank}　${g.name}`, rest.length ? `まだ：${rest.join('・')}` : '', stars(got));
         (rest.length ? rows : done).push(row + teams);
     }

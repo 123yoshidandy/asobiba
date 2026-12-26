@@ -50,3 +50,6 @@ export function loadWins(key = GYM_TEAMS_KEY) {
     }
     return out;
 }
+
+// 2つの編成（loadWins で形をそろえたもの）が、同じ中身か
+export const sameWin = (a, b) => !!a && !!b && JSON.stringify(a) === JSON.stringify(b);
