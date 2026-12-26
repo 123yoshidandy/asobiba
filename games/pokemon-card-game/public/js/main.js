@@ -8,6 +8,8 @@ import { resolveCardId } from './card-data.js';
 import { createDeckStore } from './deck-store.js';
 import { deckProblem, mainEnergyType } from './deck-builder.js';
 import LocalGameController, { loadSavedCpuGame, peekSavedCpuGame } from './game-controller.js';
+import { normalizeLevel } from './cpu-player.js';
+import { CPU_LEVELS, CPU_LEVEL_LABELS } from './cpu-levels.js';
 import { notifyBrokenSave, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
@@ -56,12 +58,13 @@ const screen = new GameScreen({
 // ===== 設定 =====
 
 function loadSettings() {
-    const fallback = { deckId: DECKS[0].id, cpuDeckId: '' };
+    const fallback = { deckId: DECKS[0].id, cpuDeckId: '', level: 'normal' };
     try {
         const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
         return {
             deckId: typeof saved.deckId === 'string' ? saved.deckId : fallback.deckId,
-            cpuDeckId: typeof saved.cpuDeckId === 'string' ? saved.cpuDeckId : '' // CPU のデッキ（空ならおまかせ）
+            cpuDeckId: typeof saved.cpuDeckId === 'string' ? saved.cpuDeckId : '', // CPU のデッキ（空ならおまかせ）
+            level: normalizeLevel(saved.level) // CPU の強さ
         };
     } catch {
         return fallback;
@@ -218,9 +221,14 @@ function renderDeckSelect() {
     document.querySelectorAll('[data-open-cpu-deck-picker]').forEach(button => { button.textContent = selectedCpuDeck()?.name ?? 'おまかせ'; });
 }
 
+function renderLevel() {
+    $('level').innerHTML = CPU_LEVELS.map(level => `<button type="button" role="radio" class="segment-item${level === settings.level ? ' active' : ''}" aria-checked="${level === settings.level}" data-level="${level}">${CPU_LEVEL_LABELS[level]}</button>`).join('');
+}
+
 function showTitle() {
     screen.stop();
     renderDeckSelect();
+    renderLevel();
     // 途中の CPU 戦があれば「続きから」を出す（「CPU と対戦」は新しく始める）
     $('resume-cpu').hidden = !peekSavedCpuGame();
     $('start-cpu').classList.toggle('btn-primary', $('resume-cpu').hidden);
@@ -271,6 +279,7 @@ function playAgain() {
         for (const key of ['deckId', 'cpuDeckId']) {
             if (typeof used[key] === 'string') settings[key] = used[key];
         }
+        settings.level = normalizeLevel(used.level);
     }
     try {
         startCpuGame();
@@ -288,7 +297,7 @@ function startCpuGame() {
     const cpu = selectedCpuDeck() ?? (others.length ? others[Math.floor(Math.random() * others.length)] : DECKS[0]);
     screen.stop();
     const controller = new LocalGameController(
-        { name: currentUser() || 'あなた', decks: [expandDeck(mine), expandDeck(cpu)] },
+        { name: currentUser() || 'あなた', decks: [expandDeck(mine), expandDeck(cpu)], level: settings.level },
         { onUpdate: () => { screen.render(); recordCpuResult(controller); }, onError: message => screen.showError(message) }
     );
     setScene('game');
@@ -342,6 +351,13 @@ const online = new NetplayLobby({
 document.addEventListener('click', event => {
     if (event.target.closest('[data-open-deck-picker]')) openDeckPicker();
     if (event.target.closest('[data-open-cpu-deck-picker]')) openCpuDeckPicker();
+});
+$('level').addEventListener('click', event => {
+    const button = event.target.closest('[data-level]');
+    if (!button) return;
+    settings.level = normalizeLevel(button.dataset.level);
+    saveSettings();
+    renderLevel();
 });
 $('resume-cpu').addEventListener('click', () => {
     tryingDeckId = null;
