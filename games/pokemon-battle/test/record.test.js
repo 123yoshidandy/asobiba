@@ -68,7 +68,7 @@ describe('記録', () => {
         saveRuleWin('g1');
         expect(loadRuleWins()).toEqual(['g1', 'g2']);
         expect(listHtml({ g1: 1 }, ['g1']).includes('◎ ルール勝ち')).toBe(true);
-        expect(listHtml({ g1: 1 }, ['g1']).includes(`◎ 1／${GYMS.length}`)).toBe(true);
+        expect(listHtml({ g1: 1 }, ['g1']).includes(`◎ルール 1／${GYMS.length}`)).toBe(true);
         expect(listHtml({}, []).includes('◎')).toBe(false);
         expect(foeHtml('g1', {}, ['g1']).includes('取得ずみ')).toBe(true);
         expect(recordHtml({ progress: { g1: 1 }, solved: new Set(), best: 0, wins: {}, ruleWins: ['g1'] }).includes('◎ ルール勝ち')).toBe(true);
