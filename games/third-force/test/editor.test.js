@@ -83,14 +83,26 @@ describe('戦術のエディタ', () => {
         expect('boost' in editor.normalized()).toBe(false);
     });
 
-    it('開いた戦術の元は変えず、名前と足した行を反映する', () => {
+    it('開いた戦術の元は変えず、名前とヒントの直しを反映する', () => {
         const source = tactic();
         editor.open(source);
         editor.rename('べつの名前');
-        editor.insertLine({ on: true, when: [{ k: 'chance', n: 20 }], act: { k: 'save' }, wait: 0 }, 0);
-        expect(source.name).toBe('ためし');
+        const fixed = { ...source, rules: [{ on: true, when: [{ k: 'chance', n: 20 }], act: { k: 'save' }, wait: 0 }, ...source.rules] };
+        editor.applyHint({ tactic: fixed, line: 0 });
         expect(source.rules).toHaveLength(1);
+        expect(editor.draft.name).toBe('べつの名前');
         expect(editor.draft.rules).toHaveLength(2);
         expect(body().innerHTML).toContain('recommended');
+        expect(body().innerHTML).toContain('hint-undo');
+        body().click({}, 'hint-undo');
+        expect(editor.draft.rules).toHaveLength(1);
+        expect(body().innerHTML).not.toContain('hint-undo');
+    });
+
+    it('ヒントのあとで手を加えたら、「元に戻す」は出さない', () => {
+        editor.applyHint({ tactic: { ...tactic(), rules: [] }, arm: 'tank' });
+        expect(body().innerHTML).toContain('arm-card recommended');
+        body().click({ arm: 'tank', key: 'advance', value: '"home"' });
+        expect(body().innerHTML).not.toContain('hint-undo');
     });
 });

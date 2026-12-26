@@ -1,11 +1,21 @@
 // ヒントと「試す」を画面の外で回す Web Worker（重い計算で画面を止めない）
-import { suggest, trial } from './cpu-suggest.js';
+import { advise, trial } from './cpu-suggest.js';
 
 self.addEventListener('message', (event) => {
-    const { id, type, tactic, opponent, seeds } = event.data ?? {};
+    const { id, type, tactic, opponent, seeds, condition } = event.data ?? {};
     try {
-        const result = type === 'suggest' ? suggest(tactic, opponent) : trial(tactic, opponent, seeds);
-        self.postMessage({ id, result });
+        if (type === 'advise') {
+            // 途中経過は5戦ごとに返す。やめるときは、画面の側がこの Worker を止める
+            const steps = advise(tactic, opponent, condition);
+            let next = steps.next();
+            while (!next.done) {
+                if (next.value.done % 5 === 0) self.postMessage({ id, progress: next.value });
+                next = steps.next();
+            }
+            self.postMessage({ id, result: next.value });
+            return;
+        }
+        self.postMessage({ id, result: trial(tactic, opponent, seeds) });
     } catch (error) {
         self.postMessage({ id, error: String(error.message ?? error) });
     }

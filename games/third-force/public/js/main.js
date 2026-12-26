@@ -22,6 +22,8 @@ import { createWorkScreen } from './work-screen.js';
 import { createFlowScreen } from './flow-screen.js';
 import { createStageScreen } from './stage-screen.js';
 import { stageById } from './stages.js';
+import { CHALLENGES } from './challenges.js';
+import { createHintScreen } from './hint-screen.js';
 import { createCommandScreen, foeOf } from './command-screen.js';
 import { createCommandBattle, normalizeManual } from './command.js';
 import { KEYS, store, loadRulesets, saveRulesets, newId, MAX_SAVED, migrateSave, loadResume } from './storage.js';
@@ -48,6 +50,7 @@ let editing = null;   // エディタで開いている { id（保存前は null
 let viewSpeed = 1;    // 観る対戦の速さ（指揮の速さとは別）
 let learning = null;   // 手ほどきでエディタ・対戦を開いているときの、課の id
 let challenging = null; // 勝ち抜きから戦術を直しに来たときの、ステージの id
+let binding = false; // しばり挑戦から直しに来た（ヒントは条件を守る直しだけを探す）
 let run = null;       // 再生中の対戦
 let onlineController = null;
 let onlineMatchShown = null; // 再生を始めたオンラインの対戦（matchId）
@@ -73,7 +76,7 @@ function toast(text) {
 function showScene(name) {
     for (const id of ['title', 'tactics', 'league', 'stages', 'editor', 'game', 'submit']) $(`screen-${id}`).hidden = id !== name;
     if (name !== 'league') league.leave(); // 総当たりの計算は、画面を離れたら止める
-    if (name === 'title' || name === 'tactics' || name === 'league') challenging = null;
+    if (name === 'title' || name === 'tactics' || name === 'league') { challenging = null; binding = false; }
     if (name !== 'editor' && name !== 'game') learning = null;
     if (name === 'title') renderTitle();
     if (name === 'tactics') renderTactics();
@@ -453,6 +456,7 @@ function onTacticsClick(event) {
 
 function openEditor(tactic, id, stageId = challenging, lessonId = null, fromLeague = false) {
     stopBattle();
+    hintScreen.close();
     editorFromLeague = fromLeague; // 総当たりから直しに来たら、戻る先は総当たり
     challenging = stageId;
     learning = lessonId;
@@ -531,7 +535,8 @@ function backToStage() {
 }
 
 // 勝ち抜きの相手・前の結果の戦術を、エディタで開く。組み込みは写しにする
-function editForStage(tactic, stageId) {
+function editForStage(tactic, stageId, bind = false) {
+    binding = bind === true;
     const own = rulesets.find((r) => JSON.stringify(r.tactic) === JSON.stringify(tactic));
     openEditor(own ? own.tactic : { ...structuredClone(tactic), name: `${tactic.name}の写し`.slice(0, 16) }, own?.id ?? null, stageId);
 }
@@ -542,7 +547,13 @@ function rival() {
     return stage ? { name: stage.who, tactic: stage.tactic } : { name: levelLabel(settings.level), tactic: cpuTactic(settings.level) };
 }
 
-// 重い計算（試す・ヒント）は Web Worker で回す。使えなければ、その場で計算する
+const hintScreen = createHintScreen({
+    editor, rival, toast,
+    condition: () => (binding && challenging ? CHALLENGES[challenging] : null),
+    sound: (name) => music.play(name)
+});
+
+// 「試す」は Web Worker で回す。使えなければ、その場で計算する（ヒントは hint-screen.js）
 let worker = null;
 let workerSeq = 0;
 const pending = new Map();
@@ -564,7 +575,7 @@ function compute(type, payload) {
             worker.postMessage({ id, type, ...payload });
         });
     } catch {
-        return import('./cpu-suggest.js').then((m) => (type === 'suggest' ? m.suggest(payload.tactic, payload.opponent) : m.trial(payload.tactic, payload.opponent, payload.seeds)));
+        return import('./cpu-suggest.js').then((m) => m.trial(payload.tactic, payload.opponent, payload.seeds));
     }
 }
 
@@ -585,38 +596,6 @@ async function runTrial() {
         box.textContent = error.message;
     } finally {
         $('trial').disabled = false;
-    }
-}
-
-let hintResult = null;
-async function showHint() {
-    let tactic;
-    try { tactic = editor.normalized(); } catch (error) { toast(error.message); music.play('error'); return; }
-    const body = $('hint-body');
-    hintResult = null;
-    $('hint-apply').hidden = true;
-    const { name, tactic: opponent } = rival();
-    body.innerHTML = `<p class="import-text">${name}を相手に、足すと良さそうな 1 行を探しています…</p>`;
-    $('hint-dialog').showModal();
-    music.play('select');
-    $('hint').disabled = true;
-    try {
-        const hint = await compute('suggest', { tactic, opponent });
-        if (!$('hint-dialog').open) return;
-        if (!hint) {
-            body.innerHTML = '<p class="import-text">行がいっぱいです（12 行まで）。</p>';
-            return;
-        }
-        hintResult = hint;
-        const pts = (r) => r.wins + r.draws / 2;
-        body.innerHTML = `<p class="import-text">${hint.index + 1} 行目に足す：</p>
-            <ul class="hint-line"><li class="recommended">${esc(lineText(hint.line))}</li></ul>
-            <p class="import-text">${name}との ${hint.result.games} 戦：勝ち点 ${pts(hint.base)} → ${pts(hint.result)}${hint.improved ? '' : '（今の戦術より良い行は見つかりませんでした）'}</p>`;
-        $('hint-apply').hidden = false;
-    } catch (error) {
-        body.innerHTML = `<p class="import-text">${esc(error.message)}</p>`;
-    } finally {
-        $('hint').disabled = false;
     }
 }
 
@@ -778,7 +757,7 @@ const stages = createStageScreen({
     myTactic,
     options: () => tacticOptions(tacticRef(settings.tactic) ? settings.tactic : 'b:sample'),
     pick: (value) => { settings.tactic = value; saveSettings(); },
-    editTactic: (tactic, stageId, line) => { run = null; editForStage(tactic, stageId); if (line !== undefined) editor.showLine(line); },
+    editTactic: (tactic, stageId, line, bind) => { run = null; editForStage(tactic, stageId, bind); if (line !== undefined) editor.showLine(line); },
     sound: (name) => music.play(name)
 });
 
@@ -904,14 +883,6 @@ function setup() {
     $('editor-back').addEventListener('click', leaveEditor);
     $('save-tactic').addEventListener('click', () => saveEditor());
     $('trial').addEventListener('click', runTrial);
-    $('hint').addEventListener('click', showHint);
-    $('hint-close').addEventListener('click', () => { $('hint-dialog').close(); music.play('cancel'); });
-    $('hint-apply').addEventListener('click', () => {
-        if (!hintResult) return;
-        editor.insertLine(hintResult.line, hintResult.index);
-        $('hint-dialog').close();
-        music.play('place');
-    });
     $('tactic-name').addEventListener('click', () => {
         $('name-input').value = editor.draft.name;
         $('name-dialog').showModal();

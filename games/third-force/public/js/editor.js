@@ -57,9 +57,11 @@ export function createEditor({ onChange = () => {}, onSound = () => {} } = {}) {
     let tab = 'rules';
     let lineIndex = -1;     // シートで開いている行
     let slot = null;        // シートで直している部分（'c0'・'c1'・'act'）
-    let recommended = -1;   // ヒントで足した行（印を付ける）
+    let recommended = -1;   // ヒントで直した行（印を付ける）
+    let recommendedArm = null; // ヒントで直した兵器（印を付ける）
+    let beforeHint = null;  // ヒントを入れる前の戦術。ほかの直しをするまで「元に戻す」で戻せる
 
-    const changed = () => onChange(draft);
+    const changed = () => { beforeHint = null; onChange(draft); };
 
     // ---------- 出撃ルール ----------
 
@@ -118,7 +120,7 @@ export function createEditor({ onChange = () => {}, onSound = () => {} } = {}) {
             const keepOptions = KEEP_FROM.map((k) => `<option value="${k}"${k === card.keepFrom ? ' selected' : ''}>${esc(armName(k))}</option>`).join('');
             const seg = (key, options, current, label) => `<div class="segmented" role="radiogroup">${options.map((v) =>
                 `<button type="button" role="radio" data-arm="${type}" data-key="${key}" data-value="${esc(JSON.stringify(v))}" aria-checked="${v === current}">${esc(label(v))}</button>`).join('')}</div>`;
-            return `<div class="arm-card">
+            return `<div class="arm-card${type === recommendedArm ? ' recommended' : ''}">
                 <div class="arm-head">${armSvg(type, 0, { size: 32 })}<b>${a.name}</b><span class="cost">${a.cost}</span></div>
                 <div class="arm-stats">体力 ${a.life}・攻撃 ${a.attack}・射程 ${a.range}・弾 ${a.bullets}・速さ ${a.speed}${a.onAir ? '・空' : ''}　${esc(a.note)}</div>
                 ${boostRows(type)}
@@ -165,7 +167,8 @@ export function createEditor({ onChange = () => {}, onSound = () => {} } = {}) {
         document.querySelectorAll('#screen-editor .tabs [data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
         $('tactic-name').textContent = draft.name;
         const body = $('editor-body');
-        body.innerHTML = tab === 'rules' ? renderRules() : tab === 'arms' ? renderArms() : renderFormations();
+        const undo = beforeHint ? '<div class="hint-undo"><span>ヒントの直しを入れました</span><button type="button" id="hint-undo" class="tertiary small">元に戻す</button></div>' : '';
+        body.innerHTML = undo + (tab === 'rules' ? renderRules() : tab === 'arms' ? renderArms() : renderFormations());
     }
 
     // ---------- 1行のシート ----------
@@ -261,7 +264,14 @@ export function createEditor({ onChange = () => {}, onSound = () => {} } = {}) {
         const d = button.dataset;
         if (d.sheet === 'close') { $('line-sheet').close(); onSound('cancel'); return; }
         if (d.sheet === 'back') { slot = null; renderSheet(); render(); onSound('select'); return; }
-        if (d.slot) { slot = d.slot; if (slot !== 'act' && !partOf(line, slot)) line.when.push(COND_DEFAULTS.chance()); renderSheet(); onSound('select'); changed(); return; }
+        if (d.slot) {
+            slot = d.slot;
+            // まだない条件を選んだら足す（開いただけなら、変えたことにしない）
+            if (slot !== 'act' && !partOf(line, slot)) { line.when.push(COND_DEFAULTS.chance()); changed(); render(); }
+            renderSheet();
+            onSound('select');
+            return;
+        }
         if (d.removeCond !== undefined) { line.when.splice(Number(d.removeCond), 1); afterEdit('cancel'); return; }
         if (d.op) {
             const i = lineIndex;
@@ -298,9 +308,9 @@ export function createEditor({ onChange = () => {}, onSound = () => {} } = {}) {
     }
 
     function afterEdit(sound) {
+        changed();
         renderSheet();
         render();
-        changed();
         onSound(sound);
     }
 
@@ -311,6 +321,13 @@ export function createEditor({ onChange = () => {}, onSound = () => {} } = {}) {
         if (!button || button.disabled) return;
         const d = button.dataset;
         if (d.line !== undefined) { openLine(Number(d.line)); onSound('select'); return; }
+        if (button.id === 'hint-undo') {
+            if (!beforeHint) return;
+            draft = beforeHint;
+            recommended = -1;
+            recommendedArm = null;
+            return finish('cancel');
+        }
         if (button.id === 'add-line') {
             // 最後の行が「いつでも」の受け皿なら、その上に足す（下に足すと、まず動かない）
             const last = draft.rules.at(-1);
@@ -365,8 +382,8 @@ export function createEditor({ onChange = () => {}, onSound = () => {} } = {}) {
     }
 
     function finish(sound) {
-        render();
         changed();
+        render();
         onSound(sound);
     }
 
@@ -388,19 +405,25 @@ export function createEditor({ onChange = () => {}, onSound = () => {} } = {}) {
             draft = structuredClone(tactic);
             tab = firstTab;
             recommended = -1;
+            recommendedArm = null;
+            beforeHint = null;
             render();
         },
         get draft() { return draft; },
         // 保存する形（正規化して返す。だめなら例外）
         normalized: () => normalizeTactic(draft),
         rename(name) { draft.name = name; changed(); render(); },
-        // ヒントの行を足す（印を付ける）
-        insertLine(line, index) {
-            draft.rules.splice(index, 0, structuredClone(line));
-            recommended = index;
-            tab = 'rules';
+        // ヒントの直しを入れる（直した行か兵器に印を付ける）。名前は変えない
+        applyHint(change) {
+            const previous = draft;
+            draft = { ...structuredClone(change.tactic), name: previous.name };
+            recommended = change.line ?? -1;
+            recommendedArm = change.arm ?? null;
+            tab = change.arm ? 'arms' : 'rules';
             changed();
+            beforeHint = previous;
             render();
+            $('editor-body').querySelector?.('.recommended')?.scrollIntoView({ block: 'center' });
         },
         // i 行目が見える位置にする（結果の「行ごとの働き」から来たとき）
         showLine(i) {
