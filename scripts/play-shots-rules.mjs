@@ -5,7 +5,7 @@ export const RATIOS = [0.5, 0.9];
 // --scenes で選ぶ場面。play は、指定がないときと同じ、途中と終局の画面
 export const SCENES = ['title', 'help', 'lobby', 'first', 'screens', 'play'];
 
-// screens で撮る、そのゲームだけの画面。タイトルから順に click を押し、押すたびに撮る
+// screens で撮る、そのゲームだけの画面。タイトルから順に click を押し、押すたびに撮る（click が配列なら、続けて全部押してから撮る）
 export const SCREENS = {
     'pokemon-battle': [
         { scene: 'ジムめぐりの一覧', name: 'gym', click: '#open-gym' },
@@ -24,6 +24,8 @@ export const SCREENS = {
         { scene: '戦術の一覧', name: 'tactics', click: '#open-tactics', restart: true },
         { scene: '戦術：出撃ルール', name: 'editor', click: '#new-tactic' },
         { scene: '戦術：兵器の動きと強化', name: 'editor-arms', click: '#screen-editor [data-tab="arms"]' },
+        { scene: '総当たり：顔ぶれ', name: 'league-setup', click: ['#open-tactics', '#open-league'], restart: true },
+        { scene: '総当たり：結果', name: 'league', click: ['[data-ref="b:random"]', '[data-ref="b:sample"]', '[data-ref="b:offense"]', '#league-start'] },
         { scene: '手ほどきの一覧', name: 'lessons', click: '#lesson-link', restart: true },
         { scene: '手ほどき：直す画面', name: 'lesson-edit', click: '[data-lesson="save"]' },
         { scene: '手ほどき：対戦', name: 'lesson-battle', click: '#lesson-try' },
