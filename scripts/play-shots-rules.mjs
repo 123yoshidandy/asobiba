@@ -90,6 +90,11 @@ export const SCREENS = {
         { scene: 'ルールのヒント', name: 'trial-advice', click: ['#open-team', '#team-trial', '[data-advice="run"]', '#trial-advice .trial-advice'], wait: 120000, restart: true, store: { 'pokemon-battle.team': OLD_RULES_TEAM } },
         { scene: '詰め問題：一覧', name: 'puzzle', click: '#open-puzzle', restart: true },
         { scene: '詰め問題：盤', name: 'puzzle-board', click: '[data-puzzle="1"]' },
+        // 2手詰め（1手詰めを5問解くと開く）
+        { scene: '2手詰め：一覧', name: 'puzzle2', click: '#open-puzzle', restart: true, scroll: '[data-puzzle="101"]', store: { 'pokemon-battle.puzzle': [1, 2, 3, 4, 5] } },
+        { scene: '2手詰め：盤', name: 'puzzle2-board', click: '[data-puzzle="101"]' },
+        { scene: '2手詰め：相手の動く順とルール', name: 'puzzle2-foe', click: '.cell[data-cx="3"][data-cy="4"]' },
+        { scene: '2手詰め：相手の返しのあと', name: 'puzzle2-second', click: ['.cell[data-cx="2"][data-cy="7"]', '.cell[data-cx="3"][data-cy="9"]', '[data-act="wait"]', '.cell[data-cx="5"][data-cy="6"]', '.cell[data-cx="6"][data-cy="6"]', '[data-act="wait"]', '#turn .phase.mine'], wait: 30000 },
         // 前の場面の途中の対戦が残っているので、開始は2回押す（1回目は押し間違いの確かめ）。最後の .rv-chart は、調べ終わるのを待つため
         { scene: 'ふり返り：一覧', name: 'review', click: ['#start', '#start', '#auto', '#open-review', '.rv-chart'], restart: true, wait: 240000 },
         { scene: 'ふり返り：盤', name: 'review-scene', click: '[data-review="0"]', wait: 20000 },
