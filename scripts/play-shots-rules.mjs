@@ -121,7 +121,14 @@ export const SCREENS = {
         { scene: 'ジムで負けた結果', name: 'gym-lost', click: ['#open-gym', '[data-gym="g4"]', '#foe-start', '.order-tip'], restart: true, wait: 240000, store: { 'pokemon-battle.gym': { g1: 1, g2: 1, g3: 1 }, 'pokemon-battle.team': null, 'pokemon-battle.settings': { level: 'normal', auto: true } } },
         // 最初の編成で四天王2を相手にすると、並び順の勧めはなく、入れ替えの勧めが出る（同じ条件なら同じ結果）
         { scene: '1匹の入れ替えを探す：勧め', name: 'trial-swapin', click: ['#open-gym', '[data-gym="e2"]', '#foe-trial', '[data-order="run"]', '[data-swapin="run"]', '#trial-order .trial-verdict'], restart: true, wait: 120000, store: { 'pokemon-battle.gym': { g1: 1, g2: 1, g3: 1, g4: 1, g5: 1, g6: 1, g7: 1, g8: 1, e1: 1 }, 'pokemon-battle.team': null }, scroll: '#trial-order .trial-verdict' },
-        { scene: '1匹の入れ替えを探す：入れたあと', name: 'trial-swapin-applied', click: '[data-swapin="apply"]', scroll: '#trial-order .trial-verdict' }
+        { scene: '1匹の入れ替えを探す：入れたあと', name: 'trial-swapin-applied', click: '[data-swapin="apply"]', scroll: '#trial-order .trial-verdict' },
+        // リーグ戦（チャンピオンを突破すると開く）
+        { scene: 'リーグ戦：ジムの一覧の行', name: 'league-row', click: '#open-gym', restart: true, store: { 'pokemon-battle.gym': { g1: 1, g2: 1, g3: 1, g4: 1, g5: 1, g6: 1, g7: 1, g8: 1, e1: 1, e2: 1, e3: 1, e4: 1, champion: 1 }, 'pokemon-battle.team': null, 'pokemon-battle.settings': { level: 'normal', auto: true } } },
+        { scene: 'リーグ戦：挑む前', name: 'league-intro', click: '[data-league]' },
+        { scene: 'リーグ戦：次の相手', name: 'league-ready', click: '#league-buttons [data-do="new"]' },
+        { scene: 'リーグ戦：対戦', name: 'league-battle', click: '#league-buttons [data-do="battle"]' },
+        { scene: 'リーグ戦：終わった挑戦', name: 'league-over', click: ['#open-gym', '[data-league]'], restart: true, store: { 'pokemon-battle.league': { v: 1, seed: 3, phase: 'over', wins: 2, before: 4, team: OLD_RULES_TEAM, battle: null }, 'pokemon-battle.league-best': { v: 1, wins: 5, clears: 1, team: OLD_RULES_TEAM } } },
+        { scene: '記録：リーグ戦', name: 'record-league', click: ['#open-record', '.record-team summary'], restart: true, scroll: '.record-team' }
     ],
     'third-force': [
         { scene: '勝ち抜きの一覧', name: 'stages', click: '#open-stages' },
