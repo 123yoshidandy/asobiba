@@ -59,7 +59,7 @@ export function orderHtml({ team, running, result = null, applied = false }, dis
     const next = result.order.map(i => team[i]);
     const rate = (wins) => percent(wins / result.games);
     return `<p class="trial-verdict" role="status">${applied ? '並びを入れました。' : '勝ちやすい並びがありました。'}</p>
-        <p class="ucond">同じ${result.games}戦で確かめ直すと、今の並び ${rate(result.before)} → この並び ${rate(result.after)}（自分の側は戦術ルール）</p>
+        <p class="ucond">同じ${result.games}戦で確かめ直すと、${applied ? '元' : '今'}の並び ${rate(result.before)} → この並び ${rate(result.after)}（自分の側は戦術ルール）</p>
         <div class="team-board">${boardHtml(next, null, true)}</div>
         <p class="ucond">左から：${names(next.map(t => t.id))}</p>
         ${applied ? button('undo', '元の並びに戻す') : button('apply', 'この並びを入れる')}`;

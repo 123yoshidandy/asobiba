@@ -44,6 +44,7 @@ describe('並び順を探す', () => {
         expect(html.includes('data-order="apply"') && html.includes('20%') && html.includes('60%')).toBe(true);
         expect(html.includes('data-pos')).toBe(false);
         expect(orderHtml({ team, result, applied: true }).includes('data-order="undo"')).toBe(true);
+        expect(html.includes('今の並び 20%') && orderHtml({ team, result, applied: true }).includes('元の並び 20%')).toBe(true);
         const unsure = orderHtml({ team, result: { ...result, better: false } });
         expect(unsure.includes('はっきりしません') && !unsure.includes('data-order="apply"')).toBe(true);
     });
