@@ -21,7 +21,7 @@ function winHtml(id, team) {
     if (team === undefined) return '<p class="ucond record-note">勝った編成は残っていません（もう一度勝つと残ります）。</p>';
     if (team === false) return '<p class="ucond record-note">残っている編成は、今は使えません（もう一度勝つと置き換わります）。</p>';
     return `<details class="species-fold record-team"><summary>勝った編成：${team.map(t => SPECIES[t.id].short).join(' ')}</summary>
-        <ul>${team.map(memberText).join('')}</ul><button type="button" class="act" data-use="${id}">この編成を使う</button></details>`;
+        <button type="button" class="act" data-use="${id}">この編成を使う</button><ul>${team.map(memberText).join('')}</ul></details>`;
 }
 
 // wins：loadWins() の結果。undo：直前に入れた編成のジム（元に戻すボタンを出す）
