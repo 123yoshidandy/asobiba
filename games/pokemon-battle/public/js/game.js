@@ -433,7 +433,6 @@ export default class Game {
         t.fainted = t.hp === 0;
         Object.assign(event, { damage, eff, fainted: t.fainted });
         const more = [];
-        if (hit.tags.length) more.push(`（${hit.tags.join('・')}）`);
         if (hit.veil) t.veil = false;
         if (hit.endure === 'item') t.itemUsed = true;
         if (hit.absorb && this.healUnit(1 - seat, target, t.maxHp / 4)) more.push(`${t.name} は回復した`);
@@ -467,8 +466,10 @@ export default class Game {
             }
             if (this.ver >= 3) this.afterHit(seat, i, target, moveId, more);
         }
-        const effText = eff === 0 ? '（こうかが ないようだ）' : eff > 1 ? '（こうかは ばつぐんだ）' : eff < 1 ? '（こうかは いまひとつ）' : '';
-        note(`に ${damage}${effText}${t.fainted ? `。${t.name} は たおれた` : ''}${more.length ? `。${more.join('。')}` : ''}`);
+        // 相性と、効いた特性・持ち物は、ダメージの後ろにまとめて添える
+        const effWord = eff === 0 ? 'こうかが ないようだ' : eff > 1 ? 'こうかは ばつぐんだ' : eff < 1 ? 'こうかは いまひとつ' : '';
+        const about = [effWord, ...hit.tags].filter(Boolean).join('・');
+        note(`に ${damage}${about ? `（${about}）` : ''}${t.fainted ? `。${t.name} は たおれた` : ''}${more.length ? `。${more.join('。')}` : ''}`);
     }
 
     // 版3：当てたあとの特性と持ち物
