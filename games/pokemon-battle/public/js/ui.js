@@ -24,7 +24,7 @@ import { startReview } from './review-thread.js';
 import { reviewHtml, turningHtml } from './review-view.js';
 import { createGameView } from './game-view.js';
 import { introHtml, draftHtml, readyHtml, swapHtml, overHtml, overLine } from './factory-view.js';
-import PuzzleController, { puzzleById, loadSolved, recordSolved, isOpenPuzzle } from './puzzle.js';
+import PuzzleController, { puzzleById, puzzleNo, loadSolved, loadSolved2, recordSolved, isOpenPuzzle, isOpenPuzzle2, canPlay } from './puzzle.js';
 import { puzzleListHtml, puzzleForecast } from './puzzle-view.js';
 import { saveWin, loadWins, isRuleOnly, loadRuleWins, saveRuleWin, BIND_TEAMS_KEY } from './record.js';
 import { loadStash, putStash, keepSpot } from './stash.js';
@@ -32,6 +32,7 @@ import { boardHtml, boardNote, swapOrder } from './team-board.js';
 import { BINDS, brokenBind, keptBind, loadBindWins, saveBindWin } from './bind.js';
 import { recordHtml } from './record-view.js';
 import { PUZZLES } from './puzzle-data.js';
+import { PUZZLES2 } from './puzzle2-data.js';
 import LeagueScreen from './league-ui.js';
 import { isLeagueOpen, loadLeagueBest } from './league.js';
 import { startTrial } from './trial-thread.js';
@@ -313,7 +314,7 @@ export default class UI {
 
     renderRecord() {
         const run = Factory.loadRun();
-        $('record-body').innerHTML = recordHtml({ progress: loadProgress(), solved: loadSolved(), best: Factory.loadBest(), longest: Factory.loadLongest(), running: run && run.phase !== 'over' ? run.streak : 0, wins: loadWins(), bindTeams: loadWins(BIND_TEAMS_KEY), ruleWins: loadRuleWins(), bindWins: loadBindWins(), undo: this.undoable()?.gym, league: isLeagueOpen() ? loadLeagueBest() : null });
+        $('record-body').innerHTML = recordHtml({ progress: loadProgress(), solved: loadSolved(), solved2: loadSolved2(), best: Factory.loadBest(), longest: Factory.loadLongest(), running: run && run.phase !== 'over' ? run.streak : 0, wins: loadWins(), bindTeams: loadWins(BIND_TEAMS_KEY), ruleWins: loadRuleWins(), bindWins: loadBindWins(), undo: this.undoable()?.gym, league: isLeagueOpen() ? loadLeagueBest() : null });
     }
 
     // 元に戻せるのは、入れた編成をそのまま持っている間だけ（直したあとに戻すと、直しが消える）
@@ -468,15 +469,17 @@ export default class UI {
         this.leaveGame();
         this.showScreen('puzzle');
         const solved = loadSolved();
-        $('puzzle-list').innerHTML = puzzleListHtml(solved);
+        const solved2 = loadSolved2();
+        $('puzzle-list').innerHTML = puzzleListHtml(solved, solved2);
         // まだ解いていない問題が見える位置で開く
-        const next = PUZZLES.find(p => !solved.has(p.id) && isOpenPuzzle(p.id, solved));
+        const next = PUZZLES.find(p => !solved.has(p.id) && isOpenPuzzle(p.id, solved))
+            ?? PUZZLES2.find(p => !solved2.has(p.id) && isOpenPuzzle2(p.id, solved, solved2));
         if (next) $('puzzle-list').querySelector(`[data-puzzle="${next.id}"]`)?.scrollIntoView({ block: 'center' });
         this.guardUntil = performance.now() + GUARD_MS;
     }
 
     startPuzzle(id) {
-        if (!puzzleById(id) || !isOpenPuzzle(id, loadSolved())) return this.showPuzzles();
+        if (!puzzleById(id) || !canPlay(id)) return this.showPuzzles();
         this.beginGame(new PuzzleController(id, {
             onUpdate: () => this.update(),
             onError: (message) => {
@@ -501,10 +504,16 @@ export default class UI {
         const solved = v.result.winner === 0;
         const next = solved ? puzzleById(id + 1) : null;
         const left = v.sides[1].units.filter(u => !u.fainted).length;
+        const two = this.controller.def.turns === 2;
+        const count = (two ? PUZZLES2 : PUZZLES).length;
+        const last = !two && canPlay(PUZZLES2[0].id) ? '1手詰めはこれが最後です。一覧の下に2手詰めがあります。' : 'これが最後の問題です。';
+        const done = next ? `${two ? '2手詰め' : ''}${count}問のうち、${puzzleNo(id)}問目を解きました。` : last;
+        const failed = v.sides[0].units.every(u => u.fainted) ? '味方が全員たおれました。相手の動きを読んで、置き方を変えてみましょう。'
+            : `相手が ${left} 体残りました。${two ? '相手の返しを読んで、1回目の動きを変えてみましょう。' : '順番や当てる相手を変えてみましょう。'}`;
         this.openSheet({
             kind: 'result',
             title: solved ? '解けた！' : 'あと少し',
-            html: `<p class="sheet-text">${solved ? (next ? `${PUZZLES.length}問のうち、${id}問目を解きました。` : 'これが最後の問題です。') : `相手が ${left} 体残りました。順番や当てる相手を変えてみましょう。`}</p>`,
+            html: `<p class="sheet-text">${solved ? done : failed}</p>`,
             items: [
                 ...(next ? [{ label: '次の問題', primary: true, run: () => this.startPuzzle(next.id) }] : []),
                 ...(solved ? [] : [{ label: 'やり直す', primary: true, run: () => this.rewindPuzzle(0) }, { label: '1手戻す', run: () => this.rewindPuzzle() }]),
@@ -1807,7 +1816,7 @@ export default class UI {
         $('auto').hidden = !!this.controller.puzzle;
         const me = this.you;
         const phaseText = v.result ? '決着' : v.phase === 'setup' ? '編成中' : v.current === me ? 'あなたのフェイズ' : `${escapeHtml(v.players[v.current].name)}のフェイズ`;
-        $('turn').innerHTML = `<b>${v.phase === 'setup' ? '準備' : this.controller.puzzle ? `詰め ${this.controller.puzzle}` : this.controller.factory || this.controller.league ? `${this.controller.factory ?? this.controller.league}戦目 ターン${v.round}` : this.controller.gym ? `ターン ${v.round}` : `ターン ${v.round}/${v.maxRounds}`}</b><span class="phase ${v.current === me ? 'mine' : 'foe'}">${phaseText}</span>${this.controller.gym ? this.gymGoals(v.round) : ''}`;
+        $('turn').innerHTML = `<b>${v.phase === 'setup' ? '準備' : this.controller.puzzle ? (this.controller.def.turns === 2 ? `2手詰め${puzzleNo(this.controller.puzzle)}・${v.round}/2` : `詰め ${this.controller.puzzle}`) : this.controller.factory || this.controller.league ? `${this.controller.factory ?? this.controller.league}戦目 ターン${v.round}` : this.controller.gym ? `ターン ${v.round}` : `ターン ${v.round}/${v.maxRounds}`}</b><span class="phase ${v.current === me ? 'mine' : 'foe'}">${phaseText}</span>${this.controller.gym ? this.gymGoals(v.round) : ''}`;
         this.renderBoard();
         this.renderPanel();
     }
@@ -1924,7 +1933,10 @@ export default class UI {
         } else if (this.inspect) {
             const u = v.sides[this.inspect.seat].units[this.inspect.unit];
             const own = this.inspect.seat === me;
-            info = unitInfo(u, own) + condition(u) + `<div class="umoves">${u.moves.map(m => `<span class="mv">${moveLine(m)}</span>`).join('')}</div>`
+            // 2手詰めの相手は、動く順と戦術ルールを見せる（読むための手がかり）
+            const plan = !own && this.controller.def?.turns === 2
+                ? `<div class="urules">動く順 ${this.inspect.unit + 1}番目　${escapeHtml(rulesText(this.controller.def.foe[this.inspect.unit].rules))}</div>` : '';
+            info = unitInfo(u, own) + plan + condition(u) + `<div class="umoves">${u.moves.map(m => `<span class="mv">${moveLine(m)}</span>`).join('')}</div>`
                 + (own && u.rules ? `<div class="urules">${escapeHtml(rulesText(u.rules))}</div>` : '');
             if (this.isMyTurn() && !this.autoOn && !this.autoOnce) actions = this.phaseButtons();
         } else if (this.land) {
@@ -1932,7 +1944,10 @@ export default class UI {
             if (this.isMyTurn() && !this.autoOn && !this.autoOnce) actions = this.phaseButtons();
         } else if (this.isMyTurn() && this.controller.puzzle) {
             const p = this.controller.def;
-            info = `<p class="status">${p.title}</p><p class="ucond">${p.note}</p><p class="ucond">このフェイズで相手を全員たおします。命中50%より高い技は必ず当たり、ダメージは決まった値です。</p>`;
+            const goal = p.turns === 2
+                ? `2回目のフェイズまでに全員たおします。相手は ${v.sides[1 - me].units.map(o => o.short).join('→')} の順に動きます（押すとルールが見られます）。ダメージは決まった値です。`
+                : 'このフェイズで相手を全員たおします。命中50%より高い技は必ず当たり、ダメージは決まった値です。';
+            info = `<p class="status">${p.title}</p><p class="ucond">${p.note}</p><p class="ucond">${goal}</p>`;
             actions = this.puzzleButtons();
         } else if (this.isMyTurn()) {
             const left = v.sides[me].units.filter(u => !u.fainted && !u.acted).length;
@@ -1940,6 +1955,7 @@ export default class UI {
             if (!this.autoOn && !this.autoOnce) actions = this.phaseButtons();
         } else if (!v.result) {
             info = `<p class="status">${escapeHtml(v.players[v.current].name)} のフェイズです。ポケモンを押すと詳しく見られます</p>`;
+            if (this.controller.puzzle) actions = this.puzzleButtons();
         } else {
             info = `<p class="status">${v.result.winner === null ? '引き分け' : v.result.winner === me ? 'あなたの勝ち' : 'あなたの負け'}</p>`;
         }
