@@ -7,6 +7,7 @@ import { CPU_LEVEL_LABELS } from './cpu-levels.js';
 import { gymById } from './gym.js';
 import { gymLabel } from './gym-view.js';
 import { brokenBind } from './bind.js';
+import { boardHtml } from './team-board.js';
 import { CONTROLS, standouts, topFoes, winRate, isLuck, trialGames, teamSig } from './trial.js';
 
 const typeBg = (types) => {
@@ -45,6 +46,23 @@ export function compareRowsHtml({ entries, rows, gym, done, running, swapped = n
         ${at === null ? '' : `<button type="button" class="act" data-swap="${at}"${running ? ' disabled' : ''}>入れ替える</button>`}</div>`).join('');
     const note = swapped === null ? '' : `<p class="ucond" role="status">控え${swapped + 1}と入れ替えました。控え${swapped + 1}の「入れ替える」で戻せます。</p>`;
     return `${verdict}${note}${items}`;
+}
+
+// 並び順を探した結果。state：{ team（探し始めたときの並び）, running, result, applied }
+export function orderHtml({ team, running, result = null, applied = false }, disabled = false) {
+    const button = (act, label) => `<button type="button" class="act" data-order="${act}"${disabled ? ' disabled' : ''}>${label}</button>`;
+    if (running) return button('stop', '並び順を探すのを止める');
+    if (!result) return button('run', '合う並び順を探す');
+    if (!result.better) {
+        return `<p class="ucond" role="status">${result.order ? '今の並びとの差は、はっきりしません。今のままにします。' : '今の並びより良さそうなものは、見つかりませんでした。'}</p>`; // 同じ条件なら同じ結果なので、探し直すボタンは出さない
+    }
+    const next = result.order.map(i => team[i]);
+    const rate = (wins) => percent(wins / result.games);
+    return `<p class="trial-verdict" role="status">${applied ? '並びを入れました。' : '勝ちやすい並びがありました。'}</p>
+        <p class="ucond">同じ${result.games}戦で確かめ直すと、今の並び ${rate(result.before)} → この並び ${rate(result.after)}（自分の側は戦術ルール）</p>
+        <div class="team-board">${boardHtml(next, null, true)}</div>
+        <p class="ucond">左から：${names(next.map(t => t.id))}</p>
+        ${applied ? button('undo', '元の並びに戻す') : button('apply', 'この並びを入れる')}`;
 }
 
 // 並び順を無視した編成の見分け
