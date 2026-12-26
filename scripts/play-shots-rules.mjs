@@ -221,7 +221,12 @@ export const SCREENS = {
         { scene: '詰め戦術：第1問', name: 'puzzle-first', click: ['[data-puzzle="guard"]', '[data-card="1"]', '[data-card="4"]'] },
         { scene: '詰め戦術：外れ', name: 'puzzle-miss', click: ['#puzzle-go', '#skip', '#puzzle-result-title'] },
         { scene: '詰め戦術：正解', name: 'puzzle-solved', click: ['#puzzle-result-buttons [data-go="think"]', '[data-move="1"][data-at="0"]', '#puzzle-go', '#skip', '#puzzle-result-title'] },
-        { scene: '詰め戦術：4行の問題', name: 'puzzle-final', click: ['#open-stages', '#stages-puzzles', '[data-puzzle="final"]', '[data-card="1"]', '[data-card="4"]', '[data-card="2"]', '[data-card="3"]'], restart: true, store: { 'thirdforce.puzzles': { v: 1, done: ['life'] } } }
+        { scene: '詰め戦術：4行の問題', name: 'puzzle-final', click: ['#open-stages', '#stages-puzzles', '[data-puzzle="final"]', '[data-card="1"]', '[data-card="4"]', '[data-card="2"]', '[data-card="3"]'], restart: true, store: { 'thirdforce.puzzles': { v: 1, done: ['life'] } } },
+        // 連破（上の12人を突破すると開く）
+        { scene: '連破：開く前の入口', name: 'streak-locked', click: '#open-stages', restart: true, store: { 'thirdforce.stages': { v: 1, stars: { wave: 1 } } } },
+        { scene: '連破：始める前', name: 'streak', click: ['#open-stages', '#stages-streak'], restart: true, store: { 'thirdforce.stages': { v: 1, stars: { wave: 1, edge: 1, wall: 1, sky: 1, decoy: 1, air: 1, fort: 1, charge: 1, tide: 1, range: 1, counter: 1, boss: 1 } }, 'thirdforce.settings': { tactic: 'b:sample' } } },
+        { scene: '連破：結果', name: 'streak-result', click: ['#streak-start', '#streak-skip', '#streak-summary .streak-count'], wait: 60000 },
+        { scene: '連破：直す画面', name: 'streak-edit', click: '[data-streak="edit"]' }
     ]
 };
 
