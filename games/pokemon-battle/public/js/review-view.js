@@ -1,0 +1,33 @@
+/**
+ * ふり返りの画面の中身。HTML の文字列を返すだけ
+ */
+
+// 形勢の目盛りを、ことばにする
+export const balanceWord = (value) => (value >= 25 ? '大きく有利' : value >= 8 ? '有利' : value > -8 ? '互角' : value > -25 ? '不利' : '大きく不利');
+export const lossWord = (loss) => (loss >= 50 ? '勝ち負けに関わる' : loss >= 1.5 ? 'とても大きい' : loss >= 1 ? '大きい' : 'やや大きい');
+const signed = (n) => (n > 0 ? `+${n}` : `${n}`);
+const luckWord = (total) => (total >= 0.6 ? 'あなたに味方した' : total <= -0.6 ? '相手に味方した' : 'ほぼ互角だった');
+
+// ターンの終わりごとの戦力の差。右へ伸びる（塗り）が有利、左へ伸びる（しま）が不利
+function chart(points) {
+    const rows = points.map(p => {
+        const width = Math.min(50, Math.abs(p.value) / 2);
+        return `<li><span class="rv-turn">${p.turn}ターン</span>
+            <span class="rv-track" aria-hidden="true"><i class="${p.value >= 0 ? 'up' : 'down'}" style="width:${width}%"></i></span>
+            <span class="rv-value">${signed(p.value)} ${balanceWord(p.value)}</span></li>`;
+    }).join('');
+    return `<ol class="rv-chart">${rows}</ol>`;
+}
+
+export function reviewHtml({ points, picks, luck }) {
+    const list = picks.length
+        ? picks.map((p, i) => `<button type="button" class="rv-pick" data-review="${i}">
+            <b>${p.turn}ターン目・差が${lossWord(p.loss)}</b>
+            <span>実際：${p.actualText}${p.auto ? '（戦術ルール）' : ''}</span>
+            <span>おすすめ：${p.bestText}</span>
+            ${p.luck.length ? `<span>運：${p.luck.join('。')}</span>` : ''}</button>`).join('')
+        : '<p>大きな失敗はありませんでした。</p>';
+    return `<h3>ほかの手もあった場面</h3>${list}
+        <h3>戦力の差（残っている数と HP）</h3><p class="rv-note">右（塗り）が有利、左（しま）が不利。±100 が6匹ぶんの差です。勝率ではありません。</p>${chart(points)}
+        <h3>運</h3><p>乱数は${luckWord(luck.total)}。外れた技：あなた ${luck.misses} 回・相手 ${luck.foeMisses} 回。</p>`;
+}

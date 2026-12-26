@@ -19,6 +19,10 @@ import { loadTeam, saveTeam, defaultTeam } from './team.js';
 import { gymById, nextGym, isOpen, loadProgress, recordGym } from './gym.js';
 import { listHtml, foeHtml, resultHtml, gymLabel } from './gym-view.js';
 import * as Factory from './factory.js';
+import Game from './game.js';
+import { startReview } from './review-thread.js';
+import { reviewHtml } from './review-view.js';
+import { createGameView } from './game-view.js';
 import { introHtml, draftHtml, readyHtml, swapHtml, overHtml } from './factory-view.js';
 import { HELP_HTML } from './help.js';
 import { music } from './music.js';
@@ -114,6 +118,7 @@ export default class UI {
         this.foeId = null;       // 紹介を開いている相手（ジムめぐり）
         this.teamReturn = null;  // 編成から戻る先（'foe' なら相手の紹介）
         this.run = null;         // バトルファクトリーの挑戦
+        this.review = null;      // ふり返り：{ record, data, stop, at（盤で見ている場面）, side }
         this.picks = [];         // 借りる候補の選び
         this.trade = { own: null, foe: null }; // 入れ替えの選び
         ['home', 'open-help-game', 'open-log'].forEach(id => {
@@ -199,6 +204,7 @@ export default class UI {
     }
 
     showTitle() {
+        this.endReview();
         this.controller?.stop();
         this.controller = null;
         this.autoTimer?.();
@@ -374,6 +380,7 @@ export default class UI {
 
     // 対戦の画面から来ることもあるので、対戦は片づける
     leaveGame() {
+        this.endReview();
         this.controller?.stop();
         this.controller = null;
         this.autoTimer?.();
@@ -460,6 +467,7 @@ export default class UI {
 
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
     beginGame(controller) {
+        this.endReview();
         if (this.controller !== controller) this.controller?.stop();
         this.resultTimer?.();
         this.resultTimer = null;
@@ -666,7 +674,7 @@ export default class UI {
             if (b && !b.disabled && !this.guarded(event)) this.doAct(b.dataset.act, b.dataset);
         });
         $('overlay').addEventListener('click', event => {
-            if (event.target === $('overlay') && !['result', 'slot'].includes(this.sheetKind)) this.closeSheet();
+            if (event.target === $('overlay') && !['result', 'slot', 'review'].includes(this.sheetKind)) this.closeSheet();
         });
         $('sheet-buttons').addEventListener('click', event => {
             const item = event.target.closest('[data-i]');
@@ -685,6 +693,7 @@ export default class UI {
 
     isMyTurn() {
         const v = this.view;
+        if (this.review?.at !== undefined) return false; // ふり返りで盤を見ている間は、操作を受けない
         return !!v && !v.result && v.phase === 'battle' && v.current === v.you && !!this.controller?.canControl(v.you);
     }
 
@@ -787,7 +796,7 @@ export default class UI {
 
     tapCell(x, y) {
         const v = this.view;
-        if (!v?.sides) return;
+        if (!v?.sides || this.review?.at !== undefined) return;
         const hit = this.unitAt(x, y);
         if (!this.isMyTurn() || this.settings.auto || this.autoOnce) {
             if (hit) this.showInspect(hit);
@@ -872,6 +881,8 @@ export default class UI {
     }
 
     doAct(act, data) {
+        if (act === 'review-actual' || act === 'review-best') return this.showScene(this.review.at, act.slice(7));
+        if (act === 'review-back') return this.openReviewList();
         if (act === 'result') return this.openResult();
         if (act === 'again') return void (this.controller?.isOnline ? this.online.rematch() : this.playAgain()); // 結果のシートの「もう一度」と同じ
         // 編成フェーズの「編成を決める」は、自分の手番でなくても開く
@@ -1085,6 +1096,7 @@ export default class UI {
         }
         const autoRunning = this.isMyTurn() && (this.settings.auto || this.autoOnce) && !this.sel;
         if (autoRunning) actions = `<button type="button" class="act ghost" data-act="stop">${this.settings.auto ? 'AUTO を切る' : 'おまかせをやめる'}</button>`;
+        if (this.review?.at !== undefined) return this.renderScene();
         const last = v.logs.at(-1);
         $('panel').classList.toggle('picking', !!(this.sel && this.isMyTurn()));
         const attacks = v.phase === 'battle' ? rivalAttacks(v) : [];
@@ -1214,6 +1226,7 @@ export default class UI {
         const gym = this.controller?.isOnline ? null : this.controller?.gym;
         const next = gym && r.winner === me ? nextGym(gym) : null;
         if (!this.controller?.isOnline && this.controller?.factory) return this.openFactoryResult(title, row(me) + row(1 - me));
+        const review = this.reviewItem();
         this.openSheet({
             kind: 'result',
             title: gym && r.winner === me ? '突破！' : title,
@@ -1224,6 +1237,7 @@ export default class UI {
                 // オンラインは、ロビーを出し、ホストの「もう一度」で再戦する
                 { label: 'もう一度', primary: !next, run: () => (this.controller?.isOnline ? this.online.rematch() : this.playAgain()) },
                 { label: 'ホーム', id: 'result-home', run: () => (this.controller?.isOnline ? this.online.leave() : this.showTitle()) },
+                ...review,
                 { label: '盤面を見る', run: () => this.closeSheet() }
             ]
         });
@@ -1239,9 +1253,118 @@ export default class UI {
             items: [
                 { label: won ? '入れ替えへ' : 'ファクトリーへ', primary: true, run: () => this.showFactory() },
                 { label: 'ホーム', id: 'result-home', run: () => this.showTitle() },
+                ...this.reviewItem(),
                 { label: '盤面を見る', run: () => this.closeSheet() }
             ]
         });
+    }
+
+    // ---- ふり返り ----
+
+    // 結果の窓のボタン。版3の、この端末の対戦だけ（オンラインは記録が手元になく、前の版は特性のない決まりのため）
+    reviewItem() {
+        const c = this.controller;
+        if (c?.isOnline || !c?.game?.isOver() || c.game.ver < 3) return [];
+        return [{ label: 'ふり返り', id: 'open-review', run: () => this.openReview() }];
+    }
+
+    openReview() {
+        if (this.sheetKind === 'review') return;
+        const record = this.controller.game.persist();
+        if (this.review?.data) return this.openReviewList();
+        this.endReview();
+        this.review = { record, data: null };
+        music.play('select');
+        this.openSheet({
+            kind: 'review',
+            title: 'ふり返り',
+            html: '<p class="sheet-text" id="review-progress" role="status">調べています…</p><progress id="review-bar" class="rv-bar" max="1" value="0"></progress>',
+            items: [{ label: 'やめる', run: () => { this.endReview(); this.openResult(); } }]
+        });
+        const current = this.review;
+        current.stop = startReview(record, 0, {
+            onProgress: ({ done, total }) => {
+                if (this.review !== current || this.sheetKind !== 'review') return;
+                $('review-progress').textContent = `調べています… ${done}/${total}手`;
+                $('review-bar').value = done / total;
+            },
+            onDone: (data) => {
+                if (this.review !== current) return;
+                current.data = data;
+                this.openReviewList();
+            },
+            onError: () => {
+                if (this.review !== current) return;
+                this.endReview();
+                this.openResult();
+                this.toast('ふり返りを作れませんでした');
+            }
+        });
+    }
+
+    // 調べた内容の一覧。盤で見ていたら、終局の盤に戻す
+    openReviewList() {
+        if (!this.review?.data) return;
+        if (this.review.at !== undefined) {
+            delete this.review.at;
+            this.hint = null;
+            this.view = this.controller.getView();
+            this.render();
+        }
+        this.openSheet({
+            kind: 'review',
+            title: 'ふり返り',
+            html: reviewHtml(this.review.data),
+            items: [{ label: '結果に戻る', primary: true, run: () => this.openResult() }]
+        });
+        $('sheet-body').scrollTop = 0;
+        const guard = performance.now() + GUARD_MS;
+        $('sheet-body').onclick = (event) => {
+            const pick = event.target.closest('[data-review]');
+            if (!pick || (event.detail > 0 && performance.now() < guard)) return;
+            this.showScene(Number(pick.dataset.review), 'actual');
+        };
+    }
+
+    // 選んだ場面の盤を、今の描画で出す。side は 'actual'（実際の手）か 'best'（おすすめ）
+    showScene(at, side) {
+        const { record, data } = this.review;
+        const pick = data.picks[at];
+        const past = Game.replay(record.players, record.options, record.commands.slice(0, pick.index));
+        this.closeSheet();
+        this.sel = null;
+        this.inspect = null;
+        this.land = null;
+        this.review.at = at;
+        this.review.side = side;
+        this.view = createGameView(past, 0);
+        const action = side === 'best' ? pick.best : pick.actual;
+        // 盤の印は、ヒントと同じ（動くポケモン・行き先・相手）
+        this.hint = { key: this.hintKey(), command: action.type === 'end' ? {} : action };
+        this.render();
+    }
+
+    renderScene() {
+        const { data, at, side } = this.review;
+        const pick = data.picks[at];
+        const button = (act, label, on) => `<button type="button" class="act${on ? ' on' : ''}" data-act="${act}" aria-pressed="${on}">${label}</button>`;
+        $('panel').classList.remove('picking');
+        $('info').innerHTML = `<p class="status">${pick.turn}ターン目：${side === 'best' ? 'おすすめの手' : '実際の手'}</p><p class="ucond">${side === 'best' ? pick.bestText : pick.actualText}</p>`
+            + (side === 'actual' && pick.luck.length ? `<p class="ucond">運：${pick.luck.join('。')}</p>` : '');
+        this.shownButtons = 'review';
+        $('actions').innerHTML = button('review-actual', '実際の手', side === 'actual') + button('review-best', 'おすすめ', side === 'best') + button('review-back', '一覧へ', false);
+        $('hint').disabled = true;
+    }
+
+    endReview() {
+        const review = this.review;
+        if (!review) return;
+        review.stop?.();
+        this.review = null;
+        if (review.at !== undefined) {
+            this.hint = null;
+            if (this.controller) this.view = this.controller.getView();
+        }
     }
 
     toast(message) {
