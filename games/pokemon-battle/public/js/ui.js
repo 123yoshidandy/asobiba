@@ -34,7 +34,7 @@ import { recordHtml } from './record-view.js';
 import { PUZZLES } from './puzzle-data.js';
 import { startTrial } from './trial-thread.js';
 import { emptyStats, trialGames, previousRecord, loadHistory, recordTrial, compareEntries, compareGames } from './trial.js';
-import { trialSetupHtml, trialResultHtml, compareRowsHtml, orderHtml } from './trial-view.js';
+import { trialSetupHtml, trialResultHtml, compareRowsHtml, orderHtml, swapinHtml } from './trial-view.js';
 import { startAdvice } from './advice-thread.js';
 import { applyChange } from './advice.js';
 import { adviceHtml, searchText } from './advice-view.js';
@@ -914,13 +914,18 @@ export default class UI {
             else this.runCompare();
         });
         $('trial-order').addEventListener('click', event => {
-            const button = event.target.closest('[data-order]');
+            const button = event.target.closest('[data-order], [data-swapin]');
             if (!button || button.disabled || this.guarded(event)) return;
-            const act = button.dataset.order;
+            const { order, swapin } = button.dataset;
+            const act = order ?? swapin;
             music.play(act === 'stop' || act === 'undo' ? 'cancel' : 'select');
-            if (act === 'run') this.runOrder();
-            else if (act === 'stop') this.stopOrder();
-            else this.applyOrder(act === 'apply');
+            if (order) {
+                if (act === 'run') this.runOrder();
+                else if (act === 'stop') this.stopSearch('order', '並び順を探すのを止めました');
+                else this.applyOrder(act === 'apply');
+            } else if (act === 'run') this.runSwapin();
+            else if (act === 'stop') this.stopSearch('swapin', '入れ替えを探すのを止めました');
+            else this.applySwapin(act === 'apply');
         });
         $('trial-result').addEventListener('click', event => {
             const button = event.target.closest('[data-swap]');
@@ -1005,6 +1010,8 @@ export default class UI {
     clearResults() {
         this.order?.stop?.();
         this.order = null;
+        this.swapin?.stop?.();
+        this.swapin = null;
         this.trial?.stop?.();
         this.trial = null;
         this.compare?.stop?.();
@@ -1018,7 +1025,7 @@ export default class UI {
         const box = $('trial-advice');
         box.hidden = this.trialControl !== 'tactics';
         box.classList.toggle('after-result', !!(this.compare || this.trial)); // 試した勝率と比べた結果の行が、ヒントの下に隠れないように
-        box.innerHTML = adviceHtml(this.advice ?? { level: this.settings.level, gym: this.trialGym }, !!(this.trial?.stop || this.compare?.stop || this.order?.stop));
+        box.innerHTML = adviceHtml(this.advice ?? { level: this.settings.level, gym: this.trialGym }, !!(this.trial?.stop || this.compare?.stop || this.order?.stop || this.swapin?.stop));
     }
 
     showTrial(control = this.trialControl ?? 'tactics') {
@@ -1036,7 +1043,7 @@ export default class UI {
         $('trial-setup').innerHTML = trialSetupHtml({ control: this.trialControl, level: this.settings.level, gym: this.trialGym, running });
         // 試したあとは、続きの試合を足せる（多いほど、勝率のぶれが小さくなる）
         $('trial-run').textContent = running ? '止める' : this.trial?.stats.games ? `あと${trialGames(this.trialControl, this.settings.level, this.trialGym)}試合試す` : '試す';
-        $('trial-run').disabled = !!(this.advice?.running || this.compare?.stop || this.order?.stop);
+        $('trial-run').disabled = !!(this.advice?.running || this.compare?.stop || this.order?.stop || this.swapin?.stop);
         this.renderCompare();
         this.renderOrder();
         this.renderAdvice();
@@ -1049,55 +1056,74 @@ export default class UI {
             box.innerHTML = '<button type="button" class="act" data-compare>比べるのを止める</button>';
             return;
         }
-        const count = this.trialGym && !this.trial?.stop && !this.order?.stop ? compareEntries(this.team, loadStash(), this.trialControl).length : 0;
+        const count = this.trialGym && !this.trial?.stop && !this.order?.stop && !this.swapin?.stop ? compareEntries(this.team, loadStash(), this.trialControl).length : 0;
         box.innerHTML = count < 2 ? '' : `<button type="button" class="act" data-compare${this.advice?.running ? ' disabled' : ''}>控えもまとめて比べる（${count}編成・各${compareGames(count, this.trialControl, this.settings.level, this.trialGym)}試合）</button>`;
     }
 
     // ジムの相手を戦術ルールで試すとき、並び順を探すボタンと結果を出す（「つよい」は時間がかかるので出さない）
+    // 1匹の入れ替えは、並び順を探した続きとして出す（勧めがなかったか、並びを入れたあと）
     renderOrder() {
         const show = this.trialGym && this.trialControl === 'tactics' && !this.trial?.stop && !this.compare?.stop;
-        $('trial-order').innerHTML = show ? orderHtml(this.order ?? { team: this.team, running: false }, !!this.advice?.running) : '';
+        const { order, swapin } = this;
+        const busy = !!this.advice?.running;
+        let html = '';
+        if (show) {
+            html = orderHtml(order ?? { team: this.team, running: false }, busy || !!swapin?.running);
+            const next = order?.result && (!order.result.better || order.applied);
+            if (swapin || next) html += swapinHtml(swapin ?? { team: this.team, running: false }, busy || !!order?.running);
+        }
+        $('trial-order').innerHTML = html;
     }
 
     runOrder() {
-        const order = { team: structuredClone(this.team), running: true, stop: null };
-        this.order?.stop?.();
-        this.order = order;
+        if (!this.swapin?.applied) this.swapin = null; // 入れ替えを入れたあとは、元に戻せるように残す
+        this.runSearch('order', '並び順を試しています…', '並び順を試せませんでした');
+    }
+
+    runSwapin() {
+        this.runSearch('swapin', '1匹の入れ替えを試しています…', '入れ替えを試せませんでした');
+    }
+
+    // key：'order'（並び順）か 'swapin'（1匹の入れ替え）。裏で探して、this[key] に結果を置く
+    runSearch(key, label, failed) {
+        const search = { team: structuredClone(this.team), running: true, stop: null };
+        this[key]?.stop?.();
+        this[key] = search;
         this.guardUntil = performance.now() + GUARD_MS; // 同じ所のボタンが「止める」に替わるので、二度押しで止めない
-        $('trial-progress').textContent = '並び順を試しています…';
+        $('trial-progress').textContent = label;
         $('trial-bar').value = 0;
         $('trial-bar').hidden = false;
         const finish = () => {
             $('trial-progress').textContent = '';
             $('trial-bar').hidden = true;
         };
-        order.stop = startTrial({ order: true, team: order.team, control: this.trialControl, gym: this.trialGym }, {
+        search.stop = startTrial({ [key]: true, team: search.team, control: this.trialControl, gym: this.trialGym }, {
             onProgress: ({ done, total }) => {
                 // ボタンを作り直すと押している間に消えるので、棒だけを替える
-                if (this.order === order) $('trial-bar').value = done / total;
+                if (this[key] === search) $('trial-bar').value = done / total;
             },
             onDone: (result) => {
-                if (this.order !== order) return;
-                Object.assign(order, { running: false, stop: null, result });
+                if (this[key] !== search) return;
+                Object.assign(search, { running: false, stop: null, result });
                 this.guardUntil = performance.now() + GUARD_MS;
                 finish();
                 this.renderTrial();
             },
             onError: () => {
-                if (this.order !== order) return;
-                this.order = null;
+                if (this[key] !== search) return;
+                this[key] = null;
                 finish();
                 this.renderTrial();
-                this.toast('並び順を試せませんでした');
+                this.toast(failed);
             }
         });
         this.renderTrial();
     }
 
-    stopOrder() {
-        this.order?.stop?.();
-        this.order = null;
-        $('trial-progress').textContent = '並び順を探すのを止めました';
+    stopSearch(key, text) {
+        this[key]?.stop?.();
+        this[key] = null;
+        $('trial-progress').textContent = text;
         $('trial-bar').hidden = true;
         this.renderTrial();
     }
@@ -1107,12 +1133,28 @@ export default class UI {
         const order = this.order;
         if (!order?.result?.better) return;
         this.team = apply ? order.result.order.map(i => order.team[i]) : structuredClone(order.team);
-        saveTeam(this.team);
         order.applied = apply;
+        this.keepAfterChange({ order, swapin: this.swapin?.applied ? this.swapin : null });
+    }
+
+    // 勧められた1匹の入れ替えを入れる（apply が false なら、探し始めたときの編成に戻す）
+    applySwapin(apply) {
+        const swapin = this.swapin;
+        if (!swapin?.result?.better) return;
+        this.team = structuredClone(apply ? swapin.result.swap.team : swapin.team);
+        swapin.applied = apply;
+        this.keepAfterChange({ swapin });
+    }
+
+    // 編成を替えたあと：保存して、keep に渡したもののほかの結果を消す
+    keepAfterChange({ order = null, swapin = null }) {
+        saveTeam(this.team);
         this.guardUntil = performance.now() + GUARD_MS;
         this.order = null;      // clearResults で消さない
+        this.swapin = null;
         this.clearResults();
         this.order = order;
+        this.swapin = swapin;
         this.showAdvice(null);
     }
 
@@ -1178,8 +1220,12 @@ export default class UI {
         const now = compare.entries.find(e => e.at === null);
         const other = compare.entries.find(e => e.at === at);
         // 探した並びは、入れ替える前の編成のもの。探している途中なら止める
-        if (this.order?.stop) this.stopOrder();
+        if (this.order?.stop || this.swapin?.stop) $('trial-progress').textContent = '';
+        this.order?.stop?.();
         this.order = null;
+        this.swapin?.stop?.();
+        this.swapin = null;
+        $('trial-bar').hidden = true;
         if (now) now.at = at;
         if (other) other.at = null;
         compare.swapped = at;
@@ -1256,6 +1302,8 @@ export default class UI {
     endTrial() {
         this.order?.stop?.();
         this.order = null;
+        this.swapin?.stop?.();
+        this.swapin = null;
         this.compare?.stop?.();
         this.compare = null;
         this.trial?.stop?.();

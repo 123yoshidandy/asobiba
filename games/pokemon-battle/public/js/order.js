@@ -39,6 +39,15 @@ const total = () => {
 };
 export const ORDER_GAMES = total(); // 全部の試合数（進み具合の表示用）
 
+// 1戦して、自分が勝ったか。1戦はまとめて進め、区切るのは呼ぶ側で1戦ごと（約10ミリ秒）にする
+// （1手ごとに区切ると、画面の側で回すときに何倍も遅くなる）
+export function winsMatch(team, setup, n) {
+    const match = playMatch(team, setup, n);
+    let step = match.next();
+    while (!step.done) step = match.next();
+    return step.value.game.result.winner === 0;
+}
+
 // 同じシードの勝ち負けの列から、直すと勝ちに変わった数と負けに変わった数を数え、偶然を超えるか見る
 export function isBetter(before, after) {
     let gained = 0, lost = 0;
@@ -56,13 +65,9 @@ export function isBetter(before, after) {
 export function* findOrder({ team, control, gym }) {
     let done = 0;
     const arranged = (order) => order.map(i => team[i]);
-    // 1戦はまとめて進め、区切るのは1戦ごと（約10ミリ秒）。1手ごとに区切ると、画面の側で回すときに何倍も遅くなる
     const won = (order, seedBase, n) => {
-        const match = playMatch(arranged(order), { control, gym, seedBase }, n);
-        let step = match.next();
-        while (!step.done) step = match.next();
         done++;
-        return step.value.game.result.winner === 0;
+        return winsMatch(arranged(order), { control, gym, seedBase }, n);
     };
     let list = candidateOrders().map((order, at) => ({ order, at, wins: 0 }));
     let played = 0;

@@ -2,7 +2,8 @@
  * 編成を試す画面の中身。HTML の文字列を返すだけ
  */
 
-import { SPECIES, TYPES } from './data.js';
+import { SPECIES, TYPES, MOVES, CONDITIONS2, ACTIONS5 } from './data.js';
+import { ITEMS } from './traits.js';
 import { CPU_LEVEL_LABELS } from './cpu-levels.js';
 import { gymById } from './gym.js';
 import { gymLabel } from './gym-view.js';
@@ -63,6 +64,25 @@ export function orderHtml({ team, running, result = null, applied = false }, dis
         <div class="team-board">${boardHtml(next, null, true)}</div>
         <p class="ucond">左から：${names(next.map(t => t.id))}</p>
         ${applied ? button('undo', '元の並びに戻す') : button('apply', 'この並びを入れる')}`;
+}
+
+// 1匹の入れ替えを探した結果。state：{ team（探し始めたときの編成）, running, result, applied }
+export function swapinHtml({ team, running, result = null, applied = false }, disabled = false) {
+    const button = (act, label) => `<button type="button" class="act" data-swapin="${act}"${disabled ? ' disabled' : ''}>${label}</button>`;
+    if (running) return button('stop', '入れ替えを探すのを止める');
+    if (!result) return button('run', '1匹の入れ替えも探す');
+    const note = result.bound ? '<p class="ucond">しばりを守れる入れ替えだけを試しました。</p>' : '';
+    if (!result.better) return `<p class="ucond" role="status">はっきり良くなる1匹の入れ替えは、見つかりませんでした。</p>${note}`;
+    const { slot, team: next } = result.swap;
+    const member = next[slot];
+    const rate = (wins) => percent(wins / result.games);
+    const rules = member.rules.map((r, i) => `${'①②③'[i]}${CONDITIONS2[r.cond]}→${ACTIONS5[r.act]}`).join(' ') || 'ルールなし';
+    return `<p class="trial-verdict" role="status">${applied ? '入れ替えました。' : '1匹替えると、勝ちやすくなりそうです。'}</p>
+        <p class="ucond">${slot + 1}番目の${SPECIES[team[slot].id].name} → <b>${SPECIES[member.id].name}</b></p>
+        <p class="ucond">技：${member.moves.map(m => MOVES[m].name).join('・')}　持ち物：${member.item ? ITEMS[member.item].name : 'なし'}</p>
+        <p class="ucond">戦術ルール（${SPECIES[team[slot].id].name}のものを引き継ぐ）：${rules}</p>
+        <p class="ucond">同じ${result.games}戦で確かめ直すと、${applied ? '元' : '今'}の編成 ${rate(result.before)} → 入れ替えた編成 ${rate(result.after)}（自分の側は戦術ルール）</p>${note}
+        ${applied ? `${button('undo', '元の編成に戻す')}<p class="ucond">並び順も探し直すと、さらに上がることがあります。</p>` : button('apply', 'この入れ替えを入れる')}`;
 }
 
 // 並び順を無視した編成の見分け
