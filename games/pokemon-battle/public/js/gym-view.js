@@ -6,6 +6,7 @@ import { MAPS2, MOVES, SPECIES, TERRAINS, TYPES } from './data.js';
 import { ABILITIES, ABILITY_OF, ITEMS } from './traits.js';
 import { GYMS, gymById, isOpen, starCount, starsOf } from './gym.js';
 import { BINDS, brokenBind } from './bind.js';
+import { sameWin } from './record.js';
 
 const LEVEL = { normal: 'ふつう', strong: 'つよい' };
 const stars = (bits = 0) => [1, 2, 4].map(b => (bits & b ? '★' : '☆')).join('');
@@ -43,7 +44,8 @@ export function listHtml(progress, ruleWins = [], bindWins = []) {
 // 呼び出せる、勝った編成のボタン。teams：{ win, bind }（使える編成があるものだけ出す）。undo：直前に入れた相手
 function teamButtons(id, { win, bind }, undo) {
     const use = (kind, label) => `<button type="button" class="act" data-use="${id}" data-kind="${kind}">${label}</button>`;
-    const buttons = (win ? use('win', '前に勝った編成を使う') : '') + (bind ? use('bind', 'しばりで勝った編成を使う') : '')
+    const buttons = (sameWin(win, bind) ? use('bind', '勝った編成を使う（しばり勝ち）')
+        : (win ? use('win', '前に勝った編成を使う') : '') + (bind ? use('bind', 'しばりで勝った編成を使う') : ''))
         + (undo ? '<button type="button" class="act" data-undo>元の編成に戻す</button>' : '');
     return buttons ? `<div class="foe-use">${buttons}</div>` : '';
 }
