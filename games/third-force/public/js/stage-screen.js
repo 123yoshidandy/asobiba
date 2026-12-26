@@ -40,6 +40,9 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
         });
         $('stage-list').innerHTML = `${head(`${BASE_COUNT}人抜き`)}${cards.slice(0, BASE_COUNT).join('')}${head('上級編')}${upper
             ? cards.slice(BASE_COUNT).join('') : `<li class="stage-locked">上の${BASE_COUNT}人を全員突破すると開きます</li>`}`;
+        // 次に挑む相手が見える位置で開く
+        const next = STAGES.find((s, i) => !progress[s.id] && isOpen(progress, i));
+        if (next) $('stage-list').querySelector(`[data-stage="${next.id}"]`)?.scrollIntoView({ block: 'center' });
     }
 
     function openIntro(id) {
