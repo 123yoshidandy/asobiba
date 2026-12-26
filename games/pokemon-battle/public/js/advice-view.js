@@ -2,12 +2,12 @@
  * ルールのヒントの中身。HTML の文字列を返すだけ
  */
 
-import { SPECIES, CONDITIONS2, ACTIONS2 } from './data.js';
+import { SPECIES, CONDITIONS2, ACTIONS5 } from './data.js';
 import { CPU_LEVEL_LABELS } from './cpu-levels.js';
 import { adviceLevel } from './advice.js';
 
 const NO = '①②③';
-const ruleText = (r) => `「${CONDITIONS2[r.cond]} → ${ACTIONS2[r.act]}」`;
+const ruleText = (r) => `「${CONDITIONS2[r.cond]} → ${ACTIONS5[r.act]}」`;
 const percent = ({ wins, games }) => `${Math.round(wins / games * 100)}%`;
 
 // rules：変える前のルール

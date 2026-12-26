@@ -6,10 +6,10 @@
  */
 
 import { playMatch, teamSig } from './trial.js';
-import { CONDITIONS2, ACTIONS2, MAX_RULES } from './data.js';
+import { CONDITIONS2, ACTIONS5, SKIPPABLE, MAX_RULES } from './data.js';
 
 // ふるい分け：{ 試合の数, 次に残す候補の数 }。確かめ：CONFIRM_GAMES 試合
-export const STAGES = [{ games: 8, keep: 100 }, { games: 60, keep: 16 }, { games: 300, keep: 1 }];
+export const STAGES = [{ games: 6, keep: 80 }, { games: 60, keep: 14 }, { games: 300, keep: 1 }];
 export const CONFIRM_GAMES = 800;
 const Z = 1.96; // およそ95%
 const SLICE = 20; // この試合の数ごとに、途中経過を返す
@@ -17,9 +17,9 @@ const SLICE = 20; // この試合の数ごとに、途中経過を返す
 // 相手が「つよい」は1試合が重いので、「ふつう」を相手に選んで確かめる
 export const adviceLevel = (level) => (level === 'strong' ? 'normal' : level);
 
-// 動きが同じになる書き方をそろえる（「常時」より下は使われない。最後の「常時：最も近い敵」は、ないのと同じ）
+// 動きが同じになる書き方をそろえる（飛ばされない行動の「常時」より下は使われない。最後の「常時：最も近い敵」は、ないのと同じ）
 export function canonical(rules) {
-    const cut = rules.findIndex(r => r.cond === 'always');
+    const cut = rules.findIndex(r => r.cond === 'always' && !SKIPPABLE.includes(r.act));
     const list = cut < 0 ? [...rules] : rules.slice(0, cut + 1);
     const last = list.at(-1);
     if (last?.cond === 'always' && last.act === 'nearest') list.pop();
@@ -28,7 +28,7 @@ export function canonical(rules) {
 
 // ルールを1つ変えた候補。{ slot, type: 'replace'|'add'|'remove'|'swap', at, to?, rules }
 export function candidates(team) {
-    const all = Object.keys(CONDITIONS2).flatMap(cond => Object.keys(ACTIONS2).map(act => ({ cond, act })));
+    const all = Object.keys(CONDITIONS2).flatMap(cond => Object.keys(ACTIONS5).map(act => ({ cond, act })));
     const out = [];
     team.forEach(({ rules }, slot) => {
         const seen = new Set([canonical(rules)]);

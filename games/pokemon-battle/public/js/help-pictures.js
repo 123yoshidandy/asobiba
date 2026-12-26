@@ -6,7 +6,7 @@
  *   場面：goal / move / range / damage / rules
  */
 
-import { W, SPECIES, MOVES, TYPES, MAX_ROUNDS, DEFAULT_TEAM, DEFAULT_RULES2, CONDITIONS2, ACTIONS2, statsOf, moveRangeOf } from './data.js';
+import { W, SPECIES, MOVES, TYPES, MAX_ROUNDS, DEFAULT_TEAM, START_RULES, CONDITIONS2, ACTIONS5, statsOf, moveRangeOf } from './data.js';
 import { reachable, dist } from './rules.js';
 import { calcDamage, ROLL_MIN, ROLL_MAX } from './damage.js';
 
@@ -99,8 +99,8 @@ const SCENES = {
     },
 
     // 戦術ルール：上から順に見て、最初に合った行動をする
-    rules: () => row(`<ol class="pic-rules">${DEFAULT_RULES2.map((r, i) => `<li class="${i === 1 ? 'on' : i === 0 ? 'ng' : ''}"><span class="pic-no">${'①②③'[i]}</span>${CONDITIONS2[r.cond]} ${arrow} ${ACTIONS2[r.act]}${i === 0 ? '<span class="pic-mark">✕ 合わない</span>' : i === 1 ? '<span class="pic-mark">○ これをする</span>' : ''}</li>`).join('')}</ol>${caption([
-        'HPが多く、射程内に敵がいるとき：①は合わないので、②の行動をする'
+    rules: () => row(`<ol class="pic-rules">${START_RULES.map((r, i) => `<li class="${i === 1 ? 'on' : i === 0 ? 'ng' : ''}"><span class="pic-no">${'①②③'[i]}</span>${CONDITIONS2[r.cond]} ${arrow} ${ACTIONS5[r.act]}${i === 0 ? '<span class="pic-mark">✕ 合わない</span>' : i === 1 ? '<span class="pic-mark">○ これをする</span>' : ''}</li>`).join('')}</ol>${caption([
+        'HPが多く、弱点をつける敵に届くとき：①は合わないので②。届かなければ③を見る'
     ])}`, 'pic-stack')
 };
 
