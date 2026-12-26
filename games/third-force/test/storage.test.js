@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { KEYS, store, migrateSave, loadResume } from '../public/js/storage.js';
+import { KEYS, store, migrateSave, loadResume, draftRecord, draftOrigin } from '../public/js/storage.js';
 
 const data = new Map();
 globalThis.localStorage = {
@@ -50,5 +50,26 @@ describe('保存がいっぱいのとき', () => {
         }
         expect(store.load(KEYS.save)).toBeNull();
         expect(store.load(KEYS.draft)).toEqual(edit);
+    });
+});
+
+describe('下書きの「どこから」', () => {
+    const isStage = (id) => ['wave', 'edge'].includes(id);
+    const isLevel = (id) => ['random', 'sample'].includes(id);
+    const origin = (save) => draftOrigin(save, isStage, isLevel);
+    const none = { stage: null, bind: false, league: false, level: null };
+
+    it('勝ち抜き・しばり・総当たり・対 CPU を書いて、同じように読む', () => {
+        const base = { id: null, draft: { name: '下書き' } };
+        expect(origin(draftRecord({ ...base, stage: 'edge' }))).toEqual({ ...none, stage: 'edge' });
+        expect(origin(draftRecord({ ...base, stage: 'edge', bind: true }))).toEqual({ ...none, stage: 'edge', bind: true });
+        expect(origin(draftRecord({ ...base, league: true }))).toEqual({ ...none, league: true });
+        expect(origin(draftRecord({ ...base, level: 'random' }))).toEqual({ ...none, level: 'random' });
+        expect(draftRecord(base)).toEqual({ kind: 'edit', ...base });
+    });
+
+    it('前の下書きや、いなくなった id は、戦術の一覧から来たことにする', () => {
+        expect(origin(edit)).toEqual(none);
+        expect(origin({ ...edit, stage: 'gone', bind: true, level: 'gone' })).toEqual(none);
     });
 });

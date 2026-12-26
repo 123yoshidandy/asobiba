@@ -26,14 +26,14 @@ import { CHALLENGES } from './challenges.js';
 import { createHintScreen } from './hint-screen.js';
 import { createCommandScreen, foeOf } from './command-screen.js';
 import { createCommandBattle, normalizeManual } from './command.js';
-import { KEYS, store, loadRulesets, saveRulesets, newId, MAX_SAVED, migrateSave, loadResume } from './storage.js';
+import { KEYS, store, loadRulesets, saveRulesets, newId, MAX_SAVED, migrateSave, loadResume, draftRecord, draftOrigin } from './storage.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { withoutBoost } from './boost.js';
 import { createLessonScreen } from './lesson-screen.js';
-import { loadDone } from './lessons.js';
+import { loadDone, lessonEntry } from './lessons.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
 const $ = (id) => document.getElementById(id);
@@ -51,6 +51,7 @@ let viewSpeed = 1;    // 観る対戦の速さ（指揮の速さとは別）
 let learning = null;   // 手ほどきでエディタ・対戦を開いているときの、課の id
 let challenging = null; // 勝ち抜きから戦術を直しに来たときの、ステージの id
 let binding = false; // しばり挑戦から直しに来た（ヒントは条件を守る直しだけを探す）
+let rivalLevel = null; // 対 CPU の結果から直しに来たときの、相手の強さ（なければタイトルの選び）
 let run = null;       // 再生中の対戦
 let onlineController = null;
 let onlineMatchShown = null; // 再生を始めたオンラインの対戦（matchId）
@@ -58,7 +59,7 @@ let onlineMatchShown = null; // 再生を始めたオンラインの対戦（mat
 const board = createBoard($('board'));
 const editor = createEditor({
     // 手ほどきの直しかけは、下書きに入れない
-    onChange: (draft) => { if (!learning) store.save(KEYS.draft, { kind: 'edit', id: editing?.id ?? null, draft }); },
+    onChange: () => saveDraft(),
     onSound: (name) => music.play(name)
 });
 
@@ -76,7 +77,7 @@ function toast(text) {
 function showScene(name) {
     for (const id of ['title', 'tactics', 'league', 'stages', 'editor', 'game', 'submit']) $(`screen-${id}`).hidden = id !== name;
     if (name !== 'league') league.leave(); // 総当たりの計算は、画面を離れたら止める
-    if (name === 'title' || name === 'tactics' || name === 'league') { challenging = null; binding = false; }
+    if (name === 'title' || name === 'tactics' || name === 'league') { challenging = null; binding = false; rivalLevel = null; }
     if (name !== 'editor' && name !== 'game') learning = null;
     if (name === 'title') renderTitle();
     if (name === 'tactics') renderTactics();
@@ -120,10 +121,11 @@ function renderTitle() {
     $('start').className = $('resume').hidden ? 'primary' : 'secondary'; // 途中の対局があるときは「続きから」が主
     $('online-row').hidden = !online.available;
     $('open-stages').textContent = stages.label();
-    // まだ1課も終えていない人には、説明文の所に手ほどきの案内を出す
-    const fresh = loadDone().length === 0;
-    $('lesson-link').hidden = !fresh;
-    $('logo-sub').hidden = fresh;
+    // 手ほどきを全部終えるまでは、説明文の所に入口を出す（途中の人には何課まで終えたか）
+    const entry = lessonEntry(loadDone());
+    $('lesson-link').hidden = !entry;
+    $('lesson-link').textContent = entry ?? '';
+    $('logo-sub').hidden = Boolean(entry);
 }
 
 // ---------- 対戦の再生 ----------
@@ -299,6 +301,8 @@ function showResult(s) {
     const tactic = run.record.tactics[mySide];
     $('result-counts').innerHTML = manual ? '' : tactic.rules.map((line, i) => `<li class="${line.on ? '' : 'off'}">${esc(lineText(line))}<span>${firedText(line, s.counts[mySide][i] ?? 0)}</span></li>`).join('') || '<li>行がありません</li>';
     $('edit-from-result').hidden = origin === 'watch' || origin === 'replay' || origin === 'league';
+    // 対 CPU で負けたときは、相手を引き継いでヒントを探せる
+    $('hint-from-result').hidden = origin !== 'cpu' || Boolean(manual) || s.winner === null || s.winner === mySide;
     $('again').textContent = origin === 'league' ? '総当たりに戻る' : mode === 'watch' ? '次の観戦' : 'もう一度';
     const dialog = $('result-dialog');
     if (!dialog.open) dialog.showModal();
@@ -366,7 +370,11 @@ function resume() {
         }
     } else if (save?.kind === 'edit') {
         try {
-            openEditor(normalizeTactic(save.draft), save.id);
+            const tactic = normalizeTactic(save.draft);
+            const origin = draftOrigin(save, (id) => Boolean(stageById(id)), (id) => CPU_LEVELS.some((l) => l.id === id));
+            binding = origin.bind;
+            rivalLevel = origin.level;
+            openEditor(tactic, save.id, origin.stage, null, origin.league);
             return;
         } catch {
             store.remove(KEYS.draft);
@@ -468,7 +476,13 @@ function openEditor(tactic, id, stageId = challenging, lessonId = null, fromLeag
     editor.open(tactic);
     $('trial-result').hidden = true;
     showScene('editor');
-    if (!lessonId) store.save(KEYS.draft, { kind: 'edit', id, draft: editor.draft });
+    saveDraft();
+}
+
+// 下書きを書く。手ほどきの直しかけは入れない
+function saveDraft() {
+    if (learning) return;
+    store.save(KEYS.draft, draftRecord({ id: editing?.id ?? null, draft: editor.draft, stage: challenging, bind: binding, league: editorFromLeague, level: rivalLevel }));
 }
 
 // 保存する。だめなら false
@@ -495,7 +509,7 @@ function saveEditor({ quiet = false } = {}) {
     saveRulesets(rulesets);
     settings.tactic = editing.id;
     saveSettings();
-    store.save(KEYS.draft, { kind: 'edit', id: editing.id, draft: editor.draft });
+    saveDraft();
     if (!quiet) { toast('保存しました'); music.play('place'); }
     return true;
 }
@@ -544,7 +558,8 @@ function editForStage(tactic, stageId, bind = false) {
 // エディタの「試す」「ヒント」の相手：勝ち抜きからならそのステージ、ほかはタイトルで選んだ強さ
 function rival() {
     const stage = stageById(challenging);
-    return stage ? { name: stage.who, tactic: stage.tactic } : { name: levelLabel(settings.level), tactic: cpuTactic(settings.level) };
+    const level = rivalLevel ?? settings.level;
+    return stage ? { name: stage.who, tactic: stage.tactic } : { name: levelLabel(level), tactic: cpuTactic(level) };
 }
 
 const hintScreen = createHintScreen({
@@ -758,6 +773,7 @@ const stages = createStageScreen({
     options: () => tacticOptions(tacticRef(settings.tactic) ? settings.tactic : 'b:sample'),
     pick: (value) => { settings.tactic = value; saveSettings(); },
     editTactic: (tactic, stageId, line, bind) => { run = null; editForStage(tactic, stageId, bind); if (line !== undefined) editor.showLine(line); },
+    hintTactic: (tactic, stageId, bind) => { run = null; editForStage(tactic, stageId, bind); hintScreen.open(); },
     sound: (name) => music.play(name)
 });
 
@@ -946,6 +962,7 @@ function setup() {
         const ref = settings.tactic;
         const own = rulesets.find((r) => r.id === ref);
         const fromOnline = run.origin === 'online'; // 部屋を出ると run がなくなるので、先に控える
+        rivalLevel = run.origin === 'cpu' ? run.level : null;
         if (fromOnline) online.leave();
         // オンラインの記録は強化を外してあるので、外して同じなら、保存してある戦術を開く
         const same = own && JSON.stringify(fromOnline ? withoutBoost(own.tactic) : own.tactic) === JSON.stringify(tactic);
@@ -953,6 +970,7 @@ function setup() {
         if (line !== undefined) editor.showLine(line);
     };
     $('edit-from-result').addEventListener('click', () => editFromResult());
+    $('hint-from-result').addEventListener('click', () => { editFromResult(); hintScreen.open(); });
     $('work-from-result').addEventListener('click', () => {
         if (!run) return;
         const { record, mySide } = run;

@@ -5,7 +5,7 @@
  */
 
 import { ARMS, ARM_TYPES } from './arms.js';
-import { STAGES } from './stages.js';
+import { STAGES, BASE_COUNT } from './stages.js';
 import { loadJson, saveJson } from './safe-storage.js';
 
 const ban = (type) => ({ k: 'ban', type });
@@ -75,4 +75,11 @@ export function recordChallenge(id) {
     const next = [...done, id];
     saveJson(CHALLENGE_KEY, { v: 1, done: next });
     return next;
+}
+
+// 一覧に出す達成数。分母は、上級編が開くまでは手前の人数（星の合計と同じ考え方）。1人も突破していなければ null
+export function challengeTally(done, progress, upper) {
+    const list = upper ? STAGES : STAGES.slice(0, BASE_COUNT);
+    if (!list.some((s) => progress[s.id])) return null;
+    return { done: list.filter((s) => done.includes(s.id)).length, total: list.length };
 }

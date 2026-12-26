@@ -80,6 +80,16 @@ export const LESSONS = [
     }
 ];
 
+// まだ終えていない最初の課（全部終えていれば null）
+export const nextLesson = (done) => LESSONS.find((l) => !done.includes(l.id)) ?? null;
+
+// タイトルの手ほどきの入口の文。全部終えたら出さない（null）
+export function lessonEntry(done) {
+    const count = LESSONS.filter((l) => done.includes(l.id)).length;
+    if (count === 0) return 'はじめての方は「戦術の手ほどき」';
+    return count < LESSONS.length ? `手ほどきの続き（${count}/${LESSONS.length}）` : null;
+}
+
 export const LESSON_SEED = 1;
 export const lessonById = (id) => LESSONS.find((l) => l.id === id) ?? null;
 export const passes = (lesson, mine) => runBattle({ seed: LESSON_SEED, tactics: [mine, lesson.foe] }).winner === 0;

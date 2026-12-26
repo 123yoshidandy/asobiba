@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { CHALLENGES, conditionText, violations, loadChallenges, recordChallenge, CHALLENGE_KEY } from '../public/js/challenges.js';
-import { STAGES, judge, PROGRESS_KEY } from '../public/js/stages.js';
+import { CHALLENGES, conditionText, violations, loadChallenges, recordChallenge, challengeTally, CHALLENGE_KEY } from '../public/js/challenges.js';
+import { STAGES, BASE_COUNT, judge, PROGRESS_KEY } from '../public/js/stages.js';
 import { decodeTactic } from '../public/js/codec.js';
 import { emptyTactic, normalizeTactic } from '../public/js/rules.js';
 import { SOLUTIONS } from './stage-solutions.js';
@@ -76,5 +76,18 @@ describe('達成の保存', () => {
         expect(recordChallenge('nothing')).toEqual(['wave']);
         expect(loadChallenges()).toEqual(['wave']);
         expect(data.has(PROGRESS_KEY)).toBe(false);
+    });
+});
+
+describe('達成の数', () => {
+    const base = STAGES.slice(0, BASE_COUNT).map((s) => s.id);
+    const upperId = STAGES[BASE_COUNT].id;
+
+    it('1人も突破していなければ出さない。分母は、上級編が開くまでは手前の人数', () => {
+        expect(challengeTally([], {}, false)).toBeNull();
+        expect(challengeTally([], { wave: 1 }, false)).toEqual({ done: 0, total: BASE_COUNT });
+        expect(challengeTally(['wave', upperId], { wave: 3 }, false)).toEqual({ done: 1, total: BASE_COUNT });
+        const progress = Object.fromEntries(base.map((id) => [id, 1]));
+        expect(challengeTally(['wave', upperId], progress, true)).toEqual({ done: 2, total: STAGES.length });
     });
 });
