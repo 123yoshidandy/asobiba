@@ -20,6 +20,7 @@ import { music } from './music.js';
 import { createLeagueScreen } from './league-screen.js';
 import { createCardScreen } from './card-screen.js';
 import { createDuelScreen } from './duel-screen.js';
+import { runInWorker } from './worker-run.js';
 import { findRef, resumedRef, isUntouched, needsSaveToFight, SHARED_REF } from './edit-state.js';
 import { contentOf } from './card.js';
 import { loadMinLines } from './min-lines.js';
@@ -697,29 +698,19 @@ const hintScreen = createHintScreen({
 });
 
 // 「試す」は Web Worker で回す。使えなければ、その場で計算する（ヒントは hint-screen.js）
-let worker = null;
-let workerSeq = 0;
-const pending = new Map();
-function compute(type, payload) {
-    try {
-        if (!worker) {
-            worker = new Worker(new URL('./hint-worker.js', import.meta.url), { type: 'module' });
-            worker.addEventListener('message', (event) => {
-                const { id, result, error } = event.data;
-                const p = pending.get(id);
-                pending.delete(id);
-                if (error) p?.reject(new Error(error));
-                else p?.resolve(result);
-            });
-        }
-        const id = ++workerSeq;
-        return new Promise((resolve, reject) => {
-            pending.set(id, { resolve, reject });
-            worker.postMessage({ id, type, ...payload });
+const createTrialWorker = () => new Worker(new URL('./hint-worker.js', import.meta.url), { type: 'module' });
+function computeTrial(payload) {
+    const here = () => import('./cpu-suggest.js').then((m) => m.trial(payload.tactic, payload.opponent, payload.seeds));
+    return new Promise((resolve, reject) => {
+        runInWorker(createTrialWorker, { id: 1, type: 'trial', ...payload }, {
+            onData: (data, end) => {
+                end();
+                if (data.error) reject(new Error(data.error));
+                else resolve(data.result);
+            },
+            onFail: () => here().then(resolve, reject)
         });
-    } catch {
-        return import('./cpu-suggest.js').then((m) => m.trial(payload.tactic, payload.opponent, payload.seeds));
-    }
+    });
 }
 
 async function runTrial() {
@@ -732,7 +723,7 @@ async function runTrial() {
     $('trial').disabled = true;
     music.play('select');
     try {
-        const r = await compute('trial', { tactic, opponent, seeds: 10 });
+        const r = await computeTrial({ tactic, opponent, seeds: 10 });
         box.textContent = `${name}に ${r.wins}勝 ${r.losses}敗 ${r.draws}分（体力の差 平均 ${Math.round(r.diff / r.games)}）`;
         music.play(r.wins > r.losses ? 'gain' : 'notify');
     } catch (error) {

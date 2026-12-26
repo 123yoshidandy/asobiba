@@ -2,6 +2,7 @@
 import { playPair } from './league.js';
 
 self.addEventListener('message', (event) => {
+    if (event.data?.signal) self.postMessage({ ready: true }); // 動き始めた合図
     const { tactics, jobs } = event.data ?? {};
     try {
         for (const [i, j, seeds] of jobs) self.postMessage({ games: playPair(tactics[i], tactics[j], seeds) });

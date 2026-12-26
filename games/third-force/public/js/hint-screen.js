@@ -5,7 +5,9 @@
 
 import { advise, adviceKey, createAdviceSlot, runSliced } from './cpu-suggest.js';
 import { conditionText } from './challenges.js';
+import { runInWorker } from './worker-run.js';
 
+const createWorker = () => new Worker(new URL('./hint-worker.js', import.meta.url), { type: 'module' });
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const record = (t) => `${t.wins}勝${t.losses}敗${t.draws ? `${t.draws}分` : ''}`;
@@ -21,27 +23,24 @@ export function createHintScreen({ editor, rival, condition, toast, sound }) {
     function stop() {
         if (!job) return;
         job.cancelled = true;
-        job.worker?.terminate();
+        job.stop?.();
         job = null;
     }
 
     function search(current, tactic, opponent, cond, onProgress) {
         const here = () => runSliced(advise(tactic, opponent, cond), current, onProgress);
-        let worker;
-        try { worker = new Worker(new URL('./hint-worker.js', import.meta.url), { type: 'module' }); } catch { return here(); }
-        current.worker = worker;
         return new Promise((resolve, reject) => {
-            const end = () => { worker.terminate(); current.worker = null; };
-            worker.addEventListener('message', ({ data }) => {
-                if (current.cancelled) return;
-                if (data.progress) { onProgress(data.progress); return; }
-                end();
-                if (data.error) reject(new Error(data.error));
-                else resolve(data.result);
+            current.stop = runInWorker(createWorker, { id: 1, type: 'advise', tactic, opponent, condition: cond }, {
+                onData: (data, end) => {
+                    if (current.cancelled) return;
+                    if (data.progress) { onProgress(data.progress); return; }
+                    end();
+                    if (data.error) reject(new Error(data.error));
+                    else resolve(data.result);
+                },
+                // Worker が使えない環境（モジュールを読めない・始まらない）では、こちらで少しずつ進める
+                onFail: () => here().then(resolve, reject)
             });
-            // Worker でモジュールを読めない環境では、こちらで少しずつ進める
-            worker.addEventListener('error', (event) => { event.preventDefault?.(); end(); here().then(resolve, reject); });
-            worker.postMessage({ id: 1, type: 'advise', tactic, opponent, condition: cond });
         });
     }
 
@@ -59,7 +58,7 @@ export function createHintScreen({ editor, rival, condition, toast, sound }) {
         const cond = condition();
         stop();
         slot.clear();
-        const current = job = { cancelled: false, worker: null };
+        const current = job = { cancelled: false, stop: null };
         $('hint-body').innerHTML = `<p class="import-text">「${esc(name)}」を相手に、1か所の直し方を探しています…</p>
             ${cond ? `<p class="note">しばり（${esc(conditionText(cond))}）を守る直しだけを探します</p>` : ''}
             <progress id="hint-progress" class="hint-progress" max="1" value="0" aria-label="進み具合"></progress>

@@ -1,19 +1,19 @@
 /**
  * 組ごとの対戦を、画面の外で順に流す（総当たりと通信簿で使う）
  * jobs は [a の番号, b の番号, シードの列（省くと総当たりの列）]。1組ごとに onGames（playPair の結果）
- * Worker が動かなければ、画面の側で1組ずつ流す
+ * Worker が動かなければ（エラー・黙ったまま始まらない）、画面の側で1組ずつ流す
  */
 
 import { playPair } from './league.js';
+import { runInWorker } from './worker-run.js';
 
-export function runJobs(tactics, jobs, onGames, onError) {
-    let worker = null;
+const createWorker = () => new Worker(new URL('./league-worker.js', import.meta.url), { type: 'module' });
+
+export function runJobs(tactics, jobs, onGames, onError, create = createWorker) {
     let timer = null;
     let count = 0;
     let stopped = false;
     const direct = () => {
-        worker?.terminate();
-        worker = null;
         const next = () => {
             try {
                 const [i, j, seeds] = jobs[count++];
@@ -26,18 +26,14 @@ export function runJobs(tactics, jobs, onGames, onError) {
         };
         timer = setTimeout(next, 0);
     };
-    try {
-        worker = new Worker(new URL('./league-worker.js', import.meta.url), { type: 'module' });
-        worker.addEventListener('message', ({ data }) => {
+    const stopWorker = runInWorker(create, { tactics, jobs }, {
+        onData: (data, end) => {
             if (stopped) return;
-            if (data.error) { onError(data.error); return; }
-            count++;
+            if (data.error) { end(); onError(data.error); return; }
+            if (++count >= jobs.length) end();
             onGames(data.games);
-        });
-        worker.addEventListener('error', () => { if (count === 0) direct(); else onError('計算できませんでした'); });
-        worker.postMessage({ tactics, jobs });
-    } catch {
-        direct();
-    }
-    return { stop: () => { stopped = true; worker?.terminate(); clearTimeout(timer); } };
+        },
+        onFail: () => { if (count === 0) direct(); else onError('計算できませんでした'); }
+    });
+    return { stop: () => { stopped = true; stopWorker(); clearTimeout(timer); } };
 }
