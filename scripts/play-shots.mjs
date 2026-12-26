@@ -872,13 +872,13 @@ async function shootFirst(page, config, { add, shot, size }, game) {
 async function shootScreens(page, steps, { add, shot, size }) {
     await page.open('');
     await page.evaluate(call(settle, 4000));
-    for (const { scene, name, click, restart = false } of steps) {
+    for (const { scene, name, click, restart = false, wait = 5000 } of steps) {
         if (restart) {   // タイトルから開き直す
             await page.open('');
             await page.evaluate(call(settle, 4000));
         }
         for (const selector of [click].flat()) {
-            if (!await page.waitFor(() => page.evaluate(call(clickShown, selector)), 5000)) return add(scene, `撮れない：${selector} が見えていない`, { problems: page.takeErrors() });
+            if (!await page.waitFor(() => page.evaluate(call(clickShown, selector)), wait)) return add(scene, `撮れない：${selector} が見えていない`, { problems: page.takeErrors() });
             await sleep(GUARD_MS);
         }
         await page.evaluate(call(settle, 3000));
