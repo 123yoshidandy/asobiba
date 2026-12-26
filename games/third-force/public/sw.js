@@ -15,6 +15,7 @@ const PRECACHE = [
     'js/netplay/user-stats.js', 'js/notices.js', 'js/online-config.js', 'js/puzzle-screen.js', 'js/puzzles.js',
     'js/pwa.js', 'js/pwa.mjs', 'js/random.js', 'js/report.js', 'js/rules-text.js', 'js/rules.js', 'js/safe-storage.js',
     'js/sound/bgm.js', 'js/sound/effects.js', 'js/sound/engine.js', 'js/sound/engine.mjs', 'js/stage-screen.js',
-    'js/stages.js', 'js/storage.js', 'js/sw-core.js', 'js/work-screen.js', 'js/work.js', 'js/worker-run.js'
+    'js/stages.js', 'js/storage.js', 'js/streak-screen.js', 'js/streak-worker.js', 'js/streak.js', 'js/sw-core.js',
+    'js/work-screen.js', 'js/work.js', 'js/worker-run.js'
 ];
 importScripts('js/sw-core.js');

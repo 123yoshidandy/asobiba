@@ -148,7 +148,30 @@
                 <button id="stages-lessons" type="button" class="tertiary add-row lesson-entry">戦術の手ほどき（6課）</button>
                 <button id="stages-puzzles" type="button" class="tertiary add-row lesson-entry">詰め戦術</button>
                 <button id="stages-card" type="button" class="secondary league-open" hidden>通信簿（苦手な相手を調べる）</button>
+                <button id="stages-streak" type="button" class="secondary league-open"></button>
                 <ol id="stage-list" class="stage-list"></ol>
+            </div>
+        </section>
+
+        <!-- 連破：1つの戦術のまま勝ち抜く -->
+        <section id="screen-streak" class="screen" hidden>
+            <header class="topbar">
+                <button id="streak-back" type="button" class="icon-button" aria-label="勝ち抜きへ" title="勝ち抜きへ">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+                </button>
+                <h2 class="bar-title">連破</h2>
+                <span class="league-space"></span>
+            </header>
+            <div id="streak-body" class="scroll">
+                <div class="row"><label class="row-label" for="streak-tactic">戦術</label><select id="streak-tactic" class="select"></select></div>
+                <p class="note">1つの戦術のまま、1人目から順に挑みます。1人につき決まった3戦で2勝すれば次へ。本番の勝ち抜きとは別の戦いで、星や印には数えません。</p>
+                <p id="streak-best" class="note"></p>
+                <button id="streak-record" type="button" class="tertiary league-open" hidden>最高記録の戦術を見る</button>
+                <button id="streak-start" type="button" class="primary league-open">挑む</button>
+                <p id="streak-status" class="note" role="status" hidden></p>
+                <button id="streak-skip" type="button" class="secondary league-open" hidden>すぐ結果へ</button>
+                <div id="streak-summary" hidden></div>
+                <ol id="streak-list" class="streak-list"></ol>
             </div>
         </section>
 

@@ -5,6 +5,7 @@
  * - thirdforce.save：続きから（対戦中の記録と tick）
  * - thirdforce.league：総当たりの顔ぶれ
  * - thirdforce.card：通信簿の前回の成績（card.js）
+ * - thirdforce.streak：連破の最高の人数と、そのときの戦術（streak.js）
  * - thirdforce.draft：編集中の戦術の下書き（前の版は thirdforce.save に入れていた。起動時に移す）
  */
 
@@ -69,12 +70,12 @@ export const saveRulesets = (list) => store.save(KEYS.rulesets, list.slice(0, MA
 
 export const newId = () => `t${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
 
-// 編集の下書き。どこから直しに来たか（勝ち抜きの相手・しばり・総当たり・対 CPU の強さ・挑戦状の相手）も残し、「続きから」で同じ所に戻す
-export function draftRecord({ id, draft, stage = null, bind = false, league = false, card = false, share = null, back = null, level = null, seen = false }) {
+// 編集の下書き。どこから直しに来たか（勝ち抜きの相手・しばり・総当たり・連破・対 CPU の強さ・挑戦状の相手）も残し、「続きから」で同じ所に戻す
+export function draftRecord({ id, draft, stage = null, bind = false, league = false, card = false, streak = false, share = null, back = null, level = null, seen = false }) {
     return {
         kind: 'edit', id, draft,
         ...(stage ? { stage, ...(bind ? { bind: true } : {}) } : {}),
-        ...(share ? { from: 'share', foe: share, ...(back ? { back } : {}) } : card ? { from: 'card' } : league ? { from: 'league' } : {}),
+        ...(share ? { from: 'share', foe: share, ...(back ? { back } : {}) } : card ? { from: 'card' } : streak ? { from: 'streak' } : league ? { from: 'league' } : {}),
         ...(level ? { level } : {}),
         ...(seen ? { seen: true } : {})
     };
@@ -83,5 +84,5 @@ export function draftRecord({ id, draft, stage = null, bind = false, league = fa
 // 下書きの「どこから」。項目のない前の下書きや、いなくなった id は、戦術の一覧から来たことにする
 export function draftOrigin(save, isStage, isLevel) {
     const stage = isStage(save?.stage) ? save.stage : null;
-    return { stage, bind: Boolean(stage) && save.bind === true, league: !stage && save?.from === 'league', level: isLevel(save?.level) ? save.level : null, ...(save?.seen === true ? { seen: true } : {}), ...(save?.from === 'card' ? { card: true } : {}), ...(save?.from === 'share' && typeof save.foe === 'string' ? { share: save.foe, back: save.back } : {}) };
+    return { stage, bind: Boolean(stage) && save.bind === true, league: !stage && save?.from === 'league', level: isLevel(save?.level) ? save.level : null, ...(save?.seen === true ? { seen: true } : {}), ...(save?.from === 'card' ? { card: true } : {}), ...(save?.from === 'streak' ? { streak: true } : {}), ...(save?.from === 'share' && typeof save.foe === 'string' ? { share: save.foe, back: save.back } : {}) };
 }
