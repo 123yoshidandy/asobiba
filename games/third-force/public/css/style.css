@@ -379,6 +379,24 @@ a.link { display: inline-flex; align-items: center; min-height: 44px; color: var
 .lesson-guide .how { color: var(--accent); font-weight: 700; }
 .lesson-reason { margin: 6px 0 10px; font-size: 14px; line-height: 1.6; }
 
+/* ---------- 詰め戦術 ---------- */
+.puzzle-body > * { max-width: 520px; margin-left: auto; margin-right: auto; }
+.puzzle-intro { margin: 0 auto 2px; font-size: 14px; line-height: 1.6; }
+.puzzle-box { margin-bottom: 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); font-size: 13px; line-height: 1.6; }
+.puzzle-box summary { min-height: 44px; padding: 11px 12px; cursor: pointer; }
+.puzzle-box ul { margin: 0; padding: 0 12px 8px 28px; overflow-wrap: anywhere; }
+.puzzle-lines { list-style: none; margin-top: 0; margin-bottom: 8px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.puzzle-slot { display: flex; align-items: center; gap: 6px; min-height: 48px; }
+.puzzle-slot .no { flex: none; width: 1.2em; color: var(--muted); font-weight: 700; font-size: 13px; text-align: center; }
+.puzzle-slot .vacant { flex: 1; min-height: 46px; display: grid; place-items: center; border: 1px dashed var(--line); border-radius: 10px; color: var(--muted); font-size: 13px; }
+.puzzle-line, .puzzle-card { min-height: 46px; padding: 6px 10px; border-radius: 10px; border: 1px solid rgba(232, 176, 74, .7); background: rgba(255, 255, 255, .06); text-align: left; font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.puzzle-line { flex: 1; min-width: 0; }
+.puzzle-card { width: 100%; border-color: var(--line); }
+.puzzle-move { flex: none; width: 44px; height: 46px; padding: 0; border-radius: 10px; border: 1px solid var(--line); background: rgba(255, 255, 255, .08); font-weight: 700; }
+.puzzle-move:disabled { opacity: .3; }
+.puzzle-foot { flex: none; display: flex; justify-content: center; padding: 8px 12px 12px; }
+.puzzle-foot button { width: 100%; max-width: 520px; min-height: 48px; }
+
 .stage-head { list-style: none; margin: 8px 0 0; }
 .stage-locked { list-style: none; padding: 12px; border: 1px dashed var(--line); border-radius: 10px; color: var(--muted); font-size: 13px; text-align: center; }
 .stage-boost { color: var(--accent); }
