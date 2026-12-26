@@ -456,6 +456,10 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 /* ---- 詰め問題 ---- */
 .setup .pair:has(#open-puzzle) { gap: 6px; }
 .setup .pair:has(#open-puzzle) .btn { font-size: 14px; padding: 0 2px; }
+/* 進み具合を添えたボタンは2段 */
+.setup .btn.stack { flex-direction: column; gap: 0; line-height: 1.2; white-space: nowrap; }
+.setup .btn.stack small { font-size: 11px; font-weight: 700; opacity: .85; }
+.guide { margin: 2px 0 0; font-size: 12px; line-height: 1.35; color: var(--accent); }
 
 /* ---- 編成を試す ---- */
 #screen-trial .slots > *, #trial-result > * { flex-shrink: 0; }
