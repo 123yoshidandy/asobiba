@@ -19,6 +19,7 @@ import { helpMarkup } from './help.js';
 import { music } from './music.js';
 import { createLeagueScreen } from './league-screen.js';
 import { createCardScreen } from './card-screen.js';
+import { createDuelScreen } from './duel-screen.js';
 import { createWorkScreen } from './work-screen.js';
 import { createFlowScreen } from './flow-screen.js';
 import { createStageScreen } from './stage-screen.js';
@@ -57,6 +58,8 @@ let binding = false; // しばり挑戦から直しに来た（ヒントは条�
 let rivalLevel = null; // 対 CPU の結果から直しに来たときの、相手の強さ（なければタイトルの選び）
 let fromCard = false; // 通信簿から直す・挑むに進んだ（戻る先は通信簿）
 let cardBack = 'tactics'; // 通信簿の「戻る」の先
+let rivalShare = null; // 挑戦状から直しに来たときの、受け取った戦術
+let shareBack = 'title'; // 挑戦状を受け取った画面
 let run = null;       // 再生中の対戦
 let onlineController = null;
 let onlineMatchShown = null; // 再生を始めたオンラインの対戦（matchId）
@@ -79,11 +82,18 @@ function toast(text) {
     toastTimer = setTimeout(() => { el.hidden = true; }, 2600);
 }
 
+const BASE_SCENES = ['title', 'tactics', 'league', 'card', 'stages'];
+// どこから直しに来たかの印を消す
+function clearOrigin() {
+    challenging = null; binding = false; rivalLevel = null; fromCard = false; rivalShare = null;
+}
+
 function showScene(name) {
     for (const id of ['title', 'tactics', 'league', 'card', 'stages', 'editor', 'game', 'submit']) $(`screen-${id}`).hidden = id !== name;
     if (name !== 'league') league.leave(); // 総当たりの計算は、画面を離れたら止める
     if (name !== 'card') card.leave();
-    if (['title', 'tactics', 'league', 'card'].includes(name)) { challenging = null; binding = false; rivalLevel = null; fromCard = false; }
+    if (['title', 'tactics', 'league', 'card'].includes(name)) clearOrigin();
+    if (name !== 'editor' && name !== 'game') rivalShare = null;
     if (name !== 'editor' && name !== 'game') learning = null;
     if (name === 'title') renderTitle();
     if (name === 'tactics') renderTactics();
@@ -141,17 +151,17 @@ function renderTitle() {
 
 // ---------- 対戦の再生 ----------
 
-function startBattle({ tactics, seed = createSeed(), mySide = 0, mode = 'cpu', origin = mode, names, level = null, startTick = 0, stage = null, lesson = null, command = null, speed = viewSpeed, paused = false, engine = ENGINE_VERSION }) {
+function startBattle({ tactics, seed = createSeed(), mySide = 0, mode = 'cpu', origin = mode, names, level = null, startTick = 0, stage = null, lesson = null, command = null, duel = null, speed = viewSpeed, paused = false, engine = ENGINE_VERSION }) {
     stopBattle();
     // engine は、流し直す記録の版（新しい対戦は今の版）
     const battle = command ? createCommandBattle({ seed, tactics, manual: command, engine }) : createBattle({ seed, tactics, engine });
     if (startTick > 0) advanceTo(battle, startTick);
     run = {
         // origin は元の対戦の種類。結果から見るリプレイは mode だけが 'replay' になる（ホーム・もう一度などは origin で分ける）
-        battle, mySide, mode, origin, names, level, stage, lesson, speed, paused, last: performance.now(), acc: 0,
+        battle, mySide, mode, origin, names, level, stage, lesson, duel, speed, paused, last: performance.now(), acc: 0,
         movedAt: performance.now(), record: { engine, seed, tactics, ...(command ? { manual: command } : {}) }, logIndex: battle.events.length, lastSaved: battle.time, sounds: {}, finished: false
     };
-    $('match-title').textContent = mode === 'lesson' ? '手ほどき' : mode === 'command' ? `指揮　対 ${names[1 - mySide]}` : mode === 'stage' ? `${stageById(stage.id).title}　${stage.bind ? 'しばり　' : ''}第${stage.index + 1}戦` : mode === 'watch' ? '観戦' : mode === 'replay' ? 'リプレイ' : mode === 'online' ? 'オンライン対戦' : `${levelLabel(level)}と対戦`;
+    $('match-title').textContent = duel ? `挑戦状　第${duel}戦` : mode === 'lesson' ? '手ほどき' : mode === 'command' ? `指揮　対 ${names[1 - mySide]}` : mode === 'stage' ? `${stageById(stage.id).title}　${stage.bind ? 'しばり　' : ''}第${stage.index + 1}戦` : mode === 'watch' ? '観戦' : mode === 'replay' ? 'リプレイ' : mode === 'online' ? 'オンライン対戦' : `${levelLabel(level)}と対戦`;
     $('name-own').textContent = names[mySide];
     $('name-enemy').textContent = names[1 - mySide];
     $('log').innerHTML = '';
@@ -288,6 +298,7 @@ function finishBattle() {
 function showOutcome(s) {
     if (run.lesson) lessons.showResult(run.lesson, run.record.tactics[0]);
     else if (run.stage) stages.showResult(run.stage);
+    else if (run.duel) duelScreen.showResult();
     else showResult(s);
 }
 
@@ -389,6 +400,11 @@ function resume() {
             binding = origin.bind;
             rivalLevel = origin.level;
             fromCard = origin.card === true;
+            rivalShare = null;
+            if (origin.share) {
+                try { rivalShare = decodeTactic(origin.share); } catch { /* 読めない相手は、ふつうの下書きとして開く */ }
+                shareBack = BASE_SCENES.includes(origin.back) ? origin.back : 'title';
+            }
             openEditor(tactic, save.id, origin.stage, null, origin.league);
             return;
         } catch {
@@ -487,8 +503,8 @@ function openEditor(tactic, id, stageId = challenging, lessonId = null, fromLeag
     for (const name of ['trial', 'hint', 'save-tactic']) $(name).hidden = Boolean(lessonId);
     // 勝ち抜きからなら「挑む」、ほかは「試す」「ヒント」と同じ相手との「対戦」
     $('challenge').hidden = Boolean(lessonId);
-    $('challenge').textContent = stageId ? '挑む' : '対戦';
-    $('editor-back').setAttribute('aria-label', fromCard ? '通信簿へ' : stageId ? '勝ち抜きへ' : fromLeague ? '総当たりへ' : '戦術の一覧へ');
+    $('challenge').textContent = stageId || rivalShare ? '挑む' : '対戦';
+    $('editor-back').setAttribute('aria-label', rivalShare ? '挑戦状へ' : fromCard ? '通信簿へ' : stageId ? '勝ち抜きへ' : fromLeague ? '総当たりへ' : '戦術の一覧へ');
     editing = { id };
     editor.open(tactic);
     $('trial-result').hidden = true;
@@ -499,7 +515,7 @@ function openEditor(tactic, id, stageId = challenging, lessonId = null, fromLeag
 // 下書きを書く。手ほどきの直しかけは入れない
 function saveDraft() {
     if (learning) return;
-    store.save(KEYS.draft, draftRecord({ id: editing?.id ?? null, draft: editor.draft, stage: challenging, bind: binding, league: editorFromLeague, card: fromCard, level: rivalLevel }));
+    store.save(KEYS.draft, draftRecord({ id: editing?.id ?? null, draft: editor.draft, stage: challenging, bind: binding, league: editorFromLeague, card: fromCard, level: rivalLevel, share: rivalShare ? encodeTactic(rivalShare) : null, back: shareBack }));
 }
 
 // 保存する。だめなら false
@@ -548,6 +564,7 @@ function leaveEditor() {
         return;
     }
     if (!full && !saveEditor({ quiet: true })) return;
+    if (rivalShare) { backToDuel(); return; }
     store.remove(KEYS.draft);
     editing = null;
     showScene(fromCard ? 'card' : challenging ? 'stages' : editorFromLeague ? 'league' : 'tactics');
@@ -565,6 +582,28 @@ function backToStage() {
     music.play('select');
 }
 
+// 挑戦状から直しに来たとき：受け取った画面に戻って、挑戦状の窓を開き直す（保存は呼ぶ側）
+function backToDuel() {
+    const foe = rivalShare;
+    store.remove(KEYS.draft);
+    editing = null;
+    showScene(shareBack);
+    duelScreen.open(foe, shareBack);
+    music.play('select');
+}
+
+// 挑戦状の「戦術を直す」：相手は受け取った戦術のまま
+function editForShare(foe, back) {
+    stopBattle();
+    run = null;
+    clearOrigin();
+    rivalShare = foe;
+    shareBack = back;
+    const mine = myTactic();
+    const own = rulesets.find((r) => JSON.stringify(r.tactic) === JSON.stringify(mine));
+    openEditor(own ? own.tactic : { ...structuredClone(mine), name: `${mine.name}の写し`.slice(0, 16) }, own?.id ?? null, null);
+}
+
 // 勝ち抜き以外の「対戦」：保存して、今の相手とすぐ戦う
 function fightRival() {
     if (!saveEditor({ quiet: true })) return;
@@ -578,12 +617,14 @@ function fightRival() {
 // 勝ち抜きの相手・前の結果の戦術を、エディタで開く。組み込みは写しにする
 function editForStage(tactic, stageId, bind = false) {
     binding = bind === true;
+    rivalShare = null;
     const own = rulesets.find((r) => JSON.stringify(r.tactic) === JSON.stringify(tactic));
     openEditor(own ? own.tactic : { ...structuredClone(tactic), name: `${tactic.name}の写し`.slice(0, 16) }, own?.id ?? null, stageId);
 }
 
 // エディタの「試す」「ヒント」の相手：勝ち抜きからならそのステージ、ほかはタイトルで選んだ強さ
 function rival() {
+    if (rivalShare) return { name: rivalShare.name, tactic: rivalShare };
     const stage = stageById(challenging);
     const level = rivalLevel ?? settings.level;
     return stage ? { name: stage.who, tactic: stage.tactic } : { name: levelLabel(level), tactic: cpuTactic(level) };
@@ -667,7 +708,8 @@ function importFromHash() {
             const tactic = decodeTactic(code);
             $('import-title').textContent = '共有された戦術';
             $('import-text').textContent = `「${tactic.name}」（${tactic.rules.length}行）`;
-            $('import-buttons').innerHTML = `<button type="button" class="primary" data-import="save">保存する</button>
+            $('import-buttons').innerHTML = `<button type="button" class="primary" data-import="duel">挑む</button>
+                <button type="button" class="secondary" data-import="save">保存する</button>
                 <button type="button" class="secondary" data-import="edit">中を見る</button><button type="button" class="tertiary" data-import="close">閉じる</button>`;
             dialog.onclick = (event) => {
                 const b = event.target.closest('[data-import]');
@@ -683,7 +725,8 @@ function importFromHash() {
                     renderTitle();
                     toast('保存しました。タイトルの「戦術」で選べます');
                     music.play('place');
-                } else if (b.dataset.import === 'edit') openEditor(tactic, null);
+                } else if (b.dataset.import === 'edit') { clearOrigin(); openEditor(tactic, null, null); }
+                else if (b.dataset.import === 'duel') startDuel(tactic);
             };
         } else {
             const record = decodeRecord(code);
@@ -703,6 +746,41 @@ function importFromHash() {
         toast(error.message);
     }
 }
+
+// 受け取った戦術に挑む。開いている画面を片づけてから、挑戦状の窓を出す
+function startDuel(foe) {
+    if (onlineController) { toast('オンライン対戦を終えてから、もう一度リンクを開いてください'); return; }
+    const current = [...BASE_SCENES, 'editor'].find((id) => !$(`screen-${id}`).hidden);
+    let back = BASE_SCENES.includes(current) ? current : 'title';
+    if (current === 'editor' && editing) {
+        if (learning) lessons.keep(learning, editor.draft);
+        else if (saveEditor({ quiet: true })) store.remove(KEYS.draft);
+        editing = null;
+    }
+    document.querySelectorAll('dialog[open]').forEach((d) => d.close());
+    if (run && saves(run) && !run.battle.over) saveProgress();
+    stopBattle();
+    run = null;
+    showScene(back);
+    duelScreen.open(foe, back);
+    music.play('select');
+}
+
+const duelScreen = createDuelScreen({
+    tactic: myTactic,
+    options: () => tacticOptions(tacticRef(settings.tactic) ? settings.tactic : 'b:sample'),
+    pick: (value) => { settings.tactic = value; saveSettings(); },
+    edit: editForShare,
+    watch: ({ number, ...options }) => startBattle({ ...options, mode: 'replay', origin: 'duel', duel: number }),
+    // 見た戦いの画面で閉じたら、受け取った画面へ戻る
+    leave: (back) => {
+        if (!run?.duel) return;
+        stopBattle();
+        run = null;
+        showScene(back);
+    },
+    sound: (name) => music.play(name)
+});
 
 // ---------- オンライン対戦（入口とロビーは netplay-lobby.js の画面） ----------
 
@@ -954,7 +1032,11 @@ function setup() {
     $('open-card').addEventListener('click', () => openCard('tactics'));
     $('stages-card').addEventListener('click', () => openCard('stages'));
     $('card-back').addEventListener('click', () => { showScene(cardBack); music.play('cancel'); });
-    $('challenge').addEventListener('click', () => (challenging ? backToStage() : fightRival()));
+    $('challenge').addEventListener('click', () => {
+        if (rivalShare) { if (saveEditor({ quiet: true })) backToDuel(); }
+        else if (challenging) backToStage();
+        else fightRival();
+    });
     $('editor-back').addEventListener('click', leaveEditor);
     $('save-tactic').addEventListener('click', () => saveEditor());
     $('trial').addEventListener('click', runTrial);
@@ -1025,6 +1107,7 @@ function setup() {
         const [kind, foe] = (run.origin === 'command' ? foeIdOf(run.record.tactics[1]) ?? '' : '').split(':');
         rivalLevel = run.origin === 'cpu' ? run.level : kind === 'level' ? foe : null;
         binding = false;
+        rivalShare = null;
         if (fromOnline) online.leave();
         // オンラインの記録は強化を外してあるので、外して同じなら、保存してある戦術を開く
         const same = own && JSON.stringify(fromOnline ? withoutBoost(own.tactic) : own.tactic) === JSON.stringify(tactic);
