@@ -1,14 +1,15 @@
 /**
  * 編成を試す対戦を、画面とは別のスレッドで回す
- * 受け取る：{ team, control, level, gym?, games, base }（まとめて比べるときは teams）。返す：{ progress }（1試合ごと）と、最後に { result } か { error }
+ * 受け取る：{ team, control, level, gym?, games, base }（まとめて比べるときは teams、並び順を探すときは { order: true, team, control, gym }）。返す：{ progress }（1試合ごと）と、最後に { result } か { error }
  */
 
 import { runTrial, runCompare } from './trial.js';
+import { findOrder } from './order.js';
 
 self.addEventListener('message', ({ data }) => {
     if (data.wantsReady) self.postMessage({ ready: true }); // 読み込めて動ける合図（計算を始める前に返す）
     try {
-        const steps = data.teams ? runCompare(data) : runTrial(data);
+        const steps = data.order ? findOrder(data) : data.teams ? runCompare(data) : runTrial(data);
         for (;;) {
             const { value, done } = steps.next();
             if (done) return self.postMessage({ result: value });

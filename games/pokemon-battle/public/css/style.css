@@ -511,8 +511,11 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 .trial-rate b { font-size: 30px; }
 .trial-unit { cursor: default; }
 .trial-unit .act { flex: none; margin-left: auto; min-height: 44px; }
-#trial-compare .act { width: 100%; min-height: 44px; }
-#trial-compare:empty { display: none; }
+#trial-compare .act, #trial-order .act { width: 100%; min-height: 44px; }
+#trial-compare:empty, #trial-order:empty { display: none; }
+#trial-order { display: flex; flex-direction: column; gap: 4px; }
+#trial-order .team-board { margin: 0; }
+.tb-cell.fixed { cursor: default; }
 #trial-advice.after-result { order: 1; }
 .trial-verdict { font-weight: 800; }
 .trial-mark { font-size: 12px; font-weight: 800; color: var(--accent); }

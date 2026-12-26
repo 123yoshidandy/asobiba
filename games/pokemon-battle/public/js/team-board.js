@@ -10,13 +10,16 @@ const typeBg = (types) => {
     return `background:linear-gradient(135deg, ${a} 0 50%, ${b} 50% 100%)`;
 };
 
-// moving：入れ替える1匹目の番号（選んでいなければ null）
-export function boardHtml(team, moving = null) {
+// moving：入れ替える1匹目の番号（選んでいなければ null）。fixed：見るだけの盤（押せない）
+export function boardHtml(team, moving = null, fixed = false) {
     return team.map((t, i) => {
         const { x } = startCell(0, i);
         const sp = SPECIES[t.id];
+        const label = `aria-label="${i + 1}番目 ${sp.name}（開始の段の左から${x + 1}列目・${W}列中）"`;
+        const face = `<span class="avatar small" style="${typeBg(sp.types)}">${sp.short}</span>`;
+        if (fixed) return `<span class="tb-cell fixed" role="img" style="grid-column:${x + 1}" ${label}>${face}</span>`;
         return `<button type="button" class="tb-cell${moving === i ? ' on' : ''}" data-pos="${i}" style="grid-column:${x + 1}" aria-pressed="${moving === i}"
-            aria-label="${i + 1}番目 ${sp.name}（開始の段の左から${x + 1}列目・${W}列中）"><span class="avatar small" style="${typeBg(sp.types)}">${sp.short}</span></button>`;
+            ${label}>${face}</button>`;
     }).join('');
 }
 
