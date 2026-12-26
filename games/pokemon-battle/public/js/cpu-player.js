@@ -211,7 +211,7 @@ const STATUS_COST = { brn: 0.25, par: 0.25, psn: 0.2, tox: 0.3, frz: 0.4 };
 
 // 対戦の写し。記録は残さない。対戦の乱数はのぞかず、いつも真ん中の値で進める
 // （命中50%より高い技は当たり、ダメージは中くらい。50%以下の追加効果・しびれ・こおりがとけるは起きない）
-function copyOf(s) {
+export function copyOf(s) {
     const game = Object.assign(Object.create(Object.getPrototypeOf(s)), s);
     game.sides = s.sides.map(side => ({ units: side.units.map(u => ({ ...u, stages: { ...u.stages } })) }));
     game.logs = [];
@@ -227,10 +227,16 @@ function copyOf(s) {
     return game;
 }
 
+// 写しの上で1手を打つ（フェイズを終える手も）
+export function applyTo(game, seat, command) {
+    if (command.type === 'end') game.doEnd(seat);
+    else game.resolve(seat, command.unit, command.to, command.move, command.target);
+}
+
 // 手を打ってから、残りの味方と相手のフェイズを、1手だけを見る考え方で最後まで進める
-function playOut(s, seat, command) {
+export function playOut(s, seat, command) {
     const game = copyOf(s);
-    game.resolve(seat, command.unit, command.to, command.move, command.target);
+    applyTo(game, seat, command);
     while (!game.result && game.ends < 2) {
         const c = bestAction(game, game.current);
         if (c) game.resolve(game.current, c.unit, c.to, c.move, c.target);
@@ -240,7 +246,7 @@ function playOut(s, seat, command) {
 }
 
 // 局面の点（seat から見て）。残っている数と残り HP、状態異常、能力の変化
-function evaluate(game, seat) {
+export function evaluate(game, seat) {
     if (game.result) return game.result.winner === null ? 0 : game.result.winner === seat ? 100 : -100;
     let total = 0;
     game.sides.forEach((side, at) => {
