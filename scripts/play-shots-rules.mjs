@@ -30,6 +30,8 @@ export const SCREENS = {
         { scene: 'ジムめぐりの一覧', name: 'gym', click: '#open-gym' },
         { scene: 'ジムめぐり：相手の紹介', name: 'gym-foe', click: '[data-gym]' },
         { scene: 'ジムめぐり：対戦', name: 'gym-battle', click: '#foe-start' },
+        { scene: '対戦：ポケモンを選んだ直後', name: 'select', click: '.unit.own' },
+        { scene: 'タイトル：進み具合あり', name: 'title-progress', click: [], restart: true, store: { 'pokemon-battle.gym': { g1: 7, g2: 7, g3: 3 }, 'pokemon-battle.factory-best': 12, 'pokemon-battle.puzzle': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] } },
         { scene: '編成', name: 'team', click: '#open-team', restart: true },
         { scene: '編成：1匹を直す', name: 'team-slot', click: '#slots button' },
         { scene: '編成：戦術ルール', name: 'team-rules', click: [], scroll: '#sheet-body .rules' },
