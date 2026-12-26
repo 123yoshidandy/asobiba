@@ -24,6 +24,9 @@ import { startReview } from './review-thread.js';
 import { reviewHtml } from './review-view.js';
 import { createGameView } from './game-view.js';
 import { introHtml, draftHtml, readyHtml, swapHtml, overHtml } from './factory-view.js';
+import PuzzleController, { puzzleById, loadSolved, recordSolved, isOpenPuzzle } from './puzzle.js';
+import { puzzleListHtml, puzzleForecast } from './puzzle-view.js';
+import { PUZZLES } from './puzzle-data.js';
 import { HELP_HTML } from './help.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -148,6 +151,7 @@ export default class UI {
         this.bindTeam();
         this.bindGym();
         this.bindFactory();
+        this.bindPuzzle();
         this.bindGame();
         // 動きの速さ：CSS の長さに倍率を渡し、タイトル画面に切り替えを出す
         const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
@@ -200,7 +204,7 @@ export default class UI {
     }
 
     showScreen(name) {
-        ['title', 'team', 'gym', 'foe', 'factory', 'game'].forEach(s => { $(`screen-${s}`).hidden = s !== name; });
+        ['title', 'team', 'gym', 'foe', 'factory', 'puzzle', 'game'].forEach(s => { $(`screen-${s}`).hidden = s !== name; });
     }
 
     showTitle() {
@@ -223,6 +227,71 @@ export default class UI {
             players: [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true }],
             options: { seed, first: 0, level: this.settings.level, rules: RULES_VERSION },
             team: this.team
+        });
+    }
+
+    // ---- 詰め問題 ----
+
+    bindPuzzle() {
+        $('open-puzzle').addEventListener('click', () => {
+            music.play('select');
+            this.showPuzzles();
+        });
+        $('puzzle-back').addEventListener('click', () => {
+            music.play('cancel');
+            this.showTitle();
+        });
+        $('puzzle-list').addEventListener('click', event => {
+            const row = event.target.closest('[data-puzzle]');
+            if (!row || row.disabled || this.guarded(event)) return;
+            music.play('select');
+            this.startPuzzle(Number(row.dataset.puzzle));
+        });
+    }
+
+    showPuzzles() {
+        this.leaveGame();
+        this.showScreen('puzzle');
+        $('puzzle-list').innerHTML = puzzleListHtml(loadSolved());
+        this.guardUntil = performance.now() + GUARD_MS;
+    }
+
+    startPuzzle(id) {
+        if (!puzzleById(id) || !isOpenPuzzle(id, loadSolved())) return this.showPuzzles();
+        this.beginGame(new PuzzleController(id, {
+            onUpdate: () => this.update(),
+            onError: (message) => {
+                music.play('error');
+                this.toast(message);
+            }
+        }));
+    }
+
+    // 1手戻す（count を省く）か、はじめから（count = 0）
+    rewindPuzzle(count) {
+        const controller = this.controller;
+        if (!controller?.puzzle || !controller.moves) return;
+        music.play('cancel');
+        controller.rewind(count);
+        this.beginGame(controller);
+    }
+
+    openPuzzleResult() {
+        const v = this.view;
+        const id = this.controller.puzzle;
+        const solved = v.result.winner === 0;
+        const next = solved ? puzzleById(id + 1) : null;
+        const left = v.sides[1].units.filter(u => !u.fainted).length;
+        this.openSheet({
+            kind: 'result',
+            title: solved ? '解けた！' : 'あと少し',
+            html: `<p class="sheet-text">${solved ? (next ? `${PUZZLES.length}問のうち、${id}問目を解きました。` : 'これが最後の問題です。') : `相手が ${left} 体残りました。順番や当てる相手を変えてみましょう。`}</p>`,
+            items: [
+                ...(next ? [{ label: '次の問題', primary: true, run: () => this.startPuzzle(next.id) }] : []),
+                ...(solved ? [] : [{ label: 'やり直す', primary: true, run: () => this.rewindPuzzle(0) }, { label: '1手戻す', run: () => this.rewindPuzzle() }]),
+                { label: '問題一覧', run: () => this.showPuzzles() },
+                { label: '盤面を見る', run: () => this.closeSheet() }
+            ]
         });
     }
 
@@ -687,6 +756,11 @@ export default class UI {
         return event.detail > 0 && performance.now() < (this.guardUntil ?? 0);
     }
 
+    // 詰め問題では、戦術ルールの自動戦闘を使わない
+    get autoOn() {
+        return this.settings.auto && !this.controller?.puzzle;
+    }
+
     get you() {
         return this.view?.you ?? 0;
     }
@@ -748,7 +822,9 @@ export default class UI {
             this.resultShown = true;
             // ローカル対戦の結果を、ログインしている人の記録に送る（オンライン対戦はサーバーが記録する）
             const outcome = v.result.winner === null ? 'draw' : v.result.winner === v.you ? 'win' : 'loss';
-            if (!this.controller.isOnline) recordResult({ game: GAME, id: `${GAME}-${this.controller.seed}`, outcome });
+            if (this.controller.puzzle) {
+                if (v.result.winner === v.you) recordSolved(this.controller.puzzle);
+            } else if (!this.controller.isOnline) recordResult({ game: GAME, id: `${GAME}-${this.controller.seed}`, outcome });
             if (this.controller.gym) recordGym(this.controller.gym, v.result, v.round);
             this.resultTimer = Motion.afterIdle(() => this.openResult(), 900);
         }
@@ -771,9 +847,9 @@ export default class UI {
     // AUTO か「全員おまかせ」のとき、自分のフェイズを1体ずつ戦術ルールで動かす
     scheduleAuto() {
         this.autoTimer?.();
-        if (!(this.settings.auto || this.autoOnce) || !this.isMyTurn() || this.sheetKind) return;
+        if (!(this.autoOn || this.autoOnce) || !this.isMyTurn() || this.sheetKind) return;
         this.autoTimer = Motion.afterIdle(() => {
-            if (!(this.settings.auto || this.autoOnce) || !this.isMyTurn() || this.controller?.awaitingResponse) return;
+            if (!(this.autoOn || this.autoOnce) || !this.isMyTurn() || this.controller?.awaitingResponse) return;
             const i = this.view.sides[this.you].units.findIndex(u => !u.fainted && !u.acted);
             if (i >= 0) this.send({ type: 'auto', unit: i });
         }, AUTO_DELAY_MS);
@@ -798,7 +874,7 @@ export default class UI {
         const v = this.view;
         if (!v?.sides || this.review?.at !== undefined) return;
         const hit = this.unitAt(x, y);
-        if (!this.isMyTurn() || this.settings.auto || this.autoOnce) {
+        if (!this.isMyTurn() || this.autoOn || this.autoOnce) {
             if (hit) this.showInspect(hit);
             else this.showLand(x, y);
             return;
@@ -881,6 +957,9 @@ export default class UI {
     }
 
     doAct(act, data) {
+        if (act === 'undo') return this.rewindPuzzle();
+        if (act === 'reset') return this.rewindPuzzle(0);
+        if (act === 'puzzles') return this.showPuzzles();
         if (act === 'review-actual' || act === 'review-best') return this.showScene(this.review.at, act.slice(7));
         if (act === 'review-back') return this.openReviewList();
         if (act === 'result') return this.openResult();
@@ -960,10 +1039,11 @@ export default class UI {
         if (!v || !this.controller) return;
         $('panel').classList.toggle('v2', verOf(v) >= 2); // 下の欄の高さが決まってから、盤の大きさを決める
         this.fitBoard();
-        $('auto').setAttribute('aria-pressed', String(this.settings.auto));
+        $('auto').setAttribute('aria-pressed', String(this.autoOn));
+        $('auto').hidden = !!this.controller.puzzle;
         const me = this.you;
         const phaseText = v.result ? '決着' : v.phase === 'setup' ? '編成中' : v.current === me ? 'あなたのフェイズ' : `${escapeHtml(v.players[v.current].name)}のフェイズ`;
-        $('turn').innerHTML = `<b>${v.phase === 'setup' ? '準備' : this.controller.factory ? `${this.controller.factory}戦目 ターン${v.round}` : this.controller.gym ? `ターン ${v.round}（★${gymById(this.controller.gym)?.turns}）` : `ターン ${v.round}/${v.maxRounds}`}</b><span class="phase ${v.current === me ? 'mine' : 'foe'}">${phaseText}</span>`;
+        $('turn').innerHTML = `<b>${v.phase === 'setup' ? '準備' : this.controller.puzzle ? `詰め ${this.controller.puzzle}` : this.controller.factory ? `${this.controller.factory}戦目 ターン${v.round}` : this.controller.gym ? `ターン ${v.round}（★${gymById(this.controller.gym)?.turns}）` : `ターン ${v.round}/${v.maxRounds}`}</b><span class="phase ${v.current === me ? 'mine' : 'foe'}">${phaseText}</span>`;
         this.renderBoard();
         this.renderPanel();
     }
@@ -1011,7 +1091,7 @@ export default class UI {
             layer.innerHTML = '';
             return;
         }
-        if (layer.childElementCount !== 2 * v.sides[0].units.length) {
+        if (layer.childElementCount !== v.sides[0].units.length + v.sides[1].units.length) {
             layer.innerHTML = v.sides.flatMap((side, seat) => side.units.map((u, i) => `<div class="unit" id="u-${seat}-${i}"></div>`)).join('');
         }
         // 相手の番に攻撃したポケモンと、受けたポケモンに、自分が動かすまで枠を残す
@@ -1064,8 +1144,9 @@ export default class UI {
                 const at = { ...v, sides: v.sides.map((side, seat) => (seat !== me ? side : { units: side.units.map((o, i) => (i === this.sel.unit ? { ...o, ...aim.to } : o)) })) };
                 const t = v.sides[1 - me].units[aim.target];
                 const moveId = u.moves[aim.move];
+                const lines = this.controller.puzzle ? puzzleForecast(at, this.sel.unit, aim.move, aim.target) : forecastText(moveId, forecast(at, me, this.sel.unit, aim.move, aim.target));
                 info = `<p class="status aim">${MOVES[moveId].name} → ${t.name}（HP ${t.hp}）。もう一度押すと決定</p>`
-                    + forecastText(moveId, forecast(at, me, this.sel.unit, aim.move, aim.target)).map(line => `<p class="forecast">${line}</p>`).join('');
+                    + lines.map(line => `<p class="forecast">${line}</p>`).join('');
             } else if (self) {
                 info = unitInfo(u, true) + `<p class="status aim">${MOVES[chosen].name}：${effectText(chosen)}</p>`;
             } else {
@@ -1075,27 +1156,31 @@ export default class UI {
             }
             actions = u.moves.map((m, i) => `<button type="button" class="act move${this.sel.move === i ? ' on' : ''}" data-act="move" data-move="${i}" style="--tc:${TYPES[MOVES[m].type].color}"><b>${MOVES[m].name}</b><small>${moveNumbers(m)}</small></button>`).join('')
                 + (self ? '<button type="button" class="act use" data-act="use">使う</button>' : '<button type="button" class="act" data-act="wait">待機</button>')
-                + '<button type="button" class="act" data-act="auto">おまかせ</button><button type="button" class="act ghost" data-act="cancel">やめる</button>';
+                + (this.controller.puzzle ? '' : '<button type="button" class="act" data-act="auto">おまかせ</button>') + '<button type="button" class="act ghost" data-act="cancel">やめる</button>';
         } else if (this.inspect) {
             const u = v.sides[this.inspect.seat].units[this.inspect.unit];
             const own = this.inspect.seat === me;
             info = unitInfo(u, own) + condition(u) + `<div class="umoves">${u.moves.map(m => `<span class="mv">${moveLine(m)}</span>`).join('')}</div>`
                 + (own && u.rules ? `<div class="urules">${escapeHtml(rulesText(u.rules))}</div>` : '');
-            if (this.isMyTurn() && !this.settings.auto && !this.autoOnce) actions = this.phaseButtons();
+            if (this.isMyTurn() && !this.autoOn && !this.autoOnce) actions = this.phaseButtons();
         } else if (this.land) {
             info = `<p class="status">${TERRAINS[this.land].name}</p><p class="ucond">${TERRAINS[this.land].text}</p>`;
-            if (this.isMyTurn() && !this.settings.auto && !this.autoOnce) actions = this.phaseButtons();
+            if (this.isMyTurn() && !this.autoOn && !this.autoOnce) actions = this.phaseButtons();
+        } else if (this.isMyTurn() && this.controller.puzzle) {
+            const p = this.controller.def;
+            info = `<p class="status">${p.title}</p><p class="ucond">${p.note}</p><p class="ucond">このフェイズで相手を全員たおします。命中50%より高い技は必ず当たり、ダメージは決まった値です。</p>`;
+            actions = this.puzzleButtons();
         } else if (this.isMyTurn()) {
             const left = v.sides[me].units.filter(u => !u.fainted && !u.acted).length;
-            info = `<p class="status">${this.settings.auto || this.autoOnce ? '戦術ルールで戦っています…' : `動かすポケモンを選んでください（残り ${left} 体）`}</p>`;
-            if (!this.settings.auto && !this.autoOnce) actions = this.phaseButtons();
+            info = `<p class="status">${this.autoOn || this.autoOnce ? '戦術ルールで戦っています…' : `動かすポケモンを選んでください（残り ${left} 体）`}</p>`;
+            if (!this.autoOn && !this.autoOnce) actions = this.phaseButtons();
         } else if (!v.result) {
             info = `<p class="status">${escapeHtml(v.players[v.current].name)} のフェイズです。ポケモンを押すと詳しく見られます</p>`;
         } else {
             info = `<p class="status">${v.result.winner === null ? '引き分け' : v.result.winner === me ? 'あなたの勝ち' : 'あなたの負け'}</p>`;
         }
-        const autoRunning = this.isMyTurn() && (this.settings.auto || this.autoOnce) && !this.sel;
-        if (autoRunning) actions = `<button type="button" class="act ghost" data-act="stop">${this.settings.auto ? 'AUTO を切る' : 'おまかせをやめる'}</button>`;
+        const autoRunning = this.isMyTurn() && (this.autoOn || this.autoOnce) && !this.sel;
+        if (autoRunning) actions = `<button type="button" class="act ghost" data-act="stop">${this.autoOn ? 'AUTO を切る' : 'おまかせをやめる'}</button>`;
         if (this.review?.at !== undefined) return this.renderScene();
         const last = v.logs.at(-1);
         $('panel').classList.toggle('picking', !!(this.sel && this.isMyTurn()));
@@ -1104,16 +1189,24 @@ export default class UI {
             : last ? `<p class="last">${escapeHtml(last.text)}</p>` : '';
         $('info').innerHTML = info + (!this.sel && !this.inspect && !this.land ? recent : '');
         // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
-        if (v.result) actions = `<button type="button" class="act" data-act="result">結果</button>${this.controller?.lobby?.spectator ? '' : '<button type="button" class="act" data-act="again">もう一度</button>'}`;
+        if (v.result) actions = this.controller.puzzle ? `<button type="button" class="act" data-act="result">結果</button>${this.puzzleButtons()}`
+            : `<button type="button" class="act" data-act="result">結果</button>${this.controller?.lobby?.spectator ? '' : '<button type="button" class="act" data-act="again">もう一度</button>'}`;
         // 押すものが入れ替わったら、少しの間だけ押し直しを受けない
         const buttons = (actions.match(/data-act="\w+"/g) ?? []).join();
         if (buttons !== this.shownButtons) this.guardUntil = performance.now() + GUARD_MS;
         this.shownButtons = buttons;
         $('actions').innerHTML = actions;
-        $('hint').disabled = !this.isMyTurn() || !!this.controller?.isOnline || this.settings.auto;
+        $('hint').disabled = !this.isMyTurn() || !!this.controller?.isOnline || this.autoOn;
+    }
+
+    // 詰め問題の、戻る系のボタン
+    puzzleButtons() {
+        const off = this.controller.moves ? '' : ' disabled';
+        return `<button type="button" class="act" data-act="undo"${off}>1手戻す</button><button type="button" class="act" data-act="reset"${off}>やり直す</button><button type="button" class="act ghost" data-act="puzzles">問題一覧</button>`;
     }
 
     phaseButtons() {
+        if (this.controller.puzzle) return this.puzzleButtons();
         return '<button type="button" class="act" data-act="all">全員おまかせ</button><button type="button" class="act ghost" data-act="end">フェイズ終了</button>';
     }
 
@@ -1160,6 +1253,15 @@ export default class UI {
 
     showHint() {
         const h = this.controller?.suggest();
+        if (this.controller?.puzzle) {
+            if (!h || !this.isMyTurn()) return this.toast('ヒントは、最初に動かすポケモンだけです（やり直すと出ます）');
+            music.play('select');
+            this.sel = null;
+            this.inspect = null;
+            this.hint = { key: this.hintKey(), command: h.command };
+            this.render();
+            return this.toast(`最初に動かすのは ${this.view.sides[this.you].units[h.command.unit].name}`);
+        }
         if (!h || !this.isMyTurn()) {
             this.toast('今はおすすめの手がありません');
             return;
@@ -1218,6 +1320,7 @@ export default class UI {
     openResult() {
         const v = this.view;
         if (!v?.result) return;
+        if (this.controller?.puzzle) return this.openPuzzleResult();
         const r = v.result;
         const me = v.you ?? 0;
         const title = r.winner === null ? '引き分け' : r.winner === me ? 'あなたの勝ち！' : 'あなたの負け';
