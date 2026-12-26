@@ -18,11 +18,13 @@ const memberText = (t) => {
 };
 
 // 突破した相手の下に出す、勝った編成。team：編成 | false（今は使えない）| undefined（残っていない）
+const teamHtml = (id, team, kind, label) => `<details class="species-fold record-team"><summary>${label}：${team.map(t => SPECIES[t.id].short).join(' ')}</summary>
+        <button type="button" class="act" data-use="${id}" data-kind="${kind}">この編成を使う</button><ul>${team.map(memberText).join('')}</ul></details>`;
+
 function winHtml(id, team) {
     if (team === undefined) return '<p class="ucond record-note">勝った編成は残っていません（もう一度勝つと残ります）。</p>';
     if (team === false) return '<p class="ucond record-note">残っている編成は、今は使えません（もう一度勝つと置き換わります）。</p>';
-    return `<details class="species-fold record-team"><summary>勝った編成：${team.map(t => SPECIES[t.id].short).join(' ')}</summary>
-        <button type="button" class="act" data-use="${id}">この編成を使う</button><ul>${team.map(memberText).join('')}</ul></details>`;
+    return teamHtml(id, team, 'win', '勝った編成');
 }
 
 // いちばん続いた挑戦（借り物なので、見るだけ）。longest：loadLongest() の結果。running：続いている挑戦の連勝数
@@ -38,7 +40,7 @@ function factoryHtml(best, longest, running) {
 }
 
 // wins：loadWins() の結果。undo：直前に入れた編成のジム（元に戻すボタンを出す）
-export function recordHtml({ progress, solved, best, longest = null, running = 0, wins, ruleWins = [], bindWins = [], undo = null }) {
+export function recordHtml({ progress, solved, best, longest = null, running = 0, wins, bindTeams = {}, ruleWins = [], bindWins = [], undo = null }) {
     const total = GYMS.reduce((sum, g) => sum + starCount(progress[g.id] ?? 0), 0);
     const gyms = GYMS.map(g => {
         const open = isOpen(g.id, progress);
@@ -47,7 +49,7 @@ export function recordHtml({ progress, solved, best, longest = null, running = 0
         const sub = !open ? g.title : rest.length ? `まだ：${rest.join('・')}` : '星を全部取りました';
         return `<button type="button" class="slot gym-row" data-gym="${g.id}"${open ? '' : ' disabled'}>
             <span class="slot-main"><span class="slot-name">${g.rank}　${g.name}</span><span class="slot-sub">${sub}</span></span>
-            <span class="gym-state">${open ? stars(got) : '未開放'}${marksOf(g.id, ruleWins, bindWins)}</span></button>${got & 1 ? winHtml(g.id, wins[g.id]) : ''}`;
+            <span class="gym-state">${open ? stars(got) : '未開放'}${marksOf(g.id, ruleWins, bindWins)}</span></button>${got & 1 ? winHtml(g.id, wins[g.id]) : ''}${bindTeams[g.id] ? teamHtml(g.id, bindTeams[g.id], 'bind', 'しばりで勝った編成') : ''}`;
     }).join('');
     const puzzles = PUZZLES.filter(p => !solved.has(p.id)).map(p => {
         const open = isOpenPuzzle(p.id, solved);

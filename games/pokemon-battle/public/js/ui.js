@@ -26,7 +26,8 @@ import { createGameView } from './game-view.js';
 import { introHtml, draftHtml, readyHtml, swapHtml, overHtml, overLine } from './factory-view.js';
 import PuzzleController, { puzzleById, loadSolved, recordSolved, isOpenPuzzle } from './puzzle.js';
 import { puzzleListHtml, puzzleForecast } from './puzzle-view.js';
-import { saveWin, loadWins, isRuleOnly, loadRuleWins, saveRuleWin } from './record.js';
+import { saveWin, loadWins, isRuleOnly, loadRuleWins, saveRuleWin, BIND_TEAMS_KEY } from './record.js';
+import { loadStash, putStash } from './stash.js';
 import { BINDS, brokenBind, keptBind, loadBindWins, saveBindWin } from './bind.js';
 import { recordHtml } from './record-view.js';
 import { PUZZLES } from './puzzle-data.js';
@@ -135,7 +136,8 @@ export default class UI {
         this.trialReturn = null; // 試すから戻る先：null（編成）| 'foe'（相手の紹介）| 'result'（対戦の結果）
         this.foeReturn = null;   // 相手の紹介から戻る先（'record' なら記録）
         this.puzzleReturn = null; // 詰め問題から戻る先（'record' なら記録）
-        this.teamUndo = null;    // 記録から入れる前の編成：{ gym, team（前）, applied（入れた編成） }
+        this.teamUndo = null;    // 勝った編成を入れる前の編成：{ gym, team（前）, applied（入れた編成） }
+        this.stashGuard = 0;     // 控えの窓の、二度押しを受けない時刻
         this.recordGuard = 0;    // 「元に戻す」の直後は、記録の押しものを受けない
         this.run = null;         // バトルファクトリーの挑戦
         this.review = null;      // ふり返り：{ record, data, stop, at（盤で見ている場面）, side }
@@ -304,7 +306,7 @@ export default class UI {
 
     renderRecord() {
         const run = Factory.loadRun();
-        $('record-body').innerHTML = recordHtml({ progress: loadProgress(), solved: loadSolved(), best: Factory.loadBest(), longest: Factory.loadLongest(), running: run && run.phase !== 'over' ? run.streak : 0, wins: loadWins(), ruleWins: loadRuleWins(), bindWins: loadBindWins(), undo: this.undoable()?.gym });
+        $('record-body').innerHTML = recordHtml({ progress: loadProgress(), solved: loadSolved(), best: Factory.loadBest(), longest: Factory.loadLongest(), running: run && run.phase !== 'over' ? run.streak : 0, wins: loadWins(), bindTeams: loadWins(BIND_TEAMS_KEY), ruleWins: loadRuleWins(), bindWins: loadBindWins(), undo: this.undoable()?.gym });
     }
 
     // 元に戻せるのは、入れた編成をそのまま持っている間だけ（直したあとに戻すと、直しが消える）
@@ -316,8 +318,8 @@ export default class UI {
     onRecord(target) {
         const hit = target.closest('[data-gym], [data-puzzle], [data-use], [data-undo]');
         if (!hit || hit.disabled || performance.now() < this.recordGuard) return;
-        const { gym, puzzle, use } = hit.dataset;
-        if (use) return this.askUseTeam(use);
+        const { gym, puzzle, use, kind } = hit.dataset;
+        if (use) return this.askUseTeam(use, kind, () => { this.renderRecord(); $('record-body').scrollTop = 0; });
         music.play('select');
         if (gym) {
             this.foeReturn = 'record';
@@ -325,29 +327,102 @@ export default class UI {
         } else if (puzzle) {
             this.puzzleReturn = 'record';
             this.startPuzzle(Number(puzzle));
-        } else if (this.undoable()) {
-            this.team = this.teamUndo.team;
-            this.teamUndo = null;
-            saveTeam(this.team);
-            this.recordGuard = performance.now() + GUARD_MS; // 下の行が上がってくるので、二度押しを受けない
-            this.renderRecord();
-            this.toast('元の編成に戻しました');
+        } else {
+            this.undoTeam(() => this.renderRecord());
         }
     }
 
-    askUseTeam(gym) {
-        const team = loadWins()[gym];
-        if (!team) return this.renderRecord();
+    // 相手の紹介の押しもの：勝った編成を入れる・元に戻す
+    onFoe(target) {
+        const hit = target.closest('[data-use], [data-undo]');
+        if (!hit || performance.now() < this.recordGuard) return;
+        const { use, kind } = hit.dataset;
+        if (use) return this.askUseTeam(use, kind, () => this.renderFoe());
+        music.play('select');
+        this.undoTeam(() => this.renderFoe());
+    }
+
+    undoTeam(render) {
+        if (!this.undoable()) return;
+        this.team = this.teamUndo.team;
+        this.teamUndo = null;
+        saveTeam(this.team);
+        this.recordGuard = performance.now() + GUARD_MS; // 下の行が上がってくるので、二度押しを受けない
+        render();
+        this.toast('元の編成に戻しました');
+    }
+
+    // kind：'bind' ならしばりで勝った編成、ほかはふつうに勝った編成
+    askUseTeam(gym, kind, render) {
+        const team = loadWins(kind === 'bind' ? BIND_TEAMS_KEY : undefined)[gym];
+        if (!team) return render();
         music.play('select');
         if (this.sameTeam(team)) return this.toast('今の編成と同じです');
-        this.confirmReplace(`${gymLabel(gym)}に勝った編成を使いますか？`, '使う', () => {
+        this.confirmReplace(`${gymLabel(gym)}に${kind === 'bind' ? 'しばりで' : ''}勝った編成を使いますか？`, '使う', () => {
             // 続けて入れても、戻る先は最初の編成
             this.teamUndo = { gym, team: this.undoable()?.team ?? this.team, applied: team };
             this.team = team;
             saveTeam(team);
-            this.renderRecord();
-            $('record-body').scrollTop = 0;
+            render();
         });
+    }
+
+    // ---- 編成の控え ----
+
+    openStash() {
+        const stash = loadStash();
+        const names = (team) => team.map(t => SPECIES[t.id].short).join(' ');
+        const button = (act, at, label) => `<button type="button" class="act" data-stash="${act}" data-at="${at}">${label}</button>`;
+        this.openSheet({
+            kind: 'stash',
+            title: '編成の控え',
+            html: `<p class="ucond">今の編成：${names(this.team)}</p>` + stash.map((team, i) => `<div class="stash-row"><p><b>控え${i + 1}</b>　${team ? names(team) : '空き'}</p>
+                <div>${team ? button('swap', i, '今の編成と入れ替える') + button('over', i, '上書き') : button('put', i, '今の編成を入れる')}</div></div>`).join(''),
+            items: [{ label: '閉じる', primary: true, run: () => this.closeSheet() }]
+        });
+        this.stashGuard = performance.now() + GUARD_MS; // 同じ所のボタンが替わるので、二度押しを受けない
+        $('sheet-body').onclick = (event) => {
+            const hit = event.target.closest('[data-stash]');
+            if (!hit || performance.now() < this.stashGuard) return;
+            this.useStash(hit.dataset.stash, Number(hit.dataset.at));
+        };
+    }
+
+    // act：'put'（空きに入れる）・'over'（確かめて上書き）・'swap'（今の編成と入れ替える。どちらも残る）
+    useStash(act, at) {
+        const saved = loadStash()[at];
+        const mine = normalizeTeam(this.team, RULES_VERSION);
+        if (!mine) return this.toast('編成が正しくありません');
+        const put = () => {
+            if (!putStash(at, mine)) {
+                this.toast('保存できませんでした');
+                return false;
+            }
+            return true;
+        };
+        music.play('select');
+        if (act === 'over' && saved) {
+            const opened = performance.now();
+            this.openSheet({
+                kind: 'reset',
+                title: `控え${at + 1}を上書きしますか？`,
+                html: '<p class="ucond">控えの編成は消えて、今の編成が入ります。</p>',
+                items: [
+                    { label: '上書き', run: () => { if (performance.now() - opened >= GUARD_MS && put()) this.openStash(); } },
+                    { label: 'やめる', primary: true, run: () => this.openStash() }
+                ]
+            });
+            return;
+        }
+        if (!put()) return;
+        if (act === 'swap' && saved) {
+            // teamUndo は消さない（入れ替え直して勝った編成に戻れば、また元の編成に戻せる）
+            this.team = saved;
+            saveTeam(saved);
+            this.renderTeam();
+            this.toast('控えと入れ替えました');
+        }
+        this.openStash();
     }
 
     // 画面を離れた「詰め問題」から戻る先
@@ -577,6 +652,7 @@ export default class UI {
             music.play('select');
             this.showFoe(row.dataset.gym);
         });
+        $('foe-body').addEventListener('click', event => this.onFoe(event.target));
         $('foe-back').addEventListener('click', () => {
             music.play('cancel');
             if (this.foeReturn === 'record') this.showRecord();
@@ -615,8 +691,14 @@ export default class UI {
         this.showScreen('foe');
         const g = gymById(id);
         $('foe-name').textContent = `${g.rank} ${g.name}`;
-        $('foe-body').innerHTML = foeHtml(id, loadProgress(), loadRuleWins(), loadBindWins(), this.team);
+        this.renderFoe();
         $('foe-body').scrollTop = 0;
+    }
+
+    renderFoe() {
+        const id = this.foeId;
+        const teams = { win: loadWins()[id], bind: loadWins(BIND_TEAMS_KEY)[id] };
+        $('foe-body').innerHTML = foeHtml(id, loadProgress(), loadRuleWins(), loadBindWins(), this.team, teams, !!this.undoable());
     }
 
     startGym(id) {
@@ -713,6 +795,10 @@ export default class UI {
         });
         $('team-send').addEventListener('click', () => this.sendTeam());
         $('team-reset').addEventListener('click', () => this.askReset());
+        $('team-stash').addEventListener('click', () => {
+            music.play('select');
+            this.openStash();
+        });
         $('slots').addEventListener('click', event => {
             const slot = event.target.closest('[data-slot]');
             if (!slot) return;
@@ -1184,7 +1270,10 @@ export default class UI {
                 if (v.result.winner === v.you) {
                     saveWin(this.controller.gym, this.controller.game.commands);
                     if (isRuleOnly(this.controller.game.commands)) saveRuleWin(this.controller.gym);
-                    if (keptBind(this.controller.gym, this.controller.game.commands)) saveBindWin(this.controller.gym);
+                    if (keptBind(this.controller.gym, this.controller.game.commands)) {
+                        saveBindWin(this.controller.gym);
+                        saveWin(this.controller.gym, this.controller.game.commands, BIND_TEAMS_KEY);
+                    }
                 }
             }
             this.resultTimer = Motion.afterIdle(() => this.openResult(), 900);
@@ -1580,9 +1669,9 @@ export default class UI {
         return `<small class="turn-goals">${round <= turns ? `★${turns}` : ''}${this.ruleMark()}</small>`;
     }
 
-    // ジムの対戦で、まだ手で動かしていなければ、ルール勝ちを狙える印
+    // ジムの対戦で、まだ手で動かしていなければ、おまかせ勝ちを狙える印
     ruleMark() {
-        return isRuleOnly(this.controller.game.commands) ? ' <small class="rule-mark" title="ルール勝ちを狙えます" aria-label="ルール勝ちを狙えます">◎</small>' : '';
+        return isRuleOnly(this.controller.game.commands) ? ' <small class="rule-mark" title="おまかせ勝ちを狙えます" aria-label="おまかせ勝ちを狙えます">◎</small>' : '';
     }
 
     // 詰め問題の、戻る系のボタン
@@ -1720,7 +1809,7 @@ export default class UI {
         this.openSheet({
             kind: 'result',
             title: gym && r.winner === me ? '突破！' : title,
-            html: `<p class="sheet-text">${END_REASONS[r.reason]}（${v.round}ターン）</p>${lost ? TURNING_BOX : ''}${gym ? resultHtml(gym, r, v.round) : ''}${gym && r.winner === me && isRuleOnly(this.controller.game.commands) ? '<p class="rule-mark got">◎ ルール勝ち：この相手に印が付きました</p>' : ''}${gym && r.winner === me && keptBind(gym, this.controller.game.commands) ? '<p class="rule-mark got">◎ しばり勝ち：この相手に印が付きました</p>' : ''}${row(me)}${row(1 - me)}`,
+            html: `<p class="sheet-text">${END_REASONS[r.reason]}（${v.round}ターン）</p>${lost ? TURNING_BOX : ''}${gym ? resultHtml(gym, r, v.round) : ''}${gym && r.winner === me && isRuleOnly(this.controller.game.commands) ? '<p class="rule-mark got">◎ おまかせ勝ち：この相手に印が付きました</p>' : ''}${gym && r.winner === me && keptBind(gym, this.controller.game.commands) ? '<p class="rule-mark got">■ しばり勝ち：この相手に印が付きました</p>' : ''}${row(me)}${row(1 - me)}`,
             items: [
                 ...(next ? [{ label: '次の相手', primary: true, run: () => { this.foeReturn = null; this.showFoe(next.id); } }] : []),
                 // 記録から挑んだときは、記録へ戻る

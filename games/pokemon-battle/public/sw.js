@@ -14,7 +14,7 @@ const PRECACHE = [
     'js/puzzle.js', 'js/pwa.js', 'js/pwa.mjs', 'js/random.js', 'js/record-view.js', 'js/record.js',
     'js/review-thread.js', 'js/review-view.js', 'js/review-worker.js', 'js/review.js', 'js/rules.js',
     'js/safe-storage.js', 'js/sound/bgm.js', 'js/sound/effects.js', 'js/sound/engine.js', 'js/sound/engine.mjs',
-    'js/sw-core.js', 'js/team.js', 'js/traits.js', 'js/trial-thread.js', 'js/trial-view.js', 'js/trial-worker.js',
-    'js/trial.js', 'js/ui.js'
+    'js/stash.js', 'js/sw-core.js', 'js/team.js', 'js/traits.js', 'js/trial-thread.js', 'js/trial-view.js',
+    'js/trial-worker.js', 'js/trial.js', 'js/ui.js'
 ];
 importScripts('js/sw-core.js');

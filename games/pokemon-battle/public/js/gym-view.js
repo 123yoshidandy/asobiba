@@ -15,12 +15,12 @@ export const gymLabel = (id) => {
 };
 export const goals = (g) => ['勝つ', `${g.keep}体以上残して勝つ`, `${g.turns}ターン以内に勝つ`];
 
-export const RULE_MARK = '<small class="rule-mark">◎ ルール勝ち</small>';
-export const BIND_MARK = '<small class="rule-mark">◎ しばり勝ち</small>';
+export const RULE_MARK = '<small class="rule-mark">◎ おまかせ勝ち</small>';
+export const BIND_MARK = '<small class="rule-mark">■ しばり勝ち</small>';
 export const marksOf = (id, ruleWins, bindWins) => (ruleWins.includes(id) ? RULE_MARK : '') + (bindWins.includes(id) ? BIND_MARK : '');
 // 一覧の見出しに添える数。まだ誰にも勝っていなければ出さない
 export const ruleTally = (progress, ruleWins, bindWins = []) => (ruleWins.length || bindWins.length || GYMS.some(g => progress[g.id] & 1)
-    ? `　◎ルール ${ruleWins.length}／${GYMS.length}　◎しばり ${bindWins.length}／${GYMS.length}` : '');
+    ? `<small class="gym-tally">◎おまかせ ${ruleWins.length}／${GYMS.length}　■しばり ${bindWins.length}／${GYMS.length}</small>` : '');
 
 // 編成がしばりを守れているか（挑む前と、編成の画面に出す）
 export function bindStatus(id, team) {
@@ -40,8 +40,16 @@ export function listHtml(progress, ruleWins = [], bindWins = []) {
     return `<p class="gym-total">星 ${total}／${GYMS.length * 3}${ruleTally(progress, ruleWins, bindWins)}</p>${rows}`;
 }
 
+// 呼び出せる、勝った編成のボタン。teams：{ win, bind }（使える編成があるものだけ出す）。undo：直前に入れた相手
+function teamButtons(id, { win, bind }, undo) {
+    const use = (kind, label) => `<button type="button" class="act" data-use="${id}" data-kind="${kind}">${label}</button>`;
+    const buttons = (win ? use('win', '前に勝った編成を使う') : '') + (bind ? use('bind', 'しばりで勝った編成を使う') : '')
+        + (undo ? '<button type="button" class="act" data-undo>元の編成に戻す</button>' : '');
+    return buttons ? `<div class="foe-use">${buttons}</div>` : '';
+}
+
 // 相手の紹介：戦う前に、手持ち・技・マップ・星の条件を見せる
-export function foeHtml(id, progress, ruleWins = [], bindWins = [], mine = null) {
+export function foeHtml(id, progress, ruleWins = [], bindWins = [], mine = null, teams = {}, undo = false) {
     const g = gymById(id);
     const map = MAPS2[g.map];
     const land = Object.entries(TERRAINS).filter(([k]) => map[k].length).map(([, t]) => `<li><b>${t.mark}</b> ${t.name}：${t.text}</li>`).join('');
@@ -54,9 +62,9 @@ export function foeHtml(id, progress, ruleWins = [], bindWins = [], mine = null)
     }).join('');
     return `<p class="foe-title">${g.title}</p><p class="foe-quote">「${g.quote}」</p><p class="foe-theme">${g.theme}</p>
         <h3>星の条件</h3><ul class="foe-goals">${goals(g).map((text, i) => `<li>${got & (1 << i) ? '★' : '☆'} ${text}</li>`).join('')}</ul>
-        <p class="ucond">◎ ルール勝ち：手で動かさず、おまかせ・フェイズを終えるだけで勝つと付く印${ruleWins.includes(g.id) ? '（取得ずみ）' : ''}</p>
-        <p class="ucond">◎ しばり勝ち：${BINDS[g.id].text}${bindWins.includes(g.id) ? '（取得ずみ）' : ''}</p>
-        ${mine ? `<p class="ucond bind-status">${bindStatus(g.id, mine)}</p>` : ''}
+        <h3>追加の目標</h3><ul class="foe-goals"><li>◎ おまかせ勝ち：手で動かさずに勝つ${ruleWins.includes(g.id) ? '（取得ずみ）' : ''}</li>
+        <li>■ しばり勝ち：${BINDS[g.id].text}${bindWins.includes(g.id) ? '（取得ずみ）' : ''}</li></ul>
+        ${mine ? `<p class="ucond bind-status">${bindStatus(g.id, mine)}</p>` : ''}${teamButtons(g.id, teams, undo)}
         <h3>相手の手持ち（CPU ${LEVEL[g.level]}）</h3><ul class="foe-team">${team}</ul>
         <h3>マップ「${map.name}」</h3><ul class="foe-goals">${land || '<li>特別な地形はありません</li>'}</ul>`;
 }

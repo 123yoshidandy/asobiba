@@ -476,6 +476,16 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 .note.bind-note { color: var(--accent); font-weight: 700; }
 .slot-sub.bind-broken { color: var(--accent); font-weight: 700; }
 .bind-status { font-weight: 700; }
+.gym-tally { display: block; font-size: 12px; }
+.team-head { flex: none; display: flex; align-items: center; margin-right: 10px; }
+.team-head .note { flex: 1; min-width: 0; margin-right: 8px; }
+.team-head .btn { flex: none; min-height: 44px; }
+.stash-row { margin: 8px 0; padding: 6px 8px; border-radius: 10px; background: rgba(255, 255, 255, .05); }
+.stash-row p { margin: 0 0 6px; font-size: 13px; }
+.stash-row div { display: flex; gap: 6px; }
+.stash-row .act { flex: 1; min-height: 44px; }
+.foe-use { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 2px; }
+.foe-use .act { flex: 1 1 140px; min-height: 44px; }
 .record-team ul { margin: 4px 0 8px; padding: 0 0 0 4px; list-style: none; font-size: 12px; line-height: 1.45; }
 .record-team li { display: flex; flex-direction: column; margin-bottom: 6px; }
 .record-team .act { width: 100%; margin-top: 6px; }
