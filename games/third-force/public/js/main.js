@@ -503,7 +503,15 @@ function leaveEditor() {
         lessons.open();
         return;
     }
-    if (!saveEditor({ quiet: true })) return;
+    // 上限まで保存してあると、新しい戦術は保存できない。続けてもう一度押したら、保存せずに閉じる
+    const full = rulesets.length >= MAX_SAVED && !rulesets.some((r) => r.id === editing.id);
+    if (full && !(performance.now() - editing.warnedAt < 5000)) {
+        editing.warnedAt = performance.now();
+        toast(`保存は ${MAX_SAVED} までです。もう一度押すと、保存せずに閉じます`);
+        music.play('error');
+        return;
+    }
+    if (!full && !saveEditor({ quiet: true })) return;
     store.remove(KEYS.draft);
     editing = null;
     showScene(challenging ? 'stages' : editorFromLeague ? 'league' : 'tactics');
@@ -965,9 +973,10 @@ function setup() {
         const tactic = run.record.tactics[run.mySide];
         const ref = settings.tactic;
         const own = rulesets.find((r) => r.id === ref);
-        if (run.origin === 'online') online.leave();
+        const fromOnline = run.origin === 'online'; // 部屋を出ると run がなくなるので、先に控える
+        if (fromOnline) online.leave();
         // オンラインの記録は強化を外してあるので、外して同じなら、保存してある戦術を開く
-        const same = own && JSON.stringify(run.origin === 'online' ? withoutBoost(own.tactic) : own.tactic) === JSON.stringify(tactic);
+        const same = own && JSON.stringify(fromOnline ? withoutBoost(own.tactic) : own.tactic) === JSON.stringify(tactic);
         openEditor(same ? own.tactic : tactic, same ? own.id : null);
         if (line !== undefined) editor.showLine(line);
     };
