@@ -65,6 +65,8 @@ describe('下書きの「どこから」', () => {
         expect(origin(draftRecord({ ...base, stage: 'edge', bind: true }))).toEqual({ ...none, stage: 'edge', bind: true });
         expect(origin(draftRecord({ ...base, league: true }))).toEqual({ ...none, league: true });
         expect(origin(draftRecord({ ...base, level: 'random' }))).toEqual({ ...none, level: 'random' });
+        // 通信簿から直しに来たときは、戻る先も残す
+        expect(origin(draftRecord({ ...base, stage: 'edge', card: true }))).toEqual({ ...none, stage: 'edge', card: true });
         expect(draftRecord(base)).toEqual({ kind: 'edit', ...base });
     });
 

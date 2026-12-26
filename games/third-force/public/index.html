@@ -94,6 +94,27 @@
             </div>
         </section>
 
+        <!-- 通信簿 -->
+        <section id="screen-card" class="screen" hidden>
+            <header class="topbar">
+                <button id="card-back" type="button" class="icon-button" aria-label="戻る" title="戻る">
+                    <svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+                </button>
+                <h2 class="bar-title">通信簿</h2>
+                <span class="league-space"></span>
+            </header>
+            <div class="scroll">
+                <div class="row"><label class="row-label" for="card-tactic">戦術</label><select id="card-tactic" class="select"></select></div>
+                <p id="card-note" class="note"></p>
+                <button id="card-start" type="button" class="primary league-open">調べる</button>
+                <button id="card-stop" type="button" class="secondary league-open" hidden>止める</button>
+                <progress id="card-bar" class="card-bar" value="0" max="1" aria-label="進み具合" hidden></progress>
+                <p id="card-done" class="note" hidden></p>
+                <p id="card-diff" class="note" hidden>右の数字は、同じ名前で前に調べたときとの勝率の差です。</p>
+                <ol id="card-list" class="card-list"></ol>
+            </div>
+        </section>
+
         <!-- 戦術の一覧 -->
         <section id="screen-tactics" class="screen" hidden>
             <header class="topbar">
@@ -107,6 +128,7 @@
             </header>
             <div class="scroll">
                 <button id="open-league" type="button" class="secondary league-open">戦術どうしの総当たり</button>
+                <button id="open-card" type="button" class="secondary league-open">通信簿（勝ち抜きの相手と）</button>
                 <ul id="tactic-list" class="tactic-list"></ul>
                 <h3 class="list-head">組み込みの戦術</h3>
                 <ul id="builtin-list" class="tactic-list"></ul>
@@ -124,6 +146,7 @@
             </header>
             <div class="scroll">
                 <button id="stages-lessons" type="button" class="tertiary add-row lesson-entry">戦術の手ほどき（6課）</button>
+                <button id="stages-card" type="button" class="secondary league-open" hidden>通信簿（苦手な相手を調べる）</button>
                 <ol id="stage-list" class="stage-list"></ol>
             </div>
         </section>

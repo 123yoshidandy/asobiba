@@ -18,10 +18,11 @@ import { armSvg } from './art.js';
 import { helpMarkup } from './help.js';
 import { music } from './music.js';
 import { createLeagueScreen } from './league-screen.js';
+import { createCardScreen } from './card-screen.js';
 import { createWorkScreen } from './work-screen.js';
 import { createFlowScreen } from './flow-screen.js';
 import { createStageScreen } from './stage-screen.js';
-import { stageById } from './stages.js';
+import { stageById, allCleared, loadProgress } from './stages.js';
 import { CHALLENGES } from './challenges.js';
 import { createHintScreen } from './hint-screen.js';
 import { createCommandScreen, foeOf, foeIdOf } from './command-screen.js';
@@ -54,6 +55,8 @@ let learning = null;   // 手ほどきでエディタ・対戦を開いている
 let challenging = null; // 勝ち抜きから戦術を直しに来たときの、ステージの id
 let binding = false; // しばり挑戦から直しに来た（ヒントは条件を守る直しだけを探す）
 let rivalLevel = null; // 対 CPU の結果から直しに来たときの、相手の強さ（なければタイトルの選び）
+let fromCard = false; // 通信簿から直す・挑むに進んだ（戻る先は通信簿）
+let cardBack = 'tactics'; // 通信簿の「戻る」の先
 let run = null;       // 再生中の対戦
 let onlineController = null;
 let onlineMatchShown = null; // 再生を始めたオンラインの対戦（matchId）
@@ -77,14 +80,20 @@ function toast(text) {
 }
 
 function showScene(name) {
-    for (const id of ['title', 'tactics', 'league', 'stages', 'editor', 'game', 'submit']) $(`screen-${id}`).hidden = id !== name;
+    for (const id of ['title', 'tactics', 'league', 'card', 'stages', 'editor', 'game', 'submit']) $(`screen-${id}`).hidden = id !== name;
     if (name !== 'league') league.leave(); // 総当たりの計算は、画面を離れたら止める
-    if (name === 'title' || name === 'tactics' || name === 'league') { challenging = null; binding = false; rivalLevel = null; }
+    if (name !== 'card') card.leave();
+    if (['title', 'tactics', 'league', 'card'].includes(name)) { challenging = null; binding = false; rivalLevel = null; fromCard = false; }
     if (name !== 'editor' && name !== 'game') learning = null;
     if (name === 'title') renderTitle();
     if (name === 'tactics') renderTactics();
     if (name === 'league') league.show();
-    if (name === 'stages') stages.renderList();
+    if (name === 'card') card.show();
+    if (name === 'stages') {
+        stages.renderList();
+        $('stages-card').hidden = !allCleared(loadProgress());
+        $('stages-back').setAttribute('aria-label', fromCard ? '通信簿へ' : 'タイトルへ');
+    }
 }
 
 const tacticRef = (ref) => {
@@ -379,6 +388,7 @@ function resume() {
             const origin = draftOrigin(save, (id) => Boolean(stageById(id)), (id) => CPU_LEVELS.some((l) => l.id === id));
             binding = origin.bind;
             rivalLevel = origin.level;
+            fromCard = origin.card === true;
             openEditor(tactic, save.id, origin.stage, null, origin.league);
             return;
         } catch {
@@ -478,7 +488,7 @@ function openEditor(tactic, id, stageId = challenging, lessonId = null, fromLeag
     // 勝ち抜きからなら「挑む」、ほかは「試す」「ヒント」と同じ相手との「対戦」
     $('challenge').hidden = Boolean(lessonId);
     $('challenge').textContent = stageId ? '挑む' : '対戦';
-    $('editor-back').setAttribute('aria-label', stageId ? '勝ち抜きへ' : fromLeague ? '総当たりへ' : '戦術の一覧へ');
+    $('editor-back').setAttribute('aria-label', fromCard ? '通信簿へ' : stageId ? '勝ち抜きへ' : fromLeague ? '総当たりへ' : '戦術の一覧へ');
     editing = { id };
     editor.open(tactic);
     $('trial-result').hidden = true;
@@ -489,7 +499,7 @@ function openEditor(tactic, id, stageId = challenging, lessonId = null, fromLeag
 // 下書きを書く。手ほどきの直しかけは入れない
 function saveDraft() {
     if (learning) return;
-    store.save(KEYS.draft, draftRecord({ id: editing?.id ?? null, draft: editor.draft, stage: challenging, bind: binding, league: editorFromLeague, level: rivalLevel }));
+    store.save(KEYS.draft, draftRecord({ id: editing?.id ?? null, draft: editor.draft, stage: challenging, bind: binding, league: editorFromLeague, card: fromCard, level: rivalLevel }));
 }
 
 // 保存する。だめなら false
@@ -540,7 +550,7 @@ function leaveEditor() {
     if (!full && !saveEditor({ quiet: true })) return;
     store.remove(KEYS.draft);
     editing = null;
-    showScene(challenging ? 'stages' : editorFromLeague ? 'league' : 'tactics');
+    showScene(fromCard ? 'card' : challenging ? 'stages' : editorFromLeague ? 'league' : 'tactics');
     music.play('cancel');
 }
 
@@ -781,6 +791,33 @@ const league = createLeagueScreen({
     sound: (name) => music.play(name)
 });
 
+// 通信簿の相手の行から、直す・ヒント・挑むへ
+function fromCardTo(action, stageId) {
+    fromCard = true;
+    music.play('select');
+    if (action === 'fight') {
+        showScene('stages');
+        stages.openIntro(stageId);
+        return;
+    }
+    editForStage(myTactic(), stageId);
+    if (action === 'hint') hintScreen.open();
+}
+
+const card = createCardScreen({
+    tactic: myTactic,
+    options: () => tacticOptions(tacticRef(settings.tactic) ? settings.tactic : 'b:sample'),
+    pick: (value) => { settings.tactic = value; saveSettings(); },
+    act: fromCardTo,
+    sound: (name) => music.play(name)
+});
+
+function openCard(back) {
+    cardBack = back;
+    showScene('card');
+    music.play('select');
+}
+
 const stages = createStageScreen({
     openFlow: (options) => flowScreen.open(options),
     openWork: (options) => workScreen.open(options),
@@ -912,7 +949,11 @@ function setup() {
     $('lesson-reset').addEventListener('click', () => { lessons.reset(learning); music.play('cancel'); });
     $('open-command').addEventListener('click', () => { commandScreen.open(); music.play('select'); });
     $('open-stages').addEventListener('click', () => { showScene('stages'); music.play('select'); });
-    $('stages-back').addEventListener('click', () => { showScene('title'); music.play('cancel'); });
+    $('stages-back').addEventListener('click', () => { showScene(fromCard ? 'card' : 'title'); music.play('cancel'); });
+    $('stage-close').addEventListener('click', () => { if (fromCard) showScene('card'); });
+    $('open-card').addEventListener('click', () => openCard('tactics'));
+    $('stages-card').addEventListener('click', () => openCard('stages'));
+    $('card-back').addEventListener('click', () => { showScene(cardBack); music.play('cancel'); });
     $('challenge').addEventListener('click', () => (challenging ? backToStage() : fightRival()));
     $('editor-back').addEventListener('click', leaveEditor);
     $('save-tactic').addEventListener('click', () => saveEditor());
