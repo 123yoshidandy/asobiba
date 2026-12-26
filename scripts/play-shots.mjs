@@ -872,8 +872,9 @@ async function shootFirst(page, config, { add, shot, size }, game) {
 async function shootScreens(page, steps, { add, shot, size }) {
     await page.open('');
     await page.evaluate(call(settle, 4000));
-    for (const { scene, name, click, restart = false, wait = 5000 } of steps) {
-        if (restart) {   // タイトルから開き直す
+    for (const { scene, name, click, restart = false, wait = 5000, store = {} } of steps) {
+        if (restart) {   // タイトルから開き直す（store があれば、先に保存へ入れる）
+            for (const [key, value] of Object.entries(store)) await page.evaluate(`localStorage.setItem(${JSON.stringify(key)}, ${JSON.stringify(JSON.stringify(value))})`);
             await page.open('');
             await page.evaluate(call(settle, 4000));
         }
