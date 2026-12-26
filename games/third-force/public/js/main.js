@@ -20,7 +20,7 @@ import { music } from './music.js';
 import { createLeagueScreen } from './league-screen.js';
 import { createCardScreen } from './card-screen.js';
 import { createDuelScreen } from './duel-screen.js';
-import { findRef, resumedRef, isUntouched } from './edit-state.js';
+import { findRef, resumedRef, isUntouched, needsSaveToFight, SHARED_REF } from './edit-state.js';
 import { contentOf } from './card.js';
 import { loadMinLines } from './min-lines.js';
 import { createWorkScreen } from './work-screen.js';
@@ -118,7 +118,7 @@ const saveSettings = () => store.save(KEYS.settings, settings);
 
 function tacticOptions(selected) {
     const own = rulesets.map((r) => `<option value="${r.id}"${r.id === selected ? ' selected' : ''}>${esc(r.tactic.name)}</option>`).join('');
-    const builtin = BUILTIN_LIST.map((l) => `<option value="b:${l.id}"${`b:${l.id}` === selected ? ' selected' : ''}>${esc(BUILTIN[l.id].name)}（組み込み・${l.label}）</option>`).join('');
+    const builtin = BUILTIN_LIST.map((l) => `<option value="b:${l.id}"${`b:${l.id}` === selected ? ' selected' : ''}>${esc(BUILTIN[l.id].name)}（${l.label}）</option>`).join('');
     return `${own ? `<optgroup label="自分の戦術">${own}</optgroup>` : ''}<optgroup label="組み込み">${builtin}</optgroup>`;
 }
 
@@ -331,9 +331,18 @@ function showResult(s) {
     $('edit-from-result').hidden = origin === 'watch' || origin === 'replay' || origin === 'league';
     // 対 CPU で負けたときは、相手を引き継いでヒントを探せる
     $('hint-from-result').hidden = origin !== 'cpu' || Boolean(manual) || s.winner === null || s.winner === mySide;
+    openReview(false); // 「ふり返る」は閉じた状態から
     $('again').textContent = origin === 'league' ? '総当たりに戻る' : mode === 'watch' ? '次の観戦' : 'もう一度';
     const dialog = $('result-dialog');
     if (!dialog.open) dialog.showModal();
+}
+
+// 結果の「ふり返る」（リプレイ・試合の流れ・行ごとの働き）。開いた直後の続けざまのタップは数えない
+let reviewOpenedAt = 0;
+function openReview(open) {
+    $('result-review').hidden = !open;
+    $('review-from-result').setAttribute('aria-expanded', String(open));
+    reviewOpenedAt = performance.now();
 }
 
 // ---------- 対戦の始め方 ----------
@@ -409,7 +418,9 @@ function resume() {
                 shareBack = BASE_SCENES.includes(origin.back) ? origin.back : 'title';
             }
             openEditor(tactic, save.id, origin.stage, null, origin.league);
-            editing.ref = resumedRef(tactic, save.id, rulesets, [...builtinRefs(), ...recordRefs()]); // 元が分からなければ、出るときに保存する
+            editing.ref = resumedRef(tactic, save.id, rulesets, [...builtinRefs(), ...recordRefs()]) // 元が分からなければ、出るときに保存する
+                ?? (origin.seen ? findRef(tactic, rulesets, builtinRefs()) ?? SHARED_REF : null);
+            saveDraft();
             return;
         } catch {
             store.remove(KEYS.draft);
@@ -525,8 +536,8 @@ const untouched = () => isUntouched(editing, editor.draft, rulesets);
 const recordRefs = () => Object.entries(loadMinLines()).map(([id, v]) => ({ id: `r:${id}`, tactic: v.tactic }));
 
 // 出るときの保存。開いたときから変えていなければ、何も保存しない
-// 記録の戦術（保存していないもの）で戦うときは、変えていなくても保存する
-const commitEditor = (fight = false) => (untouched() && !(fight && editing.ref.startsWith('r:'))) || saveEditor({ quiet: true });
+// 記録・共有の戦術（保存していないもの）で戦うときは、変えていなくても保存する
+const commitEditor = (fight = false) => (untouched() && !(fight && needsSaveToFight(editing.ref))) || saveEditor({ quiet: true });
 
 // 「対戦」「挑む」は、変えていなければ開いた元の戦術で戦う
 function useSource() {
@@ -543,10 +554,18 @@ function openSource(tactic, stageId) {
     editing.ref = ref;
 }
 
+// 共有された戦術の「中を見る」。一覧か組み込みにあればそれを開き、なければ、変えるまで保存しない
+function openShared(tactic) {
+    if (findRef(tactic, rulesets, builtinRefs(), settings.tactic)) return openSource(tactic, null);
+    openEditor(tactic, null, null);
+    editing.ref = SHARED_REF;
+    saveDraft();
+}
+
 // 下書きを書く。手ほどきの直しかけは入れない
 function saveDraft() {
     if (learning) return;
-    store.save(KEYS.draft, draftRecord({ id: editing?.id ?? null, draft: editor.draft, stage: challenging, bind: binding, league: editorFromLeague, card: fromCard, level: rivalLevel, share: rivalShare ? encodeTactic(rivalShare) : null, back: shareBack }));
+    store.save(KEYS.draft, draftRecord({ id: editing?.id ?? null, draft: editor.draft, stage: challenging, bind: binding, league: editorFromLeague, card: fromCard, level: rivalLevel, share: rivalShare ? encodeTactic(rivalShare) : null, back: shareBack, seen: editing?.ref === SHARED_REF && untouched() }));
 }
 
 // 保存する。だめなら false
@@ -757,7 +776,13 @@ function importFromHash() {
                     renderTitle();
                     toast('保存しました。タイトルの「戦術」で選べます');
                     music.play('place');
-                } else if (b.dataset.import === 'edit') { clearOrigin(); openEditor(tactic, null, null); }
+                } else if (b.dataset.import === 'edit') {
+                    // 直している途中なら、先に保存する（保存できなければ、そのまま直し続ける）
+                    if (!$('screen-editor').hidden && editing && !learning && !commitEditor()) return;
+                    if (!clearForImport()) return;
+                    clearOrigin();
+                    openShared(tactic);
+                }
                 else if (b.dataset.import === 'duel') startDuel(tactic);
             };
         } else {
@@ -779,9 +804,9 @@ function importFromHash() {
     }
 }
 
-// 受け取った戦術に挑む。開いている画面を片づけてから、挑戦状の窓を出す
-function startDuel(foe) {
-    if (onlineController) { toast('オンライン対戦を終えてから、もう一度リンクを開いてください'); return; }
+// 受け取った戦術を開く前に、開いている画面を片づける。戻る先を返す（オンライン中は null）
+function clearForImport() {
+    if (onlineController) { toast('オンライン対戦を終えてから、もう一度リンクを開いてください'); return null; }
     const current = [...BASE_SCENES, 'editor'].find((id) => !$(`screen-${id}`).hidden);
     let back = BASE_SCENES.includes(current) ? current : 'title';
     if (current === 'editor' && editing) {
@@ -793,6 +818,13 @@ function startDuel(foe) {
     if (run && saves(run) && !run.battle.over) saveProgress();
     stopBattle();
     run = null;
+    return back;
+}
+
+// 受け取った戦術に挑む。開いている画面を片づけてから、挑戦状の窓を出す
+function startDuel(foe) {
+    const back = clearForImport();
+    if (!back) return;
     showScene(back);
     duelScreen.open(foe, back);
     music.play('select');
@@ -1138,6 +1170,13 @@ function setup() {
         const { record, names, origin, mySide, level } = run;
         startBattle({ tactics: record.tactics, seed: record.seed, engine: record.engine, command: record.manual ?? null, names, mySide, level, origin, mode: origin === 'watch' ? 'watch' : 'replay', startTick });
     };
+    $('review-from-result').addEventListener('click', (event) => {
+        if (event.detail > 0 && performance.now() - reviewOpenedAt < DOUBLE_TAP_MS) return;
+        openReview($('result-review').hidden);
+    });
+    $('result-review').addEventListener('click', (event) => {
+        if (event.detail > 0 && performance.now() - reviewOpenedAt < DOUBLE_TAP_MS) event.stopPropagation();
+    }, true);
     $('replay').addEventListener('click', () => replay());
     $('flow-from-result').addEventListener('click', () => {
         if (!run) return;

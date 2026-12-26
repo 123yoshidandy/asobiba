@@ -70,17 +70,18 @@ export const saveRulesets = (list) => store.save(KEYS.rulesets, list.slice(0, MA
 export const newId = () => `t${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
 
 // 編集の下書き。どこから直しに来たか（勝ち抜きの相手・しばり・総当たり・対 CPU の強さ・挑戦状の相手）も残し、「続きから」で同じ所に戻す
-export function draftRecord({ id, draft, stage = null, bind = false, league = false, card = false, share = null, back = null, level = null }) {
+export function draftRecord({ id, draft, stage = null, bind = false, league = false, card = false, share = null, back = null, level = null, seen = false }) {
     return {
         kind: 'edit', id, draft,
         ...(stage ? { stage, ...(bind ? { bind: true } : {}) } : {}),
         ...(share ? { from: 'share', foe: share, ...(back ? { back } : {}) } : card ? { from: 'card' } : league ? { from: 'league' } : {}),
-        ...(level ? { level } : {})
+        ...(level ? { level } : {}),
+        ...(seen ? { seen: true } : {})
     };
 }
 
 // 下書きの「どこから」。項目のない前の下書きや、いなくなった id は、戦術の一覧から来たことにする
 export function draftOrigin(save, isStage, isLevel) {
     const stage = isStage(save?.stage) ? save.stage : null;
-    return { stage, bind: Boolean(stage) && save.bind === true, league: !stage && save?.from === 'league', level: isLevel(save?.level) ? save.level : null, ...(save?.from === 'card' ? { card: true } : {}), ...(save?.from === 'share' && typeof save.foe === 'string' ? { share: save.foe, back: save.back } : {}) };
+    return { stage, bind: Boolean(stage) && save.bind === true, league: !stage && save?.from === 'league', level: isLevel(save?.level) ? save.level : null, ...(save?.seen === true ? { seen: true } : {}), ...(save?.from === 'card' ? { card: true } : {}), ...(save?.from === 'share' && typeof save.foe === 'string' ? { share: save.foe, back: save.back } : {}) };
 }

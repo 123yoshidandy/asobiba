@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { sameTactic, findRef, resumedRef, isUntouched } from '../public/js/edit-state.js';
+import { sameTactic, findRef, resumedRef, isUntouched, needsSaveToFight, SHARED_REF } from '../public/js/edit-state.js';
 import { BUILTIN_LIST, builtinTactic } from '../public/js/cpu-tactics.js';
 
 const builtins = BUILTIN_LIST.map((l) => ({ id: `b:${l.id}`, tactic: builtinTactic(l.id) }));
@@ -30,6 +30,16 @@ describe('開いたときから変えていないか', () => {
         expect(isUntouched({ ref: 't1', opened: mine.tactic }, mine.tactic, [mine])).toBe(true);
         // 最少の行数の記録を開いただけのときも、保存しない
         expect(isUntouched({ ref: 'r:wave', opened: copy }, copy, [])).toBe(true);
+    });
+
+    it('共有された戦術の「中を見る」は、変えるまで保存せず、戦う前には保存する', () => {
+        const shared = { ...sample, name: '受け取った' };
+        expect(isUntouched({ ref: SHARED_REF, opened: shared }, structuredClone(shared), [mine])).toBe(true);
+        expect(isUntouched({ ref: SHARED_REF, opened: shared }, { ...shared, name: '直した' }, [mine])).toBe(false);
+        expect(needsSaveToFight(SHARED_REF)).toBe(true);
+        expect(needsSaveToFight('r:wave')).toBe(true);
+        expect(needsSaveToFight('b:sample')).toBe(false);
+        expect(needsSaveToFight('t1')).toBe(false);
     });
 
     it('元が分からない・消えたときは、保存する', () => {
