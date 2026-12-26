@@ -460,6 +460,15 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 .setup .pair:has(#open-puzzle) .btn { font-size: 14px; padding: 0 2px; }
 /* 進み具合を添えたボタンは2段 */
 .setup .btn.stack { flex-direction: column; gap: 0; line-height: 1.2; white-space: nowrap; }
+.setup .pair:has(#open-record) { gap: 6px; }
+.setup .pair:has(#open-record) .btn { font-size: 14px; padding: 0 2px; white-space: nowrap; }
+#record-body > * { flex: none; }
+#record-body h3 { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+#record-body .act { min-height: 44px; }
+.record-note { margin: 0 4px; }
+.record-team ul { margin: 4px 0 8px; padding: 0 0 0 4px; list-style: none; font-size: 12px; line-height: 1.45; }
+.record-team li { display: flex; flex-direction: column; margin-bottom: 6px; }
+.record-team .act { width: 100%; }
 .setup .btn.stack small { font-size: 11px; font-weight: 700; opacity: .85; }
 .guide { margin: 2px 0 0; font-size: 12px; line-height: 1.35; color: var(--accent); }
 
