@@ -1,0 +1,150 @@
+/**
+ * 編成を試す：今の編成を CPU の手持ちと自動で戦わせて、勝率と働きを数える
+ * シードは決まった並びで、同じシードを先手と後手で1回ずつ。同じ編成・同じ条件なら同じ結果になる
+ * 対戦の成績や「続きから」には触れない
+ */
+
+import Game from './game.js';
+import { chooseCommand } from './cpu-player.js';
+import { RULES_VERSION, SPECIES, TEAM_SIZE } from './data.js';
+import { loadJson, saveJson } from './safe-storage.js';
+
+export const TRIAL_KEY = 'pokemon-battle.trial';
+export const CONTROLS = { tactics: '戦術ルール', strong: 'つよい' };
+// 試合の数（偶数）。どれも手元の計算機で10秒以内に終わる数（測ると「つよい」は1試合で0.5〜1秒、ほかは数ミリ秒）
+export const trialGames = (control, level) => {
+    const strong = (control === 'strong') + (level === 'strong');
+    return strong === 2 ? 8 : strong === 1 ? 16 : 200;
+};
+const SEED_BASE = 9060;
+const HISTORY_MAX = 12;
+
+// 1手ずつ yield する1試合。戻り値：{ game, kills, falls, taken }
+export function* playMatch(team, { control, level }, n) {
+    const game = new Game(
+        [{ name: '自分' }, { name: 'CPU', isCPU: true }],
+        { seed: SEED_BASE + Math.floor(n / 2), first: n % 2, level, rules: RULES_VERSION }
+    );
+    const send = (seat, command) => {
+        if (!game.applyCommand(seat, command)) throw new Error(game.lastError ?? '手が打てません');
+    };
+    send(0, { type: 'team', team: JSON.parse(JSON.stringify(team)) });
+    send(1, chooseCommand(game, 1, level));
+    const kills = Array(TEAM_SIZE).fill(0); // 自分の攻撃で相手をたおした数
+    const falls = Array(TEAM_SIZE).fill(null); // 自分が倒れたターン
+    const taken = []; // 自分のポケモンをたおした相手
+    const heavy = control === 'strong' || level === 'strong';
+    for (let step = 0; step < 1000 && !game.isOver(); step++) {
+        const seat = game.actors()[0];
+        const round = game.round;
+        let command;
+        if (seat === 0 && control === 'tactics') {
+            const unit = game.sides[0].units.findIndex(u => !u.fainted && !u.acted);
+            command = unit < 0 ? { type: 'end' } : { type: 'auto', unit };
+        } else {
+            command = chooseCommand(game, seat, seat === 0 ? 'strong' : level);
+        }
+        send(seat, command);
+        for (const e of game.events) {
+            if (e.type !== 'attack' || !e.fainted) continue;
+            if (e.seat === 0) kills[e.unit]++;
+            else taken.push(game.sides[1].units[e.unit].id);
+        }
+        game.sides[0].units.forEach((u, i) => { if (u.fainted && falls[i] === null) falls[i] = round; });
+        // 読みに時間がかかる条件だけ、1手ごとに区切る（画面の側で回すときに、固まらないように）
+        if (heavy) yield;
+    }
+    return { game, kills, falls, taken };
+}
+
+export const emptyStats = (total) => ({
+    games: 0, total, wins: 0, losses: 0, draws: 0, fallen: 0,
+    units: Array.from({ length: TEAM_SIZE }, () => ({ kills: 0, survived: 0, fallRounds: 0 })),
+    foes: {} // 負けた試合で、自分をたおした相手の回数
+});
+
+export function addMatch(stats, { game, kills, falls, taken }) {
+    const winner = game.result.winner;
+    stats.games++;
+    if (winner === 0) stats.wins++;
+    else if (winner === 1) stats.losses++;
+    else stats.draws++;
+    stats.fallen += TEAM_SIZE - game.result.left[1];
+    stats.units.forEach((u, i) => {
+        u.kills += kills[i];
+        if (falls[i] === null) u.survived++;
+        else u.fallRounds += falls[i];
+    });
+    if (winner === 1) for (const id of taken) stats.foes[id] = (stats.foes[id] ?? 0) + 1;
+    return stats;
+}
+
+// setup: { team, control, level, games, base }。1試合ごとに途中の集計を yield する
+// base（前の集計）があれば、その続きの番号から games 試合を足す。一度に試したときと同じ結果になる
+export function* runTrial({ team, control, level, games = trialGames(control, level), base = null }) {
+    const stats = base ? structuredClone(base) : emptyStats(games);
+    const start = stats.games;
+    stats.total = start + games;
+    for (let n = start; n < stats.total; n++) {
+        const match = yield* playMatch(team, { control, level }, n);
+        yield structuredClone(addMatch(stats, match));
+    }
+    return stats;
+}
+
+// いちばん働いた1匹と、早く倒れる1匹（番号）
+export function standouts(stats) {
+    const order = (score) => stats.units.map((u, i) => i).sort((a, b) => {
+        const x = score(stats.units[a]), y = score(stats.units[b]);
+        return y[0] - x[0] || y[1] - x[1] || a - b;
+    });
+    const fallRound = (u) => (stats.games > u.survived ? u.fallRounds / (stats.games - u.survived) : Infinity);
+    const best = order(u => [u.kills, u.survived])[0];
+    const early = order(u => [-u.survived, -fallRound(u)])[0];
+    return { best: stats.units[best].kills ? best : null, early: stats.units[early].survived < stats.games ? early : null };
+}
+
+export const topFoes = (stats, count = 3) => Object.entries(stats.foes)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, count)
+    .map(([id, n]) => ({ id, count: n }));
+
+export const winRate = ({ wins, games }) => (games ? wins / games : 0);
+
+// 勝率の差が、偶然でも起こる範囲か（2つの割合の差の検定。およそ95%の目安）
+export function isLuck(a, b) {
+    if (!a.games || !b.games) return true;
+    const p = (a.wins + b.wins) / (a.games + b.games);
+    const se = Math.sqrt(p * (1 - p) * (1 / a.games + 1 / b.games));
+    return Math.abs(winRate(a) - winRate(b)) <= 1.96 * se;
+}
+
+// 編成の見分け。「つよい」は戦術ルールを使わないので、比べに入れない
+export const teamSig = (team, control) => JSON.stringify(team.map(t => [t.id, t.moves, t.item ?? null, control === 'tactics' ? t.rules.map(r => [r.cond, r.act]) : 0]));
+
+const isCount = (v) => Number.isInteger(v) && v >= 0;
+const validRecord = (r) => r !== null && typeof r === 'object' && Object.hasOwn(CONTROLS, r.control) && typeof r.level === 'string' && typeof r.sig === 'string'
+    && Array.isArray(r.ids) && r.ids.length === TEAM_SIZE && r.ids.every(id => Object.hasOwn(SPECIES, id))
+    && isCount(r.wins) && isCount(r.games) && r.games > 0 && r.wins <= r.games;
+
+export function loadHistory() {
+    try {
+        const list = loadJson(TRIAL_KEY, []);
+        return Array.isArray(list) ? list.filter(validRecord) : [];
+    } catch {
+        return [];
+    }
+}
+
+// 同じ条件で、ちがう編成を試した中のいちばん新しいもの
+export function previousRecord(history, { team, control, level }) {
+    const sig = teamSig(team, control);
+    return history.find(r => r.control === control && r.level === level && r.sig !== sig) ?? null;
+}
+
+// 最後まで試した結果を残す（新しい順）
+export function recordTrial({ team, control, level }, stats) {
+    const record = { control, level, sig: teamSig(team, control), ids: team.map(t => t.id), wins: stats.wins, games: stats.games };
+    const rest = loadHistory().filter(r => !(r.control === control && r.level === level && r.sig === record.sig));
+    saveJson(TRIAL_KEY, [record, ...rest].slice(0, HISTORY_MAX));
+}

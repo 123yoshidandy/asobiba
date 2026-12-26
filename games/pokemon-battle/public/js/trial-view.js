@@ -1,0 +1,54 @@
+/**
+ * 編成を試す画面の中身。HTML の文字列を返すだけ
+ */
+
+import { SPECIES, TYPES } from './data.js';
+import { CPU_LEVEL_LABELS } from './cpu-levels.js';
+import { CONTROLS, standouts, topFoes, winRate, isLuck, trialGames, teamSig } from './trial.js';
+
+const typeBg = (types) => {
+    const [a, b = a] = types.map(t => TYPES[t].color);
+    return `background:linear-gradient(135deg, ${a} 0 50%, ${b} 50% 100%)`;
+};
+const typeChips = (types) => types.map(t => `<span class="type" style="background:${TYPES[t].color}">${TYPES[t].name}</span>`).join('');
+const avatar = (id, cls = '') => `<span class="avatar ${cls}" style="${typeBg(SPECIES[id].types)}">${SPECIES[id].short}</span>`;
+const percent = (v) => `${Math.round(v * 100)}%`;
+const names = (ids) => ids.map(id => SPECIES[id].name).join('・');
+
+export function trialSetupHtml({ control, level, running }) {
+    const choices = Object.entries(CONTROLS).map(([k, label]) =>
+        `<button type="button" class="act${k === control ? ' on' : ''}" data-control="${k}" aria-pressed="${k === control}"${running ? ' disabled' : ''}>${label}</button>`).join('');
+    return `<p class="ucond">自分の側の動かし方</p><div class="trial-row">${choices}</div>
+        <p class="ucond">相手：CPU「${CPU_LEVEL_LABELS[level]}」（タイトルで選んだ強さ）・${trialGames(control, level)}試合ずつ・先手と後手は交互</p>`;
+}
+
+// 前に試した別の編成との比べ
+export function compareHtml(stats, previous, { team, control }) {
+    if (!previous) return '<p class="ucond">比べる相手はまだありません。編成を変えて、同じ条件で試すと比べられます。</p>';
+    const out = previous.ids.filter(id => !team.some(t => t.id === id));
+    const into = team.map(t => t.id).filter(id => !previous.ids.includes(id));
+    const change = out.length ? `入れ替え：${names(out)} → ${names(into)}`
+        : teamSig(team, control) === previous.sig ? '同じ編成' : `同じ6匹で、技・持ち物${control === 'tactics' ? '・ルール' : ''}がちがう`;
+    const diff = Math.round((winRate(stats) - winRate(previous)) * 100);
+    return `<p class="ucond">前に試した編成（${names(previous.ids)}）：勝率 ${percent(winRate(previous))}（${previous.games}試合）</p>
+        <p class="ucond">${change}。今回は ${diff > 0 ? `+${diff}` : diff}ポイント。${isLuck(stats, previous) ? '差は小さく、たまたまかもしれません。' : 'たまたまとは考えにくい差です。'}</p>`;
+}
+
+export function trialResultHtml(stats, { team, control, previous }) {
+    if (!stats.games) return '';
+    const { best, early } = standouts(stats);
+    const units = team.map((t, i) => {
+        const u = stats.units[i];
+        const marks = [best === i ? '★いちばん働いた' : '', early === i ? '▼早く倒れる' : ''].filter(Boolean).join('　');
+        return `<div class="slot trial-unit">${avatar(t.id, 'small')}<span class="slot-main"><span class="slot-name">${SPECIES[t.id].name}</span>
+            <span class="slot-sub">たおした数 ${u.kills}・残った割合 ${percent(u.survived / stats.games)}</span>${marks ? `<span class="trial-mark">${marks}</span>` : ''}</span></div>`;
+    }).join('');
+    const foes = topFoes(stats).map((f, n) => `<div class="slot trial-unit">${avatar(f.id, 'small')}<span class="slot-main"><span class="slot-name">${n + 1}. ${SPECIES[f.id].name} ${typeChips(SPECIES[f.id].types)}</span>
+        <span class="slot-sub">自分のポケモンをたおした数 ${f.count}</span></span></div>`).join('');
+    return `<p class="trial-rate">勝率 <b>${percent(winRate(stats))}</b>（${stats.games}試合）</p>
+        <p class="ucond">勝ち ${stats.wins}・負け ${stats.losses}・引き分け ${stats.draws}${stats.games < stats.total ? `（${stats.total}試合の途中まで）` : ''}</p>
+        ${compareHtml(stats, previous, { team, control })}
+        <h3>ポケモンごと</h3>${units}
+        <p class="ucond">状態異常や反動などで倒れた相手は、どの1匹の数にも入れません。</p>
+        <h3>苦手な相手（負けた試合）</h3>${foes || '<p class="ucond">負けた試合で、自分をたおした相手はいません。</p>'}`;
+}
