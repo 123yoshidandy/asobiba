@@ -152,7 +152,11 @@ export const SCREENS = {
         { scene: '共有された戦術：中を見る', name: 'shared-view', click: '[data-import="edit"]', restart: true, hash: '#r=ARLlj4vjgaDjgaHjga7miKbooZMHEQEBBAIRAgIBCAAEACECAQEiAwABAAIAEQIBASIABgAhAQAVBwwBACEBABUHCgEBEQEAFQECAAACAQEKAgEBAQIBAQACAwEAAgEBAwIDAQACAwAAAgEDCAEAAgcBDgIVAk8BVgJdAWQEAwADBwNdA2QEAAAABwBdAGQ' },
         { scene: '共有された戦術：変えずに戻った一覧', name: 'shared-back', click: '#editor-back' },
         // 上級編の相手は強化を使うので、その相手に効く強化が分かる
-        { scene: '戦術：相手の強化込みの発数', name: 'editor-hits-foe', click: ['#open-stages', '[data-stage="zenith"]', '#stage-edit', '#screen-editor [data-tab="arms"]'], restart: true, scroll: '[data-boost="missile"][data-stat="life"]', store: { 'thirdforce.settings': { tactic: 'boosted', level: 'sample' }, 'thirdforce.stages': { v: 1, stars: Object.fromEntries(['wave', 'edge', 'wall', 'sky', 'decoy', 'air', 'tide', 'charge', 'fort', 'range', 'counter', 'boss', 'turn', 'rush'].map((id) => [id, 1])) }, 'thirdforce.rulesets': [{ id: 'boosted', tactic: { name: '強化の例', arms: {}, formations: [], boost: { tank: { life: 1, attack: 1 }, missile: { attack: 3 } }, rules: [{ on: true, when: [{ k: 'always' }], act: { k: 'spawn', unit: 'tank', at: 'target' }, wait: 0 }] } }] } }
+        { scene: '戦術：相手の強化込みの発数', name: 'editor-hits-foe', click: ['#open-stages', '[data-stage="zenith"]', '#stage-edit', '#screen-editor [data-tab="arms"]'], restart: true, scroll: '[data-boost="missile"][data-stat="life"]', store: { 'thirdforce.settings': { tactic: 'boosted', level: 'sample' }, 'thirdforce.stages': { v: 1, stars: Object.fromEntries(['wave', 'edge', 'wall', 'sky', 'decoy', 'air', 'tide', 'charge', 'fort', 'range', 'counter', 'boss', 'turn', 'rush'].map((id) => [id, 1])) }, 'thirdforce.rulesets': [{ id: 'boosted', tactic: { name: '強化の例', arms: {}, formations: [], boost: { tank: { life: 1, attack: 1 }, missile: { attack: 3 } }, rules: [{ on: true, when: [{ k: 'always' }], act: { k: 'spawn', unit: 'tank', at: 'target' }, wait: 0 }] } }] } },
+        { scene: '勝ち抜き：5人目の説明', name: 'stage-decoy', click: ['#open-stages', '[data-stage="decoy"]'], restart: true },
+        // 閉じる前の書きかけは、「続きから」を押さずに別の戦術を開いても、一覧に残る
+        { scene: '書きかけを残したまま、別の戦術を開く', name: 'draft-kept', click: ['#open-tactics', '[data-builtin] [data-act="copy"]'], restart: true, store: { 'thirdforce.draft': { kind: 'edit', id: null, draft: { ...WEAK_TACTIC[0].tactic, name: '書きかけの例' }, stage: null } } },
+        { scene: '書きかけを残したまま、別の戦術を開く：戻った一覧', name: 'draft-kept-list', click: '#editor-back' }
     ]
 };
 
