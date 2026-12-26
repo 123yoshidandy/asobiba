@@ -245,5 +245,6 @@ node scripts/golden.mjs > test/golden.json # エンジンの版を上げたと�
 - `public/js/league.js`：総当たりの計算。`league-screen.js`：総当たりの画面（`league-worker.js` で回す）
 - `public/js/boost.js`：兵器の強化（値・点の上限・確かめ）
 - `public/js/command.js`：指揮の対戦（手の出撃の列）。`command-screen.js`：指揮の画面
+- `public/js/worker-run.js`：Web Worker に仕事を頼む共通の形。動き始めの合図も返事も 8 秒なければ、画面の側で計算する（試す・ヒント・総当たり・通信簿）
 - `public/js/cpu-suggest.js`：ヒントと「試す」（画面からは `hint-worker.js` の Web Worker で回す）。`hint-screen.js`：ヒントの窓
 - 描画は requestAnimationFrame で、経過時間に合わせて 60 tick/秒で進める。描画の速さは対戦の中身に影響しない

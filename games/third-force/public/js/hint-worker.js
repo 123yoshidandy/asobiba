@@ -2,6 +2,7 @@
 import { advise, trial } from './cpu-suggest.js';
 
 self.addEventListener('message', (event) => {
+    if (event.data?.signal) self.postMessage({ ready: true }); // 動き始めた合図
     const { id, type, tactic, opponent, seeds, condition } = event.data ?? {};
     try {
         if (type === 'advise') {
