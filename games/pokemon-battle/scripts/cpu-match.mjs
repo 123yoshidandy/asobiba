@@ -5,7 +5,7 @@
  */
 
 import Game from '../public/js/game.js';
-import { chooseCommand, LEVELS, LEVEL_NAMES } from '../public/js/cpu-player.js';
+import { chooseCommand, bestAction, searchAction, LEVELS, LEVEL_NAMES } from '../public/js/cpu-player.js';
 
 const MAX_STEPS = 2000;
 
@@ -43,7 +43,36 @@ export function runMatches({ a, b, games, seedBase = 1, rules = 1 }) {
     return r;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+// 版3の「つよい」（相手の返しまで読む）と、1手だけを見る考え方の対戦。先手後手と席を4局で一巡させる
+export function compareSearch({ games, seedBase = 1, candidates }) {
+    let wins = 0;
+    const times = [];
+    for (let k = 0; k < games; k++) {
+        const me = k % 2;
+        const game = new Game([{ name: 'A', isCPU: true }, { name: 'B', isCPU: true }], { seed: seedBase + (k >> 2), rules: 3, first: (k >> 1) % 2 });
+        while (!game.isOver()) {
+            const seat = game.actors()[0];
+            let command;
+            if (game.phase === 'setup') command = chooseCommand(game, seat, 'strong');
+            else if (seat === me) {
+                const t = performance.now();
+                command = searchAction(game, seat, candidates) ?? { type: 'end' };
+                times.push(performance.now() - t);
+            } else command = bestAction(game, seat) ?? { type: 'end' };
+            if (!game.applyCommand(seat, command)) throw new Error(game.lastError);
+        }
+        wins += game.result.winner === me ? 1 : game.result.winner === null ? 0.5 : 0;
+    }
+    times.sort((a, b) => a - b);
+    const at = (rate) => times[Math.min(times.length - 1, Math.floor(times.length * rate))];
+    return { rate: wins / games, games, median: at(0.5), p90: at(0.9), max: at(1) };
+}
+
+if (import.meta.url === `file://${process.argv[1]}` && process.argv[2] === 'search') {
+    const r = compareSearch({ games: Number(process.argv[3] ?? 400), seedBase: Number(process.argv[4] ?? 1), candidates: process.argv[5] ? Number(process.argv[5]) : undefined });
+    console.log(`先を読む つよい 対 1手だけ：勝率 ${(r.rate * 100).toFixed(1)}%（${r.games} 戦）`);
+    console.log(`1手の時間 ms：中央 ${r.median.toFixed(1)}・90% ${r.p90.toFixed(1)}・最大 ${r.max.toFixed(1)}`);
+} else if (import.meta.url === `file://${process.argv[1]}`) {
     const games = Number(process.argv[2] ?? 40);
     const seedBase = Number(process.argv[3] ?? 1);
     const rules = Number(process.argv[4] ?? 3);
