@@ -505,6 +505,10 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 .trial-rate { font-size: 17px; }
 .trial-rate b { font-size: 30px; }
 .trial-unit { cursor: default; }
+.trial-unit .act { flex: none; margin-left: auto; min-height: 44px; }
+#trial-compare .act { width: 100%; min-height: 44px; }
+#trial-compare:empty { display: none; }
+.trial-verdict { font-weight: 800; }
 .trial-mark { font-size: 12px; font-weight: 800; color: var(--accent); }
 
 /* ---- ルールのヒント ---- */
