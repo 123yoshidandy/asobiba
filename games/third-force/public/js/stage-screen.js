@@ -78,16 +78,18 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
         $('bind-go').disabled = $('bind-instant').disabled = bad.length > 0;
     }
 
-    const runOf = (stage, tactic, series, index, replay = false) => ({ id: stage.id, index, tactic, series, replay });
+    // foe は、この挑戦を始めたときの相手の戦術。あとで相手を直しても、続きは同じ相手で流す
+    const runOf = (stage, tactic, series, index, replay = false) => ({ id: stage.id, index, tactic, series, replay, foe: stage.tactic });
+    const stageOf = (state) => ({ ...stageById(state.id), tactic: state.foe });
 
     function playGame(state, startTick = 0) {
-        const stage = stageById(state.id);
+        const stage = stageOf(state);
         play({ tactics: [state.tactic, stage.tactic], seed: stage.seeds[state.index], engine: state.series.engine, names: [state.tactic.name, stage.who], stage: state, startTick });
     }
 
     // index 戦目の流れ。リプレイが終わったら back() で元の結果に戻る
     function showFlow(state, index, back) {
-        const stage = stageById(state.id);
+        const stage = stageOf(state);
         openFlow({
             record: { seed: stage.seeds[index], tactics: [state.tactic, stage.tactic], engine: state.series.engine }, names: [state.tactic.name, stage.who],
             play: (startTick) => { close(); playGame({ ...state, index, replay: true, back }, startTick); }
@@ -109,9 +111,10 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
 
     // 「続きから」。保存の中身が今のステージと合わなければ false
     function resume({ id, index, bind = false }, record, tick) {
-        const stage = stageById(id);
-        if (!stage || !Number.isInteger(index) || stage.seeds[index] !== record.seed) return false;
-        const tactic = record.tactics[0];
+        const current = stageById(id);
+        if (!current || !Number.isInteger(index) || current.seeds[index] !== record.seed) return false;
+        const [tactic, foe] = record.tactics;
+        const stage = { ...current, tactic: foe };
         if (bind && (!progress[id] || violations(CHALLENGES[id], tactic).length > 0)) return false;
         play({
             tactics: [tactic, stage.tactic], seed: record.seed, engine: record.engine, names: [tactic.name, stage.who],
@@ -153,7 +156,7 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
     }
 
     function showSeries(state) {
-        const stage = stageById(state.id);
+        const stage = stageOf(state);
         const { series, tactic } = state;
         const first = !progress[stage.id];
         const before = progress;
@@ -219,7 +222,7 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
         if (!go || !shown) return;
         const state = shown;
         if (go === 'work') { // 3戦の合計。結果は開いたまま
-            const stage = stageById(state.id);
+            const stage = stageOf(state);
             openWork({
                 records: stage.seeds.map((seed) => ({ seed, tactics: [state.tactic, stage.tactic], engine: state.series.engine })), tactic: state.tactic,
                 edit: (line) => { close(); editTactic(state.tactic, state.id, line); }
