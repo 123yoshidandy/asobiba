@@ -1436,7 +1436,8 @@ export default class UI {
         $('info').innerHTML = info + (!this.sel && !this.inspect && !this.land ? recent : '');
         if (v.phase !== 'setup' && this.sel && this.isMyTurn()) {
             const guide = this.nextStep(v.sides[me].units[this.sel.unit]);
-            if (guide) $('info').insertAdjacentHTML('beforeend', `<p class="guide">${guide}</p>`);
+            // 特性や持ち物の説明より上に出す（下だと、欄に収まらず見えない）
+            if (guide) $('info').querySelector('.unit-head')?.insertAdjacentHTML('afterend', `<p class="guide">${guide}</p>`);
         }
         // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
         if (v.result) actions = this.controller.puzzle ? `<button type="button" class="act" data-act="result">結果</button>${this.puzzleButtons()}`
@@ -1449,7 +1450,7 @@ export default class UI {
         $('hint').disabled = !this.isMyTurn() || !!this.controller?.isOnline || this.autoOn;
     }
 
-    // 選んでいるポケモンで、次にできること（説明の下に1行。攻撃の見込みを出している間は、そちらに書いてある）
+    // 選んでいるポケモンで、次にできること（名前とHPの下に1行。攻撃の見込みを出している間は、そちらに書いてある）
     nextStep(u) {
         const { aim, move, to } = this.sel;
         if (aim) return '';
