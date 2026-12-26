@@ -77,7 +77,9 @@ export const SCREENS = {
         { scene: '編成：並べ替えたあと', name: 'team-board-swap', click: '.tb-cell[data-pos="5"]' },
         // 最初の編成でジム3を相手にすると、必ず勧めが出る（同じ条件なら同じ結果）
         { scene: '合う並び順を探す：勧め', name: 'trial-order', click: ['#open-gym', '[data-gym="g3"]', '#foe-trial', '[data-order="run"]', '#trial-order .trial-verdict'], restart: true, wait: 90000, store: { 'pokemon-battle.gym': { g1: 1, g2: 1 }, 'pokemon-battle.team': null }, scroll: '#trial-order .trial-verdict' },
-        { scene: '合う並び順を探す：入れたあと', name: 'trial-order-applied', click: '[data-order="apply"]', scroll: '#trial-order .trial-verdict' }
+        { scene: '合う並び順を探す：入れたあと', name: 'trial-order-applied', click: '[data-order="apply"]', scroll: '#trial-order .trial-verdict' },
+        // 最初の編成は、ジム4に自動ではまず勝てない（まれに勝つと、この場面は撮れない）
+        { scene: 'ジムで負けた結果', name: 'gym-lost', click: ['#open-gym', '[data-gym="g4"]', '#foe-start', '.order-tip'], restart: true, wait: 240000, store: { 'pokemon-battle.gym': { g1: 1, g2: 1, g3: 1 }, 'pokemon-battle.team': null, 'pokemon-battle.settings': { level: 'normal', auto: true } } }
     ],
     'third-force': [
         { scene: '勝ち抜きの一覧', name: 'stages', click: '#open-stages' },
