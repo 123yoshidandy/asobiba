@@ -1,35 +1,52 @@
 /**
  * 詰め問題を遊ぶ側：対戦と同じ形で画面に渡すコントローラーと、解いた問題の保存
- * 乱数がないので、1手戻す・やり直すは何度でもできる。普通の対局の保存・成績には触れない
+ * 乱数がないので、1手戻す・やり直すは何度でもできる（相手のフェイズは、自分の手から打ち直される）。普通の対局の保存・成績には触れない
  */
 
 import { PUZZLES } from './puzzle-data.js';
-import { puzzleGame } from './puzzle-engine.js';
+import { PUZZLES2 } from './puzzle2-data.js';
+import { puzzleGame, foeStep } from './puzzle-engine.js';
+import { CPU_STEP_DELAY_MS } from './game-controller.js';
+import * as Motion from './motion/motion.js';
 import { createGameView } from './game-view.js';
 import { loadJson, saveJson } from './safe-storage.js';
 
 export const PUZZLE_KEY = 'pokemon-battle.puzzle';
+export const PUZZLE2_KEY = 'pokemon-battle.puzzle2'; // 2手詰め（番号は101から）。前の版の画面が書き直しても消えないように分ける
 export const AHEAD = 3; // 解いていなくても、ここまで先は選べる
+export const UNLOCK2 = 5; // 1手詰めをこの数解くと、2手詰めが開く
 
-export const puzzleById = (id) => PUZZLES.find(p => p.id === id) ?? null;
+export const puzzleById = (id) => PUZZLES.find(p => p.id === id) ?? PUZZLES2.find(p => p.id === id) ?? null;
 
 // 解いた問題の番号。壊れた値は捨てる
-export function loadSolved() {
+function loadList(storageKey, list) {
     try {
-        const list = loadJson(PUZZLE_KEY, []);
-        return new Set(Array.isArray(list) ? list.filter(id => puzzleById(id)) : []);
+        const saved = loadJson(storageKey, []);
+        return new Set(Array.isArray(saved) ? saved.filter(id => list.some(p => p.id === id)) : []);
     } catch {
         return new Set();
     }
 }
 
+export const loadSolved = () => loadList(PUZZLE_KEY, PUZZLES);
+export const loadSolved2 = () => loadList(PUZZLE2_KEY, PUZZLES2);
+
 export function recordSolved(id) {
-    const solved = loadSolved();
+    const [storageKey, solved] = PUZZLES2.some(p => p.id === id) ? [PUZZLE2_KEY, loadSolved2()] : [PUZZLE_KEY, loadSolved()];
     if (!puzzleById(id) || solved.has(id)) return;
-    saveJson(PUZZLE_KEY, [...solved, id].sort((a, b) => a - b));
+    saveJson(storageKey, [...solved, id].sort((a, b) => a - b));
 }
 
-export const isOpenPuzzle = (id, solved) => !!puzzleById(id) && id <= Math.max(0, ...solved) + AHEAD;
+// 画面に出す番号（2手詰めは1から数える）
+export const puzzleNo = (id) => (id >= PUZZLES2[0].id ? id - PUZZLES2[0].id + 1 : id);
+
+export const isOpenPuzzle = (id, solved) => PUZZLES.some(p => p.id === id) && id <= Math.max(0, ...solved) + AHEAD;
+
+// 2手詰め：solved は1手詰め、solved2 は2手詰めの解いた番号
+export const isOpenPuzzle2 = (id, solved, solved2) => PUZZLES2.some(p => p.id === id)
+    && solved.size >= UNLOCK2 && id <= Math.max(PUZZLES2[0].id - 1, ...solved2) + AHEAD;
+
+export const canPlay = (id) => isOpenPuzzle(id, loadSolved()) || isOpenPuzzle2(id, loadSolved(), loadSolved2());
 
 export default class PuzzleController {
     constructor(id, listeners = {}) {
@@ -54,6 +71,7 @@ export default class PuzzleController {
             return false;
         }
         this.listeners.onUpdate?.();
+        this.scheduleCpu();
         return true;
     }
 
@@ -63,6 +81,7 @@ export default class PuzzleController {
 
     // 直前の手を戻す（0手目ならやり直し）
     rewind(count = this.moves - 1) {
+        this.stop();
         this.game = puzzleGame(this.def, this.game.commands.slice(0, Math.max(0, count)).map(c => c.command));
     }
 
@@ -72,7 +91,18 @@ export default class PuzzleController {
         return this.moves === 0 ? { seat: 0, command: { unit } } : null;
     }
 
-    scheduleCpu() {}
+    // 2手詰めの相手の番：普通の対戦と同じ間をおいて、1体ずつ動かす
+    scheduleCpu() {
+        this.stop();
+        if (this.game.current !== 1 || this.game.isOver()) return;
+        this.cpuTimer = Motion.afterIdle(() => {
+            foeStep(this.game);
+            this.listeners.onUpdate?.();
+            this.scheduleCpu();
+        }, CPU_STEP_DELAY_MS);
+    }
 
-    stop() {}
+    stop() {
+        this.cpuTimer?.();
+    }
 }
