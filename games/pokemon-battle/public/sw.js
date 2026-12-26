@@ -4,10 +4,11 @@
 const CACHE = 'pokemon-battle-v1';
 const PRECACHE = [
     './', 'index.html', 'manifest.webmanifest', 'favicon.svg', 'favicon.png', 'apple-touch-icon.png', 'icon-192.png',
-    'icon-512.png', 'icon-maskable-512.png', 'css/style.css', 'js/asobiba-logo.svg', 'js/cpu-levels.js',
-    'js/cpu-player.js', 'js/damage.js', 'js/data.js', 'js/describe.js', 'js/factory-view.js', 'js/factory.js',
-    'js/game-controller.js', 'js/game-view.js', 'js/game.js', 'js/gym-view.js', 'js/gym.js', 'js/help-pictures.js',
-    'js/help-tabs/help-tabs.js', 'js/help.js', 'js/job-thread.js', 'js/main.js', 'js/motion/motion.js', 'js/music.js',
+    'icon-512.png', 'icon-maskable-512.png', 'css/style.css', 'js/advice-thread.js', 'js/advice-view.js',
+    'js/advice-worker.js', 'js/advice.js', 'js/asobiba-logo.svg', 'js/cpu-levels.js', 'js/cpu-player.js',
+    'js/damage.js', 'js/data.js', 'js/describe.js', 'js/factory-view.js', 'js/factory.js', 'js/game-controller.js',
+    'js/game-view.js', 'js/game.js', 'js/gym-view.js', 'js/gym.js', 'js/help-pictures.js', 'js/help-tabs/help-tabs.js',
+    'js/help.js', 'js/job-thread.js', 'js/main.js', 'js/motion/motion.js', 'js/music.js',
     'js/netplay/netplay-client.js', 'js/netplay/netplay-client.mjs', 'js/netplay/netplay-lobby.js',
     'js/netplay/user-stats.js', 'js/online-config.js', 'js/puzzle-data.js', 'js/puzzle-engine.js', 'js/puzzle-view.js',
     'js/puzzle.js', 'js/pwa.js', 'js/pwa.mjs', 'js/random.js', 'js/review-thread.js', 'js/review-view.js',

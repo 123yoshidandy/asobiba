@@ -469,3 +469,10 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 .trial-rate b { font-size: 30px; }
 .trial-unit { cursor: default; }
 .trial-mark { font-size: 12px; font-weight: 800; color: var(--accent); }
+
+/* ---- ルールのヒント ---- */
+#trial-advice { display: flex; flex-direction: column; gap: 6px; }
+#trial-advice[hidden] { display: none; }
+#trial-advice .act { min-height: 44px; }
+#trial-advice .primary-act { background: linear-gradient(#fbe08f, var(--accent)); color: #2a1a00; }
+.trial-advice { font-size: 14px; line-height: 1.5; }
