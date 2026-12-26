@@ -71,16 +71,20 @@ describe('記録', () => {
         expect(listHtml({ g1: 1 }, ['g1']).includes(`◎おまかせ 1／${GYMS.length}`)).toBe(true);
         expect(listHtml({}, []).includes('◎')).toBe(false);
         expect(foeHtml('g1', {}, ['g1']).includes('取得ずみ')).toBe(true);
-        expect(recordHtml({ progress: { g1: 1 }, solved: new Set(), best: 0, wins: {}, ruleWins: ['g1'] }).includes('◎ おまかせ勝ち')).toBe(true);
+        const record = recordHtml({ progress: { g1: 1 }, solved: new Set(), best: 0, wins: {}, ruleWins: ['g1'] });
+        expect(record.includes('・■しばり') && !record.includes('・◎おまかせ')).toBe(true);
     }));
 
-    it('開いていない相手と問題は押せない。編成がない突破ずみは、その旨を出す', () => {
+    it('開いていない相手と問題は数だけ。編成がない突破ずみは、その旨を出す', () => {
         const html = recordHtml({ progress: { g1: 1 }, solved: new Set([1]), best: 3, wins: {} });
         expect(html.includes('data-gym="g2">')).toBe(true);
-        expect(html.includes('data-gym="g3" disabled')).toBe(true);
+        expect(html.includes('data-gym="g3"')).toBe(false);
+        expect(html.includes(`ほか${GYMS.length - 2}人`)).toBe(true);
         expect(html.includes('勝った編成は残っていません')).toBe(true);
         expect(html.includes('data-puzzle="1"')).toBe(false);
-        expect(html.includes(`data-puzzle="${PUZZLES.length}" disabled`)).toBe(true);
+        expect(html.includes('data-puzzle="2"')).toBe(true);
+        expect(html.includes(`data-puzzle="${PUZZLES.length}"`)).toBe(false);
+        expect(/ほか\d+問/.test(html)).toBe(true);
         expect(html.includes('最高 3 連勝')).toBe(true);
         // 記録を更新している途中の挑戦は、手持ちがまだ残っていなくても、前の版の記録とは言わない
         expect(html.includes('前の版の記録')).toBe(true);
@@ -88,7 +92,10 @@ describe('記録', () => {
         expect(running.includes('前の版の記録')).toBe(false);
         expect(running.includes('今の挑戦で記録を更新')).toBe(true);
         const won = recordHtml({ progress: { g1: 7 }, solved: new Set(), best: 0, wins: { g1: defaultTeam() }, undo: 'g1' });
-        expect(won.includes('data-use="g1"') && won.includes('data-undo') && won.includes('星を全部取りました')).toBe(true);
+        expect(won.includes('data-use="g1"') && won.includes('data-undo') && won.includes('まだ：◎おまかせ・■しばり')).toBe(true);
+        expect(won.includes('record-done')).toBe(false);
+        const all = recordHtml({ progress: { g1: 7 }, solved: new Set(), best: 0, wins: { g1: defaultTeam() }, ruleWins: ['g1'], bindWins: ['g1'] });
+        expect(all.includes('全部取った相手 1人') && all.includes('data-gym="g1"') && all.includes('data-use="g1"')).toBe(true);
         expect(won.includes(`星 3／${GYMS.length * 3}`)).toBe(true);
     });
 });

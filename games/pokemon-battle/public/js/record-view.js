@@ -5,7 +5,7 @@
 import { SPECIES, MOVES, CONDITIONS2, ACTIONS5 } from './data.js';
 import { ITEMS } from './traits.js';
 import { GYMS, isOpen, starCount } from './gym.js';
-import { goals, gymLabel, marksOf, ruleTally } from './gym-view.js';
+import { goals, gymLabel, ruleTally } from './gym-view.js';
 import { PUZZLES } from './puzzle-data.js';
 import { isOpenPuzzle } from './puzzle.js';
 import { milestoneText } from './factory-view.js';
@@ -39,26 +39,47 @@ function factoryHtml(best, longest, running) {
         ${team ? `<ul>${team.map(memberText).join('')}</ul>` : '<p class="ucond">この手持ちは、今は表示できません。</p>'}${lost}</details>`;
 }
 
+// 突破した相手に残っている目標（短い言い方）。全部取っていれば空
+const restGoals = (g, got, rule, bind) => [
+    got & 2 ? '' : `★${g.keep}体残し`, got & 4 ? '' : `★${g.turns}ターン以内`, rule ? '' : '◎おまかせ', bind ? '' : '■しばり'
+].filter(Boolean);
+
+const rowHtml = (attr, name, sub = '', state = '') => `<button type="button" class="slot gym-row" ${attr}>
+            <span class="slot-main"><span class="slot-name">${name}</span>${sub ? `<span class="slot-sub">${sub}</span>` : ''}</span>
+            <span class="gym-state">${state}</span></button>`;
+const moreHtml = (n, unit) => (n ? `<p class="ucond record-note">ほか${n}${unit}</p>` : '');
+
+// ジムの欄：挑める相手だけを並べ、全部取った相手は1つの折りたたみにまとめる
+function gymsHtml({ progress, wins, bindTeams, ruleWins, bindWins }) {
+    const rows = [], done = [];
+    let locked = 0;
+    for (const g of GYMS) {
+        if (!isOpen(g.id, progress)) {
+            locked++;
+            continue;
+        }
+        const got = progress[g.id] ?? 0;
+        const rest = got & 1 ? restGoals(g, got, ruleWins.includes(g.id), bindWins.includes(g.id)) : goals(g);
+        const teams = (got & 1 ? winHtml(g.id, wins[g.id]) : '') + (bindTeams[g.id] ? teamHtml(g.id, bindTeams[g.id], 'bind', 'しばりで勝った編成') : '');
+        const row = rowHtml(`data-gym="${g.id}"`, `${g.rank}　${g.name}`, rest.length ? `まだ：${rest.join('・')}` : '', stars(got));
+        (rest.length ? rows : done).push(row + teams);
+    }
+    const all = done.length ? `<details class="species-fold record-done"><summary>全部取った相手 ${done.length}人</summary>${done.join('')}</details>` : '';
+    return all + rows.join('') + moreHtml(locked, '人');
+}
+
+function puzzlesHtml(solved) {
+    const left = PUZZLES.filter(p => !solved.has(p.id));
+    if (!left.length) return '<p class="ucond">全部解きました。</p>';
+    const open = left.filter(p => isOpenPuzzle(p.id, solved));
+    return open.map(p => rowHtml(`data-puzzle="${p.id}"`, `${p.id}　${p.title}`)).join('') + moreHtml(left.length - open.length, '問');
+}
+
 // wins：loadWins() の結果。undo：直前に入れた編成のジム（元に戻すボタンを出す）
 export function recordHtml({ progress, solved, best, longest = null, running = 0, wins, bindTeams = {}, ruleWins = [], bindWins = [], undo = null }) {
     const total = GYMS.reduce((sum, g) => sum + starCount(progress[g.id] ?? 0), 0);
-    const gyms = GYMS.map(g => {
-        const open = isOpen(g.id, progress);
-        const got = progress[g.id] ?? 0;
-        const rest = goals(g).filter((_, i) => !(got & (1 << i)));
-        const sub = !open ? g.title : rest.length ? `まだ：${rest.join('・')}` : '星を全部取りました';
-        return `<button type="button" class="slot gym-row" data-gym="${g.id}"${open ? '' : ' disabled'}>
-            <span class="slot-main"><span class="slot-name">${g.rank}　${g.name}</span><span class="slot-sub">${sub}</span></span>
-            <span class="gym-state">${open ? stars(got) : '未開放'}${marksOf(g.id, ruleWins, bindWins)}</span></button>${got & 1 ? winHtml(g.id, wins[g.id]) : ''}${bindTeams[g.id] ? teamHtml(g.id, bindTeams[g.id], 'bind', 'しばりで勝った編成') : ''}`;
-    }).join('');
-    const puzzles = PUZZLES.filter(p => !solved.has(p.id)).map(p => {
-        const open = isOpenPuzzle(p.id, solved);
-        return `<button type="button" class="slot gym-row" data-puzzle="${p.id}"${open ? '' : ' disabled'}>
-            <span class="slot-main"><span class="slot-name">${p.id}　${p.title}</span></span>
-            <span class="gym-state">${open ? '' : '未開放'}</span></button>`;
-    }).join('');
     return `${undo ? `<p class="ucond" role="status">${gymLabel(undo)}に勝った編成を入れました。</p><button type="button" class="act" data-undo>元の編成に戻す</button>` : ''}
-        <h3>ジムめぐり　星 ${total}／${GYMS.length * starCount(7)}${ruleTally(progress, ruleWins, bindWins)}</h3>${gyms}
-        <h3>詰め問題　解いた ${solved.size}／${PUZZLES.length}</h3>${puzzles || '<p class="ucond">全部解きました。</p>'}
+        <h3>ジムめぐり　星 ${total}／${GYMS.length * starCount(7)}${ruleTally(progress, ruleWins, bindWins)}</h3>${gymsHtml({ progress, wins, bindTeams, ruleWins, bindWins })}
+        <h3>詰め問題　解いた ${solved.size}／${PUZZLES.length}</h3>${puzzlesHtml(solved)}
         <h3>バトルファクトリー</h3>${factoryHtml(best, longest, running)}`;
 }
