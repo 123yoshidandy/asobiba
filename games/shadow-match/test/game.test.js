@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { LEVELS, RULES, QUESTIONS, LIMIT, createGame, questionOf, applyCommand, step, replay, restore } from '../public/js/game.js';
+import { LEVELS, RULES, QUESTIONS, LIMIT, createGame, questionOf, applyCommand, step, replay, restore, outcomeOf } from '../public/js/game.js';
 import { SHAPES } from '../public/js/shapes.js';
 import { rotationsOf, nearest, raster, isSimple } from '../public/js/geometry.js';
 import { normalizeStats, recordGame } from '../public/js/stats.js';
@@ -61,5 +61,12 @@ describe('記録からの再現', () => {
         expect(restore({ version: 1, phase: 'play' })).toBeNull();
         const stats = normalizeStats(null);
         expect(recordGame(stats, 'normal', { score: 90, won: true }).best).toBe(true);
+    });
+});
+
+describe('引き分け', () => {
+    it('CPU と同点のときだけ引き分けにする（終わりの音を分ける）', () => {
+        expect(outcomeOf({ cpu: 'normal', score: 3, cpuScore: 3, correct: 3 }).draw).toBe(true);
+        expect(outcomeOf({ cpu: 'none', score: 0, cpuScore: 0, correct: 3 }).draw).toBe(false);
     });
 });

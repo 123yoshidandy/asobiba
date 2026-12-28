@@ -296,7 +296,7 @@ export function step(state, emit) {
     }
 }
 
-export const outcomeOf = (state) => ({ score: state.score[0], won: state.score[0] > state.score[1] });
+export const outcomeOf = (state) => ({ score: state.score[0], won: state.score[0] > state.score[1], draw: state.score[0] === state.score[1] });
 
 // 記録（[刻み, x, y] か [刻み, x, y, 球種]）を、同じ刻みで入れ直す
 export function replay({ level, seed, innings }, log, frames) {

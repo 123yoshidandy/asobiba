@@ -399,6 +399,7 @@ export const rankOf = (state, seat) => 1 + state.players.filter(p => p.area > st
 
 export const outcomeOf = (state) => ({
     won: state.winner === 0,
+    draw: state.mode === 'timed' && state.winner === -1 && rankOf(state, 0) === 1,
     pct: percent(state.players[0].best),
     kills: state.players[0].kills,
     mode: state.mode

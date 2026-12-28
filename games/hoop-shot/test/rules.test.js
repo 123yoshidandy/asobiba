@@ -32,3 +32,10 @@ describe('シュート練習の得点と勝ち負け', () => {
         expect(applyCommand(state, { type: 'shot', power: 500, aim: 0 })).toBe(false);
     });
 });
+
+describe('引き分け', () => {
+    it('対戦の同点だけを引き分けにする（終わりの音を分ける）', () => {
+        expect(outcomeOf({ mode: 'versus', level: 'normal', score: [4, 4] })).toMatchObject({ won: false, draw: true });
+        expect(outcomeOf({ mode: 'versus', level: 'normal', score: [5, 4] })).toMatchObject({ won: true, draw: false });
+    });
+});

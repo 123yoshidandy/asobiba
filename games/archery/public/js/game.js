@@ -126,7 +126,7 @@ export function applyCommand(state, command) {
     return true;
 }
 
-export const outcomeOf = (state) => ({ score: totalOf(state, 'you'), won: judge(state) === 'you' });
+export const outcomeOf = (state) => ({ score: totalOf(state, 'you'), won: judge(state) === 'you', draw: judge(state) === 'draw' });
 
 export function replay({ level, seed }, log) {
     const state = createGame({ level, seed });

@@ -61,7 +61,8 @@ export function applyCommand(state, command) {
 }
 
 export const outcomeOf = (state) => ({
-    score: Math.max(0, goalsOf(state, 'you') - goalsOf(state, 'cpu')), won: judge(state) === 'you'
+    score: Math.max(0, goalsOf(state, 'you') - goalsOf(state, 'cpu')), won: judge(state) === 'you',
+    draw: judge(state) === 'draw'
 });
 
 export function replay({ level, seed }, log) {

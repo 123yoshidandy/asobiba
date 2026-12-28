@@ -1,5 +1,5 @@
 import { describe, test, expect } from 'vitest';
-import { LEVELS, createGame, step, applyCommand, replay, restore, contact, advance, walk } from '../public/js/game.js';
+import { LEVELS, createGame, step, applyCommand, replay, restore, contact, advance, walk, outcomeOf } from '../public/js/game.js';
 import { playMatch, runMatches } from '../scripts/cpu-match.mjs';
 
 test('打つのが早いと左、遅いと右、外れると空振り', () => {
@@ -47,4 +47,9 @@ describe('記録からの再現', () => {
         expect(playByHand(copy, 2000)).toEqual(playByHand(state, 2000));
         expect(restore({ version: 1, phase: 'play', level: 'easy', innings: 3 })).toBeNull();
     });
+});
+
+test('同点は、勝ちではなく引き分けにする（終わりの音を分ける）', () => {
+    expect(outcomeOf({ score: [2, 2] })).toMatchObject({ won: false, draw: true });
+    expect(outcomeOf({ score: [3, 2] })).toMatchObject({ won: true, draw: false });
 });

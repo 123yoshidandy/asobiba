@@ -147,7 +147,7 @@ export function replay(setup, log) {
     return state;
 }
 
-export const outcomeOf = (state) => ({ score: state.score, won: state.cpu === 'none' ? state.correct >= 7 : state.score > state.cpuScore });
+export const outcomeOf = (state) => ({ score: state.score, won: state.cpu === 'none' ? state.correct >= 7 : state.score > state.cpuScore, draw: state.cpu !== 'none' && state.score === state.cpuScore });
 
 // 保存を読み直す。壊れた保存と、終わった回は読まない
 export function restore(saved) {

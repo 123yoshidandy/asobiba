@@ -206,7 +206,8 @@ export function step(state, emit) {
 
 export const outcomeOf = (state) => ({
     score: state.score[0],
-    won: state.mode === 'versus' ? state.score[0] > state.score[1] : state.score[0] >= RULES[state.level].target
+    won: state.mode === 'versus' ? state.score[0] > state.score[1] : state.score[0] >= RULES[state.level].target,
+    draw: state.mode === 'versus' && state.score[0] === state.score[1]
 });
 
 export function replay({ level, seed, mode }, log, frames) {

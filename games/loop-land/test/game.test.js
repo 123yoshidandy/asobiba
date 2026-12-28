@@ -274,3 +274,11 @@ describe('記録からの再現', () => {
         expect(restore({ version: 1, phase: 'play' })).toBeNull();
     });
 });
+
+describe('引き分け', () => {
+    it('時間切れの1位が並び、自分もその中にいるときだけ引き分けにする（終わりの音を分ける）', () => {
+        const state = (areas) => ({ mode: 'timed', winner: -1, players: areas.map((area, seat) => ({ seat, area, best: area, kills: 0 })) });
+        expect(outcomeOf(state([9, 9, 3, 3])).draw).toBe(true);
+        expect(outcomeOf(state([3, 9, 9, 3])).draw).toBe(false);
+    });
+});

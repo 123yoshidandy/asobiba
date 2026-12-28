@@ -26,5 +26,6 @@ describe('PK戦の勝ち負け', () => {
         expect(judge(game('oo'.repeat(19)))).toBeNull();
         expect(judge(game('oo'.repeat(20)))).toBe('draw');
         expect(outcomeOf(game('oo'.repeat(20))).won).toBe(false);
+        expect(outcomeOf(game('oo'.repeat(20))).draw).toBe(true);
     });
 });

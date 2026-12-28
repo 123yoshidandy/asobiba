@@ -171,7 +171,7 @@ export function applyCommand(state, command, emit) {
     return true;
 }
 
-export const outcomeOf = (state) => ({ score: state.score, won: state.won });
+export const outcomeOf = (state) => ({ score: state.score, won: state.won, draw: state.draw });
 
 // 記録（[刻み, 'tap', パネル] の並び）を、押せる番まで進めながら順に入れ直す
 // お手本の見せ直しがあると刻みの数は変わるので、順番だけで再現する
