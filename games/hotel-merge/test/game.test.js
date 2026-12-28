@@ -56,3 +56,11 @@ test('ビューに、山札・シード・ほかの人の手札は入らない�
 test('設定がなければ、見える', () => {
     expect(new Game([{ name: 'a' }, { name: 'b' }], { seed: 1 }).options.open).toBe('on');
 });
+
+test('建てるホテルは、番号でなければ断る', () => {
+    const game = makeGame(1, 3);
+    game.phase = 'found';
+    game.pending = { cell: 0, cells: [0] };
+    expect(game.applyCommand(game.turn, { type: 'found', hotel: '2' })).toBe(false);
+    expect(game.lastError).toBe('そのホテルは建てられません');
+});

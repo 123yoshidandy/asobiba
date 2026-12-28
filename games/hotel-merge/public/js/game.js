@@ -120,7 +120,7 @@ export default class Game {
     }
 
     do_found(seat, { hotel }) {
-        if (!HOTELS[hotel] || sizesOf(this.grid)[hotel] !== 0) return this.fail('そのホテルは建てられません');
+        if (!Number.isInteger(hotel) || !HOTELS[hotel] || sizesOf(this.grid)[hotel] !== 0) return this.fail('そのホテルは建てられません');
         this.pending.cells.forEach(c => { this.grid[c] = hotel; });
         const player = this.players[seat];
         let gift = '';
