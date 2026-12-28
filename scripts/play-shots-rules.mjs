@@ -6,7 +6,7 @@ import { createGame, advanceTo } from '../games/loop-land/public/js/game.js';
 
 export const RATIOS = [0.5, 0.9];
 // --scenes で選ぶ場面。play は、指定がないときと同じ、途中と終局の画面
-export const SCENES = ['title', 'help', 'lobby', 'first', 'screens', 'play', 'reveal'];
+export const SCENES = ['title', 'help', 'lobby', 'first', 'screens', 'play', 'reveal', 'lose'];
 
 // reveal：一時的に出る演出の要素（既定は #reveal。違うゲームは REVEAL_SELECTORS に書く）と、撮る種類
 export const REVEAL_SELECTOR = '#reveal';

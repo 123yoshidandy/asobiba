@@ -4,6 +4,7 @@
 // --scenes（空白かカンマ区切り）を付けると、指定の場面だけを撮り、縮めて並べた一覧（sheet*.png）も作る。
 //   reveal：途中の局面から、おすすめの手で対局を進め、一時的に出る演出（#reveal）が見えた瞬間（自分の札・相手のイベント・相手のスキルで最大3枚。出ている間はタイマーを止めて撮る）
 // --size 390x844（空白かカンマ区切りで複数）を付けると、その大きさで撮る（画像の名前に大きさが付く。入口のページには効かない）
+//   lose：CPU に打たせられないゲームで、時計を早回しして負けた結果の画面（play-shots-lose.mjs。1本の早回しは実時間で30秒まで）
 //   title：タイトル（くわしい設定は閉じた状態と開いた状態） help：あそびかた lobby：部屋を作った直後 first：はじめての1局の案内 screens：そのゲームだけの画面（play-shots-rules.mjs の SCREENS） play：指定なしと同じ画面
 // 使い方:
 //   node scripts/play-shots.mjs chess go --out shots              games/ から直接配る
@@ -20,6 +21,7 @@ import { SIZES, findRect, START_WORDS } from './layout-check-rules.mjs';
 import { findSave, buildSave, titleSizes } from './end-check-rules.mjs';
 import { LEVELS, RESUME, FINAL, RESULT, NEXT_TEXT, STORAGE_EXPR, simulate, prepare, visibleExpr, clickExpr } from './end-check.mjs';
 import { RATIOS, SCREENS, parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, changedItems, newMarks, needsSecondPress, hintNote, simulationNote, SHEET, sheetPages, PORTAL, cardProblems, screenSmallNote, motionNote, motionProblems, REVEAL_SELECTOR, REVEAL_SELECTORS, REVEAL_KINDS, REVEAL_LEVEL, revealKind, revealLabel, revealSummary, tapProblems } from './play-shots-rules.mjs';
+import { LOSE_LIMIT_MS, LOSE_CHUNK_MS, loseInput, pointIn, fakeClock } from './play-shots-lose.mjs';
 import { measureSmallText, smallTextSummary, SMALL_TEXT_PX } from './layout-measure.mjs';
 import { listGames, publicDirOf } from './lib/games.mjs';
 import { startStaticServer } from './lib/static-server.mjs';
@@ -1131,6 +1133,54 @@ async function shootReveal(page, config, { add, shot }, game) {
     if (missed.length > 0) add('演出', `撮れなかった種類：${missed.map((kind) => REVEAL_KINDS[kind]).join('・')}（${revealSummary({ moves, seen: counts, reason })}）`, { problems: page.takeErrors() });
 }
 
+// 仮の時計を進め、決まった押し方をくり返して、結果が出るまで待つ。出たら true
+async function playUntilLost(chrome, page, game) {
+    const input = loseInput(game);
+    const deadline = Date.now() + LOSE_LIMIT_MS;
+    const over = () => page.evaluate(visibleExpr(FINAL));
+    // 結果が出たか、時間が尽きたら、途中でやめる
+    const advance = async (ms) => {
+        for (let rest = ms; rest > 0 && Date.now() < deadline; rest -= LOSE_CHUNK_MS) {
+            await page.evaluate(`window.__clock.advance(${Math.min(rest, LOSE_CHUNK_MS)})`);
+            if (await over()) return true;
+        }
+        return Boolean(await over());
+    };
+    const mouse = (type, point) => chrome.cdp('Input.dispatchMouseEvent', { type, ...point, button: 'left', clickCount: 1 }, page.sessionId);
+    while (Date.now() < deadline) {
+        const rect = input && await page.evaluate(`(() => {
+            const el = document.querySelector(${JSON.stringify(input.target)});
+            if (!el || el.getClientRects().length === 0) return null;
+            const { left, top, width, height } = el.getBoundingClientRect();
+            return { left, top, width, height };
+        })()`);
+        if (!rect) {
+            if (await advance(LOSE_CHUNK_MS)) return true;
+            continue;
+        }
+        const point = pointIn(rect, input.at);
+        await mouse('mouseMoved', point);
+        await mouse('mousePressed', point);
+        const done = await advance(input.hold);
+        await mouse('mouseReleased', point);
+        if (done || await advance(input.gap)) return true;
+    }
+    return false;
+}
+
+async function shootLose(chrome, page, config, { add, shot, size }, game) {
+    await page.open('');
+    await page.evaluate(call(settle, 4000));
+    if (!await page.waitFor(() => page.evaluate(clickExpr(config.selectors.start, START_WORDS)), 5000)) return add('負けた結果', '撮れない：開始のボタンが見つからない');
+    await sleep(GUARD_MS);
+    const lost = await playUntilLost(chrome, page, game);
+    if (lost) {
+        await page.evaluate('window.__clock.advance(1500)');   // 窓の動きと、遅れて出る理由を待つ
+        await page.evaluate(call(settle, 3000));
+    }
+    await shot('負けた結果', 'lose', lost ? '' : `結果まで進まなかった（早回し ${LOSE_LIMIT_MS / 1000} 秒）`, { measure: size });
+}
+
 async function shootScenes(chrome, baseUrl, game, out, scenes, lobbyServer, viewport = null) {
     const rows = [];
     const config = gameConfig(game);
@@ -1182,6 +1232,12 @@ async function shootScenes(chrome, baseUrl, game, out, scenes, lobbyServer, view
     }
     if (scenes.includes('screens') && SCREENS[game]) await run('そのゲームだけの画面', size, (page, tools) => shootScreens(page, SCREENS[game], tools));
     if (scenes.includes('play')) rows.push(...await shootGame(chrome, baseUrl, game, out, viewport));
+    if (scenes.includes('lose')) {
+        if (config.noStart) add('負けた結果', '撮れない：開始のボタンがない（layoutCheck.start が null）');
+        else if (existsSync(join(publicDirOf(gamesDir, game), 'js', 'game-controller.js'))) add('負けた結果', '撮らない：CPU に打たせられるゲームは、play の場面で終局を撮る');
+        else await run('負けた結果', size, (page, tools) => shootLose(chrome, page, config, tools, game),
+            (page) => chrome.cdp('Page.addScriptToEvaluateOnNewDocument', { source: `(${fakeClock.toString()})(window)` }, page.sessionId));
+    }
     if (scenes.includes('reveal')) {
         await run('演出', size, (page, tools) => shootReveal(page, config, tools, game),
             (page) => chrome.cdp('Page.addScriptToEvaluateOnNewDocument', { source: `(${holdTimers.toString()})()` }, page.sessionId));

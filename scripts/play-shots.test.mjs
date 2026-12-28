@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, changedItems, newMarks, needsSecondPress, hintNote, simulationNote, sheetPages, cardProblems, screenSmallNote, parseSizes, revealKind, revealLabel, revealSummary, motionNote, motionProblems, vobacaSave, unionSave, TURNING_SAVES, tapProblems } from './play-shots-rules.mjs';
+import { fakeClock, loseInput, pointIn, LOSE_INPUTS } from './play-shots-lose.mjs';
 import VobacaGame from '../games/vobaca-break/public/js/game.js';
 import { runCpuStep, PROFILES } from '../games/vobaca-break/public/js/cpu-player.js';
 import { CARDS } from '../games/vobaca-break/public/js/cards.js';
@@ -306,4 +307,43 @@ test('動きを止めた撮影の備考と問題', () => {
     assert.equal(motionNote({ moved: [52, 0], tapped: [0, 1] }), '止めた動き 2、最終位置との差 52・0px、押した前後の差 最大 1px');
     assert.deepEqual(motionProblems({ moved: [52], tapped: [null] }), ['押したあとに続かない動きが 1']);
     assert.deepEqual(motionProblems({ moved: [52], tapped: null }), []);
+});
+
+// 実時間で進む分は呼ばない（setInterval は控えるだけ）の、ページの代わり
+const fakeWindow = () => ({ performance: { now: () => 0 }, Date: { now: () => 1000 }, setTimeout: () => 0, setInterval: () => 0 });
+
+test('lose の時計：タイマーは早い順に、描画の予約はコマごとに呼ぶ', () => {
+    const page = fakeWindow();
+    fakeClock(page);
+    const seen = [];
+    page.setTimeout(() => seen.push('b'), 40);
+    page.setTimeout((name) => seen.push(name), 10, 'a');
+    const cleared = page.setTimeout(() => seen.push('x'), 20);
+    page.clearTimeout(cleared);
+    let frames = 0;
+    const frame = () => { frames++; page.requestAnimationFrame(frame); };
+    page.requestAnimationFrame(frame);
+    assert.equal(page.__clock.advance(160), 160);
+    assert.deepEqual(seen, ['a', 'b']);
+    assert.equal(frames, 10);
+    assert.equal(page.performance.now(), 160);
+    assert.equal(page.Date.now(), 1160);
+});
+
+test('lose の時計：くり返しのタイマーは、止めるまで呼ぶ', () => {
+    const page = fakeWindow();
+    fakeClock(page);
+    let count = 0;
+    const id = page.setInterval(() => count++, 100);
+    page.__clock.advance(1000);
+    assert.equal(count, 10);
+    page.clearInterval(id);
+    page.__clock.advance(1000);
+    assert.equal(count, 10);
+});
+
+test('lose の押し方：決めていないゲームは何もしない。位置は枠の中の割合', () => {
+    assert.equal(loseInput('hedgehog-road'), null);
+    assert.equal(loseInput('pinball'), LOSE_INPUTS.pinball);
+    assert.deepEqual(pointIn({ left: 10, top: 20, width: 100, height: 200 }, [0.5, 0.25]), { x: 60, y: 70 });
 });
