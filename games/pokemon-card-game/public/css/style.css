@@ -1014,7 +1014,7 @@ button.prize-grid { cursor: pointer; }
     border-radius: 3cqw;
     background: rgba(255, 255, 255, 0.9);
     color: #1d2433;
-    font-size: max(9.5px, 15cqw);
+    font-size: max(10px, 15cqw);
     font-weight: 900;
     line-height: 1.2;
     font-variant-numeric: tabular-nums;
@@ -1088,7 +1088,7 @@ button.prize-grid { cursor: pointer; }
     gap: 2cqw;
 }
 .cond {
-    font-size: 11cqw;
+    font-size: max(10px, 11cqw);
     font-weight: 800;
     padding: 1cqw 4cqw;
     border-radius: 999px;
@@ -1530,7 +1530,7 @@ dialog button:focus { outline: none; }
     height: 100%;
     padding: 2.5cqw 3cqw;
     color: #fff;
-    font-size: max(6.5px, 10cqw);
+    font-size: max(10px, 10cqw);
     line-height: 1.2;
     overflow: hidden;
 }
@@ -1556,6 +1556,15 @@ dialog button:focus { outline: none; }
 .move-dmg { flex: none; font-weight: 900; }
 /* 特性の行は、「特性」の文字を出さず、赤みの背景でワザと見分ける */
 .move-ability { background: rgba(192, 57, 43, 0.82); }
+/* 小さい札（場・手札とも幅で決める）は、ワザの名前と特性を省いて、エネルギーとダメージだけにする。名前と効果は、札を押した（長押しした）ときの説明で読む */
+@container (max-width: 103px) {
+    .card-moves { gap: 1px; padding: 1px 2px; }
+    .move { gap: 2px; padding: 0 2px; border-radius: 4px; }
+    .move-name, .move-ability { display: none; }
+    .move-cost { flex: 0 1 auto; flex-wrap: wrap; min-width: 0; }
+    .move-dot { width: max(6px, 7.5cqw); height: max(6px, 7.5cqw); }
+    .move-dmg { margin-left: auto; }
+}
 
 /* 説明の下のボタンの列（ワザ・特性・にげる・閉じる）。多いときは折り返す */
 .detail-actions { flex-wrap: wrap; gap: 6px 8px; }
