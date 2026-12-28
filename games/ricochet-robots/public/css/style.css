@@ -429,6 +429,7 @@ dialog.sheet::backdrop { background: rgba(6, 9, 14, .6); }
     #screen-title .title-art { display: none; }
     #screen-title .title-inner > * { grid-column: 1; min-width: 0; margin: 4px 0 0; text-align: center; }
     #screen-title .title-inner > .settings { grid-column: 2; grid-row: 1 / 6; margin: 0; gap: 4px; }
-    #screen-title .title-inner > .title-buttons { grid-column: 2; grid-row: 6; margin: 0; }
+    #screen-title .title-inner > .title-buttons { grid-column: 2; grid-row: 6; margin: 0; flex-direction: row; gap: 6px; }
+    #screen-title .title-buttons > :is(#start-button, #resume-button, #online-button) { flex: 1 1 auto; width: auto; min-width: 0; padding-left: 8px; padding-right: 8px; white-space: nowrap; }
     #screen-title .title-inner > .title-links { grid-column: 2; grid-row: 7; margin: 0; }
 }
