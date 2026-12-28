@@ -42,6 +42,8 @@ export function testSoloRace({ definition, adapter }) {
         const clients = await server.createRoom(names);
         await clients[0].send('start');
         const view = clients[0].last('state').view;
+        // 開始前の操作は断られるので、数え終わるところまで時計を進める
+        server.clock.now = view.startAt;
         return { server, clients, view };
     }
 
@@ -213,10 +215,15 @@ export function testSoloRace({ definition, adapter }) {
             expect(end.players.every(p => p.finishedAt === view.endsAt - view.startAt)).toBe(true);
         });
 
-        it('始まる前（カウントダウン中）に送っても、時間は 0 から数える', async () => {
+        it('始まる前（カウントダウン中）に送った記録は断り、始まってからは受け付ける', async () => {
             const { server, clients, view } = await startRace();
-            expect(view.startAt - server.clock.now).toBe(COUNTDOWN_MS);
-            await send(clients[0], 'finish', adapter.logOf(playLocal(view.deal.seed, 3)));
+            expect(view.startAt - server.clock.now).toBe(0);
+            const log = adapter.logOf(playLocal(view.deal.seed, 3));
+            server.clock.now = view.startAt - COUNTDOWN_MS;
+            await send(clients[0], 'finish', log);
+            expect(clients[0].last('error')).toBeTruthy();
+            server.clock.now = view.startAt;
+            await send(clients[0], 'finish', log);
             expect(clients[0].last('state').view.players[0].finishedAt).toBe(0);
         });
 

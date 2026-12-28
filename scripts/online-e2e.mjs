@@ -316,6 +316,8 @@ export async function runE2E({ game, moves: requestedMoves = 6, shots = null, fi
         for (let tries = 0; tries < moves * 4 && played < moves; tries++) {
             const room = dev.store.rooms.get(roomKey);
             if (room.status !== 'playing') break;
+            // 早さの競争は、数えている間（startAt まで）の操作を断るので、始まるまで待つ
+            if (room.game?.startAt > Date.now()) await wait(room.game.startAt - Date.now());
             const seat = pages.findIndex((_, s) => moveFor(room, s));
             if (seat < 0) {
                 idleSince ??= Date.now();

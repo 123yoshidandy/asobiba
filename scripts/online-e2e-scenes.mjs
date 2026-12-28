@@ -128,6 +128,8 @@ export async function runScenes({ game, players = NAMES.length, rematch = true, 
         let played = 0;
         let idleSince = null;
         while (played < limit && room().status === 'playing') {
+            // 早さの競争は、数えている間（startAt まで）の操作を断るので、始まるまで待つ
+            if (room().game?.startAt > Date.now()) await wait(room().game.startAt - Date.now());
             const before = room();
             const { version } = before;
             const seat = seats.find((s) => moveFor(before, s));

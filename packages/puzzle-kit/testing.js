@@ -271,6 +271,8 @@ export function testRace({ definition, type, race, session }) {
         const clients = await server.createRoom(names);
         if (Object.keys(settings).length) await clients[0].send('setSettings', { settings });
         await clients[0].send('start');
+        // 開始前の操作は断られるので、数え終わるところまで時計を進める
+        server.clock.now += race.COUNTDOWN_MS;
         return { server, clients };
     }
 
@@ -489,11 +491,15 @@ export function testRace({ definition, type, race, session }) {
             expect(player.solvedAt.every(at => at >= 10000)).toBe(true);
         });
 
-        it('開始の前（カウントダウン中）に解いても、時間は 0 から数える', async () => {
+        it('開始の前（カウントダウン中）に解いた答えは断り、始まってからは受け付ける', async () => {
             const { server, clients } = await startRace();
             const view = clients[0].last('state').view;
-            expect(view.startAt - server.clock.now).toBe(race.COUNTDOWN_MS);
-            await clients[0].send('command', { command: { type: 'submit', index: 0, state: answerFor(view, 0) } });
+            const command = { type: 'submit', index: 0, state: answerFor(view, 0) };
+            server.clock.now = view.startAt - 1;
+            await clients[0].send('command', { command });
+            expect(clients[0].last('error')).toBeTruthy();
+            server.clock.now = view.startAt;
+            await clients[0].send('command', { command });
             expect(clients[0].last('state').view.players[0].solvedAt[0]).toBe(0);
         });
 

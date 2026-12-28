@@ -64,6 +64,9 @@ export function testOnline({ definition, suggest = null, pick = null, humans = 2
         const clients = await server.createRoom(names);
         for (let count = humanCount; count < minPlayers; count++) await clients[0].send('addCpu');
         await clients[0].send('start');
+        // 早さの競争は、数えている間（startAt まで）の操作を断るので、時計を開始まで進める
+        const startAt = (await roomOf(server, clients)).game?.startAt;
+        if (startAt > server.clock.now) server.clock.now = startAt;
         return clients;
     };
 

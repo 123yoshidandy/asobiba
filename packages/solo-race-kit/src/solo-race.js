@@ -173,6 +173,7 @@ export function checkSoloRaceCommand(adapter, game, seat, command, now) {
     if (player.finishedAt !== null) return { ok: false, error: 'もう結果は決まっています' };
     if (!command || (command.type !== 'progress' && command.type !== 'finish')) return { ok: false, error: '受け付けない操作です' };
     const at = elapsedAt(game, now);
+    if (at < 0) return { ok: false, error: 'まだ始まっていません' };
     if (at > game.endsAt - game.startAt + GRACE_MS) return { ok: false, error: '時間切れです' };
     // 記録は、まるごと（log）か、増えた分だけ（from・add）で届く
     const diff = command.log === undefined && command.from !== undefined;

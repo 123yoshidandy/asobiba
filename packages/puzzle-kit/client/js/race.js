@@ -133,6 +133,8 @@ export function applyRaceCommand(game, seat, command, now) {
     const player = game.players[seat];
     if (game.phase !== 'playing') return { ok: false, error: 'もう終わっています' };
     if (!player || player.isCPU || player.left) return { ok: false, error: 'この席では操作できません' };
+    // 開始前（数えている間）の操作は受けない。端末は開始をサーバーの時刻で数えるので、ふつうは届かない
+    if (now < game.startAt) return { ok: false, error: 'まだ始まっていません' };
     const index = nextIndex(player);
     if (index < 0) return { ok: false, error: 'もう全部解いています' };
     if (!command || command.index !== index) return { ok: false, error: '今の問題ではありません' };
@@ -345,6 +347,8 @@ export function applyCoopItems(game, seat, items, now) {
     if (game.phase !== 'playing') return { ok: false, error: 'もう終わっています' };
     if (!player || player.isCPU || player.left) return { ok: false, error: 'この席では操作できません' };
     if (!Array.isArray(items) || items.length > COOP_BATCH_MAX) return { ok: false, error: '送られた操作が正しくありません' };
+    // 開始前は何も当てずに断る（番号も進めないので、端末は始まってから同じ操作を送り直す）
+    if (now < game.startAt) return { ok: false, error: 'まだ始まっていません' };
     for (const item of items) {
         if (!Number.isSafeInteger(item?.id) || item.id <= player.ack) continue;
         player.ack = item.id;
@@ -352,8 +356,8 @@ export function applyCoopItems(game, seat, items, now) {
             player.hints++;
             continue;
         }
-        // 始まる前と、解けて次へ進んだあとに届いた前の問題の操作は、当てない
-        if (game.phase !== 'playing' || now < game.startAt || item.index !== game.index) continue;
+        // 解けて次へ進んだあとに届いた前の問題の操作は、当てない
+        if (game.phase !== 'playing' || item.index !== game.index) continue;
         if (item.undo) {
             if (!undoCoop(game, seat)) continue;
         } else {
