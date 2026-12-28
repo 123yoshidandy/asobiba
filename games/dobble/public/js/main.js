@@ -211,7 +211,7 @@ function tickClock() {
     const remaining = lockRemaining(view);
     $('#lock').hidden = remaining <= 0;
     $('#table').classList.toggle('locked', remaining > 0);
-    if (remaining > 0) $('#lock-text').textContent = `あと ${(remaining / 1000).toFixed(1)} 秒`;
+    if (remaining > 0) $('#lock-text').textContent = `ちがいます　あと ${(remaining / 1000).toFixed(1)} 秒`;
 }
 
 // ===== 描画 =====
