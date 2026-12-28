@@ -19,7 +19,7 @@ import { gameConfig, resolveFile, startChrome, settle, call } from './layout-che
 import { SIZES } from './layout-check-rules.mjs';
 import { findSave, buildSave, titleSizes } from './end-check-rules.mjs';
 import { LEVELS, RESUME, FINAL, RESULT, NEXT_TEXT, STORAGE_EXPR, simulate, prepare, visibleExpr, clickExpr } from './end-check.mjs';
-import { RATIOS, SCREENS, parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, newMarks, needsSecondPress, hintNote, simulationNote, SHEET, sheetPages, PORTAL, cardProblems, screenSmallNote, REVEAL_SELECTOR, REVEAL_SELECTORS, REVEAL_KINDS, REVEAL_LEVEL, revealKind, revealLabel, revealSummary } from './play-shots-rules.mjs';
+import { RATIOS, SCREENS, parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, changedItems, newMarks, needsSecondPress, hintNote, simulationNote, SHEET, sheetPages, PORTAL, cardProblems, screenSmallNote, REVEAL_SELECTOR, REVEAL_SELECTORS, REVEAL_KINDS, REVEAL_LEVEL, revealKind, revealLabel, revealSummary } from './play-shots-rules.mjs';
 import { measureSmallText, smallTextSummary, SMALL_TEXT_PX } from './layout-measure.mjs';
 import { listGames, publicDirOf } from './lib/games.mjs';
 import { startStaticServer } from './lib/static-server.mjs';
@@ -323,7 +323,10 @@ function fillBar() {
 
 // 読み上げの欄と #message の文
 function readMessages() {
-    return [...document.querySelectorAll('[role="status"], [role="alert"], [role="log"], output, [aria-live]:not([aria-live="off"]), #message')].map((el) => el.textContent.trim().replace(/\s+/g, ' '));
+    // 時計の欄は、ヒントと関係なく変わるので見ない
+    return [...document.querySelectorAll('[role="status"], [role="alert"], [role="log"], output, [aria-live]:not([aria-live="off"]), #message')]
+        .filter((el) => !el.closest('[role="timer"], [class*="clock" i], [class*="timer" i]'))
+        .map((el) => el.textContent.trim().replace(/\s+/g, ' '));
 }
 
 // 見えている、おすすめ・ヒントの印が付いた要素（class か id の名前で見る。ヒントのボタン自体は除く）
@@ -669,7 +672,13 @@ async function shootGame(chrome, baseUrl, game, out, viewport = null) {
     // ヒントを押して、知らせや印が出ているうちに撮る（すぐ消えるので、画面が落ち着くのは待たない）
     const shootHint = async () => {
         const scene = 'ヒントの直後';
+        // 動きが落ち着くのを待ってから、押さなくても変わる文を先に拾っておく
+        await evaluate(call(settle, 3000));
+        const first = await evaluate(call(readMessages));
+        await sleep(1100);
         let before = await evaluate(call(readMessages));
+        const noise = changedItems(first, before);
+        let toastBefore = (await evaluate(call(measureToast)))?.text;
         const marksBefore = await evaluate(call(readMarks));
         // 押せたら、押す前のボタンの文言を返す
         const press = () => evaluate(`(() => {
@@ -684,10 +693,11 @@ async function shootGame(chrome, baseUrl, game, out, viewport = null) {
         await sleep(300);
         const labelAfter = await evaluate(`document.querySelector('#hint')?.textContent.trim() ?? ''`);
         const messages = await evaluate(call(readMessages));
-        const said = `${changedText(before, messages)} ${(await evaluate(call(measureToast)))?.text ?? ''}`;
+        const said = `${changedText(before, messages, noise)} ${(await evaluate(call(measureToast)))?.text ?? ''}`;
         const twice = needsSecondPress(label, labelAfter, said);
         if (twice) {
             before = messages;   // 確かめの知らせは、ヒントとして数えない
+            toastBefore = (await evaluate(call(measureToast)))?.text;
             await press();
             await sleep(300);
         }
@@ -696,8 +706,9 @@ async function shootGame(chrome, baseUrl, game, out, viewport = null) {
         let toast = null;
         let foundAt = 0;
         await waitFor(async () => {
-            toast = await evaluate(call(measureToast));
-            spoken ||= changedText(before, await evaluate(call(readMessages)));
+            const seen = await evaluate(call(measureToast));
+            toast = seen && seen.text !== toastBefore ? seen : null;   // 押す前から出ていた知らせは、数えない
+            spoken ||= changedText(before, await evaluate(call(readMessages)), noise);
             const added = newMarks(marksBefore, await evaluate(call(readMarks)));
             if (added.length > marks.length) marks = added;
             if (spoken || marks.length > 0) foundAt ||= Date.now();

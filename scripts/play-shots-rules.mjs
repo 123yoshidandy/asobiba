@@ -596,10 +596,22 @@ export function boardNote(board, viewport) {
     return out.length > 0 ? `盤が画面の外（${out.join('、')}）` : '盤は画面の中';
 }
 
+// 数だけが違う文（時計・残りの数など）を、同じ形とみなす
+const shapeOf = (text) => text.replace(/[0-9０-９]+/g, '0');
+// ヒントと関係のない文：手番の表示・考えている表示・時刻だけ
+const UNRELATED = /^(.{0,12}(の番|の手番)(です)?|.{0,12}考えて(い)?ます|(残り)?[\s0-9０-９:：.]+(秒|分)?)[。.…！!]*$/;
+
 // ヒントの前後の、読み上げの欄と #message の文（要素の順）から、変わった文を返す。なければ空
-export function changedText(before, after) {
-    return addedItems(before, after, (text) => text).filter(Boolean).join(' / ').slice(0, 80);
+// noise は、ヒントを押す前から勝手に変わっていた文（同じ形の文は数えない）。「おすすめ」「ヒント」を含む文は、数だけの違いでも数える
+export function changedText(before, after, noise = []) {
+    const known = new Set([...before, ...noise].map(shapeOf));
+    return addedItems(before, after, (text) => text)
+        .filter((text) => text && (/おすすめ|ヒント/.test(text) || (!known.has(shapeOf(text)) && !UNRELATED.test(text))))
+        .join(' / ').slice(0, 80);
 }
+
+// 押さずに待つ間に変わった文（changedText の noise に渡す）
+export const changedItems = (before, after) => addedItems(before, after, (text) => text);
 
 // after のうち、before にない分（同じものが増えた分も数える）
 function addedItems(before, after, keyOf) {
@@ -613,7 +625,7 @@ function addedItems(before, after, keyOf) {
 
 // ヒントの前後の、盤・ボタンの印（{ key, name }。key は要素の見分け、name は class か id）から、増えた印の名前
 export function newMarks(before, after) {
-    return addedItems(before, after, (mark) => mark.key).map((mark) => mark.name);
+    return addedItems(before, after, (mark) => shapeOf(mark.key)).map((mark) => mark.name);
 }
 
 // 2回押して使うヒントか。1回目のあと、ボタンの文言が確かめの形（…？）に変わったか、「もう一度押す」の知らせが出た

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, newMarks, needsSecondPress, hintNote, simulationNote, sheetPages, cardProblems, screenSmallNote, parseSizes, revealKind, revealLabel, revealSummary, vobacaSave, unionSave } from './play-shots-rules.mjs';
+import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, changedItems, newMarks, needsSecondPress, hintNote, simulationNote, sheetPages, cardProblems, screenSmallNote, parseSizes, revealKind, revealLabel, revealSummary, vobacaSave, unionSave } from './play-shots-rules.mjs';
 import VobacaGame from '../games/vobaca-break/public/js/game.js';
 import { runCpuStep, PROFILES } from '../games/vobaca-break/public/js/cpu-player.js';
 import { CARDS } from '../games/vobaca-break/public/js/cards.js';
@@ -263,4 +263,15 @@ test('ユニオンアリーナの撮影用の保存は、狙った場面で止�
     assert.deepEqual([pending.player, pending.kind, pending.count], [0, 'life', 1]);
     assert.ok(trigger.applyCommand(0, { type: 'answer', choice: pending.id, picks: [pending.options[0]] }));
     assert.deepEqual([trigger.state.pending.player, trigger.state.pending.kind], [1, 'trigger']);
+});
+
+test('ヒントと関係のない変化は、「出た」と数えない', () => {
+    assert.equal(changedText(['残り 0:59', ''], ['残り 0:58', '']), '');
+    assert.equal(changedText([''], ['CPU1の番です']), '');
+    assert.equal(changedText([''], ['CPU2が考えています…']), '');
+    assert.equal(changedText(['山 12枚'], ['山 11枚']), '');
+    assert.equal(changedText(['おすすめ：E10'], ['おすすめ：E11']), 'おすすめ：E11');
+    assert.deepEqual(changedItems(['波 1', 'x'], ['波 2', 'x']), ['波 2']);
+    assert.equal(changedText(['波 2'], ['波 3', '右へ'], ['波 2']), '右へ');
+    assert.deepEqual(newMarks([{ name: '.advice', key: 'P advice 残り3' }], [{ name: '.advice', key: 'P advice 残り2' }]), []);
 });
