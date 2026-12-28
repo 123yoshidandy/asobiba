@@ -530,6 +530,13 @@ button {
 .card.mini .cost .sph { --d: 26cqw; }
 .card.mini .cost .num { font-size: 18cqw; }
 .me-archive .card.selected { transform: translateY(-40%) scale(1.8); transform-origin: 50% 100%; z-index: 5; }
+/* 保管の枠が増えても欄からはみ出さないように札を縮め、5枠以上は欄の中で横に送る（子は見出しの絵＋枠） */
+.me-energy { flex: none; }
+.me-archive { min-width: 0; }
+.me-archive > .card, .me-archive > .arch-empty { flex: 0 1 auto; min-width: 26px; height: auto; aspect-ratio: 1; }
+.me-body:has(.me-archive > :nth-child(5)) .me-es { gap: 3px; }
+.me-archive:has(> :nth-child(6)) { overflow-x: auto; overscroll-behavior-x: contain; touch-action: pan-x; }
+.me-archive:has(> :nth-child(6)) .card.selected { transform: none; }
 
 .machine {
     flex: 1;
