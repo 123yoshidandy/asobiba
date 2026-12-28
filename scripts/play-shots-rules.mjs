@@ -4,7 +4,36 @@ import { createGame, advanceTo } from '../games/loop-land/public/js/game.js';
 
 export const RATIOS = [0.5, 0.9];
 // --scenes で選ぶ場面。play は、指定がないときと同じ、途中と終局の画面
-export const SCENES = ['title', 'help', 'lobby', 'first', 'screens', 'play'];
+export const SCENES = ['title', 'help', 'lobby', 'first', 'screens', 'play', 'reveal'];
+
+// reveal：一時的に出る演出の要素（既定は #reveal。違うゲームは REVEAL_SELECTORS に書く）と、撮る種類
+export const REVEAL_SELECTOR = '#reveal';
+export const REVEAL_SELECTORS = {};
+export const REVEAL_KINDS = { own: '自分の札', 'foe:event': '相手のイベント', 'foe:skill': '相手のスキル' };
+
+// 出た演出（{ classes: 中の最初の要素の class, text: 中の文 }）の種類。撮らない種類と、撮り終えた種類は null
+export function revealKind({ classes = '', text = '' }, taken = []) {
+    const type = ['event', 'skill'].find((name) => classes.split(/\s+/).includes(name));
+    const kind = text.startsWith('あなた') ? 'own' : type ? `foe:${type}` : null;
+    return kind && !taken.includes(kind) ? kind : null;
+}
+
+const SIZE_RANGE = { width: [200, 2000], height: [300, 2000] };
+
+// --size の値（「390x844」を空白かカンマ区切り）
+export function parseSizes(value) {
+    const sizes = new Map();
+    for (const word of value.split(/[\s,]+/).filter(Boolean)) {
+        const found = /^(\d{1,4})x(\d{1,4})$/.exec(word);
+        const [width, height] = found ? [Number(found[1]), Number(found[2])] : [];
+        const inside = (n, [low, high]) => n >= low && n <= high;
+        if (!found || !inside(width, SIZE_RANGE.width) || !inside(height, SIZE_RANGE.height)) {
+            throw new Error(`画面の大きさは 390x844 の形で、幅 ${SIZE_RANGE.width.join('〜')}・高さ ${SIZE_RANGE.height.join('〜')} です: ${word}`);
+        }
+        sizes.set(`${width}x${height}`, { width, height });
+    }
+    return [...sizes.values()];
+}
 
 // screens で撮る、そのゲームだけの画面。タイトルから順に click を押し、押すたびに撮る（click が配列なら、続けて全部押してから撮る。wait は、押すものが出るまで待つ長さ（ミリ秒）。store は、restart で開き直す前に入れる保存。scroll は、撮る前に見える所まで動かすもの）
 // 前の既定の戦術ルールの編成（今の最初の編成には、ルールのヒントの勧めが出ない）
@@ -254,6 +283,11 @@ export function parseShotArgs(argv, games) {
             const unknown = scenes.filter((name) => !SCENES.includes(name));
             if (unknown.length > 0) throw new Error(`知らない場面です: ${unknown.join(' ')}（${SCENES.join('・')}）`);
             if (scenes.length > 0) options.scenes = scenes;   // 空の指定は、指定なしと同じ
+        } else if (arg === '--size') {
+            const value = argv[++i];
+            if (value === undefined) throw new Error(`${arg} の値がありません`);
+            const sizes = parseSizes(value);
+            if (sizes.length > 0) options.sizes = sizes;   // 空の指定は、指定なしと同じ
         } else if (arg === '--images') {
             options.images = true;   // 外部の画像も読む（指定なしでは、外への通信を全部止める）
         } else if (arg === '--out' || arg === '--site') {

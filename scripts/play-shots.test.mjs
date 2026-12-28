@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, newMarks, needsSecondPress, hintNote, simulationNote, sheetPages, cardProblems, screenSmallNote } from './play-shots-rules.mjs';
+import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, newMarks, needsSecondPress, hintNote, simulationNote, sheetPages, cardProblems, screenSmallNote, parseSizes, revealKind } from './play-shots-rules.mjs';
 
 const players = [{ isCPU: false }, { isCPU: true }];
 const turns = (n) => Array.from({ length: n }, (_, i) => ({ playerId: i % 2 }));
@@ -180,4 +180,19 @@ test('ヒントの備考は、どれで見つけたかを書く', () => {
     assert.match(hintNote({}), /見つからない/);
     assert.match(simulationNote('操作の記録に席がない'), /同時に解く/);
     assert.equal(simulationNote('途中で止まる'), '途中で止まる');
+});
+
+test('画面の大きさの指定は、決めた範囲の整数だけ', () => {
+    assert.deepEqual(parseShotArgs(['go', '--size', '390x844  360x640 390x844'], ['go']).sizes, [{ width: 390, height: 844 }, { width: 360, height: 640 }]);
+    assert.equal('sizes' in parseShotArgs(['go', '--size', ''], ['go']), false);
+    assert.throws(() => parseShotArgs(['go', '--size'], ['go']), /値がありません/);
+    for (const bad of ['390', '390x', '199x844', '390x299', '2001x844', '390x2001', '390.5x844', '390x844;ls']) assert.throws(() => parseSizes(bad), /画面の大きさ/, bad);
+});
+
+test('演出の種類は、自分の札と、相手のイベントとスキルを1枚ずつ', () => {
+    assert.equal(revealKind({ classes: 'rv-panel karasuno enter', text: 'あなた キャラ' }), 'own');
+    assert.equal(revealKind({ classes: 'rv-panel nekoma event', text: 'CPU イベント' }), 'foe:event');
+    assert.equal(revealKind({ classes: 'rv-panel nekoma skill', text: 'CPU スキル' }), 'foe:skill');
+    assert.equal(revealKind({ classes: 'rv-panel nekoma enter', text: 'CPU キャラ' }), null);
+    assert.equal(revealKind({ classes: 'rv-panel karasuno skill', text: 'あなた スキル' }, ['own']), null);
 });
