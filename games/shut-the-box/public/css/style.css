@@ -463,3 +463,6 @@ dialog h2:focus-visible { outline: none; }
 /* 押す範囲を、見た目を変えずに広げる */
 #open-log { position: relative; }
 #open-log::after { content: ''; position: absolute; inset: -7px -4px; }
+
+/* 回や列が多いときも、内訳を全部見せる（折り返す） */
+.result-list .r-calc { white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }
