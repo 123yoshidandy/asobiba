@@ -18,6 +18,12 @@ export function viewportSize(doc = document, win = window) {
     return { width: root.clientWidth || win.innerWidth, height: root.clientHeight || win.innerHeight };
 }
 
+// 1マスの大きさから、自分と相手のフィールドの大きさ（枠線こみ。box-sizing は border-box）を出す
+export function fieldSizes(blockSize) {
+    const opponentBlock = Math.floor(blockSize * OPPONENT_SCALE);
+    return { width: blockSize * WIDTH, height: blockSize * VIEW_ROWS, opponentWidth: opponentBlock * WIDTH, opponentHeight: opponentBlock * VIEW_ROWS };
+}
+
 // 画面サイズに合わせてブロックサイズを決め、フィールドを配置する。
 // nextMode を渡すと配置の種類を切り替える（省略すると前回と同じ。画面サイズが変わったとき用）
 export function doLayout(nextMode = mode) {
@@ -36,11 +42,11 @@ export function doLayout(nextMode = mode) {
 
     // キャンバスは画面の画素密度の分だけ細かく描き、表示の大きさは CSS で決める
     const ratio = pixelRatio();
-    const canvasWidth = BLOCK_SIZE * WIDTH;
-    const canvasHeight = BLOCK_SIZE * VIEW_ROWS;
+    // このあとの位置は、ここで決めた数から出す。要素の offsetWidth は使わない：「動きを減らす」の設定では
+    // 全要素に短い transition がかかり、大きさを変えた直後は前の大きさが返るので、向きを変えると盤がはみ出す
+    const { width: canvasWidth, height: canvasHeight, opponentWidth, opponentHeight } = fieldSizes(BLOCK_SIZE);
     setCanvasSize(canvas, canvasWidth, canvasHeight, ratio);
-    const opponentSize = Math.floor(BLOCK_SIZE * OPPONENT_SCALE);
-    setCanvasSize(opponentCanvas, opponentSize * WIDTH, opponentSize * VIEW_ROWS, ratio);
+    setCanvasSize(opponentCanvas, opponentWidth, opponentHeight, ratio);
 
     Object.assign(versusResultElement.style, {
         width: `${canvasWidth}px`,
@@ -49,9 +55,9 @@ export function doLayout(nextMode = mode) {
     });
 
     // 枠線を含めたサイズで中央揃え（対戦では自分と相手を並べた幅で）
-    const totalWidth = canvas.offsetWidth + (versus ? OPPONENT_GAP + opponentCanvas.offsetWidth : 0);
+    const totalWidth = canvasWidth + (versus ? OPPONENT_GAP + opponentWidth : 0);
     const left = (w - totalWidth) * 0.5;
-    const top = inset.top + MENU_SPACE + (h - MENU_SPACE - canvas.offsetHeight) * 0.5;
+    const top = inset.top + MENU_SPACE + (h - MENU_SPACE - canvasHeight) * 0.5;
     for (const el of [canvas, versusResultElement]) {
         el.style.left = `${left}px`;
         el.style.top = `${top}px`;
@@ -75,12 +81,12 @@ export function doLayout(nextMode = mode) {
     });
 
     // 相手のフィールドは右側に、上をそろえて置く。名前はその上に出す
-    const opponentLeft = left + canvas.offsetWidth + OPPONENT_GAP;
+    const opponentLeft = left + canvasWidth + OPPONENT_GAP;
     Object.assign(opponentCanvas.style, { left: `${opponentLeft}px`, top: `${top}px` });
     Object.assign(opponentLabel.style, {
         left: `${opponentLeft}px`,
         top: `${Math.max(0, top - incomingHeight - INCOMING_GAP)}px`,
-        width: `${opponentCanvas.offsetWidth}px`,
+        width: `${opponentWidth}px`,
         fontSize: `${Math.max(10, incomingHeight)}px`
     });
 }
