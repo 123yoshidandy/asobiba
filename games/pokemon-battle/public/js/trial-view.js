@@ -9,6 +9,7 @@ import { gymById } from './gym.js';
 import { gymLabel } from './gym-view.js';
 import { brokenBind } from './bind.js';
 import { boardHtml } from './team-board.js';
+import { percentText } from './describe.js';
 import { CONTROLS, standouts, topFoes, winRate, isLuck, trialGames, teamSig } from './trial.js';
 
 const typeBg = (types) => {
@@ -17,7 +18,6 @@ const typeBg = (types) => {
 };
 const typeChips = (types) => types.map(t => `<span class="type" style="background:${TYPES[t].color}">${TYPES[t].name}</span>`).join('');
 const avatar = (id, cls = '') => `<span class="avatar ${cls}" style="${typeBg(SPECIES[id].types)}">${SPECIES[id].short}</span>`;
-const percent = (v) => `${Math.round(v * 100)}%`;
 const names = (ids) => ids.map(id => SPECIES[id].name).join('・');
 
 export function trialSetupHtml({ control, level, gym, running }) {
@@ -42,7 +42,7 @@ export function compareRowsHtml({ entries, rows, gym, done, running, swapped = n
     const verdict = !done ? `<p class="ucond">各${rows[0].games}試合の途中の結果です。</p>`
         : `<p class="trial-verdict">${unsure ? 'いちばん上と2番目に、差があるとは言えません。' : `${teamName(list[0].at)}が、ほかより勝ちやすいようです。`}</p>
             <p class="ucond">何度も比べて高いものを選ぶと、たまたまの数字を拾いやすくなります。</p>`;
-    const items = list.map(({ at, team, stats }) => `<div class="slot trial-unit"><span class="slot-main"><span class="slot-name">${teamName(at)}　${percent(winRate(stats))}</span>
+    const items = list.map(({ at, team, stats }) => `<div class="slot trial-unit"><span class="slot-main"><span class="slot-name">${teamName(at)}　${percentText(winRate(stats))}</span>
         <span class="slot-sub">${team.map(t => SPECIES[t.id].short).join(' ')}</span><span class="slot-sub">${stats.games}試合${brokenBind(gym, team).length ? '' : '・■しばりを守れる'}</span></span>
         ${at === null ? '' : `<button type="button" class="act" data-swap="${at}"${running ? ' disabled' : ''}>入れ替える</button>`}</div>`).join('');
     const note = swapped === null ? '' : `<p class="ucond" role="status">控え${swapped + 1}と入れ替えました。控え${swapped + 1}の「入れ替える」で戻せます。</p>`;
@@ -58,7 +58,7 @@ export function orderHtml({ team, running, result = null, applied = false }, dis
         return `<p class="ucond" role="status">${result.order ? '今の並びとの差は、はっきりしません。今のままにします。' : '今の並びより良さそうなものは、見つかりませんでした。'}</p>`; // 同じ条件なら同じ結果なので、探し直すボタンは出さない
     }
     const next = result.order.map(i => team[i]);
-    const rate = (wins) => percent(wins / result.games);
+    const rate = (wins) => percentText(wins / result.games);
     return `<p class="trial-verdict" role="status">${applied ? '並びを入れました。' : '勝ちやすい並びがありました。'}</p>
         <p class="ucond">同じ${result.games}戦で確かめ直すと、${applied ? '元' : '今'}の並び ${rate(result.before)} → この並び ${rate(result.after)}（自分の側は戦術ルール）</p>
         <div class="team-board">${boardHtml(next, null, true)}</div>
@@ -75,7 +75,7 @@ export function swapinHtml({ team, running, result = null, applied = false, spot
     if (!result.better) return `<p class="ucond" role="status">はっきり良くなる1匹の入れ替えは、見つかりませんでした。</p>${note}`;
     const { slot, team: next } = result.swap;
     const member = next[slot];
-    const rate = (wins) => percent(wins / result.games);
+    const rate = (wins) => percentText(wins / result.games);
     const kept = !spot ? '控えに空きがないので、この画面を離れると元の編成に戻せません。'
         : spot.had ? `${applied ? '元' : '今'}の編成は、控え${spot.at + 1}にもあります。`
             : applied ? `元の編成は、控え${spot.at + 1}に残しました。` : `入れると、今の編成を控え${spot.at + 1}に残します。`;
@@ -106,8 +106,9 @@ export function compareHtml(stats, previous, { team, control }) {
     const change = out.length ? `入れ替え：${names(out)} → ${names(into)}`
         : teamSig(team, control) === previous.sig ? '同じ編成'
         : unordered(teamSig(team, control)) === unordered(previous.sig) ? '同じ編成で、並びがちがう' : `同じ6匹で、技・持ち物${control === 'tactics' ? '・ルール' : ''}がちがう`;
-    const diff = Math.round((winRate(stats) - winRate(previous)) * 100);
-    return `<p class="ucond">前に試した編成（${names(previous.ids)}）：勝率 ${percent(winRate(previous))}（${previous.games}試合）</p>
+    // 差は、上に並ぶ2つの表示の引き算にする
+    const diff = parseInt(percentText(winRate(stats)), 10) - parseInt(percentText(winRate(previous)), 10);
+    return `<p class="ucond">前に試した編成（${names(previous.ids)}）：勝率 ${percentText(winRate(previous))}（${previous.games}試合）</p>
         <p class="ucond">${change}。今回は ${diff > 0 ? `+${diff}` : diff}ポイント。${isLuck(stats, previous) ? '差は小さく、たまたまかもしれません。' : 'たまたまとは考えにくい差です。'}</p>`;
 }
 
@@ -118,11 +119,11 @@ export function trialResultHtml(stats, { team, control, previous }) {
         const u = stats.units[i];
         const marks = [best === i ? '★いちばん働いた' : '', early === i ? '▼早く倒れる' : ''].filter(Boolean).join('　');
         return `<div class="slot trial-unit">${avatar(t.id, 'small')}<span class="slot-main"><span class="slot-name">${SPECIES[t.id].name}</span>
-            <span class="slot-sub">たおした数 ${u.kills}・残った割合 ${percent(u.survived / stats.games)}</span>${marks ? `<span class="trial-mark">${marks}</span>` : ''}</span></div>`;
+            <span class="slot-sub">たおした数 ${u.kills}・残った割合 ${percentText(u.survived / stats.games)}</span>${marks ? `<span class="trial-mark">${marks}</span>` : ''}</span></div>`;
     }).join('');
     const foes = topFoes(stats).map((f, n) => `<div class="slot trial-unit">${avatar(f.id, 'small')}<span class="slot-main"><span class="slot-name">${n + 1}. ${SPECIES[f.id].name} ${typeChips(SPECIES[f.id].types)}</span>
         <span class="slot-sub">自分のポケモンをたおした数 ${f.count}</span></span></div>`).join('');
-    return `<p class="trial-rate">勝率 <b>${percent(winRate(stats))}</b>（${stats.games}試合）</p>
+    return `<p class="trial-rate">勝率 <b>${percentText(winRate(stats))}</b>（${stats.games}試合）</p>
         <p class="ucond">勝ち ${stats.wins}・負け ${stats.losses}・引き分け ${stats.draws}${stats.games < stats.total ? `（${stats.total}試合の途中まで）` : ''}</p>
         ${compareHtml(stats, previous, { team, control })}
         <h3>ポケモンごと</h3>${units}

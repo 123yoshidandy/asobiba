@@ -4,7 +4,7 @@
 
 import { SPECIES, MOVES, CONDITIONS2, ACTIONS5 } from './data.js';
 import { ITEMS } from './traits.js';
-import { GYMS, isOpen, starCount } from './gym.js';
+import { GYMS, isOpen, totalStars, MAX_STARS } from './gym.js';
 import { goals, gymLabel, ruleTally } from './gym-view.js';
 import { PUZZLES } from './puzzle-data.js';
 import { PUZZLES2 } from './puzzle2-data.js';
@@ -94,9 +94,8 @@ const puzzles2Html = (solved, solved2) => (solved.size < UNLOCK2
 
 // wins：loadWins() の結果。undo：直前に入れた編成のジム（元に戻すボタンを出す）
 export function recordHtml({ progress, solved, solved2 = new Set(), best, longest = null, running = 0, wins, bindTeams = {}, ruleWins = [], bindWins = [], undo = null, league = null }) {
-    const total = GYMS.reduce((sum, g) => sum + starCount(progress[g.id] ?? 0), 0);
     return `${undo ? `<p class="ucond" role="status">${gymLabel(undo)}に勝った編成を入れました。</p><button type="button" class="act" data-undo>元の編成に戻す</button>` : ''}
-        <h3>ジムめぐり　星 ${total}／${GYMS.length * starCount(7)}${ruleTally(progress, ruleWins, bindWins)}</h3>${gymsHtml({ progress, wins, bindTeams, ruleWins, bindWins })}
+        <h3>ジムめぐり　星 ${totalStars(progress)}／${MAX_STARS}${ruleTally(progress, ruleWins, bindWins)}</h3>${gymsHtml({ progress, wins, bindTeams, ruleWins, bindWins })}
         <h3>リーグ戦</h3>${leagueHtml(league)}
         <h3>詰め問題　解いた ${solved.size}／${PUZZLES.length}</h3>${puzzlesHtml(PUZZLES, solved, id => isOpenPuzzle(id, solved))}
         <h3>2手詰め　解いた ${solved2.size}／${PUZZLES2.length}</h3>${puzzles2Html(solved, solved2)}

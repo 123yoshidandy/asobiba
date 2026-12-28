@@ -11,12 +11,12 @@ import {
     TERRAINS, RULES_VERSION, poolOf, statsOf, moveRangeOf
 } from './data.js';
 import { reachable, targetsFrom, key, dist, rangeOf, movOf, terrainAt, forecast, isSelfMove, selfUsable, verOf } from './rules.js';
-import { effectText, moveNumbers, forecastText, conditionText, traitText, unitMarks, judgeText } from './describe.js';
+import { effectText, moveNumbers, forecastText, conditionText, traitText, unitMarks, judgeText, hpShares } from './describe.js';
 import { ABILITIES, ABILITY_OF, ITEMS } from './traits.js';
 import { planAttack, rivalAttacks } from './game-view.js';
 import { normalizeLevel } from './cpu-player.js';
 import { loadTeam, saveTeam, defaultTeam } from './team.js';
-import { GYMS, gymById, nextGym, isOpen, loadProgress, recordGym, starCount } from './gym.js';
+import { GYMS, gymById, nextGym, isOpen, loadProgress, recordGym, totalStars, MAX_STARS } from './gym.js';
 import { listHtml, foeHtml, resultHtml, gymLabel } from './gym-view.js';
 import * as Factory from './factory.js';
 import Game from './game.js';
@@ -235,14 +235,14 @@ export default class UI {
     // タイトルのボタンの下に、進み具合を添える（まだ何もなければ出さない）
     renderProgress() {
         const progress = loadProgress();
-        const stars = GYMS.reduce((n, g) => n + starCount(progress[g.id] ?? 0), 0);
+        const stars = totalStars(progress);
         const solved = loadSolved().size;
         const best = Factory.loadBest();
         const set = (id, label, note) => {
             $(id).innerHTML = note ? `<span>${label}</span><small>${note}</small>` : label;
             $(id).classList.toggle('stack', !!note);
         };
-        set('open-gym', 'ジムめぐり', stars ? `★${stars}/${GYMS.length * starCount(7)}` : '');
+        set('open-gym', 'ジムめぐり', stars ? `★${stars}/${MAX_STARS}` : '');
         set('open-puzzle', '詰め問題', solved ? `${solved}/${PUZZLES.length}` : '');
         set('open-factory', 'ファクトリー', best ? `最高${best}連勝` : '');
     }
@@ -2148,7 +2148,7 @@ export default class UI {
         const r = v.result;
         const me = v.you ?? 0;
         const title = r.winner === null ? '引き分け' : r.winner === me ? 'あなたの勝ち！' : 'あなたの負け';
-        const row = (seat) => `<div class="res-row ${seat === me ? 'own' : 'foe'}"><b>${escapeHtml(v.players[seat].name)}</b><span>${v.sides[seat].units.map(u => `<span class="mini${u.fainted ? ' out' : ''}" style="${typeBg(u.types)}">${u.short}</span>`).join('')}</span><small>残り ${r.left[seat]} 体・HP ${Math.round(r.scores[seat] / TEAM_SIZE * 100)}%</small></div>`;
+        const row = (seat) => `<div class="res-row ${seat === me ? 'own' : 'foe'}"><b>${escapeHtml(v.players[seat].name)}</b><span>${v.sides[seat].units.map(u => `<span class="mini${u.fainted ? ' out' : ''}" style="${typeBg(u.types)}">${u.short}</span>`).join('')}</span><small>残り ${r.left[seat]} 体・HP ${hpShares(v)[seat]}</small></div>`;
         // ジムめぐり：今回の星と、次の相手への道
         const gym = this.controller?.isOnline ? null : this.controller?.gym;
         const next = gym && r.winner === me ? nextGym(gym) : null;

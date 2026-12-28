@@ -73,11 +73,35 @@ export function unitMarks(u) {
         + (up || down || u.guard ? `<i class="mark buff">${u.guard ? '守' : ''}${up ? '↑' : ''}${down ? '↓' : ''}</i>` : '');
 }
 
-// 時間切れの判定のときだけ、比べた残りHP（手持ちの割合の平均）を添える。それ以外は空
+// 割合（0〜1）を％の数字の文にする。少しでもあれば 0 にせず、全部でなければ 100 にしない
+export function percentText(v, digits = 0) {
+    const scale = 10 ** digits;
+    let n = Math.round(v * 100 * scale) / scale;
+    if (!digits && n === 0 && v > 0) n = 1;
+    if (!digits && n === 100 && v < 1) n = 99;
+    return `${n.toFixed(digits)}%`;
+}
+
+// 2つの割合を並べて出す。違う値が同じ表示になるときは、小数の桁を足す
+export function percentPair(a, b) {
+    let pair;
+    for (let digits = 0; digits <= 2; digits++) {
+        pair = [percentText(a, digits), percentText(b, digits)];
+        if (a === b || pair[0] !== pair[1]) break;
+    }
+    return pair;
+}
+
+// 席ごとの、残りHP（手持ちの割合の平均）の表示
+export const hpShares = ({ result, sides }) => percentPair(...[0, 1].map(seat => result.scores[seat] / sides[seat].units.length));
+
+// 時間切れの判定のときだけ、比べた残りHPを添える。それ以外は空
 export function judgeText(view) {
     const { result, sides, players } = view;
     if (result?.reason !== 'time') return '';
     const me = view.you ?? 0;
-    const side = (seat) => `${seat === me ? 'あなた' : players[seat].name} ${Math.round(result.scores[seat] / sides[seat].units.length * 100)}%`;
-    return `残りHPの平均：${side(me)}・${side(1 - me)}`;
+    const shares = hpShares({ result, sides });
+    const side = (seat) => `${seat === me ? 'あなた' : players[seat].name} ${shares[seat]}`;
+    const close = result.winner !== null && shares[0] === shares[1] ? '（差はわずか）' : '';
+    return `残りHPの平均：${side(me)}・${side(1 - me)}${close}`;
 }

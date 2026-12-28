@@ -4,7 +4,7 @@
 
 import { MAPS2, MOVES, SPECIES, TERRAINS, TYPES } from './data.js';
 import { ABILITIES, ABILITY_OF, ITEMS } from './traits.js';
-import { GYMS, gymById, isOpen, starCount, starsOf } from './gym.js';
+import { GYMS, gymById, isOpen, starsOf, totalStars, MAX_STARS } from './gym.js';
 import { BINDS, brokenBind } from './bind.js';
 import { sameWin } from './record.js';
 
@@ -31,14 +31,13 @@ export function bindStatus(id, team) {
 }
 
 export function listHtml(progress, ruleWins = [], bindWins = []) {
-    const total = GYMS.reduce((sum, g) => sum + starCount(progress[g.id] ?? 0), 0);
     const rows = GYMS.map(g => {
         const open = isOpen(g.id, progress);
         return `<button type="button" class="slot gym-row" data-gym="${g.id}"${open ? '' : ' disabled'}>
             <span class="slot-main"><span class="slot-name">${g.rank}　${g.name}</span><span class="slot-sub">${g.title}・CPU ${LEVEL[g.level]}</span></span>
             <span class="gym-state">${open ? stars(progress[g.id]) : '未開放'}${marksOf(g.id, ruleWins, bindWins)}</span></button>`;
     }).join('');
-    return `<p class="gym-total">星 ${total}／${GYMS.length * 3}${ruleTally(progress, ruleWins, bindWins)}</p>${rows}`;
+    return `<p class="gym-total">星 ${totalStars(progress)}／${MAX_STARS}${ruleTally(progress, ruleWins, bindWins)}</p>${rows}`;
 }
 
 // 呼び出せる、勝った編成のボタン。teams：{ win, bind }（使える編成があるものだけ出す）。undo：直前に入れた相手

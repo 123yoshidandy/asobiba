@@ -146,6 +146,9 @@ export function starsOf(gymEntry, result, rounds) {
 
 export const starCount = (bits) => [1, 2, 4].filter(b => bits & b).length;
 
+export const MAX_STARS = GYMS.length * 3;
+export const totalStars = (progress) => GYMS.reduce((sum, g) => sum + starCount(progress[g.id] ?? 0), 0);
+
 // 保存した進み具合 { 番号: 星のビット }。壊れた値は捨てる
 export function loadProgress() {
     let saved = null;

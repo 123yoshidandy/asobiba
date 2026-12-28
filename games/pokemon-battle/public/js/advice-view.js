@@ -6,10 +6,10 @@ import { SPECIES, CONDITIONS2, ACTIONS5 } from './data.js';
 import { CPU_LEVEL_LABELS } from './cpu-levels.js';
 import { adviceLevel, isHeavy } from './advice.js';
 import { gymLabel } from './gym-view.js';
+import { percentPair } from './describe.js';
 
 const NO = '①②③';
 const ruleText = (r) => `「${CONDITIONS2[r.cond]} → ${ACTIONS5[r.act]}」`;
-const percent = ({ wins, games }) => `${Math.round(wins / games * 100)}%`;
 
 // rules：変える前のルール
 export function changeText(change, rules) {
@@ -41,6 +41,6 @@ export function adviceHtml({ level, gym, team, running = false, done = 0, total 
     if (!change) return `${head}<p class="ucond">今のルールより良くなる直し方は見つかりませんでした。</p>`;
     const t = team[change.slot];
     return `${head}<p class="trial-advice"><b>${SPECIES[t.id].name}</b>：${changeText(change, t.rules)}</p>
-        <p class="ucond">確かめの対戦（相手は${gym ? gymLabel(gym) : `「${CPU_LEVEL_LABELS[result.level]}」`}・${after.games}試合）で、勝率 ${percent(before)} → ${percent(after)}</p>
+        <p class="ucond">確かめの対戦（相手は${gym ? gymLabel(gym) : `「${CPU_LEVEL_LABELS[result.level]}」`}・${after.games}試合）で、勝率 ${percentPair(before.wins / before.games, after.wins / after.games).join(' → ')}</p>
         ${applied ? `<p class="ucond" role="status">編成に入れて保存しました。</p>${button('undo', '元に戻す', busy)}${button('run', '次のヒントを探す', busy)}` : button('apply', 'このルールを編成に入れる', busy, ' primary-act')}`;
 }
