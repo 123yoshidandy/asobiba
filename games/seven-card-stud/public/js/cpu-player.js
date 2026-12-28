@@ -20,7 +20,7 @@ import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
-    easy: { simple: true, wild: 0.15 },
+    easy: { simple: true, wild: 0.25 },
     normal: { visible: true, noise: 0.1 },
     strong: { samples: 56, model: true, bluff: 0.18 },
     random: { random: true } // でたらめに選ぶ（強さを測る比較用。選べる強さではない）

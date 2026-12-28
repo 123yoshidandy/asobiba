@@ -159,6 +159,6 @@ describe('強さの順', () => {
     });
 
     it('ふつうは、やさしいに勝ち越す', () => {
-        expect(gap(['normal', 'easy', 'easy', 'easy'], 400)).toBeGreaterThan(20);
+        expect(gap(['normal', 'easy', 'easy', 'easy'], 400)).toBeGreaterThan(200);
     });
 });
