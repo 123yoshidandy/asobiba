@@ -229,10 +229,11 @@ export default class UI extends Shell {
             const off = this.canAct() ? '' : 'disabled';
             const legal = this.canAct() && this.pending.length && !evaluate(view.board, view.rack, this.draftTiles()).error;
             const swapLabel = this.swap ? (this.swap.size ? `${this.swap.size}枚交換` : 'やめる') : '交換';
+            const hinted = (type) => (this.hint?.command.type === type ? ' recommended' : '');
             actions = `<button type="button" class="btn primary ${this.hint && legal ? 'recommended' : ''}" data-tap="place" ${legal ? '' : 'disabled'}>決定</button>`
                 + `<button type="button" class="btn secondary" data-tap="back" ${off}>戻す</button>`
-                + `<button type="button" class="btn secondary" data-tap="swap" ${off}>${swapLabel}</button>`
-                + `<button type="button" class="btn secondary" data-tap="pass" ${off}>パス</button>`;
+                + `<button type="button" class="btn secondary${hinted('exchange')}" data-tap="swap" ${off}>${swapLabel}</button>`
+                + `<button type="button" class="btn secondary${hinted('pass')}" data-tap="pass" ${off}>パス</button>`;
         }
         $('#actions').innerHTML = actions;
         $('#hint').hidden = Boolean(this.controller.isOnline);
