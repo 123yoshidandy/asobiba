@@ -1637,7 +1637,10 @@ export default class Game {
         }
         const sappers = defP.effects.find(id => cardOf(id).effect === 'sappers');
         const attLeft = att === 'vagabond' ? this.fs.vagabond.items.filter(i => !i.damaged).length : this.warriors(c, att);
-        if (sappers !== undefined && attLeft > defHits) {
+        // 版3から、兵のあとに建物・トークンが残っていれば、そこにも届くので使う
+        const attPieces = att === 'vagabond' || !(this.rulesVersion >= 3) ? 0
+            : this.map[c].buildings.filter(b => b.faction === att).length + this.map[c].tokens.filter(t => t.faction === att).length;
+        if (sappers !== undefined && attLeft + attPieces > defHits) {
             this.removeEffect(defP.id, sappers);
             defExtra++;
             notes.push(`${defP.name}が工兵で追加の打撃`);

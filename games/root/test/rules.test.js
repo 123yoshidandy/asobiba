@@ -185,6 +185,23 @@ describe('森林連合と建物', () => {
     });
 });
 
+describe('工兵', () => {
+    it('攻撃側の兵が出目の打撃ちょうどでも、建物に届くなら使う', () => {
+        const g = finishSetup(makeGame(['marquise', 'eyrie']));
+        clearMap(g);
+        g.map[0].warriors = { marquise: 1, eyrie: 2 };
+        g.map[0].buildings = [{ faction: 'marquise', kind: 'sawmill' }];
+        const defender = g.players[g.seatOf.eyrie];
+        defender.hand = [];
+        defender.effects = [CARDS.find(card => card.effect === 'sappers').id];
+        setTurn(g, 'marquise', 'daylight');
+        fixDice(g, [1, 1]);
+        g.startBattle('marquise', 0, 'eyrie');
+        expect(defender.effects).toEqual([]);
+        expect(g.map[0].buildings).toEqual([]);
+    });
+});
+
 describe('版のない記録（前の決まり）', () => {
     it('放浪者が同調している空き地に入ると憤激が起き、お茶は使用済みでも数える', () => {
         const game = board();
