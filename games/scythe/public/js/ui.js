@@ -739,13 +739,17 @@ export default class UI {
         } else {
             prompt.textContent = left > 0 ? `${label}：動かすユニットのいる領地をタップ（あと${left}体）` : `${label}：決めてください`;
         }
-        this.button(actions, '1つ戻す', () => {
-            sel.moves.pop();
-            sel.selected = null;
-            this.render();
-        }, 'secondary', sel.moves.length === 0 && sel.selected === null);
+        this.button(actions, '1つ戻す', () => this.undoMoveDraft(), 'secondary', sel.moves.length === 0 && sel.selected === null);
         const type = this.view.step === 'bottom' ? 'factoryMove' : 'move';
         this.button(actions, `移動を決める（${sel.moves.length}）`, () => this.send({ type, moves: sel.moves }), 'primary', sel.moves.length === 0);
+    }
+
+    // 「1つ戻す」：ユニットを選びかけているときは選び直すだけ。そうでなければ、決めた移動を1つ戻す
+    undoMoveDraft() {
+        const sel = this.sel;
+        if (sel.selected !== null) sel.selected = null;
+        else sel.moves.pop();
+        this.render();
     }
 
     riderCandidates(S, mech) {
