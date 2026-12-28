@@ -4,7 +4,7 @@
  * - ゲームの乱数は使わない。迷いは、シードと手数と席から作った別の乱数を使う
  *
  * 強さ
- * - やさしい：色と並びからありえる数を、でたらめに言う
+ * - やさしい：色と並びからありえる数を、でたらめに言う。始めたばかりの人のように怖がりで、当たってもほとんど続けない
  * - ふつう：左右の表の札から、ありえる数の少ない札を選ぶ
  * - つよい：全部の伏せ札の「ありえる並べ方」を数えて、札ごとの確率を正確に出し、いちばん当たりやすい札を言う。確率が低ければ止める
  * - ヒント：つよいと同じ
@@ -21,6 +21,8 @@ export const normalizeLevel = createNormalizeLevel();
 // 続けて当てる、確率の下限（引いた札があるときと、ないとき）
 const KEEP_GOING = 0.55;
 const KEEP_GOING_EMPTY = 0.45;
+// やさしいが、当てたあと続ける割合
+const EASY_KEEP_GOING = 0.08;
 
 export function cpuActors(game) {
     return game.actors().filter(seat => game.players[seat].isCPU);
@@ -169,7 +171,7 @@ export function decide(obs, profile, random) {
     const best = bestGuess(list, profile, random);
     if (obs.phase === 'decide') {
         const limit = obs.drawn ? KEEP_GOING : KEEP_GOING_EMPTY;
-        const go = profile.kind === 'easy' ? random() < 0.4 : best.p >= (profile.kind === 'normal' ? 0.3 : limit);
+        const go = profile.kind === 'easy' ? random() < EASY_KEEP_GOING : best.p >= (profile.kind === 'normal' ? 0.3 : limit);
         if (!go) return { type: 'stop' };
     }
     return { type: 'guess', target: best.target, index: best.index, value: best.value };

@@ -30,6 +30,6 @@ describe('CPU', () => {
 
     it('つよい > ふつう > やさしい', () => {
         expect(runMatches({ games: 200, profiles: ['strong', 'normal'] }).wins[0]).toBeGreaterThan(120);
-        expect(runMatches({ games: 200, profiles: ['normal', 'easy'] }).wins[0]).toBeGreaterThan(120);
+        expect(runMatches({ games: 200, profiles: ['normal', 'easy'] }).wins[0]).toBeGreaterThan(145);
     }, 60000);
 });
