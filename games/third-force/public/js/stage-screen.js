@@ -11,6 +11,7 @@ import { report } from './report.js';
 import { loadMinLines, recordMinLines } from './min-lines.js';
 import { ENGINE_VERSION } from './battle.js';
 import { ARMS } from './arms.js';
+import { KEYS, store } from './storage.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -140,6 +141,23 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
         return true;
     }
 
+    // 3戦の合間にアプリを閉じても続けられるように、次の戦いを始める前の形で残す（形は対戦中の保存と同じ。勝敗は同じシードから数え直せる）
+    function keepNext(state) {
+        const index = state.index + 1;
+        if (state.replay || index >= state.series.games.length) return;
+        const stage = stageOf(state);
+        store.saveResume(KEYS.save, {
+            kind: 'battle', record: { engine: state.series.engine, seed: stage.seeds[index], tactics: [state.tactic, stage.tactic] }, tick: 0,
+            names: [state.tactic.name, stage.who], level: null, stage: { id: state.id, index, ...(state.bind ? { bind: true } : {}) }
+        });
+    }
+
+    // この挑戦をやめたとき・まとめを出したときは消す（ほかの対戦の保存は残す）
+    function forget(state) {
+        const save = store.load(KEYS.save);
+        if (save?.stage?.id === state.id && JSON.stringify(save.record?.tactics?.[0]) === JSON.stringify(state.tactic)) store.remove(KEYS.save);
+    }
+
     // 1戦が終わったとき（結果を開き直すときも）
     function showResult(state) {
         if (state.back) { state.back(); return; }
@@ -173,6 +191,7 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
     }
 
     function showSeries(state) {
+        forget(state);
         const stage = stageOf(state);
         const { series, tactic } = state;
         const first = !progress[stage.id];
@@ -265,6 +284,7 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
         }
         if (go === 'flow') { showFlow(state, state.index, () => showResult(state)); return; } // 結果は開いたまま
         close();
+        if (go === 'edit' || go === 'hint') forget(state);
         if (go === 'next-game') playGame({ ...state, index: state.index + 1 });
         else if (go === 'summary') showSeries(state);
         else if (go === 'edit') editTactic(state.tactic, state.id, undefined, state.bind);
@@ -285,7 +305,7 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
         close();
         playGame({ ...state, index: Number(button.dataset.watch), replay: true });
     });
-    $('stage-result-list').addEventListener('click', () => { close(); showScene('stages'); });
+    $('stage-result-list').addEventListener('click', () => { if (shown) forget(shown); close(); showScene('stages'); });
 
-    return { label, renderList, openIntro, showResult, resume, close };
+    return { label, renderList, openIntro, showResult, resume, keepNext, close };
 }

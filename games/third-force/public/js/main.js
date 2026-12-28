@@ -271,7 +271,8 @@ function renderSpeed() {
 function saveProgress() {
     if (!saves(run)) return;
     run.lastSaved = run.battle.time;
-    if (run.battle.over) store.remove(KEYS.save);
+    // 勝ち抜きは、1戦が終わったあとに次の戦いの保存がある（裏に回っても消さない。消すのは stage-screen.js）
+    if (run.battle.over) { if (!run.stage) store.remove(KEYS.save); }
     else store.saveResume(KEYS.save, { kind: run.mode === 'command' ? 'command' : 'battle', record: run.record, tick: run.battle.time, names: run.names, level: run.level, ...(run.stage ? { stage: { id: run.stage.id, index: run.stage.index, ...(run.stage.bind ? { bind: true } : {}) } } : {}) });
 }
 
@@ -287,7 +288,10 @@ function skipToEnd() {
 function finishBattle() {
     if (run.finished) return;
     run.finished = true;
-    if (saves(run)) store.remove(KEYS.save);
+    if (saves(run)) {
+        store.remove(KEYS.save);
+        if (run.stage) stages.keepNext(run.stage);
+    }
     const s = summaryOf(run.battle);
     const { mySide, mode } = run;
     if (mode === 'command') $('skip').hidden = false; // 「結果を見る」で開き直せるようにする（盤の大きさは変えない）
