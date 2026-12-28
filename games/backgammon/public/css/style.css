@@ -61,7 +61,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .tray { fill: rgba(0, 0, 0, .28); stroke: rgba(0, 0, 0, .3); stroke-width: 1; }
 .point.odd { fill: var(--point-b); }
 .point.even { fill: var(--point-a); }
-.point-no { font-size: 11px; font-weight: 800; fill: rgba(255, 236, 210, .62); text-anchor: middle; pointer-events: none; }
+/* 盤の字は、盤の座標の大きさ（360px 幅の画面で約0.57倍に縮む）。18 で約10px になる */
+.point-no { font-size: 18px; font-weight: 800; fill: rgba(255, 236, 210, .62); text-anchor: middle; pointer-events: none; }
 
 .checker { transition: transform calc(.32s * var(--motion-scale, 1)) ease-in-out; }
 .ck-shadow { fill: rgba(0, 0, 0, .4); }
@@ -71,7 +72,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .pin-mark { fill: none; stroke: #ff5a4a; stroke-width: 2.5; stroke-dasharray: 5 3; pointer-events: none; }
 .checker.light .ck-ring { stroke: rgba(150, 125, 85, .55); }
 .checker.dark .ck-ring { stroke: rgba(255, 200, 180, .22); }
-.ck-count { font-size: 15px; font-weight: 800; text-anchor: middle; pointer-events: none; }
+.ck-count { font-size: 18px; font-weight: 800; text-anchor: middle; pointer-events: none; }
 .checker.light .ck-count { fill: #5a4320; }
 .checker.dark .ck-count { fill: #f6dcd4; }
 .slab.light { fill: #efe4cc; stroke: #9b8a68; stroke-width: 1; }
@@ -85,7 +86,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .die.used { opacity: .3; }
 
 .cube-body { fill: #f5ecd8; stroke: #8f7a52; stroke-width: 1.5; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, .5)); }
-.cube-value { font-size: 17px; font-weight: 800; fill: #3a2410; text-anchor: middle; }
+.cube-value { font-size: 18px; font-weight: 800; fill: #3a2410; text-anchor: middle; }
 
 /* 動かせる駒・選んだ駒・行き先・相手の最後の手 */
 .movable { fill: none; stroke: var(--glow); stroke-width: 3; opacity: .9; animation: glow calc(1.4s * var(--motion-scale, 1)) ease-in-out infinite; pointer-events: none; }
@@ -93,8 +94,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 @keyframes glow { 50% { opacity: .35; } }
 .dest { fill: rgba(255, 211, 106, .35); pointer-events: none; }
 .target-ring { fill: rgba(40, 24, 10, .62); stroke: var(--glow); stroke-width: 3; stroke-dasharray: 5 3; }
-.target-label { font-size: 17px; font-weight: 800; fill: #fff; text-anchor: middle; paint-order: stroke; stroke: rgba(0, 0, 0, .65); stroke-width: 3px; pointer-events: none; }
-.target-label.long { font-size: 12px; }
+.target-label { font-size: 18px; font-weight: 800; fill: #fff; text-anchor: middle; paint-order: stroke; stroke: rgba(0, 0, 0, .65); stroke-width: 3px; pointer-events: none; }
 .target { pointer-events: none; }
 .last-from { fill: none; stroke: rgba(170, 220, 255, .8); stroke-width: 2; stroke-dasharray: 3 4; pointer-events: none; }
 .last-origin { fill: rgba(170, 220, 255, .14); stroke: rgba(170, 220, 255, .55); stroke-width: 1.5; stroke-dasharray: 3 4; pointer-events: none; }

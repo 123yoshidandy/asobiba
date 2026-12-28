@@ -115,7 +115,7 @@ export function drawBoard(svg) {
         const y0 = top ? TOP : BOTTOM;
         const tip = top ? TOP + PH - 12 : BOTTOM - PH + 12;
         el('polygon', { class: `point ${k % 2 ? 'odd' : 'even'}`, points: `${x - PW / 2 + 1},${y0} ${x + PW / 2 - 1},${y0} ${x},${tip}` }, base);
-        const label = el('text', { class: 'point-no', x, y: top ? TOP - 5 : BOTTOM + 13 }, base);
+        const label = el('text', { class: 'point-no', x, y: top ? TOP - 3 : BOTTOM + 15 }, base);
         label.textContent = String(k);
     }
     return base;
@@ -216,7 +216,7 @@ export function pointShape(k) {
 export function drawTarget(layer, x, y, label) {
     const g = el('g', { class: 'target', transform: `translate(${x} ${y})` }, layer);
     el('circle', { class: 'target-ring', cx: 0, cy: 0, r: R - 2 }, g);
-    const t = el('text', { class: `target-label${label.length > 1 ? ' long' : ''}`, x: 0, y: label.length > 3 ? 4 : 6 }, g);
+    const t = el('text', { class: 'target-label', x: 0, y: 6 }, g);
     t.textContent = label;
     return g;
 }

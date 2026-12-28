@@ -613,7 +613,10 @@ class UI {
             const n = after[bottom][to];
             if (to > 0) art.el('polygon', { class: 'dest', points: art.pointShape(to) }, L.dests);
             const [x, y] = art.boardXY(bottom, after, bottom, to, n - 1, n);
-            art.drawTarget(L.marks, x, y, steps.map(([, d]) => d).join('+'));
+            // ゾロ目を3回以上使う行き先は、印に入る長さの「目×回数」で書く
+            const used = steps.map(([, d]) => d);
+            const label = used.length > 2 && used.every(d => d === used[0]) ? `${used[0]}×${used.length}` : used.join('+');
+            art.drawTarget(L.marks, x, y, label);
         }
     }
 
