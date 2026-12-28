@@ -302,3 +302,12 @@ describe('通しの試合', () => {
         }
     });
 });
+
+describe('宰相の戻し順の形', () => {
+    it('番号でない札は断る', () => {
+        const game = setupRound({ hands: [[6, 2], [3], [1]], deck: [0, 7, 9, 4] });
+        play(game, 0, 6);
+        expect(game.applyCommand(0, { type: 'keep', card: 9, bottom: ['4', '2'] })).toBe(false);
+        expect(game.applyCommand(0, { type: 'keep', card: 9, bottom: [4, 2] })).toBe(true);
+    });
+});

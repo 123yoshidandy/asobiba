@@ -235,7 +235,7 @@ export default class Game {
             const rest = [...hand];
             rest.splice(rest.indexOf(command.card), 1);
             const bottom = command.bottom;
-            if (!Array.isArray(bottom) || bottom.length !== rest.length || [...bottom].sort().join() !== [...rest].sort().join()) return '戻すカードが正しくありません';
+            if (!Array.isArray(bottom) || bottom.length !== rest.length || !bottom.every(Number.isInteger) || [...bottom].sort().join() !== [...rest].sort().join()) return '戻すカードが正しくありません';
             return null;
         }
         if (command.type !== 'play') return '知らない操作です';
