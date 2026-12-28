@@ -120,7 +120,7 @@ export function cardText(id) {
         agri: '畑+1',
         extra: '山の上のカード（終わりの得点だけ）',
         oneUse: `1回だけの道具${t.n}`,
-        choice2: '好きな資源2つ（いつでも）'
+        choice2: '好きな資源2つ（自分の行動・食事のとき）'
     }[t.kind];
     const b = card.bottom;
     const bottom = b.culture ? `文化「${CULTURE_NAME[b.culture]}」` : `${MULTIPLIER_NAME[b.mult]}${b.n}人`;

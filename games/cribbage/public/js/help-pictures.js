@@ -80,7 +80,7 @@ const SCENES = {
         const count = seq.reduce((sum, c) => sum + cardValue(c), 0);
         return pic(`${block(row(seq, { cls: 'lap' }), `合計${count}`)}${block(row(hand, { cls: 'ng' }) + ngMark('出せない'), `${hand.map(c => `${cardValue(c)}`).join('・')}は、${COUNT_LIMIT}を超える`)}${caption([
             '出せない人は自動でゴー（パス）になる',
-            '2人とも出せなくなったら、最後に出した人に1点。場を流して続ける'
+            'だれも出せなくなったら、最後に出した人に1点。場を流して続ける'
         ])}`);
     },
 
