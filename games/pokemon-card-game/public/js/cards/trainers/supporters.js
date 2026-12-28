@@ -1325,9 +1325,19 @@ export const TRAINER_EFFECTS = {
         // このカードだけが手札にあるときに使える
         canPlay: (game, player) => player.hand.length === 1,
         play: (game, player) => {
-            // 相手のバトルポケモンへのダメージにだけ足す効果（attackDamageModifier）を、ルールを持たない自分のポケモンにつける
-            ownPokemon(game, player, card => !hasRule(card))
-                .forEach(pokemon => game.addEffect(pokemon, 'attackDamageModifier', game.turn, { amount: 80 }));
+            // 版2まで：相手のバトルポケモンへのダメージにだけ足す効果（attackDamageModifier）を、使ったときのポケモンにつける
+            if (game.followsCardText) {
+                // 使った後にベンチに出した・進化させたポケモンにも効くので、プレイヤーにかかる効果にする
+                game.addPlayerEffect(player, 'gladionShowdown', game.turn, {
+                    hooks: {
+                        damageDealt: (g, source, ctx, target) => (ctx.player === source.player && !hasRule(g.topCard(ctx.attacker))
+                            && g.ownerOf(target) !== source.player && g.ownerOf(target)?.active === target ? 80 : 0)
+                    }
+                });
+            } else {
+                ownPokemon(game, player, card => !hasRule(card))
+                    .forEach(pokemon => game.addEffect(pokemon, 'attackDamageModifier', game.turn, { amount: 80 }));
+            }
             game.log('この番、ルールを持たない自分のポケモンのワザの、相手のバトルポケモンへのダメージは+80される');
         },
         cpuWants: (game, player) => player.hand.length === 1 && Boolean(player.active) && !hasRule(game.topCard(player.active))

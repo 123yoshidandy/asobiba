@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import Game from '../public/js/game.js';
+import Game, { RULES_VERSION } from '../public/js/game.js';
 import { runCpuStep } from '../public/js/cpu-player.js';
 import { CARDS, UNIMPLEMENTED_RULES, RULE_TEXTS } from '../public/js/card-data.js';
 import { validateDeck } from '../public/js/deck-rules.js';
@@ -125,7 +125,7 @@ describe('VSTARパワー：対戦中に1回だけ', () => {
         ];
         expect(validateDeck(deck, 'extra')).toBe(null);
         const players = PLAYERS.map(player => ({ ...player, isCPU: true }));
-        const options = { seed: 7, rules: 2, decks: [deck, deck] };
+        const options = { seed: 7, rules: RULES_VERSION, decks: [deck, deck] };
         const game = new Game(players, options);
         game.setup();
         for (let i = 0; i < 250 && game.phase !== 'end'; i++) runCpuStep(game);

@@ -676,12 +676,11 @@ export const ATTACK_OVERRIDES = {
         // 自分の場のポケモンについている[P]エネルギーを3枚までトラッシュし、その枚数×90ダメージ
         before: ctx => {
             const { game, player } = ctx;
-            const entries = game.inPlay(player).flatMap(pokemon => pokemon.energies
-                .filter(inst => game.cardOf(inst).energyType === 'psychic').map(inst => ({ pokemon, inst })));
+            const entries = game.inPlay(player).flatMap(pokemon => game.energiesOfType(pokemon, 'psychic').map(inst => ({ pokemon, inst })));
             ctx.damage = 0;
             discardChosen(ctx, entries, 3, 'トラッシュする超エネルギーを選ぶ（1枚につき90ダメージ）', count => { ctx.damage = count * 90; });
         },
-        expected: ctx => Math.min(3, ctx.game.inPlay(ctx.player).reduce((sum, pk) => sum + pk.energies.filter(inst => ctx.game.cardOf(inst).energyType === 'psychic').length, 0)) * 90
+        expected: ctx => Math.min(3, ctx.game.inPlay(ctx.player).reduce((sum, pk) => sum + ctx.game.energiesOfType(pk, 'psychic').length, 0)) * 90
     },
     'かがやくハガネール/フィニッシュブレイク': {
         // 自分の山札の残り枚数が1枚になるように上からトラッシュし、その中にあるエネルギーの枚数×30ダメージ追加

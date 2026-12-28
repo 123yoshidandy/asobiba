@@ -257,7 +257,7 @@ export const ATTACK_OVERRIDES = {
             const { game, player, opponent } = ctx;
             const count = player.discard.filter(inst => game.cardOf(inst).ability?.name === 'ばけがくれ').length;
             if (count < 6) return;
-            game.inPlay(opponent).forEach(pokemon => game.putDamage(pokemon, 40));
+            game.inPlay(opponent).filter(pokemon => !game.followsCardText || game.canAffectByAttack(ctx, pokemon)).forEach(pokemon => game.putDamage(pokemon, 40));
         }
     },
 

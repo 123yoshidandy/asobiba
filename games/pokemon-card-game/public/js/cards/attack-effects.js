@@ -33,7 +33,7 @@ const isV = card => ['v', 'vmax', 'vstar', 'vunion'].includes(card.rule);
 const isExV = card => isEx(card) || isV(card);
 const V_FILTERS = { ポケモンV: isV, ポケモンVMAX: card => card.rule === 'vmax', ポケモンVSTAR: card => card.rule === 'vstar' };
 const counters = pokemon => Math.floor(pokemon.damage / 10);
-const energyCount = (game, pokemon, type) => pokemon.energies.filter(inst => !type || game.cardOf(inst).energyType === type).length;
+const energyCount = (game, pokemon, type) => (type ? game.countEnergyOfType(pokemon, type) : pokemon.energies.length);
 
 // 相手のポケモンに、ワザの効果を与えられるか（「ワザの効果を受けない」と、相手の効果を受けない特性・スタジアムなど）
 //   kind は game.canAffect の effectKind（'counters' 'condition' 'switch' 'energy' 'tool' 'devolve' 'moveCounters' 'other' など）
@@ -48,7 +48,7 @@ function discardEnergies(ctx, pokemon, count, { type = null, chooser = ctx.playe
     const { game } = ctx;
     if (!pokemon || !canAffect(ctx, pokemon, 'energy')) return;
     const owner = game.ownerOf(pokemon);
-    const candidates = pokemon.energies.filter(inst => !type || game.cardOf(inst).energyType === type);
+    const candidates = type ? game.energiesOfType(pokemon, type) : pokemon.energies;
     const n = Math.min(count, candidates.length);
     if (n === 0) return;
     const finish = selected => {
@@ -159,7 +159,7 @@ function counter(phrase) {
         [/^おたがいのベンチポケモンの数$/, ctx => ctx.opponent.bench.length + ctx.player.bench.length],
         [/^相手のポケモン全員についているエネルギーの数$/, ctx => ctx.game.inPlay(ctx.opponent).reduce((sum, pk) => sum + pk.energies.length, 0)],
         [/^自分のポケモン全員についているエネルギーの数$/, ctx => ctx.game.inPlay(ctx.player).reduce((sum, pk) => sum + pk.energies.length, 0)],
-        [new RegExp(`^自分のポケモン全員についている「基本${TYPE_PATTERN}エネルギー」の数$`), (ctx, m) => ctx.game.inPlay(ctx.player).reduce((sum, pk) => sum + energyCount(ctx.game, pk, TYPE_WORDS[m[1]]), 0)],
+        [new RegExp(`^自分のポケモン全員についている「基本${TYPE_PATTERN}エネルギー」の数$`), (ctx, m) => ctx.game.inPlay(ctx.player).reduce((sum, pk) => sum + pk.energies.map(inst => ctx.game.cardOf(inst)).filter(card => card.basic && card.energyType === TYPE_WORDS[m[1]]).length, 0)],
         [new RegExp(`^自分のポケモン全員についている${TYPE_PATTERN}エネルギーの数$`), (ctx, m) => ctx.game.inPlay(ctx.player).reduce((sum, pk) => sum + energyCount(ctx.game, pk, TYPE_WORDS[m[1]]), 0)],
         [/^相手の手札の枚数$/, ctx => ctx.opponent.hand.length],
         [/^自分の手札の枚数$/, ctx => ctx.player.hand.length],
@@ -964,8 +964,8 @@ function discardForDamage(ctx, entries, each, add) {
         }
     });
 }
-const energyEntries = (game, pokemons, type = null) => pokemons.flatMap(pokemon => pokemon.energies
-    .filter(inst => !type || game.cardOf(inst).energyType === type).map(inst => ({ pokemon, inst })));
+const energyEntries = (game, pokemons, type = null) => pokemons.flatMap(pokemon => (type ? game.energiesOfType(pokemon, type) : pokemon.energies)
+    .map(inst => ({ pokemon, inst })));
 rule(new RegExp(`^このポケモンについている${TYPE_PATTERN}エネルギーを好きなだけトラッシュし、その枚数×(\\d+)ダメージ(追加)?$`), m => {
     const type = TYPE_WORDS[m[1]];
     return before(ctx => discardForDamage(ctx, energyEntries(ctx.game, [ctx.attacker], type), Number(m[2]), Boolean(m[3])));

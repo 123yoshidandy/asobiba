@@ -46,13 +46,17 @@ const newTurnState = () => ({
 
 // 記録の再現の結果が変わる直しは、版を上げて、新しい対局だけに効かせる（版のない保存・部屋は 1）
 // 2：にげるときは枚数でなく何個ぶんかで払う。マリガンの追加は回数の差。同時の決着は、満たした条件が多い側の勝ち
-export const RULES_VERSION = 2;
+// 3：カードの文どおりの直し（followsCardText で分ける）
+export const RULES_VERSION = 3;
 
 // 選んだエネルギー（units は1枚ずつの何個ぶんか、indices は選んだ番号）が、need 個ぶんに足り、どの1枚を外しても足りなくなるか
 export function paysExactly(units, indices, need) {
     const total = indices.reduce((sum, index) => sum + units[index], 0);
     return total >= need && indices.every(index => total - units[index] < need);
 }
+
+// エネルギー1個ぶん（'any' はどのタイプにも、'water|fighting' はどちらかになる）が、type として数えられるか
+const unitMatches = (unit, type) => unit === 'any' || unit.split('|').includes(type);
 
 export default class Game {
     // players: [{ name, isCPU }] / options: { seed, decks: [[カードID...], [カードID...]] }
@@ -114,6 +118,11 @@ export default class Game {
     }
 
     // ===== 準備 =====
+
+    // ルールの版3からの直し（カードの文どおりの動き）を使うか。版2までの対局は、記録を同じに再現するため前の動きのまま
+    get followsCardText() {
+        return this.rules >= 3;
+    }
 
     setup() {
         if (this.decks.some(deck => !deck)) {
@@ -349,7 +358,9 @@ export default class Game {
         knocked.forEach(({ player, pokemon }) => {
             const card = this.topCard(pokemon);
             this.log(`${player.name}の${card.name}はきぜつした`);
-            const info = { byAttack: Boolean(this.resolvingAttack) };
+            // byAttack は「相手のポケモンのワザで」。自分のワザの反動などでのきぜつは入れない（カードの文は「相手のポケモンからワザのダメージを受けて」）
+            const ownAttack = this.followsCardText && this.currentAttack?.player === player;
+            const info = { byAttack: Boolean(this.resolvingAttack) && !ownAttack };
             // きぜつの理由を問わず、きぜつした番と名前を残す（バトル場に出すポケモンを選ぶときの題に使う）
             if (player.knockedOutTurn !== this.turn) player.knockedOutNames = [];
             player.knockedOutTurn = this.turn;
@@ -1339,7 +1350,7 @@ export default class Game {
     discardEnergyFrom(pokemon, count, type) {
         if (this.isEffectBlocked(pokemon, 'energy')) return;
         const owner = this.ownerOf(pokemon);
-        const targets = pokemon.energies.filter(inst => !type || this.cardOf(inst).energyType === type).slice(0, count);
+        const targets = (type ? this.energiesOfType(pokemon, type) : pokemon.energies).slice(0, count);
         targets.forEach(inst => this.moveCard(pokemon.energies, owner.discard, inst));
         if (targets.length) this.log(`${this.topCard(pokemon).name}のエネルギーを${targets.length}個トラッシュした`);
     }
@@ -1876,6 +1887,18 @@ export default class Game {
             if (card.basic) return this.hookAny('basicEnergyProvides', pokemon, inst, card) ?? [card.energyType];
             return card.provides && !this.specialEnergyNullified() ? card.provides(this, pokemon, inst) : ['colorless'];
         });
+    }
+
+    // energies のうち、ついているポケモンで type のエネルギーとしてはたらくもの（版2までは、そのタイプの基本エネルギーだけ）
+    energiesOfType(pokemon, type, energies = pokemon.energies) {
+        if (!this.followsCardText) return energies.filter(inst => this.cardOf(inst).energyType === type);
+        return energies.filter(inst => this.energyUnits(pokemon, [inst]).some(unit => unitMatches(unit, type)));
+    }
+
+    // type のエネルギーの数（特殊エネルギーは、出すぶんを数える）
+    countEnergyOfType(pokemon, type) {
+        if (!this.followsCardText) return this.energiesOfType(pokemon, type).length;
+        return this.energyUnits(pokemon).filter(unit => unitMatches(unit, type)).length;
     }
 
     // 特性の「〜したとき」を使うか聞く（進化させたとき・ベンチに出したとき・バトル場に出たとき）

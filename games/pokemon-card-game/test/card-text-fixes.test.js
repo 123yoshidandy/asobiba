@@ -1,0 +1,88 @@
+import { describe, it, expect } from 'vitest';
+import { CARDS, getCard, resolveCardId } from '../public/js/card-data.js';
+import { RULES_VERSION } from '../public/js/game.js';
+import { compileAttackText } from '../public/js/cards/attack-effects.js';
+import { TRAINER_EFFECTS } from '../public/js/cards/trainers/extras.js';
+import { startedGame, arrange, C } from './helpers.js';
+
+const LIGHTNING = 'basic-lightning-energy';
+const FILLER = Array(10).fill(C.potion);
+const ID = name => Object.values(CARDS).find(card => card.name === name).id;
+const V_POKEMON = () => Object.values(CARDS).find(card => card.kind === 'pokemon' && card.rule === 'v' && card.supported).id;
+
+// 3ターン目の、手番のプレイヤーの番にする
+function midGame(rules = RULES_VERSION) {
+    const game = startedGame(1);
+    game.rules = rules;
+    game.turn = 3;
+    game.players.forEach(player => { player.turnsTaken = 2; });
+    game.turnState.energyAttached = false;
+    return { game, me: game.current, opp: 1 - game.current };
+}
+
+describe('カードの文どおりの動き', () => {
+    it('グラジオの決戦：使った後にバトル場に出したポケモンのワザも+80', () => {
+        const { game, me, opp } = midGame();
+        arrange(game, me, { active: { id: C.pikachu }, hand: [ID('グラジオの決戦')], deck: FILLER });
+        const target = arrange(game, opp, { active: C['mega-charizard-y-ex'], deck: FILLER });
+        game.applyCommand(me, { type: 'playTrainer', uid: game.players[me].hand[0].uid });
+        arrange(game, me, { active: { id: C.pikachu, energies: [LIGHTNING, LIGHTNING] } });
+        game.applyCommand(me, { type: 'attack', index: 1 }); // プチボルト 30
+        expect(target.active.damage).toBe(110);
+    });
+
+    it('レガシーエネルギー：自分のワザの反動などできぜつしたときは、サイドは減らない', () => {
+        const { game, me } = midGame();
+        const player = arrange(game, me, { active: { id: C.pikachu, energies: [resolveCardId('SV6-101')], damage: 999 }, bench: [C.pikachu], deck: FILLER });
+        game.currentAttack = { player };
+        game.resolvingAttack = true;
+        game.checkKnockouts();
+        expect(game.hasPlayerEffect(player, 'legacyEnergyUsed')).toBe(false);
+    });
+
+    it('版2の対局のグラジオの決戦は、前の動き（使った後に出したポケモンには効かない）', () => {
+        const { game, me, opp } = midGame(2);
+        arrange(game, me, { active: { id: C.pikachu }, hand: [ID('グラジオの決戦')], deck: FILLER });
+        const target = arrange(game, opp, { active: C['mega-charizard-y-ex'], deck: FILLER });
+        game.applyCommand(me, { type: 'playTrainer', uid: game.players[me].hand[0].uid });
+        arrange(game, me, { active: { id: C.pikachu, energies: [LIGHTNING, LIGHTNING] } });
+        game.applyCommand(me, { type: 'attack', index: 1 });
+        expect(target.active.damage).toBe(30);
+    });
+
+    it('版2の対局では、自分のワザの反動などのきぜつでも、レガシーエネルギーが働く（前の動き）', () => {
+        const { game, me } = midGame(2);
+        const player = arrange(game, me, { active: { id: C.pikachu, energies: [resolveCardId('SV6-101')], damage: 999 }, bench: [C.pikachu], deck: FILLER });
+        game.currentAttack = { player };
+        game.resolvingAttack = true;
+        game.checkKnockouts();
+        expect(game.hasPlayerEffect(player, 'legacyEnergyUsed')).toBe(true);
+    });
+
+    it('まっちゃスピン：ワザの効果を受けないポケモンには、ダメカンをのせない', () => {
+        const { game, me, opp } = midGame();
+        const player = arrange(game, me, { active: resolveCardId('M5-006') });
+        player.discard = Array.from({ length: 6 }, (_, index) => ({ uid: `d${index}`, id: resolveCardId('M5-005') }));
+        const opponent = arrange(game, opp, { active: C.pikachu, bench: [C.pikachu] });
+        opponent.active.effects.push({ kind: 'preventAll', untilTurn: game.turn });
+        const attack = getCard(resolveCardId('M5-006')).attacks.find(item => item.name === 'まっちゃスピン');
+        attack.after({ game, player, opponent, attacker: player.active, defender: opponent.active });
+        expect(opponent.active.damage).toBe(0);
+        expect(opponent.bench[0].damage).toBe(40);
+    });
+
+    it('タイプを指定したエネルギーの数は、特殊エネルギーも数える', () => {
+        const { game, me } = midGame();
+        const player = arrange(game, me, { active: { id: C.pikachu, energies: [resolveCardId('M3-080')] } });
+        const effect = compileAttackText('このポケモンについている[F]エネルギーの数×10ダメージ。');
+        const ctx = { game, player, attacker: player.active, damage: 0 };
+        expect(effect.expected(ctx)).toBe(10);
+    });
+
+    it('スグリ・ニュートラルセンターの「ポケモンex・V」は、V もふくむ', () => {
+        const { game, me, opp } = midGame();
+        const player = arrange(game, me, { active: C.pikachu });
+        const opponent = arrange(game, opp, { active: V_POKEMON() });
+        expect(TRAINER_EFFECTS['ニュートラルセンター'].hooks.preventDamage(game, {}, { attacker: opponent.active }, player.active)).toBe(true);
+    });
+});

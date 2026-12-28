@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import Game from '../public/js/game.js';
+import Game, { RULES_VERSION } from '../public/js/game.js';
 import { runCpuStep } from '../public/js/cpu-player.js';
 import { expandDeck } from '../public/js/decks.js';
 import { CARDS } from '../public/js/card-data.js';
@@ -659,7 +659,7 @@ describe('CPU', () => {
         { cards: cardsOf({ [C.charmander]: 4, [C.charmeleon]: 2, [C['mega-charizard-y-ex']]: 3, [C.growlithe]: 4, [C.arcanine]: 2, [C.guy]: 2, [FIRE]: 10 }) }
     ];
     const players = PLAYERS.map(player => ({ ...player, isCPU: true }));
-    const options = seed => ({ seed, rules: 2, decks: decks.map(deck => expandDeck(deck)) });
+    const options = seed => ({ seed, rules: RULES_VERSION, decks: decks.map(deck => expandDeck(deck)) });
 
     function playOut(seed) {
         const game = new Game(players, options(seed));

@@ -5,6 +5,8 @@
 import { compileAttackText } from '../attack-effects.js';
 
 const isPokemonEx = card => card.rule === 'ex' || card.rule === 'mega';
+// 「ポケモンex・V」（ex と、V・VMAX・VSTAR。版2までの対局は ex だけ）
+const isExOrV = (game, card) => isPokemonEx(card) || (game.followsCardText && ['v', 'vmax', 'vstar', 'vunion'].includes(card.rule));
 
 // どうぐに書かれたワザ（ワザの形は card-data.js のワザと同じ）
 const CORE_MEMORY_ATTACK = (() => {
@@ -141,7 +143,7 @@ export const TRAINER_EFFECTS = {
                 options: ['自分のバトルポケモンをベンチポケモンと入れ替える', 'この番、相手のバトル場の「ポケモンex・V」へのダメージ+30'],
                 title: 'スグリ：使う効果を選ぶ',
                 purpose: 'choose-effect',
-                cpuAnswer: g => [opponent.active && isPokemonEx(g.topCard(opponent.active)) ? 1 : 0],
+                cpuAnswer: g => [opponent.active && isExOrV(g, g.topCard(opponent.active)) ? 1 : 0],
                 callback: ([index]) => {
                     if (index === 0) {
                         game.promptSwitchOwnActive(player, 'switch');
@@ -149,13 +151,13 @@ export const TRAINER_EFFECTS = {
                     }
                     game.addPlayerEffect(player, 'kieran', game.turn, {
                         hooks: {
-                            damageDealt: (g, source, ctx, target) => (toOpponentActive(g, source, ctx, target) && isPokemonEx(g.topCard(target)) ? 30 : 0)
+                            damageDealt: (g, source, ctx, target) => (toOpponentActive(g, source, ctx, target) && isExOrV(g, g.topCard(target)) ? 30 : 0)
                         }
                     });
                 }
             });
         },
-        cpuWants: (game, player) => Boolean(game.opponentOf(player).active) && isPokemonEx(game.topCard(game.opponentOf(player).active))
+        cpuWants: (game, player) => Boolean(game.opponentOf(player).active) && isExOrV(game, game.topCard(game.opponentOf(player).active))
     },
     'ミカンのまなざし': {
         play: (game, player) => game.addPlayerEffect(player, 'jasmine', game.turn + 1, {
@@ -566,11 +568,11 @@ export const TRAINER_EFFECTS = {
         // このカードは、トラッシュにあるかぎり、手札に加えられず、山札にもどせない
         lockedInDiscard: true,
         hooks: {
-            preventDamage: (game, source, ctx, target) => !game.topCard(target).rule && isPokemonEx(game.topCard(ctx.attacker))
+            preventDamage: (game, source, ctx, target) => !game.topCard(target).rule && isExOrV(game, game.topCard(ctx.attacker))
         },
         cpuWants: (game, player) => {
             const opponentActive = game.opponentOf(player).active;
-            return Boolean(opponentActive) && isPokemonEx(game.topCard(opponentActive)) && game.inPlay(player).some(pokemon => !game.topCard(pokemon).rule);
+            return Boolean(opponentActive) && isExOrV(game, game.topCard(opponentActive)) && game.inPlay(player).some(pokemon => !game.topCard(pokemon).rule);
         }
     },
 

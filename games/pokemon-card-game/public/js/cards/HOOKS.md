@@ -83,7 +83,7 @@ CPU がつけ先を選ぶときの目安は `cpuTarget: (game, player, pokemon) 
 | conditionImmune | pokemon, condition | true | 特殊状態にならない（condition：'poisoned' 'burned' 'asleep' 'paralyzed' 'confused'） |
 | preventKnockout | pokemon, player, { byAttack } | true（pokemon.damage を直してから） | きぜつせずに残る |
 | prizeModifier | pokemon, player, { byAttack } | 足す数 | きぜつしたとき、相手がとるサイドの枚数 |
-| onKnockout | pokemon, player, { byAttack } | なし | きぜつしたとき（場から離れる前） |
+| onKnockout | pokemon, player, { byAttack } | なし | きぜつしたとき（場から離れる前）。prizeModifier と onKnockout の byAttack は、相手のポケモンのワザでのきぜつだけ true（preventKnockout は自分のワザの反動も true。版2までの対局は、どれも反動で true） |
 | blockTrainer | player, card | 理由の文字列 | そのトレーナーズを使えない |
 | blockAbility | player, pokemon | 理由の文字列 | 特性（activated）を使えない |
 | blockAttack | player, pokemon, attack | 理由の文字列 | ワザを使えない |
