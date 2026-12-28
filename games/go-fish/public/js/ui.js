@@ -729,7 +729,7 @@ export default class UI {
                     const targets = d.players.filter(p => p.id !== you && p.count > 0);
                     const label = `「${rankText(this.pick)}」を`;
                     html = `<span class="act-label">${label}</span>` + targets.map(p =>
-                        `<button class="btn primary small" data-target="${p.id}">${escapeHtml(p.name)}に${targets.length === 1 ? 'たずねる' : ''}</button>`).join('');
+                        `<button class="btn primary small" data-target="${p.id}"><span class="bn">${escapeHtml(p.name)}</span>に${targets.length === 1 ? 'たずねる' : ''}</button>`).join('');
                 }
             } else {
                 html = `<span class="act-label muted">${d.turn === null ? '' : d.turn === you ? 'あなたの番' : `${escapeHtml(d.players[d.turn].name)}の番`}</span>`;

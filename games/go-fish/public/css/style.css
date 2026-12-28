@@ -518,3 +518,7 @@ dialog h2:focus-visible { outline: none; }
 
 /* 字を大きくしたとき：直前のやりとりの2行が下で欠けないように伸ばす */
 .recent { height: auto; min-height: 30px; }
+
+/* たずねる相手のボタンは、長い名前のほうを縮めて、全員分を画面の中に収める */
+.actions [data-target] { flex: 0 1 auto; min-width: 0; padding: 0 6px; }
+.actions [data-target] .bn { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
