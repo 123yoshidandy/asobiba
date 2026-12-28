@@ -509,11 +509,11 @@ dialog .buttons { display: flex; justify-content: center; gap: 12px; flex: none;
     .actions { grid-area: actions; }
 }
 
-/* 狭い低い横画面：人の欄は、名前・点・枚数を縦に重ねて、点が隣に重ならないようにする */
+/* 狭い低い横画面で4人以上：人の欄は、名前・点・枚数を縦に重ねて、点が隣に重ならないようにする */
 @media (orientation: landscape) and (max-height: 520px) and (max-width: 800px) {
-    .pchip { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; justify-items: center; padding: 0 1px; text-align: center; }
-    .pchip .pname { max-width: 100%; line-height: 12px; }
-    .pchip .psub { line-height: 11px; }
+    .players:has(.pchip:nth-child(4)) .pchip { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; justify-items: center; padding: 0 1px; text-align: center; }
+    .players:has(.pchip:nth-child(4)) .pname { max-width: 100%; line-height: 12px; }
+    .players:has(.pchip:nth-child(4)) .psub { line-height: 11px; }
 }
 
 /* 低い横画面で4人以上（ダークのいる2人も）：人の欄は、帯の2段目に横いっぱいで並べる */
@@ -521,6 +521,12 @@ dialog .buttons { display: flex; justify-content: center; gap: 12px; flex: none;
     .topbar:has(.pchip.dirk, .pchip:nth-child(4)) { flex-wrap: wrap; height: auto; row-gap: 4px; }
     .topbar:has(.pchip.dirk, .pchip:nth-child(4)) > #home { margin-right: auto; }
     .topbar:has(.pchip.dirk, .pchip:nth-child(4)) > .players { order: 1; flex: 0 0 100%; }
+}
+/* 狭い低い横画面では、3人でも名前が切れるので2段目に並べる */
+@media (orientation: landscape) and (max-height: 520px) and (max-width: 800px) {
+    .topbar { flex-wrap: wrap; height: auto; row-gap: 4px; }
+    .topbar > #home { margin-right: auto; }
+    .topbar > .players { order: 1; flex: 0 0 100%; }
 }
 
 /* ---- ゲーム一覧へのリンク ----
