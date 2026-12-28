@@ -59,12 +59,21 @@ export function createEditor({ onChange = () => {}, onSound = () => {}, foe = ()
     let tab = 'rules';
     let lineIndex = -1;     // シートで開いている行
     let slot = null;        // シートで直している部分（'c0'・'c1'・'act'）
+    let added = null;       // 足したばかりで、まだ何も選んでいない条件 { line, cond }
     let recommended = -1;   // ヒントで直した行（印を付ける）
     let recommendedFormation = -1; // ヒントで中身を直した編成
     let recommendedArm = null; // ヒントで直した兵器（印を付ける）
     let hintUndo = [];      // ヒントを入れる前の戦術（古い順）。ほかの直しをするまで「元に戻す」で1つずつ戻せる
 
     const changed = () => { hintUndo = []; onChange(draft); };
+
+    // 何も選ばずに戻ったら、足した条件はなかったことにする（下書きにも「元に戻す」にも触れない）
+    function dropAdded() {
+        if (!added) return;
+        const i = added.line.when.indexOf(added.cond);
+        if (i >= 0) added.line.when.splice(i, 1);
+        added = null;
+    }
 
     // ---------- 出撃ルール ----------
 
@@ -239,10 +248,10 @@ export function createEditor({ onChange = () => {}, onSound = () => {}, foe = ()
             const isAct = slot === 'act';
             const kinds = isAct ? Object.keys(ACT_DEFAULTS).filter((k) => k !== 'formation' || draft.formations.length > 0) : COND_KINDS;
             body.innerHTML = `<div class="sheet-head"><h2>${isAct ? '行動' : `条件 ${Number(slot.slice(1)) + 1}`}</h2>
-                    <button type="button" class="icon-button" data-sheet="back" aria-label="戻る" title="戻る"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></button></div>
+                    <button type="button" class="icon-button" data-sheet="back" aria-label="戻る" title="戻る"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button></div>
                 ${choices('kind', kinds, part?.k, (k) => (isAct ? ACT_NAMES[k] : COND_NAMES[k]), (k) => (isAct ? '' : COND_HELP[k]))}
                 <div class="args">${part ? (isAct ? actArgs(part, line) : condArgs(part)) : ''}</div>
-                <button type="button" class="primary" data-sheet="back" style="width:100%">決める</button>`;
+                <button type="button" class="primary" data-sheet="done" style="width:100%">決める</button>`;
             return;
         }
         const conds = line.when.map((c, j) => `<div class="part"><span>条件 ${j + 1}</span><button type="button" class="part-button cond" data-slot="c${j}">${esc(condText(c))}</button>
@@ -288,11 +297,25 @@ export function createEditor({ onChange = () => {}, onSound = () => {}, foe = ()
         const line = draft.rules[lineIndex];
         const d = button.dataset;
         if (d.sheet === 'close') { $('line-sheet').close(); onSound('cancel'); return; }
-        if (d.sheet === 'back') { slot = null; renderSheet(); render(); onSound('select'); return; }
+        if (d.sheet === 'back' || d.sheet === 'done') {
+            // 「決める」は、出ている中身（足したままの確率）でよいという意味
+            if (d.sheet === 'done' && added) { added = null; changed(); }
+            dropAdded();
+            slot = null;
+            renderSheet();
+            render();
+            onSound('select');
+            return;
+        }
         if (d.slot) {
             slot = d.slot;
-            // まだない条件を選んだら足す（開いただけなら、変えたことにしない）
-            if (slot !== 'act' && !partOf(line, slot)) { line.when.push(COND_DEFAULTS.chance()); changed(); render(); }
+            // まだない条件を選んだら足す。何か選ぶか「決める」までは、変えたことにしない
+            if (slot !== 'act' && !partOf(line, slot)) {
+                const cond = COND_DEFAULTS.chance();
+                line.when.push(cond);
+                added = { line, cond };
+                render();
+            }
             renderSheet();
             onSound('select');
             return;
@@ -334,6 +357,7 @@ export function createEditor({ onChange = () => {}, onSound = () => {}, foe = ()
     }
 
     function afterEdit(sound) {
+        added = null;
         changed();
         renderSheet();
         render();
@@ -424,7 +448,7 @@ export function createEditor({ onChange = () => {}, onSound = () => {}, foe = ()
     $('editor-body').addEventListener('click', onBodyClick);
     $('editor-body').addEventListener('change', onBodyChange);
     $('line-body').addEventListener('click', onSheetClick);
-    $('line-sheet').addEventListener('close', () => { slot = null; render(); });
+    $('line-sheet').addEventListener('close', () => { dropAdded(); slot = null; render(); });
     document.querySelector('#screen-editor .tabs').addEventListener('click', (event) => {
         const b = event.target.closest('[data-tab]');
         if (!b) return;
@@ -436,6 +460,7 @@ export function createEditor({ onChange = () => {}, onSound = () => {}, foe = ()
 
     return {
         open(tactic, { tab: firstTab = 'rules' } = {}) {
+            added = null;
             draft = structuredClone(tactic);
             tab = firstTab;
             recommended = -1;

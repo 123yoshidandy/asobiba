@@ -116,6 +116,27 @@ describe('戦術のエディタ', () => {
         expect(body().innerHTML).not.toContain('recommended');
     });
 
+    it('条件を足して、何も選ばずに戻ったら、足さなかったことにする', () => {
+        const count = () => editor.draft.rules[0].when.length;
+        body().click({ line: '0' });
+        sheet().click({ slot: 'c1' });
+        sheet().click({ sheet: 'back' });
+        expect(count()).toBe(1);
+        sheet().click({ slot: 'c1' });
+        $('line-sheet').close();
+        expect(count()).toBe(1);
+        expect(changes).toBe(0);
+        body().click({ line: '0' });
+        sheet().click({ slot: 'c1' });
+        sheet().click({ sheet: 'done' });
+        expect(count()).toBe(2);
+        sheet().click({ removeCond: '1' });
+        sheet().click({ slot: 'c1' });
+        sheet().click({ arg: 'n', delta: '5' });
+        sheet().click({ sheet: 'back' });
+        expect(editor.draft.rules[0].when[1]).toEqual({ k: 'chance', n: 25 });
+    });
+
     it('編成の中身を変えるヒントは、編成のタブを開いて印を付ける', () => {
         const formed = normalizeTactic({ ...tactic(), formations: [[{ type: 'tank', y: 40 }], [{ type: 'tank', y: 60 }]] });
         editor.open(formed);
