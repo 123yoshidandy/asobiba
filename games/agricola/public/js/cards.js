@@ -61,6 +61,9 @@ export const SPACES = {
     renoFences: { name: '改築・柵', kind: 'renoFences', text: '家を改築し、そのあと柵も建てられる' }
 };
 
+// 画面に出す説明（1人用の森は、毎ラウンド2）
+export const spaceText = (id, solo) => (id === 'forest' && solo ? '木がたまる（毎ラウンド2）' : SPACES[id].text);
+
 export const BOARD_SPACES = ['build', 'start', 'grain', 'plow', 'storehouse', 'laborer', 'forest', 'clayPit', 'reedBank', 'fishing'];
 export const PLAYER_CARDS = { 1: [], 2: [], 3: ['grove3', 'hollow3', 'quarry3'], 4: ['copse4', 'grove4', 'hollow4', 'market4', 'travel4'],
     5: ['grove5', 'hollow5', 'supply5', 'beasts5', 'roomTravel5', 'family5']

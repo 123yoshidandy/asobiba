@@ -4,7 +4,7 @@
  * 行動スペースを選ぶと、行動に合わせて「下の欄の操作」「農場のマスの選択」「ダイアログ」のどれかになる
  */
 
-import { SPACES, SHORT, MAJOR, MAJORS, FIREPLACES, GOOD_NAME, BUILDING_RES, hasAll } from './cards.js';
+import { SPACES, SHORT, MAJOR, MAJORS, FIREPLACES, GOOD_NAME, BUILDING_RES, hasAll, spaceText } from './cards.js';
 import {
     CELLS, ANIMALS, canPlow, canRoom, canStable, addPastures, ROOM_COST, renovationCost, NEXT_HOUSE, fieldAt, fits, fenceCount, MAX_FENCES
 } from './farm.js';
@@ -659,7 +659,7 @@ export default class UI {
         const s = v.spaces.find(x => x.id === id);
         const goods = s && Object.values(s.goods).some(n => n > 0) ? `（今 ${Object.entries(s.goods).filter(([, n]) => n).map(([k, n]) => `${GOOD_NAME[k]}${n}`).join('・')}）` : '';
         const taken = s?.by !== null && s?.by !== undefined ? `　${v.players[s.by].name}が使用中` : '';
-        return `${SPACES[id].name}：${SPACES[id].text}${goods}${taken}`;
+        return `${SPACES[id].name}：${spaceText(id, v.solo)}${goods}${taken}`;
     }
 
     renderActions(v) {
