@@ -62,9 +62,10 @@ export function createEditor({ onChange = () => {}, onSound = () => {}, foe = ()
     let lineIndex = -1;     // シートで開いている行
     let slot = null;        // シートで直している部分（'c0'・'c1'・'act'）
     let added = null;       // 足したばかりで、まだ何も選んでいない条件 { line, cond }
-    let recommended = -1;   // ヒントで直した行（印を付ける）
-    let recommendedFormation = -1; // ヒントで中身を直した編成
-    let recommendedArm = null; // ヒントで直した兵器（印を付ける）
+    // ヒントの印。2か所を組にした直しは、両方に付ける
+    let recommended = new Set();   // ヒントで直した行
+    let recommendedFormation = new Set(); // ヒントで中身を直した編成
+    let recommendedArm = new Set(); // ヒントで直した兵器
     let hintUndo = [];      // ヒントを入れる前の戦術（古い順）。ほかの直しをするまで「元に戻す」で1つずつ戻せる
 
     let removed = null;     // 消した直後の「元に戻す」{ text, draft, hintUndo, recommended, timer }。ほかの直しか、数秒で消える
@@ -107,7 +108,7 @@ export function createEditor({ onChange = () => {}, onSound = () => {}, foe = ()
     function ruleRow(line, i, notices) {
         const conds = line.when.length > 0 ? line.when : [{ k: 'always' }];
         const warn = line.act.k === 'spawn' && line.act.at === 'target' && !lineHasThreat(line);
-        return `<li><button type="button" class="rule-row${line.on ? '' : ' off'}${i === recommended ? ' recommended' : ''}" data-line="${i}">
+        return `<li><button type="button" class="rule-row${line.on ? '' : ' off'}${recommended.has(i) ? ' recommended' : ''}" data-line="${i}">
             <span class="no">${i + 1}</span>
             <span class="chips">${conds.map((c) => `<span class="chip cond">${esc(condText(c))}</span>`).join('')}<span class="arrow">→</span><span class="chip act${warn ? ' warn' : ''}">${esc(actText(line.act))}</span>${line.wait && line.act.k !== 'save' ? `<span class="chip wait">${line.wait}秒休む</span>` : ''}${notices.length ? `<span class="line-notice">！ ${esc(notices[0])}${notices.length > 1 ? `（ほか${notices.length - 1}件）` : ''}</span>` : ''}</span>
         </button></li>`;
@@ -180,7 +181,7 @@ export function createEditor({ onChange = () => {}, onSound = () => {}, foe = ()
             const keepOptions = KEEP_FROM.map((k) => `<option value="${k}"${k === card.keepFrom ? ' selected' : ''}>${esc(armName(k))}</option>`).join('');
             const seg = (key, options, current, label) => `<div class="segmented" role="radiogroup">${options.map((v) =>
                 `<button type="button" role="radio" data-arm="${type}" data-key="${key}" data-value="${esc(JSON.stringify(v))}" aria-checked="${v === current}">${esc(label(v))}</button>`).join('')}</div>`;
-            return `<div class="arm-card${type === recommendedArm ? ' recommended' : ''}">
+            return `<div class="arm-card${recommendedArm.has(type) ? ' recommended' : ''}">
                 <div class="arm-head">${armSvg(type, 0, { size: 32 })}<b>${a.name}</b><span class="cost">${a.cost}</span></div>
                 <div class="arm-stats">体力 ${a.life}・攻撃 ${a.attack}・射程 ${a.range}・弾 ${a.bullets}・速さ ${a.speed}${a.onAir ? '・空' : ''}　${esc(a.note)}</div>
                 ${boostRows(type)}
@@ -209,7 +210,7 @@ export function createEditor({ onChange = () => {}, onSound = () => {}, foe = ()
                 <button type="button" class="icon-button" data-form="${i}" data-member="${j}" data-remove="member" aria-label="外す" title="外す"${f.length <= 1 ? ' disabled' : ''}><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
             </div>${blocked[j] ? `<p class="note warn">！ ${ARMS[m.type].name}（高さ${m.y}）は上の兵器と近いので、ふつうは出撃しません。差を${OVERLAP + 1}以上に</p>` : ''}`).join('');
             const cost = costOf(f);
-            return `<div class="formation${i === recommendedFormation ? ' recommended' : ''}">
+            return `<div class="formation${recommendedFormation.has(i) ? ' recommended' : ''}">
                 <div class="formation-head"><span>${FORMATION_NAMES[i]}（${cost}）</span>
                     <button type="button" class="icon-button" data-form="${i}" data-remove="formation" aria-label="編成を消す" title="${used(i) ? '使っている行があるので消せません' : '編成を消す'}"${used(i) || i !== draft.formations.length - 1 ? ' disabled' : ''}><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>
                 </div>
@@ -351,7 +352,7 @@ export function createEditor({ onChange = () => {}, onSound = () => {}, foe = ()
         if (d.removeCond !== undefined) { line.when.splice(Number(d.removeCond), 1); afterEdit('cancel'); return; }
         if (d.op) {
             const i = lineIndex;
-            if (d.op !== 'toggle') recommended = -1; // 行の番号がずれるので、ヒントの印は外す
+            if (d.op !== 'toggle') recommended = new Set(); // 行の番号がずれるので、ヒントの印は外す
             if (d.op === 'up' && i > 0) { [draft.rules[i - 1], draft.rules[i]] = [draft.rules[i], draft.rules[i - 1]]; lineIndex--; }
             if (d.op === 'down' && i < draft.rules.length - 1) { [draft.rules[i + 1], draft.rules[i]] = [draft.rules[i], draft.rules[i + 1]]; lineIndex++; }
             if (d.op === 'toggle') line.on = !line.on;
@@ -405,9 +406,9 @@ export function createEditor({ onChange = () => {}, onSound = () => {}, foe = ()
             const at = button.id === 'hint-undo' ? hintUndo.length - 1 : 0;
             const rest = hintUndo.slice(0, at);
             draft = hintUndo[at];
-            recommended = -1;
-            recommendedFormation = -1;
-            recommendedArm = null;
+            recommended = new Set();
+            recommendedFormation = new Set();
+            recommendedArm = new Set();
             changed();
             hintUndo = rest; // まだ前の直しがあれば、続けて戻せる
             render();
@@ -420,7 +421,7 @@ export function createEditor({ onChange = () => {}, onSound = () => {}, foe = ()
             const catchAll = last?.on && last.when.every((c) => c.k === 'always');
             const at = catchAll ? draft.rules.length - 1 : draft.rules.length;
             draft.rules.splice(at, 0, { on: true, when: [{ k: 'always' }], act: ACT_DEFAULTS.spawn(), wait: 0 });
-            recommended = -1;
+            recommended = new Set();
             changed();
             render();
             openLine(at);
@@ -497,9 +498,9 @@ export function createEditor({ onChange = () => {}, onSound = () => {}, foe = ()
             added = null;
             draft = structuredClone(tactic);
             tab = firstTab;
-            recommended = -1;
-            recommendedArm = null;
-            recommendedFormation = -1;
+            recommended = new Set();
+            recommendedArm = new Set();
+            recommendedFormation = new Set();
             hintUndo = [];
             forgetRemoved();
             render();
@@ -512,12 +513,19 @@ export function createEditor({ onChange = () => {}, onSound = () => {}, foe = ()
         applyHint(change) {
             const previous = draft;
             draft = { ...structuredClone(change.tactic), name: previous.name };
-            recommended = change.line ?? -1;
-            recommendedArm = change.arm ?? null;
+            const changes = change.changes ?? [change];
+            recommended = new Set([change.line]);
+            // 組の1つ目の行は、2つ目の直しで位置がずれることがあるので、中身で探す（中身が変わっていれば、2つ目と同じ行）
+            const [first] = changes;
+            if (changes.length > 1 && first.line !== undefined) {
+                const row = JSON.stringify(first.tactic.rules[first.line]);
+                recommended.add(change.tactic.rules.findIndex((rule) => JSON.stringify(rule) === row));
+            }
+            recommendedArm = new Set(changes.map((c) => c.arm).filter(Boolean));
             // 編成の中身を変えた直しは、編成のタブを開いて印を付ける
             const before = normalizeTactic(previous).formations;
-            recommendedFormation = change.tactic.formations.findIndex((f, i) => JSON.stringify(f) !== JSON.stringify(before[i]));
-            tab = change.arm ? 'arms' : recommendedFormation >= 0 ? 'formations' : 'rules';
+            recommendedFormation = new Set(change.tactic.formations.flatMap((f, i) => (JSON.stringify(f) !== JSON.stringify(before[i]) ? [i] : [])));
+            tab = change.arm ? 'arms' : recommendedFormation.size ? 'formations' : 'rules';
             const undo = [...hintUndo, previous];
             changed();
             hintUndo = undo;
