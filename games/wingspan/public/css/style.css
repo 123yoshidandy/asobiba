@@ -220,6 +220,8 @@ button:disabled { cursor: default; opacity: .45; }
 .hand { display: flex; gap: 4px; min-height: 80px; flex: none; overflow-x: auto; overflow-y: hidden; touch-action: pan-x; overscroll-behavior: contain; padding: 3px 2px 2px; scrollbar-width: none; }
 .hand::-webkit-scrollbar { display: none; }
 .hand .card { width: 66px; flex: none; height: auto; }
+/* 字を大きくしたときも、長い名前が最後まで読めるようにする（札は下に伸びる） */
+.hand .card-name { -webkit-line-clamp: 5; }
 .hand-empty { align-self: center; color: var(--muted); font-size: 13px; padding-left: 6px; }
 
 /* 下の欄 */
