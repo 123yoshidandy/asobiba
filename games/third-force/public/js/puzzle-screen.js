@@ -106,6 +106,7 @@ export function createPuzzleScreen({ show, play, sound }) {
         const tactic = buildTactic(current, picks());
         if (!tactic) return;
         attempt = { id: current.id, tactic, ...playPuzzle(current, tactic) };
+        if (attempt.solved) markSolved(current.id); // 戦いを見ている途中でホームへ戻っても、解いた印を残す
         sound('select');
         watch(Math.max(0, attempt.games.findIndex((g) => !g.won)));
     }
@@ -119,7 +120,6 @@ export function createPuzzleScreen({ show, play, sound }) {
     function showResult() {
         if (!attempt) return;
         const puzzle = puzzleById(attempt.id);
-        if (attempt.solved) markSolved(puzzle.id);
         const next = PUZZLES[numberOf(puzzle)];
         $('puzzle-result-title').textContent = attempt.solved ? '正解！' : 'まだ';
         $('puzzle-result-title').classList.toggle('win', attempt.solved);

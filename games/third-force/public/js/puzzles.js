@@ -178,7 +178,7 @@ export const PUZZLES = [
             line(always, form(0)),
             line(threat('air', 150), spawn('missile', 'target'))
         ],
-        solution: [6, 4, 3], miss: [4, 6, 3], why: '空への備えを地上の迎え撃ちより上に置くと、爆撃機を通さずに済みます。'
+        solution: [6, 4, 3], miss: [4, 6, 3], why: '空への備えを地上の迎え撃ちより上に置くと、爆撃機をほとんど通さずに済みます。'
     },
     {
         id: 'count', title: '数えて動く', intro: '囮と本命の相手を、盤の数を見ながら崩す。',
