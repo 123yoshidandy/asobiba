@@ -482,7 +482,7 @@ dialog h2 { margin: 0; font-size: 18px; color: var(--brass); outline: none; disp
     .era-info span { font-size: 11px; }
     /* 石炭と鉄は縦に重ねて、時代と山札の欄を広くする */
     .market-info { flex-direction: column; gap: 2px; }
-    .market-info .mk { justify-content: space-between; padding: 1px 4px; line-height: 1.25; }
+    .market-info .mk { justify-content: space-between; padding: 0 4px; line-height: 16px; }
     .act-btn[data-arg="network"] { font-size: 12px; letter-spacing: -.5px; }
 }
 

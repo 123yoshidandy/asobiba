@@ -2,7 +2,7 @@
  * はじめの案内（js/first-steps.js）に渡す値：最初の4アクション
  */
 
-const NAMES = { build: '建設', network: '運河・鉄道', sell: '売却', develop: '開発', loan: '借金', scout: '偵察', pass: 'パス' };
+const NAMES = { build: '建てる', network: 'ネットワーク', sell: '売る', develop: '開発', loan: '借りる', scout: '偵察', pass: 'パス' };
 
 export default {
     game: 'brass-birmingham',
