@@ -3,14 +3,48 @@
 import Game from '../public/js/game.js';
 import { runCpuStep } from '../public/js/cpu-player.js';
 
-const [games = '40', a = 'strong', b = 'normal', count = '4'] = process.argv.slice(2);
-const n = Number(count);
-let wins = 0;
-for (let i = 0; i < Number(games); i++) {
-    const seatA = i % n;
-    const players = Array.from({ length: n }, (_, s) => ({ name: `p${s}`, isCPU: true, cpuLevel: s === seatA ? a : b }));
-    const game = new Game(players, { seed: 500 + Math.floor(i / n) });
-    while (!game.isOver()) if (!runCpuStep(game)) throw new Error('CPU が進みません');
-    if (game.winners.includes(seatA)) wins += 1 / game.winners.length;
+// 1局を打ち、勝った席の並びを返す（引き分けは空、終わらなければ null）
+function winnersOf(seats, seed) {
+    const game = new Game(seats.map((level, i) => ({ name: `P${i}`, isCPU: true, cpuLevel: level })), { seed });
+    for (let steps = 0; !game.isOver() && steps < 20000; steps++) {
+        if (!runCpuStep(game)) break;
+    }
+    return game.isOver() ? game.winners : null;
 }
-console.log(`${a} 1人 対 ${b}（${n}人・${games}局）：${a} の勝ち ${(100 * wins / Number(games)).toFixed(1)}%（公平なら ${(100 / n).toFixed(1)}%）`);
+
+// 強さを測る道具（scripts/cpu-strength.mjs）から呼ぶ形。同じ配りを人数分、強さの並びを1席ずつずらして打つ
+// wins は levels の位置ごと。seedBase は開始番号（1なら最初の配りから）
+export function runMatches({ games, levels, seedBase = 1 }) {
+    const n = levels.length;
+    const wins = Array(n).fill(0);
+    let finished = 0;
+    let stuck = 0;
+    let draws = 0;
+    for (let i = 0; i < games; i++) {
+        const k = seedBase - 1 + i;
+        const shift = k % n;
+        const winners = winnersOf(levels.map((_, seat) => levels[(seat + shift) % n]), 500 + Math.floor(k / n));
+        if (!winners) {
+            stuck++;
+            continue;
+        }
+        finished++;
+        if (!winners.length) draws++;
+        for (const seat of winners) wins[(seat + shift) % n] += 1 / winners.length;
+    }
+    return { wins, draws, finished, stuck };
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+    const [games = '40', a = 'strong', b = 'normal', count = '4'] = process.argv.slice(2);
+    const n = Number(count);
+    let wins = 0;
+    for (let i = 0; i < Number(games); i++) {
+        const seatA = i % n;
+        const players = Array.from({ length: n }, (_, s) => ({ name: `p${s}`, isCPU: true, cpuLevel: s === seatA ? a : b }));
+        const game = new Game(players, { seed: 500 + Math.floor(i / n) });
+        while (!game.isOver()) if (!runCpuStep(game)) throw new Error('CPU が進みません');
+        if (game.winners.includes(seatA)) wins += 1 / game.winners.length;
+    }
+    console.log(`${a} 1人 対 ${b}（${n}人・${games}局）：${a} の勝ち ${(100 * wins / Number(games)).toFixed(1)}%（公平なら ${(100 / n).toFixed(1)}%）`);
+}
