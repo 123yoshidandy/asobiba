@@ -40,7 +40,7 @@ export default {
             case 'buy':
                 return c.coal || c.oil || c.garbage || c.uranium
                     ? [['#phase .res-grid', '発電所の燃料を買います。ここの「＋」で数を決めて、下の「買う」を押してください。']]
-                    : [['#phase [data-act="buy"]', '今は燃料を買わなくてよい番です。下のボタンを押してください。']];
+                    : [['#phase [data-act="buy"]', '今は燃料を買わなくてよい番です。光っているボタンを押してください。']];
             case 'build':
                 return [
                     ['#phase [data-act="build"]', '費用を確かめて「建てる」を押してください。'],

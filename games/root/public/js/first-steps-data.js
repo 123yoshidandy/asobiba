@@ -22,7 +22,7 @@ export default {
         }
         const targets = [
             ['#choice-list [data-index="0"]', 'どれか1つを選びます。'],
-            [`#actions [data-type="${c.type}"]:not(.on)`, '自分の番は、下のボタンから行動を選びます。光っているボタンを押してください。']
+            [`#actions [data-type="${c.type}"]:not(.on)`, '自分の番は、行動を1つずつ選びます。光っているボタンを押してください。']
         ];
         if (has(c.card)) targets.push([`#hand [data-mk="card-${c.card}"]`, '使うカードを押してください。']);
         ['from', 'to', 'clearing'].forEach(k => {
