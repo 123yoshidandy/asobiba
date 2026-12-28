@@ -161,7 +161,8 @@ export default class Shell {
     finish() {
         const state = this.state;
         const info = this.result(state);
-        music.play(this.rules.outcomeOf(state).won ? 'win' : 'lose');
+        const { won, draw } = this.rules.outcomeOf(state);
+        music.play(won ? 'win' : draw ? 'notify' : 'lose');
         $('result-title').textContent = info.title;
         $('result-mode').textContent = this.modeLabel(state);
         $('result-main').textContent = info.main;

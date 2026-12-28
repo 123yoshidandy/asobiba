@@ -10,6 +10,8 @@
 
 ゲームごとの違いは、`ui.js` でメソッドを上書きする（`loop.js` の「ゲームごとに上書きするもの」）。途中の保存は、`storage.js` に `saveResume` があればそれを使う。
 
+`src/loop.js` の終わりの音は、`outcomeOf` の `won` なら勝ち、`draw` なら知らせ（`notify`）、どちらでもなければ負け。引き分けのあるゲームは `draw` を返す。
+
 ```sh
 node packages/shell-kit/scripts/sync.mjs <ゲーム>
 node packages/shell-kit/scripts/sync.mjs check --all
