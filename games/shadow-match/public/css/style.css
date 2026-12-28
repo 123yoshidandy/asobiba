@@ -90,8 +90,7 @@ dialog h2:focus-visible { outline: none; }
 .toast.show { opacity: 1; }
 
 @media (orientation: landscape) and (max-height: 520px) {
-    #screen-game:not([hidden]) { flex-direction: row-reverse; }
-    .topbar { flex-wrap: wrap; align-content: center; justify-content: center; width: 180px; }
+    .topbar { flex-wrap: wrap; align-content: center; justify-content: center; }
     .info { order: -1; flex: 1 1 100%; margin-bottom: 4px; }
     .field { align-items: center; margin: 4px; }
 }
@@ -157,7 +156,13 @@ dialog h2:focus-visible { outline: none; }
 
 /* 横向き：見本を左、影の選択肢を右に並べて、大きく出す */
 @media (orientation: landscape) and (max-height: 520px) {
-    .field { flex-direction: row; align-items: center; justify-content: center; gap: 24px; }
+    /* 操作の欄は右の列にまとめ、知らせ・盤・「次へ」は左の列に縦に積む（横1列に並べると、盤が細くなる） */
+    #screen-game:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) 180px; grid-template-rows: auto auto minmax(0, 1fr) auto; }
+    .topbar { grid-column: 2; grid-row: 1 / -1; }
+    .race-hud { grid-column: 1; grid-row: 1; }
+    .message { grid-column: 1; grid-row: 2; }
+    .field { grid-column: 1; grid-row: 3; flex-direction: row; align-items: center; justify-content: center; gap: 24px; }
+    .tools { grid-column: 1; grid-row: 4; }
     .sample-art { width: min(60cqh, 30cqw, 190px); height: min(60cqh, 30cqw, 190px); }
     .choice { width: min(18cqw, 40cqh, 150px); }
     .choices[data-count="4"] .choice { width: min(24cqw, 40cqh, 160px); }

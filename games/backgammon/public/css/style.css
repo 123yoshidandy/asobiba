@@ -130,7 +130,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .line-icon { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .link { border: none; background: none; color: var(--muted); font-size: 15px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 8px; }
 
-.segmented { display: inline-flex; padding: 3px; border-radius: 10px; background: rgba(0, 0, 0, .25); }
+.segmented { display: inline-flex; flex-wrap: wrap; justify-content: center; padding: 3px; border-radius: 10px; background: rgba(0, 0, 0, .25); }
 .segmented button { min-width: 84px; height: 36px; border: none; border-radius: 8px; background: none; color: var(--muted); font-size: 15px; font-weight: 800; cursor: pointer; }
 .segmented.four button { min-width: 54px; padding: 0 6px; }
 .segmented button[aria-checked="true"] { color: #3d2900; background: var(--accent); }

@@ -161,7 +161,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .setup .row { display: flex; align-items: center; gap: 12px; font-weight: 800; }
 .row-label { min-width: 78px; text-align: right; font-size: 14px; color: var(--muted); }
 .setup .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 4px; }
-.segment { display: inline-flex; align-items: center; gap: 4px; padding: 3px; border-radius: 10px; background: rgba(0, 0, 0, .25); }
+.segment { display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px; padding: 3px; border-radius: 10px; background: rgba(0, 0, 0, .25); }
 .segment button { min-width: 54px; height: 36px; padding: 0 10px; border: none; border-radius: 8px; background: none; color: var(--muted); font-size: 15px; font-weight: 800; cursor: pointer; }
 .segment button.on { color: #2b1a08; background: var(--gold); }
 

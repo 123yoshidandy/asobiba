@@ -147,8 +147,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .setup { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .setup .row { display: flex; align-items: center; gap: 12px; font-weight: 800; }
 .setup .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 4px; }
-.segment { display: inline-flex; align-items: center; gap: 4px; padding: 3px; border-radius: 10px; background: rgba(0, 0, 0, .25); }
-.segment button { width: 74px; height: 36px; border: none; border-radius: 8px; background: none; color: var(--muted); font-size: 15px; font-weight: 800; cursor: pointer; }
+.segment { display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px; padding: 3px; border-radius: 10px; background: rgba(0, 0, 0, .25); }
+.segment button { min-width: 74px; height: 36px; border: none; border-radius: 8px; background: none; color: var(--muted); font-size: 15px; font-weight: 800; cursor: pointer; }
 .segment button.on { color: #2a1a00; background: var(--accent); }
 
 /* ---- ゲーム画面 ---- */
@@ -512,3 +512,6 @@ dialog h2:focus-visible { outline: none; }
     .status .score, .status .trump { gap: 4px; }
     .status .team { padding: 2px 4px; }
 }
+
+/* 字を大きくした端末では、得点と切り札の行を折り返す */
+.status, .score, .trump { flex-wrap: wrap; }

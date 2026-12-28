@@ -564,11 +564,18 @@ dialog.sheet::backdrop { background: rgba(4, 6, 16, 0.7); }
 
 /* 横向き：左に相手と4つの山、右に手札と操作を並べる */
 @media (orientation: landscape) and (max-height: 520px) {
-    #app { max-width: 844px; }
+    #screen-game:not([hidden]) { max-width: 844px; }
     #play { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; align-content: stretch; column-gap: 12px; }
     .team { grid-area: 1 / 1; }
     .piles { grid-area: 2 / 1 / 4 / 2; align-self: center; }
     .status { grid-area: 1 / 2; align-self: center; }
-    .hand { grid-area: 2 / 2; align-self: center; }
+    .hand { grid-area: 2 / 2; align-self: center; container-type: inline-size; }
+    /* 札の幅は、右の欄の幅を枚数で割って決める（8枚でも重ならない） */
+    .hand-card { font-size: min(64px, calc((100cqw - (var(--slots, 6) - 1) * 5px) / var(--slots, 6))); }
+    .my-mark { flex-wrap: wrap; justify-content: center; max-width: 100%; }
     .actions { grid-area: 3 / 2; }
 }
+
+/* 字を大きくすると札も大きくなるので、手札は折り返し、山は列の幅に収める */
+.hand { flex-wrap: wrap; }
+.pile-slot, .pile-slot .card { max-width: 100%; }

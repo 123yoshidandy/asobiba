@@ -150,8 +150,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .setup .row { display: flex; align-items: center; gap: 10px; font-weight: 800; }
 .row-label { width: 64px; text-align: right; font-size: 14px; }
 .setup .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 4px; }
-.segment { display: inline-flex; align-items: center; gap: 4px; padding: 3px; border-radius: 10px; background: rgba(0, 0, 0, .25); }
-.segment button { width: 72px; height: 34px; border: none; border-radius: 8px; background: none; color: var(--muted); font-size: 15px; font-weight: 800; cursor: pointer; }
+.segment { display: inline-flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px; padding: 3px; border-radius: 10px; background: rgba(0, 0, 0, .25); }
+.segment button { min-width: 72px; height: 34px; border: none; border-radius: 8px; background: none; color: var(--muted); font-size: 15px; font-weight: 800; cursor: pointer; }
 .segment button.on { color: #2b1d00; background: var(--accent); }
 #rounds button { width: 72px; }
 .rule-chips { display: grid; grid-template-columns: repeat(3, auto); gap: 6px; }
@@ -541,3 +541,6 @@ dialog h2:focus-visible { outline: none; }
     .seats { gap: 3px; }
     .seats > .seat { min-width: 0; padding-left: 2px; padding-right: 2px; overflow: hidden; }
 }
+
+/* 字を大きくした端末では、席の枚数と点の行を折り返して、横にはみ出さないようにする */
+.s-line:has(.s-count) { flex-wrap: wrap; height: auto; min-height: 18px; }

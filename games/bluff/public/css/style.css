@@ -75,7 +75,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .icon-btn { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border: none; border-radius: 10px; color: var(--muted); background: rgba(255, 255, 255, .08); cursor: pointer; --ico: 22px; }
 .link { border: none; background: none; color: var(--muted); font-size: 15px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 8px; }
 
-.segmented { display: inline-flex; padding: 3px; border-radius: 10px; background: rgba(0, 0, 0, .28); }
+.segmented { display: inline-flex; flex-wrap: wrap; justify-content: center; padding: 3px; border-radius: 10px; background: rgba(0, 0, 0, .28); }
 .segmented button { min-width: 40px; height: 34px; padding: 0 10px; border: none; border-radius: 8px; background: none; color: var(--muted); font-size: 15px; font-weight: 700; cursor: pointer; }
 .segmented button[aria-checked="true"] { color: #fff; background: var(--primary); }
 

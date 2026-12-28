@@ -159,7 +159,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 
 /* 席の円。席は、枠の半分だけ内側に寄せた範囲（.seats）の上に中心を置く */
 .table { position: relative; flex: 1; min-height: 0; }
-.seats { position: absolute; inset: 31px 46px; }
+.seats { position: absolute; inset: 1.9375em 46px; } /* 上下の余白は、字を大きくすると席の高さと一緒に広がる */
 .table::before {
     content: '';
     position: absolute;

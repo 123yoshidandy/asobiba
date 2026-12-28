@@ -192,10 +192,11 @@ svg.chip.tiny { width: 20px; height: 20px; }
 .row-label { width: 36px; text-align: right; }
 .setup .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 4px; }
 .stepper, .segment { display: inline-flex; align-items: center; gap: 4px; padding: 3px; border-radius: 10px; background: rgba(0, 0, 0, .25); }
+.segment { flex-wrap: wrap; justify-content: center; }
 .step-btn { width: 40px; height: 36px; border: none; border-radius: 8px; background: rgba(255, 255, 255, .1); font-size: 20px; font-weight: 800; cursor: pointer; }
 .step-btn:disabled { opacity: .3; cursor: default; }
 .count-value { min-width: 56px; text-align: center; font-size: 17px; font-weight: 800; }
-.segment button { width: 80px; height: 36px; border: none; border-radius: 8px; background: none; color: var(--muted); font-size: 15px; font-weight: 800; cursor: pointer; }
+.segment button { min-width: 80px; height: 36px; border: none; border-radius: 8px; background: none; color: var(--muted); font-size: 15px; font-weight: 800; cursor: pointer; }
 .segment button.on { color: #fff; background: var(--green-deep); }
 
 /* ---- ゲーム画面 ---- */
