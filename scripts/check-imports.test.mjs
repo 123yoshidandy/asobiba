@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
-import { checkImports, parseModule } from './check-imports.mjs';
+import { checkImports, parseModule, missingTestImports } from './check-imports.mjs';
 
 // { パス: 中身 } の仮のリポジトリを作り、ゲーム g を調べる
 function check(files) {
@@ -98,4 +98,31 @@ test('文字列・コメント・正規表現の中の import と export は拾�
     const { imports, exports } = parseModule(source);
     assert.deepEqual(imports.map((entry) => entry.spec), ['./real.js']);
     assert.deepEqual([...exports], ['real']);
+});
+
+test('テストの道具の読み込み漏れを見つける', () => {
+    assert.deepEqual(check({
+        'games/g/test/a.test.js': "import { it } from 'vitest';\ndescribe('a', () => { it('b', () => expect(1).toBe(1)); });\nvi.fn();",
+        'packages/kit/package.json': '{"name":"kit"}'
+    }), ['g/test/a.test.js: describe・expect・vi を読み込まずに使っている']);
+});
+
+test('読み込んでいれば、漏れにしない（別の行に分けた import・文字列・コメント・メソッド）', () => {
+    assert.deepEqual(missingTestImports([
+        "import {",
+        "    describe, it, expect",
+        "} from 'vitest';",
+        "// beforeEach(() => {})",
+        "const s = 'vi.fn()';",
+        "describe('a', () => it('test(x)', () => expect(/a/.test(s)).toBe(false)));"
+    ].join('\n')), []);
+});
+
+test('引数や変数の名前が test のものは拾わない', () => {
+    assert.deepEqual(missingTestImports([
+        "import { it } from 'vitest';",
+        "const find = test => CARDS.find(card => test(card));",
+        "const some = (list, expect) => list.some(x => expect(x));",
+        "function run(vi) { return vi.now(); }"
+    ].join('\n')), []);
 });

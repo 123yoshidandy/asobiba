@@ -3,6 +3,7 @@
 // - server/src/game-definition.js と test/ の JS からも同じようにたどる
 // - 見るもの：相対パスと packages/* の import 先のファイルがあるか（大文字・小文字も）、import した名前が相手の export にあるか
 // - 行き先を変数で渡す import は追わない
+// - テストのファイル（*.test.js・*.test.mjs）は、describe・expect などを読み込まずに呼んでいないかも見る
 // 使い方: node scripts/check-imports.mjs [ゲーム名…]
 import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { join, dirname, resolve, relative } from 'node:path';
@@ -290,6 +291,60 @@ export function parseModule(source) {
     return result;
 }
 
+// ---- テストの道具の読み込み漏れ ----
+
+const TEST_TOOLS = ['describe', 'it', 'test', 'expect', 'vi', 'beforeEach', 'afterEach', 'beforeAll', 'afterAll'];
+const TOOL_CALL = new RegExp(`(?<![\\w$.])(${TEST_TOOLS.join('|')})\\s*[(.]`, 'g');
+
+// テストの道具のうち、import も宣言もせずに呼んでいる名前。引数の名前は、ファイル全体で宣言とみなす
+export function missingTestImports(source) {
+    // 速くするため、まず字面だけを見て、import 文に名前がないものがあるときだけ、字句を読む
+    const imported = new Set([...source.matchAll(/^import\s([^'";]*?)\sfrom\b/gm)].flatMap((match) => match[1].match(/[\w$]+/g) ?? []));
+    if ([...source.matchAll(TOOL_CALL)].every((match) => imported.has(match[1]))) return [];
+
+    const tokens = [];
+    const next = tokenReader(source, 0);
+    for (let token; (token = next());) tokens.push(token);
+
+    const declared = new Set();
+    const called = new Set();
+    const groups = []; // かっこの中に、そのまま置かれた名前（関数の引数かもしれない）
+    const isArrow = (index) => tokens[index]?.value === '=' && tokens[index + 1]?.value === '>';
+    tokens.forEach((token, i) => {
+        const { type, value } = token;
+        if (type === 'punct') {
+            if (value === '(') groups.push([]);
+            else if (value === ')') {
+                const names = groups.pop() ?? [];
+                // 「) =>」か「) {」なら、引数の並び
+                if (isArrow(i + 1) || tokens[i + 1]?.value === '{') names.forEach((name) => declared.add(name));
+            }
+            return;
+        }
+        if (type !== 'word') return;
+        const before = tokens[i - 1]?.value;
+        const after = tokens[i + 1]?.value;
+        if (value === 'import' && after !== '(' && after !== '.') {
+            for (let j = i + 1; j < tokens.length && tokens[j].type !== 'string'; j += 1) declared.add(tokens[j].value);
+        } else if ((value === 'const' || value === 'let' || value === 'var') && before !== '.') {
+            readDeclared(tokenReader(source, token.end)).forEach((name) => declared.add(name));
+        }
+        if (!TEST_TOOLS.includes(value)) return;
+        if (before === 'function' || before === 'class' || isArrow(i + 1)) declared.add(value);
+        else if ((after === '(' || after === '.') && (before !== '.' || tokens[i - 2]?.value === '.')) called.add(value);
+        else if (after !== ':' && before !== '.') groups.at(-1)?.push(value);
+    });
+    return TEST_TOOLS.filter((name) => called.has(name) && !declared.has(name));
+}
+
+// フォルダの下のテストのファイルを調べ、漏れの行を返す
+export function checkTestImports(dir, base) {
+    return walkScripts(dir).filter((file) => /\.test\.m?js$/.test(file)).flatMap((file) => {
+        const missing = missingTestImports(readFileSync(file, 'utf8'));
+        return missing.length > 0 ? [`${relative(base, file)}: ${missing.join('・')} を読み込まずに使っている`] : [];
+    });
+}
+
 // HTML の <script> の src と、中に書かれたコード
 export function scriptsOfHtml(html) {
     const found = [];
@@ -441,6 +496,7 @@ export function checkImports(gamesDir, games = listGames(gamesDir), { packagesDi
         entries.push(...walkScripts(join(gamesDir, game, 'test')).map((file) => ({ file })));
 
         const gameDir = join(gamesDir, game);
+        checkTestImports(join(gameDir, 'test'), gamesDir).forEach((line) => lines.add(line));
         for (const { file, spec, name } of check(entries, publicDir)) {
             const inGame = relative(gameDir, file);
             const where = inGame.startsWith('..') ? relative(join(gamesDir, '..'), file) : `${game}/${inGame}`;
@@ -463,6 +519,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }
     const games = names.length > 0 ? names : all;
     const errors = checkImports(gamesDir, games);
+    if (names.length === 0) {
+        // ゲームのほかのテスト
+        const packages = readdirSync(join(root, 'packages')).map((name) => join('packages', name, 'test'));
+        for (const dir of [...packages, 'server', 'scripts']) errors.push(...checkTestImports(join(root, dir), root));
+    }
     if (errors.length > 0) {
         console.error(errors.join('\n'));
         console.error(`import の誤り ${errors.length} 件`);
