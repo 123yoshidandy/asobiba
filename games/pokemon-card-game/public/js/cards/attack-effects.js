@@ -1147,8 +1147,9 @@ function splitSentences(text) {
     return sentences.map(sentence => sentence.replace(/^その後、/, '').replace(/^その場合、/, ''));
 }
 
-function compileSentence(sentence) {
-    for (const { re, make } of RULES) {
+// extraRules：RULES で読み替えられないときに、後ろで試す規則（attack-extra.js）
+export function compileSentence(sentence, extraRules = []) {
+    for (const { re, make } of extraRules.length ? [...RULES, ...extraRules] : RULES) {
         const m = sentence.match(re);
         if (!m) continue;
         const step = make(m);
@@ -1165,11 +1166,11 @@ function prepare(text) {
 }
 
 // ワザの効果の文 → { before, after, expected, firstTurnOk, canUse }。読み替えられなければ null
-export function compileAttackText(text) {
+export function compileAttackText(text, extraRules = []) {
     const sentences = splitSentences(prepare(text));
     const steps = [];
     for (const sentence of sentences) {
-        const step = compileSentence(sentence);
+        const step = compileSentence(sentence, extraRules);
         if (!step) return null;
         steps.push(step);
     }
@@ -1185,7 +1186,10 @@ export function compileAttackText(text) {
     };
 }
 
-// 読み替えられない文（数えるときに使う）
+// 整えてから区切った文（attack-extra.js が、文全体で読み替えるのに使う）
+export const sentencesOf = text => splitSentences(prepare(text));
+
+// attack-effects.js の規則だけでは読み替えられない文（数えるときに使う）
 export function unsupportedSentences(text) {
-    return splitSentences(prepare(text)).filter(sentence => !compileSentence(sentence));
+    return sentencesOf(text).filter(sentence => !compileSentence(sentence));
 }

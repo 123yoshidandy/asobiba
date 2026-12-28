@@ -18,12 +18,13 @@ console.log(`  ポケモン ${count('pokemon', supported)} / ${count('pokemon')}
 console.log(`  トレーナーズ ${count('trainer', supported)} / ${count('trainer')}`);
 console.log(`  エネルギー ${count('energy', supported)} / ${count('energy')}`);
 
-const attacks = CATALOG.flatMap(card => card.attacks ?? []).filter(attack => attack.text);
+// 追加分の読み替え（attack-extra.js）もふくめて、動くかどうかはカードの定義で見る
+const attacks = CATALOG.flatMap(card => CARDS[card.id].attacks ?? []).filter(attack => attack.text);
 const sentences = new Map();
 let ok = 0;
 for (const attack of attacks) {
-    const rest = unsupportedSentences(attack.text);
-    if (rest.length === 0) ok++;
+    const rest = attack.supported ? [] : unsupportedSentences(attack.text);
+    if (attack.supported) ok++;
     rest.forEach(sentence => {
         const key = sentence.replace(/\d+/g, 'N');
         sentences.set(key, (sentences.get(key) ?? 0) + 1);

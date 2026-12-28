@@ -20,6 +20,7 @@
 import { CATALOG, LEGACY_IDS } from './cards/catalog.js';
 import { EXTRA_MARKS } from './regulation.js';
 import { compileAttackText } from './cards/attack-effects.js';
+import { EXTRA_RULES, extraWholeText } from './cards/attack-extra.js';
 import { ATTACK_OVERRIDES as OVERRIDES_BASE } from './cards/attack-overrides.js';
 import { ATTACK_OVERRIDES as OVERRIDES_A } from './cards/attack-overrides-a.js';
 import { ATTACK_OVERRIDES as OVERRIDES_B } from './cards/attack-overrides-b.js';
@@ -109,7 +110,8 @@ function buildAttack(card, attack) {
     if (override) return { ...attack, ...override, vstarPower: isVstarPowerText(attack.text), supported: true };
     const vstarPower = isVstarPowerText(attack.text);
     if (!attack.text) return { ...attack, supported: true };
-    const compiled = compileAttackText(attack.text);
+    // 追加分の読み替え（attack-extra.js）は、元の読み替えに失敗したワザだけに使う
+    const compiled = compileAttackText(attack.text) ?? extraWholeText(attack.text) ?? compileAttackText(attack.text, EXTRA_RULES);
     return compiled ? { ...attack, ...compiled, vstarPower, supported: true } : { ...attack, vstarPower, supported: false };
 }
 
