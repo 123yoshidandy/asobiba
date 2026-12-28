@@ -612,8 +612,10 @@ export default class UI {
         // 出せる札がなければ、すべて暗くする（引く）
         const legal = playing ? this.view.legal : drawing ? [] : null;
         const hand = d.hand;
-        // 7枚までは1段。それより多いときは2段にして、1段の枚数を増やす（札は細くなる）
-        const cols = Math.max(7, Math.ceil(hand.length / 2));
+        // 7枚までは1段。それより多いときは2段にして、1段の枚数を増やす（札は細くなる）。
+        // 札が 24px より細くなるときは、段を増やす
+        const fit = Math.max(7, Math.floor((($('#hand').clientWidth || 340) + 4) / 28));
+        const cols = Math.min(fit, Math.max(7, Math.ceil(hand.length / 2)));
         const rows = [];
         for (let i = 0; i < hand.length; i += cols) rows.push(hand.slice(i, i + cols));
         const rowHtml = (cards) => `<div class="hand-row">${cards.map(card => {

@@ -430,3 +430,6 @@ dialog h2:focus-visible { outline: none; }
     .topbar:has(> #home) > .round-info > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
     .topbar:has(> #home) > .round-info .dir { font-size: 11px; }
 }
+
+/* 手札が多いときは、札を小さくして段に分ける（js/ui.js） */
+.hand.many { --hw: min(44px, calc(100cqw / 7)); }

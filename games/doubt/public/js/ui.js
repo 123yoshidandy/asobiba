@@ -732,9 +732,11 @@ export default class UI {
         const d = this.display;
         if (!d) return;
         const hand = d.hand;
-        const rows = Math.max(1, Math.ceil(hand.length / ROW_MAX));
-        const per = Math.ceil(hand.length / rows) || 1;
         const fan = $('#hand');
+        // 狭い欄では1段の枚数を減らして、重なった札も 24px は見えるようにする
+        const rowMax = Math.min(ROW_MAX, Math.max(7, Math.floor(((fan.clientWidth || 340) - 46) / 24) + 1));
+        const rows = Math.max(1, Math.ceil(hand.length / rowMax));
+        const per = Math.ceil(hand.length / rows) || 1;
         fan.className = `hand ${rows >= 3 ? 'dense' : ''}`;
         const selectable = this.canPlay();
         fan.innerHTML = Array.from({ length: rows }, (_, r) => {

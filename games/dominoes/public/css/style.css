@@ -427,3 +427,6 @@ dialog h2:focus-visible { outline: none; }
 .arm-name { color: var(--muted); font-size: 10px; font-weight: 800; white-space: nowrap; }
 .actions .btn.side { flex: 1 1 0; min-width: 0; max-width: 100px; padding: 0 4px; }
 .s-score { flex: none; font-size: 12px; color: var(--gold); }
+
+/* 引いて手牌が増えたら、折り返して全部見せる（--cols は1段の枚数。js/ui.js） */
+.hand { flex-wrap: wrap; --hw: min(46px, calc((100cqw - (var(--cols, 7) - 1) * 4px) / var(--cols, 7) - .1px)); }

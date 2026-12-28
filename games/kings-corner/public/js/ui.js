@@ -633,10 +633,18 @@ export default class UI {
         const playing = this.canPlay();
         const usable = playing ? new Set(this.view.moves.filter(m => m.type === 'place').map(m => m.card)) : null;
         $('#hand').className = `hand ${playing ? 'playable' : ''}`;
-        $('#hand').innerHTML = `<div class="hand-row" style="--n:${Math.max(d.hand.length, 2)}">${d.hand.map(card => {
+        // 重なった札の見える幅が 24px を割るときは、札を小さくして段に分ける
+        const width = $('#hand').clientWidth || 340;
+        const many = d.hand.length > Math.floor((width - Math.min(60, width / 5.2)) / 24) + 1;
+        if (many) $('#hand').className += ' many';
+        const per = many ? Math.floor((width - 44) / 24) + 1 : d.hand.length;
+        const rows = many ? Math.ceil(d.hand.length / per) : 1;
+        const size = Math.ceil(d.hand.length / rows);
+        const cardOf = (card) => {
             const cls = [usable && !usable.has(card) ? 'disabled' : '', this.picked?.card === card ? 'picked' : ''].join(' ');
             return cardHtml(card, { cls, attrs: playing ? 'role="button"' : '' });
-        }).join('')}</div>`;
+        };
+        $('#hand').innerHTML = Array.from({ length: rows }, (_, r) => `<div class="hand-row" style="--n:${Math.max(size, 2)}">${d.hand.slice(r * size, (r + 1) * size).map(cardOf).join('')}</div>`).join('');
         this.markHint();
     }
 

@@ -645,6 +645,9 @@ export default class UI {
         const can = this.canAct();
         const playable = (tile) => this.view.legal.moves.some(m => m.tile === tile);
         $('#hand').className = `hand ${can ? 'playable' : ''}`;
+        // 7枚より多いときは、2段までは牌を細くし、24px より細くなるときは段を増やす
+        const fit = Math.max(7, Math.floor((($('#hand').clientWidth || 340) + 4) / 28));
+        $('#hand').style.setProperty('--cols', Math.min(fit, Math.max(7, Math.ceil(d.hand.length / 2))));
         $('#hand').innerHTML = d.hand.map(tile => {
             const cls = [can && !playable(tile) ? 'disabled' : '', tile === this.picked ? 'picked' : ''].join(' ');
             return tileHtml(tile, { cls, vertical: true, attrs: can ? 'role="button"' : '' });
