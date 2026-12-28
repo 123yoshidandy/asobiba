@@ -31,14 +31,15 @@ export function blockedReason(view, category) {
 }
 
 // ヒントの手（command）をすすめる理由。scores はその人の得点表。言えることがなければ ''
-export function hintReason(scores, dice, command, inOrder = false) {
+// sheets は列ごとの得点表（3列の遊び方で、上段ボーナスがまだの列を見分ける）
+export function hintReason(scores, dice, command, inOrder = false, sheets = [scores]) {
     if (command.type === 'score') {
         // 上から順は、書く欄を選べない（3列の列選びは、理由を添えない）
         if (inOrder) return pointsFor(scores, dice, command.category).bonus > 0 ? 'ヤッツィーボーナスが入る' : '';
         return scoreReason(scores, dice, command.category);
     }
     const kept = dice.filter((d, i) => d > 0 && command.keep?.[i]);
-    return dice.every(d => d > 0) ? keepReason(scores, kept) : '';
+    return dice.every(d => d > 0) ? keepReason(scores, kept, sheets) : '';
 }
 
 function scoreReason(scores, dice, category) {
@@ -55,7 +56,14 @@ function scoreReason(scores, dice, category) {
     return '役がそろっている';
 }
 
-function keepReason(scores, kept) {
+// face の欄が空いていて、上段ボーナスをまだ取っていない得点表があるか
+function bonusAhead(sheets, face) {
+    const category = UPPER[face - 1];
+    return sheets.some(s => s[category] === null
+        && UPPER.reduce((sum, c) => sum + (s[c] ?? 0), 0) < bonusAtOf(isMaxiSheet(s)));
+}
+
+function keepReason(scores, kept, sheets) {
     if (kept.length === 0) return '全部振り直して役を狙う';
     const open = (c) => scores[c] === null;
     const faces = [...new Set(kept)];
@@ -63,7 +71,7 @@ function keepReason(scores, kept) {
         && (open('smallStraight') || open('largeStraight'))) return 'ストレートを狙う';
     if (faces.length === 1 && kept.length >= 2) {
         if (open('yahtzee') && kept.length >= 3) return 'ヤッツィーを狙う';
-        return open(UPPER[faces[0] - 1]) ? '上段ボーナスに近づく' : '同じ目を集める';
+        return bonusAhead(sheets, faces[0]) ? '上段ボーナスに近づく' : '同じ目を集める';
     }
     if (faces.length === 2 && kept.length >= 4 && open('fullHouse')) return 'フルハウスを狙う';
     if (kept.every(d => d >= 4)) return '高い目を残す';

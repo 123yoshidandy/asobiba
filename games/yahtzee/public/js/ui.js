@@ -451,7 +451,7 @@ export default class UI {
         const scores = command.type === 'score'
             ? sheets[command.column ?? 0]
             : Object.fromEntries(Object.keys(sheets[0]).map(c => [c, isOpen(c) ? null : sheets[0][c] ?? 0]));
-        const reason = hintReason(scores, this.view.dice, command, this.view.inOrder);
+        const reason = hintReason(scores, this.view.dice, command, this.view.inOrder, command.type === 'score' ? [scores] : sheets);
         this.toast(reason ? `${text}（${reason}）` : text, reason ? 3000 : undefined);
     }
 

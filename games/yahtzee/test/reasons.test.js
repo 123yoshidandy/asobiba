@@ -30,6 +30,12 @@ describe('ヒントの理由（hintReason）', () => {
         expect(hintReason(scores, [1, 2, 3, 4, 6], { type: 'score', category: 'yahtzee' })).toBe('捨てるならここ');
         expect(hintReason(scores, [1, 2, 3, 4, 6], { type: 'score', category: 'smallStraight' })).toBe('役がそろっている');
     });
+    it('上段ボーナスを取ったあとは、残す理由にボーナスを挙げない', () => {
+        const open = { ...emptyScores(), fours: 16, fives: 25, sixes: 30 };
+        const keep = { type: 'roll', keep: [true, true, false, false, false] };
+        expect(hintReason(open, [3, 3, 1, 5, 6], keep)).toBe('同じ目を集める');
+        expect(hintReason({ ...open, sixes: null }, [3, 3, 1, 5, 6], keep)).toBe('上段ボーナスに近づく');
+    });
     it('残して振る手', () => {
         const roll = (keep) => ({ type: 'roll', keep });
         expect(hintReason(scores, [2, 3, 4, 6, 6], roll([true, true, true, false, false]))).toBe('ストレートを狙う');
