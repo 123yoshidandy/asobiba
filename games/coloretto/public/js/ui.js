@@ -451,8 +451,9 @@ export default class UI {
 
     renderTop() {
         const view = this.view;
-        $('#round-info').innerHTML = `第${view.round}ラウンド${view.lastRound ? '<span class="last-badge">最後</span>' : ''}`;
-        $('#deck').innerHTML = `${cardBackHtml('mini')}<b>${view.deckCount}</b>`;
+        $('#round-info').textContent = `第${view.round}ラウンド`;
+        // 「最後」の印は、狭い画面で右のボタンに重ならないように、山札の行に置く
+        $('#deck').innerHTML = `${cardBackHtml('mini')}<b>${view.deckCount}</b>${view.lastRound ? '<span class="last-badge">最後</span>' : ''}`;
     }
 
     // 集めたカード：色ごとの枚数。プラスの3色は縁取り、マイナスの色は薄く。ジョーカーと +2 は別に
