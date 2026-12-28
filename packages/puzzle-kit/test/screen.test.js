@@ -374,3 +374,28 @@ describe('問題の指定（pickSeed）と、解き直しの記録（retryRecord
         expect(read('t.best')).toEqual({ k: 3 });
     });
 });
+
+describe('協力が解けたときの記録', () => {
+    async function finish(seat) {
+        await load();
+        const player = () => ({ name: 'p', isCPU: false, left: false, hints: 0 });
+        const view = {
+            mode: 'coop', seat, phase: 'end', startAt: Date.now() - 1000, endsAt: null, puzzles: [{ type: 'fake', difficulty: 'easy', puzzle: {} }],
+            index: 1, board: { v: 1 }, owners: null, last: null, solvedAt: [500], players: [player(), player()], ack: 0, canUndo: false
+        };
+        const net = { serverNow: () => Date.now(), isReady: () => true };
+        spies.lobby.onStart({ net, lobby: { matchId: 1 }, getView: () => view, send: () => true });
+        spies.pending.splice(0).forEach(fn => fn()); // 解けた盤面を見せたあと、結果の窓を出す
+        expect($('result-dialog').open).toBe(true);
+    }
+
+    it('観戦の人の端末では、記録が増えない', async () => {
+        await finish(null);
+        expect(read('t.stats')).toBeNull();
+    });
+
+    it('参加した人の端末では、オンラインの回数が増える', async () => {
+        await finish(0);
+        expect(read('t.stats').online.played).toBe(1);
+    });
+});
