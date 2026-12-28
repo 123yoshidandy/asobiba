@@ -23,7 +23,7 @@ describe('強さ', () => {
         expect(strong.stuck + normal.stuck).toBe(0);
         expect(mean(strong.chips[0])).toBeGreaterThan(1030);
         expect(mean(strong.chips[0])).toBeGreaterThan(mean(strong.chips[1]));
-        expect(mean(normal.chips[0])).toBeGreaterThan(1030);
+        expect(mean(normal.chips[0])).toBeGreaterThan(1300);
         expect(mean(normal.chips[0])).toBeGreaterThan(mean(normal.chips[1]));
         expect(mean(normal.chips[0])).toBeGreaterThan(mean(normal.chips[2]));
     }, 60000);

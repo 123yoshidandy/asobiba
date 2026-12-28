@@ -6,7 +6,8 @@
  * パイナップルの捨て札：3通りの残し方の勝つ確率を比べる（やさしいは、場の役だけで選び、3割はでたらめ）
  *
  * 強さ
- * - やさしい：手の強さ（勝つ確率を、相手の数で割った目安）だけで動く。強ければ上げ、まあまあなら合わせ、弱ければ降りる。ポットオッズも位置も見ない。3割ほどはでたらめに動く
+ * - やさしい：始めたばかりの人のように、すぐ合わせて、なかなか降りない。手の強さ（勝つ確率を、相手の数で割った目安）だけで動き、
+ *   上げるのは強い手のときにたまに。ポットオッズも位置も見ない。3割ほどはでたらめに動く
  * - ふつう：勝つ確率と、合わせるのに必要な割合（ポットオッズ）を比べて、コール・フォールド・レイズを選ぶ。位置（あとに動く人が多いほど慎重）、
  *   強い手のバリューベット、ブラインドが上がる終盤の押し出しも使う。相手の手札は「どんな手札でもありうる」として見積もる
  * - つよい：ふつうに加えて、相手の動き（参加する率・上げる率・ベットにフォールドする率）を読む
@@ -22,7 +23,8 @@ import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
-    easy: { kind: 'simple', samples: 40, mistake: 0.3 },
+    // callEdge：降りずに合わせる強さの線。raiseEdge・raiseFreq：強い手で上げる線と割合
+    easy: { kind: 'simple', samples: 40, mistake: 0.3, callEdge: 0.5, raiseEdge: 1.7, raiseFreq: 0.2 },
     normal: {
         kind: 'odds', samples: 90, noise: 0.03, margin: 0.03, early: 0.03, valueEdge: 1.5, raiseEdge: 2, betFreq: 0.7, raiseFreq: 0.6,
         read: false, bluff: 0, trap: 0, steal: false, shove: true
@@ -138,8 +140,8 @@ function decideSimple(game, seat, profile, random) {
         if (roll < 0.8) return { command: passive(lim), equity: a.equity, note: 'でたらめ' };
         return { command: raiseCommand(lim, game.currentBet + Math.max(lim.minTo - game.currentBet, a.pot * 0.5)), equity: a.equity, note: 'でたらめ' };
     }
-    if (a.edge >= 1.7 && random() < 0.8) return { command: raiseCommand(lim, game.currentBet + a.pot * 0.6), equity: a.equity, note: '強い手' };
-    if (a.edge >= 1.05 || lim.toCall === 0) return { command: passive(lim), equity: a.equity, note: 'まあまあの手' };
+    if (a.edge >= profile.raiseEdge && random() < profile.raiseFreq) return { command: raiseCommand(lim, game.currentBet + a.pot * 0.6), equity: a.equity, note: '強い手' };
+    if (a.edge >= profile.callEdge || lim.toCall === 0) return { command: passive(lim), equity: a.equity, note: 'まあまあの手' };
     return { command: giveUp(lim), equity: a.equity, note: '弱い手' };
 }
 
