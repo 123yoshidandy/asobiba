@@ -13,7 +13,7 @@ export const STORAGE_PREFIX = 'dot-numbers.';
 
 export default {
     id: 'dot-numbers',
-    title: '白丸と黒丸',
+    title: 'クロプキ',
     type: dotNumbers,
     bgm: 'dotSong'
 };

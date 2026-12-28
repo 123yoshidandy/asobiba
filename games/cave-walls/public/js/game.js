@@ -13,7 +13,7 @@ export const STORAGE_PREFIX = 'cave-walls.';
 
 export default {
     id: 'cave-walls',
-    title: 'どうくつ見通し',
+    title: 'ケイブ',
     type: caveWalls,
     bgm: 'drippingLantern'
 };

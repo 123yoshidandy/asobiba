@@ -9,7 +9,7 @@ const solveRows = (rows) => {
     return solveFrom(pieces.map(p => p.type), pieces.map(p => p.at));
 };
 
-describe('大駒の脱出のロジック', () => {
+describe('箱入り娘のロジック', () => {
     it('駒は空いているマスへだけ、曲がりながらでも1手で動ける', () => {
         const pieces = parseRows(['BBVV', 'BBVV', 'SSS.', 'SSS.', 'SSSS']);
         const types = pieces.map(p => p.type);

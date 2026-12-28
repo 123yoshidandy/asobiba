@@ -1,4 +1,4 @@
-/* 光線さがしの色：群青の差し色（共通の css/style.css の変数を上書きする） */
+/* ブラックボックスの色：群青の差し色（共通の css/style.css の変数を上書きする） */
 :root {
     --accent: #2f4f9e;
     --accent-strong: #223a78;

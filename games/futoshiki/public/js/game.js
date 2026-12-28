@@ -13,7 +13,7 @@ export const STORAGE_PREFIX = 'futoshiki.';
 
 export default {
     id: 'futoshiki',
-    title: '不等式',
+    title: 'フトシキ',
     type: futoshiki,
     bgm: 'chalkAndBreeze'
 };

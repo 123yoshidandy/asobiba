@@ -1,4 +1,4 @@
-/* 三角と白い四角の色（共通の css/style.css の変数を上書きする）：青緑の差し色 */
+/* シャカシャカの色（共通の css/style.css の変数を上書きする）：青緑の差し色 */
 :root {
     --accent: #1d6f73;
     --accent-strong: #14575a;

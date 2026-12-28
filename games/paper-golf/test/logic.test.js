@@ -4,7 +4,7 @@ import type from '../public/js/puzzles/paper-golf/index.js';
 
 const puzzle = { width: 4, height: 3, balls: [{ cell: 0, strokes: 3 }], holes: [11], water: [] };
 
-describe('紙ゴルフの決まり', () => {
+describe('ヘルゴルフの決まり', () => {
     it('打つたびに1マスずつ短くなり、穴で止まると解ける', () => {
         const state = type.applyInput(puzzle, type.initialState(puzzle), { type: 'go', ball: 0, cell: 3 });
         expect(state.paths).toEqual([[3]]);

@@ -13,7 +13,7 @@ export const STORAGE_PREFIX = 'ray-search.';
 
 export default {
     id: 'ray-search',
-    title: '光線さがし',
+    title: 'ブラックボックス',
     type: raySearch,
     bgm: 'lanterns'
 };

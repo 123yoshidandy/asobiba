@@ -1,5 +1,5 @@
 /**
- * ドミノの区切りのオンライン対戦（早解きレース）の定義（netplay-kit）
+ * ドミノサのオンライン対戦（早解きレース）の定義（netplay-kit）
  * 中身は puzzle-kit の共通の定義（public/js/race-definition.js）で、このゲームの種類（public/js/game.js）の問題を N 問、全員で解く
  */
 

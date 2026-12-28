@@ -1,5 +1,5 @@
 /**
- * 白丸と黒丸（パズルの種類の定義。形は registry.js の先頭のコメント）
+ * クロプキ（パズルの種類の定義。形は registry.js の先頭のコメント）
  */
 
 import { randomInt } from '../../random.js';
@@ -69,7 +69,7 @@ function hint(puzzle, state) {
 
 export default {
     id: 'dot-numbers',
-    name: '白丸と黒丸',
+    name: 'クロプキ',
     rules: [
         '行にも列にも、1 からマスの数（4×4なら 4）までの数字が、1つずつ入ります。',
         '白丸（○）をはさむ2マスは、数の差が 1 です。',

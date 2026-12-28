@@ -13,7 +13,7 @@ export const STORAGE_PREFIX = 'calcudoku.';
 
 export default {
     id: 'calcudoku',
-    title: '計算ナンプレ',
+    title: 'カルクドク',
     type: calcudoku,
     bgm: 'abacusParade'
 };

@@ -8,7 +8,7 @@ export const STORAGE_PREFIX = 'big-block-escape.';
 
 export default {
     id: 'big-block-escape',
-    title: '大駒の脱出',
+    title: '箱入り娘',
     type,
     bgm: 'gardenGate'
 };

@@ -7,7 +7,7 @@ import { errorReason } from '../public/js/puzzles/futoshiki/logic.js';
 import futoshiki from '../public/js/puzzles/futoshiki/index.js';
 import STAGES from '../public/js/puzzles/futoshiki/stages.js';
 
-describe('不等式のロジック', () => {
+describe('フトシキのロジック', () => {
     it('難しさごとの大きさで問題を作る（やさしい4×4・ふつう5×5・むずかしい6×6）', () => {
         expect(Object.fromEntries(Object.entries(SPECS).map(([k, v]) => [k, v.size]))).toEqual({ easy: 4, normal: 5, hard: 6 });
         for (const [difficulty, spec] of Object.entries(SPECS)) {

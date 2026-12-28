@@ -1,4 +1,4 @@
-/* 文字の計算の色（共通の css/style.css の変数を上書きする）：赤紫の差し色 */
+/* 覆面算の色（共通の css/style.css の変数を上書きする）：赤紫の差し色 */
 :root {
     --accent: #8a3d77;
     --accent-strong: #682b59;

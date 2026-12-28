@@ -13,7 +13,7 @@ export const STORAGE_PREFIX = 'binary-grid.';
 
 export default {
     id: 'binary-grid',
-    title: 'ゼロイチならべ',
+    title: 'バイナリパズル',
     type: binaryGrid,
     bgm: 'onOffMarch'
 };

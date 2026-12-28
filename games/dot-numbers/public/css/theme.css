@@ -1,4 +1,4 @@
-/* 白丸と黒丸の色（共通の css/style.css の変数を上書きする）：紫の差し色 */
+/* クロプキの色（共通の css/style.css の変数を上書きする）：紫の差し色 */
 :root {
     --accent: #6d4a9c;
     --accent-strong: #553880;

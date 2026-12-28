@@ -13,7 +13,7 @@ export const STORAGE_PREFIX = 'domino-lines.';
 
 export default {
     id: 'domino-lines',
-    title: 'ドミノの区切り',
+    title: 'ドミノサ',
     type: dominoLines,
     bgm: 'tiles'
 };

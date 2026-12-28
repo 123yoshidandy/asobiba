@@ -1,5 +1,5 @@
 /**
- * ゼロイチならべ（Binary Puzzle）のロジック（DOM に触れない。サーバーとテストも読む）
+ * バイナリパズル（Binary Puzzle）のロジック（DOM に触れない。サーバーとテストも読む）
  *
  * 問題  { size, givens }          size は偶数。givens はマスごとの最初の印（0 空き・1 は「0」・2 は「1」）
  * 状態  { values, notes }         values は最初の印も含むマスごとの印。notes はメモの印（0〜2）

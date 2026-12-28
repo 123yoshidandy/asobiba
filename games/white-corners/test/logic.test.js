@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { generate, countSolutions, violations, propagate } from '../public/js/puzzles/white-corners/logic.js';
 import { bruteCount, isRectangles } from './brute.js';
 
-describe('三角と白い四角のロジック', () => {
+describe('シャカシャカのロジック', () => {
     it('点のまわりの判定は、白のかたまりの面積で確かめた結果と同じ', () => {
         const puzzle = { width: 2, height: 2, cells: [-2, -2, -2, -2] };
         for (let n = 0; n < 625; n++) {

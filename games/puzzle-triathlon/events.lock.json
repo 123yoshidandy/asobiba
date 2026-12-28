@@ -45,9 +45,9 @@
   },
   "futoshiki": {
     "examples.js": "864a58748b145ff3c790a6dfb41850a5a0aac8730a8e9224e99994831e7b9ec6",
-    "index.js": "066a3f68e7a942af421ad7b177a5927f47e8a9ec92c25b14b235950574ad09fa",
-    "logic.js": "51b5caa4ab3b91548e25b8c9f93b7e027fdd014f9d5e6a147611a24930b590fd",
-    "render.js": "15eb4288a99395d7a5f7c5d231b1035bf8af8831da472bd78092fc231ffd569a",
+    "index.js": "81493a0ccb1aab6bef42b81cf5891f85c024f672b9e8e7c54af67d2042e5a329",
+    "logic.js": "fa6c139097e4abc35bbc002ec227a4d40b263c2e78bc55ab1f7a9bd3d2f4cb1f",
+    "render.js": "d660164181d89d5964dcdedd3ecf24222f1089ddb8c23ccbc779ad5334df9c84",
     "stages.js": "103aba76ccaefe5515805a4701488c0a0ac1309ebeac517125150fb6e35434df"
   }
 }

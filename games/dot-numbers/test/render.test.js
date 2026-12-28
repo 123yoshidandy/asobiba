@@ -23,7 +23,7 @@ const byClass = (root, name) => all(root).find(n => (n.attrs.class ?? n.classNam
 const byText = (root, text) => all(root).find(n => n.tag === 'button' && n.children[0] === text);
 const click = (n) => n.listeners.click({});
 
-describe('白丸と黒丸の画面', () => {
+describe('クロプキの画面', () => {
     it('マスを選ばずに数字を押すと、理由を出す', () => {
         const box = node('div');
         const puzzle = { size: 4, givens: new Array(16).fill(0), right: new Array(16).fill(0), down: new Array(16).fill(0) };

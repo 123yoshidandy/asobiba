@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { generate, countSolutions, solvableByReason, SPECS } from '../public/js/puzzles/letter-sums/logic.js';
 
-describe('文字の計算のロジック', () => {
+describe('覆面算のロジック', () => {
     it('どの難しさも答えは1つで、理由つきの推理だけで解ける', () => {
         for (const difficulty of Object.keys(SPECS)) {
             for (let seed = 1; seed <= 10; seed++) {

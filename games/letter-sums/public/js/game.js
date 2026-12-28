@@ -13,7 +13,7 @@ export const STORAGE_PREFIX = 'letter-sums.';
 
 export default {
     id: 'letter-sums',
-    title: '文字の計算',
+    title: '覆面算',
     type: letterSums,
     bgm: 'abacusLane'
 };

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type from '../public/js/puzzles/magnet-poles/index.js';
 
 // 小さい手作りの盤で、遊び方の決まりを確かめる
-describe('磁石の向きの決まり', () => {
+describe('マグネッツの決まり', () => {
     // 横向きの板が2枚
     const puzzle = { width: 2, height: 2, pairs: [1, 0, 3, 2], rows: [[1, 1], [1, 1]], cols: [[1, 1], [1, 1]] };
     const free = { ...puzzle, rows: [[-1, -1], [-1, -1]], cols: [[-1, -1], [-1, -1]] };

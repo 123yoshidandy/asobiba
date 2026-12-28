@@ -4,7 +4,7 @@ import type, { PROBLEMS, buildProblem, solutionState } from '../public/js/puzzle
 
 const all = Object.entries(PROBLEMS).flatMap(([difficulty, list]) => list.map(problem => ({ difficulty, problem })));
 
-describe('七枚板の形', () => {
+describe('タングラムの形', () => {
     it('30題以上あり、id が重ならない', () => {
         expect(all.length).toBeGreaterThanOrEqual(30);
         expect(new Set(all.map(a => a.problem.id)).size).toBe(all.length);

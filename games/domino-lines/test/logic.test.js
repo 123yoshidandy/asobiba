@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { generate, countSolutions, deduce, layout, SPECS } from '../public/js/puzzles/domino-lines/logic.js';
 
-describe('ドミノの区切りのロジック', () => {
+describe('ドミノサのロジック', () => {
     it.each(Object.keys(SPECS))('%s：60問とも、答えは1つ（総当たり）で、推理だけで解ける', (difficulty) => {
         for (let seed = 1; seed <= 60; seed++) {
             const puzzle = generate(seed, difficulty);

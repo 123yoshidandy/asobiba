@@ -1,5 +1,5 @@
 /**
- * 磁石の向き（パズルの種類の定義。形は registry.js の先頭のコメント）
+ * マグネッツ（パズルの種類の定義。形は registry.js の先頭のコメント）
  */
 
 import { randomInt } from '../../random.js';
@@ -64,7 +64,7 @@ function hint(puzzle, state) {
 
 export default {
     id: 'magnet-poles',
-    name: '磁石の向き',
+    name: 'マグネッツ',
     rules: [
         '2マスの板の1枚ずつに、＋と−の磁石か、何もない板（磁石なし）を入れます。磁石は、片方が＋、もう片方が−です。',
         '同じ極どうし（＋と＋、−と−）は、縦や横に隣り合いません。斜めはかまいません。',

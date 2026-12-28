@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type from '../public/js/puzzles/white-corners/index.js';
 
 // 小さい手作りの盤で、遊び方の決まりを確かめる
-describe('三角と白い四角の決まり', () => {
+describe('シャカシャカの決まり', () => {
     const white = { width: 2, height: 2, cells: [-2, -2, -2, -2] };
     const check = (puzzle, values) => type.check(puzzle, { values });
 

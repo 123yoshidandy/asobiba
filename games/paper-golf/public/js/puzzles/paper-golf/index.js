@@ -1,5 +1,5 @@
 /**
- * 紙ゴルフ
+ * ヘルゴルフ
  * すべての玉を、打つたびに1ずつ短くなる打ち方で、別々の穴に入れる。問題・状態の形は logic.js の先頭
  */
 import { generate, search, parse, moves, trace, between, SPECS } from './logic.js';
@@ -28,7 +28,7 @@ const where = (puzzle, c) => `上から${Math.floor(c / puzzle.width) + 1}行目
 
 const paperGolf = {
     id: 'paper-golf',
-    name: '紙ゴルフ',
+    name: 'ヘルゴルフ',
     rules: [
         '玉を打って、すべての玉を穴に入れます。1つの穴に入る玉は1つで、穴はすべて埋まります。玉は縦か横にまっすぐ進み、1打目は書かれた数字と同じマス数です。',
         '打つたびに、進むマス数は1ずつ減ります（3なら、3マス、2マス、1マス）。穴でちょうど止まれば入ります。使い切る前に入ってもかまいません。',

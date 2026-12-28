@@ -4,7 +4,7 @@ import { SPECS, OPEN, ROCK, sight, gridOf, solveGrid, countSolutions } from '../
 
 const small = { width: 3, height: 3, numbers: [3, 0, 0, 0, 0, 0, 0, 0, 3] };
 
-describe('どうくつ見通しの決まり', () => {
+describe('ケイブの決まり', () => {
     it('数字は、自分を含めて岩にぶつかるまでの洞窟を数える', () => {
         const grid = gridOf(small).map(v => (v === OPEN ? OPEN : OPEN));
         grid[2] = ROCK;

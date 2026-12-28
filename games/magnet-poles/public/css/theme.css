@@ -1,4 +1,4 @@
-/* 磁石の向きの色（共通の css/style.css の変数を上書きする）：青の差し色 */
+/* マグネッツの色（共通の css/style.css の変数を上書きする）：青の差し色 */
 :root {
     --accent: #34609b;
     --accent-strong: #264a7a;

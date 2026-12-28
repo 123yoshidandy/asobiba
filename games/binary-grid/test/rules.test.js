@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type from '../public/js/puzzles/binary-grid/index.js';
 
 // 小さい手作りの盤で、遊び方の決まりを確かめる
-describe('ゼロイチならべの決まり', () => {
+describe('バイナリパズルの決まり', () => {
     // 1 は「0」、2 は「1」
     const answer = [1, 2, 1, 2, 2, 1, 2, 1, 1, 1, 2, 2, 2, 2, 1, 1];
     const puzzle = { size: 4, givens: answer.map((v, i) => (i === 0 ? v : 0)) };

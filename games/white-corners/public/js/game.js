@@ -13,7 +13,7 @@ export const STORAGE_PREFIX = 'white-corners.';
 
 export default {
     id: 'white-corners',
-    title: '三角と白い四角',
+    title: 'シャカシャカ',
     type: whiteCorners,
     bgm: 'cornerSong'
 };

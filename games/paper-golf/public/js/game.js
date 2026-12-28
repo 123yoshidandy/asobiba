@@ -13,7 +13,7 @@ export const STORAGE_PREFIX = 'paper-golf.';
 
 export default {
     id: 'paper-golf',
-    title: '紙ゴルフ',
+    title: 'ヘルゴルフ',
     type: paperGolf,
     bgm: 'fairway'
 };

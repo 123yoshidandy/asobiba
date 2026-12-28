@@ -13,7 +13,7 @@ export const STORAGE_PREFIX = 'seven-plates.';
 
 export default {
     id: 'seven-plates',
-    title: '七枚板',
+    title: 'タングラム',
     type: sevenPlates,
     bgm: 'shadowPlay'
 };

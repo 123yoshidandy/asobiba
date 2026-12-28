@@ -1,5 +1,5 @@
 /**
- * 紙ゴルフの画面
+ * ヘルゴルフの画面
  * 玉を押して選ぶと、打てる先に印が出る。印を押すと打つ。選んだ玉（か、その線の先）をもう一度押すと1打戻す
  */
 import { injectStyle, el, svg, observeSize } from '../common/dom.js';

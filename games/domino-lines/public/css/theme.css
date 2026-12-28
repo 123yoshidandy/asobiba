@@ -1,4 +1,4 @@
-/* ドミノの区切りの色：深緑の差し色（共通の css/style.css の変数を上書きする） */
+/* ドミノサの色：深緑の差し色（共通の css/style.css の変数を上書きする） */
 :root {
     --accent: #2f6b4f;
     --accent-strong: #20503a;

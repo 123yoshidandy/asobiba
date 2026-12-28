@@ -1,4 +1,4 @@
-/* 紙ゴルフの色（共通の css/style.css の変数を上書きする）：芝の緑の差し色 */
+/* ヘルゴルフの色（共通の css/style.css の変数を上書きする）：芝の緑の差し色 */
 :root {
     --accent: #2e7d4f;
     --accent-strong: #1f5c39;

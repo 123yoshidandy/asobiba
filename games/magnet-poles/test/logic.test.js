@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { generate, countSolutions, violations, propagate } from '../public/js/puzzles/magnet-poles/logic.js';
 import { bruteCount } from './brute.js';
 
-describe('磁石の向きのロジック', () => {
+describe('マグネッツのロジック', () => {
     it('同じ極の隣り合いと、数の多すぎは、まちがい', () => {
         const puzzle = { width: 2, height: 2, pairs: [1, 0, 3, 2], rows: [[0, -1], [-1, -1]], cols: [[-1, -1], [-1, -1]] };
         expect(violations(puzzle, [1, 2, 0, 0]).cells).toEqual([0]);

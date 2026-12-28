@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { generate, countSolutions, violations, linePatterns, propagate, SPECS } from '../public/js/puzzles/binary-grid/logic.js';
 
-describe('ゼロイチならべのロジック', () => {
+describe('バイナリパズルのロジック', () => {
     it('1列の並びは、同じ数で3つ続かないものだけ', () => {
         expect(linePatterns(4)).toHaveLength(6);
         expect(linePatterns(6)).toHaveLength(14);

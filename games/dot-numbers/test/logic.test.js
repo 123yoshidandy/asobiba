@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { generate, countSolutions, violations, propagate } from '../public/js/puzzles/dot-numbers/logic.js';
 import { bruteCount } from './brute.js';
 
-describe('白丸と黒丸のロジック', () => {
+describe('クロプキのロジック', () => {
     it('丸の決まりを破ると、まちがい', () => {
         const puzzle = { size: 2, right: [1, 0, 0, 0], down: [0, 0, 0, 0], givens: [0, 0, 0, 0] };
         expect(violations(puzzle, [1, 2, 0, 0]).cells).toEqual([]);

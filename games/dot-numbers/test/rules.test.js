@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type from '../public/js/puzzles/dot-numbers/index.js';
 
 // 小さい手作りの盤で、遊び方の決まりを確かめる
-describe('白丸と黒丸の決まり', () => {
+describe('クロプキの決まり', () => {
     const blank = { size: 4, right: new Array(16).fill(0), down: new Array(16).fill(0), givens: new Array(16).fill(0) };
     const errorsOf = (puzzle, marks) => type.check(puzzle, {
         ...type.initialState(puzzle), values: Array.from({ length: puzzle.size ** 2 }, (_, i) => marks[i] ?? 0)

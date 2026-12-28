@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import type from '../public/js/puzzles/letter-sums/index.js';
 
 // 小さい手作りの盤で、遊び方の決まりを確かめる
-describe('文字の計算の決まり', () => {
+describe('覆面算の決まり', () => {
     // あ＋い＝うえ（7＋5＝12）。え だけがはじめから分かる
     const puzzle = { words: ['あ', 'い', 'うえ'], glyphs: ['あ', 'い', 'う', 'え'], givens: [-1, -1, -1, 2] };
     const check = (values) => type.check(puzzle, { values, elim: [0, 0, 0, 0] });

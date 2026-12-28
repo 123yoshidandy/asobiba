@@ -13,7 +13,7 @@ export const STORAGE_PREFIX = 'magnet-poles.';
 
 export default {
     id: 'magnet-poles',
-    title: '磁石の向き',
+    title: 'マグネッツ',
     type: magnetPoles,
     bgm: 'magnetSong'
 };
