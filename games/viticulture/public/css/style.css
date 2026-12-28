@@ -547,6 +547,18 @@ button.recommended { box-shadow: 0 0 0 2px #7fe8ff, 0 0 12px rgba(127, 232, 255,
     .status { flex-wrap: wrap; align-content: center; column-gap: 5px; line-height: 1.2; }
 }
 
+/* 幅の狭い画面：畑の2段目のブドウの字の下が欠けないように、行の高さを詰める */
+@media (max-width: 389px) {
+    .field .f-head { line-height: 13px; }
+    .field .f-vines { row-gap: 1px; margin-top: 0; }
+}
+
+/* 幅の狭い画面：行動の説明とおまけは「…」で切らず、2行で最後まで出す（欄の高さは変えない） */
+@media (max-width: 389px) and (min-height: 600px) {
+    .t-text { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+    .t-text em { white-space: nowrap; }
+}
+
 @media (max-width: 340px) {
     .players { height: 40px; }
     .field { height: 40px; }
