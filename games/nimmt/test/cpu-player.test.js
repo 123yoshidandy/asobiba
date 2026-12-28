@@ -41,7 +41,8 @@ describe('CPU', () => {
         // 26 は6枚目（牛15頭）。1〜9 はどこにも置けないが、牛1頭の列を引き取るだけで済む
         const command = chooseCpuCommand(game, 0, PROFILES.strong);
         expect(command.card).not.toBe(26);
-        setup(game, { hands: [[26, 51, 3, 4, 5, 6, 7, 8, 9, 2]] });
+        // 残り2枚：安全な 51 を先に出す（26 はいま出すと牛15頭を引き取る）
+        setup(game, { hands: [[26, 51], [80, 81]] });
         expect(chooseCpuCommand(game, 0, PROFILES.strong).card).toBe(51);
     });
 
@@ -54,9 +55,9 @@ describe('CPU', () => {
     it('強さの順：やさしい < ふつう < つよい（4人戦。公平なら25%）', () => {
         const easy = runMatches({ games: 100, profiles: ['normal', 'easy', 'easy', 'easy'] });
         expect(easy.wins[0] / easy.finished).toBeGreaterThan(0.7);
-        const strong = runMatches({ games: 400, profiles: ['strong', 'normal', 'normal', 'normal'] });
-        expect(strong.wins[0] / strong.finished).toBeGreaterThan(0.28);
-    });
+        const strong = runMatches({ games: 200, profiles: ['strong', 'normal', 'normal', 'normal'] });
+        expect(strong.wins[0] / strong.finished).toBeGreaterThan(0.55); // 約67%。200局の誤差の幅（約7）より下に置く
+    }, 60000);
 
     it('normalizeLevel：旧い id を読み替える', () => {
         expect(['hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong']);
