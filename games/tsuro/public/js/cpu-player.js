@@ -12,7 +12,8 @@
  * - どうしても脱落するなら、残りの全員を道連れにして引き分けにできる手を選ぶ
  * - 駒を置く：ほかの駒と同じマスに面さない、隅でない印を選ぶ
  * つよい：揺れのない見方（TUNING）。ふつうは同じ見方に、点の揺れと、ときどきの無作為な手を足したもの
- * やさしい：約85%は、置ける手から当てずっぽうに選ぶ（自分から脱落する手は、ルールで置けない）。残りは、ふつうと同じ手
+ * やさしい：始めたばかりの人のように、次の番のことを考えない。生き残れる手のうち、次に置かれるタイルしだいで
+ *   危なくなる場所へ進みがち（15% は、置ける手から無作為）。駒を置く印は、ほとんど当てずっぽう
  */
 
 import { createRandom } from './random.js';
@@ -24,8 +25,10 @@ export { CPU_LEVELS };
 
 // 旧い強さの名前（hard・expert・practice など）を今の3つに読み替える。保存・部屋の復元・画面の選択で使う
 export const normalizeLevel = createNormalizeLevel();
-// やさしいが、ふつうと同じ手を打つ割合（残りは、置ける手から無作為）
+// やさしいが、駒を置く印をふつうと同じに選ぶ割合（残りは無作為）
 const EASY_SENSIBLE = 0.15;
+// やさしいが、置ける手から無作為に打つ割合
+const EASY_RANDOM = 0.15;
 
 // 点の重み（scripts/cpu-match.mjs で勝率を比べて決めた）
 export const TUNING = { kill: 100, safety: 30, hand: 15, oppSafety: 12, edge: 1.5 };
@@ -154,13 +157,38 @@ export function scoreMoves(view, tuning = TUNING) {
     });
 }
 
+// やさしいの手：生き残れる手のうち、その先が最も危ない手
+function poorMove(view, allowed, random) {
+    const seat = view.you;
+    const board = view.board.map(b => b ? { tile: b.tile, rot: b.rot } : null);
+    const markers = markersOf(view.players);
+    const cell = view.players[seat].pos.cell;
+    let best = allowed[0];
+    let bestScore = -Infinity;
+    allowed.forEach(move => {
+        const placed = { tile: move.tile, rot: move.rot };
+        const moves = simulate(board, markers, cell, placed);
+        let score = -1000;
+        if (!moves.some(m => m.seat === seat && m.out)) {
+            const after = applyMoves(board, markers, cell, placed, moves);
+            score = -10 * survival(after.board, after.markers, seat, unseenTiles(after.board, view.players[seat].hand));
+        }
+        score += random();
+        if (score > bestScore) {
+            bestScore = score;
+            best = move;
+        }
+    });
+    return best;
+}
+
 export function chooseMove(view, level) {
     const hint = level === 'hint';
     level = normalizeLevel(level);
     const random = cpuRandom(view);
     const allowed = view.moves.filter(m => m.allowed);
     if (!allowed.length) return null;
-    if (level === 'easy' && random() >= EASY_SENSIBLE) return allowed[Math.floor(random() * allowed.length)];
+    if (level === 'easy') return random() < EASY_RANDOM ? allowed[Math.floor(random() * allowed.length)] : poorMove(view, allowed, random);
     const tuning = hint ? TUNING : level === 'strong' ? STRONG_TUNING : NORMAL_TUNING;
     if (tuning.blunder && random() < tuning.blunder) return allowed[Math.floor(random() * allowed.length)];
     // 同じ点の手は、迷いの乱数で選ぶ（ふつうは、点の揺れも足す）

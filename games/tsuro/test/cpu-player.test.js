@@ -46,7 +46,7 @@ describe('CPU', () => {
 
     it('ふつう・つよいは、やさしいに大きく勝ち越す（2人で60試合）', () => {
         const r = runMatches({ games: 60, levels: ['normal', 'easy'], seedBase: 700 });
-        expect(r.wins[0] / r.finished).toBeGreaterThan(0.6);
+        expect(r.wins[0] / r.finished).toBeGreaterThan(0.68);
         const s = runMatches({ games: 60, levels: ['strong', 'easy'], seedBase: 700 });
         expect(s.wins[0] / s.finished).toBeGreaterThan(0.75);
     });
