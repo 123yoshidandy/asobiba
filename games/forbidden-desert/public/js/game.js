@@ -60,6 +60,9 @@ const MAX_LOGS = 400;
 const isInt = (v) => Number.isInteger(v);
 const isPos = (v) => isInt(v) && v >= 0 && v < CELLS;
 
+// 決まりの版。2 から、同じ人が日よけを2枚使っても、先の日よけは次の手番まで残る。版のない保存は 1 で再現する
+export const RULES_VERSION = 2;
+
 export default class Game {
     // players: [{ name, isCPU }]、options: { seed, level（novice・normal・elite・legendary）, windUp（風速アップ 0〜3。嵐の目盛りの始まりに足す。省くと 0）, roles（役割の key の並び。省くとランダム）}
     constructor(players, options = {}) {
@@ -71,7 +74,8 @@ export default class Game {
         const fixedRoles = Array.isArray(options.roles) && options.roles.length === players.length
             && options.roles.every(k => roleKeys.includes(k)) && new Set(options.roles).size === players.length
             ? [...options.roles] : null;
-        this.options = { seed, level, ...(windUp ? { windUp } : {}), ...(fixedRoles ? { roles: fixedRoles } : {}) };
+        this.rules = options.rules ?? RULES_VERSION;
+        this.options = { seed, level, ...(windUp ? { windUp } : {}), ...(fixedRoles ? { roles: fixedRoles } : {}), ...(this.rules >= 2 ? { rules: this.rules } : {}) };
         this.random = createRandom(seed);
 
         // タイル：裏向きに並べ、真ん中を嵐の目にする
@@ -483,7 +487,7 @@ export default class Game {
                 break;
             }
             case 'shield':
-                this.shields = this.shields.filter(s => s.owner !== seat);
+                if (this.rules < 2) this.shields = this.shields.filter(s => s.owner !== seat);
                 this.shields.push({ tile: me.tile, owner: seat });
                 this.log(`${me.name}が${name}を広げました`);
                 break;
@@ -686,7 +690,7 @@ export default class Game {
     }
 
     static replay(players, options, commands) {
-        const game = new Game(players, options);
+        const game = new Game(players, { rules: 1, ...options });
         commands.forEach(({ playerId, command }, i) => {
             if (!game.applyCommand(playerId, command)) throw new Error(`操作 ${i} を再現できませんでした: ${game.lastError}`);
         });
