@@ -19,7 +19,7 @@ import { gameConfig, resolveFile, startChrome, settle, call } from './layout-che
 import { SIZES } from './layout-check-rules.mjs';
 import { findSave, buildSave, titleSizes } from './end-check-rules.mjs';
 import { LEVELS, RESUME, FINAL, RESULT, NEXT_TEXT, STORAGE_EXPR, simulate, prepare, visibleExpr, clickExpr } from './end-check.mjs';
-import { RATIOS, SCREENS, parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, changedItems, newMarks, needsSecondPress, hintNote, simulationNote, SHEET, sheetPages, PORTAL, cardProblems, screenSmallNote, REVEAL_SELECTOR, REVEAL_SELECTORS, REVEAL_KINDS, REVEAL_LEVEL, revealKind, revealLabel, revealSummary, tapProblems } from './play-shots-rules.mjs';
+import { RATIOS, SCREENS, parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, changedItems, newMarks, needsSecondPress, hintNote, simulationNote, SHEET, sheetPages, PORTAL, cardProblems, screenSmallNote, motionNote, motionProblems, REVEAL_SELECTOR, REVEAL_SELECTORS, REVEAL_KINDS, REVEAL_LEVEL, revealKind, revealLabel, revealSummary, tapProblems } from './play-shots-rules.mjs';
 import { measureSmallText, smallTextSummary, SMALL_TEXT_PX } from './layout-measure.mjs';
 import { listGames, publicDirOf } from './lib/games.mjs';
 import { startStaticServer } from './lib/static-server.mjs';
@@ -473,22 +473,42 @@ function measureCards() {
 }
 
 // press を押し、始まった動きをすべて at ミリ秒で止める。then は止めたまま続けて押し、引き継がれた動きもその時刻で止める
+// 返すのは、止めた動き（element.animate のもの）ごとの、最終位置との差（moved）と、then の前後の位置の差（tapped。引き継がれていなければ null）
 function freezeMotion({ press, at, then }) {
     const shown = (selector) => [...document.querySelectorAll(selector)].find((e) => e.getClientRects().length > 0 && !e.disabled);
     const button = shown(press);
-    if (!button) return false;
+    if (!button) return null;
     window.__shotHold = true;
-    const pause = (time) => document.getAnimations().forEach((animation) => {
+    const center = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+    const distance = (a, b) => Math.round(Math.hypot(a[0] - b[0], a[1] - b[1]));
+    const keyOf = (el) => {
+        const card = el.closest('[data-uid]');
+        return card ? `${card.dataset.uid} ${card === el ? '' : el.className}` : null;
+    };
+    const freeze = (time) => document.getAnimations().flatMap((animation) => {
         animation.pause();
         if (time !== null) animation.currentTime = time;
+        if (animation.constructor.name !== 'Animation') return [];   // CSS の動きは数えない
+        const el = animation.effect.target;
+        const now = animation.currentTime;
+        const position = center(el);
+        animation.currentTime = animation.effect.getComputedTiming().endTime - 1;   // 終わりまで進めると片付くので、直前で測る
+        const end = center(el);
+        animation.currentTime = now;
+        return [{ el, key: keyOf(el), position, moved: distance(position, end) }];
     });
     button.click();
-    pause(at);
+    const before = freeze(at);
+    let tapped = null;
     if (then) {
         shown(then)?.click();
-        pause(null);
+        const after = freeze(null);
+        tapped = before.map((motion) => {
+            const same = after.find((each) => each.el === motion.el || (motion.key !== null && each.key === motion.key));
+            return same ? distance(same.position, motion.position) : null;
+        });
     }
-    return true;
+    return { moved: before.map((motion) => motion.moved), tapped };
 }
 
 // reveal の場面だけ、読み込む前に入れる：__shotHold の間は、時間が来たタイマーを呼ばずにためる（出ている演出を消さず、対局も進めない）
@@ -599,6 +619,7 @@ async function openPage(chrome, baseUrl, game, size) {
         if (!await page.waitFor(() => loaded, 15000)) throw new Error('読み込みが終わらない（15 秒）');
     };
     page.takeErrors = () => [...new Set(errors.splice(0))];
+    page.motion = (on) => chrome.cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: on ? 'no-preference' : 'reduce' }] }, page.sessionId);
     page.resize = (width, height) => chrome.cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 2, mobile: true }, page.sessionId);
     page.capture = async (file, clip) => {
         const { data } = await chrome.cdp('Page.captureScreenshot', { format: 'png', ...(clip ? { clip: { ...clip, scale: 1 }, captureBeyondViewport: true } : {}) }, page.sessionId);
@@ -1013,6 +1034,7 @@ async function shootScreens(page, steps, { add, shot, size }) {
             await page.evaluate(call(holdTimers));
             await page.evaluate(call(watchReveal, hold));
         }
+        await page.motion(Boolean(freeze));   // 画面は「動きを減らす」で開くので、動きを撮る場面だけ外す
         if (freeze) await page.evaluate(call(holdTimers));   // 止めたあと、時間が来たタイマーに片付けさせない
         if (run) await page.evaluate(run);
         for (const selector of [click].flat()) {
@@ -1025,9 +1047,10 @@ async function shootScreens(page, steps, { add, shot, size }) {
             continue;
         }
         if (scroll) await page.evaluate(call(scrollToElement, scroll, 'center'));
+        let motion = null;
         if (freeze) {   // 絵が届いてから押し、動きを決まった時刻で止める
             await page.evaluate(call(settle, 4000));
-            if (!await page.waitFor(() => page.evaluate(call(freezeMotion, freeze)), wait)) {
+            if (!await page.waitFor(async () => { motion = await page.evaluate(call(freezeMotion, freeze)); return Boolean(motion); }, wait)) {
                 await shot(scene, `${name}-missing`, `撮れない：${freeze.press} が見えていない`);
                 continue;
             }
@@ -1039,7 +1062,10 @@ async function shootScreens(page, steps, { add, shot, size }) {
             }
             await sleep(400);
         } else await page.evaluate(call(settle, 3000));
-        await shot(scene, name, '', { measure: size, found: tap ? tapProblems(await page.evaluate(call(measureTargets, tap))) : [] });
+        const found = tap ? tapProblems(await page.evaluate(call(measureTargets, tap))) : [];
+        // 動きの途中は、札が重なって見えるのが当たり前なので、画面は測らない
+        if (motion) await shot(scene, name, motionNote(motion), { found: motionProblems(motion) });
+        else await shot(scene, name, '', { measure: size, found });
         if (hold || freeze) await page.evaluate('window.__shotRelease()');
     }
 }

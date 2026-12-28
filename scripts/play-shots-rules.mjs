@@ -767,3 +767,17 @@ export function formatShots(rows) {
     return ['## 対局の途中と終局の画面', '', '| ゲーム | 場面 | 画像 | 問題 | 備考 |', '|---|---|---|---|---|',
         ...rows.map((r) => `| ${[r.game, r.scene, r.image || '-', r.problems?.join(' / ') || '-', r.note || '-'].map(cell).join(' | ')} |`)].join('\n');
 }
+
+// 動きを止めて撮ったときの備考と問題。moved は止めた動きごとの最終位置との差（px）、tapped は途中で押す前と後の位置の差（押さない場面は null）
+export function motionNote({ moved, tapped }) {
+    if (moved.length === 0) return '';
+    const kept = tapped?.filter((px) => px !== null) ?? [];
+    const tap = kept.length > 0 ? `、押した前後の差 最大 ${Math.max(...kept)}px` : '';
+    return `止めた動き ${moved.length}、最終位置との差 ${moved.join('・')}px${tap}`;
+}
+
+export function motionProblems({ moved, tapped }) {
+    if (moved.length === 0) return ['動きが見つからない'];
+    const lost = tapped?.filter((px) => px === null).length ?? 0;
+    return lost > 0 ? [`押したあとに続かない動きが ${lost}`] : [];
+}

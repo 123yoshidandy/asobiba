@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, changedItems, newMarks, needsSecondPress, hintNote, simulationNote, sheetPages, cardProblems, screenSmallNote, parseSizes, revealKind, revealLabel, revealSummary, vobacaSave, unionSave, TURNING_SAVES, tapProblems } from './play-shots-rules.mjs';
+import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, changedItems, newMarks, needsSecondPress, hintNote, simulationNote, sheetPages, cardProblems, screenSmallNote, parseSizes, revealKind, revealLabel, revealSummary, motionNote, motionProblems, vobacaSave, unionSave, TURNING_SAVES, tapProblems } from './play-shots-rules.mjs';
 import VobacaGame from '../games/vobaca-break/public/js/game.js';
 import { runCpuStep, PROFILES } from '../games/vobaca-break/public/js/cpu-player.js';
 import { CARDS } from '../games/vobaca-break/public/js/cards.js';
@@ -298,4 +298,12 @@ test('ユニオンアリーナの動きの撮影：札を押すと、決めた�
         unionTap(uid, ctx);
         assert.equal(unionButtons(ctx)[button].label, label);
     }
+});
+
+test('動きを止めた撮影の備考と問題', () => {
+    assert.deepEqual(motionProblems({ moved: [], tapped: null }), ['動きが見つからない']);
+    assert.equal(motionNote({ moved: [], tapped: null }), '');
+    assert.equal(motionNote({ moved: [52, 0], tapped: [0, 1] }), '止めた動き 2、最終位置との差 52・0px、押した前後の差 最大 1px');
+    assert.deepEqual(motionProblems({ moved: [52], tapped: [null] }), ['押したあとに続かない動きが 1']);
+    assert.deepEqual(motionProblems({ moved: [52], tapped: null }), []);
 });
