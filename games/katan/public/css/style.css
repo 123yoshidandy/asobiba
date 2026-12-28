@@ -840,6 +840,16 @@ input {
     }
 }
 
+/* さらに狭い札（横にしたスマホの4人戦）では、数を2列×2段にする */
+@container (max-width: 80px) {
+    .player.tile .stats {
+        display: grid;
+        grid-template-columns: auto auto;
+        justify-content: space-between;
+        row-gap: 0;
+    }
+}
+
 .player {
     position: relative;
     display: flex;
