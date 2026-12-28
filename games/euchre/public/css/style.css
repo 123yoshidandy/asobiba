@@ -384,7 +384,8 @@ dialog h2:focus-visible { outline: none; }
 
 /* 高さに余裕のある画面では、ボタンを大きく */
 @media (min-height: 700px) {
-    .actions { height: 60px; }
+    /* 見出し（20px）とボタン（50px）の2段が収まる高さ */
+    .actions { height: 76px; }
     .btn { height: 50px; }
     .me { height: 38px; }
 }
