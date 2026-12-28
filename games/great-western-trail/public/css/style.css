@@ -165,21 +165,21 @@ button:disabled { cursor: default; }
 .trade-area { fill: rgba(80, 60, 30, .12); stroke: rgba(80, 60, 30, .3); stroke-dasharray: 4 4; }
 .trail-line { stroke: #b89766; stroke-width: 8; stroke-linecap: round; }
 .start-node { fill: #c9a774; }
-.node-small { font-size: 11px; text-anchor: middle; fill: #4a3520; }
+.node-small { font-size: max(11px, min(var(--min-font, 11px), 16px)); text-anchor: middle; fill: #4a3520; }
 .kc-node { fill: #7d3b22; stroke: #4a2210; stroke-width: 3; }
 .node-label { font-size: 26px; font-weight: 700; text-anchor: middle; fill: #3a2714; }
 .node-label.light { fill: #fff; }
-.node-label.small { font-size: 17px; }
+.node-label.small { font-size: max(17px, min(var(--min-font, 17px), 19px)); }
 .kc-label { fill: #fff; font-size: 20px; }
 .neutral-node { fill: #f6ecd4; stroke: #6b4a26; stroke-width: 3; }
 .plot-node { fill: rgba(255, 255, 255, .35); stroke: #8a6a40; stroke-width: 2; stroke-dasharray: 5 4; }
 .building-node { stroke: #2a1d14; stroke-width: 2; }
-.risk-mark { font-size: 15px; font-weight: 700; fill: #b5362a; text-anchor: middle; }
+.risk-mark { font-size: max(15px, min(var(--min-font, 15px), 18px)); font-weight: 700; fill: #b5362a; text-anchor: middle; }
 .empty-node { fill: rgba(120, 90, 50, .25); }
 .hazard-node { stroke: #2a1d14; stroke-width: 2; }
 .teepee-node { stroke: #2a1d14; stroke-width: 2; }
 .teepee-door { fill: none; stroke: #f6ecd4; stroke-width: 2; }
-.trade-value { font-size: 15px; font-weight: 700; text-anchor: middle; fill: #6b4a26; }
+.trade-value { font-size: max(15px, min(var(--min-font, 15px), 18px)); font-weight: 700; text-anchor: middle; fill: #6b4a26; }
 .toll { stroke: #2a1d14; stroke-width: 1; }
 .toll-g { fill: #4fbf5f; }
 .toll-b { fill: #1a1a1a; }
@@ -194,9 +194,12 @@ button:disabled { cursor: default; }
 @media (prefers-reduced-motion: reduce) { .target-ring { animation: none; } }
 
 /* 鉄道 */
-.view-rail { overflow: hidden; }
-.rail { width: 100%; height: 100%; }
-.rail-svg { width: 100%; height: 100%; display: block; }
+.view-rail { overflow: hidden; position: relative; }
+.rail { width: 100%; height: 100%; overflow: auto; }
+/* 660×440 の盤を 600px より小さくしない（字が10px を下回るため） */
+.rail-svg { width: max(100%, 600px); height: max(100%, 400px); display: block; }
+.rail.all .rail-svg { width: 100%; height: 100%; }
+.rail-toggle { position: absolute; right: 6px; bottom: 6px; }
 .rail-line { fill: none; stroke: #8f7a5c; stroke-width: 6; stroke-linejoin: round; }
 .rail-spur { fill: none; stroke: #8f7a5c; stroke-width: 3; stroke-dasharray: 4 3; }
 .rail-space { fill: #f1e4c6; stroke: #6b5a40; stroke-width: 1.5; }
@@ -207,14 +210,14 @@ button:disabled { cursor: default; }
 .station.dark { fill: #d8c5a0; stroke: #2a1d14; }
 .station.mine { stroke: #e8a020; stroke-width: 3; }
 .station-vp { font-size: 11px; text-anchor: middle; font-weight: 700; fill: #3a2714; }
-.station-cost { font-size: 10px; text-anchor: middle; fill: #5a4630; }
+.station-cost { font-size: 11px; text-anchor: middle; fill: #5a4630; }
 .master-mark { font-size: 11px; fill: #fff; font-weight: 700; paint-order: stroke; stroke: #8a3a20; stroke-width: 3; text-anchor: middle; }
 .disc-dot { stroke: #1a120c; stroke-width: 1; }
 .crest { fill: #f6ecd4; stroke: #6b4a26; stroke-width: 1.5; }
 .crest.dark { fill: #4a3a2a; stroke: #1a120c; }
 .crest-value { font-size: 12px; font-weight: 700; text-anchor: middle; fill: #3a2714; }
 .crest.dark + .crest-value { fill: #f6ecd4; }
-.city-name { font-size: 9.5px; text-anchor: middle; fill: var(--text); }
+.city-name { font-size: 11px; text-anchor: middle; fill: var(--text); }
 .engine rect { stroke: #1a120c; stroke-width: 1; }
 .engine.active rect { stroke: #fff; stroke-width: 2; }
 [data-space].lit { cursor: pointer; }

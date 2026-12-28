@@ -12,6 +12,8 @@ const MAX_ZOOM = 4;
 const DRAG_PX = 8;
 const PICK_PX = 30;   // 指で選べる大きさ
 const TAP_PX = 22;
+const HOME_SCALE = 0.72;   // 開いたときの倍率（画面の px / 盤の座標）。番地の字が読める大きさ
+const MIN_FONT_PX = 10.4;
 
 export const HAZARD_COLORS = { flood: '#3d7fc4', drought: '#d08a2e', rockfall: '#7d7a74' };
 export const TEEPEE_COLORS = { green: '#3f9a52', blue: '#3a6fc0' };
@@ -101,6 +103,7 @@ export default class BoardView {
                 <path d="M0 0 L-7 -14 A8 8 0 1 1 7 -14 Z" fill="${PLAYER_COLORS[pl.seat]}"/></g></g>`);
         });
         this.dyn.innerHTML = parts.join('');
+        this.follow(spots);
         this.targets = targets.map(id => ({ id, ...posOf(id), r: 26 }));
         this.root.classList.toggle('picking', targets.length > 0);
     }
@@ -162,6 +165,36 @@ export default class BoardView {
         this.apply();
     }
 
+    // 指定した場所の周りを、字が読める倍率で開く
+    home(point) {
+        if (!this.cw || !this.ch) return;
+        const base = this.scale / this.k;
+        this.k = Math.min(MAX_ZOOM, Math.max(1, HOME_SCALE / base));
+        this.cx = point.x;
+        this.cy = point.y;
+        this.apply();
+    }
+
+    isVisible(q, margin = 30) {
+        const s = this.scale;
+        return q.x >= this.vx + margin && q.x <= this.vx + this.cw / s - margin && q.y >= this.vy + margin && q.y <= this.vy + this.ch / s - margin;
+    }
+
+    // 牧場主が画面の外へ動いたら、そこへ寄せる（倍率は変えない）
+    follow(spots) {
+        const prev = this.prevSpots;
+        this.prevSpots = spots;
+        if (!prev || !this.cw || this.k <= 1.01) return;
+        for (const [seat, [x, y]] of spots) {
+            const before = prev.get(seat);
+            if (before && before[0] === x && before[1] === y) continue;
+            if (this.isVisible({ x, y })) continue;
+            this.cx = x;
+            this.cy = y;
+            this.apply();
+        }
+    }
+
     zoomBy(factor, point = { x: this.cx, y: this.cy }) {
         const k = Math.min(MAX_ZOOM, Math.max(1, this.k * factor));
         const ratio = this.k / k;
@@ -171,16 +204,24 @@ export default class BoardView {
         this.apply();
     }
 
-    // 点の集まりが収まるように寄せて拡大する（場所が指で選べるくらいに見えていれば、拡大しない）
+    // 点の集まりが見えるように寄せる（すべて見えて指で選べる大きさなら、そのまま）
     focus(points, maxK = 2.4) {
-        if (!this.cw || 52 * this.scale >= PICK_PX || points.length === 0) return;
+        if (!this.cw || points.length === 0) return;
+        if (52 * this.scale >= PICK_PX && points.every(q => this.isVisible(q))) return;
         const xs = points.map(q => q.x);
         const ys = points.map(q => q.y);
         const base = this.scale / this.k;
-        const fit = Math.min(this.cw / (Math.max(...xs) - Math.min(...xs) + 140), this.ch / (Math.max(...ys) - Math.min(...ys) + 140)) / base;
-        this.k = Math.max(1, Math.min(maxK, fit));
+        const fit = Math.min(this.cw / (Math.max(...xs) - Math.min(...xs) + 100), this.ch / (Math.max(...ys) - Math.min(...ys) + 100)) / base;
+        const low = Math.max(1, PICK_PX / 52 / base);
+        this.k = Math.max(low, Math.min(Math.max(low, maxK, HOME_SCALE / base), fit));
         this.cx = (Math.min(...xs) + Math.max(...xs)) / 2;
         this.cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+        // 収まりきらないときは、最初の点（自分の居る所）が画面に残るようにする
+        const vw = this.cw / this.scale;
+        const vh = this.ch / this.scale;
+        const near = (c, p, half) => Math.min(p + half, Math.max(p - half, c));
+        this.cx = near(this.cx, points[0].x, vw / 2 - 40);
+        this.cy = near(this.cy, points[0].y, vh / 2 - 40);
         this.apply();
     }
 
@@ -197,6 +238,7 @@ export default class BoardView {
         this.vy = this.cy - vh / 2;
         this.svg.setAttribute('viewBox', `${this.vx.toFixed(2)} ${this.vy.toFixed(2)} ${vw.toFixed(2)} ${vh.toFixed(2)}`);
         this.root.classList.toggle('zoomed', this.k > 1.01);
+        this.svg.style.setProperty('--min-font', `${(MIN_FONT_PX / s).toFixed(1)}px`);
     }
 
     toMap(clientX, clientY) {

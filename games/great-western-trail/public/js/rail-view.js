@@ -34,6 +34,20 @@ export default class RailView {
     constructor(root, { onPick } = {}) {
         this.root = root;
         this.onPick = onPick;
+        this.lastKey = '';
+        // 狭い画面では盤を読める大きさにして横に送る。ボタンで全体に切り替える
+        this.toggle = document.createElement('button');
+        this.toggle.type = 'button';
+        this.toggle.className = 'icon-btn small rail-toggle';
+        this.toggle.textContent = '⤢';
+        this.toggle.setAttribute('aria-label', '全体と拡大の切り替え');
+        this.toggle.addEventListener('click', () => {
+            root.classList.toggle('all');
+            this.scrollToSpace();
+        });
+        root.after(this.toggle);
+        // 開いたときにも、見たいマスへ寄せる
+        new ResizeObserver(() => this.scrollToSpace()).observe(root);
         root.addEventListener('click', (event) => {
             const g = event.target.closest('[data-space]');
             if (g && g.classList.contains('lit')) this.onPick?.(Number(g.dataset.space));
@@ -103,6 +117,28 @@ export default class RailView {
                 <rect x="-7" y="-6" width="14" height="10" rx="2" fill="${PLAYER_COLORS[pl.seat]}"/><rect x="-4" y="-11" width="5" height="6" fill="${PLAYER_COLORS[pl.seat]}"/></g>`);
         });
         this.root.innerHTML = `<svg viewBox="0 0 ${RAIL_W} ${RAIL_H}" class="rail-svg" preserveAspectRatio="xMidYMid meet">${parts.join('')}</svg>`;
+
+        // 選ぶ先か、駒が動いた先へ寄せる（変わらなければ、手で送った位置のまま）
+        const engines = state.players.map(pl => pl.engine);
+        const moved = this.engines ? engines.findIndex((x, i) => x !== this.engines[i]) : -1;
+        this.engines = engines;
+        const key = targets.join();
+        if (targets.length > 0 && key !== this.lastKey) this.space = Math.min(...targets);
+        else if (moved >= 0) this.space = engines[moved];
+        else if (this.space !== undefined) return;
+        else this.space = engines[me ?? 0];
+        this.lastKey = key;
+        this.scrollToSpace();
+    }
+
+    scrollToSpace() {
+        if (this.space === undefined || !this.root.clientWidth) return;
+        const svg = this.root.querySelector('svg');
+        if (!svg) return;
+        const p = railPos(this.space);
+        const s = Math.min(svg.clientWidth / RAIL_W, svg.clientHeight / RAIL_H);
+        this.root.scrollLeft = (svg.clientWidth - RAIL_W * s) / 2 + p.x * s - this.root.clientWidth / 2;
+        this.root.scrollTop = (svg.clientHeight - RAIL_H * s) / 2 + p.y * s - this.root.clientHeight / 2;
     }
 }
 

@@ -242,8 +242,10 @@ export default class UI {
         $('#screen-game').hidden = false;
         this.setTab(this.wide.matches ? 'market' : 'trail');
         this.board.resize();
-        this.board.resetZoom();
+        this.board.prevSpots = null;
         this.render();
+        const at = this.state.players[this.view.seat]?.loc;
+        this.board.home(posOf(at && at !== 'KC' ? at : 'start'));
         if (!this.controller.isOnline) this.controller.scheduleCpu();
     }
 
