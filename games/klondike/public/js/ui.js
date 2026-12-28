@@ -846,12 +846,14 @@ export default class UI {
         this.locked = true;
         this.updateActions();
         const step = Motion.ms(AUTO_STEP_MS);
+        const token = this.dealToken;
         for (let i = 0; i < commands.length; i++) {
-            // タイトルへ戻ったら止める（裏で上がって、タイトルの上に結果の窓が出ないように）
-            if (this.game !== game || this.els.game.hidden) break;
+            // タイトルへ戻ったり配り直したりしたら止める（配置を選ぶ間は、前の盤が this.game に残る）
+            if (this.game !== game || this.dealToken !== token || this.els.game.hidden) break;
             this.play(commands[i], { quiet: !step || i % 3 !== 0 });
             if (step) await wait(step);
         }
+        if (this.dealToken !== token) return; // 配り直しの側が、操作を受けるかを決める
         this.locked = false;
         this.updateActions();
     }
