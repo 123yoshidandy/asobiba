@@ -822,6 +822,7 @@ function importFromHash() {
                     settings.tactic = id;
                     saveSettings();
                     renderTitle();
+                    if (!$('screen-tactics').hidden) renderTactics();
                     toast('保存しました。タイトルの「戦術」で選べます');
                     music.play('place');
                 } else if (b.dataset.import === 'edit') {
@@ -843,7 +844,10 @@ function importFromHash() {
                 const b = event.target.closest('[data-import]');
                 if (!b) return;
                 dialog.close();
-                if (b.dataset.import === 'play') playRecord(record, 'replay');
+                // 途中の対戦を保存して片づけてから流す（オンライン中は開かない。前の対戦の席の向きも持ち越さない）
+                if (b.dataset.import !== 'play' || !clearForImport()) return;
+                clearOrigin();
+                playRecord(record, 'replay');
             };
         }
         dialog.showModal();
@@ -1219,6 +1223,7 @@ function setup() {
     $('trial').addEventListener('click', runTrial);
     $('tactic-name').addEventListener('click', () => {
         $('name-input').value = editor.draft.name;
+        $('name-dialog').returnValue = ''; // 前の「決める」が残ると、戻る操作でも名前が変わる
         $('name-dialog').showModal();
     });
     $('name-dialog').addEventListener('close', () => {
@@ -1253,6 +1258,8 @@ function setup() {
     });
     $('submit-home').addEventListener('click', () => online.confirmLeave());
     $('submit').addEventListener('click', submitOnline);
+    // 相手の提出などで画面を描き直しても、選んだ戦術が戻らないように覚える
+    $('submit-tactic').addEventListener('change', (e) => { settings.tactic = e.target.value; saveSettings(); music.play('select'); });
 
     $('again').addEventListener('click', () => {
         $('result-dialog').close();
