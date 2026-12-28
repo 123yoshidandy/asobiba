@@ -336,7 +336,9 @@ export const RENAISSANCE_CARDS = {
         description: 'プレイしたとき、次のうち1つを選ぶ：財宝 +2、またはこのターンにプレイしてまだ場にあるアクションカードを1枚もう一度プレイする',
         count: 10,
         onPlay: (player, game, scepter) => {
-            const actions = [...new Map(player.playArea.filter(isAction).map(card => [card.id, card])).values()];
+            const playedThisTurn = (card) => game.options.rules < 3 || card.playedTurn === game.turnCount;
+            const actions = [...new Map(player.playArea.filter(card => isAction(card) && playedThisTurn(card))
+                .map(card => [card.id, card])).values()];
             game.promptChoose({
                 player,
                 card: scepter,

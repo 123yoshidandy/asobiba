@@ -64,7 +64,8 @@ export const INTRIGUE_CARDS = {
                             purpose: 'lurker-trash',
                             callback: ([index]) => {
                                 const data = candidates[index];
-                                game.supply[data.id]--;
+                                if (game.options.rules >= 3) game.takeFromSupply(data.id);
+                                else game.supply[data.id]--;
                                 game.log(`${player.name}はサプライの${data.name}を廃棄しました`);
                                 game.trashCard(player, new Card(data));
                             }

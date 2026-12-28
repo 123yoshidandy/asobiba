@@ -91,7 +91,8 @@ const TREASURE_PLAY_LAST = ['horn_of_plenty', 'bank', 'crucible', 'pendant'];
 // ゲームクラス
 // 記録の再現の結果が変わる直しは、版を上げて、新しい対局だけに効かせる（版のない保存・部屋は 1）
 // 2：役人を受けた人が、戻す勝利点カードを選ぶ
-export const RULES_VERSION = 2;
+// 3：家臣の捨て札の効果、役人・巾着切り・凶兆の公開、宝の地図の廃棄、笏の対象、そり・物見やぐら、追放、狩人の選択、出資の印、待ち伏せで分かれた山を廃棄
+export const RULES_VERSION = 3;
 
 class Game {
     // cardSets は王国カードを選ぶセット。kingdom を渡すとその王国カードで遊ぶ
@@ -861,6 +862,8 @@ class Game {
             this.log(`辻強盗の効果で、${player.name}の${card.name}は何もしません`);
             return;
         }
+        // このターンにプレイしたかを覚える（笏）
+        card.playedTurn = this.turnCount;
         // 無謀な（特性）：指示を2回行うので、財宝も2倍得る
         // カメレオンの習性で使っているカードがプレイした財宝は、入れ替えない（そのカードの効果ではないため）
         const chameleon = player.chameleonActive;

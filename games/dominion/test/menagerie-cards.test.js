@@ -261,7 +261,7 @@ describe('移動動物園', () => {
             game.resolvePrompt([indexIn(game.pendingPrompt.cards, 'smithy')]);
             expect(ids(player.mats.exile)).toEqual(['smithy']);
             buy('banish', ['GOLD', 'SILVER', 'ESTATE', 'ESTATE']);
-            game.resolvePrompt([0]);
+            game.resolvePrompt([0, 1]);
             expect(ids(player.mats.exile)).toEqual(['estate', 'estate']);
             buy('bargain');
             game.resolvePrompt([0]);

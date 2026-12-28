@@ -587,7 +587,13 @@ function chooseSelection(prompt, game) {
             return cards.map((card, index) => index);
 
         case 'archive':
+        case 'hunter':
             return [highest(cards)];
+
+        case 'banish': {
+            const junk = indicesWhere(cards, isTrashTarget);
+            return junk.length > 0 ? indicesWhere(cards, card => card.id === cards[junk[0]].id) : [];
+        }
 
         case 'annex':
             // 不要なカードは捨て札に残し、山札に混ぜない

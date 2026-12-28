@@ -5,6 +5,7 @@
  */
 
 import { CARD_TYPES } from './card-types.js';
+import { logReveal } from './card-helpers.js';
 
 // 手札のカードを1枚選ばせる共通の選択（手札がなければ何もしない）
 const promptOneFromHand = (game, player, { title, message, confirmLabel, purpose, min = 1, callback }) => {
@@ -340,7 +341,8 @@ export const SEASIDE_CARDS = {
             game.attackOtherPlayers(player, (target) => {
                 const index = target.hand.findIndex(card => card.id === 'copper');
                 if (index < 0) {
-                    game.log(`${target.name}は手札を公開しました（銅貨はありません）`);
+                    if (game.options.rules >= 3) logReveal(game, target, target.hand);
+                    else game.log(`${target.name}は手札を公開しました（銅貨はありません）`);
                     return;
                 }
                 game.discardFromHand(target, [index]);
@@ -454,7 +456,8 @@ export const SEASIDE_CARDS = {
             const index = player.playArea.indexOf(map);
             if (index >= 0) {
                 player.playArea.splice(index, 1);
-                game.trash.push(map);
+                if (game.options.rules >= 3) game.trashCard(player, map);
+                else game.trash.push(map);
                 trashed++;
             }
             const handIndex = player.hand.findIndex(card => card.id === 'treasure_map');

@@ -875,6 +875,7 @@ export const HEXES = {
     ...hex('BAD_OMENS', 'bad_omens', '凶兆', '山札をすべて捨て札にする。捨て札から銅貨を2枚山札の上に置く（なければ公開する）', (player, game) => {
         player.discard.push(...player.deck.splice(0));
         const coppers = player.discard.filter(card => card.id === 'copper').slice(0, 2);
+        if (coppers.length < 2 && game.options.rules >= 3) logReveal(game, player, player.discard, '捨て札');
         coppers.forEach(card => player.discard.splice(player.discard.indexOf(card), 1));
         player.deck.unshift(...coppers);
         game.log(`${player.name}は山札を捨て札にし、銅貨を${coppers.length}枚山札の上に置きました`);

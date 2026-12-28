@@ -3,6 +3,7 @@
  */
 
 import { CARD_TYPES, CARD_SETS } from './card-types.js';
+import { logReveal } from './card-helpers.js';
 import { INTRIGUE_CARDS } from './card-data-intrigue.js';
 import { SEASIDE_CARDS } from './card-data-seaside.js';
 import { PROSPERITY_CARDS, PROSPERITY_BASIC_CARDS } from './card-data-prosperity.js';
@@ -231,11 +232,11 @@ const BASE_KINGDOM_CARDS = {
             const card = player.takeTopCard();
             if (!card) return;
 
-            player.discard.push(card);
+            const discardsProperly = game.options.rules >= 3;
+            if (!discardsProperly) player.discard.push(card);
             game.log(`${player.name}は山札の一番上の${card.name}を捨て札にしました`);
-            if (!isAction(card)) return;
-
-            game.promptConfirm({
+            // 捨てたときの効果（坑道・小道・織工）を先に起こしてから、プレイするかを聞く
+            const offer = () => player.discard.includes(card) && game.promptConfirm({
                 player,
                 card,
                 title: '家臣',
@@ -251,6 +252,12 @@ const BASE_KINGDOM_CARDS = {
                     card.play(player, game);
                 }
             });
+            if (!discardsProperly) {
+                if (isAction(card)) offer();
+                return;
+            }
+            if (isAction(card)) game.runNext(offer);
+            game.discardCards(player, [card]);
         }
     },
     VILLAGE: {
@@ -299,7 +306,8 @@ const BASE_KINGDOM_CARDS = {
             game.attackOtherPlayers(player, (target) => {
                 const victories = target.hand.filter(card => card.isType(CARD_TYPES.VICTORY));
                 if (victories.length === 0) {
-                    game.log(`${target.name}は手札を公開しました（勝利点カードはありません）`);
+                    if (game.options.rules >= 3) logReveal(game, target, target.hand);
+                    else game.log(`${target.name}は手札を公開しました（勝利点カードはありません）`);
                     return;
                 }
                 const putOnDeck = (card) => {

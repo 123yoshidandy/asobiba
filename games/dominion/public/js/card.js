@@ -27,6 +27,8 @@ class Card {
 
     // カードをプレイする（祝宴のように自分自身を扱う効果のため、カード自身も渡す）
     play(player, game) {
+        // このターンにプレイしたかを覚える（笏）
+        if (game) this.playedTurn = game.turnCount;
         // 山に置いたトークン（冒険）とチャンピオンのボーナスを最初に得る
         game?.applyPlayBonuses?.(player, this);
         // このターンにプレイしたアクションの数（共謀者）

@@ -235,6 +235,8 @@ describe('同盟', () => {
         it('狩人は山札の上から3枚のうち、アクション・財宝・勝利点を1枚ずつ手札に加える', () => {
             player.deck = makeCards(['UNDERLING', 'COPPER', 'GOLD', 'ESTATE']);
             play(['HUNTER']);
+            // 財宝が2種類あるので金貨を選ぶ
+            game.resolvePrompt([1]);
             expect(ids(player.hand).sort()).toEqual(['gold', 'underling']);
             expect(ids(player.discard)).toEqual(['copper']);
         });

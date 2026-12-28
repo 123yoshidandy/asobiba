@@ -187,3 +187,111 @@ describe('同点の順位', () => {
         expect(shared.map(entry => resultRank(shared, entry))).toEqual([1, 1]);
     });
 });
+
+describe('画面の文に合わせて直したカード', () => {
+    it('家臣が捨てた坑道は、金貨を獲得できる', () => {
+        const game = scenario(setup(['vassal', 'tunnel'], {}, (g, p) => {
+            p.hand = makeCards(['VASSAL']);
+            p.deck = makeCards(['TUNNEL', 'COPPER']);
+        }), (g) => {
+            playCard(g, 'vassal');
+            answer(g, true);
+        });
+        expect(ids(current(game).discard)).toEqual(['tunnel', 'gold']);
+    });
+
+    it('役人を受けて勝利点カードがないときの公開で、後援者が働く', () => {
+        const game = scenario(setup(['bureaucrat', 'patron'], {}, (g, p) => {
+            p.hand = makeCards(['BUREAUCRAT']);
+            g.getPlayerToLeft(p).hand = makeCards(['PATRON', 'COPPER']);
+        }), (g) => {
+            playCard(g, 'bureaucrat');
+        });
+        expect(game.getPlayerToLeft(current(game)).coffers).toBe(1);
+    });
+
+    it('巾着切りを受けて銅貨がないときの公開で、後援者が働く', () => {
+        const game = scenario(setup(['cutpurse', 'patron'], {}, (g, p) => {
+            p.hand = makeCards(['CUTPURSE']);
+            g.getPlayerToLeft(p).hand = makeCards(['PATRON', 'SILVER']);
+        }), (g) => {
+            playCard(g, 'cutpurse');
+        });
+        expect(game.getPlayerToLeft(current(game)).coffers).toBe(1);
+    });
+
+    it('宝の地図で場から廃棄するときも、廃棄したときの効果が起きる', () => {
+        const game = scenario(setup(['treasure_map', 'priest'], {}, (g, p) => {
+            p.hand = makeCards(['TREASURE_MAP', 'TREASURE_MAP']);
+        }), (g) => {
+            playCard(g, 'treasure_map');
+        });
+        expect(current(game).trashedThisTurn).toBe(2);
+    });
+
+    it('凶兆で銅貨が足りないときは、捨て札を公開する', () => {
+        const game = setup(['patron'], {}, (g, p) => { p.deck = makeCards(['PATRON']); })();
+        game.receiveHex(current(game), 'bad_omens');
+        expect(current(game).coffers).toBe(1);
+    });
+
+    it('笏は、前のターンから場に残る持続カードをプレイし直せない', () => {
+        const game = setup(['scepter', 'wharf'], {}, (g, p) => {
+            p.hand = [];
+            p.playArea = makeCards(['WHARF']);
+        })();
+        const player = current(game);
+        const [scepter] = makeCards(['SCEPTER']);
+        player.playArea.push(scepter);
+        scepter.onPlay(player, game, scepter);
+        expect(game.pendingPrompt.options[1]).toContain('場にない');
+    });
+
+    it('そりは、山札の上に獲得したカードも手札に加えられる', () => {
+        const game = setup(['sleigh', 'armory'], {}, (g, p) => { p.hand = makeCards(['ARMORY', 'SLEIGH']); })();
+        playCard(game, 'armory');
+        pick(game, 'silver');
+        answer(game, [1]);
+        expect(ids(current(game).hand)).toEqual(['silver']);
+    });
+
+    it('物見やぐらは、山札の上に獲得したカードも廃棄できる', () => {
+        const game = setup(['watchtower', 'armory'], {}, (g, p) => { p.hand = makeCards(['ARMORY', 'WATCHTOWER']); })();
+        playCard(game, 'armory');
+        pick(game, 'silver');
+        answer(game, [1]);
+        expect(ids(game.trash)).toContain('silver');
+    });
+
+    it('追放（イベント）は、同じ名前のカードのうち選んだ枚数だけ追放する', () => {
+        const game = setup(['village'], { landscapes: ['banish'] }, (g, p) => { p.hand = makeCards(['ESTATE', 'ESTATE']); })();
+        const player = current(game);
+        player.coins = 4;
+        send(game, { type: 'buyPhase' });
+        send(game, { type: 'buyLandscape', landscapeId: 'banish' });
+        answer(game, [0]);
+        expect(ids(player.mats.exile)).toEqual(['estate']);
+    });
+
+    it('狩人は、アクションが2種類あればどちらを手札に加えるか選べる', () => {
+        const game = setup(['hunter', 'village', 'smithy'], {}, (g, p) => {
+            p.hand = makeCards(['HUNTER']);
+            p.deck = makeCards(['SMITHY', 'VILLAGE', 'COPPER']);
+        })();
+        playCard(game, 'hunter');
+        pick(game, 'village');
+        expect(ids(current(game).hand).sort()).toEqual(['copper', 'village']);
+        expect(ids(current(game).discard)).toEqual(['smithy']);
+    });
+});
+
+describe('待ち伏せと分かれた山', () => {
+    it('騎士の山の上の1枚を廃棄すると、山が1枚減る', () => {
+        const game = setup(['lurker', 'knights'], {}, (g, p) => { p.hand = makeCards(['LURKER']); })();
+        const before = game.supply.knights;
+        playCard(game, 'lurker');
+        answer(game, [0]);
+        answer(game, [game.pendingPrompt.cards.findIndex(card => card.types.includes('knight'))]);
+        expect(game.supply.knights).toBe(before - 1);
+    });
+});

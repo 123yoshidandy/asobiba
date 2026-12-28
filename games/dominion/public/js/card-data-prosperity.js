@@ -71,7 +71,8 @@ export const PROSPERITY_CARDS = {
             game.log(`${player.name}は手札が${player.hand.length}枚になるまで引きました`);
         },
         onOwnGain: (player, game, watchtower, card) => {
-            if (!player.discard.includes(card) && !player.hand.includes(card)) return;
+            const inDeck = game.options.rules >= 3 && player.deck.includes(card);
+            if (!player.discard.includes(card) && !player.hand.includes(card) && !inDeck) return;
             game.promptChoose({
                 player,
                 card,

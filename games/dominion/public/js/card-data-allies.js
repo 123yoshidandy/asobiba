@@ -47,6 +47,39 @@ const playFrom = (game, player, card) => {
     }
 };
 
+// 種類ごとに1枚ずつ、最大で何枚取れるか
+const matchCount = (cards, types) => {
+    if (types.length === 0) return 0;
+    const [type, ...rest] = types;
+    return Math.max(matchCount(cards, rest),
+        ...cards.filter(card => card.isType(type)).map(card => 1 + matchCount(cards.filter(other => other !== card), rest)));
+};
+
+// 狩人：種類の順に1枚ずつ手札に加え、残りを捨て札にする。名前の違う候補があるときは選ぶ
+const takeByType = (game, player, cards, types, taken) => {
+    const left = cards.filter(card => !taken.includes(card));
+    if (types.length === 0) {
+        player.hand.push(...taken);
+        if (taken.length > 0) game.log(`${player.name}は${names(taken)}を手札に加えました`);
+        game.discardCards(player, left);
+        return;
+    }
+    const [type, ...rest] = types;
+    const total = matchCount(left, types);
+    // ほかの種類で取れる枚数が減らないものだけが候補
+    const candidates = left.filter(card => card.isType(type) && 1 + matchCount(left.filter(other => other !== card), rest) === total);
+    const take = (card) => takeByType(game, player, cards, rest, card ? [...taken, card] : taken);
+    if (new Set(candidates.map(card => card.id)).size <= 1) {
+        take(candidates[0]);
+        return;
+    }
+    game.promptSelect({
+        player, cards: candidates, min: 1, max: 1, title: '狩人', message: '手札に加えるカードを選んでください。',
+        confirmLabel: '加える', purpose: 'hunter',
+        callback: ([index]) => take(candidates[index])
+    });
+};
+
 // 4種で1山の山（4枚ずつ、この順に上から重ねる）
 const rotatingPile = (ids) => ids.flatMap(id => Array(4).fill(id));
 
@@ -858,6 +891,10 @@ export const ALLIES_CARDS = {
             const cards = takeTopCards(player, 3);
             if (cards.length === 0) return;
             logReveal(game, player, cards, '山札の上から3枚');
+            if (game.options.rules >= 3) {
+                takeByType(game, player, cards, [ACTION, TREASURE, VICTORY], []);
+                return;
+            }
             const taken = [];
             [ACTION, TREASURE, VICTORY].forEach(type => {
                 const card = cards.filter(c => !taken.includes(c) && c.isType(type)).sort((a, b) => b.cost - a.cost)[0];

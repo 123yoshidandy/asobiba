@@ -90,7 +90,8 @@ export const MENAGERIE_CARDS = {
         nonSupplyPiles: HORSES,
         onPlay: (player, game) => gainHorses(game, player, 2),
         onOwnGain: (player, game, sleigh, card) => {
-            if (!player.discard.includes(card)) return;
+            const elsewhere = game.options.rules >= 3 && (player.hand.includes(card) || player.deck.includes(card));
+            if (!player.discard.includes(card) && !elsewhere) return;
             game.promptChoose({
                 player, card, options: ['使わない', '手札に加える', '山札の上に置く'],
                 title: 'そり', message: `そりを捨てて、獲得した${card.name}をどこに置きますか？`, purpose: 'sleigh',
@@ -629,6 +630,7 @@ export const MENAGERIE_EVENTS = {
                     callback: ([i]) => {
                         const card = actions[i];
                         player.mats.exile.splice(player.mats.exile.indexOf(card), 1);
+                        if (game.options.rules >= 3) card.invested = false;
                         player.deck.unshift(card);
                         game.log(`${player.name}は追放マットの${card.name}を山札の上に置きました`);
                     }
@@ -639,7 +641,11 @@ export const MENAGERIE_EVENTS = {
     ...event('BANISH', {
         id: 'banish', name: '追放', cost: 4,
         description: '手札の同じ名前のカードを好きな枚数追放する',
-        onBuy: (player, game) => promptFromHand(game, player, {
+        onBuy: (player, game) => game.options.rules >= 3 ? promptFromHand(game, player, {
+            min: 0, max: player.hand.length, title: '追放', confirmLabel: '追放する', purpose: 'banish',
+            message: '追放する同じ名前のカードを、好きな枚数選んでください（違う名前を混ぜると、左端の名前だけ追放します）。',
+            callback: (cards) => cards.filter(c => c.id === cards[0].id).forEach(c => game.exileCard(player, c))
+        }) : promptFromHand(game, player, {
             min: 0, title: '追放', message: '追放するカードを1枚選んでください。同じ名前のカードをすべて追放します。', confirmLabel: '追放する', purpose: 'banish',
             callback: ([card]) => {
                 if (!card) return;

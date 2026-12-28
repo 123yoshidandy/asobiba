@@ -42,6 +42,7 @@ const menagerieMethods = {
             callback: (yes) => {
                 if (!yes) return;
                 copies.forEach(exiled => player.mats.exile.splice(player.mats.exile.indexOf(exiled), 1));
+                if (this.options.rules >= 3) copies.forEach(exiled => { exiled.invested = false; });
                 player.discard.push(...copies);
                 this.log(`${player.name}は追放マットの${card.name}を${copies.length}枚捨て札にしました`);
             }
