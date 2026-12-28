@@ -1,0 +1,46 @@
+name: Variant Open
+
+# 一覧の遊び方のリンク（#asobi=名前）で開くと、その遊び方が選ばれることを全件で確かめる（scripts/variant-open-check.mjs）
+# 手で流すだけで、公開は止めない
+#   gh workflow run variant-open.yml                        全ゲーム
+#   gh workflow run variant-open.yml -f games="chess wordle"  ゲームを指定
+on:
+  workflow_dispatch:
+    inputs:
+      games:
+        description: 対象のゲーム（空白区切り。空なら全部）
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  open:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup
+      - name: Warm up Chrome
+        run: |
+          google-chrome --version
+          google-chrome --no-sandbox --disable-dev-shm-usage --disable-gpu --headless=new --user-data-dir="$RUNNER_TEMP/chrome-warmup" --dump-dom about:blank > /dev/null || true
+      - name: Build site
+        run: node scripts/build-site.mjs
+      - name: Check
+        env:
+          GAMES: ${{ inputs.games }}
+          SHARD: ${{ matrix.shard }}
+        run: |
+          read -r -a games <<< "$GAMES"
+          shard=(--shard "$SHARD/4")
+          if [ "${#games[@]}" -gt 0 ]; then
+            if [ "$SHARD" != "1" ]; then echo "ゲームを指定したときは、1つ目だけで流す"; exit 0; fi
+            shard=()
+          fi
+          node scripts/variant-open-check.mjs "${games[@]}" "${shard[@]}" --site _site --jobs 3
