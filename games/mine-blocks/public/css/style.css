@@ -2453,3 +2453,6 @@ body.is-top {
 @media (max-width: 340px) {
     .app-header .buttons { gap: 1px; }
 }
+
+/* 一時停止中は、盤が透けないように塗りつぶし、ほかのどの画面よりも手前に出す */
+.modal.pause-modal { z-index: 3000; background-color: #0e112e; backdrop-filter: none; }

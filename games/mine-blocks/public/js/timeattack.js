@@ -132,6 +132,7 @@ function startAttack(mode) {
         active: true, finished: false, mode, runSeed, seeds: attackSeeds(runSeed),
         index: 0, assistUsed: 0, splits: [], startedAt: now, lastSplitAt: now
     });
+    dropPause();
     elements.clearModal.classList.remove('active');
     elements.attackModal.classList.remove('active');
 
@@ -148,6 +149,7 @@ function stopAttack() {
     clearInterval(attackState.intervalId);
     attackState.intervalId = null;
     attackState.active = false;
+    dropPause();
     elements.attackModal.classList.remove('active');
     updateModeDisplay();
 }
@@ -233,7 +235,7 @@ function finishAttack(completed) {
 function updateAttackDisplay() {
     if (!attackState.active) return;
     const mode = ATTACK_MODES[attackState.mode];
-    const elapsed = attackState.finished ? attackState.lastSplitAt - attackState.startedAt : Date.now() - attackState.startedAt;
+    const elapsed = attackState.finished ? attackState.lastSplitAt - attackState.startedAt : timedNow() - attackState.startedAt;
     elements.attackTime.textContent = formatAttackTime(elapsed);
     elements.attackProgress.textContent = `${Math.min(attackState.index + 1, ATTACK_PUZZLES)}/${ATTACK_PUZZLES}`;
     elements.attackAssistStat.hidden = mode.assists === 0;

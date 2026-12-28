@@ -25,6 +25,7 @@ function startChallenge() {
     challengeState.solved = 0;
     challengeState.startedAt = Date.now();
     challengeState.deadline = Date.now() + CHALLENGE_INITIAL_TIME * 1000;
+    dropPause();
 
     elements.clearModal.classList.remove('active');
     elements.challengeModal.classList.remove('active');
@@ -42,6 +43,7 @@ function stopChallenge() {
     clearInterval(challengeState.intervalId);
     challengeState.intervalId = null;
     challengeState.active = false;
+    dropPause();
 
     elements.challengeModal.classList.remove('active');
     updateModeDisplay();
@@ -78,7 +80,7 @@ function showChallengeBonus() {
 function tickChallenge() {
     updateChallengeDisplay();
 
-    if (Date.now() >= challengeState.deadline) {
+    if (timedNow() >= challengeState.deadline) {
         finishChallenge();
     }
 }
@@ -105,7 +107,7 @@ function isChallengeRunning() {
 
 // 残り秒数を返す（切り上げ、0未満にはしない）
 function getChallengeRemainingSeconds() {
-    return Math.max(0, Math.ceil((challengeState.deadline - Date.now()) / 1000));
+    return Math.max(0, Math.ceil((challengeState.deadline - timedNow()) / 1000));
 }
 
 // 残り時間と解いた数の表示を更新

@@ -212,6 +212,15 @@
             </div>
         </div>
 
+        <!-- 一時停止：チャレンジとタイムアタックは、画面が隠れたら時間を止める（盤は覆って見せない） -->
+        <div class="modal pause-modal" id="pauseModal">
+            <div class="modal-content" role="dialog" aria-labelledby="pauseTitle">
+                <h2 id="pauseTitle">一時停止中</h2>
+                <p class="result-note">時間を止めています</p>
+                <button type="button" id="pauseResume" class="primary-button">続ける</button>
+            </div>
+        </div>
+
         <!-- タイムアタックのモード選択：旗なし・お助け1回（ベストタイムはこの端末に保存） -->
         <div class="modal" id="attackPicker">
             <div class="modal-content" role="dialog" aria-labelledby="attackPickerTitle">
@@ -396,7 +405,7 @@
 
                 <section class="hint-slide">
                     <h3>タイムアタック</h3>
-                    <p>トップ画面の「タイムアタック」から。続けて5問を解き終えるまでのタイムを競います。ベストタイムはこの端末に残ります。</p>
+                    <p>トップ画面の「タイムアタック」から。続けて5問を解き終えるまでのタイムを競います。ベストタイムはこの端末に残ります。チャレンジとタイムアタックは、ほかの画面に移ると時間が止まり、「続ける」を押すと再開します。</p>
                     <div data-pic="attack"></div>
                     <ul class="hint-tips">
                         <li><span class="tip-icon tip-timer"></span><b>旗なし</b>：降参（旗のボタン）もおすすめの手も使えません</li>
@@ -429,6 +438,7 @@
     <script src="js/interaction.js"></script>
     <script src="js/challenge.js"></script>
     <script src="js/timeattack.js"></script>
+    <script src="js/pause.js"></script>
     <script src="js/help-pictures.js"></script>
     <script src="js/hint.js"></script>
     <script src="js/assist.js"></script>
