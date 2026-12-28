@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { runCpuStep } from '../public/js/cpu-player.js';
 import { CATALOG } from '../public/js/cards/catalog.js';
-import { arrange, makeCard, startedGame } from './helpers.js';
+import { arrange, C, makeCard, startedGame } from './helpers.js';
 
 const FIRE = 'basic-fire-energy';
 const WATER = 'basic-water-energy';
@@ -96,5 +96,67 @@ describe('CPU の選び方', () => {
         answerByCpu(game, me);
         // アミュレットの3枚と、次の自分の番の最初の1枚
         expect(player.hand).toHaveLength(4);
+    });
+
+    // 使う側の番に、対戦相手の手札・山札・場を決めて、ワザを使わせる
+    function attackWith(game, me, index = 0) {
+        expect(game.applyCommand(me, { type: 'attack', index })).toBe(true);
+        answerByCpu(game, me);
+    }
+
+    it('相手の手札は、相手がいちばん困るもの（サポート）から山札にもどす', () => {
+        const research = idByName('博士の研究');
+        const { game, me, rival } = scene({ active: { id: 'SV9-059', energies: ['basic-darkness-energy', WATER] } });
+        rival.hand = [C.potion, research].map(id => makeCard(game, id));
+        attackWith(game, me);
+        expect(idsOf(rival.hand)).toContain(C.potion);
+        expect(idsOf(rival.hand)).not.toContain(research);
+    });
+
+    it('相手の山札の上が相手のほしいカードなら、切る', () => {
+        const research = idByName('博士の研究');
+        const { game, me, rival } = scene({ active: { id: 'SV6a-033', energies: [WATER] } });
+        rival.deck = [research, WATER].map(id => makeCard(game, id));
+        attackWith(game, me);
+        expect(game.logs.map(log => log.text)).toContain(`${rival.name}の山札を切った`);
+    });
+
+    it('サポートを借りるワザは、使いたいサポートを使う', () => {
+        const research = idByName('博士の研究');
+        const { game, me, player, rival } = scene({ active: { id: 'SV5M-031', energies: [WATER] }, deck: Array(20).fill(WATER) });
+        rival.hand = [makeCard(game, research)];
+        attackWith(game, me);
+        // 「博士の研究」は、手札を捨てて7枚引く
+        expect(player.hand).toHaveLength(7);
+    });
+
+    it('ダメカンののせ替えは、相手をきぜつさせられるときに使う', () => {
+        const { game, me, player, rival } = scene({ active: { id: 'SV6-049', energies: ['basic-psychic-energy'] }, opponent: { id: LATIOS, damage: 50 } });
+        rival.bench[0].damage = 50; // ヤクデは残りHP30
+        const victim = rival.bench[0];
+        attackWith(game, me);
+        expect(rival.bench).not.toContain(victim);
+        expect(player.prizes).toHaveLength(5);
+    });
+
+    it('回復は、ダメージのいちばん多いポケモンに使う', () => {
+        const { game, me, player } = scene({ active: { id: CENTIPEDE, damage: 10 }, bench: [{ id: LATIOS, damage: 90 }] });
+        const card = game.cardOf(makeCard(game, 'SV1S-008'));
+        game.run(null, () => card.ability.use(game, player, player.active));
+        answerByCpu(game, me);
+        expect(player.bench[0].damage).toBe(0);
+        expect(player.active.damage).toBe(10);
+    });
+
+    it('「ヘビーバトン」がついたポケモンがきぜつしたら、エネルギーを3枚ともベンチに移す', () => {
+        const { game, me, player } = scene({
+            active: { id: 'M1L-022', damage: 60, energies: [WATER, WATER, WATER], tool: idByName('ヘビーバトン') },
+            bench: [CENTIPEDE]
+        });
+        expect(game.applyCommand(me, { type: 'endTurn' })).toBe(true);
+        game.players[1 - me].active.energies = [WATER, 'basic-psychic-energy', WATER].map(id => makeCard(game, id));
+        expect(game.applyCommand(1 - me, { type: 'attack', index: 0 })).toBe(true);
+        answerByCpu(game, me);
+        expect(player.bench[0]?.energies ?? player.active.energies).toHaveLength(3);
     });
 });

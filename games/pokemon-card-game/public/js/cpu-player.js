@@ -970,11 +970,31 @@ const STRIP_PURPOSES = new Set(['discard-opponent-energy', 'crushing-hammer-ener
 // ついているエネルギーを手放す選択（自分のもの）
 const GIVE_UP_PURPOSES = new Set(['retreat-energy', 'discard-own-energy', 'move-energy']);
 
+// 相手の手札を選んで、捨てる・山札にもどす選択
+const OPPONENT_HAND_PURPOSES = new Set(['discard-opponent-hand', 'opponent-hand-to-bottom']);
+
 // 盤面を見て答える選択。当てはまらなければ null
 function answerByBoard(game, player, prompt) {
     const { purpose, type, min, max } = prompt;
+    // 効果が、盤面を見た答え（cpuPlan）を持っていれば、それを使う
+    if (prompt.cpuPlan) return prompt.cpuPlan(game);
+    const opponent = game.opponentOf(player);
+    // 相手の山札の上が、相手のほしいカードなら切る
+    if (purpose === 'optional-shuffle') return opponent.deck.length > 0 && threatValue(game, opponent, opponent.deck[0]) >= 60;
     if (purpose === 'discard-stadium') return Boolean(game.stadium) && game.stadium.owner !== player.id;
     if (type !== 'cards' || max === 0) return null;
+    // 相手の手札は、相手がいちばん困るものから上限まで
+    if (OPPONENT_HAND_PURPOSES.has(purpose)) {
+        const scores = prompt.cards.map(inst => threatValue(game, opponent, inst));
+        return scores.map((_, index) => index).sort((a, b) => scores[b] - scores[a] || a - b).slice(0, max).sort((a, b) => a - b);
+    }
+    // 借りるサポートは、今使いたいもの。なければ使わない
+    if (purpose === 'copy-supporter') {
+        let index = prompt.cards.findIndex(inst => game.cardOf(inst).cpuWants?.(game, player));
+        // 手札が少なければ、山札を引くサポート
+        if (index < 0 && player.hand.length <= 3) index = prompt.cards.findIndex(inst => ['ゼイユ', 'リーリエの決心'].includes(game.cardName(inst)));
+        return index < 0 ? [] : [index];
+    }
     if (ATTACH_PURPOSES.has(purpose)) {
         return prompt.cards.every(inst => game.cardOf(inst).kind === 'energy') ? pickEnergies(game, player, prompt) : null;
     }
@@ -992,6 +1012,16 @@ function answerByBoard(game, player, prompt) {
         return scores.map((_, index) => index).sort((a, b) => scores[a] - scores[b] || a - b).slice(0, min).sort((a, b) => a - b);
     }
     return null;
+}
+
+// 相手（owner）にとって、そのカードがどれだけほしいか。手札に残したい値に、次の番に使えることを足す
+function threatValue(game, owner, inst) {
+    const card = game.cardOf(inst);
+    let value = keepValue(game, owner, inst);
+    // サポートを使った後でも、相手は次の番にまた使える
+    if (card.trainerType === 'supporter' && game.turnState.supporterPlayed) value += 20;
+    if (card.kind === 'energy' && game.inPlay(owner).some(pokemon => energyScore(game, owner, pokemon, inst) > 0)) value += 15;
+    return value;
 }
 
 // 場のポケモンについているエネルギーから count 枚。harm：1 なら持ち主がいちばん困るもの、-1 なら困らないものから
@@ -1236,7 +1266,8 @@ function answerPrompt(game, prompt) {
         if (answer) return answer;
     }
     // 「やさしい」のほかは、効果が決まった答え方を持たない（先頭から選ぶだけの）選択を、盤面を見て答える
-    if (!easyAnswers && (!prompt.cpuAnswer || prompt.cpuDefault)) {
+    //   相手の手札を選ぶ効果は、決まった答え方があっても、中身を見て選び直す
+    if (!easyAnswers && (!prompt.cpuAnswer || prompt.cpuDefault || OPPONENT_HAND_PURPOSES.has(prompt.purpose))) {
         const better = answerByBoard(game, player, prompt);
         if (better !== null) return better;
     }

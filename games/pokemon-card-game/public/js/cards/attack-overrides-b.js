@@ -77,6 +77,20 @@ function moveCounters(game, from, to, count) {
     game.moveCounters(from, to, count * 10);
 }
 
+// CPU 用：ダメカンをのせ替えて相手をきぜつさせる手 { source, target, count }（なければ null）。サイドの多い相手を、少ない個数で
+function knockOutByMoving(game, sources, targets) {
+    let best = null;
+    targets.forEach(target => {
+        const count = Math.ceil((game.maxHp(target) - target.damage) / 10);
+        if (count <= 0) return; // もうきぜつする
+        sources.filter(source => source !== target && counters(source) >= count).forEach(source => {
+            const value = game.prizeValue(game.topCard(target)) * 1000 - count;
+            if (!best || value > best.value) best = { source, target, count, value };
+        });
+    });
+    return best;
+}
+
 // ポケモンについているエネルギーを、持ち主の手札・山札・トラッシュに動かす
 //   （本体の game.removeEnergy が、効果を受けないポケモンと、手札にもどせないポケモンを見る）
 function moveEnergiesOff(game, pokemon, insts, to = 'discard') {
@@ -1097,9 +1111,12 @@ export const ATTACK_OVERRIDES = {
                 const affected = game.inPlay(opponent).filter(pokemon => canAffect(ctx, pokemon, 'moveCounters'));
                 const sources = affected.filter(pokemon => pokemon.damage > 0);
                 if (sources.length === 0 || affected.length < 2) return;
+                // CPU は、のせ替えて相手をきぜつさせられるときだけ動かす
+                const plan = knockOutByMoving(game, sources, affected);
                 game.promptPokemon({
                     player,
                     pokemon: sources,
+                    cpuPlan: () => (plan ? [sources.indexOf(plan.source)] : []),
                     min: 0,
                     max: 1,
                     title: 'ダメカンをのせ替える元の相手のポケモンを選ぶ（終えるなら選ばない）',
@@ -1111,9 +1128,11 @@ export const ATTACK_OVERRIDES = {
                             options: indicesUpTo(counters(source)).map(n => `${n + 1}個`),
                             title: 'のせ替えるダメカンの数を選ぶ',
                             purpose: 'choose-count',
+                            ...(plan?.source === source ? { cpuPlan: () => [plan.count - 1] } : {}),
                             callback: ([index]) => game.promptPokemon({
                                 player,
                                 pokemon: affected.filter(pokemon => pokemon !== source),
+                                ...(plan?.source === source ? { cpuPlan: () => [affected.filter(pokemon => pokemon !== source).indexOf(plan.target)] } : {}),
                                 min: 1,
                                 max: 1,
                                 title: 'ダメカンをのせ替える先の相手のポケモンを選ぶ',
