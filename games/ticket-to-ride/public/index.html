@@ -68,7 +68,10 @@
                 <button id="open-help-game" class="icon-btn" aria-label="遊び方" title="遊び方"></button>
                 <a class="icon-btn feedback-link" href="../feedback/?game=ticket-to-ride" target="_blank" rel="noopener" aria-label="要望・不具合" title="要望・不具合"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 12h-2v-2h2v2zm0-4h-2V6h2v4z"/></svg></a>
             </div>
-            <div id="map" class="map"></div>
+            <div class="map-wrap">
+                <div id="map" class="map"></div>
+                <button id="map-fit" type="button" class="map-fit" aria-label="全体と拡大の切り替え" aria-pressed="false">⤢</button>
+            </div>
             <div id="market" class="market"></div>
             <div id="hand" class="hand"></div>
             <div id="prompt" class="prompt"></div>
@@ -79,6 +82,8 @@
     <!-- 目的地を選ぶ -->
     <dialog id="choose" closedby="none" class="sheet-dialog">
         <h2 id="choose-title" tabindex="-1" autofocus></h2>
+        <!-- 閉じられない画面なので、サウンドの切り替えをここにも置く -->
+        <button type="button" class="icon-btn sound-toggle choose-sound" aria-pressed="true" aria-label="サウンド" title="サウンド"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/><path class="sound-off" d="M3 3l18 18"/></svg></button>
         <div id="choose-map" class="choose-map"></div>
         <div id="choose-list" class="ticket-list"></div>
         <div class="buttons"><button id="choose-ok" class="btn primary">残す</button></div>

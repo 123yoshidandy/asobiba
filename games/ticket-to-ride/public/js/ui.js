@@ -5,8 +5,8 @@
 
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame, CPU_STEP_DELAY_MS } from './game-controller.js';
 import { MIN_PLAYERS, MAX_PLAYERS, DECK_SLOT, routeBlockReason, paymentOptions, missingCards, connected, normalizeLevel } from './game.js';
-import { CITIES, ROUTES, TICKETS, COLORS, LOCO, COLOR_NAMES, ROUTE_POINTS } from './map.js';
-import { mapSvg, cardSvg, nearestRoute, PLAYER_COLORS, LINE_ICONS } from './art.js';
+import { CITIES, ROUTES, TICKETS, COLORS, LOCO, COLOR_NAMES, ROUTE_POINTS, MAP_W } from './map.js';
+import { mapSvg, cardSvg, nearestRoute, routeLine, PLAYER_COLORS, LINE_ICONS } from './art.js';
 import { HELP_HTML } from './help.js';
 import { suggest } from './cpu-player.js';
 import { music } from './music.js';
@@ -201,6 +201,11 @@ export default class UI {
         $('hint').addEventListener('click', () => this.showHint());
         $('players').addEventListener('click', () => this.showLog());
         $('map').addEventListener('click', event => this.tapMap(event));
+        $('map-fit').addEventListener('click', () => {
+            this.fitAll = !this.fitAll;
+            $('map-fit').setAttribute('aria-pressed', String(this.fitAll));
+            $('map').classList.toggle('fit', this.fitAll);
+        });
         $('market').addEventListener('click', event => {
             const b = event.target.closest('[data-slot]');
             if (b && !b.disabled) this.draw(Number(b.dataset.slot));
@@ -531,6 +536,23 @@ export default class UI {
         const badge = view.phase === 'play' && view.lastPlayer !== null
             ? `<span class="last-badge">${view.current === view.you ? '最後の手番' : '最後の1周'}</span>` : '';
         $('map').innerHTML = mapSvg({ claimed: view.claimed, blocked, selected: this.selected, ticketCities, pairs }) + badge;
+        // 目的地を光らせる間は全体を見せる。誰かが路線を引いたら、そこが見えるように送る
+        $('map').classList.toggle('fit', Boolean(this.fitAll) || pairs.length > 0);
+        const owned = ROUTES.filter(r => view.claimed[r.id] !== null && view.claimed[r.id] !== undefined).map(r => r.id);
+        const added = this.owned ? owned.find(id => !this.owned.includes(id)) : undefined;
+        this.owned = owned;
+        if (added !== undefined) this.scrollMapTo(ROUTES[added]);
+    }
+
+    // 路線の真ん中が地図の欄の中央に来るように送る（全体が見えているときは、何も起きない）
+    scrollMapTo(route) {
+        const map = $('map');
+        const svg = map.querySelector('svg');
+        if (!svg?.clientWidth) return;
+        const { x1, y1, x2, y2 } = routeLine(route);
+        const scale = svg.clientWidth / MAP_W;
+        map.scrollLeft = (x1 + x2) / 2 * scale - map.clientWidth / 2;
+        map.scrollTop = (y1 + y2) / 2 * scale - map.clientHeight / 2;
     }
 
     renderMarket(view, me) {

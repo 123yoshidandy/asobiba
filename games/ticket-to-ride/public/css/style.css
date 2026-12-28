@@ -135,8 +135,18 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .pl-num small { margin-left: 1px; font-size: 10px; font-weight: 500; color: var(--muted); }
 
 /* 地図（残りの高さを使う） */
+.map-wrap { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.map-fit { display: none; position: absolute; right: 4px; top: 4px; width: 44px; height: 44px; border: none; border-radius: 8px; background: rgba(8, 12, 20, .65); color: #fff; font-size: 18px; cursor: pointer; }
+.choose-sound { position: absolute; right: 8px; top: 8px; }
 .map { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; container-type: size; cursor: pointer; }
 .map .map-svg { width: min(100cqw, 100cqh * 1000 / 700); border-radius: 10px; box-shadow: 0 3px 10px rgba(0, 0, 0, .35); }
+/* 縦画面では、都市の名前が読める幅（500px）より小さくせず、指で送って見る。⤢ で全体 */
+@media (orientation: portrait) and (max-width: 560px) {
+    .map { overflow: auto; place-items: safe center; }
+    .map .map-svg { width: max(500px, min(100cqw, 100cqh * 1000 / 700)); }
+    .map.fit .map-svg { width: min(100cqw, 100cqh * 1000 / 700); }
+    .map-fit { display: block; }
+}
 
 /* 表の5枚と山 */
 .market { flex: none; width: 100%; max-width: 560px; align-self: center; display: flex; justify-content: center; gap: 6px; height: 44px; }
@@ -180,7 +190,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
         padding-right: max(8px, env(safe-area-inset-right));
     }
     .topbar { grid-column: 1 / -1; grid-row: 1; }
-    .map { grid-column: 1; grid-row: 2 / 6; }
+    .map-wrap { grid-column: 1; grid-row: 2 / 6; }
     .market { grid-column: 2; grid-row: 2; width: auto; max-width: none; height: auto; display: grid; grid-template-columns: repeat(3, 1fr); justify-content: stretch; }
     .mk-card, .mk-deck { max-width: none; }
     .hand { grid-column: 2; grid-row: 3; width: auto; max-width: none; height: auto; display: grid; grid-template-columns: repeat(5, 1fr); row-gap: 4px; }
