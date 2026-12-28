@@ -9,7 +9,7 @@
  * - 手番：伏せた札が十分あり、成功の見込みの高い数があれば挑戦する。なければ伏せる（ときどきドクロ。相手が1回成功していると多め）
  * - 上げ下げ：次の数の成功の見込みが十分なら上げる。自分の山にドクロがあるときは、ときどきはったりで上げてほかの人を誘う
  * - つよい：ふつうと同じ推し量りで、見込みの試行を増やし、ドクロの見込み・上げる線・ドクロを伏せる割合を測って変えたもの（4人戦600試合で、つよい46%・ふつう18%ずつ）
- * - やさしい：通る手からほぼ無作為に選ぶ（1手ごとに15%だけ、ふつうの手）
+ * - やさしい：始めたばかりの人のように、ドクロを伏せたがり（57%）、宣言からは推し量らず、見込みの読みがぶれる。はったりは多め
  */
 
 import { FLOWER, SKULL } from './game.js';
@@ -19,7 +19,7 @@ import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 export const PROFILES = {
     normal: { readBids: true, skullBias: 1.4, challengeLine: 0.55, raiseLine: 0.4, bluff: 0.05, skullRate: 0.25, samples: 300 },
     strong: { readBids: true, skullBias: 0.9, challengeLine: 0.55, raiseLine: 0.3, bluff: 0.05, skullRate: 0.1, samples: 600 },
-    easy: { random: true, sensible: 0.15 }, // ほぼでたらめ。sensible の確率でだけ、ふつうの手
+    easy: { readBids: false, skullBias: 1, challengeLine: 0.55, raiseLine: 0.4, bluff: 0.15, skullRate: 0.57, samples: 120, noise: 0.15 },
     random: { random: true } // でたらめに選ぶ（強さを測る比較用）
 };
 
@@ -149,8 +149,6 @@ function bestBid(game, seat, from, profile, random, line) {
 export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
     const random = cpuRandom(game, seat);
     const me = game.players[seat];
-    // やさしい：1手ごとに15%だけ、ふつうの手
-    if (profile.sensible !== undefined && random() < profile.sensible) profile = PROFILES.normal;
     if (game.phase === 'lose') {
         // 花が2枚以上あれば花を、なければドクロを手放す
         return { type: 'lose', disc: me.discs.F >= 2 || me.discs.S === 0 ? FLOWER : SKULL };
