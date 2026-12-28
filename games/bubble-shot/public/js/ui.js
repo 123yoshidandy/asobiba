@@ -38,6 +38,8 @@ export function shotText(shot, event) {
     return `${shot} 発目：${name}を ${event.popped.length} 個消した${drop}`;
 }
 
+const RESULT_DELAY_MS = 900;   // 終わってから、結果を出すまで（最後の盤を見せる）
+
 export default class UI {
     constructor() {
         this.stats = normalizeStats(load('stats'));
@@ -215,7 +217,10 @@ export default class UI {
         const hasNext = win && game.level < LEVEL_COUNT;
         $('again').textContent = hasNext ? '次の面' : 'もう一度';
         this.againLevel = hasNext ? game.level + 1 : game.level;
-        this.openDialog($('result'));
+        // 最後に何が起きたかが見えるよう、少し間を置いてから結果を出す
+        setTimeout(() => {
+            if (this.game === game && !$('screen-game').hidden) this.openDialog($('result'));
+        }, RESULT_DELAY_MS);
     }
 
     again() {

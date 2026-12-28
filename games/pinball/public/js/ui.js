@@ -24,6 +24,7 @@ initVibrate('pinball.vibrate');
 
 const GAME = 'pinball';
 const RESUME_SECONDS = 2;      // 一時停止から戻るとき、動き出すまでの数え
+const RESULT_DELAY_MS = 900;   // 終わってから、結果を出すまで（最後の盤を見せる）
 const IDLE_PAUSE_MS = 20000;   // 打ち出したあと、何も操作しないでこれだけ経つと、一時停止にする
 const MAX_STEPS_PER_FRAME = 10;
 const MAX_LOG = 60;
@@ -198,7 +199,10 @@ export default class UI {
         bestLine.hidden = false;
         bestLine.textContent = best ? 'ハイスコアを更新しました' : `ハイスコア ${formatScore(this.stats.best)}`;
         this.releaseInputs();
-        this.openDialog($('result'));
+        // 最後に何が起きたかが見えるよう、少し間を置いてから結果を出す
+        setTimeout(() => {
+            if (this.game === game && !$('screen-game').hidden) this.openDialog($('result'));
+        }, RESULT_DELAY_MS);
     }
 
     // ---------- ループ ----------
@@ -384,6 +388,7 @@ export default class UI {
                 vibrate(MISS);
                 this.shake = 12;
                 this.addLog(event.ballsLeft > 0 ? `ボールを失った（残り ${event.ballsLeft} 個）` : '最後のボールを失った');
+                this.toast(event.ballsLeft > 0 ? `ボールを失った（残り ${event.ballsLeft} 個）` : '最後のボールを失った');
                 break;
             case 'return':
                 this.toast('ボールが通路に戻りました。もう一度打ち出せます');
