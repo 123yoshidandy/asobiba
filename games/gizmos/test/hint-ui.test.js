@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, beforeAll } from 'vitest';
 
-let marked = [];
+// music.js は読み込んだ時点で画面に触れる
+vi.mock('../public/js/music.js', () => ({ music: {} }));
+
+let marked = null; // 印を調べている間だけ配列
 const el = () => ({ hidden: false, disabled: false });
 let UI;
 beforeAll(async () => {
@@ -8,7 +11,7 @@ beforeAll(async () => {
     vi.stubGlobal('window', { addEventListener: () => {} });
     vi.stubGlobal('document', {
         getElementById: () => null, querySelector: el, addEventListener: () => {}, documentElement: { classList: { add() {}, toggle() {} } },
-        querySelectorAll: (selector) => (selector === '.recommended' ? [] : [{ classList: { add: () => marked.push(selector) } }])
+        querySelectorAll: (selector) => (!marked || selector === '.recommended' ? [] : [{ classList: { add: () => marked.push(selector) } }])
     });
     UI = (await import('../public/js/ui.js')).default;
 });
