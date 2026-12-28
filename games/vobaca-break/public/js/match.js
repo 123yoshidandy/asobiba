@@ -32,7 +32,8 @@ const createSide = (deck) => ({
 
 export function createMatch(deckKeys, random, first) {
     const m = {
-        sides: deckKeys.map(key => createSide(shuffle(deckCards(key), random))),
+        // 要素は既製デッキの名前か、札の番号の列（自分で組んだデッキ）
+        sides: deckKeys.map(deck => createSide(shuffle(Array.isArray(deck) ? deck.slice() : deckCards(deck), random))),
         first, turn: first, phase: 'mulligan', wait: 'mulligan',
         set: 1, turns: 0,
         op: null,            // { value, from }：相手が受けるオフェンスポイント

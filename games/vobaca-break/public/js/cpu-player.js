@@ -10,7 +10,8 @@
  * - ヒント：つよいと同じ
  */
 
-import { CARDS, POINT, deckCards, nameOf } from './cards.js';
+import { CARDS, DECKS, DECK_KEYS, POINT, deckCards, nameOf } from './cards.js';
+import { MAX_EVENTS, DECK_SIZE } from './deck-rules.js';
 import { applyMove, blockGroups, canEnter, cloneMatch, gutsOf, isSearchTarget, legalMoves, moveError, pointOf, topOf } from './match.js';
 import { createGameView } from './game-view.js';
 import { createRandom, hashSeed, shuffle } from './random.js';
@@ -68,12 +69,13 @@ const attackPower = (m, code) => POINT.attack[code] + boostOf(m, 'attack', code)
 // 手札（used を除く）から、トスとアタックのいちばん高い組。足りなければ、その分だけ低く見る
 function bestPlan(m, hand, receiver, toss = null) {
     const names = unique(hand).filter(code => !CARDS[code].event);
+    const attackers = names.filter(code => POINT.attack[code] !== null);
     let high = { value: -9, toss, attack: null };
-    for (const t of toss === null ? names : [toss]) {
+    for (const t of toss === null ? names.filter(code => POINT.toss[code] !== null) : [toss]) {
         if (toss === null && nameOf(t) === nameOf(receiver)) continue;
         const setValue = tossPower(m, t) - (toss === null ? WORTH[t] * 0.12 : 0);
         if (setValue - 6 > high.value) high = { value: setValue - 6, toss: t, attack: null };
-        for (const a of names) {
+        for (const a of attackers) {
             if (nameOf(a) === nameOf(t)) continue;
             if (toss === null && a === t) continue;
             const value = setValue + attackPower(m, a) - WORTH[a] * 0.12;
@@ -215,14 +217,31 @@ function easyMove(m, random) {
 
 // ---- つよい ----
 
+// 中身の分からないデッキ（相手の自作）の見えない札は、見えた札の学校の札を混ぜて、枚数だけ作る
+function guessUnseen(seen, count, random) {
+    const teams = new Set(seen.map(code => CARDS[code].team));
+    const pool = shuffle(CARDS.filter(c => !teams.size || teams.has(c.team)).flatMap(c => [c.code, c.code, c.code, c.code]), random);
+    const allowed = Math.round(count * MAX_EVENTS / DECK_SIZE);
+    let events = 0;
+    const picked = pool.filter(code => !CARDS[code].event || ++events <= allowed);
+    return Array.from({ length: count }, (_, i) => picked[i % picked.length]);
+}
+
 // ビューから試合の状態を作る。見えない札（相手の手札・両方の山札とセットカード）は混ぜて配る
 function matchFromView(view, random) {
     const sides = view.players.map((p) => {
-        const unseen = deckCards(p.deckKey);
-        const drop = (code) => unseen.splice(unseen.indexOf(code), 1);
-        [...Object.values(p.court), p.wing, p.drop, p.events].forEach(list => list.forEach(drop));
         const mine = p.id === view.you;
-        if (mine) [...view.hand, ...view.look].forEach(drop);
+        const shown = [...Object.values(p.court), p.wing, p.drop, p.events].flat();
+        const list = mine && view.myDeck ? view.myDeck.slice() : DECKS[p.deckKey] ? deckCards(p.deckKey) : null;
+        const unseen = list ?? guessUnseen(shown, p.handCount + p.deckCount + p.setCount, random);
+        const drop = (code) => {
+            const at = unseen.indexOf(code);
+            if (at >= 0) unseen.splice(at, 1);
+        };
+        if (list) {
+            shown.forEach(drop);
+            if (mine) [...view.hand, ...view.look].forEach(drop);
+        }
         shuffle(unseen, random);
         const hand = mine ? view.hand.slice() : unseen.splice(0, p.handCount);
         const sets = unseen.splice(0, p.setCount);
@@ -251,9 +270,10 @@ function playOut(m, seat, random) {
 
 // 読む候補。多すぎる段（ブロックの組・レシーブ・トス・アタック）は、見込みのある順に絞る
 function candidates(m, random) {
-    const quick = quickMove(m, random);
+    const picked = quickMove(m, random);
     const all = legalMoves(m).filter(x => x.type !== 'lost' || (m.wait === 'enter'));
     if (all.length <= SEARCH.candidates) return all;
+    const quick = moveError(m, picked) ? all[0] : picked;
     const score = (move) => {
         if (move.type !== 'enter') return -50;
         if (m.phase === 'block') return blockScore(m, move.cards);
@@ -290,6 +310,8 @@ export function decide(view, level = 'normal') {
     const kind = PROFILES[level]?.kind ?? normalizeLevel(level);
     if (view.you === null || view.you === undefined || !view.actors.includes(view.you)) return null;
     const random = createRandom(hashSeed(JSON.stringify([view.you, view.set, view.turns, view.phase, view.wait, view.hand, view.logCount])));
+    // 持ち込みを待つ間に CPU に替わった席は、既製のデッキを出す
+    if (view.wait === 'deck') return { type: 'deck', preset: pick(DECK_KEYS, random) };
     if (kind === 'strong') return searchMove(view, random);
     const m = matchFromView(view, random);
     return kind === 'easy' ? easyMove(m, random) : quickMove(m, random);

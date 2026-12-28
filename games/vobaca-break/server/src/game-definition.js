@@ -2,14 +2,15 @@
  * オンライン対戦に差し込むゲームの定義（netplay-kit の「ゲームの定義」の形）
  * 部屋には参加者・シード・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
  * ビューにシードとほかの人の手札は入れない
+ * 持ち込みのデッキは、部屋の設定に入れず、対戦の最初に各プレイヤーが deck の操作で送る（中身は持ち主のビューにだけ入る）
  */
 
-import Game, { MIN_PLAYERS, MAX_PLAYERS, OPTIONS, PLAYER_COMMANDS } from '../../public/js/game.js';
+import Game, { MIN_PLAYERS, MAX_PLAYERS, OPTIONS, PLAYER_COMMANDS, SETTING_VALUES, CUSTOM } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, cpuActors, normalizeLevel, PROFILES } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 
-const pick = (option, value) => (option.values.some(v => v.value === value) ? value : null);
+const pick = (value) => (SETTING_VALUES.some(v => v.value === value) ? value : null);
 
 export default {
     minPlayers: MIN_PLAYERS,
@@ -24,14 +25,15 @@ export default {
             if (typeof next.cpuLevel !== 'string') throw new Error('CPU の強さが正しくありません');
             return {
                 cpuLevel: normalizeLevel(next.cpuLevel),
-                ...Object.fromEntries(OPTIONS.map(o => [o.key, pick(o, next[o.key]) ?? pick(o, current?.[o.key]) ?? o.default]))
+                ...Object.fromEntries(OPTIONS.map(o => [o.key, pick(next[o.key]) ?? pick(current?.[o.key]) ?? o.default]))
             };
         }
     },
 
     create: ({ players, settings, random }) => new Game(
         players.map(p => ({ name: p.name, isCPU: !!p.isCPU })),
-        { ...Object.fromEntries(OPTIONS.map(o => [o.key, settings?.[o.key]])), seed: Math.floor(random() * 2 ** 32), cpuLevel: normalizeLevel(settings?.cpuLevel) }
+        // CPU はデッキを持ち込めないので、持ち込みの設定の席はおまかせにする
+        { ...Object.fromEntries(OPTIONS.map((o, i) => [o.key, settings?.[o.key] === CUSTOM && players[i].isCPU ? 'random' : settings?.[o.key]])), seed: Math.floor(random() * 2 ** 32), cpuLevel: normalizeLevel(settings?.cpuLevel) }
     ),
 
     persist: (game) => game.persist(),
