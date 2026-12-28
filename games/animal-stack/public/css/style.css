@@ -305,3 +305,10 @@ dialog h2:focus-visible { outline: none; }
     #screen-game:not([hidden]) { grid-template-areas: "top field" "race field" "hud field"; grid-template-rows: auto 1fr auto; }
     .race-hud { grid-area: race; align-self: start; min-width: 0; }
 }
+
+/* 幅 390px 未満：上の帯のすき間を詰め、入らない文字は省略して、ボタンに重ねない */
+@media (max-width: 389px) {
+    #screen-game .topbar { gap: 2px; padding-left: 4px; padding-right: 4px; }
+    .info { overflow: hidden; }
+    .score, .counts { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+}

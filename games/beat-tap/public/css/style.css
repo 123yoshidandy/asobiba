@@ -266,3 +266,10 @@ dialog h2:focus-visible { outline: none; }
 #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { order: -1; box-sizing: border-box; flex: 0 0 auto; align-self: center; justify-self: center; grid-column: 1 / -1; width: 328px; max-width: 100%; min-height: 44px; }
 #screen-title :has(> :is(#resume, #resume-button, #continue):is(.primary, .btn-primary):not([hidden], .hidden)) > :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn, #start-round) { flex: 1 1 auto; align-self: auto; justify-self: stretch; grid-column: auto; width: auto; }
 @media (max-height: 500px) { #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { width: 200px; } }
+
+/* 幅 390px 未満：上の帯のすき間を詰め、長い曲名は2行まで折り返す（それでも入らなければ省略） */
+@media (max-width: 389px) {
+    #screen-game .topbar { gap: 2px; padding-left: 4px; padding-right: 4px; }
+    .score { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+    .song-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; text-align: center; text-wrap: balance; }
+}
