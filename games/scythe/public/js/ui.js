@@ -280,6 +280,8 @@ export default class UI {
         $('#screen-game').hidden = false;
         this.board.resize();
         this.board.resetZoom();
+        this.board.prevUnits = null;
+        this.homePending = true;
         this.view = null; // 前のゲームのビューと比べて音を鳴らさない
         this.panelKey = '';
         this.myLogCount = null;
@@ -869,6 +871,10 @@ export default class UI {
             if (h.hex !== undefined && h.hex !== null) marks.chosen.add(h.hex);
         }
         this.board.render(state, marks);
+        if (this.homePending) {
+            this.homePending = false;
+            this.board.home(state.units.find(u => u.seat === this.view.seat && u.kind === 'char')?.hex);
+        }
     }
 
     // ---- 送る ----

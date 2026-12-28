@@ -10,6 +10,7 @@ const W = Math.sqrt(3) * R;         // 六角の幅
 const MARGIN = 4;
 const MAX_ZOOM = 3.2;
 const DRAG_PX = 8;
+const HOME_SCALE = 2.65;              // 開いたときの倍率（画面の px / 盤の座標）。いちばん小さい字（3.8）が10px になる
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 export const RES_COLORS = { oil: '#2b2b2b', metal: '#8e9aa6', food: '#e7c04f', wood: '#8a5a2b' };
@@ -103,7 +104,7 @@ export default class BoardView {
             if (h.terrain === 'home') {
                 const f = FACTIONS[h.home];
                 hg.append(el('circle', { r: 7.5, fill: f.color, stroke: '#1d1a16', 'stroke-width': 0.8, opacity: 0.9, class: 'home' }));
-                const t = el('text', { y: -3.2, 'text-anchor': 'middle', class: 'home-label', fill: f.ink });
+                const t = el('text', { y: -2.6, 'text-anchor': 'middle', class: 'home-label', fill: f.ink });
                 t.textContent = f.name.slice(0, 2);
                 hg.append(t);
             } else {
@@ -139,6 +140,7 @@ export default class BoardView {
     // 盤面を描き直す。marks：{ hexes: Set（光らせる領地）, selected: unitId, chosen: Set（選んだ領地） }
     render(state, marks = {}) {
         this.state = state;
+        this.follow(state, marks);
         const { items, hl, marks: markLayer } = this.layers;
         items.replaceChildren();
         hl.replaceChildren();
@@ -186,8 +188,8 @@ export default class BoardView {
             list.forEach((k, i) => {
                 const x = p.x - (list.length - 1) * 2.4 + i * 4.8;
                 const g = el('g', { transform: `translate(${x.toFixed(2)},${(p.y + 6).toFixed(2)})` });
-                g.append(el('rect', { x: -2.1, y: -1.7, width: 4.2, height: 3.4, rx: 0.7, fill: RES_COLORS[k], stroke: '#1d1a16', 'stroke-width': 0.35 }));
-                const t = el('text', { y: 1.05, 'text-anchor': 'middle', class: 'res-n', fill: k === 'food' ? '#2b2210' : '#ffffff' });
+                g.append(el('rect', { x: -2.3, y: -2.1, width: 4.6, height: 4.2, rx: 0.7, fill: RES_COLORS[k], stroke: '#1d1a16', 'stroke-width': 0.35 }));
+                const t = el('text', { y: 1.35, 'text-anchor': 'middle', class: 'res-n', fill: k === 'food' ? '#2b2210' : '#ffffff' });
                 t.textContent = r[k];
                 g.append(t);
                 items.append(mk(g, `r-${id}-${k}`, `r-${k}`, r[k]));
@@ -270,6 +272,38 @@ export default class BoardView {
         this.cy = point.y + (this.cy - point.y) * ratio;
         this.k = k;
         this.apply();
+    }
+
+    // その領地の周りを、字が読める倍率で開く（全体は ⤢ のボタン）
+    home(hex) {
+        if (!this.cw || !this.ch) return;
+        const base = this.scale / this.k;
+        this.k = Math.min(MAX_ZOOM, Math.max(1, HOME_SCALE / base));
+        const p = hex === undefined ? { x: this.ox + this.w / 2, y: this.oy + this.h / 2 } : hexCenter(hex);
+        this.cx = p.x;
+        this.cy = p.y;
+        this.apply();
+    }
+
+    isVisible(hex) {
+        const p = hexCenter(hex);
+        const s = this.scale;
+        return p.x >= this.vx + R / 2 && p.x <= this.vx + this.cw / s - R / 2 && p.y >= this.vy + R / 2 && p.y <= this.vy + this.ch / s - R / 2;
+    }
+
+    // 駒が動いた先や、選べる領地が画面の外にあれば、そこへ寄せる
+    follow(state, marks) {
+        const units = new Map(state.units.map(u => [u.id, u.hex]));
+        const prev = this.prevUnits;
+        this.prevUnits = units;
+        const picks = [...(marks.hexes ?? [])];
+        const key = picks.join();
+        const fresh = key !== this.pickKey;
+        this.pickKey = key;
+        if (!this.cw || this.k <= 1.01) return;
+        const moved = prev ? [...units].filter(([id, hex]) => prev.has(id) && prev.get(id) !== hex).map(([, hex]) => hex) : [];
+        const wanted = fresh && picks.length ? picks : moved;
+        if (wanted.length && !wanted.some(hex => this.isVisible(hex))) this.reveal(wanted[0]);
     }
 
     // その領地が見えるように寄せる（拡大しているときだけ）
