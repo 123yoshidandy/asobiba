@@ -17,6 +17,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;800&display=swap">
     <link rel="stylesheet" href="./css/style.css">
+    <link rel="stylesheet" href="./css/deck.css">
 </head>
 <body>
     <main id="app">
@@ -38,6 +39,7 @@
                 <div class="buttons">
                     <button id="start" class="btn primary">ゲーム開始</button>
                     <button id="resume" class="btn primary" hidden>続きから</button>
+                    <button type="button" id="deck-button" class="btn secondary">デッキを組む</button>
                     <!-- オンライン対戦の接続先がないとき（デプロイ前の公開ページ）は隠す -->
                     <button type="button" id="online-button" class="btn secondary" hidden>オンラインで遊ぶ</button>
                 </div>
@@ -100,7 +102,7 @@
             <h2 tabindex="-1" autofocus>遊び方</h2>
             <h3>目的</h3>
             <p>バレーボールのラリーを、カードでつなぎます。返せないと「ロスト」で、セットカード（はじめは2枚）を1枚失います。<strong>セットカードがないままロストすると負け</strong>、つまり3セット先取です。</p>
-            <p>2人用。デッキは「烏野高校」「音駒高校」の2つで、どちらも40枚です。手札は6枚から始め、1度だけ、好きな枚数を引き直せます。</p>
+            <p>2人用。デッキは40枚。用意されたデッキを使うか、タイトルの「デッキを組む」で自分で組みます（イベントは8枚まで。同じ札は何枚でも、学校は混ぜてもよい）。組む画面では、札を押すと1枚足し、長押しか「説明」で中身を見ます。オンラインで自分のデッキを使うときは、部屋の設定を「持ち込み」にします。中身は相手に見えません。手札は6枚から始め、1度だけ、好きな枚数を引き直せます。</p>
             <h3>札</h3>
             <p>キャラの札には、サーブ・ブロック・レシーブ・トス・アタックの5つの数があります。出したエリアの数だけを使います。「－」のエリアには出せません。★はスキルのある札です。</p>
             <div data-pic="card"></div>

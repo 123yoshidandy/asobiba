@@ -109,6 +109,7 @@ b { font-weight: 800; }
 .actions { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; height: 50px; }
 .actions .btn { flex: 1 1 0; min-width: 0; max-width: 240px; padding: 0 6px; overflow: hidden; }
 .act-label { font-size: 14px; color: var(--muted); }
+.deck-select { min-width: 0; width: 200px; height: 40px; padding: 0 8px; border: 1px solid var(--panel-line); border-radius: 8px; color: var(--text); background: var(--bg2); font: inherit; font-size: 15px; font-weight: 800; }
 .ellipsis { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 
@@ -121,7 +122,9 @@ b { font-weight: 800; }
 .head { flex: none; display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 6px; border: 1px solid var(--panel-line); border-radius: 8px; background: var(--panel); font-size: 12px; font-weight: 800; }
 .head.active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .head .nm { flex: 1 1 0; }
-.team { flex: none; padding: 1px 6px; border-radius: 5px; color: #fff; background: #20242e; border: 1px solid #ff9a3c; }
+.team { flex: none; max-width: 7em; padding: 1px 6px; border-radius: 5px; color: #fff; background: #3a4a6e; border: 1px solid #cfd9ee; }
+.team:empty { display: none; }
+.team.karasuno { background: #20242e; border-color: #ff9a3c; }
 .team.nekoma { background: #b13333; border-color: #fff; }
 .stat { flex: none; color: var(--muted); white-space: nowrap; }
 button.stat { position: relative; height: 24px; padding: 0 10px; border: none; border-radius: 6px; background: rgba(255, 255, 255, .12); font-size: 12px; font-weight: 800; cursor: pointer; }
@@ -129,7 +132,7 @@ button.stat::after { content: ''; position: absolute; inset: -6px -3px; }
 .sets { flex: none; color: var(--gold); letter-spacing: 1px; }
 .court { flex: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
 .cell { display: flex; flex-direction: column; min-width: 0; height: 60px; padding: 2px 4px; border: 1px solid var(--panel-line); border-left-width: 4px; border-radius: 7px; background: rgba(255, 255, 255, .1); text-align: left; line-height: 1.25; }
-button.cell { cursor: pointer; }
+button.cell { cursor: pointer; border-left-color: #cfd9ee; }
 .cell.karasuno { border-left-color: #ff9a3c; }
 .cell.nekoma { border-left-color: #ef6b6b; }
 .cell.empty { background: rgba(0, 0, 0, .2); border-left-width: 1px; }
@@ -270,7 +273,8 @@ button.card { cursor: pointer; }
 
 /* ---- 出した札を大きく見せる（js/reveal.js） ---- */
 .reveal { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 56px 12px 120px; pointer-events: none; }
-.rv-panel { display: flex; flex-direction: column; align-items: center; gap: 6px; width: min(300px, 100%); max-height: 100%; overflow: hidden; padding: 10px 12px; border: 2px solid #ff9a3c; border-radius: 14px; background: rgba(12, 20, 40, .96); box-shadow: 0 10px 36px rgba(0, 0, 0, .65); text-align: center; pointer-events: auto; cursor: pointer; animation: rv-in .18s ease-out; }
+.rv-panel { display: flex; flex-direction: column; align-items: center; gap: 6px; width: min(300px, 100%); max-height: 100%; overflow: hidden; padding: 10px 12px; border: 2px solid var(--gold); border-radius: 14px; background: rgba(12, 20, 40, .96); box-shadow: 0 10px 36px rgba(0, 0, 0, .65); text-align: center; pointer-events: auto; cursor: pointer; animation: rv-in .18s ease-out; }
+.rv-panel.karasuno { border-color: #ff9a3c; }
 .rv-panel.nekoma { border-color: #ef6b6b; }
 .rv-panel p { margin: 0; max-width: 100%; }
 .rv-head { display: flex; align-items: baseline; justify-content: center; gap: 8px; font-size: 13px; }

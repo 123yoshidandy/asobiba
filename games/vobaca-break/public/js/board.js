@@ -4,7 +4,7 @@
  * sel：{ picks: [手札の位置…]（ブロックは先頭がセンター）, look: 見ている札の位置, giveUp: ロストの確かめ中 }
  */
 
-import { AREAS, AREA_LETTERS, AREA_NAMES, CARDS, DECKS, POINT, isEvent, nameOf, shortOf, skillTextOf } from './cards.js';
+import { AREAS, AREA_LETTERS, AREA_NAMES, CARDS, POINT, isEvent, nameOf, shortOf, skillTextOf } from './cards.js';
 import { MAX_BLOCKERS, isSearchTarget, topOf } from './match.js';
 import { cardHtml, titleArt } from './art.js';
 import { artHtml } from './card-art.js';
@@ -15,7 +15,7 @@ export const resultNote = 'セットカードがないままロストすると�
 const attr = (command) => `data-cmd='${JSON.stringify(command)}'`;
 const button = (label, attrs, cls = 'secondary') => `<button type="button" class="btn ${cls}" ${attrs}>${label}</button>`;
 
-export const info = (view) => (view.phase === 'mulligan' ? '試合の前' : `第${view.set}セット`);
+export const info = (view) => (['mulligan', 'deck'].includes(view.phase) ? '試合の前' : `第${view.set}セット`);
 
 // 自分の手札を、表の順に並べる（位置は、この並びでの番号）
 export const handOf = (view) => [...view.hand].sort((a, b) => a - b);
@@ -56,7 +56,7 @@ function cellHtml(view, p, area) {
     const names = area === 'block' ? blockers(p) : [topOf(pile)];
     // 2人以上は枠に入らないので、頭の1文字を並べる（チームの中では重ならない）
     const shown = names.length > 1 ? names.map(code => shortOf(code)[0]).join('・') : shortOf(names[0]);
-    return `<button type="button" class="cell ${p.deckKey} ${active ? 'active' : ''}" data-tap="pile" data-seat="${p.id}" data-area="${area}"
+    return `<button type="button" class="cell ${CARDS[names[0]].team} ${active ? 'active' : ''}" data-tap="pile" data-seat="${p.id}" data-area="${area}"
         aria-label="${label}：${names.map(shortOf).join('・')}、ガッツ${guts}枚">
         ${artHtml(names[0])}<span class="c-label">${label}</span><b class="c-name ellipsis ${names.length > 1 ? 'multi' : ''}">${shown}</b>
         <span class="c-foot"><span class="c-point ${mod ? 'mod' : ''}">${sumOf(p, area) + mod}</span><span class="c-guts">${guts ? `G${guts}` : ''}</span></span></button>`;
@@ -64,7 +64,7 @@ function cellHtml(view, p, area) {
 
 function headHtml({ view, who }, p) {
     const active = view.phase !== 'end' && view.turn === p.id ? 'active' : '';
-    return `<div class="head ${active}"><span class="team ${p.deckKey}">${DECKS[p.deckKey].short}</span><span class="nm ellipsis">${who(p.id)}</span>
+    return `<div class="head ${active}"><span class="team ${p.deckKey ?? ''} ellipsis">${p.deckLabel ?? ''}</span><span class="nm ellipsis">${who(p.id)}</span>
         <span class="stat">手札${p.handCount}</span><span class="stat">山${p.deckCount}</span>
         <button type="button" class="stat drop" data-tap="pile" data-seat="${p.id}" data-area="drop" aria-label="使い終わった札 ${p.drop.length + p.events.length}枚を見る">捨${p.drop.length + p.events.length}</button>
         <span class="sets" aria-label="残りのセットカード${p.setCount}枚">${'■'.repeat(p.setCount)}${'□'.repeat(Math.max(0, 2 - p.setCount))}</span></div>`;
@@ -123,6 +123,7 @@ export function renderActions(ctx) {
     const cards = pickedCards(ctx);
     const rec = (yes) => (hint && yes ? ' recommended' : '');
     switch (view.wait) {
+    case 'deck': return '<span class="act-label">使うデッキを選びます</span>';
     case 'mulligan':
         return cards.length
             ? button(`${cards.length}枚を引き直す`, attr({ type: 'mulligan', cards }), `primary${rec(true)}`)
@@ -208,6 +209,7 @@ export function detail(ctx) {
 export function message(ctx) {
     const { view, can, who } = ctx;
     if (view.phase === 'end') return `<b>${view.winners.map(who).join('')}</b>の勝ち`;
+    if (view.wait === 'deck') return 'デッキを選んでいます';
     if (!can) return `<b>${who(view.turn)}</b>が考えています`;
     if (view.wait === 'mulligan') return '引き直す札を選びます（1度だけ。何枚でも）';
     if (view.wait === 'mode') return 'レシーブで受けるか、ブロックで返すか';
@@ -267,5 +269,5 @@ export function sound(before, view) {
 
 export function resultRows(view) {
     return [...view.players].sort((a, b) => Number(view.winners.includes(b.id)) - Number(view.winners.includes(a.id)))
-        .map((p, i) => ({ seat: p.id, place: i + 1, detail: `${DECKS[p.deckKey].short}・残りのセットカード${p.setCount}枚` }));
+        .map((p, i) => ({ seat: p.id, place: i + 1, detail: `${p.deckLabel}・残りのセットカード${p.setCount}枚` }));
 }

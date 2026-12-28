@@ -4,23 +4,23 @@ dialog.deck-screen { width: 100%; max-width: 760px; height: 100%; height: 100dvh
 .dk-head { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 8px; }
 .dk-head h2 { flex: 1; text-align: left; }
 .dk-btn.btn { min-width: 0; height: 40px; padding: 0 12px; font-size: 14px; }
-.dk-name { flex: 1; min-width: 0; height: 38px; padding: 0 8px; border: 1px solid var(--panel-line); border-radius: 8px; color: var(--text); background: var(--panel); font: inherit; font-size: 16px; user-select: text; }
+.dk-name { flex: 1; min-width: 0; height: 40px; padding: 0 8px; border: 1px solid var(--panel-line); border-radius: 8px; color: var(--text); background: var(--panel); font: inherit; font-size: 16px; user-select: text; }
 .dk-count { flex: none; min-width: 3.6em; text-align: right; font-size: 18px; }
 .dk-status { display: flex; flex: none; justify-content: space-between; gap: 8px; margin: 0; font-size: 13px; line-height: 1.4; }
-.dk-guide { flex: none; margin: 0; font-size: 11px; text-align: center; color: var(--muted); }
+.dk-guide { flex: none; margin: 0; font-size: 12px; text-align: center; color: var(--muted); }
 .dk-ok { color: #9fe3a1; }
 .dk-bad { color: #ffb0a0; }
-.dk-filters { display: grid; flex: none; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
-.dk-filters select { min-width: 0; height: 36px; border: 1px solid var(--panel-line); border-radius: 8px; color: var(--text); background: var(--bg2); font: inherit; font-size: 13px; }
+.dk-filters { display: grid; flex: none; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.4fr); gap: 4px; }
+.dk-filters select { min-width: 0; height: 40px; border: 1px solid var(--panel-line); border-radius: 8px; color: var(--text); background: var(--bg2); font: inherit; font-size: 13px; }
 .dk-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
-.dk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 10px 5px; padding: 3px 2px 8px; }
+.dk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 10px 4px; padding: 3px 2px 8px; }
 .dk-tile { position: relative; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .dk-tile .card { width: 100%; height: 92px; touch-action: pan-y; }
 .dk-tile.in .card { outline: 3px solid var(--accent); }
 .dk-num { position: absolute; z-index: 2; top: -6px; right: -3px; min-width: 24px; padding: 0 4px; border-radius: 10px; color: #2b1a08; background: var(--gold); font-size: 14px; font-weight: 800; text-align: center; pointer-events: none; }
 .dk-num:empty { display: none; }
-.dk-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; }
-.dk-tools button { height: 32px; padding: 0; border: none; border-radius: 7px; background: rgba(255, 255, 255, .14); font-size: 12px; font-weight: 800; cursor: pointer; }
+.dk-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+.dk-tools button { height: 40px; padding: 0; border: none; border-radius: 7px; background: rgba(255, 255, 255, .14); font-size: 12px; font-weight: 800; cursor: pointer; }
 .dk-tools button:disabled { opacity: .35; }
 .dk-foot { display: flex; flex: none; justify-content: space-between; gap: 6px; padding-bottom: 4px; }
 .dk-foot .dk-btn.btn { flex: 1; padding: 0 4px; }
@@ -40,9 +40,13 @@ dialog.deck-screen { width: 100%; max-width: 760px; height: 100%; height: 100dvh
 .dk-big { display: flex; justify-content: center; }
 .dk-big > .card { width: 96px; height: 96px; }
 .art-on .dk-big > .card { display: none; }
-.art-on .dk-big > .art { width: 180px; max-width: 60%; border-radius: 8px; }
+.art-on .dk-big > .art { width: min(180px, 30dvh); max-width: 60%; border-radius: 8px; }
+/* 低い画面でも、枚数を変えるボタンと閉じるボタンは見える所に残す */
+.dk-panel > .dk-new { position: sticky; bottom: -12px; margin: 0 -12px -12px; padding: 8px 12px 12px; background: var(--bg2); }
+/* 札の中の小さい字も12px以上にする */
+.dk-main .k-pos, .dk-main .k-event, .dk-main .k-points i, .dk-over .k-pos, .dk-over .k-event, .dk-over .k-points i { font-size: 12px; }
 .dk-points { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin: 4px 0; padding: 0; list-style: none; }
-.dk-points li { display: flex; flex-direction: column; min-width: 56px; padding: 3px 6px; border-radius: 8px; background: var(--panel); font-size: 11px; }
+.dk-points li { display: flex; flex-direction: column; min-width: 56px; padding: 3px 6px; border-radius: 8px; background: var(--panel); font-size: 12px; }
 .dk-points b { font-size: 16px; }
 
 dialog.deck-pick { width: min(92vw, 380px); max-height: 90dvh; padding: 14px; border: 1px solid var(--panel-line); border-radius: 16px; color: var(--text); background: var(--bg2); }
@@ -50,7 +54,7 @@ dialog.deck-pick[open] { display: flex; flex-direction: column; gap: 10px; }
 .dk-pick-list { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; padding-bottom: 5px; touch-action: pan-y; }
 .dk-pick-list .btn { flex: none; flex-direction: column; gap: 0; width: 100%; min-width: 0; height: auto; min-height: 44px; }
 .dk-pick-list .btn span { max-width: 100%; }
-.dk-pick-list small { white-space: normal; }
+.dk-pick-list small { font-size: 12px; white-space: normal; }
 
 /* 横向きの低い画面：上の欄を詰め、札を低くする */
 @media (orientation: landscape) and (max-height: 500px) {
@@ -58,6 +62,4 @@ dialog.deck-pick[open] { display: flex; flex-direction: column; gap: 10px; }
     .dk-main { gap: 3px; }
     .dk-guide { display: none; }
     .dk-tile .card { height: 70px; }
-    .dk-filters select, .dk-name { height: 30px; }
-    .dk-foot .dk-btn.btn, .dk-head .dk-btn.btn { height: 34px; }
 }

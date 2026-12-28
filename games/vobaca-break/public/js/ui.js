@@ -3,7 +3,11 @@
  * 画面はビューだけを見て描く。操作は controller.send() に送る
  */
 
-import { MIN_PLAYERS, MAX_PLAYERS, OPTIONS } from './game.js';
+import { MIN_PLAYERS, MAX_PLAYERS, OPTIONS, SETTING_VALUES } from './game.js';
+import { createDeckStore } from './deck-store.js';
+import { createDeckEditor } from './deck-editor.js';
+import { createDeckPicker } from './deck-pick.js';
+import { deckChoices, deckOptions, isDeckChoice } from './deck-choice.js';
 import { LEVELS, normalizeLevel } from './cpu-player.js';
 import * as Board from './board.js';
 import Reveal from './reveal.js';
@@ -19,6 +23,7 @@ import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, lo
 const GAME = 'vobaca-break';
 const SETTINGS_KEY = 'vobaca-break.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
+const deckStore = createDeckStore();   // 組む画面・設定・持ち込みで同じものを使う
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -26,7 +31,7 @@ const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&am
 function loadSettings(key = SETTINGS_KEY) {
     const saved = loadJson(key, {}) ?? {};
     const settings = { level: normalizeLevel(saved.level) };
-    OPTIONS.forEach(o => { settings[o.key] = o.values.some(v => v.value === saved[o.key]) ? saved[o.key] : o.default; });
+    OPTIONS.forEach(o => { settings[o.key] = isDeckChoice(saved[o.key], deckStore) ? saved[o.key] : o.default; });
     return settings;
 }
 
@@ -48,7 +53,7 @@ export default class UI {
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
             settings: [
-                ...OPTIONS.map(o => ({ key: o.key, label: o.onlineLabel, options: o.values })),
+                ...OPTIONS.map(o => ({ key: o.key, label: o.onlineLabel, options: SETTING_VALUES })),
                 { key: 'cpuLevel', label: 'CPU の強さ', options: Object.entries(LEVELS).map(([value, label]) => ({ value, label })) }
             ],
             onStart: (controller) => this.beginGame(controller),
@@ -59,6 +64,22 @@ export default class UI {
                 this.showTitle();
             }
         });
+        this.editor = createDeckEditor({
+            store: deckStore,
+            onClose: () => {
+                // 消した・使えなくなったデッキを選んでいたら、もとに戻す
+                OPTIONS.forEach(o => { if (!isDeckChoice(this.settings[o.key], deckStore)) this.settings[o.key] = o.default; });
+                saveJson(SETTINGS_KEY, this.settings);
+                this.renderSetup();
+                this.picker.refresh();
+            }
+        });
+        this.picker = createDeckPicker({
+            store: deckStore,
+            send: (command) => this.send(command),
+            openEditor: () => this.editor.open(),
+            leave: () => this.online.leave()   // 確かめは選ぶ画面の中でする（部屋の窓は、この画面の後ろになる）
+        });
         this.bindStatic();
         $('#title-art').innerHTML = Board.titleArt();
         renderHelpPictures($('#help'));
@@ -68,6 +89,13 @@ export default class UI {
     onError(message) {
         music.play('error');
         this.toast(message);
+        this.syncPicker(); // 持ち込みを断られたら、選ぶ画面を出し直す
+    }
+
+    // 持ち込むデッキを選ぶ画面。退出で決着した部屋では出さない
+    syncPicker() {
+        if (!this.controller || !this.view) return;
+        this.picker.sync(this.controller.lobby?.status === 'ended' ? null : this.view);
     }
 
     // ---- 画面の切り替え ----
@@ -118,9 +146,10 @@ export default class UI {
     }
 
     newGame() {
+        const { options, error } = deckOptions(this.settings, deckStore);
+        if (error) return this.toast(error);
         saveStartSettings(START_KEY, this.settings);
-        const options = Object.fromEntries(OPTIONS.map(o => [o.key, this.settings[o.key]]));
-        this.startGame({ players: [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true }], options, level: this.settings.level });
+        return this.startGame({ players: [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true }], options, level: this.settings.level });
     }
 
     // 「もう一度」：終わった対局を始めたときの設定で始める
@@ -141,6 +170,7 @@ export default class UI {
         this.controller = null;
         this.view = null;
         this.reveal.reset();
+        this.picker.close();
         ['#result', '#log-dialog', '#pile-dialog'].forEach(id => { if ($(id).open) $(id).close(); });
     }
 
@@ -154,6 +184,13 @@ export default class UI {
             this.settings[key] = button.dataset.value;
             saveJson(SETTINGS_KEY, this.settings);
             this.renderSetup();
+        });
+        $('#deck-button').addEventListener('click', () => this.editor.open());
+        $('#setup-rows').addEventListener('change', (event) => {
+            const select = event.target.closest('select[data-key]');
+            if (!select) return;
+            this.settings[select.dataset.key] = select.value;
+            saveJson(SETTINGS_KEY, this.settings);
         });
         guardStart($('#start'), peekSavedGame, () => this.newGame());
         $('#online-button').addEventListener('click', () => this.online.open());
@@ -215,16 +252,16 @@ export default class UI {
         });
     }
 
+    // デッキは自作が10個まで増えるので、選択の欄にする
     renderSetup() {
-        const rows = [
-            ...OPTIONS,
-            { key: 'level', label: 'CPU', values: Object.entries(LEVELS).map(([value, label]) => ({ value, label })) }
-        ];
-        $('#setup-rows').innerHTML = rows.map(row => `<div class="row"><span class="row-label">${row.label}</span>
-            <div class="segment" data-key="${row.key}" role="radiogroup" aria-label="${row.label}">${row.values.map(v => {
-        const on = String(v.value) === String(this.settings[row.key]);
-        return `<button type="button" data-value="${v.value}" ${row.key === 'level' ? `data-level="${v.value}"` : ''} role="radio" aria-checked="${on}" class="${on ? 'on' : ''}">${v.label}</button>`;
-    }).join('')}</div></div>`).join('');
+        const choices = deckChoices(deckStore);
+        const decks = OPTIONS.map(o => `<div class="row"><span class="row-label">${o.label}</span>
+            <select class="deck-select" data-key="${o.key}" aria-label="${o.label}のデッキ">${choices.map(c => `<option value="${c.value}" ${c.value === this.settings[o.key] ? 'selected' : ''} ${c.disabled ? 'disabled' : ''}>${escapeHtml(c.label)}${c.disabled ? '（未完成）' : ''}</option>`).join('')}</select></div>`).join('');
+        const levels = Object.entries(LEVELS).map(([value, label]) => {
+            const on = value === this.settings.level;
+            return `<button type="button" data-value="${value}" data-level="${value}" role="radio" aria-checked="${on}" class="${on ? 'on' : ''}">${label}</button>`;
+        }).join('');
+        $('#setup-rows').innerHTML = `${decks}<div class="row"><span class="row-label">CPU</span><div class="segment" data-key="level" role="radiogroup" aria-label="CPU">${levels}</div></div>`;
     }
 
     // ---- 操作 ----
@@ -265,6 +302,7 @@ export default class UI {
         if (before && before.logCount !== view.logCount) this.sel = {};
         if (this.hint && this.hint.at !== view.logCount) this.hint = null;
         this.render();
+        this.syncPicker();
         this.reveal.update(view, (seat) => this.nameOf(seat));
         if (before) this.effects(before, view);
         if (view.phase === 'end' && !$('#result').open) this.showResult();
