@@ -11,6 +11,9 @@ import { cleanName, expandDeck, validateDeck } from './deck-rules.js';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 2;
+// 動きを直したら上げる。版を持たない記録は版1として再現し、途中の対局が変わらないようにする
+// 版2：同じ名前の灰羽がブロックにいるときは、アタックの灰羽をブロックに加えられない
+export const RULES_VERSION = 2;
 const PLAY_LIMIT = 4;
 const FIRST_POOL = 2;
 const DECK_VALUES = [...DECK_KEYS.map(value => ({ value, label: DECKS[value].short })), { value: 'random', label: 'おまかせ' }];
@@ -41,6 +44,7 @@ export default class Game {
         // 「おまかせ」で選ぶ既製デッキの数。記録に残し、デッキが増えても同じ対局になるようにする
         // pool のない記録（seed があるもの）は、2つだったころの対局
         if (OPTIONS.some(o => this.options[o.key] === 'random')) this.options.pool = options.pool ?? (options.seed === undefined ? DECK_KEYS.length : FIRST_POOL);
+        this.options.rules = options.rules ?? RULES_VERSION;
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU }));
         const records = OPTIONS.map((o, i) => {
@@ -68,7 +72,7 @@ export default class Game {
         this.decks = [null, null];
         this.lists = [null, null];
         // 持ち込みがそろうまでの、空の試合
-        this.match = { ...createMatch([[], []], this.random, 0), phase: 'deck', wait: 'deck', turn: this.pending[0] };
+        this.match = { ...createMatch([[], []], this.random, 0), phase: 'deck', wait: 'deck', turn: this.pending[0], rules: this.options.rules };
     }
 
     // 両方のデッキが決まったら、山札を切って配る
@@ -80,6 +84,7 @@ export default class Game {
         });
         this.lists = this.records.map(record => (record ? expandDeck(record.cards) : null));
         this.match = createMatch(this.decks.map((key, i) => this.lists[i] ?? key), this.random, Math.floor(this.random() * 2));
+        this.match.rules = this.options.rules;
         this.log(`${this.players.map((p, i) => `${p.name}（${this.deckLabel(i)}）`).join(' 対 ')}。最初のサーブは${this.players[this.match.first].name}`);
     }
 
@@ -213,7 +218,7 @@ export default class Game {
     }
 
     static replay(players, options, commands) {
-        const game = new Game(players, options);
+        const game = new Game(players, { ...options, rules: options.rules ?? 1 });
         commands.forEach(({ playerId, command }, index) => {
             if (!game.applyCommand(playerId, command)) throw new Error(`操作 ${index} を再現できませんでした: ${game.lastError}`);
         });

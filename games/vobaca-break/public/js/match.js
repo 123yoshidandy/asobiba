@@ -180,8 +180,10 @@ export function skillUsable(m, code) {
     if (skill.forced) return true;
     if (skill.kind === 'join') {
         const blockers = blockersOf(side);
+        // 名前の同じキャラはいっしょにブロックできない（版1の記録は、同じ番号の札だけを断る）
+        const already = m.rules === 1 ? blockers.includes(code) : blockers.some(c => nameOf(c) === nameOf(code));
         return topOf(side.court.attack) === code && gutsOf(side, 'attack') >= skill.guts
-            && !blockers.includes(code) && blockers.length < Math.min(MAX_BLOCKERS, m.now.blockLimit);
+            && !already && blockers.length < Math.min(MAX_BLOCKERS, m.now.blockLimit);
     }
     // ガッツは、そのキャラの下の札で払う。サイドブロッカーの下には札がない
     const area = areasOf(skill).includes(m.phase) ? m.phase : areasOf(skill)[0];
