@@ -1,9 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, newMarks, needsSecondPress, hintNote, simulationNote, sheetPages, cardProblems, screenSmallNote, parseSizes, revealKind, revealLabel, revealSummary, vobacaSave } from './play-shots-rules.mjs';
+import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, newMarks, needsSecondPress, hintNote, simulationNote, sheetPages, cardProblems, screenSmallNote, parseSizes, revealKind, revealLabel, revealSummary, vobacaSave, unionSave } from './play-shots-rules.mjs';
 import VobacaGame from '../games/vobaca-break/public/js/game.js';
 import { runCpuStep, PROFILES } from '../games/vobaca-break/public/js/cpu-player.js';
 import { CARDS } from '../games/vobaca-break/public/js/cards.js';
+import UnionMatch from '../games/union-arena/public/js/match.js';
+import { suggest as unionSuggest } from '../games/union-arena/public/js/cpu-player.js';
+import { bpOf as unionBpOf } from '../games/union-arena/public/js/game.js';
+import { CARDS as UNION_CARDS, DECKS as UNION_DECKS } from '../games/union-arena/public/js/cards/index.js';
 
 const players = [{ isCPU: false }, { isCPU: true }];
 const turns = (n) => Array.from({ length: n }, (_, i) => ({ playerId: i % 2 }));
@@ -231,4 +235,32 @@ test('バボカの単品の場面：帯は手札が増えると捨てる番、�
     const play = game.plays.at(-1);
     assert.equal(play.seq, seen + 1);
     assert.ok(play.cards.some((code) => CARDS[code].no.startsWith('HV-P')));
+});
+
+test('ユニオンアリーナの撮影用の保存は、狙った場面で止まる', () => {
+    const replay = (name) => UnionMatch.replay(unionSave(name), { cards: UNION_CARDS, decks: UNION_DECKS });
+
+    const board = replay('board');
+    const me = board.state.players[0];
+    const field = [...me.front, ...me.energy];
+    assert.deepEqual([board.actor(), board.state.pending], [0, null]);
+    assert.ok(field.some((card) => card.under?.length), 'レイドの重なり');
+    assert.ok(field.some((card) => card.rested), 'レスト');
+    assert.ok(me.front.some((card) => !card.rested), 'アクティブ');
+    assert.ok(field.some((card) => UNION_CARDS[card.id].type === 'character' && unionBpOf(board.state, card) !== UNION_CARDS[card.id].bp), 'BP の増減');
+
+    for (const name of ['enter', 'event']) {
+        const match = replay(name);
+        assert.deepEqual([match.actor(), match.state.pending], [1, null], name);
+        const action = unionSuggest(match, 1, 'easy');
+        assert.equal(action.type, 'play', name);
+        assert.ok(match.applyCommand(1, action));
+        assert.equal(match.plays.at(-1).kind, name);
+    }
+
+    const trigger = replay('trigger');
+    const { pending } = trigger.state;
+    assert.deepEqual([pending.player, pending.kind, pending.count], [0, 'life', 1]);
+    assert.ok(trigger.applyCommand(0, { type: 'answer', choice: pending.id, picks: [pending.options[0]] }));
+    assert.deepEqual([trigger.state.pending.player, trigger.state.pending.kind], [1, 'trigger']);
 });

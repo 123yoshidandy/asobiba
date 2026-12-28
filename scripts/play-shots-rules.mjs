@@ -92,6 +92,33 @@ const vobacaScene = (scene, name, save, click = [], rest = {}) => ({ scene, name
 const vobacaZoom = (team) => [`#table .hand .card.${team}`, '#message [data-tap="zoom"]'];
 const vobacaHelp = (scene, name, nth) => ({ scene, name, restart: true, click: ['#open-help-title', '#help .help-tabs-tab:last-child', `#help .deck-list:nth-child(${nth}) summary`], scroll: `#help .deck-list:nth-child(${nth}) summary` });
 
+// ユニオンアリーナの、決まった場面で止まる対局（席0が人で先攻）。[seed, デッキ, 操作の列]。操作は [席, 中身]
+// board は人の番でアクティブ・レスト・レイドの重なり・BP の増減がそろう。enter・event は次に CPU がキャラ・イベントを出す
+// trigger は、人が相手のライフを1枚めくるところ（めくると相手のトリガーが出る）。ルールや CPU を変えて再現できなくなったら作り直す
+const UNION_SAVES = {
+    board: [138, ['geass','hunter'], [[0,{type:'answer',choice:1,redraw:false}],[1,{type:'answer',choice:2,redraw:false}],[0,{type:'next'}],[0,{type:'next'}],[0,{type:'play',uid:37,zone:'energy'}],[0,{type:'next'}],[0,{type:'next'}],[1,{type:'next'}],[1,{type:'next'}],[1,{type:'play',uid:61,zone:'energy'}],[1,{type:'play',uid:68,zone:'energy'}],[1,{type:'answer',choice:3,uid:37}],[1,{type:'next'}],[1,{type:'next'}],[0,{type:'move',uids:[37]}],[0,{type:'play',uid:7,zone:'energy'}],[0,{type:'play',uid:11,zone:'energy'}],[0,{type:'answer',choice:4,uid:37}],[0,{type:'next'}],[0,{type:'next'}],[1,{type:'move',uids:[61,68]}],[1,{type:'play',uid:59,zone:'energy'}],[1,{type:'next'}],[1,{type:'attack',uid:68}],[0,{type:'answer',choice:5}],[1,{type:'answer',choice:6,picks:[18]}],[0,{type:'answer',choice:7,use:true,target:11}],[1,{type:'attack',uid:61}],[0,{type:'answer',choice:8}],[1,{type:'answer',choice:9,picks:[6]}],[0,{type:'answer',choice:10,use:true}],[1,{type:'next'}],[0,{type:'move',uids:[7,11]}],[0,{type:'play',uid:6,zone:'energy'}],[0,{type:'play',uid:37,zone:'energy'}],[0,{type:'activate',uid:7}],[0,{type:'play',uid:47,zone:'energy'}],[0,{type:'next'}],[0,{type:'attack',uid:11}],[1,{type:'answer',choice:11,uid:68}],[0,{type:'next'}],[1,{type:'move',uids:[59]}],[1,{type:'next'}],[1,{type:'attack',uid:68}],[0,{type:'answer',choice:12}],[1,{type:'answer',choice:13,picks:[44]}],[0,{type:'answer',choice:14,use:true}],[1,{type:'attack',uid:59}],[0,{type:'answer',choice:15}],[1,{type:'answer',choice:16,picks:[38]}],[1,{type:'attack',uid:61}],[0,{type:'answer',choice:17}],[1,{type:'answer',choice:18,picks:[30]}],[0,{type:'answer',choice:19,use:true,target:11}],[1,{type:'next'}],[0,{type:'move',uids:[6,37]}],[0,{type:'play',uid:42,zone:'energy'}],[0,{type:'answer',choice:20,picks:[]}],[0,{type:'play',uid:1,zone:'energy'}],[0,{type:'play',uid:44,raidOn:42,toFront:true}],[0,{type:'activate',uid:47}]]],
+    enter: [1, ['hunter','geass'], [[0,{type:'answer',choice:1,redraw:false}],[1,{type:'answer',choice:2,redraw:false}],[0,{type:'next'}],[0,{type:'next'}],[0,{type:'play',uid:34,zone:'energy'}],[0,{type:'next'}],[0,{type:'next'}],[1,{type:'next'}],[1,{type:'next'}]]],
+    event: [7, ['hunter','geass'], [[0,{type:'answer',choice:1,redraw:false}],[1,{type:'answer',choice:2,redraw:false}],[0,{type:'next'}],[0,{type:'next'}],[0,{type:'play',uid:16,zone:'energy'}],[0,{type:'next'}],[0,{type:'next'}],[1,{type:'next'}],[1,{type:'next'}],[1,{type:'play',uid:55,zone:'energy'}]]],
+    trigger: [69, ['hunter','geass'], [[0,{type:'answer',choice:1,redraw:false}],[1,{type:'answer',choice:2,redraw:false}],[0,{type:'next'}],[0,{type:'next'}],[0,{type:'play',uid:11,zone:'energy'}],[0,{type:'next'}],[0,{type:'next'}],[1,{type:'next'}],[1,{type:'next'}],[1,{type:'next'}],[1,{type:'next'}],[0,{type:'move',uids:[11]}],[0,{type:'play',uid:34,zone:'energy'}],[0,{type:'next'}],[0,{type:'attack',uid:11}],[1,{type:'answer',choice:3}]]]
+};
+
+export function unionSave(name) {
+    const [seed, deckIds, moves] = UNION_SAVES[name];
+    return {
+        players: [{ name: 'あなた', isCPU: false }, { name: 'CPU', isCPU: true }],
+        options: { seed, first: 0, deckIds: [...deckIds], cpuLevel: 'easy' },
+        commands: moves.map(([seat, command]) => ({ seat, command: structuredClone(command) })),
+        level: 'easy'
+    };
+}
+
+const unionScene = (scene, name, save, click = [], rest = {}) => ({ scene, name, restart: true, store: { 'union-arena.save': unionSave(save) }, click: ['#resume', ...click], ...rest });
+// 遊び方の札の一覧（絵と番号と名前が並ぶ）を開いて、nth 枚目の所を撮る。deck は1か2
+const unionList = (deck, nth) => {
+    const list = `#help [data-decks] details:nth-child(${deck})`;
+    return { scene: `遊び方の札の一覧：デッキ${deck}の${nth}枚目のあたり`, name: `cards-${deck}-${String(nth).padStart(2, '0')}`, restart: true, click: ['#open-help-title', '#help .help-tabs-tab:last-child', `${list} summary`], scroll: `${list} li:nth-child(${nth})` };
+};
+
 // screens で撮る、そのゲームだけの画面。タイトルから順に click を押し、押すたびに撮る（click が配列なら、続けて全部押してから撮る。wait は、押すものが出るまで待つ長さ（ミリ秒）。store は、restart で開き直す前に入れる保存。scroll は、撮る前に見える所まで動かすもの）
 // 前の既定の戦術ルールの編成（今の最初の編成には、ルールのヒントの勧めが出ない）
 const OLD_RULES_TEAM = [
@@ -143,6 +170,15 @@ function loopLandMiddle() {
 }
 
 export const SCREENS = {
+    'union-arena': [
+        unionScene('盤：アクティブ・レスト・レイド・BP の増減', 'board', 'board'),
+        unionScene('札の説明：大きい絵', 'zoom', 'board', ['#table .hand [data-uid]', '#message .detail']),
+        // hold は、出た演出（#reveal）を消さずに撮る。名前が reveal- で始まると、絵を待たずに撮る
+        unionScene('相手が札を出した大きい表示', 'reveal-enter', 'enter', [], { hold: '#reveal', wait: 20000 }),
+        unionScene('相手がイベントを使った大きい表示', 'reveal-event', 'event', [], { hold: '#reveal', wait: 20000 }),
+        unionScene('相手のトリガーの大きい表示', 'reveal-trigger', 'trigger', ['#table .hand .card.back', '#actions .btn.primary'], { hold: '#reveal', wait: 20000 }),
+        ...[1, 2].flatMap((deck) => [2, 6, 10, 14, 17].map((nth) => unionList(deck, nth)))
+    ],
     'loop-land': [
         // 何も操作しないと、盤の端に沿って回り、自分の線に当たって終わる
         { scene: '始めた直後', name: 'count', click: '#start' },
