@@ -1711,6 +1711,10 @@
   "difficulty": 0.4,
   "minutes": 15
  },
+ "union-arena": {
+  "difficulty": 0.5,
+  "minutes": 15
+ },
  "vanishing-rings": {
   "difficulty": 0.29,
   "minutes": 10.2

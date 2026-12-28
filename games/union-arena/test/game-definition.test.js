@@ -1,0 +1,32 @@
+import { describe, it, expect } from 'vitest';
+import { createDefinition } from '../server/src/game-definition.js';
+import { DATA } from './fixtures.js';
+
+const definition = createDefinition(DATA);
+const create = () => definition.create({ players: [{ name: 'A' }, { name: 'B' }], settings: definition.settings.defaults(), random: () => 0.3 });
+
+describe('オンライン対戦のゲームの定義', () => {
+    it('ビューに、シードや相手の手札の中身は入らない', () => {
+        const game = create();
+        for (const view of [definition.view(game, 0), definition.spectatorView(game)]) {
+            const text = JSON.stringify(view);
+            expect(text).not.toContain('seed');
+            expect(text).not.toContain('rng');
+            expect(view.players[1].hand).toBeNull();
+        }
+    });
+
+    it('知らない操作は断る', () => {
+        const game = create();
+        let rejected = null;
+        definition.actions.command({ game, seat: game.actor(), message: { command: { type: 'proxy' } }, reject: (r) => { rejected = r; } });
+        expect(rejected).toBeTruthy();
+        expect(game.commands).toEqual([]);
+    });
+
+    it('設定の強さとデッキを読み替える', () => {
+        const next = definition.settings.validate({ cpuLevel: 'hard', deck0: 'none' }, definition.settings.defaults());
+        expect(next).toMatchObject({ cpuLevel: 'strong', deck0: 'test-a' });
+        expect(() => definition.settings.validate({ cpuLevel: 3 }, definition.settings.defaults())).toThrow();
+    });
+});
