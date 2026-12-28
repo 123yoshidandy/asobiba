@@ -6,6 +6,7 @@
 import Shell, { $, escapeHtml } from './shell.js';
 import { GROUPS, question, faceSvg } from './faces.js';
 import { CPU_OPTIONS } from './cpu-player.js';
+import { resultSound } from './game-view.js';
 import { music } from './music.js';
 import { currentUser } from './netplay/user-stats.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
@@ -94,7 +95,7 @@ export default class UI extends Shell {
         if (before.logCount === view.logCount) return;
         this.sel = {};
         if (view.phase === 'end' && before.phase !== 'end') {
-            music.play(view.winner === 'draw' ? 'notify' : view.hotseat || view.winner === view.you ? 'win' : 'lose', { delay: 0.3 });
+            music.play(resultSound(view), { delay: 0.3 });
         } else if (view.last) {
             music.play(view.last.yes || view.last.ok ? 'gain' : 'place');
             if (view.turn === view.you) music.play('turn', { delay: 0.4 });

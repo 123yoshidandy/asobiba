@@ -7,6 +7,7 @@ import Shell, { $, escapeHtml } from './shell.js';
 import { KINDS, MAX_PATH, MAX_TURNS } from './game.js';
 import { BOARD, R, TICK_MS, LIMIT, startDrag, stepDrag, encodePath, decodePath, distance } from './physics.js';
 import { CPU_OPTIONS } from './cpu-player.js';
+import { resultSound } from './game-view.js';
 import { music } from './music.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { currentUser } from './netplay/user-stats.js';
@@ -221,7 +222,7 @@ export default class UI extends Shell {
         const { status } = view.last;
         const delay = mine ? 0 : view.last.path.length / 2 * TICK_MS / 1000;
         music.play(status === 'taken' ? 'gain' : status === 'fail' ? 'error' : 'place', { delay });
-        if (view.phase === 'end') music.play(view.winner === 'draw' ? 'notify' : view.hotseat || view.winner === view.you ? 'win' : 'lose', { delay: delay + 0.4 });
+        if (view.phase === 'end') music.play(resultSound(view), { delay: delay + 0.4 });
     }
 
     showHint() {

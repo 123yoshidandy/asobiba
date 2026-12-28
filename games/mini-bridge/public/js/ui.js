@@ -488,6 +488,9 @@ export default class UI {
     playSound(event) {
         const you = this.view.you;
         const mine = teamOf(you ?? 0);
+        // 席のない観戦の人には、どちらの組の勝ち負けの音も鳴らさない
+        if (you === null && event.type === 'trick') return;
+        if (you === null && (event.type === 'handEnd' || event.type === 'end')) return music.play('notify');
         switch (event.type) {
         case 'deal': return music.play('shuffle');
         case 'contract': return music.play('notify');
@@ -608,7 +611,8 @@ export default class UI {
         const contract = d.contract
             ? `<span class="trump-chip" title="宣言">${trumpLabel(d.contract.trump)} ${LEVEL_NAMES[d.contract.level]}</span><span class="tricks-chip" title="宣言した組が取ったトリック／必要な数">${this.teamLabel(side)} <b>${d.teamTricks[side]}</b>/${d.contract.need}</span>`
             : '<span class="trump-chip none">宣言を待っています</span>';
-        $('#status').innerHTML = `<span class="score"><span class="team mine">${this.teamLabel(mine)} <b>${d.scores[mine]}</b></span><span class="team">${this.teamLabel(1 - mine)} <b>${d.scores[1 - mine]}</b></span></span>
+        const own = this.view.you === null ? '' : ' mine';
+        $('#status').innerHTML = `<span class="score"><span class="team${own}">${this.teamLabel(mine)} <b>${d.scores[mine]}</b></span><span class="team">${this.teamLabel(1 - mine)} <b>${d.scores[1 - mine]}</b></span></span>
             <span class="trump">${contract}</span>`;
     }
 
@@ -751,13 +755,15 @@ export default class UI {
         const side = teamOf(result.declarer);
         const gained = result.gained[0] + result.gained[1];
         const winner = result.made ? side : 1 - side;
+        // 観戦では、どちらの組の目線でもない色にする（勝った組は文で分かる）
+        const tone = this.view.you === null ? '' : winner === teamOf(this.view.you) ? ' good' : ' bad';
         return `<div>宣言：${escapeHtml(this.nameOf(result.declarer))}の ${trumpLabel(result.contract.trump)} ${LEVEL_NAMES[result.contract.level]}</div>
             <div>トリック：<b>${result.tricks}</b>（必要 ${result.contract.need}）</div>
-            <div class="kind ${winner === teamOf(this.view.you ?? 0) ? 'good' : 'bad'}">${result.made ? '達成' : '失敗'}：${this.teamLabel(winner)}に <b>${gained}</b> 点</div>`;
+            <div class="kind${tone}">${result.made ? '達成' : '失敗'}：${this.teamLabel(winner)}に <b>${gained}</b> 点</div>`;
     }
 
     resultRows(scores, order, winners, last) {
-        const mine = teamOf(this.view.you ?? 0);
+        const mine = this.view.you === null ? null : teamOf(this.view.you);
         return order.map(team => `<li class="${winners?.includes(team) && winners.length < PLAYERS ? 'winner' : ''} ${team === mine ? 'mine' : ''}">
             <span class="r-name">${escapeHtml(this.teamName(team))}</span>
             <span class="r-plus">${last?.gained[team] ? `+${last.gained[team]}` : ''}</span><b class="r-score">${scores[team]}</b></li>`).join('');
@@ -790,7 +796,7 @@ export default class UI {
         const winTeam = draw ? teamOf(you ?? 0) : teamOf(winners[0]);
         $('#result-title').textContent = draw ? '引き分け' : you === null ? `組${winTeam + 1}の勝ち` : winners.includes(you) ? '味方の勝ち' : '相手の勝ち';
         const last = this.lastRound ?? this.view.history.at(-1) ?? null;
-        $('#result-list').innerHTML = this.resultRows(scores, [winTeam, 1 - winTeam], winners.map(teamOf), last);
+        $('#result-list').innerHTML = this.resultRows(scores, you === null ? [0, 1] : [winTeam, 1 - winTeam], winners.map(teamOf), last);
         $('#result-summary').hidden = !last;
         $('#result-summary').innerHTML = last ? this.handSummaryHtml(last) : '';
         $('#again').hidden = you === null;

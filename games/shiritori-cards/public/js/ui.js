@@ -8,6 +8,7 @@ import Shell, { $, escapeHtml } from './shell.js';
 import { HAND_SIZES, MAX_PLAYERS, MIN_PLAYERS } from './game.js';
 import { CPU_OPTIONS } from './cpu-player.js';
 import { toHiragana } from './kana.js';
+import { resultSound } from './game-view.js';
 import { music } from './music.js';
 import { currentUser } from './netplay/user-stats.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
@@ -140,7 +141,7 @@ export default class UI extends Shell {
 
     effects(before, view) {
         if (before === view || before.logCount === view.logCount) return;
-        if (view.phase === 'end') music.play(view.winners.includes(view.you) ? 'win' : 'lose', { delay: 0.2 });
+        if (view.phase === 'end') music.play(resultSound(view), { delay: 0.2 });
         else if (view.last?.type === 'say') music.play('place');
         else if (view.last?.type === 'flip') music.play('turn');
         else music.play('select');

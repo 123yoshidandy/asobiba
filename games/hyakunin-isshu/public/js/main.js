@@ -10,6 +10,7 @@ import { kimariji, decidedLength, byKimariji, headOf } from './kimariji.js';
 import { torifuda } from './card-view.js';
 import { renderHelpPictures } from './help-pictures.js';
 import * as storage from './storage.js';
+import { resultSound } from './game-view.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-stats.js';
@@ -302,8 +303,7 @@ function toast(message) {
 // ===== 結果・ログ・表 =====
 
 function finish(view, live) {
-    const won = view.viewer !== null && view.result.winners.includes(view.viewer);
-    if (live) music.play(won || view.players.length === 1 ? 'win' : 'lose');
+    if (live) music.play(resultSound(view));
     // オンラインの結果は、サーバーが記録する
     if (live && !app.controller.isOnline && view.mode !== 'practice' && view.viewer !== null) {
         const seed = app.controller.setup?.seed ?? view.startedAt;

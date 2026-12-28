@@ -2,6 +2,7 @@
 import '../../../packages/test-kit/solo-restart.js';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import UI from '../public/js/ui.js';
+import { music } from '../public/js/music.js';
 
 const open = (you, phase) => Object.assign(Object.create(UI.prototype), {
     controller: { getView: () => ({ you, phase, events: [{ seq: 2, type: 'handEnd' }] }) },
@@ -49,5 +50,25 @@ describe('観戦者の回の結果', () => {
         const ui = waiting(null, [{ seq: 2, type: 'deal' }]);
         ui.onUpdate();
         expect(ui.paused).toBe(true);
+    });
+});
+
+describe('観戦者の点の一覧と音', () => {
+    const at = (you) => Object.assign(Object.create(UI.prototype), { view: { you }, teamName: (team) => `組${team + 1}`, teamLabel: (team) => `組${team + 1}`, nameOf: () => 'a' });
+    const hand = { declarer: 0, made: true, gained: [3, 0], tricks: 8, contract: { trump: 'S', level: 'game', need: 8 } };
+
+    it('席がなければ、自分側の印も、達成・失敗の色も付けない', () => {
+        expect(at(null).resultRows([1, 2], [0, 1], null, null)).not.toContain('mine');
+        expect(at(0).resultRows([1, 2], [0, 1], null, null)).toContain('mine');
+        expect(at(null).handSummaryHtml(hand)).toContain('class="kind"');
+        expect(at(0).handSummaryHtml(hand)).toContain('class="kind good"');
+    });
+
+    it('席がなければ、決着は知らせの音にする', () => {
+        const play = vi.spyOn(music, 'play').mockImplementation(() => {});
+        at(null).playSound({ type: 'end', winners: [0, 2] });
+        at(null).playSound({ type: 'handEnd', gained: [3, 0] });
+        expect(play.mock.calls).toEqual([['notify'], ['notify']]);
+        play.mockRestore();
     });
 });

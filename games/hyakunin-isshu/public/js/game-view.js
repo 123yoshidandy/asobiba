@@ -31,3 +31,9 @@ export function createGameView(game, seat) {
         startedAt: game.startedAt ?? null
     };
 }
+
+// 決着の音。席のない観戦の人には、勝ち負けの音ではなく知らせを鳴らす
+export function resultSound(view) {
+    if (view.viewer === null) return 'notify';
+    return view.players.length === 1 || view.result.winners.includes(view.viewer) ? 'win' : 'lose';
+}

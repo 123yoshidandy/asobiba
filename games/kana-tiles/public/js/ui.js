@@ -8,6 +8,7 @@ import { MAX_PLAYERS, MIN_PLAYERS } from './game.js';
 import { SIZE, evaluate, premiumAt } from './rules.js';
 import { TILE_POINTS } from './tiles.js';
 import { CPU_OPTIONS } from './cpu-player.js';
+import { resultSound } from './game-view.js';
 import { music } from './music.js';
 import { currentUser } from './netplay/user-stats.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
@@ -161,7 +162,7 @@ export default class UI extends Shell {
         if (before === view || before.logCount === view.logCount) return;
         this.resetDraft();
         this.render();
-        if (view.phase === 'end') music.play(view.winners.includes(view.you) ? 'win' : 'lose', { delay: 0.2 });
+        if (view.phase === 'end') music.play(resultSound(view), { delay: 0.2 });
         else if (view.last?.type === 'place') music.play('place');
         else music.play('select');
     }

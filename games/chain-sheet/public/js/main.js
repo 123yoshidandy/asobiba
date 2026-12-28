@@ -8,6 +8,7 @@ import { AREAS, AREA_NAMES, BONUS_NAMES, BONUS_LABELS } from './sheet.js';
 import { sheetHtml, dieFace, gainOf, DIE_NAMES } from './board.js';
 import { renderHelpPictures } from './help-pictures.js';
 import * as storage from './storage.js';
+import { resultSound } from './game-view.js';
 import { music } from './music.js';
 import { createSeed } from './random.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -211,8 +212,7 @@ function toast(text) {
 
 function finish(view, live) {
     const solo = view.players.length === 1;
-    const won = view.viewer !== null && view.result.winners.includes(view.viewer);
-    if (live) music.play(solo || won ? 'win' : 'lose');
+    if (live) music.play(resultSound(view));
     // オンラインの結果は、サーバーが記録する
     if (live && !app.controller.isOnline && view.viewer !== null) {
         const seed = app.controller.game?.seed ?? `${view.commandCount}-${view.players.map((p) => p.score).join('-')}`;
