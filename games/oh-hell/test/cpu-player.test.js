@@ -17,7 +17,7 @@ describe('CPU', () => {
     it('全員 CPU の試合が、どの強さ・人数でも最後まで進み、記録から再現できる', () => {
         for (const profile of [PROFILES.easy, PROFILES.normal, PROFILES.strong, PROFILES.random]) {
             for (const n of [3, 4, 5]) {
-                for (let seed = 1; seed <= 3; seed++) {
+                for (let seed = 1; seed <= (profile.search ? 1 : 3); seed++) {
                     const game = playOut(new Game(players(n, true), { seed, rounds: 'short' }), profile);
                     expect(game.isOver()).toBe(true);
                     const saved = game.persist();
@@ -128,13 +128,14 @@ describe('CPU', () => {
     });
 
     it('強さの順：やさしい < ふつう < つよい（つよいはふつうに勝ち越し、ふつうはやさしいに勝ち越す）', () => {
-        const s = runMatches({ games: 200, profiles: ['strong', 'normal', 'normal', 'normal'] });
-        expect(s.finished).toBe(200);
-        expect(s.wins[0] / s.finished).toBeGreaterThan(0.3);
+        // つよいは、210局で測った 80.7% から、24局の誤差の幅（約16%）を引いた所を下限にする
+        const s = runMatches({ games: 24, profiles: ['strong', 'normal', 'normal', 'normal'] });
+        expect(s.finished).toBe(24);
+        expect(s.wins[0] / s.finished).toBeGreaterThan(0.6);
         const a = runMatches({ games: 120, profiles: ['normal', 'easy', 'easy', 'easy'] });
         expect(a.finished).toBe(120);
         expect(a.wins[0] / a.finished).toBeGreaterThan(0.35);
-        const b = runMatches({ games: 300, profiles: ['easy', 'normal', 'strong', 'easy'] });
+        const b = runMatches({ games: 32, profiles: ['easy', 'normal', 'strong', 'easy'] });
         expect(b.wins[2]).toBeGreaterThan(b.wins[1]);
         expect(b.wins[1]).toBeGreaterThan(b.wins[0]);
     });

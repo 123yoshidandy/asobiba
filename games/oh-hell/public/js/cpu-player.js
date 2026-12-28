@@ -12,17 +12,19 @@
  * - strong（つよい）は、出た札を覚え（まだ出ていない札・スートを切らした人）、ほかの人の宣言から手の中を推理して
  *   （宣言を取り終えた人は取りにこない・まだ取りたい人は取りにくる）、ぴったり当てにいく。取れない宣言になったら、
  *   まだ取りたい人の邪魔をする。誤りがない（ヒントにも使う）
+ *   実際の手は、見えていない札を配り直して終わりまで打つ読み（search.js）で選ぶ
  */
 
 import { suitOf, rankOf, beats, trickWinner, RANKS } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
+import { searchMove } from './search.js';
 
 export const PROFILES = {
     easy: { sensible: 0.15 }, // 85% はでたらめ（random）、15% はふつう（normal）で選ぶ
     normal: { memory: false, infer: false, blunder: 0.1, bidNoise: 0.9 },
-    strong: { memory: true, infer: true, blunder: 0, bidNoise: 0 },
+    strong: { search: true, memory: true, infer: true, blunder: 0, bidNoise: 0 },
     random: { random: true } // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
 };
 
@@ -169,11 +171,18 @@ export function calibratedTricks(view) {
     return Math.max(0, share + spread * (expectedTricks(view) - share));
 }
 
+// 読みで使う：seat の人が cards の手札なら、取れると見積もる数
+const guessFor = (view) => (seat, cards) => calibratedTricks({
+    you: seat, hand: cards, players: view.players.map(p => ({ id: p.id, count: view.handSize, bid: null, tricks: 0 })),
+    trick: [], plays: [], trump: view.trump, trumpCard: view.trumpCard, handSize: view.handSize
+});
+
 export function decideBid(view, random, profile = PROFILES.normal) {
     profile = resolve(profile, random);
     const legal = view.legalBids;
     const share = view.handSize / view.players.length;
     if (profile.random) return nearest(legal, Math.max(0, Math.min(view.handSize, Math.round(share + (random() * 2 - 1) * 1.2))));
+    if (profile.search) return searchMove(view, legal, guessFor(view), random);
     let est = (profile.infer ? calibratedTricks(view) : expectedTricks(view)) + (random() * 2 - 1) * profile.bidNoise;
     if (profile.infer) {
         // 先に宣言した人の合計が大きいほど、自分の取れる数は減る（トリックの数は手札の枚数で決まっている）
@@ -200,6 +209,7 @@ export function decidePlay(view, random, profile = PROFILES.normal) {
     if (legal.length === 1) return legal[0];
     profile = resolve(profile, random);
     if (profile.random || random() < profile.blunder) return legal[Math.floor(random() * legal.length)];
+    if (profile.search) return searchMove(view, legal, guessFor(view), random);
     const k = knowledge(view, profile.memory);
     const mode = modeOf(view, profile);
     return view.trick.length === 0 ? chooseLead(view, k, mode, profile) : chooseFollow(view, k, mode, profile);
