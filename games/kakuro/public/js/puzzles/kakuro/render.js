@@ -26,7 +26,7 @@ const CSS = `
 .kkr .grid { stroke: var(--ink); stroke-width: 1; fill: none; }
 .kkr .frame { fill: none; stroke: var(--ink); stroke-width: 2.5; }
 .kkr text { font-variant-numeric: tabular-nums; pointer-events: none; }
-.kkr .sum { fill: var(--cell-bg); font-weight: 700; }
+.kkr .sum { fill: var(--cell-bg); font-weight: 700; dominant-baseline: central; }
 .kkr .sum.done { fill-opacity: .45; }
 .kkr .sum.active { fill: #fff; }
 .kkr .value { fill: var(--accent-strong); font-weight: 600; text-anchor: middle; dominant-baseline: central; }
@@ -104,7 +104,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const y = Math.floor(run.clue / w);
         const text = run.dir === 'right'
             ? svg('text', { class: 'sum', x: x + 0.93, y: y + 0.36, 'font-size': 0.34, 'text-anchor': 'end' })
-            : svg('text', { class: 'sum', x: x + 0.07, y: y + 0.9, 'font-size': 0.34, 'text-anchor': 'start' });
+            : svg('text', { class: 'sum', x: x + 0.07, y: y + 0.8, 'font-size': 0.34, 'text-anchor': 'start' });
         text.textContent = String(run.sum);
         board.append(text);
         return text;
