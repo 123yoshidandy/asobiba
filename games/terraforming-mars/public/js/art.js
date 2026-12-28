@@ -141,6 +141,8 @@ export function reqText(card) {
 
 export function vpText(card) {
     if (typeof card.vp === 'number') return `${card.vp}点`;
+    if (card.vp?.resources) return `このカードの${RESOURCE_KIND[card.resource]}${card.vp.per}つにつき1点`;
+    if (card.vp?.searchForLife) return `このカードに${RESOURCE_KIND[card.resource]}があれば3点`;
     if (card.vp?.cities) return `都市${card.vp.per}つにつき1点`;
     if (card.vp?.tag) return `${TAG_NAMES[card.vp.tag]}タグ${card.vp.per}つにつき1点`;
     if (card.vp?.oceansNextTo) return '隣の海洋1つにつき1点';

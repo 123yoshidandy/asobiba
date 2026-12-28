@@ -569,7 +569,7 @@ function renderSheet() {
 const CORP_TEXT = {
     crediCor: '20 M€ 以上のカード・標準プロジェクトで +4 M€', ecoLine: '緑地は植物 7 で置ける', helion: '熱を M€ として使える',
     miningGuild: '鋼鉄・チタンの配置ボーナスで鋼鉄の生産 +1', interplanetaryCinematics: 'イベントを出すたびに +2 M€', inventrix: '最初に 3 枚引く。温度・酸素・海洋の条件が 2 ゆるい',
-    phoboLog: 'チタンの価値 +1', tharsisRepublic: '最初の行動で都市を置く。都市が置かれるたびに M€ の生産 +1、自分の都市で +3 M€',
+    phoboLog: 'チタンの価値 +1', tharsisRepublic: '最初の行動で都市を置く。火星の上に都市が置かれるたびに M€ の生産 +1、自分が都市を置くと +3 M€',
     thorgate: '電力タグのカードと発電所が 3 M€ 安い', unitedNationsMarsInitiative: 'この世代に TR が上がっていれば、3 M€ で TR +1'
 };
 
