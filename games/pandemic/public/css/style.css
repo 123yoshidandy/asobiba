@@ -461,3 +461,6 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .card:is(.c0, .c1, .c2, .c3)::before { content: ''; flex: none; width: 7px; height: 7px; margin-right: 3px; clip-path: var(--mk); background: currentColor; opacity: .7; }
 .vial { position: relative; }
 .vial::after { content: ''; position: absolute; left: 1px; top: 1px; width: 6px; height: 6px; clip-path: var(--mk); background: currentColor; opacity: .75; pointer-events: none; }
+
+/* 上限を超えて9枚になったときは、3段目を送って見る */
+.hand { overflow-y: auto; touch-action: pan-y; align-content: safe center; min-height: 0; }
