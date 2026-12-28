@@ -593,3 +593,12 @@ ul.plain { margin: 0; padding-left: 4px; list-style: none; font-size: 13px; line
 .str { height: auto; min-height: 16px; line-height: 16px; }
 .sp-gain { max-height: none; }
 .sp-name { -webkit-line-clamp: 3; }
+
+/* 背の低い縦画面（360x640 など）：行先の行の間を詰めて盤を収める。収まらないときも、送りの棒は出さない（右の列にかぶる） */
+@media (orientation: portrait) and (max-height: 700px) {
+    .board { scrollbar-width: none; }
+    .board::-webkit-scrollbar { display: none; }
+    .sp { padding-top: 1px; padding-bottom: 1px; }
+    .sp-name { font-size: 11px; line-height: 1.1; letter-spacing: -.3px; }
+    .sp-gain { line-height: 1.1; }
+}
