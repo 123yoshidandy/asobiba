@@ -164,14 +164,14 @@ function renderTitle() {
 
 // ---------- 対戦の再生 ----------
 
-function startBattle({ tactics, seed = createSeed(), mySide = 0, mode = 'cpu', origin = mode, names, level = null, startTick = 0, stage = null, lesson = null, command = null, duel = null, puzzle = null, speed = viewSpeed, paused = false, engine = ENGINE_VERSION, spectator = false }) {
+function startBattle({ tactics, seed = createSeed(), mySide = 0, mode = 'cpu', origin = mode, names, level = null, startTick = 0, stage = null, lesson = null, command = null, duel = null, puzzle = null, speed = viewSpeed, paused = false, ref = null, engine = ENGINE_VERSION, spectator = false }) {
     stopBattle();
     // engine は、流し直す記録の版（新しい対戦は今の版）
     const battle = command ? createCommandBattle({ seed, tactics, manual: command, engine }) : createBattle({ seed, tactics, engine });
     if (startTick > 0) advanceTo(battle, startTick);
     run = {
         // origin は元の対戦の種類。結果から見るリプレイは mode だけが 'replay' になる（ホーム・もう一度などは origin で分ける）
-        battle, mySide, mode, origin, names, level, stage, lesson, duel, puzzle, speed, paused, spectator, last: performance.now(), acc: 0,
+        battle, mySide, mode, origin, names, level, stage, lesson, duel, puzzle, speed, paused, spectator, ref, last: performance.now(), acc: 0,
         movedAt: performance.now(), record: { engine, seed, tactics, ...(command ? { manual: command } : {}) }, logIndex: battle.events.length, lastSaved: battle.time, sounds: {}, finished: false
     };
     $('match-title').textContent = puzzle ? `詰め第${puzzle.number}問　第${puzzle.game}戦` : duel ? `挑戦状　第${duel}戦` : mode === 'lesson' ? '手ほどき' : mode === 'command' ? `指揮　対 ${names[1 - mySide]}` : mode === 'stage' ? `${stageById(stage.id).title}　${stage.bind ? 'しばり　' : ''}第${stage.index + 1}戦` : mode === 'watch' ? '観戦' : mode === 'replay' ? 'リプレイ' : mode === 'online' ? 'オンライン対戦' : `${levelLabel(level)}と対戦`;
@@ -273,7 +273,7 @@ function saveProgress() {
     run.lastSaved = run.battle.time;
     // 勝ち抜きは、1戦が終わったあとに次の戦いの保存がある（裏に回っても消さない。消すのは stage-screen.js）
     if (run.battle.over) { if (!run.stage) store.remove(KEYS.save); }
-    else store.saveResume(KEYS.save, { kind: run.mode === 'command' ? 'command' : 'battle', record: run.record, tick: run.battle.time, names: run.names, level: run.level, ...(run.stage ? { stage: { id: run.stage.id, index: run.stage.index, ...(run.stage.bind ? { bind: true } : {}) } } : {}) });
+    else store.saveResume(KEYS.save, { kind: run.mode === 'command' ? 'command' : 'battle', record: run.record, tick: run.battle.time, names: run.names, level: run.level, ...(run.ref ? { ref: run.ref } : {}), ...(run.stage ? { stage: { id: run.stage.id, index: run.stage.index, ...(run.stage.bind ? { bind: true } : {}) } } : {}) });
 }
 
 function skipToEnd() {
@@ -363,11 +363,13 @@ function openReview(open) {
 // ---------- 対戦の始め方 ----------
 
 // level は、結果の「もう一度」で、終わった対戦の強さを引き継ぐときに渡す（戦術は、直したものを使えるように今の選び）
-function startCpu(level) {
+// ref は「もう一度」で渡す、終わった対戦の自分の戦術。省くか、もう無ければ、タイトルの選び
+function startCpu(level, ref) {
     const cpuLevel = typeof level === 'string' ? level : settings.level;
-    const tactic = myTactic();
+    const same = tacticRef(ref);
+    const tactic = same ?? myTactic();
     const opponent = cpuTactic(cpuLevel);
-    startBattle({ tactics: [tactic, opponent], names: [tactic.name, levelLabel(cpuLevel)], level: cpuLevel, mode: 'cpu' });
+    startBattle({ tactics: [tactic, opponent], names: [tactic.name, levelLabel(cpuLevel)], level: cpuLevel, mode: 'cpu', ref: same ? ref : settings.tactic });
 }
 
 let watchIndex = 0;
@@ -399,7 +401,7 @@ function resume() {
             const command = normalizeManual(save.record.manual);
             if (!supportsEngine(save.record.engine)) throw new Error('この版では再現できない記録です');
             // 急に始まらないように、止めた状態で戻る
-            startBattle({ tactics, seed: save.record.seed, engine: save.record.engine, names: save.names, mode: 'command', command, speed: commandScreen.speed(), paused: true, startTick: Math.min(save.tick, MAX_TICKS) });
+            startBattle({ tactics, seed: save.record.seed, engine: save.record.engine, names: save.names, mode: 'command', command, speed: commandScreen.speed(), ref: save.ref, paused: true, startTick: Math.min(save.tick, MAX_TICKS) });
             return;
         } catch {
             store.remove(KEYS.save);
@@ -413,7 +415,7 @@ function resume() {
                 if (!stages.resume(save.stage, { seed: save.record.seed, tactics: battle.tactics, engine: save.record.engine }, Math.min(save.tick, MAX_TICKS))) throw new Error('ステージの記録が合いません');
                 return;
             }
-            startBattle({ tactics: battle.tactics, seed: save.record.seed, engine: save.record.engine, names: save.names, level: save.level, mode: 'cpu', startTick: Math.min(save.tick, MAX_TICKS) });
+            startBattle({ tactics: battle.tactics, seed: save.record.seed, engine: save.record.engine, names: save.names, level: save.level, ref: save.ref, mode: 'cpu', startTick: Math.min(save.tick, MAX_TICKS) });
             return;
         } catch {
             store.remove(KEYS.save);
@@ -1150,8 +1152,8 @@ const puzzles = createPuzzleScreen({
 
 // ---------- 指揮（手で出撃する） ----------
 
-function startCommand({ foe, tactic, help, speed }) {
-    startBattle({ tactics: [tactic, foe.tactic], names: ['あなた', foe.name], mode: 'command', command: { help, inputs: [] }, speed });
+function startCommand({ foe, tactic, help, speed, ref = settings.tactic }) {
+    startBattle({ tactics: [tactic, foe.tactic], names: ['あなた', foe.name], mode: 'command', command: { help, inputs: [] }, speed, ref });
 }
 
 const commandScreen = createCommandScreen({
@@ -1298,14 +1300,17 @@ function setup() {
         if (run?.origin === 'league') { stopBattle(); run = null; return showScene('league'); }
         if (run?.origin === 'streak') { stopBattle(); run = null; return showScene('streak'); }
         if (run?.origin === 'watch') return startWatch();
-        if (run?.origin === 'command') return commandScreen.begin(foeIdOf(run.record.tactics[1]));
+        if (run?.origin === 'command') {
+            const tactic = tacticRef(run.ref);
+            return commandScreen.begin(foeIdOf(run.record.tactics[1]), tactic ? { tactic, ref: run.ref, help: run.record.manual?.help } : undefined);
+        }
         if (run?.origin === 'replay') return playRecord(run.record, 'replay', run.names); // 共有された記録
-        startCpu(run?.level);
+        startCpu(run?.level, run?.ref);
     });
     const replay = (startTick = 0) => {
         $('result-dialog').close();
-        const { record, names, origin, mySide, level, spectator } = run;
-        startBattle({ tactics: record.tactics, seed: record.seed, engine: record.engine, command: record.manual ?? null, names, mySide, level, origin, spectator, mode: origin === 'watch' ? 'watch' : 'replay', startTick });
+        const { record, names, origin, mySide, level, spectator, ref } = run;
+        startBattle({ tactics: record.tactics, seed: record.seed, engine: record.engine, command: record.manual ?? null, names, mySide, level, origin, spectator, ref, mode: origin === 'watch' ? 'watch' : 'replay', startTick });
     };
     $('review-from-result').addEventListener('click', (event) => {
         if (event.detail > 0 && performance.now() - reviewOpenedAt < DOUBLE_TAP_MS) return;

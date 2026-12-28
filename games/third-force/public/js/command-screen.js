@@ -65,10 +65,10 @@ export function createCommandScreen({ start, settings, save, myTactic, options, 
         $('command-dialog').showModal();
     }
 
-    // 今の選びで始める。「もう一度」は、終わった対戦の相手（foeId）にする
-    function begin(foeId) {
+    // 今の選びで始める。「もう一度」は、終わった対戦の相手（foeId）・戦術・手伝い（same）にする
+    function begin(foeId, same) {
         const foe = foeOf(foeId ?? settings().commandFoe);
-        start({ foe, tactic: myTactic(), help: settings().commandHelp === true, speed: speed() });
+        start({ foe, tactic: myTactic(), help: settings().commandHelp === true, ...same, speed: speed() });
     }
 
     function say(text, bad = false) {
