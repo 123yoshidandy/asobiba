@@ -142,6 +142,7 @@ export default class UI {
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
         this.controller = controller;
         this.sel = null;
+        this.hintAction = null; // 前の対戦のおすすめの印を残さない
         this.resultShown = false;
         $('#toast').classList.remove('show');
         $('#screen-title').hidden = true;

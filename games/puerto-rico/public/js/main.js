@@ -194,6 +194,7 @@ function beginGame(next) {
     view = controller.getView();
     seenSeq = view.eventSeq;
     ui = freshUi();
+    hint = null; // 前の対戦のおすすめの印を残さない
     showScene('game');
     render();
     saveProgress();

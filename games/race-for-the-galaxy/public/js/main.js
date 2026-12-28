@@ -215,6 +215,7 @@ function beginGame(next) {
     seenSeq = view.eventSeq;
     sinceSeq = view.eventSeq;
     ui = freshUi();
+    hint = null; // 前の対戦のおすすめの印を残さない
     showScene('game');
     render();
     // 最初の手札は、順に出る
