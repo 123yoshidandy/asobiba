@@ -18,6 +18,9 @@ import { symbolsSvg, cardHtml, suitIcon, SUIT_NAMES } from './art.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
+import { mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#setup'));
 
 const GAME = 'oh-hell';
 const SETTINGS_KEY = 'oh-hell.settings';

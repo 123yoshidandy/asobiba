@@ -21,6 +21,9 @@ import { getServerUrl, GAME } from './online-config.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
 import { startFirstSteps } from './first-steps.js';
 import firstSteps from './first-steps-data.js';
+import { mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#cpu-level'));
 
 const $ = id => document.getElementById(id);
 const KEYS = { settings: 'tm.settings.v1', save: 'tm.save.v1' };

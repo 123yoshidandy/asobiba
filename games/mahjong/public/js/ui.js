@@ -20,7 +20,9 @@ import SeventeenUI from './seventeen-ui.js';
 import * as Motion from './motion/motion.js';
 import { measure, animate, dealHand, relOf } from './animator.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
-import { cpuLevelSetting } from './cpu-levels.js';
+import { cpuLevelSetting, mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#level'));
 
 const SETTINGS_KEY = 'mahjong.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;

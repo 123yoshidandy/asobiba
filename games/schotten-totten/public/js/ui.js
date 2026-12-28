@@ -21,7 +21,9 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult } from './netplay/user-stats.js';
 import { notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
-import { cpuLevelSetting } from './cpu-levels.js';
+import { cpuLevelSetting, mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#level'));
 
 // 自分の操作の音：カードを出す・石を主張する・パス・戻す・番を終えて引く
 const COMMAND_SOUND = { play: 'place', claim: 'capture', pass: 'select', return: 'pay', end: 'draw' };

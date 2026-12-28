@@ -21,7 +21,9 @@ import * as Motion from './motion/motion.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
 import { notifyBrokenSave } from './safe-storage.js';
-import { cpuLevelSetting } from './cpu-levels.js';
+import { cpuLevelSetting, mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#level-select'));
 
 // 自分の操作の音：買って置く・革のパッチを置く・進んでボタンを得る
 const COMMAND_SOUND = { buy: 'place', leather: 'place', advance: 'gain' };

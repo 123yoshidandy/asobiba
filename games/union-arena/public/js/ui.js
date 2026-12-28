@@ -16,6 +16,9 @@ import Reveal from './reveal.js';
 import { planMoves } from './moves.js';
 import * as Cards from './animate.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
+import { mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#setup-rows'));
 
 const GAME = 'union-arena';
 const SETTINGS_KEY = 'union-arena.settings';

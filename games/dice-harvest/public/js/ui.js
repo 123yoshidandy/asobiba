@@ -14,6 +14,9 @@ import { renderHelpPictures } from './help-pictures.js';
 import { dieSvg, dieName, tileHtml, goneHtml } from './art.js';
 import * as Motion from './motion/motion.js';
 import { notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
+import { mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#level'));
 
 const GAME = 'dice-harvest';
 const SETTINGS_KEY = 'dice-harvest.settings';

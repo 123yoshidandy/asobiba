@@ -11,7 +11,9 @@ import { fly, heightAt, carve, SHELLS, MIN_ANGLE, MAX_ANGLE, MIN_POWER, MAX_POWE
 import { makeLayout, drawScene, seatedTanks, COLORS } from './render.js';
 import { titleArt, helpPicture } from './art.js';
 import { music } from './music.js';
-import { cpuLevelSetting } from './cpu-levels.js';
+import { cpuLevelSetting, mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#level'));
 
 const POINTS_PER_SECOND = 45;
 const BLAST_MS = 420;

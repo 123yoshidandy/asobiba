@@ -18,6 +18,9 @@ import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, cardHtml, backHtml, rankStripHtml, heartsHtml } from './art.js';
 import * as Motion from './motion/motion.js';
 import { notifyBrokenSave, guardStart } from './safe-storage.js';
+import { mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#level'));
 
 const GAME = 'high-low';
 const SETTINGS_KEY = 'high-low.settings';

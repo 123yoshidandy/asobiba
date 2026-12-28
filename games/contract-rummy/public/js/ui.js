@@ -23,6 +23,9 @@ import { symbolsSvg, cardHtml, backHtml } from './art.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
 import { notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
+import { mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#level'));
 
 const GAME = 'contract-rummy';
 const SETTINGS_KEY = 'contract-rummy.settings';

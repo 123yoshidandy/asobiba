@@ -20,6 +20,9 @@ import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-st
 import { getServerUrl } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
+import { mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#cpu-level'));
 
 const GAME = 'draftosaurus';
 const $ = id => document.getElementById(id);

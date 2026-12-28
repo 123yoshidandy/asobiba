@@ -12,6 +12,9 @@ import { createSim, stepSim, isMoving, strikerAt, freePos, direction, aimAt, STE
 import { makeLayout, drawScene } from './render.js';
 import { titleArt, helpPicture } from './art.js';
 import { music } from './music.js';
+import { mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#level'));
 
 const PULL_FULL = 700;
 const MIN_PULL = 0.07;

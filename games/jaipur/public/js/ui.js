@@ -20,7 +20,9 @@ import { renderHelpPictures as renderHelpScenes } from './help-pictures.js';
 import { captureAnchors, playEvents } from './animator.js';
 import * as Motion from './motion/motion.js';
 import { notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
-import { cpuLevelSetting } from './cpu-levels.js';
+import { cpuLevelSetting, mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#level'));
 
 const CPU_NAME = 'CPU1';
 const LEVEL_KEY = 'jaipur.level';

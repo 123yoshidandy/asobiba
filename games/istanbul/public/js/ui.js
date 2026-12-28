@@ -19,7 +19,9 @@ import * as Motion from './motion/motion.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { GOOD_COLORS, PLAYER_COLORS, goodIcon, anyIcon, rubyIcon, coinIcon, cardIcon, merchantToken, assistantToken, familyToken } from './art.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
-import { cpuLevelSetting } from './cpu-levels.js';
+import { cpuLevelSetting, mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#level'));
 
 const SETTINGS_KEY = 'istanbul.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;

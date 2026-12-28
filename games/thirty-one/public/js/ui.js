@@ -16,6 +16,9 @@ import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } fro
 import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, cardHtml, backHtml, livesHtml } from './art.js';
 import { notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
+import { mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#level'));
 
 const GAME = 'thirty-one';
 const SETTINGS_KEY = 'thirty-one.settings';

@@ -16,7 +16,9 @@ import { measure, animate, dealExchange } from './animator.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, cardHtml, backHtml, roleTag, coinHtml } from './art.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
-import { cpuLevelSetting } from './cpu-levels.js';
+import { cpuLevelSetting, mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#cpu-level'));
 
 const GAME = 'coup';
 const SETTINGS_KEY = 'coup.settings';

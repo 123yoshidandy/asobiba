@@ -21,6 +21,9 @@ import { symbolsSvg, cardHtml, backHtml, slotHtml, chipHtml, chipTone, dealerBut
 import { fly, rectOf, reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
 import { notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
+import { mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#level'));
 
 const GAME = 'texas-holdem';
 const SETTINGS_KEY = 'texas-holdem.settings';

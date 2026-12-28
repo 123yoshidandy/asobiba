@@ -12,7 +12,9 @@ import { local } from './game-controller.js';
 import { mapSvg, COLORS } from './board.js';
 import { titleArt, helpPicture } from './art.js';
 import { music } from './music.js';
-import { cpuLevelSetting } from './cpu-levels.js';
+import { cpuLevelSetting, mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#level'));
 
 const regionNames = REGIONS.map(r => r.name);
 

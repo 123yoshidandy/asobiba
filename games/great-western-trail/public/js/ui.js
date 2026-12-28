@@ -26,7 +26,9 @@ import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } fro
 import BoardView, { HAZARD_COLORS, TEEPEE_COLORS, posOf, pawnPositions } from './board-view.js';
 import RailView from './rail-view.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
-import { cpuLevelSetting } from './cpu-levels.js';
+import { cpuLevelSetting, mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#level'));
 
 const SETTINGS_KEY = 'great-western-trail.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;

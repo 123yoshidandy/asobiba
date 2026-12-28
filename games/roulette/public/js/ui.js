@@ -21,6 +21,9 @@ import { statsHtml, numberFacts } from './stats-view.js';
 import Wheel, { SPIN_MS } from './wheel-view.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
+import { mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#level'));
 
 const GAME = 'roulette';
 const SETTINGS_KEY = 'roulette.settings';

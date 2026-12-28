@@ -19,6 +19,9 @@ import { renderHelpPictures } from './help-pictures.js';
 import { tileHtml, backHtml } from './art.js';
 import { createWork, cloneWork, isChanged, moveTiles, valuesOf, freshPoints, setProblem } from './work.js';
 import { notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
+import { mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#level'));
 
 const GAME = 'tile-rummy';
 const SETTINGS_KEY = 'tile-rummy.settings';

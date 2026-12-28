@@ -20,6 +20,9 @@ import { snapshot, animateDiff } from './anim.js';
 import { startFirstSteps } from './first-steps.js';
 import firstSteps from './first-steps-data.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
+import { mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#cpu-level'));
 
 const GAME = 'puerto-rico';
 

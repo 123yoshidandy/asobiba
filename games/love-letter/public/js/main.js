@@ -22,6 +22,9 @@ import { currentUser, recordResult } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { measure, animate } from './animator.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
+import { mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#cpu-level'));
 
 const $ = id => document.getElementById(id);
 const KEYS = { settings: 'loveletter.settings.v1', save: 'loveletter.save.v1' };

@@ -10,6 +10,9 @@ import { local } from './game-controller.js';
 import { boardSvg, titleArt, SEAT_COLORS, SEAT_MARKS } from './art.js';
 import { leafOf } from './board.js';
 import { music } from './music.js';
+import { mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#level'));
 
 const DELAY = 650;
 

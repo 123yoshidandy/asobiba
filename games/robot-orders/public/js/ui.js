@@ -16,7 +16,9 @@ import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } fro
 import { sceneOf, sceneSvg, cardSvg, robotTransform, COLORS } from './board.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
-import { cpuLevelSetting } from './cpu-levels.js';
+import { cpuLevelSetting, mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#cpu-level'));
 
 const SETTINGS_KEY = 'robot-orders.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;

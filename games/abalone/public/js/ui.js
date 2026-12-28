@@ -22,6 +22,9 @@ import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-st
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { withClockUI, clockSetting } from './clock-ui.js';
 import { FISCHER_PRESETS } from './clock-kit.js';
+import { mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#level'));
 
 const SETTINGS_KEY = 'abalone.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;

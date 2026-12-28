@@ -17,7 +17,9 @@ import { renderHelpPictures } from './help-pictures.js';
 import { captureLayout, detectChanges, animateChanges, FLY_MS } from './tile-motion.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
-import { cpuLevelSetting } from './cpu-levels.js';
+import { cpuLevelSetting, mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#level-select'));
 
 const SETUP_KEY = 'lucky-numbers.setup'; // 開始画面で選んだ人数・名前・CPU・CPU の強さ
 const TOAST_MS = 2500;

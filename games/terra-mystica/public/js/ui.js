@@ -22,7 +22,9 @@ import { renderHelpPictures } from './help-pictures.js';
 import * as Motion from './motion/motion.js';
 import * as PieceMotion from './piece-motion.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
-import { cpuLevelSetting } from './cpu-levels.js';
+import { cpuLevelSetting, mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#level'));
 
 const SETTINGS_KEY = 'terra-mystica.settings';
 const RESULT_DELAY_MS = 900;

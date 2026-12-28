@@ -31,9 +31,11 @@ import { symbolsSvg, stoneSvg, boardBaseSvg, boardExtent, pointXY, stoneAt, MARG
 import { pic } from './help-pictures.js';
 import { CARDS, CARD_FROM, cardCommand, cardTargets, previewBoard } from './special.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
-import { cpuLevelSetting } from './cpu-levels.js';
+import { cpuLevelSetting, mountLevelNote } from './cpu-levels.js';
 import { recordText } from './notation.js';
 import { showRecordCopy } from './record-copy.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#cpu-level'));
 
 const SETTINGS_KEY = 'gomoku.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;

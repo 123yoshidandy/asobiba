@@ -21,6 +21,9 @@ import { boardHtml, renderPegs, renderBoardNames } from './board.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
 import { notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
+import { mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#level'));
 
 const GAME = 'cribbage';
 const SETTINGS_KEY = 'cribbage.settings';

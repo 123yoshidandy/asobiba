@@ -20,7 +20,9 @@ import { music } from './music.js';
 import * as Motion from './motion/motion.js';
 import { measure, animate } from './animator.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
-import { cpuLevelSetting } from './cpu-levels.js';
+import { cpuLevelSetting, mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#cpu-level'));
 
 const SETTINGS_KEY = 'star-realms.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;

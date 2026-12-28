@@ -26,7 +26,9 @@ import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-st
 import * as Motion from './motion/motion.js';
 import { snapshot, animateDiff } from './anim.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
-import { cpuLevelSetting } from './cpu-levels.js';
+import { cpuLevelSetting, mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#level'));
 
 // 動きの目印：タイルは場所、線は「線:何本目」、数は欄ごとの何番目か
 const TILES = { key: el => el.getAttribute('data-slot'), value: el => el.innerHTML };

@@ -14,6 +14,9 @@ import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } fro
 import { renderHelpPictures } from './help-pictures.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { RoundRecap } from './round-recap.js';
+import { mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#setup-rows'));
 
 const GAME = 'dice-shops';
 const SETTINGS_KEY = 'dice-shops.settings';

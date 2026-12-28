@@ -11,6 +11,9 @@ import { toHiragana } from './kana.js';
 import { music } from './music.js';
 import { currentUser } from './netplay/user-stats.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
+import { mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#setup-rows'));
 
 const GUARD_MS = 450;  // 場の字が替わった直後の、押し直しは無視する
 const PING_MS = 800;   // オンラインで CPU がいるときに、サーバーへ時間を確かめさせる間隔

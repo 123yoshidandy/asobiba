@@ -22,6 +22,9 @@ import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-st
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
 import { startFirstSteps } from './first-steps.js';
 import firstSteps from './first-steps-data.js';
+import { mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#cpu-level'));
 
 const GAME = 'race-for-the-galaxy';
 const SWITCH_GUARD_MS = 450; // 判断が切り替わった直後の click は無視する（二度押し）

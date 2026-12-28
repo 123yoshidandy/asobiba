@@ -20,9 +20,11 @@ import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart } from './safe-storage.js';
-import { cpuLevelSetting } from './cpu-levels.js';
+import { cpuLevelSetting, mountLevelNote } from './cpu-levels.js';
 import { withClockUI, clockSetting } from './clock-ui.js';
 import { FISCHER_PRESETS } from './clock-kit.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#cpu-level'));
 
 const SETTINGS_KEY = 'dou-shou-qi.settings';
 const RESULT_DELAY_MS = 1300;

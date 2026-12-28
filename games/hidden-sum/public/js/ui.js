@@ -9,6 +9,9 @@ import { normalizeLevel } from './cpu-player.js';
 import { local } from './game-controller.js';
 import { cardHtml, titleArt } from './art.js';
 import { music } from './music.js';
+import { mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#level'));
 
 const DELAY = 1100;
 

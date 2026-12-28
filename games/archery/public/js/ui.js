@@ -8,6 +8,9 @@ import { drawRange } from './render.js';
 import { saveResume } from './storage.js';
 import { music } from './music.js';
 import Online from './online.js';
+import { mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#screen-title'));
 
 const { W, H, CENTER } = rules;
 const FLY = 24;         // 矢が飛ぶ刻み

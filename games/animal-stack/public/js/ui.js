@@ -9,7 +9,7 @@ import { applyCommand, createGame, holdBody, MAX_X, nextAnimal, replay, step, to
 import { ANIMALS } from './animals.js';
 import { createBody } from './physics.js';
 import { chooseMove, think } from './cpu-player.js';
-import { createNormalizeLevel, CPU_LEVEL_LABELS } from './cpu-levels.js';
+import { createNormalizeLevel, CPU_LEVEL_LABELS, mountLevelNote } from './cpu-levels.js';
 import { COLORS, drawAnimal, drawStage, label, toCm } from './render.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { createSeed } from './random.js';
@@ -18,6 +18,8 @@ import { load, save, slot } from './storage.js';
 import { guardStart, notifyBrokenSave } from './safe-storage.js';
 import { music } from './music.js';
 import { sendResult } from './send-result.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#level-group'));
 
 const VIEW_W = 340;            // 画面の横に入る世界の長さ
 const MIN_VIEW_H = 380;

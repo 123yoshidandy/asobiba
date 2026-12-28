@@ -15,6 +15,9 @@ import { renderHelpPictures } from './help-pictures.js';
 import { tileHtml } from './art.js';
 import * as Motion from './motion/motion.js';
 import { notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
+import { mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#level'));
 
 const GAME = 'hidden-row';
 const SETTINGS_KEY = 'hidden-row.settings';

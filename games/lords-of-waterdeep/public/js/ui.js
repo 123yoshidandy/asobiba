@@ -22,7 +22,9 @@ const COMMAND_SOUNDS = { place: 'place', pick: 'gain', quest: 'draw', buy: 'pay'
 import { helpHtml, titleArtHtml } from './help.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { createSeed } from './random.js';
-import { cpuLevelSetting } from './cpu-levels.js';
+import { cpuLevelSetting, mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#cpu-level'));
 
 const SETTINGS_KEY = 'lords-of-waterdeep.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;

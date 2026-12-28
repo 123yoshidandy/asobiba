@@ -19,6 +19,9 @@ import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-st
 import { getServerUrl, GAME } from './online-config.js';
 import { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
+import { mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#cpu-level'));
 
 const $ = id => document.getElementById(id);
 const SETTINGS_KEY = 'omaroke.settings.v1';

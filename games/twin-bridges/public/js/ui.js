@@ -6,6 +6,9 @@ import { local } from './game-controller.js';
 import { boardSvg, titleArt, COLORS } from './art.js';
 import { normalizeSize } from './board.js';
 import { music } from './music.js';
+import { mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#level'));
 
 const DELAY = 700;
 

@@ -9,7 +9,7 @@ import { createDeckStore } from './deck-store.js';
 import { deckProblem, mainEnergyType } from './deck-builder.js';
 import LocalGameController, { loadSavedCpuGame, peekSavedCpuGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
-import { CPU_LEVELS, CPU_LEVEL_LABELS } from './cpu-levels.js';
+import { CPU_LEVELS, CPU_LEVEL_LABELS, mountLevelNote } from './cpu-levels.js';
 import { notifyBrokenSave, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
@@ -22,6 +22,8 @@ import { unlockSound } from './sound.js';
 import { closeOnBackdrop, showDeckPicker, showConfirm } from './ui/sheets.js';
 import { loadCachedSharedDecks, fetchSharedDecks } from './shared-decks.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
+
+mountLevelNote(globalThis.document?.querySelector?.('#level'));
 
 const $ = id => document.getElementById(id);
 const STORAGE_KEY = 'pokemon-card-game:settings';

@@ -10,6 +10,9 @@ import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-st
 import { getServerUrl } from './online-config.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings, loadJson, saveJson } from './safe-storage.js';
+import { mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#setup-rows'));
 
 const GAME = 'secret-mission';
 const SETTINGS_KEY = 'secret-mission.settings';

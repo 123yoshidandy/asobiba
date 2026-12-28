@@ -11,6 +11,9 @@ import { CPU_OPTIONS } from './cpu-player.js';
 import { music } from './music.js';
 import { currentUser } from './netplay/user-stats.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
+import { mountLevelNote } from './cpu-levels.js';
+
+mountLevelNote(globalThis.document?.querySelector?.('#setup-rows'));
 
 const ROWS = [
     { key: 'count', label: '人数', values: [2, 3, 4].map((n) => ({ value: n, label: `${n}人` })), default: 2 },
