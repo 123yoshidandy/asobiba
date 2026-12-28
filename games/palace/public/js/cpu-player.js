@@ -52,8 +52,9 @@ function cpuRandom(game, seat) {
 const viewOf = (game, seat) => createGameView(game, seat, { since: game.logTotal, events: false });
 const pick = (list, random) => list[Math.floor(random() * list.length)];
 
-// つよいの点数の重み（cpu-match で比べて決めた）
-export const WEIGHTS = { count: 2, low: 2, special: 50, burn: 0, deny: 24, denyFar: 0.3, swapTwo: 13.5, swapTen: 11.5, swapPair: 0.5 };
+// つよいの点数の重み（cpu-match で比べて決めた）。4人のときだけ、枚数と弱い札の重みを MANY に替える（4人では、こちらの方が勝った）
+export const MANY = { count: 2, low: 2 };
+export const WEIGHTS = { count: 1, low: 4, special: 50, burn: 0, deny: 24, denyFar: 0.3, swapTwo: 13.5, swapTen: 11.5, swapPair: 0.5 };
 
 // ---- 出せる手 ----
 
@@ -112,9 +113,10 @@ function scorePlay(view, play, unseen) {
     const k = play.cards.length;
     const left = view.players[view.you].left;
     if (k >= left) return 1e6;
-    let score = k * WEIGHTS.count;
+    const { count, low } = view.players.length >= 4 ? MANY : WEIGHTS;
+    let score = k * count;
     if (isSpecial(play.cards[0])) score -= WEIGHTS.special * k;
-    else score -= valueOf(play.cards[0]) * WEIGHTS.low;
+    else score -= valueOf(play.cards[0]) * low;
     if (burns(view, play)) return score + WEIGHTS.burn;
     // 次の人が出せなければ、場の札を取らせられる（札が多いほど重い）。相手の札が少ないほど、取らせたい
     const next = (view.you + 1) % view.players.length;
