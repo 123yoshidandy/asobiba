@@ -52,21 +52,27 @@ export class SongClock {
         this.gain = null;
         this.anchor = 0;
         this.silent = true;
+        this.turn = 0;      // 準備の回。曲の書き出しを待つ間に次の準備が始まったら、古いほうは捨てる
         this.stopOnChange = music.onChange(() => this.applyVolume());
     }
 
     async prepare(name) {
         this.stop();
-        this.context = await readyContext();
-        this.track = null;
-        if (this.context) {
+        const turn = ++this.turn;
+        const context = await readyContext();
+        let track = null;
+        if (context) {
             try {
-                this.track = await render(name);
+                track = await render(name);
             } catch {
-                this.track = null;
+                track = null;
             }
         }
-        this.silent = !this.track;
+        // あとから始めた準備の曲を、遅れて終わった前の曲で上書きしない
+        if (turn !== this.turn) return;
+        this.context = context;
+        this.track = track;
+        this.silent = !track;
     }
 
     applyVolume() {

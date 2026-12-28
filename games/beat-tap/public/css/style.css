@@ -114,7 +114,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .song-btn { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 1px; min-width: 0; min-height: 46px; padding: 2px 4px; border: 2px solid var(--panel-line); border-radius: 11px; background: rgba(255, 255, 255, .07); cursor: pointer; }
 .song-btn[aria-checked="true"] { border-color: var(--accent); background: rgba(255, 207, 106, .28); }
 .song-name { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; font-weight: 800; }
-.song-best { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.song-best { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .adjust-btn { min-height: 40px; border: 1px solid var(--panel-line); border-radius: 11px; background: rgba(255, 255, 255, .07); font-size: 13px; font-weight: 800; cursor: pointer; }
 .field-group { display: flex; align-items: stretch; gap: 4px; padding: 3px; border-radius: 12px; background: rgba(255, 255, 255, .07); }
 .seg {
@@ -140,7 +140,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .topbar .icon-btn { width: 38px; height: 38px; }
 .info { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; line-height: 1.2; overflow: hidden; }
 .score { font-size: 21px; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.song-title { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 11px; font-weight: 800; color: var(--muted); }
+.song-title { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12px; font-weight: 800; color: var(--muted); }
 
 .field { position: relative; flex: 1; min-height: 0; overflow: hidden; touch-action: none; }
 .stage { display: block; position: absolute; left: 0; top: 0; touch-action: none; }

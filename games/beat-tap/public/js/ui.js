@@ -367,6 +367,8 @@ export default class UI {
         music.stopBgm();
         const context = await readyContext();
         if (!$('adjust').open) return;
+        // 続けて押すと拍が二重に鳴るので、待つ間に始まった回は止める
+        this.stopCalibration();
         if (!context) {
             $('adjust-note').textContent = '音が出せないので、調整できません（音なしのときは、調整は使いません）';
             return;
