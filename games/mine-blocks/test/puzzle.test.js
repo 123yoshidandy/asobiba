@@ -3,7 +3,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
 
-const SCRIPTS = ['random', 'game-state', 'piece-shape', 'board', 'block', 'solution', 'surrender', 'challenge'];
+const SCRIPTS = ['random', 'game-state', 'piece-shape', 'board', 'block', 'solution', 'surrender', 'challenge', 'pause'];
 const code = SCRIPTS.map(name => readFileSync(new URL(`../public/js/${name}.js`, import.meta.url), 'utf8')).join('\n');
 
 function element() {
@@ -27,7 +27,7 @@ function load() {
     const stubs = {
         document: {
             getElementById: id => elements.get(id) ?? elements.set(id, element()).get(id),
-            createElement: element, createElementNS: element,
+            createElement: element, createElementNS: element, addEventListener() {},
             querySelector: () => null, querySelectorAll: () => []
         },
         window: { addEventListener() {} },
