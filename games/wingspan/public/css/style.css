@@ -138,15 +138,17 @@ button:disabled { cursor: default; opacity: .45; }
 .first { width: 9px; height: 9px; border-radius: 50%; background: var(--gold); display: inline-block; flex: none; }
 
 /* 餌箱・場の3枚・山札 */
-.shared { display: flex; align-items: center; gap: 6px; height: 74px; flex: none; }
+/* 札の段は、名前の行が増えたら（字を大きくしたときも）下に伸びる */
+.shared { display: flex; align-items: center; gap: 6px; min-height: 74px; flex: none; }
 .feeder { display: grid; grid-template-columns: repeat(3, 30px); grid-template-rows: repeat(2, 30px); gap: 3px; padding: 4px; border-radius: 12px; background: #d9ccad; flex: none; }
 .die { width: 30px; height: 30px; border-radius: 7px; background: #fffdf6; box-shadow: 0 2px 0 #b9a985; display: grid; place-items: center; }
 .die.empty { background: transparent; box-shadow: inset 0 0 0 1.5px rgba(122, 111, 94, .25); }
 .die .die-ic { width: 22px; height: 22px; }
 .die-split { display: flex; }
 .die-split .half { width: 13px; height: 13px; }
-.tray { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; height: 100%; }
-.deck { width: 40px; height: 100%; border-radius: 10px; background: #e3d7bb; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 13px; flex: none; position: relative; }
+.tray { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; align-self: stretch; }
+.tray > .card { height: auto; }
+.deck { width: 40px; align-self: stretch; border-radius: 10px; background: #e3d7bb; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 13px; flex: none; position: relative; }
 .deck .deck-ic { width: 24px; height: 24px; }
 .deck em { position: absolute; top: 2px; right: 2px; font-style: normal; font-size: 11px; font-weight: 800; color: #fff; background: var(--accent); border-radius: 8px; padding: 0 4px; }
 
@@ -159,7 +161,7 @@ button:disabled { cursor: default; opacity: .45; }
 .card-top { display: flex; align-items: center; gap: 1px; height: 15px; }
 .card-top .cost { width: 14px; height: 14px; }
 .or { font-style: normal; font-size: 11px; color: var(--muted); }
-.card-name { font-size: 11px; line-height: 1.15; font-weight: 800; word-break: break-all; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.card-name { font-size: 11px; line-height: 1.15; font-weight: 800; word-break: break-all; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .card-bottom { display: flex; align-items: center; justify-content: space-between; }
 .card-habs { display: flex; gap: 1px; }
 .card-habs .hab { width: 12px; height: 12px; }
@@ -188,14 +190,13 @@ button:disabled { cursor: default; opacity: .45; }
 .egg-cost { font-size: 11px; font-weight: 800; color: var(--muted); display: flex; align-items: center; gap: 1px; }
 .slot.bird { container-type: size; display: flex; flex-direction: column; justify-content: space-between; padding: 3px 3px 2px; background: var(--paper); border: 1.5px solid var(--line); text-align: left; overflow: hidden; }
 .slot.bird.acting { border-color: var(--gold); }
-.slot-name { font-size: 11px; line-height: 1.15; font-weight: 800; word-break: break-all; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding-right: 6px; }
+.slot-name { font-size: 11px; line-height: 1.15; font-weight: 800; word-break: break-all; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; padding-right: 6px; flex: none; }
 .slot-art { display: none; }
 @container (min-height: 84px) {
-    .slot-name { -webkit-line-clamp: 3; }
     .slot-art { display: block; flex: 1; min-height: 0; }
     .slot-art .bird-art { width: 100%; height: 100%; }
 }
-.slot-marks { display: flex; gap: 3px; font-size: 11px; font-weight: 800; min-height: 11px; }
+.slot-marks { display: flex; gap: 3px; font-size: 11px; line-height: 1; font-weight: 800; min-height: 11px; }
 .mark { display: inline-flex; align-items: center; gap: 1px; }
 .slot-bottom { display: flex; align-items: center; justify-content: space-between; gap: 2px; }
 .slot-bottom .pts { font-size: 11px; min-width: 15px; height: 15px; }
@@ -216,9 +217,9 @@ button:disabled { cursor: default; opacity: .45; }
 .my-score b { font-size: 18px; }
 
 /* 手札 */
-.hand { display: flex; gap: 4px; height: 80px; flex: none; overflow-x: auto; overflow-y: hidden; touch-action: pan-x; overscroll-behavior: contain; padding: 3px 2px 2px; scrollbar-width: none; }
+.hand { display: flex; gap: 4px; min-height: 80px; flex: none; overflow-x: auto; overflow-y: hidden; touch-action: pan-x; overscroll-behavior: contain; padding: 3px 2px 2px; scrollbar-width: none; }
 .hand::-webkit-scrollbar { display: none; }
-.hand .card { width: 66px; flex: none; height: 100%; }
+.hand .card { width: 66px; flex: none; height: auto; }
 .hand-empty { align-self: center; color: var(--muted); font-size: 13px; padding-left: 6px; }
 
 /* 下の欄 */
@@ -351,16 +352,16 @@ h2[tabindex]:focus { outline: none; }
 
 /* 高さの低い画面では、少し詰める */
 @media (max-height: 600px) {
-    .shared { height: 66px; }
-    .hand { height: 76px; }
+    .shared { min-height: 66px; }
+    .hand { min-height: 76px; }
     .opponents { height: 38px; }
     .prompt { height: 46px; }
 }
 
 /* PC など広い画面では、場を大きく使う */
 @media (min-width: 700px) and (min-height: 760px) {
-    .shared { height: 92px; }
-    .hand { height: 92px; }
+    .shared { min-height: 92px; }
+    .hand { min-height: 92px; }
     .hand .card { width: 84px; }
     .card-name, .slot-name { font-size: 12px; }
     .feeder { grid-template-columns: repeat(3, 36px); grid-template-rows: repeat(2, 36px); }
@@ -440,10 +441,19 @@ button.recommended, .card.recommended { box-shadow: 0 0 0 2px #7fe8ff, 0 0 12px 
 @media (max-width: 340px) {
     .topbar:has(> #home) > .round-info { min-width: 36px; }
     .topbar > .goal-chip { min-width: 0; padding-left: 4px; padding-right: 4px; }
-    .shared { height: 60px; }
-    .feeder { grid-template-columns: repeat(3, 26px); grid-template-rows: repeat(2, 26px); }
+    .shared { min-height: 60px; }
+    /* 場の3枚の名前が読めるように、餌箱と山札を小さくする */
+    .feeder { grid-template-columns: repeat(3, 20px); grid-template-rows: repeat(2, 20px); gap: 2px; padding: 3px; }
+    .die { width: 20px; height: 20px; }
+    .die .die-ic { width: 16px; height: 16px; }
+    .die-split .half { width: 9px; height: 9px; }
+    .deck { width: 32px; }
     .mine { height: 26px; }
-    .hand { height: 66px; }
+    .hand { min-height: 66px; }
+    /* 盤は残りの高さだとつぶれて名前が読めないので、高さを保ち、足りない分は画面を縦に送る。場の列は横に送る */
+    .game-screen { overflow-y: auto; touch-action: pan-x pan-y; }
+    .board { min-height: 246px; flex-shrink: 0; }
+    .slots { grid-template-columns: repeat(5, minmax(56px, 1fr)); overflow-x: auto; scrollbar-width: none; }
     .prompt { height: 42px; }
     .board .act { gap: 0; overflow: hidden; }
     .board .act-ic { width: 16px; height: 16px; }
