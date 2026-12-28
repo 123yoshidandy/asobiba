@@ -52,6 +52,7 @@ export default class DuelView {
 
     start(foe = this.ui.settings.foe) {
         saveResume('duel', null);
+        this.counted = false;
         this.open(createDuel({ seed: createSeed() }), normalizeFoe(foe));
     }
 
@@ -60,6 +61,7 @@ export default class DuelView {
         if (!raw) return this.start();
         const game = replayDuel(raw);
         if (game.over) return this.start(normalizeFoe(raw.foe));
+        this.counted = raw.counted === true;
         this.open(game, normalizeFoe(raw.foe));
     }
 
@@ -183,7 +185,7 @@ export default class DuelView {
         const { game } = this;
         if (!game || this.online) return;
         if (game.over) saveResume('duel', null);
-        else if (game.commands.length) saveResume('duel', { seed: game.seed, first: game.first, foe: this.foe, commands: game.commands });
+        else if (game.commands.length) saveResume('duel', { seed: game.seed, first: game.first, foe: this.foe, commands: game.commands, ...(this.counted && { counted: true }) });
     }
 
     // 待った：自分（2人なら直前の人）の手の前まで戻す
@@ -283,7 +285,9 @@ export default class DuelView {
         const mine = this.online || solo;
         const title = game.winner === -1 ? '引き分け' : mine ? (game.winner === me ? '勝ち！' : '負け') : `${this.name(game.winner)}の勝ち！`;
         music.play(mine && game.winner !== me && game.winner !== -1 ? 'lose' : 'win');
-        if (!this.online) {
+        // 終わったあとに待ったして打ち直しても、同じ対戦は1回だけ数える
+        if (!this.online && !this.counted) {
+            this.counted = true;
             if (solo) {
                 const stats = load('duelStats') ?? {};
                 const row = stats[this.foe] ?? { played: 0, won: 0 };

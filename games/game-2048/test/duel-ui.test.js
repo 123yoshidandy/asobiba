@@ -143,6 +143,25 @@ describe('置く側と動かす側の対戦の画面', () => {
         expect($('duel-cells').children.every(c => c.disabled)).toBe(true);
     });
 
+    it('終わったあとに待ったして打ち直しても、CPU との成績は1回だけ数える', () => {
+        vi.useFakeTimers();
+        const store = new Map();
+        vi.stubGlobal('localStorage', { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => store.set(key, String(value)), removeItem: (key) => store.delete(key) });
+        view.open(createDuel({ seed: 3 }), 'easy');
+        const playOut = () => {
+            let steps = 0;
+            while (!view.game.over && steps++ < 1500) view.apply(chooseDuel(view.game, 'easy'));
+        };
+        playOut();
+        view.undo();
+        expect(view.game.over).toBe(false);
+        playOut();
+        expect(view.game.over).toBe(true);
+        expect(view.recordText('easy')).toContain('と 1回');
+        view.stop();
+        vi.useRealTimers();
+    });
+
     it('オンラインは自分の番だけ送り、待った・ヒント・新しい対戦を隠す', () => {
         const sent = [];
         const game = createDuel({ seed: 2 });
