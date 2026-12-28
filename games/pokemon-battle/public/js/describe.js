@@ -3,7 +3,7 @@
  */
 
 import { MOVES, EFFECTS, STATUSES, STAGE_NAMES } from './data.js';
-import { ABILITIES, ITEMS } from './traits.js';
+import { ABILITIES, ITEMS, effectChance } from './traits.js';
 
 // 特性と持ち物の説明（版3のポケモン。なければ空の配列）
 export function traitText(u) {
@@ -17,8 +17,8 @@ export function traitText(u) {
 
 const stageText = (boost) => Object.entries(boost).map(([k, n]) => `${STAGE_NAMES[k]}${n > 0 ? '+' : ''}${n}`).join('・');
 
-// 追加効果（なければ空）
-export function effectText(moveId) {
+// 追加効果（なければ空）。user は技を使うポケモン（分かるときだけ渡す。特性で確率が変わる）
+export function effectText(moveId, user) {
     const move = MOVES[moveId];
     if (move.boost) return `自分の${stageText(move.boost)}（毎ターン1ずつ戻る）`;
     if (move.heal) return 'HPを半分回復';
@@ -28,8 +28,9 @@ export function effectText(moveId) {
     if (!e) return '';
     if (e.sure) return '必ず当たる';
     if (e.recoil) return `反動：与えた量の1/${Math.round(1 / e.recoil)}`;
-    if (e.status) return `${e.chance}%で${STATUSES[e.status].name}`;
-    return e.self ? `${e.chance}%で自分の${stageText(e.self)}` : `${e.chance}%で相手の${stageText(e.foe)}`;
+    const chance = effectChance(user, e.chance);
+    if (e.status) return `${chance}%で${STATUSES[e.status].name}`;
+    return e.self ? `${chance}%で自分の${stageText(e.self)}` : `${chance}%で相手の${stageText(e.foe)}`;
 }
 
 export const moveNumbers = (moveId) => {
@@ -42,12 +43,12 @@ export const moveNumbers = (moveId) => {
 const effLabel = (eff) => (eff === 0 ? 'こうかなし' : eff > 1 ? `ばつぐん×${eff}` : eff < 1 ? `いまひとつ×${eff}` : '等倍');
 
 // 攻撃の前の見込み（rules.js の forecast）を、2行の文にする
-export function forecastText(moveId, f) {
+export function forecastText(moveId, f, user) {
     if (f.guarded) return ['相手はまもっている（効かない）'];
     if (MOVES[moveId].cat === 'st') return f.blocked ? [f.blocked] : [`命中${f.acc}%`, effectText(moveId)];
     const ko = f.ko === 'sure' ? '当たればたおせる' : f.ko === 'maybe' ? '乱数しだいでたおせる' : 'たおせない';
     const first = [`予想 ${f.low}〜${f.high}`, `命中${f.acc}%`, effLabel(f.eff), ...(f.stab ? ['タイプ一致'] : [])].join('・');
-    const effect = EFFECTS[moveId]?.sure ? '' : effectText(moveId);
+    const effect = EFFECTS[moveId]?.sure ? '' : effectText(moveId, user);
     return [first, [ko, effect, ...(f.tags?.length ? [`${f.tags.join('・')}こみ`] : [])].filter(Boolean).join('・')];
 }
 

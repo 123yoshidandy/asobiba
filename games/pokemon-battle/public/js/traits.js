@@ -168,6 +168,9 @@ export function strike(s, seat, u, t, moveId, roll, at = u) {
     return { damage, eff: base.eff, tags, endure };
 }
 
+// 追加効果が起きる確率（%）。u は技を使うポケモン（決まっていなければ省く。特性のない版は、もとのまま）
+export const effectChance = (u, chance) => Math.min(100, chance * (u?.ability === 'serenegrace' ? 2 : 1));
+
 // 命中率（%）。t がいるマスの地形と、特性・持ち物を入れる
 export function accuracyOf(s, u, t, moveId) {
     const ver = s.ver ?? 1;

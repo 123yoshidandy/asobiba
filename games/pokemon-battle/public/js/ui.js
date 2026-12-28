@@ -108,10 +108,10 @@ const hpBar = (u) => {
     const r = Math.max(0, u.hp) / u.maxHp;
     return `<span class="hp ${r <= 0.3 ? 'low' : r <= 0.6 ? 'mid' : ''}"><i style="width:${(r * 100).toFixed(1)}%"></i></span>`;
 };
-const moveLine = (moveId) => {
+const moveLine = (moveId, user) => {
     const m = MOVES[moveId];
     const cat = { p: '物理 ', s: '特殊 ', st: '' }[m.cat];
-    const effect = effectText(moveId);
+    const effect = effectText(moveId, user);
     return `<span class="type" style="background:${TYPES[m.type].color}">${TYPES[m.type].name}</span><b>${m.name}</b><small>${cat}${moveNumbers(moveId)}${effect ? `・${effect}` : ''}</small>`;
 };
 const rulesText = (rules) => (rules.length ? rules.map((r, i) => `${'①②③'[i]}${CONDITIONS2[r.cond]}→${ACTIONS5[r.act]}`).join(' ') : 'ルールなし（最も近い敵を攻撃）');
@@ -1374,7 +1374,7 @@ export default class UI {
             const st = statsOf(t.id);
             return `<button type="button" class="slot" data-slot="${i}">${avatar(t.id)}
                 <span class="slot-main"><span class="slot-name">${sp.name} ${typeChips(sp.types)}</span>
-                <span class="slot-sub">HP${st.hp} 攻${st.atk} 防${st.def} 特攻${st.spa} 特防${st.spd} 速${st.spe}・移動${moveRangeOf(t.id)}</span>
+                <span class="slot-sub">HP${st.hp} 攻${st.atk} 防${st.def} 特攻${st.spa} 特防${st.spd} 速${st.spe}・移動${movOf({ mov: moveRangeOf(t.id), stages: { spe: 0 }, ability: ABILITY_OF[t.id], item: t.item })}</span>
                 <span class="slot-sub">${t.moves.map(m => MOVES[m].name).join('・')}</span>
                 <span class="slot-sub">特性 ${ABILITIES[ABILITY_OF[t.id]].name}・持ち物 ${t.item ? ITEMS[t.item].name : 'なし'}</span>
                 <span class="slot-sub rules">${escapeHtml(rulesText(t.rules))}</span>${why ? `<span class="slot-sub bind-broken">しばり外：${[...new Set(why)].join('・')}</span>` : ''}</span></button>`;
@@ -1396,7 +1396,7 @@ export default class UI {
         const used = new Set(this.team.filter((_, i) => i !== e.slot).map(t => t.id));
         const sp = SPECIES[e.id];
         const species = SPECIES_IDS.map(id => `<button type="button" class="pick${id === e.id ? ' on' : ''}" data-species="${id}" ${used.has(id) ? 'disabled' : ''}>${avatar(id, 'small')}<span>${SPECIES[id].name}</span></button>`).join('');
-        const moves = poolOf(e.id, RULES_VERSION).map(m => `<button type="button" class="move-pick${e.moves.includes(m) ? ' on' : ''}" data-move="${m}">${moveLine(m)}</button>`).join('');
+        const moves = poolOf(e.id, RULES_VERSION).map(m => `<button type="button" class="move-pick${e.moves.includes(m) ? ' on' : ''}" data-move="${m}">${moveLine(m, { ability: ABILITY_OF[e.id] })}</button>`).join('');
         // 持ち物は、ほかのポケモンが持っているものは選べない
         const taken = new Set(this.team.filter((_, i) => i !== e.slot).map(t => t.item));
         const items = [[null, { name: 'なし', text: '何も持たない' }], ...Object.entries(ITEMS)].map(([id, item]) => {
@@ -1932,14 +1932,14 @@ export default class UI {
                 const at = { ...v, sides: v.sides.map((side, seat) => (seat !== me ? side : { units: side.units.map((o, i) => (i === this.sel.unit ? { ...o, ...aim.to } : o)) })) };
                 const t = v.sides[1 - me].units[aim.target];
                 const moveId = u.moves[aim.move];
-                const lines = this.controller.puzzle ? puzzleForecast(at, this.sel.unit, aim.move, aim.target) : forecastText(moveId, forecast(at, me, this.sel.unit, aim.move, aim.target));
+                const lines = this.controller.puzzle ? puzzleForecast(at, this.sel.unit, aim.move, aim.target) : forecastText(moveId, forecast(at, me, this.sel.unit, aim.move, aim.target), u);
                 info = `<p class="status aim">${MOVES[moveId].name} → ${t.name}（HP ${t.hp}）。もう一度押すと決定</p>`
                     + lines.map(line => `<p class="forecast">${line}</p>`).join('');
             } else if (self) {
-                info = unitInfo(u, true) + `<p class="status aim">${MOVES[chosen].name}：${effectText(chosen)}</p>`;
+                info = unitInfo(u, true) + `<p class="status aim">${MOVES[chosen].name}：${effectText(chosen, u)}</p>`;
             } else {
                 const land = terrainAt(v, this.sel.to);
-                info = unitInfo(u, true) + (chosen ? `<p class="ucond">${effectText(chosen) || '追加効果なし'}</p>` : condition(u))
+                info = unitInfo(u, true) + (chosen ? `<p class="ucond">${effectText(chosen, u) || '追加効果なし'}</p>` : condition(u))
                     + (land ? `<p class="ucond">${TERRAINS[land].name}：${TERRAINS[land].text}</p>` : '');
             }
             actions = u.moves.map((m, i) => `<button type="button" class="act move${this.sel.move === i ? ' on' : ''}" data-act="move" data-move="${i}" style="--tc:${TYPES[MOVES[m].type].color}"><b>${MOVES[m].name}</b><small>${moveNumbers(m)}</small></button>`).join('')
@@ -1951,7 +1951,7 @@ export default class UI {
             // 2手詰めの相手は、動く順と戦術ルールを見せる（読むための手がかり）
             const plan = !own && this.controller.def?.turns === 2
                 ? `<div class="urules">動く順 ${this.inspect.unit + 1}番目　${escapeHtml(rulesText(this.controller.def.foe[this.inspect.unit].rules))}</div>` : '';
-            info = unitInfo(u, own) + plan + condition(u) + `<div class="umoves">${u.moves.map(m => `<span class="mv">${moveLine(m)}</span>`).join('')}</div>`
+            info = unitInfo(u, own) + plan + condition(u) + `<div class="umoves">${u.moves.map(m => `<span class="mv">${moveLine(m, u)}</span>`).join('')}</div>`
                 + (own && u.rules ? `<div class="urules">${escapeHtml(rulesText(u.rules))}</div>` : '');
             if (this.isMyTurn() && !this.autoOn && !this.autoOnce) actions = this.phaseButtons();
         } else if (this.land) {

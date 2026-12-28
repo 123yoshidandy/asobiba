@@ -7,7 +7,8 @@
  */
 
 import { W, SPECIES, MOVES, TYPES, MAX_ROUNDS, DEFAULT_TEAM, START_RULES, CONDITIONS2, ACTIONS5, statsOf, moveRangeOf } from './data.js';
-import { reachable, dist } from './rules.js';
+import { reachable, dist, movOf } from './rules.js';
+import { ABILITY_OF } from './traits.js';
 import { calcDamage, ROLL_MIN, ROLL_MAX } from './damage.js';
 
 // ui.js の typeBg・typeChips・avatar・hpBar と同じ
@@ -39,10 +40,13 @@ function field(y0, y1, { units = [], blocks = [], reach = new Set(), range = new
     return `<div class="board pic-field" style="grid-template-rows:repeat(${y1 - y0 + 1}, var(--cell))" aria-hidden="true">${cells.join('')}</div>`;
 }
 
+// 図のためのコマ（移動力は、特性を入れて数える）
+const mover = (u) => ({ ...u, mov: moveRangeOf(u.id), stages: { spe: 0 }, ability: ABILITY_OF[u.id], fainted: false });
+
 // 図のためのフィールドの状態（rules.js の reachable に渡す形）
 const state = (units, blocks) => ({
     map: { blocks },
-    sides: [0, 1].map(seat => ({ units: units.filter(u => u.seat === seat).map(u => ({ ...u, mov: moveRangeOf(u.id), fainted: false })) }))
+    sides: [0, 1].map(seat => ({ units: units.filter(u => u.seat === seat).map(mover) }))
 });
 
 const SCENES = {
@@ -64,7 +68,7 @@ const SCENES = {
         reach.delete('3,8');
         units[0].cls = 'sel';
         return row(`${field(4, 9, { units, blocks, reach })}${caption([
-            `${avatar('pikachu', 'small')} 移動${moveRangeOf('pikachu')}：青いマスへ`,
+            `${avatar('pikachu', 'small')} 移動${movOf(mover(units[0]))}：青いマスへ`,
             '味方は通り抜けられる。相手と岩は通れない'
         ])}`, 'pic-stack');
     },

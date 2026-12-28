@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
 import { SPECIES } from '../public/js/data.js';
 import { forecast, dist, planTactics } from '../public/js/rules.js';
-import { forecastText } from '../public/js/describe.js';
+import { forecastText, effectText } from '../public/js/describe.js';
+import { effectChance } from '../public/js/traits.js';
 import { createGameView, planAttack, rivalAttacks } from '../public/js/game-view.js';
 import { bestAction } from '../public/js/cpu-player.js';
 import { put, faintAllBut } from './helpers.js';
@@ -74,5 +75,24 @@ describe('版6の戦術ルール', () => {
 
     it('ばけのかわは、はがしにいく', () => {
         expect(plan(6, 'mimikyu').move === null).toBe(false);
+    });
+});
+
+describe('追加効果の割合は、使い手の特性を入れて出す', () => {
+    const grace = { ability: 'serenegrace' };
+    const hit = { low: 10, high: 12, acc: 100, eff: 1, ko: null, guarded: false };
+
+    it('てんのめぐみの使い手は2倍', () => {
+        expect(effectText('flamethrower', grace)).toBe('20%でやけど');
+        expect(forecastText('flamethrower', hit, grace)[1]).toContain('20%でやけど');
+    });
+
+    it('ほかの使い手と、使い手が決まっていない一覧は、もとのまま', () => {
+        for (const user of [undefined, {}, { ability: 'levitate' }]) expect(effectText('flamethrower', user)).toBe('10%でやけど');
+        expect(forecastText('flamethrower', hit)[1]).toContain('10%でやけど');
+    });
+
+    it('100%を超えない', () => {
+        expect(effectChance(grace, 70)).toBe(100);
     });
 });

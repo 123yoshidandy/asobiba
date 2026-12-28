@@ -28,7 +28,7 @@ import {
     PARALYZE_STUCK, THAW, MAX_FROZEN, poolOf, mapsOf, speciesOf, conditionsOf, actionsOf, statsOf, moveRangeOf, startCell, effectiveness
 } from './data.js';
 import { calcDamage, ROLL_MIN, ROLL_MAX } from './damage.js';
-import { ABILITIES, ABILITY_OF, ITEMS, strike, accuracyOf } from './traits.js';
+import { ABILITIES, ABILITY_OF, ITEMS, strike, accuracyOf, effectChance } from './traits.js';
 import { reachable, key, dist, unitsOf, planTactics, hpScore, alive, rangeOf, isSelfMove, selfUsable, immuneTo } from './rules.js';
 
 export const MIN_PLAYERS = 2;
@@ -449,7 +449,7 @@ export default class Game {
         if (hit.endure === 'item') t.itemUsed = true;
         if (hit.absorb && this.healUnit(1 - seat, target, t.maxHp / 4)) more.push(`${t.name} は回復した`);
         const effect = EFFECTS[moveId] ?? {};
-        const chance = (effect.chance ?? 0) * (u.ability === 'serenegrace' ? 2 : 1);
+        const chance = effectChance(u, effect.chance ?? 0);
         if (damage > 0) {
             if (t.status === 'frz' && move.type === 'fire' && !t.fainted) {
                 t.status = null;
