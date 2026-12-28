@@ -556,8 +556,8 @@ ul.plain { margin: 0; padding-left: 4px; list-style: none; font-size: 13px; line
 .end-actions { display: flex; flex: none; grid-column: 1 / -1; justify-content: center; align-items: center; gap: 10px; margin: 0 auto; }
 .end-actions .btn { flex: none; width: auto; margin: 0; white-space: nowrap; }
 
-/* 薄い文字を読めるようにする */
-.ic-spice, .ic-guild { color: #241400; }
+/* 薄い文字を読めるようにする（小さな区分の印だけ。盤の欄も ic-○○ を持つので、.ic に限る） */
+.ic.ic-spice, .ic.ic-guild { color: #241400; }
 
 /* 横向き：左に盤、右に相手・自分・手札・操作を並べる */
 @media (orientation: landscape) and (max-height: 520px) {
@@ -596,6 +596,10 @@ ul.plain { margin: 0; padding-left: 4px; list-style: none; font-size: 13px; line
 
 /* 背の低い縦画面（360x640 など）：行先の行の間を詰めて盤を収める。収まらないときも、送りの棒は出さない（右の列にかぶる） */
 @media (orientation: portrait) and (max-height: 700px) {
+    /* 4段が見えるように、欄の間を詰め、自分の2行目は公開したあとと山札の上が分かるときだけ出す */
+    #screen-game { gap: 2px; }
+    .board, .spaces, .fcol { gap: 2px; }
+    .me-row.sub:not(:has(.pers, .top)) { display: none; }
     .board { scrollbar-width: none; }
     .board::-webkit-scrollbar { display: none; }
     .sp { padding-top: 1px; padding-bottom: 1px; }
