@@ -106,6 +106,55 @@ describe('カードの文どおりの動き', () => {
         });
     });
 
+    it('マスタード：たねでない「いちげき」「れんげき」のポケモンも出せる（版2の対局はたねだけ）', () => {
+        const evolved = strike => Object.keys(CARDS).find(id => getCard(id).strike === strike && getCard(id).stage > 0 && getCard(id).rule !== 'vunion');
+        [[RULES_VERSION, 1], [2, 0]].forEach(([rules, count]) => {
+            [['マスタード いちげきのかた', 'single', 'deck'], ['マスタード れんげきのかた', 'rapid', 'discard']].forEach(([name, strike, from]) => {
+                const { game, me } = midGame(rules);
+                const places = { active: { id: C.pikachu }, bench: [], hand: [ID(name)], deck: FILLER };
+                places.deck = [evolved(strike), ...FILLER];
+                const player = arrange(game, me, places);
+                if (from === 'discard') player.discard = player.deck.splice(0, 1);
+                game.applyCommand(me, { type: 'playTrainer', uid: player.hand[0].uid });
+                if (game.pendingPrompt) game.applyCommand(me, { type: 'answer', answer: [0] });
+                expect(player.bench.length).toBe(count);
+            });
+        });
+    });
+
+    it('ギーマの一手：たねでない[D]ポケモンも出せる（版2の対局はたねだけ）', () => {
+        const evolved = Object.keys(CARDS).find(id => getCard(id).type === 'darkness' && getCard(id).stage > 0 && getCard(id).rule !== 'vunion');
+        [[RULES_VERSION, 1], [2, 0]].forEach(([rules, count]) => {
+            const { game, me } = midGame(rules);
+            const player = arrange(game, me, { active: { id: C.pikachu }, bench: [], hand: [ID('ギーマの一手')], deck: [evolved] });
+            player.turnsTaken = 2;
+            game.applyCommand(me, { type: 'playTrainer', uid: player.hand[0].uid });
+            if (game.pendingPrompt) game.applyCommand(me, { type: 'answer', answer: [0] });
+            expect(player.bench.length).toBe(count);
+        });
+    });
+
+    it('ガッツのつるはし：ベンチがいなくても使え、[F]エネルギーは山札の上に残る（版2の対局は使えない）', () => {
+        [[RULES_VERSION, true], [2, false]].forEach(([rules, usable]) => {
+            const { game, me } = midGame(rules);
+            const player = arrange(game, me, { active: { id: C.pikachu }, bench: [], hand: [ID('ガッツのつるはし')], deck: ['basic-fighting-energy', C.pikachu] });
+            expect(game.applyCommand(me, { type: 'playTrainer', uid: player.hand[0].uid })).toBe(usable);
+            expect(player.deck.length).toBe(2);
+        });
+    });
+
+    it('「受けている特殊状態は回復する」は取り除くので、エネルギーが外れても戻らない（版2の対局は前のまま）', () => {
+        const therapy = Object.keys(CARDS).find(id => getCard(id).name === 'セラピーエネルギー');
+        [[RULES_VERSION, null], [2, 'asleep']].forEach(([rules, rotation]) => {
+            const { game, me } = midGame(rules);
+            const player = arrange(game, me, { active: { id: C.pikachu }, hand: [therapy], deck: FILLER });
+            player.active.rotation = 'asleep';
+            game.applyCommand(me, { type: 'attachEnergy', uid: player.hand[0].uid, target: player.active.id });
+            player.active.energies.length = 0;
+            expect(player.active.rotation).toBe(rotation);
+        });
+    });
+
     it('まっちゃスピン：ワザの効果を受けないポケモンには、ダメカンをのせない', () => {
         const { game, me, opp } = midGame();
         const player = arrange(game, me, { active: resolveCardId('M5-006') });

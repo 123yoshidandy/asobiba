@@ -516,6 +516,7 @@ export default class Game {
         if (error) return this.reject(error);
         action();
         this.processEffects();
+        this.cureConditions();
         // どうぐやスタジアムがなくなって最大HPやベンチの上限が下がったときは、番の終わりを待たずに、きぜつ・ベンチの超過を確かめる
         if (this.phase === 'main' && !this.pendingPrompt && this.effectQueue.length === 0 && this.needsStateCheck()) {
             this.checkKnockouts();
@@ -1269,6 +1270,21 @@ export default class Game {
         pokemon.confusionDamage = null;
         pokemon.burned = false;
         pokemon.effects = [];
+    }
+
+    // 「受けている特殊状態は回復する」効果（フック conditionCured）は、打ち消すだけでなく取り除く（版3から）
+    cureConditions() {
+        if (!this.followsCardText) return;
+        this.players.forEach(player => this.inPlay(player).forEach(pokemon => {
+            const cured = [pokemon.poisoned && 'poisoned', pokemon.burned && 'burned', pokemon.rotation]
+                .filter(condition => condition && this.hookAny('conditionCured', pokemon, condition));
+            cured.forEach(condition => {
+                if (condition === 'poisoned') { pokemon.poisoned = false; pokemon.poisonDamage = null; }
+                else if (condition === 'burned') pokemon.burned = false;
+                else { pokemon.rotation = null; pokemon.confusionDamage = null; }
+                this.log(`${this.topCard(pokemon).name}の${CONDITION_NAMES[condition]}が回復した`);
+            });
+        }));
     }
 
     // 進化・退化したときに特殊状態と効果を消す（スタジアムなどで、こんらんが回復しないことがある：フック keepConfusionOnStageChange）

@@ -97,7 +97,8 @@ export const ENERGY_EFFECTS = {
         provides: () => ['water'],
         hooks: {
             // つけている [W] ポケモンは、特殊状態にならず、受けている特殊状態は回復する
-            conditionImmune: (game, source, pokemon) => pokemon === source.pokemon && holderIs(game, source, 'water')
+            conditionImmune: (game, source, pokemon) => pokemon === source.pokemon && holderIs(game, source, 'water'),
+            conditionCured: (game, source, pokemon) => pokemon === source.pokemon && holderIs(game, source, 'water')
         }
     },
     'テレパス超エネルギー': {

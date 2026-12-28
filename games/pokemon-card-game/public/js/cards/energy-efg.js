@@ -68,7 +68,8 @@ export const ENERGY_EFFECTS = {
         // このカードをつけているポケモンはねむり・マヒ・こんらんにならず、受けているものはすべて回復する
         provides: () => ['colorless'],
         hooks: {
-            conditionImmune: (game, source, pokemon, condition) => pokemon === source.pokemon && ['asleep', 'paralyzed', 'confused'].includes(condition)
+            conditionImmune: (game, source, pokemon, condition) => pokemon === source.pokemon && ['asleep', 'paralyzed', 'confused'].includes(condition),
+            conditionCured: (game, source, pokemon, condition) => pokemon === source.pokemon && ['asleep', 'paralyzed', 'confused'].includes(condition)
         }
     },
     'リバーサルエネルギー': {
@@ -114,7 +115,8 @@ export const ENERGY_EFFECTS = {
         ...onlyFor('single'),
         provides: () => ['any'],
         hooks: {
-            conditionImmune: (game, source, pokemon, condition) => pokemon === source.pokemon && condition === 'poisoned'
+            conditionImmune: (game, source, pokemon, condition) => pokemon === source.pokemon && condition === 'poisoned',
+            conditionCured: (game, source, pokemon, condition) => pokemon === source.pokemon && condition === 'poisoned'
         }
     },
     'スパイラルエネルギー': {
@@ -122,7 +124,8 @@ export const ENERGY_EFFECTS = {
         ...onlyFor('rapid'),
         provides: () => ['any'],
         hooks: {
-            conditionImmune: (game, source, pokemon, condition) => pokemon === source.pokemon && condition === 'paralyzed'
+            conditionImmune: (game, source, pokemon, condition) => pokemon === source.pokemon && condition === 'paralyzed',
+            conditionCured: (game, source, pokemon, condition) => pokemon === source.pokemon && condition === 'paralyzed'
         }
     },
     'フュージョンエネルギー': {

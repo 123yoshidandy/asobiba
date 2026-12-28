@@ -708,6 +708,7 @@ export const ABILITY_EFFECTS = {
         hooks: {
             // エネルギーがついている自分のポケモン全員は、特殊状態にならず、受けている特殊状態は、すべて回復する
             conditionImmune: (game, source, pokemon) => game.ownerOf(pokemon) === source.player && pokemon.energies.length > 0,
+            conditionCured: (game, source, pokemon) => game.ownerOf(pokemon) === source.player && pokemon.energies.length > 0,
             onTurnEnd: (game, source) => game.inPlay(source.player).forEach(pokemon => {
                 if (pokemon.energies.length > 0 && game.hasAnyCondition(pokemon)) game.clearConditions(pokemon);
             })

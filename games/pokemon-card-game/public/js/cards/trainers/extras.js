@@ -271,7 +271,8 @@ export const TRAINER_EFFECTS = {
     },
     'お祭り会場': {
         hooks: {
-            conditionImmune: (game, source, pokemon) => pokemon.energies.length > 0
+            conditionImmune: (game, source, pokemon) => pokemon.energies.length > 0,
+            conditionCured: (game, source, pokemon) => pokemon.energies.length > 0
         },
         cpuWants: () => true
     },
@@ -338,7 +339,8 @@ export const TRAINER_EFFECTS = {
     'ブーストエナジー 古代': {
         hooks: {
             maxHp: (game, source, pokemon) => (pokemon === source.pokemon && game.topCard(pokemon).ancient ? 60 : 0),
-            conditionImmune: (game, source, pokemon) => pokemon === source.pokemon && game.topCard(pokemon).ancient
+            conditionImmune: (game, source, pokemon) => pokemon === source.pokemon && game.topCard(pokemon).ancient,
+            conditionCured: (game, source, pokemon) => pokemon === source.pokemon && game.topCard(pokemon).ancient
         },
         cpuTarget: (game, player, pokemon) => Boolean(game.topCard(pokemon).ancient),
         cpuWants: (game, player) => game.inPlay(player).some(pokemon => game.topCard(pokemon).ancient && !pokemon.tool)
@@ -596,7 +598,7 @@ export const TRAINER_EFFECTS = {
         canPlay: (game, player) => player.turnsTaken > 1 && player.deck.length > 0 && player.bench.length < game.benchLimit(player),
         play: (game, player) => {
             const looked = player.deck.slice(0, 7);
-            const candidates = looked.filter(inst => { const card = game.cardOf(inst); return card.kind === 'pokemon' && card.stage === 0 && card.type === 'darkness'; });
+            const candidates = looked.filter(inst => isGrimsleyTarget(game, game.cardOf(inst)));
             const finish = selected => {
                 selected.forEach(inst => {
                     game.removeCard(player.deck, inst);
@@ -621,9 +623,14 @@ export const TRAINER_EFFECTS = {
             }
             game.promptCards({ player, cards: candidates, min: 0, max: 1, title: 'ベンチに出す悪ポケモンを選ぶ', purpose: 'bench-basic', callback: finish });
         },
-        cpuWants: (game, player) => player.bench.length < 3 && player.deck.some(inst => { const card = game.cardOf(inst); return card.kind === 'pokemon' && card.type === 'darkness' && card.stage === 0; })
+        cpuWants: (game, player) => player.bench.length < 3 && player.deck.some(inst => isGrimsleyTarget(game, game.cardOf(inst)))
     }
 };
+
+// ギーマの一手で出せるカード。版3から、文のとおり [D] ポケモン（たねに限らない。版2までの対局はたねだけ）
+function isGrimsleyTarget(game, card) {
+    return card.kind === 'pokemon' && card.type === 'darkness' && (game.followsCardText ? card.rule !== 'vunion' : card.stage === 0);
+}
 
 // 自分の場の、印（'tera' 'ancient' 'future'）のあるポケモンの数
 function countTagged(game, player, tag) {

@@ -460,13 +460,15 @@ export const TRAINER_EFFECTS = {
     },
     'ガッツのつるはし': {
         // 山札の上を1枚オモテにして、[F]エネルギーならベンチポケモンにつける。そうでないなら手札に加える
-        canPlay: (game, player) => canDraw(game, player) && player.bench.length > 0,
+        // 版3から、ベンチがいなくても使える（文に条件がない。版2までの対局は使えない）
+        canPlay: (game, player) => canDraw(game, player) && (game.followsCardText || player.bench.length > 0),
         cannotPlayReason: 'ベンチポケモンがいないので使えません',
         play: (game, player) => {
             const top = player.deck[0];
             const card = game.cardOf(top);
             game.log(`${player.name}は山札の上のカードをオモテにした（${card.name}）`);
             if (isEnergyCard(card) && card.energyType === 'fighting') {
+                if (player.bench.length === 0) return; // つける先がないので、山札の上に残す
                 game.removeCard(player.deck, top);
                 attachFromOutsideTo(game, player, top, player.bench, `${card.name}をつけるベンチポケモンを選ぶ`);
             } else {
@@ -474,7 +476,7 @@ export const TRAINER_EFFECTS = {
                 game.addToHand(player, [top], { reveal: true });
             }
         },
-        cpuWants: (game, player) => player.bench.length > 0 && player.deck.length > 0
+        cpuWants: (game, player) => (game.followsCardText || player.bench.length > 0) && player.deck.length > 0
     },
 
     // ===== 入れ替える・呼び出す =====

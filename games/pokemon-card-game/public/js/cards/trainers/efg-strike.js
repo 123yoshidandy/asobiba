@@ -62,6 +62,9 @@ function scroll(strike, attack) {
     };
 }
 
+// マスタードで出せるカード（V-UNION は4枚で1匹なので出せない）
+const canBench = (game, card) => (game.followsCardText ? card.kind === 'pokemon' && card.rule !== 'vunion' : isBasicPokemon(card));
+
 export const TRAINER_EFFECTS = {
     // ===== ポケモンのどうぐ =====
     'いちげきの巻物 怒りの巻': scroll('single', SCROLL_FURY),
@@ -92,12 +95,13 @@ export const TRAINER_EFFECTS = {
     },
 
     // ===== サポート =====
+    // 版3から、文のとおり、たねに限らず出せる（版2までの対局はたねだけ）
     'マスタード いちげきのかた': {
         // このカードは、自分の手札がこのカード1枚だけのときにしか使えない。自分の山札から「いちげき」のポケモンを1枚選び、ベンチに出す。そして山札を切る。その後、自分の山札を5枚引く
         canPlay: (game, player) => player.hand.length === 1,
         cannotPlayReason: '手札がこのカード1枚だけではないので使えません',
         play: (game, player) => {
-            if (player.bench.length < game.benchLimit(player)) game.benchFromDeck(player, card => isBasicPokemon(card) && card.strike === 'single', 1, 'bench-basic');
+            if (player.bench.length < game.benchLimit(player)) game.benchFromDeck(player, card => canBench(game, card) && card.strike === 'single', 1, 'bench-basic');
             game.runNext(() => game.draw(player, 5));
         },
         cpuWants: () => true
@@ -107,7 +111,7 @@ export const TRAINER_EFFECTS = {
         canPlay: (game, player) => player.hand.length === 1,
         cannotPlayReason: '手札がこのカード1枚だけではないので使えません',
         play: (game, player) => {
-            const candidates = movableFromDiscard(game, player, card => isBasicPokemon(card) && card.strike === 'rapid');
+            const candidates = movableFromDiscard(game, player, card => canBench(game, card) && card.strike === 'rapid');
             const draw = () => game.runNext(() => game.draw(player, 5));
             if (candidates.length === 0 || player.bench.length >= game.benchLimit(player)) {
                 draw();

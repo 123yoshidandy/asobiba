@@ -1140,7 +1140,13 @@ function answerPrompt(game, prompt) {
         case 'setup-bench':
         case 'bench-basic':
             // 進化先がデッキにあるポケモンを先に、とられるサイドの多い ex は後に（needValue と同じ考え）
-            return indices(prompt.cards, inst => (game.cardOf(inst).kind !== 'pokemon' ? 0 : needValue(game, player, game.cardOf(inst)) - (hasRule(game.cardOf(inst)) ? 30 : 0)), prompt.max);
+            return indices(prompt.cards, inst => {
+                const card = game.cardOf(inst);
+                if (card.kind !== 'pokemon') return 0;
+                // 進化ポケモンをそのまま出せる効果（マスタードなど）では、進化を省けるので優先する
+                const need = card.stage > 0 ? 100 + card.hp / 10 : needValue(game, player, card);
+                return need - (hasRule(card) ? 30 : 0);
+            }, prompt.max);
         case 'energy-retrieval':
             return indices(prompt.cards, cardScore, prompt.max);
         case 'search-energy':

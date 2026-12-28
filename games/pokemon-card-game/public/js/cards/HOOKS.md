@@ -81,6 +81,7 @@ CPU がつけ先を選ぶときの目安は `cpuTarget: (game, player, pokemon) 
 | onDamaged | ctx, target, damage | なし | 相手のワザのダメージを受けた後（ダメージが1以上のとき） |
 | afterAttackDamage | ctx, target, damage | なし | 相手のワザのダメージの計算が終わった後（0でも呼ぶ。状態を変えてよい。きのみのトラッシュなど） |
 | conditionImmune | pokemon, condition | true | 特殊状態にならない（condition：'poisoned' 'burned' 'asleep' 'paralyzed' 'confused'） |
+| conditionCured | pokemon, condition | true なら取り除く | 「受けている特殊状態は回復する」効果。conditionImmune といっしょに書く |
 | preventKnockout | pokemon, player, { byAttack } | true（pokemon.damage を直してから） | きぜつせずに残る |
 | prizeModifier | pokemon, player, { byAttack } | 足す数 | きぜつしたとき、相手がとるサイドの枚数 |
 | onKnockout | pokemon, player, { byAttack } | なし | きぜつしたとき（場から離れる前）。prizeModifier と onKnockout の byAttack は、相手のポケモンのワザでのきぜつだけ true（preventKnockout は自分のワザの反動も true。版2までの対局は、どれも反動で true） |
