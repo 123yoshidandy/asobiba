@@ -261,12 +261,14 @@ dialog h2:focus-visible { outline: none; }
 .pic-vs { width: 1.2em; text-align: center; font-weight: 800; }
 .pic-result { width: 8em; font-size: 12px; }
 
-/* 横向き：左に盤、右に知らせと操作を並べる */
+/* 横向き：左に地図を高さいっぱいに置き、右に帯・人の札・島の一覧・知らせ・操作を積む */
 @media (orientation: landscape) and (max-height: 500px) {
-    #screen-game:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
-    .topbar { grid-area: 1 / 1 / 2 / -1; }
-    .table { grid-area: 2 / 1 / 4 / 2; }
-    .message { grid-area: 2 / 2; height: auto; min-height: 0; }
-    .actions { grid-area: 3 / 2; }
-    .table .map { min-height: 0; }
+    #screen-game:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-rows: auto auto auto minmax(0, 1fr) auto; column-gap: 8px; }
+    #screen-game > .topbar { grid-area: 1 / 2; }
+    .table { display: contents; }
+    .table .map { grid-area: 1 / 1 / -1 / 2; width: 100%; height: calc(100dvh - 12px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); min-height: 0; }
+    .table .players { grid-area: 2 / 2; }
+    .table .legend { grid-area: 3 / 2; flex-wrap: wrap; }
+    #screen-game > .message { grid-area: 4 / 2; height: auto; min-height: 0; }
+    #screen-game > .actions { grid-area: 5 / 2; }
 }

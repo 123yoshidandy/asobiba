@@ -288,3 +288,16 @@ dialog h2:focus-visible { outline: none; }
     .bar { gap: 4px; }
     .bar .icon-btn { width: 34px; }
 }
+
+/* 横向きの低い画面：左に盤を高さいっぱいに置き、右に帯・知らせ・ボタンを積む */
+@media (orientation: landscape) and (max-height: 500px) {
+    #app:has(> #screen-game:not([hidden])) { max-width: 900px; }
+    #screen-game:not([hidden]) { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto auto auto minmax(0, 1fr); column-gap: 10px; align-content: start; justify-content: center; }
+    #screen-game > .stage { display: contents; }
+    #screen-game .board-wrap { grid-column: 1; grid-row: 1 / -1; }
+    #screen-game .board { width: calc((100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 7 / 8); }
+    #screen-game > .bar { grid-column: 2; flex-wrap: wrap; justify-content: flex-end; height: auto; }
+    #screen-game > .bar .status { flex: 1 0 100%; }
+    #screen-game .info-row, #screen-game .rv-row, #screen-game .setup-actions { grid-column: 2; min-width: 0; }
+    #screen-game .setup-actions { align-self: start; }
+}
