@@ -748,6 +748,8 @@ export default class UI {
     // 結果の「もう一度」：終わった対局を始めたときの設定で始める（タイトルの選びは変えない）
     playAgain() {
         if (this.controller?.factory) return this.showFactory();
+        // リーグ戦の続きは、リーグ戦の画面から選ぶ（普通の対戦を始めると、普通の対局の「続きから」が消える）
+        if (this.controller?.league) return this.league.show();
         if (this.controller?.gym) return this.startGym(this.controller.gym);
         const used = loadStartSettings(START_KEY);
         if (!used) return this.start();
@@ -1816,7 +1818,7 @@ export default class UI {
         $('auto').hidden = !!this.controller.puzzle;
         const me = this.you;
         const phaseText = v.result ? '決着' : v.phase === 'setup' ? '編成中' : v.current === me ? 'あなたのフェイズ' : `${escapeHtml(v.players[v.current].name)}のフェイズ`;
-        $('turn').innerHTML = `<b>${v.phase === 'setup' ? '準備' : this.controller.puzzle ? (this.controller.def.turns === 2 ? `2手詰め${puzzleNo(this.controller.puzzle)}・${v.round}/2` : `詰め ${this.controller.puzzle}`) : this.controller.factory || this.controller.league ? `${this.controller.factory ?? this.controller.league}戦目 ターン${v.round}` : this.controller.gym ? `ターン ${v.round}` : `ターン ${v.round}/${v.maxRounds}`}</b><span class="phase ${v.current === me ? 'mine' : 'foe'}">${phaseText}</span>${this.controller.gym ? this.gymGoals(v.round) : ''}`;
+        $('turn').innerHTML = `<b>${v.phase === 'setup' ? '準備' : this.controller.puzzle ? (this.controller.def.turns === 2 ? `2手詰め${puzzleNo(this.controller.puzzle)}・${v.round}/2` : `詰め ${this.controller.puzzle}`) : this.controller.factory || this.controller.league ? `${this.controller.factory ?? this.controller.league}戦目 ターン${v.round}/${v.maxRounds}` : this.controller.gym ? `ターン ${v.round}` : `ターン ${v.round}/${v.maxRounds}`}</b><span class="phase ${v.current === me ? 'mine' : 'foe'}">${phaseText}</span>${this.controller.gym ? this.gymGoals(v.round) : ''}`;
         this.renderBoard();
         this.renderPanel();
     }
@@ -1975,7 +1977,7 @@ export default class UI {
         }
         // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
         if (v.result) actions = this.controller.puzzle ? `<button type="button" class="act" data-act="result">結果</button>${this.puzzleButtons()}`
-            : `<button type="button" class="act" data-act="result">結果</button>${this.controller?.lobby?.spectator ? '' : '<button type="button" class="act" data-act="again">もう一度</button>'}`;
+            : `<button type="button" class="act" data-act="result">結果</button>${this.controller?.lobby?.spectator ? '' : `<button type="button" class="act" data-act="again">${this.controller?.league ? 'リーグ戦へ' : 'もう一度'}</button>`}`;
         // 押すものが入れ替わったら、少しの間だけ押し直しを受けない
         const buttons = (actions.match(/data-act="\w+"/g) ?? []).join();
         if (buttons !== this.shownButtons) this.guardUntil = performance.now() + GUARD_MS;
@@ -2165,7 +2167,7 @@ export default class UI {
         this.openSheet({
             kind: 'result',
             title,
-            html: `<p class="sheet-text">${run?.streak ?? 0} 連勝（最高記録 ${Factory.loadBest()} 連勝）</p>${line}${lost ? TURNING_BOX : ''}${rows}`,
+            html: `<p class="sheet-text">${END_REASONS[v.result.reason]}（${v.round}ターン）</p><p class="sheet-text">${run?.streak ?? 0} 連勝（最高記録 ${Factory.loadBest()} 連勝）</p>${line}${lost ? TURNING_BOX : ''}${rows}`,
             items: [
                 { label: won ? '入れ替えへ' : 'ファクトリーへ', primary: true, run: () => this.showFactory() },
                 { label: 'ホーム', id: 'result-home', run: () => this.showTitle() },

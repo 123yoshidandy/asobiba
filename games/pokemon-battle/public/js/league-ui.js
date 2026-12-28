@@ -3,6 +3,7 @@
  */
 
 import { createSeed } from './random.js';
+import { END_REASONS } from './game.js';
 import { currentUser } from './netplay/user-stats.js';
 import { music } from './music.js';
 import * as League from './league.js';
@@ -158,7 +159,7 @@ export default class LeagueScreen {
         ui.openSheet({
             kind: 'result',
             title: run?.phase === 'clear' ? 'リーグ制覇！' : title,
-            html: `${lines.map(line => `<p class="sheet-text">${line}</p>`).join('')}${lost ? turningBox : ''}${rows}`,
+            html: `<p class="sheet-text">${END_REASONS[v.result.reason]}（${v.round}ターン）</p>${lines.map(line => `<p class="sheet-text">${line}</p>`).join('')}${lost ? turningBox : ''}${rows}`,
             items: [
                 ...(run?.phase === 'over' ? [
                     { label: 'もう一度挑む', primary: true, run: () => { this.show(); this.start(); } },
