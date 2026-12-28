@@ -74,7 +74,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .btn.primary { color: #3a2500; background: linear-gradient(#ffd98a, var(--accent)); box-shadow: 0 4px 0 var(--accent-deep); }
 .btn.secondary { color: #fff; background: linear-gradient(#7d6a52, #5e4d39); box-shadow: 0 4px 0 #362b1f; }
 .btn.pass { color: #fff; background: linear-gradient(#d0705a, #b5523e); box-shadow: 0 4px 0 #7d3426; }
-.btn .sub { font-size: 11px; font-weight: 800; opacity: .85; }
+.btn .sub { font-size: 12px; font-weight: 800; opacity: .85; }
 .btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, .3); }
 .btn:disabled { opacity: .4; cursor: default; }
 
@@ -162,6 +162,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .chip { display: inline-flex; align-items: center; gap: 2px; padding: 2px 6px; border-radius: 12px; background: rgba(0, 0, 0, .25); font-size: 12px; opacity: .55; }
 .chip.on { opacity: 1; box-shadow: inset 0 0 0 1.5px #e2705c; }
 .chip small { color: var(--muted); }
+.warning { flex: none; margin: 0; font-size: 13px; line-height: 1.3; font-weight: 800; text-align: center; color: #ffb4a6; }
 .path { flex: 0 1 auto; min-height: 0; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 5px; max-width: 100%; }
 .path .card { --cw: clamp(34px, 13cqw, 58px); --ch: calc(var(--cw) * 1.4); }
 .path.many .card { --cw: clamp(27px, 9.6cqw, 44px); }
@@ -181,7 +182,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .summary ul { margin: 0; padding: 0; list-style: none; }
 .summary li { display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 1.6; }
 .summary li .p-name { margin-right: auto; }
-.summary .detail { flex: none; color: var(--muted); font-size: 11px; }
+.summary .detail { flex: none; color: var(--muted); font-size: 12px; }
 .summary b { min-width: 24px; text-align: right; color: #f6d58a; font-size: 15px; }
 .lost { color: #ff9a8a; font-weight: 800; }
 
@@ -244,7 +245,7 @@ dialog h2:focus-visible { outline: none; }
 .pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0 10px; padding: 8px; border-radius: 12px; background: var(--panel); border: 1px solid var(--panel-line); }
 .pic .card { --cw: 40px; --ch: 56px; }
 .pic-col { display: flex; flex-direction: column; align-items: center; gap: 3px; flex: none; }
-.pic-note { font-size: 11.5px; font-weight: 800; color: var(--muted); white-space: nowrap; }
+.pic-note { font-size: 12px; font-weight: 800; color: var(--muted); white-space: nowrap; }
 .pic-arrow { flex: none; font-size: 18px; font-weight: 800; color: var(--accent); }
 .pic-cap { flex: 1 1 130px; font-size: 13px; line-height: 1.7; }
 .pic-cap b { color: var(--accent); }

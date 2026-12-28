@@ -480,7 +480,10 @@ export default class UI {
             const left = 3 - d.removed.filter(k => k === kind).length;
             return `<span class="chip ${n > 0 ? 'on' : ''}" title="${HAZARD_NAMES[kind]}：山と道に${left}枚">${hazardIcon(kind)}<b>${n}</b><small>/${left}</small></span>`;
         }).join('');
-        el.innerHTML = `<div class="chips" aria-label="出た災い（同じものが2枚で終わり）">${chips}</div>
+        // 札の中の名前は小さいので、災いが出たことは文でも知らせる
+        const last = d.path.at(-1);
+        const warning = last?.type !== 'hazard' ? '' : `<p class="warning">${HAZARD_NAMES[last.kind]}が${seen.filter(k => k === last.kind).length >= 2 ? '2枚目。探検は終わり' : '出た。もう1枚で探検は終わり'}</p>`;
+        el.innerHTML = `<div class="chips" aria-label="出た災い（同じものが2枚で終わり）">${chips}</div>${warning}
             <div class="path ${d.path.length > 10 ? 'many' : ''}">${d.path.map(c => cardHtml(c)).join('')}</div>
             <div class="pool" id="pool">道の余り<span class="num">${gemIcon()}<b>${d.pool}</b></span></div>`;
     }

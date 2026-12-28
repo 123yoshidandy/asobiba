@@ -173,8 +173,8 @@ export default class Game {
             p.held = 0;
             p.inside = false;
         });
-        this.removed.push(kind);
         this.emit({ type: 'bust', kind, seats: lost.map(p => p.id), lost: lost.map(p => this.tally[p.id].lost) });
+        this.removed.push(kind); // 抜くのは次の探検から（起きた場面の枚数の表示は、抜く前のまま）
         this.log(`${HAZARD_NAMES[kind]}が2枚目。${lost.map(p => `${p.name}は${this.tally[p.id].lost}`).join('、')}を失いました`);
         this.endRound(kind);
     }

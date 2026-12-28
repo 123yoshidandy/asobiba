@@ -86,6 +86,8 @@ export function decideStrong(view, random = () => 0.5) {
         const rivalBest = Math.max(...rivals.map(p => p.saved + (p.inside ? p.held : 0)));
         const banked = me.saved + back;
         if (banked > rivalBest + (others.length > 0 ? 3 : 0)) return false;
+        // 中にほかの人がいなければ、同点でも勝ち（同点の1位は、どちらも勝ち）なので、欲張らずに戻る
+        if (others.length === 0 && banked >= rivalBest) return false;
         if (banked <= Math.max(...rivals.map(p => p.saved))) return true; // 戻っても勝てないので、進む
     }
     // 残った人が減るほど、この先の分け前と道の余りが増えるぶんを上乗せする

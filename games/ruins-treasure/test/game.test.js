@@ -111,3 +111,14 @@ describe('ビュー', () => {
         expect(JSON.stringify(view)).not.toContain('seed');
     });
 });
+
+describe('災いの場面', () => {
+    it('2枚目が出た知らせの時点では、まだ抜いた札に数えない（次の探検からは抜く）', () => {
+        const game = makeGame(3);
+        game.path = [hazard('rock')];
+        stack(game, hazard('rock'));
+        choose(game, [true]);
+        expect(game.events.find(e => e.type === 'bust').state.removed).toEqual([]);
+        expect(game.removed).toEqual(['rock']);
+    });
+});
