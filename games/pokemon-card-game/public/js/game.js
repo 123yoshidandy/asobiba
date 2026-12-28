@@ -47,7 +47,8 @@ const newTurnState = () => ({
 // 記録の再現の結果が変わる直しは、版を上げて、新しい対局だけに効かせる（版のない保存・部屋は 1）
 // 2：にげるときは枚数でなく何個ぶんかで払う。マリガンの追加は回数の差。同時の決着は、満たした条件が多い側の勝ち
 // 3：カードの文どおりの直し（followsCardText で分ける）
-export const RULES_VERSION = 3;
+// 4：出せるポケモン・エネルギーの個数・どうぐの枚数・選べる数・とったサイドの記録など、細かい文どおりの直し（followsCardDetails で分ける）
+export const RULES_VERSION = 4;
 
 // 選んだエネルギー（units は1枚ずつの何個ぶんか、indices は選んだ番号）が、need 個ぶんに足り、どの1枚を外しても足りなくなるか
 export function paysExactly(units, indices, need) {
@@ -122,6 +123,11 @@ export default class Game {
     // ルールの版3からの直し（カードの文どおりの動き）を使うか。版2までの対局は、記録を同じに再現するため前の動きのまま
     get followsCardText() {
         return this.rules >= 3;
+    }
+
+    // ルールの版4からの直し（出せるポケモン・エネルギーの個数・どうぐの枚数・選べる数など）を使うか
+    get followsCardDetails() {
+        return this.rules >= 4;
     }
 
     setup() {
@@ -1925,6 +1931,46 @@ export default class Game {
     countEnergyOfType(pokemon, type) {
         if (!this.followsCardText) return this.energiesOfType(pokemon, type).length;
         return this.energyUnits(pokemon).filter(unit => unitMatches(unit, type)).length;
+    }
+
+    // types のどれかになるエネルギーの個数（1つのエネルギーは、どれに当てはまっても1回だけ数える）
+    energyUnitsOfType(pokemon, types, energies = pokemon.energies) {
+        return this.energyUnits(pokemon, energies).filter(unit => types.some(type => unitMatches(unit, type))).length;
+    }
+
+    // ワザや特性の効果で、直接ベンチに出せるカードか
+    //   版3までは、たねポケモンだけ。版4からは進化ポケモンもふくむ（1枚では出せないもの・決まった方法でしか出せないものは除く）
+    canBePutOnBench(card) {
+        if (card.kind !== 'pokemon') return false;
+        if (!this.followsCardDetails) return card.stage === 0;
+        return card.rule !== 'vunion' && !card.ability?.cannotPlayFromHand;
+    }
+
+    // 効果でベンチに直接置いたことを知らせる（版3までは、知らせない効果がある）
+    announceBenched(player, pokemon) {
+        if (this.followsCardDetails) this.hookAll('onPokemonBenched', player, pokemon);
+    }
+
+    // どうぐの枚数（版3までは、2枚以上ついていても1枚と数える）
+    toolCount(pokemon) {
+        if (!this.followsCardDetails) return pokemon.tool ? 1 : 0;
+        return this.toolsOf(pokemon).length;
+    }
+
+    // ついているどうぐをトラッシュする（版4からは全部。版3までは1枚）
+    discardTools(pokemon) {
+        if (!this.followsCardDetails) {
+            this.discardTool(pokemon);
+            return;
+        }
+        [...this.toolsOf(pokemon)].forEach(inst => this.discardTool(pokemon, inst));
+    }
+
+    // 効果でサイドをとった枚数の記録（版4から。自分の番にとったものだけ。きぜつでとるときと同じ数え方）
+    recordPrizesTaken(taker, count) {
+        if (!this.followsCardDetails || taker.id !== this.current || count === 0) return;
+        const before = taker.prizesTakenLog?.turn === this.turn ? taker.prizesTakenLog.count : 0;
+        taker.prizesTakenLog = { turn: this.turn, count: before + count };
     }
 
     // 特性の「〜したとき」を使うか聞く（進化させたとき・ベンチに出したとき・バトル場に出たとき）

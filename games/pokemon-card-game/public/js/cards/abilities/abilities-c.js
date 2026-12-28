@@ -69,6 +69,9 @@ function isBenched(game, pokemon) {
 const providesType = (game, pokemon, inst, type) => game.energyUnits(pokemon, [inst]).some(unit => unit === type || unit === 'any');
 const energiesOfType = (game, pokemon, type) => pokemon.energies.filter(inst => providesType(game, pokemon, inst, type));
 
+// type のエネルギーの個数（版3までは、カードの枚数）
+const energyAmount = (game, pokemon, type) => (game.followsCardDetails ? game.countEnergyOfType(pokemon, type) : energiesOfType(game, pokemon, type).length);
+
 // 「この特性を持つポケモンが何匹いても、重ならない」：持ち主の場で一番前の1匹だけが働く
 function isFirstHolder(game, source) {
     const name = source.card.ability.name;
@@ -612,7 +615,7 @@ export const ABILITY_EFFECTS = {
         hooks: {
             onDamaged: (game, source, ctx, target) => {
                 if (target !== source.pokemon || !ctx.attacker || !game.ownerOf(ctx.attacker)) return;
-                const counters = energiesOfType(game, target, 'metal').length * 2;
+                const counters = energyAmount(game, target, 'metal') * 2;
                 if (counters === 0) return;
                 game.log(`${source.card.name}の特性「ボコスカがえし」`);
                 game.putDamage(ctx.attacker, counters * 10);
@@ -636,7 +639,7 @@ export const ABILITY_EFFECTS = {
     'マスターアーツ': {
         type: 'passive',
         hooks: {
-            maxHp: (game, source, pokemon) => (pokemon === source.pokemon ? energiesOfType(game, pokemon, 'fighting').length * 40 : 0)
+            maxHp: (game, source, pokemon) => (pokemon === source.pokemon ? energyAmount(game, pokemon, 'fighting') * 40 : 0)
         }
     },
     'マッドコート': { type: 'passive', hooks: reduceDamage(30) },
@@ -792,8 +795,10 @@ export const ABILITY_EFFECTS = {
                 purpose: 'bench-basic',
                 callback: ([inst]) => {
                     game.removeCard(player.discard, inst);
-                    player.bench.push(game.createPokemon(inst));
+                    const pokemon = game.createPokemon(inst);
+                    player.bench.push(pokemon);
                     game.log(`${player.name}はトラッシュの${game.cardName(inst)}をベンチに出した`);
+                    game.announceBenched(player, pokemon);
                 }
             });
         },
@@ -976,6 +981,7 @@ export const ABILITY_EFFECTS = {
                 const taken = source.player.prizes.splice(0, 1);
                 if (taken.length === 0) return;
                 source.player.hand.push(...taken);
+                game.recordPrizesTaken(source.player, taken.length);
                 game.log(`${source.player.name}はサイドを1枚多く取った（残り${source.player.prizes.length}枚）`);
                 game.log(`サイドから${names(game, taken)}を手札に加えた`, { to: source.player.id });
             }

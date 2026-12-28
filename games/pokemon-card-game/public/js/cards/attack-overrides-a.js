@@ -17,6 +17,8 @@
  *   - メガリザードンXex/インフェルノX は、M2-116 の文から [R] が抜けている。M2a-223 の文で [R] と確かめられるので、名前で引いて、どちらも炎エネルギーにする
  */
 
+import { chooseEnergyUnits, needsUnitChoice } from './attack-effects.js';
+
 // 相手のポケモンに、ワザの効果を与えられるか（「ワザの効果を受けない」と、相手の効果を受けない特性・スタジアムなど）
 //   kind は game.canAffect の effectKind（'counters' 'switch' 'energy' 'devolve' 'moveCounters' 'other' など）。自分のポケモンなら、いつも true
 const canAffect = (ctx, pokemon, kind = 'effect') => Boolean(pokemon) && ctx.game.canAffectByAttack(ctx, pokemon) && ctx.game.canAffect(pokemon, kind);
@@ -183,6 +185,9 @@ function discardAtNextTurnEnd(ctx) {
     }));
 }
 
+// type のエネルギーの個数（版3までは、カードの枚数）
+const energyAmount = (game, pokemon, type) => (game.followsCardDetails ? game.countEnergyOfType(pokemon, type) : typedEnergies(game, pokemon, type).length);
+
 // ほかのワザを、このワザとして使う（そのワザのダメージと効果。エネルギーはいらない）
 export function useAttackAsThis(ctx, attack) {
     ctx.game.log(`「${attack.name}」として使う`);
@@ -250,7 +255,8 @@ function optionalEnergyBonus({ bonus, count = Infinity, type = null, to = 'disca
             const { game, player, attacker } = ctx;
             const candidates = type ? typedEnergies(game, attacker, type) : attacker.energies;
             const need = count === Infinity ? 1 : count;
-            if (candidates.length < need) return;
+            const have = type && count !== Infinity ? energyAmount(game, attacker, type) : candidates.length;
+            if (have < need) return;
             game.promptConfirm({
                 player,
                 title,
@@ -266,13 +272,15 @@ function optionalEnergyBonus({ bonus, count = Infinity, type = null, to = 'disca
                         ctx.damage += bonus;
                     };
                     if (count === Infinity) finish([...candidates]);
+                    else if (type && count > 1 && needsUnitChoice(game, attacker, type)) chooseEnergyUnits(game, attacker, { type, count, chooser: player, title: 'エネルギーを選ぶ', purpose: 'discard-own-energy', done: finish });
                     else chooseEnergies(ctx, attacker, { filter: inst => candidates.includes(inst), min: count, max: count, title: `エネルギーを${count}個選ぶ`, callback: finish });
                 }
             });
         },
         expected: ctx => {
             const candidates = type ? typedEnergies(ctx.game, ctx.attacker, type) : ctx.attacker.energies;
-            return candidates.length >= (count === Infinity ? 1 : count) ? ctx.damage + bonus : ctx.damage;
+            const have = type && count !== Infinity ? energyAmount(ctx.game, ctx.attacker, type) : candidates.length;
+            return have >= (count === Infinity ? 1 : count) ? ctx.damage + bonus : ctx.damage;
         }
     };
 }
@@ -544,12 +552,14 @@ export const ATTACK_OVERRIDES = {
             game.log(`${player.name}は山札を上から${top.length}枚見た`);
             game.log(`山札の上：${names(game, top)}`, { to: player.id });
             const room = game.benchLimit(player) - player.bench.length;
-            const candidates = top.filter(inst => isBasicPokemon(game.cardOf(inst)));
+            const candidates = top.filter(inst => game.canBePutOnBench(game.cardOf(inst)));
             const finish = selected => {
                 selected.forEach(inst => {
                     game.removeCard(player.deck, inst);
-                    player.bench.push(game.createPokemon(inst));
+                    const pokemon = game.createPokemon(inst);
+                    player.bench.push(pokemon);
                     game.log(`${player.name}は${game.cardName(inst)}をベンチに出した`);
+                    game.announceBenched(player, pokemon);
                 });
                 game.shuffleDeck(player);
             };
@@ -739,7 +749,7 @@ export const ATTACK_OVERRIDES = {
         }
     },
     'パルデア ケンタロス/いかりのとっしん': timesDamage(40, ctx => ctx.game.inPlay(ctx.player).filter(pk => pk.damage > 0 && pokemonNamed(ctx.game, pk, 'ケンタロス')).length),
-    'ドータクン/どうぐおとし': timesDamage(40, ctx => [...ctx.game.inPlay(ctx.player), ...ctx.game.inPlay(ctx.opponent)].filter(pk => pk.tool).length),
+    'ドータクン/どうぐおとし': timesDamage(40, ctx => [...ctx.game.inPlay(ctx.player), ...ctx.game.inPlay(ctx.opponent)].reduce((sum, pk) => sum + ctx.game.toolCount(pk), 0)),
     'エイパム/おどろかす': { after: ctx => returnRandomFromHand(ctx.game, ctx.opponent, 1) },
     'ドーブル/エナジースケッチ': {
         after: ctx => {
@@ -829,7 +839,7 @@ export const ATTACK_OVERRIDES = {
     'メガシビルドンex/ディザスターショック': {
         after: ctx => {
             const { game, player, attacker, defender } = ctx;
-            if (typedEnergies(game, attacker, 'lightning').length < 2) return;
+            if (energyAmount(game, attacker, 'lightning') < 2) return;
             game.promptConfirm({
                 player,
                 title: 'このポケモンの雷エネルギーを2個トラッシュして、相手のバトルポケモンをマヒにしますか？',
@@ -837,16 +847,21 @@ export const ATTACK_OVERRIDES = {
                 cpuAnswer: g => Boolean(defender) && remainingHp(g, defender) > 0,
                 callback: yes => {
                     if (!yes) return;
+                    const finish = selected => {
+                        selected.forEach(inst => game.moveCard(attacker.energies, player.discard, inst));
+                        game.log(`${game.topCard(attacker).name}のエネルギーを2個トラッシュした`);
+                        if (canAffect(ctx, defender)) game.addCondition(defender, 'paralyzed');
+                    };
+                    if (needsUnitChoice(game, attacker, 'lightning')) {
+                        chooseEnergyUnits(game, attacker, { type: 'lightning', count: 2, chooser: player, title: 'トラッシュする雷エネルギーを選ぶ', purpose: 'discard-own-energy', done: finish });
+                        return;
+                    }
                     chooseEnergies(ctx, attacker, {
                         filter: inst => providesType(game, attacker, inst, 'lightning'),
                         min: 2,
                         max: 2,
                         title: 'トラッシュする雷エネルギーを2個選ぶ',
-                        callback: selected => {
-                            selected.forEach(inst => game.moveCard(attacker.energies, player.discard, inst));
-                            game.log(`${game.topCard(attacker).name}のエネルギーを2個トラッシュした`);
-                            if (canAffect(ctx, defender)) game.addCondition(defender, 'paralyzed');
-                        }
+                        callback: finish
                     });
                 }
             });
@@ -932,8 +947,10 @@ export const ATTACK_OVERRIDES = {
                 purpose: 'bench-basic',
                 callback: selected => selected.forEach(inst => {
                     game.removeCard(player.discard, inst);
-                    player.bench.push(game.createPokemon(inst));
+                    const pokemon = game.createPokemon(inst);
+                    player.bench.push(pokemon);
                     game.log(`${player.name}は${game.cardName(inst)}をトラッシュからベンチに出した`);
+                    game.announceBenched(player, pokemon);
                 })
             });
         }
@@ -969,7 +986,7 @@ export const ATTACK_OVERRIDES = {
                     cpuAnswer: (g, prompt) => indicesUpTo(prompt.max),
                     callback: selected => {
                         selected.forEach(inst => game.removeCard(who.hand, inst));
-                        game.attachAnyWay(who, selected, () => true, 'attach-energy-target');
+                        game.attachAnyWay(who, selected, () => true, 'attach-energy-target', { fromHand: game.followsCardDetails });
                     }
                 });
             };
@@ -1046,7 +1063,7 @@ export const ATTACK_OVERRIDES = {
         after: ctx => ctx.game.inPlay(ctx.opponent).forEach(pk => {
             const { game } = ctx;
             if (!canAffect(ctx, pk)) return;
-            if (pk.tool) game.discardTool(pk);
+            if (pk.tool) game.discardTools(pk);
             // はがすのは本体の removeEnergy（相手の効果を受けない、を確かめる）
             const removed = pk.energies.filter(inst => !game.cardOf(inst).basic).filter(inst => game.removeEnergy(pk, inst, 'discard')).length;
             if (removed) game.log(`${game.topCard(pk).name}の特殊エネルギーを${removed}個トラッシュした`);
@@ -1078,8 +1095,8 @@ export const ATTACK_OVERRIDES = {
     'イトマル/バグパニック': BUG_PANIC,
     'アメモース/バグパニック': BUG_PANIC,
     'アズマオウ/ハイドロショット': {
-        after: ctx => snipe(ctx, ctx.game.inPlay(ctx.opponent), typedEnergies(ctx.game, ctx.attacker, 'water').length * 30),
-        expected: ctx => typedEnergies(ctx.game, ctx.attacker, 'water').length * 30
+        after: ctx => snipe(ctx, ctx.game.inPlay(ctx.opponent), energyAmount(ctx.game, ctx.attacker, 'water') * 30),
+        expected: ctx => energyAmount(ctx.game, ctx.attacker, 'water') * 30
     },
     'ジーランス/フォッシルビート': timesDamage(30, ctx => ctx.player.bench.filter(pk => pokemonNamed(ctx.game, pk, '古びた')).length, { add: true }),
     'イルカマン/ジャスティスナックル': bonusIf(200, ctx => ctx.opponent.prizes.length === 1),
@@ -1158,7 +1175,7 @@ export const ATTACK_OVERRIDES = {
     'ケララッパ/そらをとぶ': flyAttack(),
     'ハトーボー/そらをとぶ': flyAttack(),
     'オトシドリ/おとどけチャレンジ': {
-        after: ctx => { if (flipCoins(ctx.game, 2) === 2) ctx.game.benchFromDeck(ctx.player, isBasicPokemon, 1, 'bench-basic'); }
+        after: ctx => { if (flipCoins(ctx.game, 2) === 2) ctx.game.benchFromDeck(ctx.player, card => ctx.game.canBePutOnBench(card), 1, 'bench-basic'); }
     },
     'グレンアルマ/フレイムレギオン': timesDamage(40, ctx => ctx.player.bench.filter(pk => typedEnergies(ctx.game, pk, 'fire').length > 0).length, { add: true }),
     'ライボルト/フラッシュバリア': { after: preventDamageFrom('flashBarrier', (game, attacker) => game.topCard(attacker).stage > 0) },
@@ -1208,8 +1225,10 @@ export const ATTACK_OVERRIDES = {
             const finish = selected => {
                 selected.forEach(inst => {
                     game.removeCard(opponent.deck, inst);
-                    opponent.bench.push(game.createPokemon(inst));
+                    const pokemon = game.createPokemon(inst);
+                    opponent.bench.push(pokemon);
                     game.log(`${opponent.name}のベンチに${game.cardName(inst)}を出した`);
+                    game.announceBenched(opponent, pokemon);
                 });
                 game.shuffleDeck(opponent);
             };
@@ -1261,7 +1280,9 @@ export const ATTACK_OVERRIDES = {
     },
     'ヒートロトムex/さいかねつ': revealDiscardTimes({ per: 30, filter: card => isBasicEnergy(card, 'fire') }),
     'メガレックウザex/ストームエメラルダ': timesDamage(50, ctx => ctx.game.inPlay(ctx.player).reduce((sum, pk) => sum
-        + pk.energies.filter(inst => providesType(ctx.game, pk, inst, 'fire') || providesType(ctx.game, pk, inst, 'lightning')).length, 0)),
+        + (ctx.game.followsCardDetails
+            ? ctx.game.energyUnitsOfType(pk, ['fire', 'lightning'])
+            : pk.energies.filter(inst => providesType(ctx.game, pk, inst, 'fire') || providesType(ctx.game, pk, inst, 'lightning')).length), 0)),
     'オドリドリ/エネアシスト': {
         after: ctx => {
             const { game, player } = ctx;
@@ -1472,7 +1493,7 @@ export const ATTACK_OVERRIDES = {
     'サクラビス/クレシェンドウェーブ': {
         before: ctx => {
             const { game, player, attacker } = ctx;
-            const count = () => { ctx.damage = typedEnergies(game, attacker, 'water').length * 30; };
+            const count = () => { ctx.damage = energyAmount(game, attacker, 'water') * 30; };
             const energies = player.hand.filter(inst => isBasicEnergy(game.cardOf(inst), 'water'));
             if (energies.length === 0) {
                 count();
@@ -1496,10 +1517,10 @@ export const ATTACK_OVERRIDES = {
                 }
             });
         },
-        expected: ctx => (typedEnergies(ctx.game, ctx.attacker, 'water').length
+        expected: ctx => (energyAmount(ctx.game, ctx.attacker, 'water')
             + ctx.player.hand.filter(inst => isBasicEnergy(ctx.game.cardOf(inst), 'water')).length) * 30
     },
-    'ユキノオー/ひょうけつウッド': bonusIf(120, ctx => typedEnergies(ctx.game, ctx.attacker, 'grass').length >= 2),
+    'ユキノオー/ひょうけつウッド': bonusIf(120, ctx => energyAmount(ctx.game, ctx.attacker, 'grass') >= 2),
     'ロケット団のサンダー/ジャミングウイング': { after: optionalMoveOpponentEnergy },
     'ロケット団のスリーパー/ベンチをあやつる': {
         before: ctx => {

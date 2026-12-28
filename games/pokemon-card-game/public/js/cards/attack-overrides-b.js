@@ -55,6 +55,8 @@ function provides(game, pokemon, inst, type) {
 }
 
 const typedEnergies = (game, pokemon, type) => pokemon.energies.filter(inst => provides(game, pokemon, inst, type));
+// type のエネルギーの個数（版3までは、カードの枚数）
+const energyAmount = (game, pokemon, type) => (game.followsCardDetails ? game.countEnergyOfType(pokemon, type) : typedEnergies(game, pokemon, type).length);
 
 // 一番大きい値のインデックス（CPU の答えに使う）
 function bestIndex(items, score) {
@@ -179,13 +181,15 @@ function reorderTop(game, player, owner, count) {
 function benchFromTop(game, player, count, filter = () => true) {
     const top = player.deck.slice(0, count);
     game.log(`${player.name}は山札を上から${top.length}枚見た`);
-    const candidates = top.filter(inst => { const card = game.cardOf(inst); return card.kind === 'pokemon' && card.stage === 0 && filter(card); });
+    const candidates = top.filter(inst => { const card = game.cardOf(inst); return game.canBePutOnBench(card) && filter(card); });
     const max = Math.min(game.benchLimit(player) - player.bench.length, candidates.length);
     const finish = selected => {
         selected.forEach(inst => {
             game.removeCard(player.deck, inst);
-            player.bench.push(game.createPokemon(inst));
+            const pokemon = game.createPokemon(inst);
+            player.bench.push(pokemon);
             game.log(`${player.name}は${game.cardName(inst)}をベンチに出した`);
+            game.announceBenched(player, pokemon);
         });
         game.shuffleDeck(player);
     };
@@ -198,7 +202,7 @@ function benchFromTop(game, player, count, filter = () => true) {
 
 // トラッシュのたねポケモンを max 枚までベンチに出す
 function benchFromDiscard(game, player, filter, max) {
-    const candidates = player.discard.filter(inst => { const card = game.cardOf(inst); return card.kind === 'pokemon' && card.stage === 0 && filter(card); });
+    const candidates = player.discard.filter(inst => { const card = game.cardOf(inst); return game.canBePutOnBench(card) && filter(card); });
     const n = Math.min(max, candidates.length, game.benchLimit(player) - player.bench.length);
     if (n <= 0) return;
     game.promptCards({
@@ -210,8 +214,10 @@ function benchFromDiscard(game, player, filter, max) {
         purpose: 'bench-basic',
         callback: selected => selected.forEach(inst => {
             game.removeCard(player.discard, inst);
-            player.bench.push(game.createPokemon(inst));
+            const pokemon = game.createPokemon(inst);
+            player.bench.push(pokemon);
             game.log(`${player.name}は${game.cardName(inst)}をトラッシュからベンチに出した`);
+            game.announceBenched(player, pokemon);
         })
     });
 }
@@ -765,6 +771,20 @@ export const ATTACK_OVERRIDES = {
             const targets = game.inPlay(opponent).filter(pokemon => pokemon.tool && canAffect(ctx, pokemon, 'tool'));
             const n = Math.min(2, targets.length);
             if (n === 0) return;
+            if (targets.some(pokemon => game.toolCount(pokemon) > 1)) {
+                const entries = targets.flatMap(pokemon => game.toolsOf(pokemon).map(inst => ({ pokemon, inst })));
+                game.promptCards({
+                    player,
+                    cards: entries.map(entry => entry.inst),
+                    min: 0,
+                    max: Math.min(2, entries.length),
+                    title: 'トラッシュする相手のどうぐを2枚まで選ぶ',
+                    purpose: 'discard-opponent-tool',
+                    cpuAnswer: (g, prompt) => indicesUpTo(prompt.max),
+                    callback: selected => selected.forEach(inst => game.discardTool(entries.find(entry => entry.inst === inst).pokemon, inst))
+                });
+                return;
+            }
             game.promptPokemon({
                 player,
                 pokemon: targets,
@@ -982,8 +1002,10 @@ export const ATTACK_OVERRIDES = {
                     .sort((a, b) => a.hp - b.hp || a.index - b.index).slice(0, n).map(entry => entry.index).sort((a, b) => a - b),
                 callback: selected => selected.forEach(inst => {
                     game.removeCard(opponent.hand, inst);
-                    opponent.bench.push(game.createPokemon(inst));
+                    const pokemon = game.createPokemon(inst);
+                    opponent.bench.push(pokemon);
                     game.log(`${opponent.name}のベンチに${game.cardName(inst)}を出した`);
+                    game.announceBenched(opponent, pokemon);
                 })
             });
         }
@@ -1038,6 +1060,7 @@ export const ATTACK_OVERRIDES = {
                     const pokemon = game.createPokemon(inst);
                     player.bench.push(pokemon);
                     game.log(`${player.name}は${game.cardName(inst)}をベンチに出した`);
+                    game.announceBenched(player, pokemon);
                     game.runNext(() => pickEnergies(ctx, attacker, 1, ([energy]) => { if (energy) game.moveEnergy(attacker, pokemon, energy); }, { title: 'つけ替えるエネルギーを選ぶ' }));
                 }
             });
@@ -1125,7 +1148,7 @@ export const ATTACK_OVERRIDES = {
         },
         expected: ctx => typedEnergies(ctx.game, ctx.attacker, 'metal').length * 50
     },
-    'キマワリ/ひざしがえし': perCount(ctx => ctx.game.inPlay(ctx.opponent).reduce((sum, pokemon) => sum + typedEnergies(ctx.game, pokemon, 'fire').length, 0), 60),
+    'キマワリ/ひざしがえし': perCount(ctx => ctx.game.inPlay(ctx.opponent).reduce((sum, pokemon) => sum + energyAmount(ctx.game, pokemon, 'fire'), 0), 60),
     'チリーン/おかえりチャイム': {
         after: ctx => {
             const { game, player } = ctx;
@@ -1309,7 +1332,7 @@ export const ATTACK_OVERRIDES = {
         before: ctx => {
             const { game, defender } = ctx;
             if (!canAffect(ctx, defender)) return;
-            game.discardTool(defender);
+            game.discardTools(defender);
             moveEnergiesOff(game, defender, defender.energies.filter(inst => isSpecialEnergy(game.cardOf(inst))));
         },
         expected: ctx => ctx.damage
@@ -1454,7 +1477,7 @@ export const ATTACK_OVERRIDES = {
                 fail(ctx);
                 return;
             }
-            ctx.game.discardTool(ctx.attacker);
+            ctx.game.discardTools(ctx.attacker);
         },
         expected: ctx => (ctx.attacker.tool ? ctx.damage : 0)
     },
@@ -1946,6 +1969,7 @@ export const ATTACK_OVERRIDES = {
             const taken = player.prizes.splice(0, 1);
             if (taken.length === 0) return;
             player.hand.push(...taken);
+            game.recordPrizesTaken(player, taken.length);
             game.log(`${player.name}はサイドを1枚取った（残り${player.prizes.length}枚）`);
             game.log(`サイドから${game.cardName(taken[0])}を手札に加えた`, { to: player.id });
         }
@@ -1984,12 +2008,12 @@ export const ATTACK_OVERRIDES = {
         }
     },
     'ナンジャモのビリリダマ/チェインボルト': perCount(ctx => ctx.game.inPlay(ctx.player).filter(pokemon => nameStarts(ctx.game, pokemon, 'ナンジャモの'))
-        .reduce((sum, pokemon) => sum + typedEnergies(ctx.game, pokemon, 'lightning').length, 0), 20, true),
+        .reduce((sum, pokemon) => sum + energyAmount(ctx.game, pokemon, 'lightning'), 0), 20, true),
     'Nのバチュル/バチバチショート': {
         before: ctx => {
             const { game, defender } = ctx;
             if (!defender?.tool || !canAffect(ctx, defender)) return;
-            game.discardTool(defender);
+            game.discardTools(defender);
             ctx.toolDiscarded = true;
         },
         after: ctx => { if (ctx.toolDiscarded && canAffect(ctx, ctx.defender)) ctx.game.addCondition(ctx.defender, 'paralyzed'); },

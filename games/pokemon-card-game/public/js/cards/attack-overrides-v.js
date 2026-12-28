@@ -623,8 +623,21 @@ export const ATTACK_OVERRIDES = {
             const { game, attacker } = ctx;
             if (attacker.energies.length === 0) return;
             ifWanted(ctx, 'このポケモンのエネルギーを1個手札にもどして、100ダメージ追加しますか？', () => {
-                const [inst] = attacker.energies;
-                if (game.removeEnergy(attacker, inst, 'hand')) ctx.damage += 100;
+                const back = inst => { if (game.removeEnergy(attacker, inst, 'hand')) ctx.damage += 100; };
+                if (!game.followsCardDetails || new Set(attacker.energies.map(inst => inst.id)).size === 1) {
+                    back(attacker.energies[0]);
+                    return;
+                }
+                game.promptCards({
+                    player: ctx.player,
+                    cards: [...attacker.energies],
+                    min: 1,
+                    max: 1,
+                    title: '手札にもどすエネルギーを選ぶ',
+                    purpose: 'discard-own-energy',
+                    cpuAnswer: () => [0],
+                    callback: ([inst]) => back(inst)
+                });
             });
         },
         expected: ctx => ctx.damage + (ctx.attacker.energies.length > 0 ? 100 : 0)
@@ -635,7 +648,20 @@ export const ATTACK_OVERRIDES = {
             const { game, player } = ctx;
             if (player.deck.length === 0) return;
             ifWanted(ctx, '自分の山札を上から5枚トラッシュして、1枚につき40ダメージ追加しますか？', () => {
-                ctx.damage += milled(game, player, 5).length * 40;
+                const mill = count => { ctx.damage += milled(game, player, count).length * 40; };
+                const max = Math.min(5, player.deck.length);
+                if (!game.followsCardDetails) {
+                    mill(5);
+                    return;
+                }
+                game.promptChoose({
+                    player: ctx.player,
+                    options: Array.from({ length: max }, (_, index) => `${index + 1}枚`),
+                    title: 'トラッシュする枚数を選ぶ',
+                    purpose: 'mill-count',
+                    cpuAnswer: () => [max - 1],
+                    callback: ([index]) => mill(index + 1)
+                });
             });
         },
         expected: ctx => ctx.damage + Math.min(5, ctx.player.deck.length) * 40
@@ -861,17 +887,19 @@ export const ATTACK_OVERRIDES = {
         // 相手の場のポケモンについている「ポケモンのどうぐ」を2枚まで選び、トラッシュする
         after: ctx => {
             const { game, player, opponent } = ctx;
-            const entries = game.inPlay(opponent).flatMap(pokemon => [pokemon.tool, pokemon.tool2].filter(Boolean).map(inst => ({ pokemon, inst })))
+            const toolsOn = pokemon => (game.followsCardDetails ? game.toolsOf(pokemon) : [pokemon.tool, pokemon.tool2].filter(Boolean));
+            const entries = game.inPlay(opponent).flatMap(pokemon => toolsOn(pokemon).map(inst => ({ pokemon, inst })))
                 .filter(entry => canAffect(ctx, entry.pokemon, 'tool'));
             const n = Math.min(2, entries.length);
             if (n === 0) return;
             game.promptCards({
                 player,
                 cards: entries.map(entry => entry.inst),
-                min: n,
+                min: game.followsCardDetails ? 0 : n,
                 max: n,
-                title: `トラッシュする相手のどうぐを${n}枚選ぶ`,
+                title: game.followsCardDetails ? `トラッシュする相手のどうぐを${n}枚まで選ぶ` : `トラッシュする相手のどうぐを${n}枚選ぶ`,
                 purpose: 'discard-opponent-tool',
+                ...(game.followsCardDetails ? { cpuAnswer: (g, prompt) => indicesUpTo(prompt.max) } : {}),
                 callback: selected => selected.forEach(inst => {
                     const entry = entries.find(item => item.inst === inst);
                     if (entry) game.discardTool(entry.pokemon, inst);

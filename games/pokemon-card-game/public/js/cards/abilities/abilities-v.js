@@ -44,6 +44,23 @@ const handEnergies = (game, player, type = null) => player.hand.filter(inst => {
     return card.kind === 'energy' && (!type || (card.basic && card.energyType === type));
 });
 
+// 「ダメカンを2個まで」：のせ替える量（10か20）を選んで done に渡す（版3までは、選ばずに多いほう）
+function chooseCounters(game, player, from, done) {
+    const most = Math.min(20, from.damage);
+    if (!game.followsCardDetails || most <= 10) {
+        done(most);
+        return;
+    }
+    game.promptChoose({
+        player,
+        options: ['1個', '2個'],
+        title: 'のせ替えるダメカンの数を選ぶ',
+        purpose: 'counter-count',
+        cpuAnswer: () => [1],
+        callback: ([index]) => done((index + 1) * 10)
+    });
+}
+
 // 自分のほかのポケモンについているエネルギー（ポケモンと組）
 const energiesOfOthers = (game, player, self, filter = () => true) => game.inPlay(player)
     .filter(pokemon => pokemon !== self)
@@ -379,7 +396,7 @@ export const ABILITY_EFFECTS = {
             const sources = all.filter(pokemon => pokemon.damage > 0 && game.canAffect(pokemon, 'moveCounters'));
             pickPokemon(game, player, sources, 'ダメカンをのせ替える元の相手のポケモンを選ぶ', 'self-damage-target', from => {
                 const targets = all.filter(pokemon => pokemon !== from && game.canAffect(pokemon, 'moveCounters'));
-                pickPokemon(game, player, targets, 'ダメカンをのせ替える先の相手のポケモンを選ぶ', 'snipe-target', to => game.moveCounters(from, to, Math.min(20, from.damage)));
+                pickPokemon(game, player, targets, 'ダメカンをのせ替える先の相手のポケモンを選ぶ', 'snipe-target', to => chooseCounters(game, player, from, amount => game.moveCounters(from, to, amount)));
             });
         },
         cpuWants: () => false
@@ -394,7 +411,23 @@ export const ABILITY_EFFECTS = {
         use: (game, player) => {
             const active = game.opponentOf(player).active;
             const sources = game.inPlay(player).filter(pokemon => pokemon.damage > 0);
-            pickPokemon(game, player, sources, 'ダメカンをのせ替える自分のポケモンを選ぶ', 'self-damage-target', from => game.moveCounters(from, active, Math.min(20, from.damage)));
+            pickPokemon(game, player, sources, 'ダメカンをのせ替える自分のポケモンを選ぶ', 'self-damage-target', from => chooseCounters(game, player, from, amount => {
+                game.moveCounters(from, active, amount);
+                // 版4から：1個だけ選んだときは、もう1個を、自分のどのポケモンからでも選べる（選ばなくてもよい）
+                if (!game.followsCardDetails || amount !== 10) return;
+                const rest = game.inPlay(player).filter(pokemon => pokemon.damage > 0);
+                if (rest.length === 0) return;
+                game.promptPokemon({
+                    player,
+                    pokemon: rest,
+                    min: 0,
+                    max: 1,
+                    title: 'もう1個のせ替えるポケモンを選ぶ（選ばなくてもよい）',
+                    purpose: 'self-damage-target',
+                    cpuAnswer: () => [rest.reduce((best, pokemon, index) => (pokemon.damage > rest[best].damage ? index : best), 0)],
+                    callback: ([source]) => { if (source) game.moveCounters(source, active, 10); }
+                });
+            }));
         }
     },
     'ししふんじん': {
@@ -630,7 +663,9 @@ export const ABILITY_EFFECTS = {
             // [P]エネルギーがついている自分のポケモン（「ラブトロスV」をのぞく）全員は、相手のポケモンから特性の効果を受けない
             preventEffectsFrom: (game, source, effect, target) => game.ownerOf(target) === source.player && effect.kind === 'ability' && effect.player !== source.player
                 && game.topCard(target).name !== 'ラブトロスV'
-                && target.energies.some(inst => { const card = game.cardOf(inst); return card.basic ? card.energyType === 'psychic' : false; })
+                && (game.followsCardDetails
+                    ? game.energiesOfType(target, 'psychic').length > 0
+                    : target.energies.some(inst => { const card = game.cardOf(inst); return card.basic ? card.energyType === 'psychic' : false; }))
         }
     },
     'すなのぼうへき': {

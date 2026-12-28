@@ -43,6 +43,49 @@ const canAffect = (ctx, pokemon, kind = 'effect') => Boolean(pokemon) && ctx.gam
 // 相手のバトルポケモンとベンチポケモンを入れ替えられるか（入れ替わる2匹のどちらも、効果を受けるか）
 const switchTargets = (ctx, player) => (!player.active || canAffect(ctx, player.active, 'switch') ? player.bench.filter(pk => canAffect(ctx, pk, 'switch')) : []);
 
+// type のエネルギーを count 個ぶんになるまで1つずつ選ぶ（2個ぶん以上になる特殊エネルギーは、1つでその数ぶん）
+export function chooseEnergyUnits(game, pokemon, { type, count, chooser, title, purpose, done }) {
+    const units = inst => game.energyUnitsOfType(pokemon, [type], [inst]);
+    const chosen = [];
+    // CPU：自分のエネルギーは、1個ぶんのものが足りるならそれを出す。足りないときと相手のエネルギーは、多いものから
+    const pick = (cards, rest) => {
+        const single = cards.findIndex(inst => units(inst) === 1);
+        if (game.ownerOf(pokemon) === chooser && single >= 0 && cards.filter(inst => units(inst) === 1).length >= rest) return single;
+        return cards.reduce((best, inst, index) => (units(inst) > units(cards[best]) ? index : best), 0);
+    };
+    const step = () => {
+        const rest = count - chosen.reduce((sum, inst) => sum + units(inst), 0);
+        const cards = game.energiesOfType(pokemon, type).filter(inst => !chosen.includes(inst));
+        if (rest <= 0 || cards.length === 0) {
+            done(chosen);
+            return;
+        }
+        if (new Set(cards.map(inst => inst.id)).size === 1) {
+            chosen.push(cards[0]);
+            step();
+            return;
+        }
+        game.promptCards({
+            player: chooser,
+            cards,
+            min: 1,
+            max: 1,
+            title: `${title}（あと${rest}個）`,
+            purpose,
+            cpuAnswer: () => [pick(cards, rest)],
+            callback: ([inst]) => {
+                chosen.push(inst);
+                step();
+            }
+        });
+    };
+    step();
+}
+
+// 1つで2個ぶん以上になるエネルギーがあり、個数で選ぶ必要があるか（版4から）
+export const needsUnitChoice = (game, pokemon, type) => game.followsCardDetails
+    && game.energiesOfType(pokemon, type).some(inst => game.energyUnitsOfType(pokemon, [type], [inst]) > 1);
+
 // ポケモンについているエネルギーを count 個選んでトラッシュする（選ぶ人は chooser）
 function discardEnergies(ctx, pokemon, count, { type = null, chooser = ctx.player, to = 'discard' } = {}) {
     const { game } = ctx;
@@ -56,6 +99,17 @@ function discardEnergies(ctx, pokemon, count, { type = null, chooser = ctx.playe
         const removed = selected.filter(inst => game.removeEnergy(pokemon, inst, to)).length;
         if (removed) game.log(`${game.topCard(pokemon).name}のエネルギーを${removed}個${to === 'hand' ? '手札にもどした' : 'トラッシュした'}`);
     };
+    if (type && needsUnitChoice(game, pokemon, type)) {
+        chooseEnergyUnits(game, pokemon, {
+            type,
+            count,
+            chooser,
+            title: `${game.topCard(pokemon).name}の${to === 'hand' ? '手札にもどす' : 'トラッシュする'}エネルギーを選ぶ`,
+            purpose: chooser === ctx.player && owner === ctx.player ? 'discard-own-energy' : 'discard-opponent-energy',
+            done: finish
+        });
+        return;
+    }
     const kinds = new Set(candidates.map(inst => inst.id));
     if (n === candidates.length || kinds.size === 1) {
         finish(candidates.slice(0, n));
@@ -174,7 +228,7 @@ function counter(phrase) {
         [/^自分の場のポケモンの数$/, ctx => ctx.game.inPlay(ctx.player).length],
         [/^相手の場のポケモンの数$/, ctx => ctx.game.inPlay(ctx.opponent).length],
         [/^相手のバトルポケモンのにげるためのエネルギーの数$/, ctx => (ctx.defender ? ctx.game.retreatCost(ctx.defender) : 0)],
-        [/^自分のポケモン全員についている「ポケモンのどうぐ」の数$/, ctx => ctx.game.inPlay(ctx.player).filter(pk => pk.tool).length],
+        [/^自分のポケモン全員についている「ポケモンのどうぐ」の数$/, ctx => ctx.game.inPlay(ctx.player).reduce((sum, pk) => sum + ctx.game.toolCount(pk), 0)],
         [/^相手のトラッシュにある基本エネルギーの枚数$/, ctx => ctx.opponent.discard.filter(inst => { const card = ctx.game.cardOf(inst); return card.kind === 'energy' && card.basic; }).length],
         [/^相手のバトルポケモンが受けている特殊状態の数$/, ctx => (ctx.defender
             ? ['asleep', 'paralyzed', 'confused', 'poisoned', 'burned'].filter(condition => ctx.game.hasCondition(ctx.defender, condition)).length : 0)],
@@ -606,7 +660,7 @@ rule(/^相手の手札を見て、その中からカードを(\d+)枚選び、�
     });
 }));
 rule(/^ダメージを与える前に、相手のバトルポケモンについている「ポケモンのどうぐ」をトラッシュする$/, () => before(ctx => {
-    if (ctx.defender?.tool && canAffect(ctx, ctx.defender)) ctx.game.discardTool(ctx.defender);
+    if (ctx.defender?.tool && canAffect(ctx, ctx.defender)) ctx.game.discardTools(ctx.defender);
 }));
 rule(/^相手のバトルポケモンの残りHPが「(\d+)」になるように、ダメカンをのせる$/, m => after(ctx => {
     const { game, defender } = ctx;

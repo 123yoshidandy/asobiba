@@ -196,8 +196,10 @@ function attachFromDeck(game, player, groups, targetFilter, purpose) {
 }
 
 // トラッシュから基本エネルギーを max 枚まで選び、条件に合うポケモンにつける
-function attachFromDiscard(game, player, energyFilter, max, targetFilter, title, purpose) {
+function attachFromDiscard(game, player, energyFilter, max, targetFilter, title, purpose, preferred = null) {
     const candidates = cardsIn(game, player.discard, energyFilter);
+    // CPU は preferred に合うものを先に選ぶ
+    if (preferred) candidates.sort((a, b) => Number(preferred(game.cardOf(b))) - Number(preferred(game.cardOf(a))));
     if (candidates.length === 0) return;
     game.promptCards({
         player,
@@ -264,8 +266,10 @@ function benchFromOpponentHand(game, player, filter, { min, max, title, purpose 
         cpuAnswer: (g, prompt) => bestIndices(prompt.cards, inst => -game.cardOf(inst).hp, Math.max(prompt.min, Math.min(prompt.max, 1))),
         callback: selected => selected.forEach(inst => {
             game.removeCard(opponent.hand, inst);
-            opponent.bench.push(game.createPokemon(inst));
+            const pokemon = game.createPokemon(inst);
+            opponent.bench.push(pokemon);
             game.log(`${opponent.name}のベンチに${game.cardName(inst)}を出した`);
+            game.announceBenched(opponent, pokemon);
         })
     });
 }
@@ -275,6 +279,18 @@ const reduceSelf = (amount, condition = () => true) => ({
     type: 'passive',
     hooks: {
         damageTaken: (game, source, ctx, target) => (target === source.pokemon && condition(game, source, ctx, target) ? -amount : 0)
+    }
+});
+
+// 同じ名前で数の違う版がある「受けるワザのダメージは「-N」」。版4からは、そのカードの文の数（版3までは fallback）
+const reduceSelfByText = fallback => ({
+    type: 'passive',
+    hooks: {
+        damageTaken: (game, source, ctx, target) => {
+            if (target !== source.pokemon) return 0;
+            const written = game.followsCardDetails ? Number(source.card.ability?.text.match(/「[-－−](\d+)」/)?.[1]) : 0;
+            return -(written || fallback);
+        }
     }
 });
 
@@ -380,12 +396,16 @@ function devolveOne(game, owner, target) {
 
 const SWIRL_NAMES = ['トルネロス', 'ボルトロス', 'ランドロス', 'ラブトロス'];
 
+// エレキダイナモの文が「基本エネルギー」（タイプを問わない）の版か
+const anyBasicDynamo = (game, pokemon) => game.followsCardDetails && game.topCard(pokemon).ability?.text.includes('「基本エネルギー」');
+const dynamoFilter = (game, pokemon) => card => isBasicEnergy(card, anyBasicDynamo(game, pokemon) ? null : 'lightning');
+
 export const ABILITY_EFFECTS = {
     // ===== 受けるダメージを減らす・受けない =====
     'あついしぼう': reduceSelf(30, (game, source, ctx) => ['fire', 'water'].includes(game.topCard(ctx.attacker).type)),
     'アフロガード': reduceSelf(30),
-    'かたいからだ': reduceSelf(20),
-    'かたいこうら': reduceSelf(20),
+    'かたいからだ': reduceSelfByText(20),
+    'かたいこうら': reduceSelfByText(20),
     'がっちりボディ': reduceSelf(30),
     'がんせきアーマー': reduceSelf(30, (game, source) => source.pokemon.energies.length > 0),
     'こうみつどアーマー': reduceSelf(60, (game, source) => source.pokemon.damage === 0),
@@ -773,10 +793,16 @@ export const ABILITY_EFFECTS = {
         }
     },
     'エレキダイナモ': {
+        // 版4からは、文が「基本エネルギー」の版は、どのタイプの基本エネルギーもつけられる
         type: 'activated',
-        canUse: (game, player) => player.bench.length > 0 && hasIn(game, player.discard, card => isBasicEnergy(card, 'lightning')),
-        use: (game, player) => attachFromDiscard(game, player, card => isBasicEnergy(card, 'lightning'), 1,
-            pokemon => player.bench.includes(pokemon), 'ベンチポケモンにつける基本雷エネルギーを選ぶ', 'electric-dynamo')
+        canUse: (game, player, pokemon) => player.bench.length > 0 && hasIn(game, player.discard, dynamoFilter(game, pokemon)),
+        use: (game, player, pokemon) => {
+            const filter = dynamoFilter(game, pokemon);
+            const lightning = card => isBasicEnergy(card, 'lightning');
+            attachFromDiscard(game, player, filter, 1, target => player.bench.includes(target),
+                anyBasicDynamo(game, pokemon) ? 'ベンチポケモンにつける基本エネルギーを選ぶ' : 'ベンチポケモンにつける基本雷エネルギーを選ぶ', 'electric-dynamo',
+                anyBasicDynamo(game, pokemon) ? lightning : null);
+        }
     },
     'ごうきんビルド': {
         type: 'onEvolve',

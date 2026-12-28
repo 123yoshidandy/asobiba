@@ -5,8 +5,10 @@
 // 手札のこのカードを、ベンチに出す（進化ポケモンでも、たねポケモンのように出したばかりとして置く）
 function benchFromHand(game, player, inst) {
     game.removeCard(player.hand, inst);
-    player.bench.push(game.createPokemon(inst));
+    const pokemon = game.createPokemon(inst);
+    player.bench.push(pokemon);
     game.log(`${player.name}は${game.cardName(inst)}をベンチに出した`);
+    game.announceBenched(player, pokemon);
 }
 
 // 相手が手札から出したグッズ・サポートの効果か
