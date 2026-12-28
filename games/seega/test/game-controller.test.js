@@ -138,7 +138,7 @@ describe('続きから', () => {
 });
 
 describe('CPU が進まないとき', () => {
-    it('3回進まなければ次を予約せず、ホームに戻るよう知らせる。始め直すと数え直す', () => {
+    it('3回進まなければ次を予約せず、ホームから始め直すよう知らせる。始め直すと数え直す', () => {
         vi.useFakeTimers();
         vi.spyOn(console, 'error').mockImplementation(() => {});
         const errors = [];
@@ -147,7 +147,7 @@ describe('CPU が進まないとき', () => {
         controller.scheduleCpu();
         vi.advanceTimersByTime(60000);
         expect(errors).toHaveLength(1);
-        expect(errors[0]).toContain('ホームに戻る');
+        expect(errors[0]).toContain('「ホーム」を押して');
         expect(vi.getTimerCount()).toBe(0);
         const tries = stuck.mock.calls.length;
         controller.scheduleCpu();
