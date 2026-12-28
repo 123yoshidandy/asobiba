@@ -12,6 +12,7 @@ const PRECACHE = [
     'js/netplay/user-stats.js', 'js/online-config.js', 'js/pwa.js', 'js/pwa.mjs', 'js/random.js', 'js/review-kit.js',
     'js/rules.js', 'js/safe-storage.js', 'js/sgf.js', 'js/sound/bgm.js', 'js/sound/effects.js', 'js/sound/engine.js',
     'js/sound/engine.mjs', 'js/sw-core.js', 'js/tsume-data.js', 'js/tsume-progress.js', 'js/tsume-ui.js', 'js/tsume.js',
-    'js/turning-feed.js', 'js/turning-judge.js', 'js/turning-points.js', 'js/turning-worker.js', 'js/ui.js'
+    'js/turning-feed.js', 'js/turning-judge.js', 'js/turning-lazy.js', 'js/turning-points.js', 'js/turning-worker.js',
+    'js/ui.js'
 ];
 importScripts('js/sw-core.js');

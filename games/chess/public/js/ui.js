@@ -14,7 +14,6 @@ import Game, { REASONS, CLOCK_PRESETS, VARIANTS, GOALS, CHECKS_TO_WIN, ruleConfl
 import { createGameView, attacksFrom, previewBoard, duckSquares } from './game-view.js';
 import { createReview, replayViews, paintReviewButtons, reviewStepOf } from './review-kit.js';
 import { CHESS960_COUNT, HANDICAPS, chess960Rank, isHillSquare, sqOf } from './rules.js';
-import { createTurningPoints, framesOf } from './turning-points.js';
 import { createTurningFeed } from './turning-feed.js';
 import { judgeAt, turningInfo, describe, THRESHOLD } from './turning-judge.js';
 import { revealedFrames } from './reveal.js';
@@ -199,16 +198,7 @@ export default class UI {
         // 分かれ目（終局のあとの見返し）
         const judgeInWorker = createWorkerJudge();
         this.feed = createTurningFeed((ply) => judgeInWorker(turningInfo(this.view), ply));
-        this.turning = createTurningPoints({
-            root: () => $('#screen-game'),
-            judge: this.feed.judge,
-            schedule: this.feed.schedule,
-            cancel: this.feed.cancel,
-            threshold: THRESHOLD,
-            describe: (mark, position) => describe(mark, position, COLOR_NAME),
-            jump: (index) => this.jumpReview(index),
-            onDone: () => this.render()
-        });
+        this.turning = null;   // 分かれ目の欄。終局のあと見返すときに読む（loadTurning）
         this.review = createReview({ fields: ['board', 'lastMove', 'check', 'captured', 'ply', 'checks', 'visible', 'pockets', 'duck'] });
         this.selected = null;     // 選んでいる駒の升（'e2'）
         this.flipped = false;     // 黒を下にして描く
@@ -779,18 +769,39 @@ export default class UI {
         this.render();
     }
 
+    loadTurning() {
+        this.turningLoad ??= import('./turning-points.js').then(({ createTurningPoints, framesOf }) => {
+            this.framesOf = framesOf;
+            this.turning = createTurningPoints({
+                root: () => $('#screen-game'),
+                judge: this.feed.judge,
+                schedule: this.feed.schedule,
+                cancel: this.feed.cancel,
+                threshold: THRESHOLD,
+                describe: (mark, position) => describe(mark, position, COLOR_NAME),
+                jump: (index) => this.jumpReview(index),
+                onDone: () => this.render()
+            });
+            this.render();
+        }).catch((error) => {
+            console.error(error);
+            this.toast('分かれ目を読み込めませんでした。ページを開き直してください');
+        });
+    }
+
     // 見返している間だけ、分かれ目の欄を出して調べる（霧の対局も、終局のあとだけ）
     updateTurning(view, review) {
         if (!view.over) return this.resetTurning();
-        if (!review?.reviewing) return this.turning.hide();
-        this.turnFrames ??= framesOf(this.review, view, this.reviewFill());
+        if (!review?.reviewing) return this.turning?.hide();
+        if (!this.turning) return this.loadTurning();
+        this.turnFrames ??= this.framesOf(this.review, view, this.reviewFill());
         const at = Math.max(0, this.turnFrames.findIndex(frame => frame.ply === review.ply));
         return this.turning.show({ load: () => this.feed.use(this.turnFrames), at });
     }
 
     resetTurning() {
         this.turnFrames = null;
-        this.turning.reset();
+        this.turning?.reset();
         this.feed.reset();
     }
 
@@ -965,7 +976,7 @@ export default class UI {
         }
         this.shown = source;
         // 分かれ目の手の前の局面では、一番の手を盤に示す
-        const turn = this.view?.over ? this.turning.markAt(view.ply) : null;
+        const turn = this.view?.over ? this.turning?.markAt(view.ply) : null;
         const peek = this.peek?.key === view.board.join() ? this.peek.sq : null;
         const threats = new Set(peek === null ? [] : attacksFrom(view.board, indexOf(peek), view.duck ? indexOf(view.duck) : -1).map(nameOf));
         const visible = view.visible ? new Set(view.visible) : null;

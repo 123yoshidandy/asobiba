@@ -25,7 +25,7 @@ import Game, { resultText, marginText, PLAYERS, PAIR_PLAYERS, CLOCK_PRESETS, VAR
 import { createGameView, scoringGuide, confirmCancelled } from './game-view.js';
 import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
 import { paintClocks } from './clock-ui.js';
-import { createTurningView } from './turning-feed.js';
+import { createLazyTurningView } from './turning-lazy.js';
 import { toSgf, sgfFileName } from './sgf.js';
 import * as Motion from './motion/motion.js';
 import { symbolsSvg, stoneSvg, boardBaseSvg, boardExtent, pointXY, stoneAt, wrapStones, MARGIN, TORUS_PAD } from './art.js';
@@ -91,13 +91,13 @@ export default class UI {
         this.lastSeq = 0;
         this.review = createReview({ fields: ['board', 'lastMove', 'moveNumber', 'prisoners', 'owner', 'score', 'dead', 'recent', 'placed'], plyOf: view => view.moveNumber });
         // 分かれ目（終局のあとの見返し）
-        this.turning = createTurningView({
+        this.turning = createLazyTurningView({
             review: this.review,
             root: () => $('#screen-game'),
             fill: () => this.reviewFill(),
             step: (delta) => this.stepReview(delta),
             render: () => this.render()
-        });
+        }, { onError: () => this.toast('分かれ目を読み込めませんでした。ページを開き直してください') });
         this.anim = null;          // 打った石と取った石の演出 { sq, captured, color }
         this.pending = null;       // 仮に置いた点
         this.hover = null;         // マウスの下の点

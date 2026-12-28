@@ -3,7 +3,6 @@
  */
 
 import UI from './ui.js';
-import TsumeUI from './tsume-ui.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
 
@@ -15,7 +14,21 @@ document.addEventListener('contextmenu', event => event.preventDefault());
 
 const ui = new UI();
 ui.showTitle();
-new TsumeUI(ui);
+// 詰将棋の画面と問題は、最初に開くときに読む（読んだあとのボタンは TsumeUI が受ける）
+let tsume = null;
+const openTsume = document.querySelector('#open-tsume');
+openTsume.addEventListener('click', () => {
+    if (tsume) return;
+    tsume = import('./tsume-ui.js').then(({ default: TsumeUI }) => {
+        new TsumeUI(ui).showList();
+        tsume = true;
+    }).catch((error) => {
+        // 読めなかった import はブラウザが覚えるので、次に押したときはページごと読み直す
+        console.error(error);
+        openTsume.textContent = '読み込めません。押すと開き直します';
+        openTsume.addEventListener('click', () => location.reload(), { once: true });
+    });
+});
 // 確かめるときに、ページの外から状態を見られるようにする
 window.__app = ui;
 // 招待URL（?room=）か、前回入っていた部屋があれば、オンライン対戦に入る

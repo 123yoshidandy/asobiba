@@ -20,7 +20,6 @@ import { recordResult, currentUser } from './netplay/user-stats.js';
 import Game, { PLAYERS, CLOCK_PRESETS } from './game.js';
 import { createGameView, attacksFrom, blockedReason, ruleTag } from './game-view.js';
 import { createReview, replayViews, reviewButtonHtml, reviewStepOf, reviewLabel } from './review-kit.js';
-import { createTurningPoints, framesOf } from './turning-points.js';
 import { createTurningFeed } from './turning-feed.js';
 import { judgeAt, turningInfo, describe, THRESHOLD } from './turning-judge.js';
 import { paintClocks } from './clock-ui.js';
@@ -146,16 +145,7 @@ export default class UI {
             const i = this.turnFrames.findIndex(frame => frame.ply === ply);
             return judgeInWorker(turningInfo(this.turnFrames[i], this.turnFrames[i + 1]));
         });
-        this.turning = createTurningPoints({
-            root: () => $('#screen-game'),
-            judge: this.feed.judge,
-            schedule: this.feed.schedule,
-            cancel: this.feed.cancel,
-            threshold: THRESHOLD,
-            describe: (mark, position) => describe(mark, position, side => this.sideText(side)),
-            jump: (index) => this.jumpReview(index),
-            onDone: () => this.render()
-        });
+        this.turning = null;   // 分かれ目の欄。終局のあと見返すときに読む（loadTurning）
         this.kifuPly = null;    // 棋譜で印を付ける手（見返していなければ null）
         this.pending = null;    // 成るかどうかを聞いている手 { from, to }
         this.placed = null;     // 置いたばかりの升（動きを付ける）
@@ -576,18 +566,39 @@ export default class UI {
         return controller.isOnline ? null : () => replayViews(Game, controller.game.persist(), game => createGameView(game, null));
     }
 
+    loadTurning() {
+        this.turningLoad ??= import('./turning-points.js').then(({ createTurningPoints, framesOf }) => {
+            this.framesOf = framesOf;
+            this.turning = createTurningPoints({
+                root: () => $('#screen-game'),
+                judge: this.feed.judge,
+                schedule: this.feed.schedule,
+                cancel: this.feed.cancel,
+                threshold: THRESHOLD,
+                describe: (mark, position) => describe(mark, position, side => this.sideText(side)),
+                jump: (index) => this.jumpReview(index),
+                onDone: () => this.render()
+            });
+            this.render();
+        }).catch((error) => {
+            console.error(error);
+            this.toast('分かれ目を読み込めませんでした。ページを開き直してください');
+        });
+    }
+
     // 見返している間だけ、分かれ目の欄を出して調べる（衝立将棋も、終局のあとだけ）
     updateTurning(view, review) {
         if (!view.over) return this.resetTurning();
-        if (!review?.reviewing) return this.turning.hide();
-        this.turnFrames ??= framesOf(this.review, view, this.reviewFill());
+        if (!review?.reviewing) return this.turning?.hide();
+        if (!this.turning) return this.loadTurning();
+        this.turnFrames ??= this.framesOf(this.review, view, this.reviewFill());
         const at = Math.max(0, this.turnFrames.findIndex(frame => frame.ply === review.ply));
         return this.turning.show({ load: () => this.feed.use(this.turnFrames), at });
     }
 
     resetTurning() {
         this.turnFrames = null;
-        this.turning.reset();
+        this.turning?.reset();
         this.feed.reset();
     }
 
@@ -853,7 +864,7 @@ export default class UI {
         const targets = new Map();
         const hinted = this.hintTarget();
         // 分かれ目の手の前の局面では、一番の手を盤に示す
-        const turn = this.view?.over ? this.turning.markAt(view.ply) : null;
+        const turn = this.view?.over ? this.turning?.markAt(view.ply) : null;
         this.movesFor(this.myTurn() ? this.selected : null).forEach(m => targets.set(m.to, m));
         const last = view.lastMove;
         const checkSq = view.check ? view.kings[view.current] : -1;
