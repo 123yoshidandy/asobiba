@@ -4,7 +4,7 @@
  * ゲームの乱数は使わず、迷いは、シードと手数と席から作った別の乱数を使う
  *
  * 強さ
- * - やさしい：打てる手からでたらめに選ぶ
+ * - やさしい：打てる手からでたらめに選ぶ。合併でなくなるホテルの株は、手放すと損な気がして、いつも持ち続ける
  * - ふつう：ホテルを建て、持っているホテルの株を少しずつ買う
  * - つよい：配当の順位・値上がり・合併を見込んで、置く土地と買う株を選ぶ
  * - ヒント：つよいと同じ
@@ -116,10 +116,8 @@ function decideSettle(view, random, kind) {
     const me = view.players[view.you];
     const held = me.shares[current];
     const tradable = Math.min(Math.floor(held / 2), view.bank[survivor]) * 2;
-    if (kind === 'easy') {
-        const trade = Math.floor(random() * (tradable / 2 + 1)) * 2;
-        return { type: 'settle', sell: Math.floor(random() * (held - trade + 1)), trade };
-    }
+    // やさしい：手放すと損な気がして、売りも交換もしない
+    if (kind === 'easy') return { type: 'settle', sell: 0, trade: 0 };
     if (kind === 'normal') {
         const trade = random() < 0.3 ? tradable : 0;
         return { type: 'settle', sell: held - trade, trade };
