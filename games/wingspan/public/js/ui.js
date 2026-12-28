@@ -1017,19 +1017,35 @@ export default class UI {
         const d = this.myDecision();
         if (d?.kind === 'draw') {
             const tray = this.sel.tray ?? (this.sel.tray = []);
-            if (tray.includes(i)) tray.splice(tray.indexOf(i), 1);
-            else if (tray.length + (this.sel.deck ?? 0) < d.n) tray.push(i);
+            const order = this.sel.order ?? (this.sel.order = []); // 選んだ順（「戻す」で、最後の1枚を戻す）
+            if (tray.includes(i)) {
+                tray.splice(tray.indexOf(i), 1);
+                order.splice(order.indexOf(i), 1);
+            } else if (tray.length + (this.sel.deck ?? 0) < d.n) {
+                tray.push(i);
+                order.push(i);
+            }
             this.render();
             return;
         }
         this.openDetail(this.view.tray[i]);
     }
 
+    // 引く札の選び直し：最後に選んだ1枚を戻す
+    undoDraw() {
+        const last = this.sel.order?.pop();
+        if (last === 'deck') this.sel.deck--;
+        else if (last !== undefined) this.sel.tray.splice(this.sel.tray.indexOf(last), 1);
+    }
+
     onDeck() {
         const d = this.myDecision();
         if (d?.kind !== 'draw') return;
         const k = (this.sel.tray ?? []).length + (this.sel.deck ?? 0);
-        if (k < d.n && this.view.deckCount > (this.sel.deck ?? 0)) this.sel.deck = (this.sel.deck ?? 0) + 1;
+        if (k < d.n && this.view.deckCount > (this.sel.deck ?? 0)) {
+            this.sel.deck = (this.sel.deck ?? 0) + 1;
+            (this.sel.order ?? (this.sel.order = [])).push('deck');
+        }
         this.render();
     }
 
@@ -1109,10 +1125,7 @@ export default class UI {
             case 'use': this.send({ type: 'power' }); break;
             case 'undo':
                 if (d?.kind === 'lay') this.sel.lay?.pop();
-                if (d?.kind === 'draw') {
-                    if (this.sel.deck) this.sel.deck--;
-                    else this.sel.tray?.pop();
-                }
+                if (d?.kind === 'draw') this.undoDraw();
                 this.render();
                 break;
             case 'auto-lay': this.send({ type: 'lay', targets: this.autoLay(d.n) }); break;
