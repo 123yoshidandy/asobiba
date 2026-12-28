@@ -482,3 +482,10 @@ dialog h2:focus-visible { outline: none; }
     .topbar:has(> #home) > .round-info > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
     .topbar:has(> #home) > .round-info .dir { font-size: 11px; }
 }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、点と切り札の行を折り返す */
+@media (max-width: 340px) {
+    .status { flex-wrap: wrap; column-gap: 4px; row-gap: 2px; }
+    .status .score, .status .trump { gap: 4px; }
+    .status .team { padding: 2px 4px; }
+}

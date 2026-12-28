@@ -550,3 +550,8 @@ dialog .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 
 
 /* 薄い文字を読めるようにする */
 .g-num { text-shadow: 0 0 2px rgba(0, 0, 0, .9), 0 0 2px rgba(0, 0, 0, .9), 0 0 1px #000; }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、手元の行の間を詰める */
+@media (max-width: 340px) {
+    .me-row { gap: 3px; }
+}

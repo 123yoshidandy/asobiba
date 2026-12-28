@@ -486,3 +486,9 @@ dialog h2:focus-visible { outline: none; }
     .topbar:has(> #home) > .round-info { flex: 1 1 0; min-width: 80px; margin: 0; padding-left: 2px; padding-right: 2px; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
     .topbar:has(> #home) > .round-info > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、相手の欄の余白を詰める */
+@media (max-width: 340px) {
+    .seats { gap: 3px; }
+    .seats > .seat { min-width: 0; padding-left: 2px; padding-right: 2px; overflow: hidden; }
+}

@@ -277,3 +277,11 @@ dialog h2:focus-visible { outline: none; }
     .mini { width: 23px; height: 30px; }
     .mini .card-art { width: 18px; height: 18px; }
 }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、命令の枠を少し細くする */
+@media (max-width: 340px) {
+    .slot-row { gap: 4px; }
+    .slots { gap: 3px; }
+    .slots .slot { width: 46px; }
+    .slot-row .btn { min-width: 0; padding: 0 10px; }
+}

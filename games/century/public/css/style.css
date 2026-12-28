@@ -451,3 +451,9 @@ dialog h2:focus-visible { outline: none; }
 .cube:is(.s1, .s2, .s3) { position: relative; }
 .cube:is(.s1, .s2, .s3)::after { content: ''; position: absolute; inset: 18%; clip-path: var(--mk); background: rgba(255, 255, 255, .85); pointer-events: none; }
 .chip:is(.s1, .s2, .s3)::after { content: ''; position: absolute; top: 1px; right: 1px; width: 6px; height: 6px; clip-path: var(--mk); background: rgba(255, 255, 255, .9); pointer-events: none; }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、手札が多いときは、手札の欄を縦に送れるようにする */
+@media (max-width: 340px) {
+    #screen-game:not([hidden]) { touch-action: pan-y; }
+    #screen-game .hand { min-height: 90px; overflow-y: auto; align-content: flex-start; touch-action: pan-y; }
+}

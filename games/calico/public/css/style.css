@@ -439,3 +439,11 @@ dialog h2:focus-visible { outline: none; }
     .bar .icon-btn { width: 33px; padding: 0; }
     .bar .end-btn { padding-left: 6px; padding-right: 6px; }
 }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、市場と手札のタイルを小さくする */
+@media (max-width: 340px) {
+    .tiles-row { gap: 4px; }
+    .tiles button { width: 42px; height: 48px; }
+    .tiles button svg { max-width: 100%; max-height: 100%; }
+    .tiles-row .confirm { width: 40px; }
+}

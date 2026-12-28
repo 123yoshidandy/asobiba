@@ -360,3 +360,8 @@ dialog h2:focus-visible { outline: none; }
     .scoreboard .narrow { display: inline; }
     .scoreboard .goal { overflow: hidden; text-overflow: ellipsis; font-size: 10.5px; }
 }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、手札の右端の札が出ないように、右に余白を取る */
+@media (max-width: 340px) {
+    .hand { margin-right: 16px; }
+}

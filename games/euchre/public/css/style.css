@@ -467,3 +467,10 @@ dialog h2:focus-visible { outline: none; }
     .round-info { flex-direction: column; align-items: center; justify-content: center; gap: 0; min-width: 0; height: 36px; padding: 0 6px; white-space: nowrap; line-height: 1.2; }
     .round-info .dir { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 11.5px; }
 }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、点と切り札の行を折り返す */
+@media (max-width: 340px) {
+    .status { flex-wrap: wrap; column-gap: 4px; row-gap: 2px; }
+    .status .score, .status .trump { gap: 4px; }
+    .status .team { padding: 2px 4px; }
+}

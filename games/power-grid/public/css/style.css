@@ -320,3 +320,10 @@ dialog h2:focus-visible { outline: none; }
     .res-row { gap: 2px; }
     .res-row .step { width: 24px; }
 }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、札の欄を低くして、地図を広げる */
+@media (max-width: 340px) {
+    .market { height: 48px; }
+    .mine { height: 48px; }
+    .plant { height: 44px; }
+}

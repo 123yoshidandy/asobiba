@@ -535,3 +535,11 @@ button.recommended { box-shadow: 0 0 0 2px #7fe8ff, 0 0 12px rgba(127, 232, 255,
     .tile .slot { width: 17px; height: 17px; }
     .tile .slot .sym { --s: 13px; }
 }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、下の欄を詰めて、行動の欄を広げる */
+@media (max-width: 340px) {
+    .players { height: 40px; }
+    .field { height: 40px; }
+    .cellar { grid-auto-rows: 10px; }
+    .actions { height: 44px; }
+}

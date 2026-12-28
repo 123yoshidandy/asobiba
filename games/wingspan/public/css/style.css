@@ -435,3 +435,17 @@ button.recommended, .card.recommended { box-shadow: 0 0 0 2px #7fe8ff, 0 0 12px 
     .topbar:has(> #home) > .round-info { flex: 1 1 0; min-width: 80px; margin: 0; padding-left: 2px; padding-right: 2px; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
     .topbar:has(> #home) > .round-info > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、上の帯を1段にし、下の欄を低くして盤の高さを残す */
+@media (max-width: 340px) {
+    .topbar:has(> #home) > .round-info { min-width: 36px; }
+    .topbar > .goal-chip { min-width: 0; padding-left: 4px; padding-right: 4px; }
+    .shared { height: 60px; }
+    .feeder { grid-template-columns: repeat(3, 26px); grid-template-rows: repeat(2, 26px); }
+    .mine { height: 26px; }
+    .hand { height: 66px; }
+    .prompt { height: 42px; }
+    .board .act { gap: 0; overflow: hidden; }
+    .board .act-ic { width: 16px; height: 16px; }
+    .board .act-name { display: none; }
+}

@@ -338,3 +338,11 @@ dialog h2:focus-visible { outline: none; }
 @media (orientation: portrait) and (max-height: 660px) {
     #screen-title .mini.big { --mw: 140px; }
 }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、2人の欄の字を折り返す */
+@media (max-width: 340px) {
+    .players { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+    .player { min-width: 0; }
+    .player .detail { max-width: 100%; }
+    .player .stock { max-width: 100%; white-space: normal; font-size: 11px; line-height: 1.2; }
+}

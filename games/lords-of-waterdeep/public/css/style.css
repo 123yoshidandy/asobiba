@@ -555,3 +555,9 @@ button.icard { border: none; text-align: left; cursor: pointer; display: flex; f
 /* 押す範囲を、見た目を変えずに広げる */
 button.chip { position: relative; }
 button.chip::after { content: ''; position: absolute; inset: -6px 0; }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、相手の欄の間を詰める */
+@media (max-width: 340px) {
+    .players .pl { padding: 0 3px; overflow: hidden; }
+    .pl-top, .pl-bottom { gap: 2px; }
+}

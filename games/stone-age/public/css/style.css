@@ -512,3 +512,9 @@ dialog h2:focus-visible { outline: none; }
 /* 押す範囲を、見た目を変えずに広げる */
 .cards-btn { position: relative; }
 .cards-btn::after { content: ''; position: absolute; inset: -7px 0; }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、相手の欄の字と間を詰める */
+@media (max-width: 340px) {
+    .players .pl { grid-template-columns: 48px 30px minmax(0, 1fr); gap: 2px; overflow: hidden; }
+    .pl .pl-stats { gap: 0; font-size: 10px; --s: 11px; }
+}

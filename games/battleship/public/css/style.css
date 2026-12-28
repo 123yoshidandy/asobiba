@@ -365,3 +365,10 @@ dialog h2:focus-visible { outline: none; }
 @media (max-width: 440px) {
     .turn-info { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; text-wrap: balance; word-break: auto-phrase; line-height: 1.2; font-size: 13px; }
 }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、残りの船の表示を詰める */
+@media (max-width: 340px) {
+    .status .panel { padding: 0 4px; overflow: hidden; }
+    .fleet { gap: 2px; }
+    .fleet .chip i { width: 5px; }
+}

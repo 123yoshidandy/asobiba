@@ -288,3 +288,9 @@ dialog h2:focus-visible { outline: none; }
 /* 押す範囲を、見た目を変えずに広げる */
 #cards { position: relative; }
 #cards::after { content: ''; position: absolute; inset: -3px 0; }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、手元の操作の行を詰める */
+@media (max-width: 340px) {
+    .mine-top { gap: 4px; }
+    .mine-top .btn { min-width: 0; padding: 0 8px; }
+}

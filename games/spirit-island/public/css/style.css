@@ -643,3 +643,9 @@ button {
 .bar .icon-btn::after { content: ''; position: absolute; inset: 0 -2px; }
 .spirit-name { position: relative; }
 .spirit-name::after { content: ''; position: absolute; inset: -3px 0; }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、下の欄を高くして、札の一覧が見える高さを取る */
+@media (max-width: 340px) {
+    .game .panel { height: 290px; }
+    .tabs .tab { height: 30px; }
+}

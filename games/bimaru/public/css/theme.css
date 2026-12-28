@@ -16,3 +16,9 @@
 #screen-title :is(.buttons, .title-buttons, .title-actions, .start-buttons):has(> :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn)) { flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 32px); }
 #screen-title .title-bar .title-tools > * { min-width: 44px; min-height: 44px; }
 @media (max-height: 500px) { #screen-title :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn) { width: 200px; } }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、船の一覧を詰めて、入らなければ折り返す */
+@media (max-width: 340px) {
+    .bima .bima-fleet { flex-wrap: wrap; height: auto; gap: 0 5px; }
+    .bima .bima-fleet li { gap: 2px; font-size: 12px; }
+}

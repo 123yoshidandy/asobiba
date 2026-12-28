@@ -13,3 +13,11 @@
 #screen-title :is(.buttons, .title-buttons, .title-actions, .start-buttons):has(> :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn)) { flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 32px); }
 #screen-title .title-bar .title-tools > * { min-width: 44px; min-height: 44px; }
 @media (max-height: 500px) { #screen-title :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn) { width: 200px; } }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、遊び方の種類の選択が切れないように、入らなければ折り返す */
+@media (max-width: 340px) {
+    .row:has(#variant) { gap: 6px; }
+    .row:has(#variant) .row-label { width: 44px; }
+    #variant { flex-wrap: wrap; border-radius: 16px; }
+    #variant button { flex: 1 0 auto; padding: 0 4px; font-size: 13px; }
+}

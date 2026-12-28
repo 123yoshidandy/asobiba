@@ -537,3 +537,9 @@ dialog h2:focus-visible { outline: none; }
     .hand.rows-2 .card { --ch: 52px; }
     .actions.bidding { height: auto; }
 }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、宣言のボタンを細くする */
+@media (max-width: 340px) {
+    .actions.bidding .act-buttons { gap: 3px; }
+    .act-buttons .bid-btn { width: 66px; }
+}

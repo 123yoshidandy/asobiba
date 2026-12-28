@@ -586,3 +586,11 @@ div.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; ma
 
 /* 薄い文字を読めるようにする */
 .fx-a { color: #04210d; }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、相手の点と山札を、ボタンの下の段に置く */
+@media (max-width: 340px) {
+    #screen-game .bar { flex-wrap: wrap; justify-content: flex-end; gap: 2px; height: auto; }
+    #screen-game .bar > #home { margin-right: auto; }
+    #screen-game .bar > .icon-btn { flex: none; width: 32px; min-width: 32px; }
+    #screen-game .bar > .stats { order: 1; flex: 1 1 100%; }
+}
