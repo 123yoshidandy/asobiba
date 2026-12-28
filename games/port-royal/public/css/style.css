@@ -386,3 +386,10 @@ dialog h2:focus-visible { outline: none; }
 
 /* 相手の手は2行まで。欄の高さは変えない */
 .status .last { flex: none; line-height: 14px; }
+
+/* 狭い画面：余白を詰めて、手の記録の欄を広くする */
+@media (max-width: 440px) {
+    .actions .status { padding: 0 5px; }
+    .actions { column-gap: 5px; }
+    .action-buttons .btn { min-width: 66px; padding-left: 8px; padding-right: 8px; }
+}

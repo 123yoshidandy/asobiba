@@ -445,7 +445,7 @@ export default class UI {
         const since = sinceMine(acts, v.players[v.you]?.name, Math.min(2, v.players.length - 1));
         const lines = since.length ? since : v.logs.slice(-1);
         $('#status').className = `status ${mine && v.phase !== 'end' ? 'mine' : ''}`;
-        $('#status').innerHTML = `<strong>${escapeHtml(this.statusText())}</strong>${lines.map(text => `<span class="last">${escapeHtml(text)}</span>`).join('')}`;
+        $('#status').innerHTML = `<strong>${escapeHtml(this.statusText())}</strong>${lines.map(text => `<span class="last">${escapeHtml(text.replace(/（\d+コイン）$/, ''))}</span>`).join('')}`;
         let buttons = '';
         // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
         if (v.phase === 'end') {
