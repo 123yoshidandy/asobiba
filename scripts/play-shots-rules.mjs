@@ -48,6 +48,36 @@ export function parseSizes(value) {
     return [...sizes.values()];
 }
 
+// バボカの、決まった場面で止まる対局（席0が人）。[自分のデッキ, 相手のデッキ, seed, 操作の列]。操作は [席, 種類, …中身]
+// seed と操作の記録から毎回同じ局面になる。ルールを変えて再現できなくなったら、作り直す（テストで分かる）
+const VOBACA_FIELDS = {'mulligan': ['cards'], 'mode': ['mode'], 'enter': ['cards'], 'skill': ['use', 'card'], 'event': ['card'], 'choose': ['pick']};
+const VOBACA_SAVES = {
+    recall: ['inarizaki', 'seijoh', 1077, [[1,'mulligan',[38]], [0,'mulligan',[]], [1,'enter',[40]], [0,'enter',[34]], [0,'enter',[28]], [0,'event',36], [0,'enter',[32]], [1,'mode','block'], [1,'enter',[42,46,37]], [0,'enter',[30]], [0,'enter',[26]], [0,'enter',[30]], [1,'mode','receive'], [1,'enter',[44]], [1,'enter',[45]], [1,'enter',[43]], [0,'mode','receive'], [0,'enter',[32]], [0,'enter',[24]], [0,'skill',true,null]]],
+    option: ['inarizaki', 'seijoh', 8, [[0,'mulligan',[36]], [1,'mulligan',[]], [0,'enter',[26]], [0,'skill',true,35]]],
+    pay: ['inarizaki', 'seijoh', 248, [[1,'mulligan',[]], [0,'mulligan',[36]], [1,'enter',[39]], [1,'event',48], [0,'enter',[24]], [1,'enter',[39]], [0,'enter',[34]], [0,'enter',[28]], [0,'event',36], [0,'enter',[30]], [1,'mode','block'], [1,'enter',[37,46,38]], [0,'enter',[29]], [0,'event',35], [0,'enter',[27]], [0,'enter',[32]], [1,'mode','receive'], [1,'enter',[44]], [1,'enter',[37]], [1,'enter',[42]], [0,'mode','receive'], [0,'enter',[26]], [1,'enter',[40]], [1,'event',48], [0,'enter',[26]], [0,'event',35]]],
+    reveal: ['seijoh', 'inarizaki', 4, [[1,'mulligan',[]], [0,'mulligan',[49,49,48]], [1,'enter',[33]], [0,'enter',[44]], [0,'event',49]]],
+    cost: ['inarizaki', 'seijoh', 77, [[0,'mulligan',[36]], [1,'mulligan',[49]], [0,'enter',[26]]]],
+    board: ['inarizaki', 'seijoh', 1228, [[1,'mulligan',[38]], [0,'mulligan',[]], [1,'enter',[40]], [0,'enter',[29]], [0,'enter',[27]], [0,'enter',[25]], [0,'skill',true,24], [1,'mode','receive'], [1,'enter',[37]], [0,'enter',[31]], [1,'enter',[40]], [1,'enter',[45]], [1,'enter',[40]], [0,'mode','receive']]],
+    boardRev: ['seijoh', 'inarizaki', 111, [[1,'mulligan',[35,36]], [0,'mulligan',[38]], [1,'enter',[31]], [0,'enter',[40]], [0,'enter',[39]], [0,'enter',[40]], [0,'event',48], [1,'mode','receive'], [1,'enter',[26]], [0,'enter',[39]], [1,'enter',[34]], [1,'enter',[29]], [1,'enter',[32]], [0,'mode','receive']]],
+    bottom: ['inarizaki', 'seijoh', 1077, [[1,'mulligan',[38]], [0,'mulligan',[]], [1,'enter',[40]], [0,'enter',[34]], [0,'enter',[28]], [0,'event',36], [0,'enter',[32]], [1,'mode','block'], [1,'enter',[42,46,37]], [0,'enter',[30]], [0,'enter',[26]], [0,'enter',[30]], [1,'mode','receive'], [1,'enter',[44]], [1,'enter',[45]], [1,'enter',[43]], [0,'mode','receive'], [0,'enter',[32]], [0,'enter',[24]], [0,'skill',true,null], [0,'choose',36]]]
+};
+
+export function vobacaSave(name) {
+    const [deckA, deckB, seed, moves] = VOBACA_SAVES[name];
+    return {
+        players: [{ name: 'あなた', isCPU: false }, { name: 'CPU', isCPU: true }],
+        options: { seed, deckA, deckB },
+        commands: moves.map(([playerId, type, ...values]) => ({ playerId, command: { type, ...Object.fromEntries(VOBACA_FIELDS[type].map((key, i) => [key, values[i]])) } })),
+        level: 'easy'
+    };
+}
+
+// 保存を入れて開き直し、「続きから」で場面を出す。そのあと click を続けて押す
+const vobacaScene = (scene, name, save, click = [], rest = {}) => ({ scene, name, restart: true, store: { 'vobaca-break.save': vobacaSave(save) }, click: ['#resume', ...click], ...rest });
+// 手札の札を押して、説明の左の絵を大きく見る
+const vobacaZoom = (team) => [`#table .hand .card.${team}`, '#message [data-tap="zoom"]'];
+const vobacaHelp = (scene, name, nth) => ({ scene, name, restart: true, click: ['#open-help-title', '#help .help-tabs-tab:last-child', `#help .deck-list:nth-child(${nth}) summary`], scroll: `#help .deck-list:nth-child(${nth}) summary` });
+
 // screens で撮る、そのゲームだけの画面。タイトルから順に click を押し、押すたびに撮る（click が配列なら、続けて全部押してから撮る。wait は、押すものが出るまで待つ長さ（ミリ秒）。store は、restart で開き直す前に入れる保存。scroll は、撮る前に見える所まで動かすもの）
 // 前の既定の戦術ルールの編成（今の最初の編成には、ルールのヒントの勧めが出ない）
 const OLD_RULES_TEAM = [
@@ -114,7 +144,19 @@ export const SCREENS = {
         { scene: '札の説明', name: 'deck-info', click: '[data-act="info"]' },
         { scene: '内訳', name: 'deck-breakdown', click: ['[data-act="over-close"]', '[data-act="breakdown"]'] },
         { scene: 'デッキの一覧（1つ）', name: 'deck-list-one', click: ['[data-act="over-close"]', '.dk-foot [data-act="back"]'] },
-        { scene: '組んだあとのタイトル', name: 'deck-title', click: '[data-act="close"]' }
+        { scene: '組んだあとのタイトル', name: 'deck-title', click: '[data-act="close"]' },
+        vobacaScene('盤：稲荷崎と青葉城西', 'board-inarizaki', 'board'),
+        vobacaScene('札の説明：稲荷崎', 'zoom-inarizaki', 'board', vobacaZoom('inarizaki')),
+        vobacaScene('盤：青葉城西と稲荷崎', 'board-seijoh', 'boardRev'),
+        vobacaScene('札の説明：青葉城西', 'zoom-seijoh', 'boardRev', vobacaZoom('seijoh')),
+        vobacaScene('スキルの費用に手札を選ぶ', 'choose-cost', 'cost', ['#table .hand [data-tap="card"]:not(.dim)']),
+        vobacaScene('選ぶ：イベントを手札に戻す', 'choose-recall', 'recall', ['#table .hand [data-tap="look"]']),
+        vobacaScene('選ぶ：山札の下へ置く', 'choose-bottom', 'bottom', ['#table .hand [data-tap="card"]']),
+        vobacaScene('選ぶ：どちらかの効果', 'choose-option', 'option'),
+        vobacaScene('選ぶ：ガッツを払うか', 'choose-pay', 'pay'),
+        vobacaScene('選ぶ：公開するか', 'choose-reveal', 'reveal'),
+        vobacaHelp('遊び方の札の一覧：稲荷崎', 'help-inarizaki', 3),
+        vobacaHelp('遊び方の札の一覧：青葉城西', 'help-seijoh', 4)
     ],
     'pokemon-battle': [
         { scene: 'ジムめぐりの一覧', name: 'gym', click: '#open-gym' },
