@@ -121,6 +121,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .pad-btn:disabled { opacity: .28; cursor: default; }
 .pad-btn.danger { background: #a8324a; color: #fff; }
 .pad-btn.recommended { outline: 3px solid #fff; outline-offset: 1px; box-shadow: 0 0 0 6px rgba(255, 210, 87, .75); }
+.pad-btn.preview { outline: 3px dashed #fff; outline-offset: 2px; }
 .pad .d0 { grid-area: 1 / 2; }
 .pad .d3 { grid-area: 2 / 1; }
 .pad .d2 { grid-area: 2 / 2; }
@@ -139,7 +140,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .rider .crash { fill: none; stroke: #ff4d5e; stroke-width: 1.8; stroke-linecap: round; }
 .target { fill: rgba(255, 255, 255, .12); stroke: rgba(255, 255, 255, .5); stroke-width: .6; stroke-dasharray: 2 1.2; cursor: pointer; }
 .target.recommended { fill: rgba(255, 210, 87, .55); stroke: #ffd257; stroke-width: 1.2; }
-.next-arrow { fill: var(--c); opacity: .85; }
+.next-arrow { fill: var(--c); opacity: .85; pointer-events: none; }
 
 .banner {
     position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 16px);

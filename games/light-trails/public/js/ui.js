@@ -120,6 +120,7 @@ class UI {
 
     clearTransient() {
         this.hint = null;
+        this.pending = null;
         this.lockedUntil = 0;
         clearTimeout(this.resultTimer);
         this.resultTimer = null;
@@ -198,7 +199,7 @@ class UI {
         $('#hint').addEventListener('click', () => this.showHint());
         $('#pad').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-dir]');
-            if (button && !button.disabled) this.choose(Number(button.dataset.dir));
+            if (button && !button.disabled) this.aim(Number(button.dataset.dir));
         });
         $('#board').addEventListener('click', (event) => {
             const target = event.target.closest('[data-cell]');
@@ -263,9 +264,24 @@ class UI {
         return cell === null || this.view.walls.includes(cell) || this.view.players.some(p => p.path.includes(cell));
     }
 
+    // 1回目は向きの下見。同じ向きをもう一度押すと決まる（別の向きを押すと、下見が移る）
+    aim(dir) {
+        if (!this.canChoose() || Date.now() < this.lockedUntil) return;
+        const { ply, you } = this.view;
+        const p = this.pending;
+        if (p && p.ply === ply && p.you === you && p.dir === dir) {
+            this.choose(dir);
+            return;
+        }
+        this.pending = { ply, you, dir };
+        music.play('select');
+        this.render();
+    }
+
     choose(dir) {
         if (!this.canChoose() || Date.now() < this.lockedUntil) return;
         this.hint = null;
+        this.pending = null;
         music.play('place');
         const you = this.view.you;
         this.controller?.send({ type: 'move', dir });
@@ -275,7 +291,7 @@ class UI {
     chooseCell(cell) {
         if (!this.canChoose()) return;
         const dir = this.openDirs().find(d => this.neighbor(d) === cell);
-        if (dir !== undefined) this.choose(dir);
+        if (dir !== undefined) this.aim(dir);
     }
 
     showHint() {
@@ -340,6 +356,10 @@ class UI {
         const can = this.canChoose();
         if (this.hint && (this.hint.ply !== view.ply || this.hint.you !== view.you)) this.hint = null;
 
+        // 番が移ったり手が進んだりしたら、下見はやめる
+        if (this.pending && (!can || this.pending.ply !== view.ply || this.pending.you !== view.you)) this.pending = null;
+        const aimed = this.pending?.dir ?? null;
+
         $('#round-info').textContent = over ? '対戦終了' : `第${last ? last.round : view.round}回・${view.target}勝で勝ち`;
         const roster = $('#players');
         roster.classList.toggle('many', view.players.length > 2);
@@ -354,9 +374,11 @@ class UI {
         const cells = can ? this.openDirs().map(d => this.neighbor(d)).filter(c => c !== null && !this.blockedCell(c)) : [];
         const me = view.you === null ? null : view.players[view.you];
         const chosen = !last && me && view.yourDir !== null && this.controller?.isOnline ? this.neighbor(view.yourDir) : null;
+        const aimedCell = aimed === null ? null : this.neighbor(aimed); // 盤の外に向けた下見は、ボタンの枠だけで示す
+        const nextCell = aimedCell ?? chosen;
         $('#board').innerHTML = boardSvg({ n: view.n, walls, riders }, {
             cells, hint: this.hint ? this.neighbor(this.hint.dir) : null,
-            next: chosen === null ? null : { seat: view.you, cell: chosen, dir: view.yourDir }
+            next: nextCell === null ? null : { seat: view.you, cell: nextCell, dir: aimedCell === null ? view.yourDir : aimed }
         });
 
         $('#guide').textContent = this.guideText(view, can, reviewing);
@@ -374,6 +396,7 @@ class UI {
             button.disabled = !usable;
             button.classList.toggle('danger', usable && this.blockedCell(this.neighbor(dir)));
             button.classList.toggle('recommended', this.hint?.dir === dir);
+            button.classList.toggle('preview', aimed === dir);
         });
         pad.hidden = over || view.you === null;
 
@@ -398,6 +421,7 @@ class UI {
         if (can) {
             const humans = view.players.filter(p => !p.isCPU).length;
             const who = !this.controller?.isOnline && humans > 1 ? `${view.players[view.you].name}の番：` : '';
+            if (this.pending) return `${who}もう一度押すと、${DIR_NAMES[this.pending.dir]}へ進みます`;
             return this.hint ? `${who}おすすめは${DIR_NAMES[this.hint.dir]}` : `${who}進む向きを選ぶ`;
         }
         if (view.you === null) return '観戦中';

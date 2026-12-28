@@ -32,3 +32,20 @@ describe('1台で2人の番の交代', () => {
         expect(sent).toEqual([1, 0]);
     });
 });
+
+describe('向きは下見してから決める', () => {
+    it('1回目は送らず、同じ向きの2回目で送る。別の向きは下見が移る', () => {
+        const sent = [];
+        const ui = Object.create(UI.prototype);
+        ui.lockedUntil = 0;
+        ui.view = { you: 0, ply: 3 };
+        ui.canChoose = () => true;
+        ui.render = () => {};
+        ui.controller = { send: (command) => sent.push(command.dir) };
+        ui.aim(1);
+        ui.aim(2);
+        expect(sent).toEqual([]);
+        ui.aim(2);
+        expect(sent).toEqual([2]);
+    });
+});
