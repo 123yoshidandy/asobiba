@@ -100,7 +100,7 @@ const isChosen = (button) => button.getAttribute('aria-checked') === 'true' || b
  * 読み上げは、ボタンの説明（aria-description）で1回だけ読ませ、見える行は読ませない。
  */
 export function mountLevelNote(root) {
-    if (!root || typeof MutationObserver === 'undefined') return;
+    if (typeof root?.closest !== 'function' || typeof MutationObserver === 'undefined') return;
     const screen = root.closest('.screen, section') ?? root.parentElement;
     const note = document.createElement('p');
     note.className = 'cpu-level-note';
