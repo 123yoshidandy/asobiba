@@ -321,3 +321,11 @@ dialog h2:focus-visible { outline: none; }
     /* 1行に入らない案内は、2行まで折り返す */
     .status span:last-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; text-wrap: balance; word-break: auto-phrase; line-height: 1.2; }
 }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、手札のタイルと右のボタンを少し小さくする */
+@media (max-width: 340px) {
+    .hand-row { gap: 4px; }
+    .hand { gap: 4px; }
+    .hand-slot { width: 64px; height: 64px; }
+    .controls { width: 72px; }
+}

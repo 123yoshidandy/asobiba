@@ -384,3 +384,9 @@ dialog h2:focus-visible { outline: none; }
 /* 押す範囲を、見た目を変えずに広げる */
 .tile-btn { position: relative; }
 .tile-btn::after { content: ''; position: absolute; inset: 0 -1.5px; }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、手札を1段使い、ヒントと置くボタンを下の段に置く */
+@media (max-width: 340px) {
+    #screen-game .hand-row { flex-wrap: wrap; justify-content: flex-end; height: auto; }
+    #screen-game .hand { flex: 1 1 100%; height: 56px; justify-content: center; }
+}

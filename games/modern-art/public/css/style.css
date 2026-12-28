@@ -314,3 +314,9 @@ dialog h2:focus-visible { outline: none; }
 
 /* 薄い文字を読めるようにする */
 .card .cname { text-shadow: 0 0 2px rgba(0, 0, 0, .9), 0 0 2px rgba(0, 0, 0, .9), 0 0 1px #000; }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、入札の額の欄を1段にして、入札と降りるのボタンを下の段に置く */
+@media (max-width: 340px) {
+    .actions:has(> .stepper) { flex-wrap: wrap; height: auto; }
+    .actions > .stepper { flex-basis: 100%; }
+}

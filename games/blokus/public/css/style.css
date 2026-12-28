@@ -462,3 +462,8 @@ dialog h2:focus-visible { outline: none; }
 .pic-grid polygon { fill: var(--pc); stroke: rgba(0, 0, 0, .3); stroke-width: .08; }
 .pic-grid polygon.empty { fill: rgba(255, 255, 255, .12); stroke: rgba(255, 255, 255, .3); }
 .pic-grid polygon.pic-new { stroke: var(--gold); stroke-width: .14; }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、手持ちのピースの欄を、入りきる高さに伸ばす（盤がその分小さくなる） */
+@media (max-width: 340px) {
+    .tray { height: auto; min-height: 84px; }
+}

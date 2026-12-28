@@ -368,3 +368,9 @@ button.link { border: none; background: none; color: var(--muted); text-decorati
 
 /* 読み上げだけに使う欄 */
 .sr-only { position: fixed; left: 0; top: 0; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、手札の恐竜を少し細くする */
+@media (max-width: 340px) {
+    .hand { gap: 3px; }
+    .token { width: 44px; padding-left: 2px; padding-right: 2px; }
+}

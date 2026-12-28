@@ -707,3 +707,10 @@ dialog h2:focus-visible { outline: none; }
 #open-discard::after { content: ''; position: absolute; inset: -3px -1px; }
 .board-tokens .tok-btn { position: relative; }
 .board-tokens .tok-btn::after { content: ''; position: absolute; inset: -6px 0; }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、進歩のマーカーと捨て札を、ボタンの下の段に置く */
+@media (max-width: 340px) {
+    .bar:has(> #home) { flex-wrap: wrap; justify-content: flex-end; height: auto; }
+    .bar > #home { margin-right: auto; }
+    .bar > .board-info { order: 1; flex: 1 1 100%; justify-content: center; }
+}

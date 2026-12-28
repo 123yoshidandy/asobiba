@@ -246,3 +246,9 @@ dialog h2:focus-visible { outline: none; }
     .words { grid-column: 2; grid-row: 4; padding-bottom: 50px; }
     .actions { grid-column: 2; grid-row: 4; align-self: end; z-index: 2; }
 }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、下のボタンを詰める */
+@media (max-width: 340px) {
+    .actions { gap: 6px; }
+    .actions .btn { flex: 0 1 96px; min-width: 0; }
+}

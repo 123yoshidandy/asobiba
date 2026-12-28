@@ -315,3 +315,9 @@ button:disabled { opacity: .4; cursor: default; }
 }
 .tray-end { display: flex; gap: 10px; width: 100%; }
 .tray-end button { flex: 1; height: 46px; }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、入りきらない下のダイスまで、縦に送れるようにする */
+@media (max-width: 340px) {
+    .game-screen { overflow-y: auto; touch-action: pan-y; }
+    .game-screen > * { flex-shrink: 0; }
+}

@@ -719,3 +719,17 @@ dialog h2:focus-visible { outline: none; }
 /* 薄い文字を読めるようにする */
 /* 0 は薄めずに、色の枠だけにして持っている色と分ける */
 .gc .bon.zero { opacity: 1; background: transparent; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--bon) 70%, #fff); color: var(--muted) !important; }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、貴族の札を上のボタンの下の段に置き、手元の宝石と予約の札を小さくする */
+@media (max-width: 340px) {
+    .nobles-bar { flex-wrap: wrap; justify-content: flex-end; gap: 2px; height: auto; }
+    .nobles-bar > #home { margin-right: auto; }
+    .nobles-bar > .icon-btn { flex: none; width: 32px; min-width: 32px; }
+    .nobles-bar > .nobles { order: 1; flex: 1 1 100%; }
+    .me-gems { gap: 1px; }
+    .me .gc { width: 26px; }
+    .me .gc .bon { width: 22px; }
+    .me .chip { --size: 24px; }
+    .me-reserved { gap: 2px; }
+    .me-reserved .card, .me-reserved .slot-empty { --card-w: 32px; --card-h: 45px; width: 32px; height: 45px; }
+}
