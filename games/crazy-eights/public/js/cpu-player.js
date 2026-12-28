@@ -11,7 +11,7 @@
  *   次の自分の番に出せる見込み、8の温存、次の人が出せなくなりやすいスート、3局戦では点の大きい札を早く出す
  * - ふつう：8のほかに出せる札があれば、8は出さない。8を出すときは、手札に最も多いスートにする。あとは、出せる札から選ぶ
  *   （半分は、出したあとに同じスートが手札に多く残る札）
- * - やさしい：ほとんどでたらめ（出せる札から選ぶ。8も早く出す）
+ * - やさしい：始めたばかりの人のように、8はすぐ出し（指定するスートは考えない）、ほかは一番小さい札から出す。3割は、出せる札から無作為
  *
  * 重ねて出す：つよいは、全部重ねて、一番上の札を点数で比べる（8は1枚だけとも比べる）。ふつうは全部重ねる（8は上がれるときだけ）。
  * 手札の交換：つよいは、交換で減る枚数で決め、相手は手札の少ない人。ふつうは、手札が増える交換を避ける
@@ -27,7 +27,7 @@ import { createNormalizeLevel } from './cpu-levels.js';
 import { evaluate } from './search.js';
 
 export const PROFILES = {
-    easy: { sensible: 0.15 }, // 85% はでたらめ（random）、15% はふつう（normal）で選ぶ
+    easy: { kind: 'easy', randomRate: 0.3 }, // 8 はすぐ出し、弱い札から出す。randomRate の割合は、出せる札から無作為
     normal: { kind: 'normal' },
     strong: { kind: 'strong' },
     random: { kind: 'random' } // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
@@ -39,8 +39,6 @@ export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つ�
 // 保存や部屋の設定に残った古い強さの名前も、今の3段階に読み替える（知らない名前はふつう）
 export const normalizeLevel = createNormalizeLevel();
 
-// やさしいは、1手ごとに「でたらめ」か「ふつう」かを引く
-const resolve = (profile, random) => (profile.sensible === undefined ? profile : random() < profile.sensible ? PROFILES.normal : PROFILES.random);
 
 // 今動かす CPU の席
 export function cpuActors(game) {
@@ -276,13 +274,22 @@ function decideRandom(view, legal, random) {
     return playOf(view, cards, suit, target);
 }
 
+// やさしい：始めたばかりの人のように、8 はすぐ出し（指定するスートは考えない）、ほかは一番小さい札から出す
+function decideEasy(view, legal, random, profile) {
+    if (random() < profile.randomRate) return decideRandom(view, legal, random);
+    const eight = legal.find(isWild);
+    if (eight) return decideRandom(view, [eight], random);
+    const order = (card) => 'A23456789TJQK'.indexOf(rankOf(card));
+    return decideNormal(view, [[...legal].sort((a, b) => order(a) - order(b))[0]], random);
+}
+
 // ビューだけから、手番の席の次の1手を決める
 export function decide(view, random, profile = PROFILES.normal) {
     const legal = view.hand.filter(card => isPlayable(card, view.discards.at(-1), view.suit));
     if (legal.length === 0) return { type: view.drew ? 'pass' : 'draw' };
-    const chosen = resolve(profile, random);
-    if (chosen.kind === 'strong') return decideStrong(view, legal, random);
-    if (chosen.kind === 'normal') return decideNormal(view, legal, random);
+    if (profile.kind === 'easy') return decideEasy(view, legal, random, profile);
+    if (profile.kind === 'strong') return decideStrong(view, legal, random);
+    if (profile.kind === 'normal') return decideNormal(view, legal, random);
     return decideRandom(view, legal, random);
 }
 
