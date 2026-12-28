@@ -3,6 +3,7 @@
  */
 
 import { pic } from './help-pictures.js';
+import { AGENTS } from './game.js';
 
 const cb = (k) => `<i class="cb ${k}"></i>`;
 
@@ -14,7 +15,7 @@ export function helpHtml() {
 <p>${cb('f')} 戦士 ${cb('r')} 盗賊 ${cb('w')} 魔法使い ${cb('c')} 僧侶 ${cb('g')} 金貨。クエストは、書かれた冒険者と金貨を払って達成します。</p>
 <h3 data-tab="手番">番の流れ</h3>
 <ul>
-<li>先手番から順に、エージェントを1人ずつ<b>空いている場所</b>に置き、その場所の効果を受けます。置ける場所が光ります</li>
+<li>先手番から順に、エージェントを1人ずつ<b>空いている場所</b>に置き、その場所の効果を受けます。置ける場所が光ります。エージェントの数は、2人なら${AGENTS[2]}人、3人なら${AGENTS[3]}人、4・5人なら${AGENTS[4]}人です（あとで1人増えます）</li>
 </ul>
 ${pic('place')}
 <ul>
