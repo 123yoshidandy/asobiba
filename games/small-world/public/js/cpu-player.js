@@ -26,10 +26,17 @@ const EASY_SENSIBLE = 0.15; // やさしい：この確率でだけ、ふつう�
 
 // costWeight：征服に要る部隊の重み／bonus：種族・特殊能力の強さの目安の重み／tokenWeight：組の部隊の数の重み（既定1）／declineMine：衰退を考え始める領域の数
 // declineEst：衰退する目安（この番に取れそうな領域の数がこれ以下。既定1）／enemy：2人戦で、相手の領域を取る値打ちの倍率（既定1。3人以上は enemyMany）
+// coinWeight：組に乗ったコイン−払うコインの重み（既定1）／raceAdjust・powerAdjust：種族・特殊能力の強さの目安への足し引き
+// region：領域の値打ちの重み（REGION_WEIGHTS を上書き）。つよいの値は、ふつうとの2人戦を繰り返して決めた
 export const PROFILES = {
     easy: { level: 'easy', jitter: 1.2, stopEarly: 0.12, costWeight: 0.35, bonus: 1, declineMine: 3 },
     normal: { level: 'normal', jitter: 0.05, stopEarly: 0, costWeight: 0.45, bonus: 1, declineMine: 3 },
-    strong: { level: 'strong', jitter: 0.05, stopEarly: 0, costWeight: 0.6, bonus: 3, tokenWeight: 2, declineMine: 1, declineEst: 1.5, enemy: 1.5 }
+    strong: {
+        level: 'strong', jitter: 0.05, stopEarly: 0, costWeight: 0.6, bonus: 3, tokenWeight: 2, coinWeight: 1.3, declineMine: 1, declineEst: 1.5, enemy: 1.5,
+        raceAdjust: { amazons: 0.9, elves: 0.9, ratmen: 1.5, tritons: 0.9 },
+        powerAdjust: { berserk: 0.9, bivouacking: -0.9, commando: 1.5, dragon: 0.9, flying: -1.5, mounted: 0.9, wealthy: -1.5 },
+        region: { enemy: 0.6, leader: 0.7, adjacent: -0.05 }
+    }
 };
 
 const RACE_BONUS = {
@@ -59,8 +66,12 @@ function leaderOf(game, seat) {
 // 相手の領域を取る値打ちの倍率。2人戦は相手を削った分が、そのまま相対の差になる
 const enemyScale = (game, profile) => (game.players.length === 2 ? profile.enemy : profile.enemyMany) ?? 1;
 
+// 領域の値打ちの重み。enemy：相手の衰退していない種族を削る分／leader：一番コインの多い人を削る上乗せ／adjacent：自分の領域の隣
+const REGION_WEIGHTS = { enemy: 0.4, leader: 0.3, adjacent: 0.15 };
+
 // 領域の値打ち（この種族で持ったとき）
-function regionValue(game, race, id, enemy = 1) {
+function regionValue(game, race, id, profile, enemy = 1) {
+    const weights = { ...REGION_WEIGHTS, ...profile.region };
     const map = mapOf(game);
     const info = map.regions[id];
     const r = game.regions[id];
@@ -80,14 +91,14 @@ function regionValue(game, race, id, enemy = 1) {
     const owner = seatOf(game, id);
     if (owner >= 0 && owner !== seat) {
         const other = game.bands[r.race];
-        v += (other.declined ? 0.3 : 0.4 + 0.15 * r.count) * enemy;
-        if (owner === leaderOf(game, seat)) v += 0.3 * enemy;
+        v += (other.declined ? 0.3 : weights.enemy + 0.15 * r.count) * enemy;
+        if (owner === leaderOf(game, seat)) v += weights.leader * enemy;
     } else if (owner === seat) {
         v -= 1.3;      // 自分の衰退した種族の領域を取ると、1金を失う
     }
     if (info.terrain === 'mountain') v += 0.3;
     if (isWater(info.terrain)) v += 0.2;
-    v += 0.15 * info.adj.filter(a => game.regions[a].race === race).length;
+    v += weights.adjacent * info.adj.filter(a => game.regions[a].race === race).length;
     return v;
 }
 
@@ -140,7 +151,8 @@ function pickCombo(game, seat, profile, random) {
     const roundsLeft = game.rounds - game.round + 1;
     const options = game.row.map((c, i) => ({ ...c, i })).filter(c => c.i <= player.coins);
     const value = (c) => {
-        let v = (RACES[c.race].tokens + POWERS[c.power].tokens) * (profile.tokenWeight ?? 1) + (RACE_BONUS[c.race] + POWER_BONUS[c.power]) * profile.bonus + (c.coins - c.i) * (profile.coinWeight ?? 1);
+        let v = (RACES[c.race].tokens + POWERS[c.power].tokens) * (profile.tokenWeight ?? 1) + (RACE_BONUS[c.race] + POWER_BONUS[c.power]
+            + (profile.raceAdjust?.[c.race] ?? 0) + (profile.powerAdjust?.[c.power] ?? 0)) * profile.bonus + (c.coins - c.i) * (profile.coinWeight ?? 1);
         if (c.power === 'alchemist') v += Math.min(roundsLeft, 4) * 0.8;
         if (roundsLeft <= 2 && c.power === 'spirit') v -= 1;
         return v + (random() - 0.5) * profile.jitter * 4;
@@ -152,7 +164,7 @@ function conquerStep(game, seat, profile, random) {
     if (canDecline(game) && shouldDecline(game, seat, profile, random)) return { type: 'decline' };
     const race = game.acting;
     const sorcery = sorceryTargets(game);
-    if (sorcery.length) return { type: 'sorcery', region: bestOf(sorcery, id => regionValue(game, race, id)) };
+    if (sorcery.length) return { type: 'sorcery', region: bestOf(sorcery, id => regionValue(game, race, id, profile)) };
     if (canRoll(game)) return { type: 'roll' };
     const hand = readyHand(game, race);
     const targets = conquestTargets(game);
@@ -160,17 +172,17 @@ function conquerStep(game, seat, profile, random) {
     const dragon = dragonTargets(game);
     // 竜は、守りの固い領域に使う
     if (dragon.length) {
-        const best = bestOf(dragon, id => regionValue(game, race, id) + conquestCost(game, race, id) * 0.6);
+        const best = bestOf(dragon, id => regionValue(game, race, id, profile) + conquestCost(game, race, id) * 0.6);
         if (conquestCost(game, race, best) >= 3 || normal.length === 0) return { type: 'dragon', region: best };
     }
     if (game.step.conquered.length > 0 && random() < profile.stopEarly) return { type: 'redeploy' };
     if (normal.length) {
-        const best = bestOf(normal, t => regionValue(game, race, t.id, enemyScale(game, profile)) - profile.costWeight * t.need + (random() - 0.5) * profile.jitter);
+        const best = bestOf(normal, t => regionValue(game, race, t.id, profile, enemyScale(game, profile)) - profile.costWeight * t.need + (random() - 0.5) * profile.jitter);
         return { type: 'conquer', region: best.id };
     }
     const finals = targets.filter(t => t.final);
     if (finals.length && hand >= 1) {
-        const best = bestOf(finals, t => regionValue(game, race, t.id) * 0.3 - (t.cost - hand));
+        const best = bestOf(finals, t => regionValue(game, race, t.id, profile) * 0.3 - (t.cost - hand));
         return { type: 'conquer', region: best.id };
     }
     return { type: 'redeploy' };

@@ -46,6 +46,10 @@ describe('CPU だけの試合', () => {
         expect(two.wins[0] / two.finished).toBeGreaterThan(0.9);
         const three = runMatches({ games: 60, profiles: ['easy', 'easy', 'normal'] });
         expect(three.wins[2] / three.finished).toBeGreaterThan(0.8);
+        // 8000試合で 78%。600試合の誤差の幅（約3%）より余裕を持たせた下限
+        const duel = runMatches({ games: 600, profiles: ['strong', 'normal'], seedBase: 4000 });
+        const back = runMatches({ games: 600, profiles: ['normal', 'strong'], seedBase: 5000 });
+        expect((duel.wins[0] + back.wins[1]) / (duel.finished + back.finished)).toBeGreaterThan(0.72);
         const four = runMatches({ games: 400, profiles: ['strong', 'normal', 'normal', 'normal'], seedBase: 8000 });
         expect(four.wins[0] / four.finished).toBeGreaterThan(0.27); // 公平なら 25%
     }, 120000);
