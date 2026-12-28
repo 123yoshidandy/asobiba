@@ -581,3 +581,7 @@ dialog .buttons { display: flex; justify-content: center; gap: 12px; flex: none;
 .hcard { position: relative; }
 .hcard::after { content: ''; position: absolute; inset: -3px 0; }
 .score-button::after { content: ''; position: absolute; inset: -3px 0; }
+
+/* 相手の手：欄の高さは変えずに、自分の番より後の行を重ねて出す */
+.act-log.since { display: flex; flex-direction: column; justify-content: center; font-size: 12px; line-height: 15px; }
+.act-log.since > span { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

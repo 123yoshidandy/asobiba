@@ -47,6 +47,17 @@ function saveSettings(settings) {
 
 const cardInfo = (key) => ESTABLISHMENTS[key] ?? LANDMARKS[key];
 
+// 自分の前の手より後の相手の手（多くても max 行）。自分の名前が出る行は、ほかの行に押し出されないようにする
+function sinceMine(logs, me, max) {
+    const mineAt = me ? logs.findLastIndex(text => ['が', 'は', '：'].some(mark => text.startsWith(me + mark))) : -1;
+    return logs.slice(mineAt + 1)
+        .map((text, i) => ({ text, i, about: !!me && text.includes(me) }))
+        .sort((a, b) => b.about - a.about || b.i - a.i)
+        .slice(0, Math.max(1, max))
+        .sort((a, b) => a.i - b.i)
+        .map(line => line.text);
+}
+
 export default class UI {
     constructor() {
         this.settings = loadSettings();
@@ -377,9 +388,17 @@ export default class UI {
 
     renderStatus(view) {
         const dice = view.dice.length ? view.dice.map(dieHtml).join('') : '';
-        const last = view.logs.at(-1) ?? '';
         const pays = this.payLines(view);
-        $('#status').innerHTML = `<span class="dice">${dice}</span><span class="last${pays ? ' pays' : ''}">${pays || escapeHtml(last)}</span>${icon('log')}`;
+        // 出目とコインの行はダイスと支払いの欄で分かるので、建てた・交換したなどの行だけを出す
+        const acts = view.logs.filter(text => !/振り直し|ゾロ目|番から|：[0-9＋＝]+$|コイン$/.test(text));
+        const max = Math.min(2, view.players.length - 1);
+        const since = sinceMine(acts, view.players[view.you]?.name, pays ? 1 : max);
+        const lines = (since.length || pays ? since : view.logs.slice(-1)).map(text => `<span>${escapeHtml(text)}</span>`).join('');
+        // 支払いが2件以上のときは、支払いだけで2行を使う
+        const body = !pays ? `<span class="last since">${lines}</span>`
+            : max > 1 && lines && pays.split('class="pay-line').length === 2 ? `<span class="last since"><span>${pays}</span>${lines}</span>`
+                : `<span class="last pays">${pays}</span>`;
+        $('#status').innerHTML = `<span class="dice">${dice}</span>${body}${icon('log')}`;
     }
 
     // 直前に振った目で、だれのどの店にコインが動いたか（次に振るまで残す）。自分が出入りしたものを先に出す

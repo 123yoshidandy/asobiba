@@ -351,3 +351,7 @@ dialog h2:focus-visible { outline: none; }
     .round-info small { display: block; }
     .round-info .sep { display: none; }
 }
+
+/* 相手の手：欄の高さは変えずに、自分の番より後の行を重ねて出す */
+.hint.since { display: flex; flex-direction: column; justify-content: center; font-size: 12px; line-height: 15px; }
+.hint.since > span { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

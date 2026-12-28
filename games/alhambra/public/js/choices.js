@@ -6,10 +6,15 @@
 export const placingKey = (view) => ((view.phase === 'place' || view.phase === 'final') && view.toPlace.length
     ? `${view.phase}:${view.toPlace.join()}` : '');
 
-// 直前の、ほかの人の出来事（記録の最後の行が自分のものなら、出さない）
-export function lastMove(logs, myName) {
-    const line = logs.at(-1) ?? '';
-    return line.startsWith(`${myName}が`) ? '' : line;
+// 自分の前の手より後の相手の手（多くても max 行）。自分の名前が出る行は、ほかの行に押し出されないようにする
+export function sinceMine(logs, me, max) {
+    const mineAt = me ? logs.findLastIndex(text => ['が', 'は', '：'].some(mark => text.startsWith(me + mark))) : -1;
+    return logs.slice(mineAt + 1)
+        .map((text, i) => ({ text, i, about: !!me && text.includes(me) }))
+        .sort((a, b) => b.about - a.about || b.i - a.i)
+        .slice(0, Math.max(1, max))
+        .sort((a, b) => a.i - b.i)
+        .map(line => line.text);
 }
 
 // その回までの合計の点

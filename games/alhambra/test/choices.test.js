@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { placingKey, lastMove, totalThrough } from '../public/js/choices.js';
+import { placingKey, sinceMine, totalThrough } from '../public/js/choices.js';
 
 describe('画面の案内', () => {
     it('置く建物が替わると、鍵が替わる。置く段階でなければ空', () => {
@@ -8,10 +8,11 @@ describe('画面の案内', () => {
         expect(placingKey({ phase: 'final', toPlace: [] })).toBe('');
     });
 
-    it('直前のほかの人の出来事を出し、自分の行は出さない', () => {
-        expect(lastMove(['CPU1がお金を取りました'], 'あなた')).toBe('CPU1がお金を取りました');
-        expect(lastMove(['あなたがお金を取りました'], 'あなた')).toBe('');
-        expect(lastMove([], 'あなた')).toBe('');
+    it('自分の前の手より後の相手の手を出し、自分が出る行は残す', () => {
+        const logs = ['あなたがお金を取りました', 'CPU1が市場のあなたの前を通りました', 'CPU2がお金を取りました', 'CPU3がお金を取りました'];
+        expect(sinceMine(logs, 'あなた', 2)).toEqual(['CPU1が市場のあなたの前を通りました', 'CPU3がお金を取りました']);
+        expect(sinceMine(['あなたがお金を取りました'], 'あなた', 2)).toEqual([]);
+        expect(sinceMine([], 'あなた', 2)).toEqual([]);
     });
 
     it('その回までの合計', () => {

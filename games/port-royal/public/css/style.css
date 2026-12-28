@@ -383,3 +383,6 @@ dialog h2:focus-visible { outline: none; }
 .harbor-head .last-round { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--gold); font-weight: 800; }
 .hcard.bust { position: relative; box-shadow: 0 0 0 3px #ff5a4a; }
 .hcard.bust span { position: absolute; left: 0; right: 0; bottom: 0; background: #c0392b; color: #fff; font-size: 11px; font-weight: 800; text-align: center; }
+
+/* 相手の手は2行まで。欄の高さは変えない */
+.status .last { flex: none; line-height: 14px; }

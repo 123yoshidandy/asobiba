@@ -49,6 +49,17 @@ function saveSettings(settings) {
     saveJson(SETTINGS_KEY, settings);
 }
 
+// 自分の前の手より後の相手の手（多くても max 行）。自分の名前が出る行は、ほかの行に押し出されないようにする
+function sinceMine(logs, me, max) {
+    const mineAt = me ? logs.findLastIndex(text => ['が', 'は', '：'].some(mark => text.startsWith(me + mark))) : -1;
+    return logs.slice(mineAt + 1)
+        .map((text, i) => ({ text, i, about: !!me && text.includes(me) }))
+        .sort((a, b) => b.about - a.about || b.i - a.i)
+        .slice(0, Math.max(1, max))
+        .sort((a, b) => a.i - b.i)
+        .map(line => line.text);
+}
+
 export default class UI {
     constructor() {
         this.settings = loadSettings();
@@ -622,7 +633,9 @@ export default class UI {
                 <button class="btn small ghost lose-btn" data-act="lose" data-disc="F" ${discs.F ? '' : 'disabled'}>${discHtml(FLOWER, PLAYER_COLORS[view.seat])}花</button>
                 <button class="btn small ghost lose-btn" data-act="lose" data-disc="S" ${discs.S ? '' : 'disabled'}>${discHtml(SKULL, PLAYER_COLORS[view.seat])}ドクロ</button>`;
         } else {
-            html = `<span class="hint muted">${escapeHtml(view.logs.at(-1) ?? '')}</span>`;
+            const since = sinceMine(view.logs, view.players[view.seat]?.name, Math.min(3, view.players.length - 1));
+            const lines = since.length ? since : view.logs.slice(-1);
+            html = `<span class="hint muted since">${lines.map(text => `<span>${escapeHtml(text)}</span>`).join('')}</span>`;
         }
         $('#actions').innerHTML = html;
     }

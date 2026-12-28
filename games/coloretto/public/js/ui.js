@@ -52,6 +52,17 @@ function saveSettings(settings) {
     saveJson(SETTINGS_KEY, settings);
 }
 
+// 自分の前の手より後の相手の手（多くても max 行）。自分の名前が出る行は、ほかの行に押し出されないようにする
+function sinceMine(logs, me, max) {
+    const mineAt = me ? logs.findLastIndex(text => ['が', 'は', '：'].some(mark => text.startsWith(me + mark))) : -1;
+    return logs.slice(mineAt + 1)
+        .map((text, i) => ({ text, i, about: !!me && text.includes(me) }))
+        .sort((a, b) => b.about - a.about || b.i - a.i)
+        .slice(0, Math.max(1, max))
+        .sort((a, b) => a.i - b.i)
+        .map(line => line.text);
+}
+
 export default class UI {
     constructor() {
         this.settings = loadSettings();
@@ -530,6 +541,8 @@ export default class UI {
         if (this.renderEndActions()) return;
         const view = this.view;
         let html;
+        const since = sinceMine(view.logs, this.me()?.name, Math.min(3, view.players.length - 1));
+        const sinceHtml = `<span class="act-log since">${(since.length ? since : view.logs.slice(-1)).map(text => `<span>${escapeHtml(text)}</span>`).join('')}</span>`;
         if (this.myTurn('place')) {
             html = `<span id="pending">${cardHtml(view.pending)}</span><span class="act-label">${this.pendingRow === null ? '置く列を選ぶ' : '同じ列をもう一度押して置く'}</span>`;
         } else if (this.myTurn('play')) {
@@ -539,12 +552,12 @@ export default class UI {
                 html = `<button class="btn small primary" data-act="take">この列を取る ${signed(gain)}</button>
                     <button class="btn small ghost" data-act="cancel" aria-label="やめる">×</button>`;
             } else {
-                html = `<button class="btn small primary" data-act="draw" ${canDraw ? '' : 'disabled'}>${chameleon('btn-icon')}山から引く</button>${canDraw ? '' : '<span class="act-reason">置ける列がないので、列を取る</span>'}`;
+                html = `${since.length && canDraw ? sinceHtml : ''}<button class="btn small primary" data-act="draw" ${canDraw ? '' : 'disabled'}>${chameleon('btn-icon')}山から引く</button>${canDraw ? '' : '<span class="act-reason">置ける列がないので、列を取る</span>'}`;
             }
         } else if (view.phase === 'place') {
             html = `<span id="pending">${cardHtml(view.pending)}</span><span class="act-label muted">${escapeHtml(view.players[view.current].name)}が置く列を選んでいます</span>`;
         } else {
-            html = `<span class="act-log">${escapeHtml(view.logs.at(-1) ?? '')}</span>`;
+            html = sinceHtml;
         }
         $('#actions').innerHTML = html;
         const h = this.hint;

@@ -7,7 +7,7 @@ import { TILES, TYPES, TYPE_NAMES, CURRENCIES, CURRENCY_NAMES, SCORING, FOUNTAIN
 import { keyOf, parseKey, placeSpots, placeError, removeError, swapError, longestWall, countTypes } from './layout.js';
 import { bestPayment, normalizeLevel } from './cpu-player.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
-import { placingKey, lastMove, totalThrough } from './choices.js';
+import { placingKey, sinceMine, totalThrough } from './choices.js';
 import { symbolsSvg, tileHtml, moneyHtml, coinHtml } from './art.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { music } from './music.js';
@@ -620,7 +620,9 @@ export default class UI {
                 <button class="btn small secondary" data-act="reserve">予備へ</button>
                 ${view.dirk && this.myTurn('place') ? '<button class="btn small secondary" data-act="dirk">ダークへ</button>' : ''}`;
         } else if (!this.myTurn('action')) {
-            html = `<span class="act-log">${escapeHtml(view.logs.at(-1) ?? '')}</span>`;
+            const since = sinceMine(view.logs, this.me?.name, Math.min(3, view.players.length - 1));
+            const lines = since.length ? since : view.logs.slice(-1);
+            html = `<span class="act-log since">${lines.map(text => `<span>${escapeHtml(text)}</span>`).join('')}</span>`;
         } else if (sel?.kind === 'money') {
             const cards = sel.slots.map(s => view.moneyMarket[s]);
             const total = cards.reduce((s, c) => s + c.value, 0);
@@ -653,8 +655,8 @@ export default class UI {
                 <button class="btn small secondary" data-act="remove" ${reason ? 'disabled' : ''}>予備へ戻す</button>${cancel}`;
         } else {
             const hint = view.actionsTaken > 0 ? 'もう一度行動できる' : 'お金を取るか、建物を買う';
-            const last = lastMove(view.logs, this.me.name);
-            html = `<span class="act-label"><span class="act-hint">${hint}</span>${last ? `<span class="act-hint act-last">直前：${escapeHtml(last)}</span>` : ''}</span>${view.canEnd ? '<button class="btn small secondary" data-act="end">手番を終える</button>' : ''}`;
+            const last = sinceMine(view.logs, this.me.name, Math.min(2, view.players.length - 1));
+            html = `<span class="act-label"><span class="act-hint">${hint}</span>${last.map(text => `<span class="act-hint act-last">${escapeHtml(text)}</span>`).join('')}</span>${view.canEnd ? '<button class="btn small secondary" data-act="end">手番を終える</button>' : ''}`;
         }
         $('#actions').innerHTML = html;
         if (this.hint && this.hint.key === this.lastSeq) $(`#actions [data-act="${this.hint.act}"]`)?.classList.add('recommended');

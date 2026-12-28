@@ -68,6 +68,17 @@ function hasAnyAction(view, me) {
         .some(([id, source]) => payOptions(view, me, id, source).length > 0);
 }
 
+// 自分の前の手より後の相手の手（多くても max 行）。自分の名前が出る行は、ほかの行に押し出されないようにする
+function sinceMine(logs, me, max) {
+    const mineAt = me ? logs.findLastIndex(text => ['が', 'は', '：'].some(mark => text.startsWith(me + mark))) : -1;
+    return logs.slice(mineAt + 1)
+        .map((text, i) => ({ text, i, about: !!me && text.includes(me) }))
+        .sort((a, b) => b.about - a.about || b.i - a.i)
+        .slice(0, Math.max(1, max))
+        .sort((a, b) => a.i - b.i)
+        .map(line => line.text);
+}
+
 export default class UI {
     constructor() {
         this.settings = loadSettings();
@@ -761,9 +772,10 @@ export default class UI {
             html = `<span class="act-card">${cardBackHtml(sel.level, { cls: 'tiny' })}</span><span class="act-text">${n}枚引いて、1枚を建てるか保管する</span>
                 <button class="btn small primary" data-act="research">研究</button>${cancel}`;
         } else {
-            // 何も選んでいないときは、最後の出来事を1行で控えめに出す
-            const last = view.logs.at(-1) ?? '';
-            html = last ? `<button type="button" class="act-log" data-act="log" title="記録を見る">${escapeHtml(last)}</button>` : '';
+            // 何も選んでいないときは、自分の前の手より後の相手の手を控えめに出す
+            const since = sinceMine(view.logs, this.me?.name, Math.min(3, view.players.length - 1));
+            const lines = since.length ? since : view.logs.slice(-1);
+            html = lines.length ? `<button type="button" class="act-log since" data-act="log" title="記録を見る">${lines.map(text => `<span>${escapeHtml(text)}</span>`).join('')}</button>` : '';
         }
         $('#actions').innerHTML = html;
     }

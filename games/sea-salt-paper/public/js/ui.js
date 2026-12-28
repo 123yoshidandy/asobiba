@@ -54,6 +54,17 @@ const sortHand = (ids) => [...ids].sort((a, b) => (TYPE_ORDER.indexOf(CARDS[a].t
 
 const EFFECT_NAMES = { crab: 'カニ', boat: 'ボート', fish: '魚', steal: 'サメと泳ぐ人' };
 
+// 自分の前の手より後の相手の手（多くても max 行）。自分の名前が出る行は、ほかの行に押し出されないようにする
+function sinceMine(logs, me, max) {
+    const mineAt = me ? logs.findLastIndex(text => ['が', 'は', '：'].some(mark => text.startsWith(me + mark))) : -1;
+    return logs.slice(mineAt + 1)
+        .map((text, i) => ({ text, i, about: !!me && text.includes(me) }))
+        .sort((a, b) => b.about - a.about || b.i - a.i)
+        .slice(0, Math.max(1, max))
+        .sort((a, b) => a.i - b.i)
+        .map(line => line.text);
+}
+
 export default class UI {
     constructor() {
         this.settings = loadSettings();
@@ -684,8 +695,11 @@ export default class UI {
             html = '<span class="act-text">もう一度押すと取る</span>';
         } else {
             const stolen = stolenFromMe(view).map(e => `${view.players[e.seat].name}に${cardName(e.card)}を取られました`).join('、');
-            const last = stolen || view.logs.at(-1) || '';
-            html = `<span class="act-log ${stolen ? 'stolen' : ''}">${escapeHtml(last)}</span>`;
+            const max = Math.min(3, view.players.length - 1);
+            const since = sinceMine(view.logs, view.players[view.you]?.name, stolen ? max - 1 : max);
+            // 取られたことは1行目に出し、残りに相手の手を出す（2人のときは取られたことだけ）
+            const lines = stolen ? (max > 1 ? since : []) : since.length ? since : view.logs.slice(-1);
+            html = `<span class="act-log since">${stolen ? `<span class="stolen">${escapeHtml(stolen)}</span>` : ''}${lines.map(text => `<span>${escapeHtml(text)}</span>`).join('')}</span>`;
         }
         // 押すものが入れ替わったら、少しの間だけ押し直しを受けない
         const buttons = (html.match(/data-act="\w+"/g) ?? []).join() + (this.armed ?? '');

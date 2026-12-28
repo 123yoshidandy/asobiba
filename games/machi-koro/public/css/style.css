@@ -596,3 +596,7 @@ dialog h2:focus-visible { outline: none; }
     .act-buttons { gap: 4px; }
     .act-buttons .btn { padding-left: 4px; padding-right: 4px; white-space: nowrap; }
 }
+
+/* 相手の手：欄の高さは変えずに、自分の番より後の行を重ねて出す */
+.status .last.since { display: flex; flex-direction: column; justify-content: center; font-size: 12px; line-height: 15px; }
+.status .last.since > span { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

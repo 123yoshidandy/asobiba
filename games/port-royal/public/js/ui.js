@@ -53,6 +53,17 @@ function saveSettings(settings) {
     saveJson(SETTINGS_KEY, settings);
 }
 
+// 自分の前の手より後の相手の手（多くても max 行）。自分の名前が出る行は、ほかの行に押し出されないようにする
+function sinceMine(logs, me, max) {
+    const mineAt = me ? logs.findLastIndex(text => ['が', 'は', '：'].some(mark => text.startsWith(me + mark))) : -1;
+    return logs.slice(mineAt + 1)
+        .map((text, i) => ({ text, i, about: !!me && text.includes(me) }))
+        .sort((a, b) => b.about - a.about || b.i - a.i)
+        .slice(0, Math.max(1, max))
+        .sort((a, b) => a.i - b.i)
+        .map(line => line.text);
+}
+
 export default class UI {
     constructor() {
         this.settings = loadSettings();
@@ -429,9 +440,12 @@ export default class UI {
     renderActions() {
         const v = this.view;
         const mine = v.actors.includes(v.you);
-        const last = v.logs.at(-1) ?? '';
+        // 港に出た札は画面で分かるので、相手がしたことの行だけを出す
+        const acts = v.logs.filter(text => !text.endsWith('が港に来た') && !text.startsWith('遠征が出た'));
+        const since = sinceMine(acts, v.players[v.you]?.name, Math.min(2, v.players.length - 1));
+        const lines = since.length ? since : v.logs.slice(-1);
         $('#status').className = `status ${mine && v.phase !== 'end' ? 'mine' : ''}`;
-        $('#status').innerHTML = `<strong>${escapeHtml(this.statusText())}</strong><span class="last">${escapeHtml(last)}</span>`;
+        $('#status').innerHTML = `<strong>${escapeHtml(this.statusText())}</strong>${lines.map(text => `<span class="last">${escapeHtml(text)}</span>`).join('')}`;
         let buttons = '';
         // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
         if (v.phase === 'end') {

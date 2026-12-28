@@ -833,3 +833,8 @@ dialog h2:focus-visible { outline: none; }
     .ticker { grid-area: 3 / 2; }
     .actions { grid-area: 4 / 2; }
 }
+
+/* 相手の手：欄の高さは変えずに、自分の番より後の行を重ねて出す */
+.act-log.since { display: flex; flex-direction: column; justify-content: center; font-size: 12px; line-height: 15px; }
+.act-log.since > span { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.act-log.since { height: 100%; }
