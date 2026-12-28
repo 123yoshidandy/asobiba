@@ -20,6 +20,27 @@ describe('ヒント（おすすめの手）', () => {
         expect(game.phase).toBe('end');
     });
 
+    it('研究で引いた札にも、通る手を出す（求めるだけでは状態を変えない）', () => {
+        let seen = 0;
+        for (let seed = 1; seed <= 6 && seen < 3; seed++) {
+            const game = new Game(players(2), { seed });
+            for (let i = 0; i < 600 && game.phase !== 'end'; i++) {
+                const seat = game.current;
+                if (game.phase !== 'research') {
+                    expect(runCpuStep(game, seat)).toBe(true);
+                    continue;
+                }
+                const before = snapshot(game);
+                const command = suggest(game, seat);
+                expect(command.type).toMatch(/^research(Build|File|Skip)$/);
+                expect(snapshot(game)).toBe(before);
+                expect(game.applyCommand(seat, command), game.lastError).toBe(true);
+                seen++;
+            }
+        }
+        expect(seen).toBeGreaterThan(0);
+    });
+
     it('手番でない人には出さない', () => {
         const game = new Game(players(2), { seed: 3, startPlayer: 0 });
         expect(suggest(game, 1)).toBe(null);

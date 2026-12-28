@@ -465,6 +465,7 @@ export default class UI {
         }
         if (action === 'r-file' && card !== null) return this.send({ type: 'researchFile', card });
         if (action === 'r-skip') return this.send({ type: 'researchSkip' });
+        if (action === 'r-hint') return this.showHint();
     }
 
     // ---- 描く ----
@@ -545,6 +546,14 @@ export default class UI {
         music.play('select');
         this.hint = { at: this.controller.game.commands.length, command };
         this.payIndex = 0;
+        // 研究の窓：すすめる札を選んだ形にする（払い方もそろえる）。「取らない」は選びを外す
+        if (this.view.phase === 'research') {
+            this.researchCard = command.card ?? null;
+            if (command.type === 'researchBuild') {
+                const index = payOptions(this.view, this.me, command.card, 'research').findIndex(o => JSON.stringify(o.spend) === JSON.stringify(command.spend));
+                this.payIndex = Math.max(0, index);
+            }
+        }
         if (command.type === 'pick') this.selection = { kind: 'slot', slot: command.slot };
         else if (command.type === 'research') this.selection = { kind: 'deck', level: command.level };
         else if (command.type === 'file' || command.type === 'build') {
@@ -579,6 +588,13 @@ export default class UI {
         }
         const mark = (selector) => document.querySelectorAll(selector).forEach(el => el.classList.add('recommended'));
         const c = hint.command;
+        const research = { researchBuild: 'r-build', researchFile: 'r-file', researchSkip: 'r-skip' }[c.type];
+        if (research) {
+            if (c.card !== undefined) mark(`#research-cards [data-card="${c.card}"]`);
+            // 別の札を選んでいる間は、ボタンを光らせない
+            if (c.card === undefined || this.researchCard === c.card) mark(`#research-buttons [data-act="${research}"]`);
+            return;
+        }
         if (c.type !== 'use') return mark(`#actions [data-act="${c.type}"]`);
         if (this.chainTarget) return mark('#actions [data-act="confirm"]');
         mark(`#actions [data-act="chain"][data-gizmo="${c.gizmo}"]`);
@@ -776,14 +792,18 @@ export default class UI {
             buttons = `<button class="btn small primary" data-act="r-build" ${pay ? '' : 'disabled'}>建てる</button>
                 <button class="btn small secondary" data-act="r-file" ${canArchive(me) ? '' : 'disabled'}>保管</button>`;
         } else {
-            $('#research-text').textContent = '1枚を選んで、建てるか保管します';
+            const skip = this.hint?.command.type === 'researchSkip' && this.hint.at === this.controller.game?.commands.length;
+            $('#research-text').textContent = skip ? 'おすすめは「取らない」です' : '1枚を選んで、建てるか保管します';
         }
         // 「取らない」は、ほかのボタンと離して左に置く
-        $('#research-buttons').innerHTML = `<button class="btn small ghost" data-act="r-skip">取らない</button>${buttons}`;
+        // ヒントはローカル対戦だけ（後ろのヒントのボタンは、窓を開いている間は押せない）
+        const help = this.controller.isOnline ? '' : `<button type="button" class="icon-btn" data-act="r-hint" aria-label="ヒント" title="おすすめの手">${$('#hint').innerHTML}</button>`;
+        $('#research-buttons').innerHTML = `<button class="btn small ghost" data-act="r-skip">取らない</button>${help}${buttons}`;
         if (!dialog.open) {
             this.guardUntil = performance.now() + GUARD_MS;
             dialog.showModal();
         }
+        this.markHint();   // 札を選び直したときも、おすすめの印を付け直す
     }
 
     // ---- ダイアログ ----

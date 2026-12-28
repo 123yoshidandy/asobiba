@@ -17,15 +17,21 @@ beforeAll(async () => {
 });
 
 // おすすめの手を画面に出したとき、光った所
-function spots(command, chainTarget = null) {
+function spots(command, chainTarget = null, researchCard = command.card) {
     const ui = Object.create(UI.prototype);
-    Object.assign(ui, { controller: { isOnline: false, game: { commands: [] } }, hint: { at: 0, command }, chainTarget, myTurn: () => true });
+    Object.assign(ui, { controller: { isOnline: false, game: { commands: [] } }, hint: { at: 0, command }, chainTarget, researchCard, myTurn: () => true });
     marked = [];
     ui.markHint();
     return marked;
 }
 
 describe('ヒントの印', () => {
+    it('研究のおすすめは、札と窓のボタンが光る。別の札を選んでいる間は、札だけ', () => {
+        expect(spots({ type: 'researchBuild', card: 7 })).toEqual(['#research-cards [data-card="7"]', '#research-buttons [data-act="r-build"]']);
+        expect(spots({ type: 'researchFile', card: 7 }, null, 9)).toEqual(['#research-cards [data-card="7"]']);
+        expect(spots({ type: 'researchSkip' })).toEqual(['#research-buttons [data-act="r-skip"]']);
+    });
+
     it('連鎖のおすすめは、ギズモ・相手のエネルギー・決めるボタンが光る', () => {
         expect(spots({ type: 'use', gizmo: 5 })).toEqual(['#actions [data-act="chain"][data-gizmo="5"]']);
         expect(spots({ type: 'use', gizmo: 5, slot: 2 })).toEqual(['#actions [data-act="chain"][data-gizmo="5"]', '[data-pick="2"]']);
