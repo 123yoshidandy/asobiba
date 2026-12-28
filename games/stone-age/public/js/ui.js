@@ -944,6 +944,7 @@ export default class UI {
             tools: () => (used ? `道具を${used}つ使う` : '道具を使わない'),
             pay: () => `${res(command.pay)}を払う`,
             decline: () => '払わずに見送る',
+            choice2: () => `「好きな資源2つ」のカードで${res(command.take)}を受け取る`,
             pickDie: () => `目が${v.pending?.dice?.[command.die] ?? ''}のサイコロを取る`,
             feed: () => (res(command.pay) ? `食料の代わりに${res(command.pay)}を払う` : '食べさせる')
         }[command.type]?.() ?? '';
