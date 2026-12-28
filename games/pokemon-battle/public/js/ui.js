@@ -750,7 +750,17 @@ export default class UI {
         if (this.controller?.factory) return this.showFactory();
         // リーグ戦の続きは、リーグ戦の画面から選ぶ（普通の対戦を始めると、普通の対局の「続きから」が消える）
         if (this.controller?.league) return this.league.show();
-        if (this.controller?.gym) return this.startGym(this.controller.gym);
+        if (this.controller?.gym) {
+            // 「続きから」で終えた対局は、タイトルの編成が変わっていることがあるので、対局の記録の編成で挑み直す
+            const mine = this.controller.game.commands.find(c => c.seat === this.controller.humanSeat && c.command.type === 'team')?.command.team;
+            const chosen = this.team;
+            this.team = (mine && normalizeTeam(mine, RULES_VERSION)) || chosen;
+            try {
+                return this.startGym(this.controller.gym);
+            } finally {
+                this.team = chosen;
+            }
+        }
         const used = loadStartSettings(START_KEY);
         if (!used) return this.start();
         const chosen = this.settings;
