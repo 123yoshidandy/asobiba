@@ -21,7 +21,9 @@ describe('強さ', () => {
         expect(strong.stuck + normal.stuck).toBe(0);
         // 公平なら 25%。つよいは、ふつう3人より負けにくい。ふつうは、やさしい3人より負けにくい
         expect(strong.losses[0] / games).toBeLessThan(0.22);
-        expect(normal.losses[0] / games).toBeLessThan(0.22);
+        expect(normal.losses[0] / games).toBeLessThan(0.14);
+        const easyDuel = runMatches({ games, profiles: ['normal', 'easy'] });
+        expect(easyDuel.losses[0] / games).toBeLessThan(0.3);
         const duel = runMatches({ games, profiles: ['strong', 'normal'] });
         expect(duel.losses[0] / games).toBeLessThan(0.46);
     });

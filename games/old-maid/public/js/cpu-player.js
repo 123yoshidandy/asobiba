@@ -8,7 +8,7 @@
  *   相手がババを持っていると知っていて場所が分からないときは、そろわないと分かっている札に逃げる
  * - ふつう：追えているババは、たいてい避け、そろうと分かっている札を引く。場所の分からない札のことは考えない。
  *   あとは、席ごとに決まった癖（よく引く区分と、飛び出した札への反応）で選ぶ
- * - やさしい：ほとんどでたらめ
+ * - やさしい：飛び出した札があると、必ず引いてしまう。なければでたらめ
  *
  * 並べ方の選び方（引いたあとに並べ直す）
  * - つよい：毎回まぜて、場所を追わせない。ババは、次に引く人がよく引く区分に置く。
@@ -25,7 +25,7 @@ import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
-    easy: { sensible: 0.15 }, // 85% はでたらめ（random）、15% はふつう（normal）で選ぶ
+    easy: { poor: true },    // 飛び出した札があれば必ず引いてしまう。なければでたらめ。並べ替えない
     normal: { track: 'known', avoid: 0.75, habit: true, shuffle: 0.5, raise: 0.3, tell: 0.65 },
     strong: { track: 'all', avoid: 1, habit: false, shuffle: 1, read: true },
     random: { random: true } // でたらめに引き、並べ替えない（強さを測る比較用。選べる強さではない）
@@ -36,9 +36,6 @@ export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つ�
 
 // 保存や部屋の設定に残った古い強さの名前も、今の3段階に読み替える（知らない名前はふつう）
 export const normalizeLevel = createNormalizeLevel();
-
-// やさしいは、1手ごとに「でたらめ」か「ふつう」かを引く
-const resolve = (profile, random) => (profile.sensible === undefined ? profile : random() < profile.sensible ? PROFILES.normal : PROFILES.random);
 
 // 今動かす CPU の席：並べ方をまだ決めていない CPU（始まりと、人から引き継いだとき）が先、次に手番の CPU
 export function cpuActors(game) {
@@ -98,7 +95,11 @@ export function drawValues(view, profile) {
 export function decideDraw(view, random, profile = PROFILES.normal, seed = 0) {
     const count = view.players[view.target].count;
     const all = Array.from({ length: count }, (_, i) => i);
-    profile = resolve(profile, random);
+    // やさしい：始めたばかりの人のように、飛び出した札につい手が出る
+    if (profile.poor) {
+        const raised = view.players[view.target].raised;
+        return raised !== null && raised !== undefined ? raised : pick(all, random);
+    }
     if (profile.random || count === 1) return pick(all, random);
     const values = drawValues(view, profile);
     let pool = all;
@@ -145,8 +146,7 @@ export function decideArrange(view, random, profile = PROFILES.normal) {
     const hand = view.hand;
     const count = hand.length;
     const keep = { order: hand.map((_, i) => i), raised: view.players[view.you].raised };
-    profile = resolve(profile, random);
-    if (profile.random || count < 2) return keep;
+    if (profile.poor || profile.random || count < 2) return keep;
     const hotAt = hand.findIndex(c => isHot(c, view));
 
     if (!profile.read) {
