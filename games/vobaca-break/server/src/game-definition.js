@@ -6,6 +6,7 @@
  */
 
 import Game, { MIN_PLAYERS, MAX_PLAYERS, OPTIONS, PLAYER_COMMANDS, SETTING_VALUES, CUSTOM } from '../../public/js/game.js';
+import { DECK_KEYS } from '../../public/js/cards.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, cpuActors, normalizeLevel, PROFILES } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
@@ -33,7 +34,7 @@ export default {
     create: ({ players, settings, random }) => new Game(
         players.map(p => ({ name: p.name, isCPU: !!p.isCPU })),
         // CPU はデッキを持ち込めないので、持ち込みの設定の席はおまかせにする
-        { ...Object.fromEntries(OPTIONS.map((o, i) => [o.key, settings?.[o.key] === CUSTOM && players[i].isCPU ? 'random' : settings?.[o.key]])), seed: Math.floor(random() * 2 ** 32), cpuLevel: normalizeLevel(settings?.cpuLevel) }
+        { ...Object.fromEntries(OPTIONS.map((o, i) => [o.key, settings?.[o.key] === CUSTOM && players[i].isCPU ? 'random' : settings?.[o.key]])), seed: Math.floor(random() * 2 ** 32), pool: DECK_KEYS.length, cpuLevel: normalizeLevel(settings?.cpuLevel) }
     ),
 
     persist: (game) => game.persist(),

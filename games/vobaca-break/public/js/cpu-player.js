@@ -10,9 +10,9 @@
  * - ヒント：つよいと同じ
  */
 
-import { CARDS, DECKS, DECK_KEYS, POINT, deckCards, nameOf } from './cards.js';
+import { CARDS, DECKS, DECK_KEYS, POINT, deckCards, nameOf, schoolOf } from './cards.js';
 import { MAX_EVENTS, DECK_SIZE } from './deck-rules.js';
-import { applyMove, blockGroups, canEnter, cloneMatch, gutsOf, isSearchTarget, legalMoves, moveError, pointOf, topOf } from './match.js';
+import { applyMove, areasOf, blockGroups, canEnter, canPlayEvent, cloneMatch, gutsOf, isSearchTarget, legalMoves, moveError, pointOf, skillCards, topOf } from './match.js';
 import { createGameView } from './game-view.js';
 import { createRandom, hashSeed, shuffle } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
@@ -52,19 +52,26 @@ function receivePower(m, code) {
     const { skill } = CARDS[code];
     let power = POINT.receive[code];
     if (skill?.area === 'receive' && skill.plus && (skill.discard ? side.hand.length > 1 : side.court.receive.length >= skill.guts)) power += skill.plus;
+    if (schoolOf(code, '稲荷崎')) power += countKind(side.hand, 'finalist');
+    if (schoolOf(code, '青葉城西')) power += countKind(side.hand, 'captain');
     power += countKind(side.hand, 'hands');
     for (let i = countKind(side.hand, 'lookUp'); i > 0; i--) power += power + 1 <= 4 ? 2 : 1;
     return power;
 }
 
-// 登場したあとのガッツは、今のエリアの枚数と同じ
-function boostOf(m, area, code) {
+// 登場したあとのガッツは、今のエリアの枚数と同じ。toss は、アタックを出すときのトスキャラ
+function boostOf(m, area, code, toss = null) {
     const { skill } = CARDS[code];
-    if (skill?.area !== area || !skill.plus || m.sides[m.turn].court[area].length < skill.guts) return 0;
-    return skill.plus + (skill.foeAttack ? 1.2 : 0);
+    const side = m.sides[m.turn];
+    if (!skill?.plus || !areasOf(skill).includes(area) || side.court[area].length < (skill.guts ?? 0)) return 0;
+    if (skill.needToss && (toss === null || nameOf(toss) !== skill.needToss)) return 0;
+    if (skill.paidSchool && side.court[area].filter(c => schoolOf(c, skill.paidSchool)).length < skill.guts) return 0;
+    if (skill.bottom && side.hand.length < 2) return 0;
+    const behind = skill.behind && side.sets.length < m.sides[1 - m.turn].sets.length ? skill.behind : 0;
+    return skill.plus + behind + (skill.foeAttack ? 1.2 : 0);
 }
 const tossPower = (m, code) => POINT.toss[code] + boostOf(m, 'toss', code);
-const attackPower = (m, code) => POINT.attack[code] + boostOf(m, 'attack', code);
+const attackPower = (m, code, toss = topOf(m.sides[m.turn].court.toss)) => POINT.attack[code] + boostOf(m, 'attack', code, toss);
 
 // 手札（used を除く）から、トスとアタックのいちばん高い組。足りなければ、その分だけ低く見る
 function bestPlan(m, hand, receiver, toss = null) {
@@ -78,7 +85,7 @@ function bestPlan(m, hand, receiver, toss = null) {
         for (const a of attackers) {
             if (nameOf(a) === nameOf(t)) continue;
             if (toss === null && a === t) continue;
-            const value = setValue + attackPower(m, a) - WORTH[a] * 0.12;
+            const value = setValue + attackPower(m, a, t) - WORTH[a] * 0.12;
             if (value > high.value) high = { value, toss: t, attack: a };
         }
     }
@@ -109,7 +116,8 @@ function blockScore(m, cards) {
     let bonus = 0;
     if (cards.some(code => nameOf(code) === '黒尾 鉄朗')) sum += countKind(side.hand, 'hands');
     const { skill } = CARDS[cards[0]];
-    if (guts >= 1 && skill?.kind === 'shut') bonus += 4;
+    // ドシャット：条件つきの強制スキルはガッツが要らず、相手のオフェンスが低いときだけ働く
+    if (skill?.kind === 'shut' && (skill.opMax === undefined ? guts >= 1 : m.op.value <= skill.opMax)) bonus += 4;
     if (guts >= 1 && skill?.kind === 'read' && m.op.value <= 4) bonus += 1.2;
     const attacker = topOf(side.court.attack);
     if (sum < m.op.value && attacker !== null && CARDS[attacker].skill?.kind === 'join' && gutsOf(side, 'attack') >= 2
@@ -148,7 +156,7 @@ function enterMove(m) {
     const side = m.sides[m.turn];
     const list = unique(side.hand).filter(code => canEnter(m, code));
     const enter = (code) => (code === null ? { type: 'lost' } : { type: 'enter', cards: [code] });
-    if (m.phase === 'serve') return enter(best(list, code => POINT.serve[code] - WORTH[code] * 0.5));
+    if (m.phase === 'serve') return enter(best(list, code => POINT.serve[code] + boostOf(m, 'serve', code) - WORTH[code] * 0.5));
     if (m.phase === 'block') {
         const { cards } = bestBlock(m);
         return cards ? { type: 'enter', cards } : enter(best(list, code => -WORTH[code]));
@@ -168,10 +176,13 @@ function enterMove(m) {
 const cheapest = (hand) => best(unique(hand), code => -WORTH[code]);
 
 function skillMove(m) {
-    const { hand } = m.sides[m.turn];
+    const side = m.sides[m.turn];
     const { skill } = CARDS[m.queue[0]];
-    const use = (yes) => ({ type: 'skill', use: yes, card: yes && skill.discard ? cheapest(hand) : null });
+    const cards = skillCards(m, m.queue[0]);
+    const use = (yes) => ({ type: 'skill', use: yes, card: yes && cards ? cheapest(cards) : null });
     if (skill.kind === 'join') return use(pointOf(m) < m.op.value);
+    // 払った札の学校がそろわないと意味がないスキルは、そろうときだけ
+    if (skill.paidSchool) return use(side.court[m.phase].slice(0, -1).filter(c => schoolOf(c, skill.paidSchool)).length >= skill.guts);
     // レシーブは、足りないときだけ（1枚引けるものは使う）
     if (skill.area === 'receive' && skill.plus) return use(pointOf(m) < m.op.value);
     return use(true);
@@ -179,12 +190,19 @@ function skillMove(m) {
 
 function freeMove(m) {
     const { hand } = m.sides[m.turn];
-    const events = unique(hand).filter(code => CARDS[code].event && CARDS[code].timing.includes(m.phase));
+    const events = unique(hand).filter(code => canPlayEvent(m, code));
     const short = ['receive', 'block'].includes(m.phase) && pointOf(m) < m.op.value;
     const charas = hand.filter(code => !CARDS[code].event).length;
     // レシーブとブロックのイベントは、足りないときか、キャラが足りないときに使う。ほかは引ける分だけ得なので使う
     if (!events.length || (['receive', 'block'].includes(m.phase) && !short && charas >= 2)) return { type: 'next' };
     return { type: 'event', card: events[0] };
+}
+
+// 効果の中の選択：戻せる札は戻し、いちばん要らない札を下に置き、引ける方を選ぶ
+function chooseMove(m) {
+    const { kind, options } = m.choice;
+    const pick = kind === 'bottom' ? cheapest(options) : kind === 'option' ? 'tossDown' : options[0];
+    return { type: 'choose', pick };
 }
 
 function quickMove(m, random) {
@@ -198,6 +216,7 @@ function quickMove(m, random) {
     case 'enter': return enterMove(m);
     case 'skill': return skillMove(m);
     case 'free': return freeMove(m);
+    case 'choose': return chooseMove(m);
     default: {
         const { deck } = m.sides[m.turn];
         return { type: 'look', card: best(unique(deck.slice(0, m.look)).filter(isSearchTarget), code => WORTH[code]) };
@@ -253,7 +272,8 @@ function matchFromView(view, random) {
     return {
         sides, first: view.first, turn: view.turn, phase: view.phase, wait: view.wait, set: view.set, turns: view.turns,
         op: view.op && { ...view.op }, mods: { ...view.mods }, now: { ...view.now }, shut: view.shut, queue: view.queue.slice(),
-        look: view.look.length, judge: view.judge, over: null
+        look: view.look.length, judge: view.judge, over: null,
+        choice: view.choice && { ...view.choice, options: view.choice.options.slice() }, sealed: view.sealed.slice(), shown: view.shown
     };
 }
 

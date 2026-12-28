@@ -12,6 +12,7 @@ import { cleanName, expandDeck, validateDeck } from './deck-rules.js';
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 2;
 const PLAY_LIMIT = 4;
+const FIRST_POOL = 2;
 const DECK_VALUES = [...DECK_KEYS.map(value => ({ value, label: DECKS[value].short })), { value: 'random', label: 'おまかせ' }];
 // deckA は先頭の席（CPU 戦のあなた・部屋を作った人）、deckB はもう1人
 export const OPTIONS = [
@@ -25,7 +26,7 @@ export const CUSTOM_KEYS = ['customA', 'customB'];
 export const SETTING_VALUES = [...DECK_VALUES, { value: CUSTOM, label: '持ち込み' }];
 export const COMMAND_FIELDS = {
     deck: ['preset', 'name', 'cards'],
-    mulligan: ['cards'], mode: ['mode'], enter: ['cards'], lost: [], skill: ['use', 'card'], event: ['card'], look: ['card'], next: []
+    mulligan: ['cards'], mode: ['mode'], enter: ['cards'], lost: [], skill: ['use', 'card'], event: ['card'], look: ['card'], choose: ['pick'], next: []
 };
 export const PLAYER_COMMANDS = Object.keys(COMMAND_FIELDS);
 
@@ -37,6 +38,9 @@ export default class Game {
         this.options = { seed };
         OPTIONS.forEach(o => { this.options[o.key] = o.values.some(v => v.value === options[o.key]) ? options[o.key] : o.default; });
         if (options.cpuLevel !== undefined) this.options.cpuLevel = options.cpuLevel;
+        // 「おまかせ」で選ぶ既製デッキの数。記録に残し、デッキが増えても同じ対局になるようにする
+        // pool のない記録（seed があるもの）は、2つだったころの対局
+        if (OPTIONS.some(o => this.options[o.key] === 'random')) this.options.pool = options.pool ?? (options.seed === undefined ? DECK_KEYS.length : FIRST_POOL);
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU }));
         const records = OPTIONS.map((o, i) => {
@@ -72,7 +76,7 @@ export default class Game {
         this.decks = OPTIONS.map((o, i) => {
             if (this.records[i]) return CUSTOM;
             const key = this.presets[i] ?? this.options[o.key];
-            return key === 'random' ? DECK_KEYS[Math.floor(this.random() * DECK_KEYS.length)] : key;
+            return key === 'random' ? DECK_KEYS[Math.floor(this.random() * this.options.pool)] : key;
         });
         this.lists = this.records.map(record => (record ? expandDeck(record.cards) : null));
         this.match = createMatch(this.decks.map((key, i) => this.lists[i] ?? key), this.random, Math.floor(this.random() * 2));
@@ -152,7 +156,12 @@ export default class Game {
             set: () => `第${data.set}セット：${name}のサーブ`,
             mode: () => `${name}：${data.mode === 'block' ? 'ブロック' : 'レシーブ'}を選んだ`,
             enter: () => `${name}：${AREA_NAMES[data.area]}に${data.cards.map(shortOf).join('・')}`,
-            skill: () => `${name}：${shortOf(data.card)}のスキル${data.discarded === null ? '' : `（${shortOf(data.discarded)}をドロップ）`}`,
+            skill: () => `${name}：${shortOf(data.card)}のスキル${data.discarded === null ? '' : `（${shortOf(data.discarded)}をドロップ）`}${data.bottomed ? '（手札1枚を山札の下へ）' : ''}${data.placed === null ? '' : `（「${nameOf(data.placed)}」をイベントエリアへ）`}`,
+            recall: () => `${name}：「${nameOf(data.card)}」を手札に戻した`,
+            bottom: () => `${name}：手札1枚を山札の下へ`,
+            option: () => `${name}：${data.pick === 'serveUp' ? 'サーブ+1' : '次の相手のトス−2'}を選んだ`,
+            pay: () => `${name}：${data.guts}ガッツを払って1枚引いた`,
+            reveal: () => `${name}：「${nameOf(data.card)}」を公開し、${data.hit ? '手札に加えた' : '山札の下に置いた'}`,
             event: () => `${name}：イベント「${nameOf(data.card)}」`,
             found: () => (data.card === null ? `${name}：手札に加えなかった` : `${name}：${shortOf(data.card)}を手札に加えた`),
             judge: () => `${name}：${AREA_NAMES[data.area]}${data.ok ? '成功' : '失敗'}（${data.dp} 対 ${data.op}）`,
@@ -167,7 +176,8 @@ export default class Game {
     }
 
     addPlay(kind, { seat, area, cards, card }) {
-        const where = kind === 'enter' ? area : kind === 'event' ? this.match.phase : CARDS[card].skill.area;
+        const skillArea = () => [].concat(CARDS[card].skill.area);
+        const where = kind === 'enter' ? area : kind === 'event' ? this.match.phase : skillArea().find(a => a === this.match.phase) ?? skillArea()[0];
         this.plays.push({ seq: ++this.playCount, seat, kind, area: kind === 'skill' && CARDS[card].skill.kind === 'join' ? 'block' : where, cards: [...(cards ?? [card])] });
         if (this.plays.length > PLAY_LIMIT) this.plays.shift();
     }

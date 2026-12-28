@@ -4,9 +4,12 @@
  * 画面と CPU はビューだけを見る。オンライン対戦では、このビューをそのまま各端末に送る
  */
 
+import { canPlayEvent, skillCards } from './match.js';
+
 export function createGameView(game, seat, { since = 0 } = {}) {
     const m = game.match;
     const mine = seat === null || seat === undefined ? null : seat;
+    const acting = mine !== null && m.turn === mine && !m.over;   // 選ぶ中身は、選ぶ人にだけ渡す
     return structuredClone({
         you: mine,
         phase: game.phase,
@@ -21,6 +24,11 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         now: m.now,
         shut: m.shut,
         queue: m.queue,
+        choice: acting ? m.choice : null,
+        skillCards: acting && m.wait === 'skill' ? skillCards(m, m.queue[0]) : null,
+        playable: acting && m.wait === 'free' ? [...new Set(m.sides[mine].hand.filter(code => canPlayEvent(m, code)))] : [],
+        shown: m.shown,
+        sealed: m.sealed,
         judge: m.judge,
         look: mine !== null && m.wait === 'look' && m.turn === mine ? m.sides[mine].deck.slice(0, m.look) : [],
         hand: mine === null ? [] : m.sides[mine].hand,
