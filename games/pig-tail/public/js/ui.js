@@ -62,6 +62,23 @@ function saveSettings(settings) {
 // 手元の札を小さな文字で（相手の手元は全員から見える）
 const chipHtml = (card) => `<span class="chip ${'HD'.includes(suitOf(card)) ? 'red' : 'black'}">${SUIT_MARKS[suitOf(card)]}${rankText(card)}</span>`;
 
+// 重なった札の見える幅が 24px を割るときは、2段以上に分ける
+const MIN_STEP = 24;
+function splitFan(fan) {
+    fan.querySelectorAll('.row-break').forEach(el => el.remove());
+    fan.classList.remove('rows');
+    const cards = [...fan.querySelectorAll('.card')];
+    fan.style.setProperty('--n', cards.length);
+    const width = fan.clientWidth;
+    if (!width || !cards.length) return;
+    const perRow = Math.max(1, Math.floor((width - cards[0].offsetWidth - 2) / MIN_STEP) + 1);
+    if (cards.length <= perRow) return;
+    const size = Math.ceil(cards.length / Math.ceil(cards.length / perRow));
+    fan.classList.add('rows');
+    fan.style.setProperty('--n', size);
+    for (let i = size; i < cards.length; i += size) cards[i].before(Object.assign(document.createElement('span'), { className: 'row-break' }));
+}
+
 export default class UI {
     constructor() {
         this.settings = loadSettings();
@@ -270,6 +287,7 @@ export default class UI {
             const slot = event.target.closest('.slot[data-slot]');
             if (slot) this.choose({ kind: 'slot', slot: Number(slot.dataset.slot) });
         });
+        window.addEventListener('resize', () => splitFan($('#hand')));
         $('#hand').addEventListener('click', (event) => {
             const card = event.target.closest('.card[data-card]');
             if (card) this.choose({ kind: 'card', card: card.dataset.card });
@@ -605,11 +623,11 @@ export default class UI {
         const hand = this.view.you === null ? [] : d.players[this.view.you].hand;
         const top = d.table.at(-1) ?? null;
         const fan = $('#hand');
-        fan.style.setProperty('--n', hand.length);
         fan.innerHTML = hand.map(card => {
             const cls = [this.pick?.kind === 'card' && this.pick.card === card ? 'picked' : '', matches(card, top) ? 'match' : ''].join(' ');
             return cardHtml(card, { cls, attrs: 'role="button"' });
         }).join('') || (this.view.you === null ? '' : '<p class="hand-note">手元に札はありません</p>');
+        splitFan(fan);
         this.markHint();
     }
 

@@ -60,6 +60,23 @@ const booksHtml = (books, fresh, seat, limit = SHOWN_BOOKS) => {
     return (books.length > limit ? `<span class="book more">+${books.length - limit}</span>` : '') + shown;
 };
 
+// 重なった札の見える幅が 24px を割るときは、2段以上に分ける
+const MIN_STEP = 24;
+function splitFan(fan) {
+    fan.querySelectorAll('.row-break').forEach(el => el.remove());
+    fan.classList.remove('rows');
+    const cards = [...fan.querySelectorAll('.card')];
+    fan.style.setProperty('--n', cards.length);
+    const width = fan.clientWidth;
+    if (!width || !cards.length) return;
+    const perRow = Math.max(1, Math.floor((width - cards[0].offsetWidth - 2) / MIN_STEP) + 1);
+    if (cards.length <= perRow) return;
+    const size = Math.ceil(cards.length / Math.ceil(cards.length / perRow));
+    fan.classList.add('rows');
+    fan.style.setProperty('--n', size);
+    for (let i = size; i < cards.length; i += size) cards[i].before(Object.assign(document.createElement('span'), { className: 'row-break' }));
+}
+
 export default class UI {
     constructor() {
         this.settings = loadSettings();
@@ -269,6 +286,7 @@ export default class UI {
         });
 
         $('#hint').addEventListener('click', () => this.showHint());
+        window.addEventListener('resize', () => splitFan($('#hand')));
         $('#hand').addEventListener('click', (event) => {
             const card = event.target.closest('.card[data-card]');
             if (card) this.choose(rankOf(card.dataset.card));
@@ -667,9 +685,9 @@ export default class UI {
         if (!d) return;
         const hand = this.view.you === null ? [] : d.hand;
         const fan = $('#hand');
-        fan.style.setProperty('--n', hand.length);
         fan.innerHTML = hand.map(card => cardHtml(card, { cls: this.pick === rankOf(card) ? 'picked' : '', attrs: 'role="button"' })).join('')
             || (this.view.you === null ? '' : '<p class="hand-note">手元に札はありません</p>');
+        splitFan(fan);
         this.markHint();
     }
 
