@@ -128,7 +128,8 @@ describe('CPU 同士', () => {
         const a = runMatches({ games: 20, profiles: ['normal', 'easy'], target: 500 });
         expect(a.wins[0]).toBeGreaterThanOrEqual(19);
         const b = runMatches({ games: 200, profiles: ['normal', 'strong'], target: 500 });
-        expect(b.wins[1]).toBeGreaterThan(b.wins[0]);
+        // 測った勝率 約67% から、200局の誤差の幅（約±6.5）を引いた所
+        expect(b.wins[1]).toBeGreaterThanOrEqual(120);
     });
 
     it('旧い強さの名前を3つに読み替える', () => {

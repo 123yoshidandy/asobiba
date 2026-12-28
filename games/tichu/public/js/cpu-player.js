@@ -8,10 +8,15 @@
  * - 出す：最初に出すときは、弱い組から（枚数の多い組を先に）。味方が宣言していたり上がりそうなら、犬で味方に番を渡す
  *   続けて出すときは、味方の場には重ねない。相手の場には、組を崩さずに出せるいちばん弱い組で勝つ
  *   相手が宣言している・上がりそう・場の点が多いときは、強い札や爆弾も使う
+ * - つよい（ふつうに足すもの）：
+ *   爆弾でない組では返されない札で取って、残りの取り返される組が1つ以下になるなら、その札を使う（上がり切る）
+ *   相手の残りが1枚なら1枚出しを避ける。味方の9以下の1枚には、ばらの札を重ねて番を取る
+ *   最初に出すときは弱い数の組から。犬は早めに使う。味方には竜・不死鳥でない強い札を渡し、願いは相手に渡した札の数にする
+ *   使うのは、自分の手札・自分が渡した札・場と取った札（出たもの）・各自の枚数だけ
  * - やさしい：犬と爆弾を作戦に使わず、宣言は少なく、ときどき気まぐれにパスする
  */
 
-import { MAHJONG, DOG, PHOENIX, DRAGON, rankOf, cardPoints, pointsOf, enumerateCombos, classify, sortCards } from './cards.js';
+import { MAHJONG, DOG, PHOENIX, DRAGON, DECK_SIZE, rankOf, cardPoints, pointsOf, enumerateCombos, classify, sortCards } from './cards.js';
 import { partnerOf, teamOf, PLAYERS } from './game.js';
 import { createRandom } from './random.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
@@ -19,7 +24,17 @@ import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 // easy は、mix の割合で、合法な手から無作為に選ぶ（残りは、犬と爆弾を作戦に使わない弱めの判断）
 export const PROFILES = {
     normal: { grandLine: 5, tichuLine: 1.5, whim: 0, tactics: true },
-    strong: { grandLine: 5, tichuLine: 1.5, whim: 0, tactics: true, limit: 30 },
+    strong: {
+        grandLine: 5, tichuLine: 1.5, whim: 0, tactics: true,
+        limit: 30,        // 惜しくないとみなす手の幅
+        finish: 1,        // 返されない札で取って、残りの取り返される組がこの数以下なら使う
+        avoid: 1,         // 相手の残りがこの枚数以下なら、その枚数で返せる形を避ける
+        overtake: 9,      // 味方の1枚がこの数以下なら重ねる
+        lowFirst: true,   // 最初に出すときは、弱い数の組から
+        dogMargin: -4,    // 味方の枚数＋これが自分の枚数より少なければ、犬を出す
+        giftPlain: true,  // 味方には、竜・不死鳥でない強い札を渡す
+        wishGift: true    // 願いは、相手に渡した札の数
+    },
     easy: { grandLine: 99, tichuLine: 2.5, whim: 0.15, tactics: false, mix: 0.85 },
     random: { random: true } // でたらめに選ぶ（強さを測る比較用）
 };
@@ -118,6 +133,62 @@ export function grandStrength(hand8) {
     return s;
 }
 
+// ---- 返されない組 ----
+
+// まだ出ていなくて、自分の手にもない札（出た札はみなが見ているので、数えてよい）
+function unseenCards(game, seat) {
+    const seen = new Set([...game.hands[seat], ...game.won.flat(), ...game.table.flatMap(t => t.combo.cards), ...(game.pendingTrick ?? [])]);
+    return Array.from({ length: DECK_SIZE }, (_, i) => i).filter(c => !seen.has(c));
+}
+
+// 爆弾を除いて、この組に勝てる形を unseen から作れないか。most は、ほかの人の手札の枚数の最大
+export function isUnbeatable(combo, unseen, most = 14) {
+    if (combo.type === 'bomb') return true;
+    if (combo.type === 'dog') return false;
+    const counts = new Array(17).fill(0);
+    for (const c of unseen) counts[rankOf(c)]++;
+    const wild = counts[rankOf(PHOENIX)];
+    if (combo.type === 'single') {
+        if (combo.cards[0] === DRAGON) return true;
+        if (counts[rankOf(DRAGON)] || (wild && combo.cards[0] !== PHOENIX)) return false;
+        for (let r = Math.floor(combo.rank) + 1; r <= 14; r++) if (counts[r]) return false;
+        return true;
+    }
+    const size = combo.cards.length;
+    if (size > most) return true;
+    if (combo.type === 'pair' || combo.type === 'triple' || combo.type === 'fullhouse') {
+        const need = combo.type === 'pair' ? 2 : 3;
+        for (let r = combo.rank + 1; r <= 14; r++) if (counts[r] >= need - wild) return false;
+        return true;
+    }
+    const need = combo.type === 'pairs' ? 2 : 1;
+    const length = combo.type === 'pairs' ? combo.length : size;
+    for (let top = combo.rank + 1; top <= 14; top++) {
+        let missing = 0;
+        for (let r = top - length + 1; r <= top; r++) missing += Math.max(0, need - counts[r]);
+        if (missing <= wild) return false;
+    }
+    return true;
+}
+
+// 返されない札で取ると、残りの手札の「取り返される組」が limit 以下になる手（なければ null）
+function finishingPlay(game, seat, combos, limit) {
+    const unseen = unseenCards(game, seat);
+    const most = Math.max(...[0, 1, 2, 3].filter(s => s !== seat).map(s => game.hands[s].length));
+    const hand = game.hands[seat];
+    const found = [];
+    for (const combo of combos) {
+        if (combo.type === 'dog' || !isUnbeatable(combo, unseen, most)) continue;
+        const rest = hand.filter(c => !combo.cards.includes(c));
+        const left = decompose(rest).combos.filter(c => c.type !== 'dog' && !isUnbeatable(c, unseen, most)).length;
+        if (left <= limit) found.push({ combo, left });
+    }
+    found.sort((a, b) => a.left - b.left || (a.combo.type === 'bomb') - (b.combo.type === 'bomb') || a.combo.rank - b.combo.rank);
+    return found[0]?.combo ?? null;
+}
+
+const enemyHands = (game, seat) => [0, 1, 2, 3].filter(s => teamOf(s) !== teamOf(seat) && game.active(s)).map(s => game.hands[s].length);
+
 // ---- 渡す ----
 
 function chooseExchange(game, seat, profile) {
@@ -143,7 +214,8 @@ function chooseExchange(game, seat, profile) {
     // 味方へ：自分が宣言していなければ強い札、宣言していれば弱い札
     const rest = free(hand, used).filter(c => c !== DOG || !profile.tactics);
     const byStrength = [...(rest.length ? rest : free(hand, used))].sort((a, b) => rankOf(b) - rankOf(a));
-    const toPartner = iCalled ? byStrength.at(-1) : byStrength.find(c => c !== PHOENIX || !profile.tactics) ?? byStrength[0];
+    const plain = profile.giftPlain ? byStrength.find(c => c !== PHOENIX && c !== DRAGON) : undefined;
+    const toPartner = iCalled ? byStrength.at(-1) : plain ?? byStrength.find(c => c !== PHOENIX || !profile.tactics) ?? byStrength[0];
     return { type: 'exchange', cards: [toLeft, toPartner, toRight] };
 }
 
@@ -196,7 +268,7 @@ function chooseLead(game, seat, profile, options) {
     // 犬：味方が宣言している、または味方のほうが上がりに近いとき
     if (profile.tactics && hand.includes(DOG) && game.active(partner) && !options.wishBound) {
         const partnerCalled = !!game.calls[partner];
-        if (partnerCalled || (game.hands[partner].length + 2 < hand.length && !game.calls[seat])) return { type: 'play', cards: [DOG] };
+        if (partnerCalled || (game.hands[partner].length + (profile.dogMargin ?? 2) < hand.length && !game.calls[seat])) return { type: 'play', cards: [DOG] };
     }
     const plan = decompose(hand);
     // 分けた組のうち、出せるものから選ぶ：強い札を含まない、枚数の多い、弱い組を先に
@@ -205,7 +277,15 @@ function chooseLead(game, seat, profile, options) {
     if (!candidates.length) candidates = combos.filter(c => c.type !== 'dog');
     const weak = candidates.filter(c => !isControl(c));
     const pool = weak.length ? weak : candidates;
-    pool.sort((a, b) => (b.cards.length >= 5 ? 1 : 0) - (a.cards.length >= 5 ? 1 : 0) || a.rank - b.rank || b.cards.length - a.cards.length);
+    const long = (c) => (!profile.lowFirst && c.cards.length >= 5 ? 1 : 0);
+    pool.sort((a, b) => long(b) - long(a) || a.rank - b.rank || b.cards.length - a.cards.length);
+    // 相手の残りが少ないときは、その枚数で返せる形を出さない（ほかになければ、長くて強い組を出す）
+    const short = profile.avoid ? enemyHands(game, seat).filter(n => n <= profile.avoid) : [];
+    if (short.length) {
+        const safe = pool.concat(candidates).find(c => !short.some(n => c.cards.length <= n));
+        const high = [...candidates].sort((a, b) => b.cards.length - a.cards.length || b.rank - a.rank)[0];
+        return playCommand(safe ?? high ?? combos[0], hand);
+    }
     // 麻雀は早めに出す（願いを使える）
     const mahjong = combos.find(c => c.cards.includes(MAHJONG) && c.type === 'single');
     if (mahjong && pool[0]?.type === 'single' && !options.wishBound) return playCommand(mahjong, hand);
@@ -221,7 +301,18 @@ function chooseFollow(game, seat, profile, options, random) {
     if (all) return playCommand(all, hand);
     if (combos.length === 0) return { type: 'pass' };
     const ownerIsPartner = teamOf(top.seat) === teamOf(seat);
+    if (profile.finish !== undefined) {
+        // 味方が宣言して出している場は、取らない
+        const partnerWaits = ownerIsPartner && game.calls[top.seat] && game.active(top.seat);
+        const finish = partnerWaits ? null : finishingPlay(game, seat, combos, profile.finish);
+        if (finish) return playCommand(finish, hand);
+    }
     if (!options.mustPlay) {
+        if (ownerIsPartner && profile.overtake && !game.calls[top.seat] && top.combo.type === 'single' && top.combo.rank <= profile.overtake) {
+            const loose = decompose(hand).singles;
+            const cheap = combos.filter(c => c.type === 'single' && loose.includes(c.cards[0]) && c.rank <= 13).sort((a, b) => a.rank - b.rank)[0];
+            if (cheap) return playCommand(cheap, hand);
+        }
         if (ownerIsPartner) return { type: 'pass' };
         if (random() < profile.whim) return { type: 'pass' };
     }
@@ -242,7 +333,20 @@ function chooseFollow(game, seat, profile, options, random) {
     return { type: 'pass' };
 }
 
+// 願いを、相手に渡してまだ出ていない札の数にする（なければそのまま）
+function wishForGift(game, seat, command) {
+    const gone = new Set([...game.won.flat(), ...game.table.flatMap(t => t.combo.cards), ...command.cards]);
+    const [left, , right] = game.exchange[seat] ?? [];
+    const card = [left, right].find(c => c < 52 && !gone.has(c));
+    return card === undefined ? command : { ...command, wish: rankOf(card) };
+}
+
 export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
+    const command = decide(game, seat, profile);
+    return profile.wishGift && command?.wish !== undefined ? wishForGift(game, seat, command) : command;
+}
+
+function decide(game, seat, profile) {
     const random = cpuRandom(game, seat);
     if (profile.mix && random() < profile.mix) profile = PROFILES.random;
     if (game.phase === 'grand') {
