@@ -1,4 +1,4 @@
-// packages/shell-kit 0.1.2 からコピーしたファイル。ここでは直さず、packages/shell-kit で直してから同期する
+// packages/shell-kit 0.1.3 からコピーしたファイル。ここでは直さず、packages/shell-kit で直してから同期する
 /**
  * 画面の流れの土台（タイトル・ゲーム・一時停止・結果・遊び方）と、固定の刻みのループ
  * 時間は 60 分の 1 秒の固定の刻みで進め、画面の速さには左右されない
@@ -162,7 +162,8 @@ export default class Shell {
     finish() {
         const state = this.state;
         const info = this.result(state);
-        music.play(this.rules.outcomeOf(state).won ? 'win' : 'lose');
+        const { won, draw } = this.rules.outcomeOf(state);
+        music.play(won ? 'win' : draw ? 'notify' : 'lose');
         $('result-title').textContent = info.title;
         $('result-mode').textContent = this.modeLabel(state);
         $('result-main').textContent = info.main;

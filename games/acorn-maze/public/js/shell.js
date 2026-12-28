@@ -1,4 +1,4 @@
-// packages/shell-kit 0.1.2 からコピーしたファイル。ここでは直さず、packages/shell-kit で直してから同期する
+// packages/shell-kit 0.1.3 からコピーしたファイル。ここでは直さず、packages/shell-kit で直してから同期する
 /**
  * 画面の流れの土台（タイトル・ゲーム・一時停止・結果・遊び方）と、固定の刻みのループ
  *
