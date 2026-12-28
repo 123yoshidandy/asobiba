@@ -5,7 +5,7 @@
  */
 
 import { createBattle, step, advanceTo, summaryOf, ENGINE_VERSION, supportsEngine } from './battle.js';
-import { battleFromRecord, endedByTime } from './match.js';
+import { battleFromRecord, endedByTime, resultTitle } from './match.js';
 import { TICKS_PER_SECOND, MAX_TICKS } from './arms.js';
 import { emptyTactic, normalizeTactic } from './rules.js';
 import { lineText, firedText, actText } from './rules-text.js';
@@ -164,14 +164,14 @@ function renderTitle() {
 
 // ---------- 対戦の再生 ----------
 
-function startBattle({ tactics, seed = createSeed(), mySide = 0, mode = 'cpu', origin = mode, names, level = null, startTick = 0, stage = null, lesson = null, command = null, duel = null, puzzle = null, speed = viewSpeed, paused = false, engine = ENGINE_VERSION }) {
+function startBattle({ tactics, seed = createSeed(), mySide = 0, mode = 'cpu', origin = mode, names, level = null, startTick = 0, stage = null, lesson = null, command = null, duel = null, puzzle = null, speed = viewSpeed, paused = false, engine = ENGINE_VERSION, spectator = false }) {
     stopBattle();
     // engine は、流し直す記録の版（新しい対戦は今の版）
     const battle = command ? createCommandBattle({ seed, tactics, manual: command, engine }) : createBattle({ seed, tactics, engine });
     if (startTick > 0) advanceTo(battle, startTick);
     run = {
         // origin は元の対戦の種類。結果から見るリプレイは mode だけが 'replay' になる（ホーム・もう一度などは origin で分ける）
-        battle, mySide, mode, origin, names, level, stage, lesson, duel, puzzle, speed, paused, last: performance.now(), acc: 0,
+        battle, mySide, mode, origin, names, level, stage, lesson, duel, puzzle, speed, paused, spectator, last: performance.now(), acc: 0,
         movedAt: performance.now(), record: { engine, seed, tactics, ...(command ? { manual: command } : {}) }, logIndex: battle.events.length, lastSaved: battle.time, sounds: {}, finished: false
     };
     $('match-title').textContent = puzzle ? `詰め第${puzzle.number}問　第${puzzle.game}戦` : duel ? `挑戦状　第${duel}戦` : mode === 'lesson' ? '手ほどき' : mode === 'command' ? `指揮　対 ${names[1 - mySide]}` : mode === 'stage' ? `${stageById(stage.id).title}　${stage.bind ? 'しばり　' : ''}第${stage.index + 1}戦` : mode === 'watch' ? '観戦' : mode === 'replay' ? 'リプレイ' : mode === 'online' ? 'オンライン対戦' : `${levelLabel(level)}と対戦`;
@@ -234,10 +234,10 @@ function processEvents(withSound) {
     for (; run.logIndex < battle.events.length; run.logIndex++) {
         const e = battle.events[run.logIndex];
         const mine = e.side === mySide;
-        if (e.kind === 'spawn' && e.line >= 0 && (mine || run.mode === 'watch')) {
+        if (e.kind === 'spawn' && e.line >= 0 && (mine || run.mode === 'watch' || run.spectator)) {
             const tactic = battle.tactics[e.side];
             items.push(`<li><i class="side-dot${mine ? '' : ' enemy'}"></i>ルール${e.line + 1}：${esc(actText(tactic.rules[e.line].act))}</li>`);
-            if (mine && withSound) sound('place', 400);
+            if (mine && !run.spectator && withSound) sound('place', 400);
         } else if (e.kind === 'kill' && !mine && withSound) sound('capture', 350);
         else if (e.kind === 'raid' && !mine && withSound) sound('pay', 300);
     }
@@ -298,7 +298,7 @@ function finishBattle() {
     const won = s.winner === mySide;
     run.markNote = markResult(mode, run.record, won);
     if (s.winner === null) music.play('notify');
-    else if (mode === 'watch' || mode === 'replay') music.play('notify');
+    else if (mode === 'watch' || mode === 'replay' || run.spectator) music.play('notify');
     else music.play(won ? 'win' : 'lose');
     // CPU との対戦だけ、ログインしている人の記録に送る（観戦・リプレイは数えない。オンラインはサーバーが記録する）
     // id はシードから作る（同じ対戦を2回数えない）
@@ -324,10 +324,10 @@ function showResult(s) {
     if (!run) return;
     const { mySide, mode, origin, names, battle } = run;
     const title = $('result-title');
-    if (s.winner === null) title.textContent = '引き分け';
-    else if (mode === 'watch' || mode === 'replay') title.textContent = `${names[s.winner]}の勝ち`;
-    else title.textContent = s.winner === mySide ? '勝利' : '敗北';
-    title.classList.toggle('win', s.winner === mySide && mode !== 'watch');
+    // オンラインの観戦は、どちらの席でもないので、勝ち負けでなく勝った側の名前で言い、自分の戦術の欄は出さない
+    const watching = mode === 'watch' || mode === 'replay' || run.spectator;
+    title.textContent = resultTitle(s, { watching, mySide, names });
+    title.classList.toggle('win', s.winner === mySide && mode !== 'watch' && !run.spectator);
     $('result-life').textContent = `${endedByTime(s) ? '時間切れ（体力の多い方の勝ち）　' : ''}${names[mySide]} ${Math.max(0, s.life[mySide])}　・　${names[1 - mySide]} ${Math.max(0, s.life[1 - mySide])}`;
     $('result-mark').textContent = run.markNote ?? '';
     $('result-mark').hidden = !run.markNote;
@@ -336,14 +336,14 @@ function showResult(s) {
     $('result-stats').innerHTML = `<tr><th></th><th>${esc(names[mySide])}</th><th>${esc(names[1 - mySide])}</th></tr>${row('出撃', 'spawned')}${row('撃破', 'killed')}${row('陣地への攻撃', 'raids')}${row('退却', 'retreats')}`;
     // 指揮の対戦は、ルールの発動回数の代わりに、出した兵器とお金の余りを出す
     const manual = run.record.manual;
-    $('result-counts').hidden = $('result-counts-head').hidden = Boolean(manual);
+    $('result-counts').hidden = $('result-counts-head').hidden = Boolean(manual) || run.spectator;
     $('result-command').hidden = !manual;
     $('result-command').innerHTML = manual ? commandScreen.summaryMarkup(run.record, names[1 - mySide]) : '';
     $('share-battle').hidden = Boolean(manual); // 手の出撃は、共有の URL には入らない
-    $('work-from-result').hidden = Boolean(manual) || (origin !== 'cpu' && origin !== 'online'); // 自分の戦術の対戦だけ
+    $('work-from-result').hidden = Boolean(manual) || run.spectator || (origin !== 'cpu' && origin !== 'online'); // 自分の戦術の対戦だけ
     const tactic = run.record.tactics[mySide];
     $('result-counts').innerHTML = manual ? '' : tactic.rules.map((line, i) => `<li class="${line.on ? '' : 'off'}">${esc(lineText(line))}<span>${firedText(line, s.counts[mySide][i] ?? 0)}</span></li>`).join('') || '<li>行がありません</li>';
-    $('edit-from-result').hidden = origin === 'watch' || origin === 'replay' || origin === 'league' || origin === 'streak';
+    $('edit-from-result').hidden = run.spectator || origin === 'watch' || origin === 'replay' || origin === 'league' || origin === 'streak';
     // 対 CPU で負けたときは、相手を引き継いでヒントを探せる
     $('hint-from-result').hidden = origin !== 'cpu' || Boolean(manual) || s.winner === null || s.winner === mySide;
     openReview(false); // 「ふり返る」は閉じた状態から
@@ -958,7 +958,7 @@ function onlineUpdate() {
         }
         if (!supportsEngine(view.battle.engine)) { toast('この版では再現できない対戦です'); return; }
         $('result-dialog').open && $('result-dialog').close();
-        startBattle({ tactics, seed: view.battle.seed, engine: view.battle.engine, mySide: view.seat ?? 0, mode: 'online', names: view.players.map((p) => p.name) });
+        startBattle({ tactics, seed: view.battle.seed, engine: view.battle.engine, mySide: view.seat ?? 0, spectator: view.seat === null || view.seat === undefined, mode: 'online', names: view.players.map((p) => p.name) });
     }
 }
 
@@ -1277,8 +1277,8 @@ function setup() {
     });
     const replay = (startTick = 0) => {
         $('result-dialog').close();
-        const { record, names, origin, mySide, level } = run;
-        startBattle({ tactics: record.tactics, seed: record.seed, engine: record.engine, command: record.manual ?? null, names, mySide, level, origin, mode: origin === 'watch' ? 'watch' : 'replay', startTick });
+        const { record, names, origin, mySide, level, spectator } = run;
+        startBattle({ tactics: record.tactics, seed: record.seed, engine: record.engine, command: record.manual ?? null, names, mySide, level, origin, spectator, mode: origin === 'watch' ? 'watch' : 'replay', startTick });
     };
     $('review-from-result').addEventListener('click', (event) => {
         if (event.detail > 0 && performance.now() - reviewOpenedAt < DOUBLE_TAP_MS) return;
@@ -1291,7 +1291,7 @@ function setup() {
     $('flow-from-result').addEventListener('click', () => {
         if (!run) return;
         const { record, names, mySide, origin, mode } = run;
-        flowScreen.open({ record, names, mySide, watch: origin === 'watch' || mode === 'watch', play: replay });
+        flowScreen.open({ record, names, mySide, watch: origin === 'watch' || mode === 'watch' || run.spectator, play: replay });
     });
     // 結果から戦術を直す。line があれば、その行が見える位置で開く
     const editFromResult = (line) => {

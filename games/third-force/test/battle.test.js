@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createBattle, step, runBattle, hashBattle, advanceTo, summaryOf, ENGINE_VERSION } from '../public/js/battle.js';
-import { createMatch, applyCommand, replay, recordOf, battleFromRecord, endedByTime } from '../public/js/match.js';
+import { createMatch, applyCommand, replay, recordOf, battleFromRecord, endedByTime, resultTitle } from '../public/js/match.js';
 import { BUILTIN } from '../public/js/cpu-tactics.js';
 import { emptyTactic, normalizeTactic, defaultArms } from '../public/js/rules.js';
 import { HEIGHT, MAX_TICKS, START_MONEY, ARMS } from '../public/js/arms.js';
@@ -208,5 +208,15 @@ describe('時間切れの決着', () => {
         expect(endedByTime({ time: MAX_TICKS, life: [900, 1000] })).toBe(true);
         expect(endedByTime({ time: MAX_TICKS, life: [0, 1000] })).toBe(false);
         expect(endedByTime({ time: 1200, life: [100, 0] })).toBe(false);
+    });
+});
+
+describe('結果の見出し', () => {
+    const names = ['あお', 'みどり'];
+    it('自分の対戦は勝利・敗北、観るだけの対戦は勝った側の名前', () => {
+        expect(resultTitle({ winner: 0 }, { watching: false, mySide: 0, names })).toBe('勝利');
+        expect(resultTitle({ winner: 1 }, { watching: false, mySide: 0, names })).toBe('敗北');
+        expect(resultTitle({ winner: 0 }, { watching: true, mySide: 0, names })).toBe('あおの勝ち');
+        expect(resultTitle({ winner: null }, { watching: true, mySide: 0, names })).toBe('引き分け');
     });
 });

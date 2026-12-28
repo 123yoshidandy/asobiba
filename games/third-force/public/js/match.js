@@ -50,3 +50,10 @@ export function battleFromRecord(record) {
     if (!supportsEngine(record.engine)) throw new Error('この版では再現できない記録です');
     return createBattle({ seed: record.seed, tactics: record.tactics.map(normalizeTactic), engine: record.engine });
 }
+
+// 結果の見出し。観るだけの対戦（観戦・リプレイ・オンラインの観戦）は、勝った側の名前で言う
+export function resultTitle(summary, { watching, mySide, names }) {
+    if (summary.winner === null) return '引き分け';
+    if (watching) return `${names[summary.winner]}の勝ち`;
+    return summary.winner === mySide ? '勝利' : '敗北';
+}
