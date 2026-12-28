@@ -41,8 +41,9 @@ on:
 permissions:
   contents: read
 
+# ゲームを指定したときは、実行ごとに別の組にする（名前を並べると長くなりすぎて、検査が始まらない）
 concurrency:
-  group: layout-check-${{ github.ref }}-${{ inputs.sizes || 'all' }}-${{ inputs.measure || false }}-${{ inputs.turn || false }}-${{ inputs.text }}-${{ inputs.zoom }}-${{ inputs.games }}
+  group: layout-check-${{ github.ref }}-${{ inputs.sizes || 'all' }}-${{ inputs.measure || false }}-${{ inputs.turn || false }}-${{ inputs.text }}-${{ inputs.zoom }}-${{ inputs.games && github.run_id || '' }}
   cancel-in-progress: true
 
 jobs:
