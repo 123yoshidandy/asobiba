@@ -24,7 +24,7 @@ export function treeShape(seat, size, [x, y], dark = false) {
 }
 
 /** 盤の SVG。opts: { targets: 押せるマス, selected, hint: [マス] } */
-export function boardSvg(trees, sun, { targets = [], selected = -1, hint = [], width = null } = {}) {
+export function boardSvg(trees, sun, { targets = [], selected = -1, hint = [], width = null, preview = null } = {}) {
     const dark = shaded(trees, sun);
     const can = new Set(targets);
     const lit = new Set(hint);
@@ -37,6 +37,8 @@ export function boardSvg(trees, sun, { targets = [], selected = -1, hint = [], w
             + (dark.has(i) ? `<polygon points="${hex(p, S - 0.6)}" fill="#1a2440" opacity=".28" pointer-events="none"/>` : '');
     }).join('');
     const things = trees.map((t, i) => (t ? `<g pointer-events="none">${treeShape(t.seat, t.size, centerOf(i), dark.has(i))}</g>` : '')).join('');
+    // 下見：最初に置く小さい木を薄く出す
+    const ghost = preview ? `<g class="ghost" pointer-events="none" opacity=".5">${treeShape(preview.seat, 1, centerOf(preview.cell))}</g>` : '';
     // 日は、影の伸びる向きの反対側
     const [dq, dr] = shadowDir(sun);
     const dx = W * (dq + dr / 2);
@@ -45,7 +47,7 @@ export function boardSvg(trees, sun, { targets = [], selected = -1, hint = [], w
     const sx = -dx / len * 69;
     const sy = -dy / len * 69;
     const sunMark = `<g pointer-events="none"><circle cx="${sx}" cy="${sy}" r="7" fill="#ffd23f" stroke="#e08a00" stroke-width="1.4"/><path d="M${sx * 0.86} ${sy * 0.86}L${sx * 0.76} ${sy * 0.76}" stroke="#ffd23f" stroke-width="2.4" stroke-linecap="round"/></g>`;
-    return `<svg viewBox="-78 -78 156 156"${width ? ` width="${width}" height="${width}"` : ''} role="img" aria-label="森の盤">${cells}${things}${sunMark}</svg>`;
+    return `<svg viewBox="-78 -78 156 156"${width ? ` width="${width}" height="${width}"` : ''} role="img" aria-label="森の盤">${cells}${things}${ghost}${sunMark}</svg>`;
 }
 
 export const titleArt = () => {

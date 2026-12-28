@@ -34,12 +34,22 @@ export default class UI extends BaseUI {
         $('title-art').innerHTML = titleArt();
         $('bridges').addEventListener('click', (e) => {
             const at = e.target.dataset?.at;
-            if (at !== undefined) this.send({ type: 'place', at: Number(at) });
+            if (at !== undefined) this.tap(Number(at));
         });
         $('swap-color').addEventListener('click', () => this.send({ type: 'swap' }));
     }
 
+    // 1回目は薄く下見を置き、同じ所をもう一度押すと架ける（別の所を押すと下見が移る）
+    tap(at) {
+        if (!this.myTurn) return;
+        if (this.pending === at) return this.send({ type: 'place', at });
+        this.pending = at;
+        music.play('select');
+        this.draw();
+    }
+
     resetBoard() {
+        this.pending = null;
         this.hint = null;
         this.sent = false;
     }
@@ -51,6 +61,7 @@ export default class UI extends BaseUI {
     send(command) {
         if (!this.myTurn) return;
         this.sent = true;
+        this.pending = null;
         this.hint = null;
         this.controller.send(command);
     }
@@ -58,6 +69,8 @@ export default class UI extends BaseUI {
     render(fresh) {
         // 返事を待っていなければ、出来事のない更新（つなぎ直しで送った操作が失われたときなど）でも押せるように戻す
         if (fresh.length || !this.controller?.awaitingResponse) this.sent = false;
+        // 手が進んだら、下見は消す
+        if (fresh.length) this.pending = null;
         for (const e of fresh) {
             if (e.type === 'place') music.play('place');
             else if (e.type === 'swap') {
@@ -71,7 +84,7 @@ export default class UI extends BaseUI {
     draw() {
         const v = this.view;
         const winner = v.over ? v.players[v.winners[0]] : null;
-        $('bridges').innerHTML = boardSvg(v.size, v.owner, { last: v.last, path: v.path, pathColor: winner?.color ?? 0, hint: this.hint, playable: this.myTurn });
+        $('bridges').innerHTML = boardSvg(v.size, v.owner, { last: v.last, path: v.path, pathColor: winner?.color ?? 0, hint: this.hint, playable: this.myTurn, pending: this.myTurn ? this.pending : null, pendingColor: v.players[v.current].color });
         $('scoreboard').innerHTML = v.players.map(p => `<div class="who${!v.over && v.current === p.id ? ' active' : ''}" style="--c:${COLORS[p.color]}">
             <span class="nm"><i>${p.color === 0 ? '●' : '■'}</i>${escapeHtml(this.nameOf(p.id))}</span><span>${p.color === 0 ? '上下' : '左右'}</span></div>`).join('');
         let text = v.over ? this.resultTitle() : `${this.nameOf(v.current)}の番です`;
@@ -79,6 +92,7 @@ export default class UI extends BaseUI {
             const color = v.players[v.seat].color;
             text = `${COLOR_NAMES[color]}の番：${color === 0 ? '上と下' : '左と右'}をつなぎます`;
         }
+        if (this.myTurn && this.pending !== null) text = 'もう一度押すと橋を架けます';
         $('status').textContent = text;
         $('swap-color').hidden = !(v.canSwap && this.myTurn);
     }

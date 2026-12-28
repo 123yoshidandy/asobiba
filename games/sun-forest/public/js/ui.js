@@ -40,18 +40,36 @@ export default class UI extends BaseUI {
             const b = e.target.closest('button[data-act]');
             if (!b) return;
             if (b.dataset.act === 'seed') {
+                this.pending = null;
                 this.seeding = !this.seeding;
                 this.draw();
             } else this.send({ type: b.dataset.act, cell: this.selected });
         });
         $('shop').addEventListener('click', (e) => {
             const b = e.target.closest('button[data-size]');
-            if (b) this.send({ type: 'buy', size: Number(b.dataset.size) });
+            if (b) this.confirmed({ type: 'buy', size: Number(b.dataset.size) });
         });
-        $('pass').addEventListener('click', () => this.send({ type: 'pass' }));
+        $('pass').addEventListener('click', () => {
+            // できる手が残っていなければ、確かめずに終える
+            if (this.myTurn && !this.view.actions.some(a => a.type !== 'pass')) this.send({ type: 'pass' });
+            else this.confirmed({ type: 'pass' });
+        });
+    }
+
+    // 最初の配置・仕入れ・番を終える：1回目は下見、同じものをもう一度押すと決まる
+    confirmed(command) {
+        if (!this.myTurn) return;
+        const key = `${command.type}:${command.cell ?? command.size ?? ''}`;
+        if (this.pending?.key === key) return this.send(command);
+        this.pending = { key, ...command };
+        this.seeding = false;
+        this.hint = [];
+        music.play('select');
+        this.draw();
     }
 
     resetBoard() {
+        this.pending = null;
         this.selected = -1;
         this.seeding = false;
         this.hint = [];
@@ -65,6 +83,7 @@ export default class UI extends BaseUI {
     send(command) {
         if (!this.myTurn) return;
         this.sent = true;
+        this.pending = null;
         this.selected = -1;
         this.seeding = false;
         this.hint = [];
@@ -79,7 +98,7 @@ export default class UI extends BaseUI {
         if (!this.myTurn) return;
         this.hint = [];
         if (this.view.phase === 'setup') {
-            if (this.actions('place').some(a => a.cell === cell)) this.send({ type: 'place', cell });
+            if (this.actions('place').some(a => a.cell === cell)) this.confirmed({ type: 'place', cell });
             return;
         }
         if (this.seeding && this.actions('seed').some(a => a.from === this.selected && a.to === cell)) {
@@ -87,6 +106,7 @@ export default class UI extends BaseUI {
             return;
         }
         this.seeding = false;
+        this.pending = null;
         this.selected = cell;
         this.draw();
     }
@@ -101,6 +121,8 @@ export default class UI extends BaseUI {
     render(fresh) {
         // 返事を待っていなければ、出来事のない更新（つなぎ直しで送った操作が失われたときなど）でも押せるように戻す
         if (fresh.length || !this.controller?.awaitingResponse) this.sent = false;
+        // 手が進んだら、下見は消す
+        if (fresh.length) this.pending = null;
         for (const e of fresh) {
             if (e.type === 'collect') music.play('gain');
             else if (e.type === 'shine') {
@@ -114,13 +136,16 @@ export default class UI extends BaseUI {
 
     draw() {
         const v = this.view;
-        $('forest').innerHTML = boardSvg(v.trees, v.sun, { targets: this.targets(), selected: this.selected, hint: this.hint });
+        const pending = this.myTurn ? this.pending : null;
+        const preview = pending?.type === 'place' ? { cell: pending.cell, seat: v.seat } : null;
+        $('forest').innerHTML = boardSvg(v.trees, v.sun, { targets: this.targets(), selected: this.selected, hint: this.hint, preview });
         $('scoreboard').innerHTML = v.players.map(p => `<div class="who${!v.over && v.current === p.id ? ' active' : ''}" style="--c:${SEAT_COLORS[p.id]}">
             <span class="nm"><i>${SEAT_MARKS[p.id]}</i>${escapeHtml(this.nameOf(p.id))}</span><span>光<b>${p.light}</b> 点<b>${p.points}</b></span></div>`).join('');
         const me = v.players[v.seat ?? v.current ?? 0];
         const top = v.tokens.map((t, i) => (t === null ? '' : `${'・'.repeat(i + 1)}${t}`)).filter(Boolean).join(' ');
         let text = v.over ? this.resultTitle() : `${this.nameOf(v.current)}の番です`;
         if (!v.over && v.current === v.seat) text = v.phase === 'setup' ? '白い枠の外周に、木を置きます' : this.seeding ? '種をまくマスを押します' : '自分の木を押すか、仕入れます';
+        if (pending) text = { place: '同じマスをもう一度押すと置きます', buy: 'もう一度押すと仕入れます', pass: 'もう一度押すと番を終えます' }[pending.type];
         $('status').textContent = `${text}（${v.over ? ROUNDS : v.round + 1}/${ROUNDS}）`;
         $('tokens').textContent = `切ると：${top}`;
         const tree = v.trees[this.selected];
@@ -133,9 +158,11 @@ export default class UI extends BaseUI {
             if (tree.size > 0) buttons.push(`<button type="button" class="btn secondary" data-act="seed" aria-pressed="${this.seeding}"${can('seed') ? '' : ' disabled'}>${this.seeding ? 'やめる' : '種（光1）'}</button>`);
         }
         $('cell-actions').innerHTML = buttons.join('') || `<span class="note">${spent ? 'このマスは、この番にもう使いました' : this.selected >= 0 ? `土 ${'・'.repeat(leafOf(this.selected))}` : ''}</span>`;
-        $('shop').innerHTML = SIZE_NAMES.map((name, size) => `<button type="button" class="buy" data-size="${size}"${this.actions('buy').some(a => a.size === size) ? '' : ' disabled'}>
-            <b>${name}</b><small>${me.prices[size] === null ? '品切れ' : `光${me.prices[size]}で仕入れ`}</small><small>手元 ${me.avail[size]}</small></button>`).join('');
+        $('shop').innerHTML = SIZE_NAMES.map((name, size) => `<button type="button" class="buy${pending?.type === 'buy' && pending.size === size ? ' pending' : ''}" data-size="${size}"${this.actions('buy').some(a => a.size === size) ? '' : ' disabled'}>
+            <b>${name}</b><small>${pending?.type === 'buy' && pending.size === size ? 'もう一度押す' : me.prices[size] === null ? '品切れ' : `光${me.prices[size]}で仕入れ`}</small><small>手元 ${me.avail[size]}</small></button>`).join('');
         $('pass').disabled = !this.actions('pass').length;
+        $('pass').textContent = pending?.type === 'pass' ? 'もう一度押して終える' : '番を終える';
+        $('pass').classList.toggle('pending', pending?.type === 'pass');
         $('controls').style.visibility = v.seat === null || v.over ? 'hidden' : '';
     }
 
