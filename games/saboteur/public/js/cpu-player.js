@@ -13,7 +13,8 @@
  * お邪魔者：道がゴールから遠いうちは、金鉱掘りのふりをすることが多い。近づくほど、行き止まり・壊す・落盤で邪魔をする
  *
  * 強さはタイトルで選ぶ（既定はふつう）
- * - easy（やさしい）：1手ごとに85% は通る手からでたらめに選び、残りの15% だけふつうと同じ判断をする
+ * - easy（やさしい）：始めたばかりの人のような打ち方。お邪魔者になっても邪魔のしかたが分からず、金鉱掘りのつもりで打つ。
+ *   道と修理を先に考え、そのなかで4割はでたらめに選ぶ
  * - normal（ふつう）：評価に揺れがあり、ときどき2番目の手を選ぶ（強すぎないように）
  * - strong（つよい）：揺れがほとんどなく、金鉱掘りのときは、この手でゴールに道がつながるなら取りにいく（見つけた人が金を先に選べる）
  */
@@ -25,7 +26,7 @@ import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
-    easy: { noise: 0.5, secondBest: 0.2, disguise: 0.7, randomRate: 0.85 },
+    easy: { poor: 0.4 },        // poor：金鉱掘りのつもりで道を先に置く。値は、でたらめに選ぶ割合
     normal: { noise: 0.5, secondBest: 0.2, disguise: 0.7 },
     strong: { noise: 0.05, secondBest: 0, disguise: 0.5, finder: 8 },
     random: { random: true } // 通る手からでたらめに選ぶ（強さを測る比較用）
@@ -135,8 +136,9 @@ export function suggest(game, seat) {
 export function chooseCpuCommand(game, seat = game.current, profile = PROFILES.normal) {
     const view = createGameView(game, seat, { since: game.logTotal });
     const random = cpuRandom(game, seat);
+    if (profile.poor) return poorCommand(view, random, profile);
     const candidates = candidateActions(view, random, profile);
-    if (profile.random || (profile.randomRate && random() < profile.randomRate)) {
+    if (profile.random) {
         // 出せるカードがなければ、捨てる手から選ぶ
         const playable = candidates.filter(c => !c.fallback);
         const pool = playable.length ? playable : candidates;
@@ -146,6 +148,15 @@ export function chooseCpuCommand(game, seat = game.current, profile = PROFILES.n
     candidates.sort((a, b) => b.score - a.score);
     if (candidates.length > 1 && random() < profile.secondBest) return candidates[1].command;
     return candidates[0].command;
+}
+
+// やさしいの手：役割を忘れて金鉱掘りのつもりで打つ。道・修理があればその中から、なければ全部の手から選ぶ
+function poorCommand(view, random, profile) {
+    const list = candidateActions({ ...view, role: 'digger' }, random, profile);
+    const roads = list.filter(c => c.command.type === 'path' || c.command.type === 'repair');
+    const pool = roads.length ? roads : list;
+    if (random() < profile.poor) return pool[Math.floor(random() * pool.length)].command;
+    return pool.reduce((best, c) => (c.score > best.score ? c : best)).command;
 }
 
 // CPU に1手打たせる。決めた手が断られたら、手札の先頭を捨てる（必ず前に進める）
