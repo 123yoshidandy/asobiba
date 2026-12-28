@@ -67,7 +67,7 @@ export default class UI {
         this.bindStatic();
         this.renderTitleArt();
         renderHelpPictures($('#help'));
-        window.addEventListener('resize', () => this.controller && this.renderHand());
+        window.addEventListener('resize', () => this.controller && this.view && this.renderPick());
     }
 
     // ---- 画面の切り替え ----
@@ -231,8 +231,7 @@ export default class UI {
             } else if (act === 'clear') {
                 music.play('cancel');
                 this.clearPick();
-                this.renderHand();
-                this.renderActions();
+                this.renderPick();
             } else if (act === 'next' && this.canPlay()) {
                 this.nextCandidate();
             }
@@ -301,8 +300,7 @@ export default class UI {
         }
         music.play('select');
         this.cand = null;
-        this.renderHand();
-        this.renderActions();
+        this.renderPick();
     }
 
     // 「候補」で順に選ぶ組み合わせ。弱いほうから（爆弾は最後）。選んだ札があれば、それを含むものだけ
@@ -324,8 +322,7 @@ export default class UI {
         this.cand.index = (this.cand.index + 1) % list.length;
         this.picked = [...play.cards];
         music.play('select');
-        this.renderHand();
-        this.renderActions();
+        this.renderPick();
     }
 
     showHint() {
@@ -336,8 +333,14 @@ export default class UI {
         this.hint = { at: this.controller.game.commands.length, command };
         this.picked = command.type === 'play' ? [...command.cards] : command.type === 'give' ? [command.card] : [];
         this.cand = null;
+        this.renderPick();
+    }
+
+    // 札の選びだけが変わったときの描き直し。描き直すと印が消えるので、付け直す
+    renderPick() {
         this.renderHand();
         this.renderActions();
+        this.markHint();
     }
 
     markHint() {

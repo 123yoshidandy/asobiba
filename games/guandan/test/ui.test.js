@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeAll } from 'vitest';
+import { makeGame } from './helpers.js';
 
 const els = new Map();
 const el = (id) => {
@@ -21,5 +22,21 @@ describe('結果の窓', () => {
         ui.view = { phase: 'end', you: null, winners: [0, 2], levels: [3, 2], round: 4, players };
         ui.showResult();
         expect(el('#again').hidden).toBe(true);
+    });
+});
+
+describe('ヒントの印', () => {
+    it('ヒントを押すと、描き直したあとに、おすすめの札とボタンに印を付ける', () => {
+        const ui = Object.create(UI.prototype);
+        const order = [];
+        const game = makeGame(1);
+        const you = game.actors()[0];
+        Object.assign(ui, {
+            controller: { isOnline: false, game }, view: { you }, canPlay: () => true, canGive: () => false,
+            renderHand: () => order.push('hand'), renderActions: () => order.push('actions'), markHint: () => order.push('mark')
+        });
+        ui.showHint();
+        expect(ui.hint.command.type).toBeTruthy();
+        expect(order).toEqual(['hand', 'actions', 'mark']);
     });
 });
