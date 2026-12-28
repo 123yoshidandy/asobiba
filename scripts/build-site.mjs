@@ -23,6 +23,7 @@ import {
     PLAYER_MIN, MANY_PLAYERS, timeLevels, weightLevels,
     normalize, compareByReading, hasReading, searchKeywords, SUBGENRE_GROUPS
 } from './portal/filter.js';
+import { preloadPage } from './lib/module-preload.mjs';
 import { writeFeedbackPage } from './feedback/page.mjs';
 import { injectVariantOpener, variantChoices } from './portal/variant-choices.mjs';
 import { listGames, publicDirOf } from './lib/games.mjs';
@@ -708,6 +709,10 @@ ${cards}
 
 // GitHub のアカウントなしで要望・不具合を送るページ _site/feedback/（scripts/feedback/。docs/feedback.md）
 writeFeedbackPage(site, { games: entries.map(({ game, name }) => ({ game, name })) });
+
+// 各ゲームの写しの index.html に、import でたどる JS の先読みを足す（scripts/lib/module-preload.mjs。元のファイルは変えない）
+const preloads = games.map((game) => preloadPage(join(site, game)));
+console.log(`先読み（modulepreload）を足しました：1本あたり最大 ${Math.max(0, ...preloads.map((p) => p.count))} 件、合計 ${Math.round(preloads.reduce((sum, p) => sum + p.bytes, 0) / 1024)}KB`);
 
 console.log(`${entries.length} 本を _site/ に集めました`);
 const unadded = entries.filter((e) => !added[e.game]).map((e) => e.game);
