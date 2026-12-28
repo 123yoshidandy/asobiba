@@ -31,7 +31,7 @@ export const MIN_PLAYERS = 2;
 
 // その都市に家を建てられない理由（建てられるなら null）。画面も同じ判定で理由を出す
 export function buildProblem({ city, houses, seat, buildable, housesLeft, affordable }) {
-    if (!CITY[city] || city === ROME) return '都市を選んでください';
+    if (!Object.hasOwn(CITY, city) || city === ROME) return '都市を選んでください';
     if (!buildable.includes(city)) return houses[city]?.includes(seat) ? 'その都市には家があります' : '植民者のいる道の端の都市にだけ建てられます';
     if (housesLeft <= 0) return '家が残っていません';
     return affordable ? null : '品かお金が足りません';
@@ -332,7 +332,7 @@ export default class Game {
     // { type: 'build', city }
     build(seat, { city }) {
         const p = this.players[seat];
-        const cost = CITY[city] && city !== ROME ? this.buildCost(city) : null;
+        const cost = Object.hasOwn(CITY, city) && city !== ROME ? this.buildCost(city) : null;
         const problem = buildProblem({
             city, houses: this.houses, seat, buildable: this.buildableCities(seat), housesLeft: this.housesLeft(seat), affordable: Boolean(cost) && this.canPay(p, cost)
         });

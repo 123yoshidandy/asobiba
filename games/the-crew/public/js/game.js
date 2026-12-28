@@ -37,8 +37,9 @@ export function trickWinner(plays) {
 
 // 通信できるカードか：色のカードで、その色の一番上・唯一・一番下のどれか
 export function commPosition(hand, card) {
+    if (!hand.includes(card)) return null;
     const c = parseCard(card);
-    if (c.suit === ROCKET || !hand.includes(card)) return null;
+    if (c.suit === ROCKET) return null;
     const same = hand.map(parseCard).filter(h => h.suit === c.suit).map(h => h.rank);
     if (same.length === 1) return 'single';
     if (c.rank === Math.max(...same)) return 'top';

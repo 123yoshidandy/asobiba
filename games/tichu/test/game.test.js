@@ -283,3 +283,11 @@ describe('記録と見え方', () => {
         expect(partnerOf(1)).toBe(3);
     });
 });
+
+describe('変な値の操作（竜の相手）', () => {
+    it('いない席の番号は、例外にせず断る', () => {
+        const g = playing([[], [], [], []], 1, { phase: 'dragon', dragonFrom: 1, pendingTrick: [] });
+        for (const to of [-1, -3, 4, 6]) expect(g.applyCommand(1, { type: 'dragon', to })).toBe(false);
+        expect(g.phase).toBe('dragon');
+    });
+});

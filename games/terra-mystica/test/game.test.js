@@ -312,3 +312,13 @@ describe('断る操作と記録の再現', () => {
         expect(JSON.stringify(again.state)).toBe(JSON.stringify(game.state));
     });
 });
+
+describe('変な値の操作（交換の名前）', () => {
+    it('用意していない名前は、例外にせず断る', () => {
+        const game = quickSetup(makeGame(['witches', 'nomads']));
+        const seat = game.waiting().seat;
+        const before = snapshot(game);
+        for (const kind of ['__proto__', 'constructor', 'toString']) expect(game.applyCommand(seat, { type: 'convert', kind })).toBe(false);
+        expect(snapshot(game)).toBe(before);
+    });
+});

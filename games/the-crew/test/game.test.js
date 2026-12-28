@@ -368,3 +368,11 @@ describe('入れ替わったカード', () => {
         expect(createGameView(game, 0).exchanged).toBe(null);
     });
 });
+
+describe('変な値の操作（通信のカード）', () => {
+    it('持っていない札の名前は、例外にせず断る', () => {
+        const game = rig(new Game(people(3), { seed: 2, mission: 1 }), [['blue3', 'pink1'], ['blue5', 'pink9'], ['green2', 'pink2']]);
+        for (const card of ['__proto__', 'constructor', 'zzz', null]) expect(game.applyCommand(0, { type: 'communicate', card })).toBe(false);
+        expect(game.comms[0]).toBeFalsy();
+    });
+});

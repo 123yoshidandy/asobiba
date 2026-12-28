@@ -381,7 +381,7 @@ function doNetwork(state, seat, { links }, out) {
     const ends = [];
     for (const id of links) {
         const link = LINK_BY_ID[id];
-        if (!link || !link.ends.every(e => inPlay(state, e))) fail('そのつながりは使いません');
+        if (!link || !Object.hasOwn(LINK_BY_ID, id) || !link.ends.every(e => inPlay(state, e))) fail('そのつながりは使いません');
         if (state.links[id] !== undefined) fail('そこにはもう引かれています');
         if (state.era === 'canal' ? !link.canal : !link.rail) fail(state.era === 'canal' ? 'そこには運河を引けません' : 'そこには鉄道を引けません');
         const net = networkOf(state, seat);
@@ -413,7 +413,7 @@ export function autoDevelopChoice(player) {
 
 function developOne(state, seat, industry, free, out) {
     const player = state.players[seat];
-    if (!INDUSTRIES[industry]) fail('開発する産業を選んでください');
+    if (typeof industry !== 'string' || !Object.hasOwn(INDUSTRIES, industry)) fail('開発する産業を選んでください');
     const level = nextLevel(player, industry);
     if (!level) fail('その産業のタイルは残っていません');
     if (tileDef(industry, level).noDevelop) fail('このタイル（電球の印）は開発で外せません');

@@ -483,3 +483,13 @@ describe('短い設定', () => {
         expect('short' in game.persist().options).toBe(false);
     });
 });
+
+describe('変な値の操作（都市の名前）', () => {
+    it('用意していない名前は、例外にせず断る', () => {
+        const game = newGame(3);
+        expect(game.applyCommand(0, { type: 'play', card: cardOf(game, 0, 'architect') })).toBe(true);
+        const before = snapshot(game);
+        for (const city of ['__proto__', 'constructor', 'toString']) expect(game.applyCommand(0, { type: 'build', city })).toBe(false);
+        expect(snapshot(game)).toBe(before);
+    });
+});

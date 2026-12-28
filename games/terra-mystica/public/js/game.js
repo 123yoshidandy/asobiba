@@ -1141,7 +1141,7 @@ export default class Game {
 
     checkConvert(seat, kind, n = 1) {
         const conv = CONVERSIONS[kind];
-        if (!conv) return { ok: false, reason: 'その交換はありません' };
+        if (!conv || !Object.hasOwn(CONVERSIONS, kind)) return { ok: false, reason: 'その交換はありません' };
         if (!Number.isInteger(n) || n < 1 || n > 30) return { ok: false, reason: '数が正しくありません' };
         const p = this.players[seat];
         if (conv.only && p.faction !== conv.only) return { ok: false, reason: 'その交換はできません' };

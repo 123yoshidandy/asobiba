@@ -377,3 +377,16 @@ describe('操作の受け付けと記録', () => {
         expect(view.state).not.toHaveProperty('rng');
     });
 });
+
+describe('変な値の操作（産業・つながりの名前）', () => {
+    it('用意していない名前は、例外にせず断って、何も変わらない', () => {
+        const game = makeGame();
+        const [card] = setTurn(game, 0, [indCard('cotton')]);
+        const before = snapshot(game);
+        for (const name of ['__proto__', 'constructor', 'toString']) {
+            expect(game.applyCommand(0, { type: 'develop', card: card.id, industries: [name] })).toBe(false);
+            expect(game.applyCommand(0, { type: 'network', card: card.id, links: [name] })).toBe(false);
+        }
+        expect(snapshot(game)).toBe(before);
+    });
+});

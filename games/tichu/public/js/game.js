@@ -282,7 +282,7 @@ export default class Game {
     // { type: 'dragon', to }：竜で取った場を渡す相手
     giveDragon(seat, { to }) {
         if (this.phase !== 'dragon' || seat !== this.dragonFrom) return this.fail('竜の場を渡す場面ではありません');
-        if (!Number.isInteger(to) || teamOf(to) === teamOf(seat)) return this.fail('相手のどちらかを選んでください');
+        if (!Number.isInteger(to) || !this.players[to] || teamOf(to) === teamOf(seat)) return this.fail('相手のどちらかを選んでください');
         const cards = this.pendingTrick;
         this.pendingTrick = null;
         this.won[to].push(...cards);
