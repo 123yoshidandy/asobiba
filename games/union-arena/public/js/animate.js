@@ -13,8 +13,20 @@ const FLYER = 'union-flyer';
 const BACK = '<span class="card back"></span>';
 const BACK_SIZE = { width: 34, height: 47 };
 
-// 飛んでいる札の行き先（uid）。描き直しても隠しておき、二重に見えないようにする
-const hidden = new Set();
+// 飛んでいる札の行き先の uid → 飛ばしている複製。描き直しても行き先は隠しておき、二重に見えないようにする
+const flights = new Map();
+
+// 飛んでいる途中の札を、次の動きが来たら着地させる（複製を消して、本物を見せる）
+function land(table, uid) {
+    if (!flights.has(uid)) return;
+    flights.get(uid)?.remove();
+    flights.delete(uid);
+    const el = cardAt(table, uid);
+    if (el) el.style.visibility = '';
+}
+
+// 札の HTML から、番号と、飛ぶ間だけ付けた非表示を外す（付いたまま複製すると、複製も見えない）
+const bare = (el) => el.outerHTML.replace(/ data-uid="\d+"/, '').replace(/visibility: hidden;?/, '');
 
 const cardAt = (table, uid) => table.querySelector(`[data-uid="${uid}"]`);
 
@@ -22,13 +34,13 @@ export function snapshot(table) {
     const cards = new Map();
     table.querySelectorAll('[data-uid]').forEach((el) => {
         const rect = Motion.rectOf(el);
-        if (rect) cards.set(el.dataset.uid, { rect, html: el.outerHTML.replace(/ data-uid="\d+"/, ''), parent: el.parentElement.className });
+        if (rect) cards.set(el.dataset.uid, { rect, html: bare(el), parent: el.parentElement.className });
     });
     return cards;
 }
 
 export function rehide(table) {
-    for (const uid of hidden) {
+    for (const uid of flights.keys()) {
         const el = cardAt(table, uid);
         if (el) el.style.visibility = 'hidden';
     }
@@ -36,7 +48,7 @@ export function rehide(table) {
 
 // 対局を離れるとき
 export function reset() {
-    hidden.clear();
+    flights.clear();
     globalThis.document?.querySelectorAll(`.${FLYER}`).forEach((el) => el.remove());
 }
 
@@ -52,17 +64,26 @@ export function animate(table, before, moves, you) {
     const took = (ms) => { longest = Math.max(longest, ms); };
     const spot = (seat, selector) => Motion.rectOf(table.querySelector(`.head[data-seat="${seat}"] ${selector}`));
     const flown = new Set();
+    for (const move of moves) if (move.uid !== undefined) land(table, String(move.uid));
 
     const fly = (from, to, content, { uid = null, size = null, delay = 0 } = {}) => {
         if (!from || !to) return;
         if (uid !== null) {
-            hidden.add(uid);
+            flights.set(uid, null);
             rehide(table);
         }
         took(FLY_MS + delay);
-        Motion.fly(from, to, { content, size, delay, duration: FLY_MS, className: FLYER }).then(() => {
-            if (uid === null) return;
-            hidden.delete(uid);
+        const last = globalThis.document?.body.lastElementChild;
+        const landed = Motion.fly(from, to, { content, size, delay, duration: FLY_MS, className: FLYER });
+        if (uid === null) return;
+        // Motion.fly は複製を body の最後に足す
+        const added = globalThis.document?.body.lastElementChild;
+        const flyer = added && added !== last ? added : null;
+        flights.set(uid, flyer);
+        landed.then(() => {
+            // 途中で着地させたあとに次が飛んでいたら、そちらに任せる
+            if (flights.get(uid) !== flyer) return;
+            flights.delete(uid);
             const el = cardAt(table, uid);
             if (el) el.style.visibility = '';
         });
@@ -87,7 +108,7 @@ export function animate(table, before, moves, you) {
             flown.add(uid);
             // 自分の手札から出したときは、押した札が飛ぶ。そうでなければ、出した人の手札の数の所から
             if (old) fly(old.rect, to, ghost(old.html, old.parent, old.rect.height), { uid });
-            else fly(spot(move.seat, '.stat-hand'), to, ghost(el.outerHTML.replace(/ data-uid="\d+"/, ''), el.parentElement.className, to?.height), { uid, size: to });
+            else fly(spot(move.seat, '.stat-hand'), to, ghost(bare(el), el.parentElement.className, to?.height), { uid, size: to });
             if (move.kind === 'raid') run(el, [{ transform: 'scale(1.18)' }, { transform: 'scale(1)' }], TURN_MS, FLY_MS);
             break;
         }
