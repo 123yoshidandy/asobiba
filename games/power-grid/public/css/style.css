@@ -133,6 +133,9 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .market .actual + .future { margin-left: 5px; }
 .phase { display: flex; flex-direction: column; justify-content: center; gap: 4px; height: 96px; padding: 4px 6px; border-radius: 10px; background: rgba(0, 0, 0, .22); box-shadow: inset 0 0 0 1px var(--panel-line); }
 .phase .row { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+/* 画面の外の建て先へ寄せるボタン */
+.phase .more { min-width: 0; min-height: 44px; margin-right: auto; padding: 0 8px; font-size: 12px; white-space: nowrap; }
+.phase .more[hidden] { display: none; }
 .phase .hint { flex: 1; min-width: 0; margin: 0; font-size: 13px; line-height: 1.4; }
 .phase .lot { display: flex; align-items: center; gap: 8px; font-size: 13px; }
 .phase .big { color: var(--gold); font-family: var(--logo); font-size: 22px; }
@@ -332,9 +335,10 @@ dialog h2:focus-visible { outline: none; }
 @media (max-width: 440px) {
     .bar { gap: 4px; }
     .bar .icon-btn { width: 32px; padding: 0; }
-    .status { gap: 4px; padding-left: 2px; font-size: 12px; }
-    .status .round { padding: 1px 3px; font-size: 11px; }
-    .status .phase-name + .who { display: none; } /* 番の人は、下の札の枠で分かる */
+    /* 帯の高さは変えず、2段にする（上：巡とフェーズ、下：だれの番か） */
+    .status { display: grid; grid-template-columns: auto minmax(0, auto); justify-content: start; align-content: center; column-gap: 4px; row-gap: 1px; padding-left: 2px; font-size: 11px; line-height: 14px; }
+    .status .round { padding: 0 3px; font-size: 11px; }
+    .status .who { grid-column: 1 / -1; grid-row: 2; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
     .res-row { gap: 2px; }
     .res-row .step { width: 24px; }
 }

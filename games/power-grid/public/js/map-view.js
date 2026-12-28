@@ -18,6 +18,10 @@ const TAP_PX = 22;
 const PICK_PX = 26;          // 都市の丸がこの直径（px）以上なら、その都市をそのまま選ぶ
 const DRAG_PX = 8;
 const HOME_SCALE = 0.92;   // 開いたときの倍率（画面の px / 地図の座標）。都市名と費用（11）が10px になる
+const FOCUS_SCALE = 0.82;  // 建てる番で、候補を多く入れるために下げる下限。字は9px
+// 都市の中心から、名前と費用の札が収まる余白（地図の座標）と、地図に重ねた表示やボタンの分（px）
+const AROUND = { left: 34, right: 46, top: 28, bottom: 32 };
+const COVER = { x: 40, y: 40 };
 
 const el = (name, attrs = {}) => {
     const node = document.createElementNS(NS, name);
@@ -26,9 +30,11 @@ const el = (name, attrs = {}) => {
 };
 
 export default class MapView {
-    constructor(root, { onPick } = {}) {
+    constructor(root, { onPick, onView } = {}) {
         this.root = root;
         this.onPick = onPick;
+        this.onView = onView;
+        this.seen = new Set(); // 建てる番で、寄せて見せた候補
         this.svg = el('svg', { class: 'map-svg', role: 'img', 'aria-label': '地図' });
         this.layers = {};
         ['links', 'costs', 'cities', 'houses', 'marks'].forEach(name => {
@@ -178,6 +184,68 @@ export default class MapView {
         this.apply();
     }
 
+    // seed の都市を入れて、安い順に入るだけ足したときの都市の並びと中心
+    group(ids, seed, scale) {
+        const w = (this.cw - COVER.x) / scale - AROUND.left - AROUND.right;
+        const h = (this.ch - COVER.y) / scale - AROUND.top - AROUND.bottom;
+        let { x: x0, y: y0 } = this.pos[seed];
+        let [x1, y1] = [x0, y0];
+        const list = [seed];
+        for (const id of ids) {
+            if (id === seed) continue;
+            const p = this.pos[id];
+            const box = [Math.min(x0, p.x), Math.max(x1, p.x), Math.min(y0, p.y), Math.max(y1, p.y)];
+            if (box[1] - box[0] > w || box[3] - box[2] > h) continue;
+            [x0, x1, y0, y1] = box;
+            list.push(id);
+        }
+        return { list, x: (x0 + x1 + AROUND.right - AROUND.left) / 2, y: (y0 + y1 + AROUND.bottom - AROUND.top) / 2 };
+    }
+
+    // 候補 pick（{ city: 費用 }）のうち、安いものがなるべく多く見える所へ寄せる。seeds はそのうち必ず1つは入れる都市
+    focus(pick, seeds = Object.keys(pick)) {
+        const base = Math.min(this.cw / this.bw, this.ch / this.bh);
+        const ids = Object.keys(pick).filter(id => this.pos[id]).sort((a, b) => pick[a] - pick[b]);
+        if (!base || !ids.length) return false;
+        const from = ids.filter(id => seeds.includes(id));
+        const total = (g) => g.list.reduce((a, id) => a + pick[id], 0) / g.list.length;
+        const best = (scale) => from.map(seed => this.group(ids, seed, scale))
+            .reduce((a, b) => (b.list.length > a.list.length || (b.list.length === a.list.length && total(b) < total(a)) ? b : a));
+        const near = Math.max(HOME_SCALE, base);
+        const far = Math.max(FOCUS_SCALE, base);
+        let scale = near;
+        let found = best(near);
+        const wide = best(far);
+        if (wide.list.length > found.list.length) [scale, found] = [far, wide];
+        this.k = Math.min(MAX_ZOOM, Math.max(1, scale / base));
+        this.cx = found.x;
+        this.cy = found.y;
+        found.list.forEach(id => this.seen.add(id));
+        this.apply();
+        return true;
+    }
+
+    // 画面の外にある候補
+    outside(pick) {
+        if (!this.cw || !this.ch || !this.bw) return [];
+        const s = this.scale;
+        return Object.keys(pick).filter(id => {
+            const p = this.pos[id];
+            return p && (p.x < this.vx || p.x > this.vx + this.cw / s || p.y < this.vy || p.y > this.vy + this.ch / s);
+        });
+    }
+
+    // まだ見せていない候補（安い順）へ寄せる。ひと回りしたら、画面の外の候補から
+    showNext(pick) {
+        const out = this.outside(pick);
+        let rest = out.filter(id => !this.seen.has(id));
+        if (!rest.length) {
+            this.seen.clear();
+            rest = out;
+        }
+        if (rest.length) this.focus(pick, [rest.sort((a, b) => pick[a] - pick[b])[0]]);
+    }
+
     // 家が画面の外に建ったら、そこへ寄せる
     follow(houses) {
         const now = new Set(Object.entries(houses).flatMap(([city, seats]) => seats.map(seat => `${city}:${seat}`)));
@@ -214,6 +282,7 @@ export default class MapView {
         this.vy = this.cy - vh / 2;
         this.svg.setAttribute('viewBox', `${this.vx.toFixed(2)} ${this.vy.toFixed(2)} ${vw.toFixed(2)} ${vh.toFixed(2)}`);
         this.root.classList.toggle('zoomed', this.k > 1.01);
+        this.onView?.();
     }
 
     toMap(clientX, clientY) {

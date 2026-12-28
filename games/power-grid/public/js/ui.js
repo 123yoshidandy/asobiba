@@ -84,7 +84,7 @@ export default class UI {
         $('#symbols').innerHTML = symbolsSvg();
         $('#title-art').innerHTML = titleArtHtml();
         $('#help-body').innerHTML = helpHtml();
-        this.map = new MapView($('#map'), { onPick: (city) => this.pickCity(city) });
+        this.map = new MapView($('#map'), { onPick: (city) => this.pickCity(city), onView: () => this.updateMore() });
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。足りない席は CPU
         this.online = new NetplayLobby({
             title: '電力会社',
@@ -410,6 +410,7 @@ export default class UI {
             case 'buy': this.send({ type: 'buy', ...this.buy }); break;
             case 'build': if (this.selectedCity) this.send({ type: 'build', city: this.selectedCity }); break;
             case 'done': this.send({ type: 'done' }); break;
+            case 'next-city': this.map.showNext(this.buildPick(view)); break;
             case 'unpick':
                 this.selectedCity = null;
                 this.tapGuardUntil = performance.now() + TAP_GUARD_MS; // 同じ所に「終える」が出る
@@ -424,6 +425,15 @@ export default class UI {
         if (a?.current) return { min: a.current.high + 1, max: money };
         if (this.selectedPlant !== null) return { min: this.selectedPlant, max: money };
         return { min: 0, max: money };
+    }
+
+    // 画面の外にある建て先の数を、操作の欄のボタンに出す
+    updateMore() {
+        const button = document.querySelector('#phase [data-act="next-city"]');
+        if (!button || !this.view) return;
+        const count = this.map.outside(this.buildPick(this.view)).length;
+        button.hidden = count === 0;
+        button.textContent = `ほか${count}都市`;
     }
 
     buildPick(view) {
@@ -460,11 +470,11 @@ export default class UI {
         this.map.setMap(view.mapId, view.regions);
         const pick = view.phase === 'build' && this.myAct(view) ? this.buildPick(view) : {};
         this.map.render({ houses: view.houses, pick, selected: this.selectedCity });
-        // 自分が建てる番になったら、自分の都市（まだなければ、いちばん安い建て先）へ寄せる
+        // 自分が建てる番になったら、安い建て先がなるべく多く見える所へ寄せる（建て先がなければ、自分の都市）
         const building = view.phase === 'build' && this.myAct(view);
         if (building && !this.building) {
-            const mine = this.myCities(view);
-            this.map.lookAt(mine.length ? mine : Object.keys(pick).sort((a, b) => pick[a] - pick[b]).slice(0, 1));
+            this.map.seen.clear();
+            if (!this.map.focus(pick)) this.map.lookAt(this.myCities(view));
         }
         this.building = building;
         this.renderStatus(view);
@@ -667,10 +677,11 @@ export default class UI {
                 const pick = this.buildPick(view);
                 const city = this.selectedCity;
                 const label = city ? `${MAPS[view.mapId].cities.find(c => c.id === city).name}：${pick[city]}` : (Object.keys(pick).length ? '建てる都市を地図で選ぶ（光る都市・数は費用）' : '建てられる都市がない');
-                html = `<p class="hint">${label}</p><div class="row"><span class="hint">所持 ${me.money}</span><button class="btn primary" data-act="build"${city ? '' : ' disabled'}>建てる</button>${city ? '<button class="btn secondary" data-act="unpick">選び直す</button>' : '<button class="btn secondary" data-act="done">終える</button>'}</div>`;
+                html = `<p class="hint">${label}</p><div class="row"><span class="hint">所持 ${me.money}</span><button type="button" class="btn secondary more" data-act="next-city" hidden></button><button class="btn primary" data-act="build"${city ? '' : ' disabled'}>建てる</button>${city ? '<button class="btn secondary" data-act="unpick">選び直す</button>' : '<button class="btn secondary" data-act="done">終える</button>'}</div>`;
             } else html = `<p class="hint">${this.name(view, view.actors[0])}が都市を建てています</p>${this.resourceSummary(view)}`;
         }
         $('#phase').innerHTML = html;
+        this.updateMore();
         $('#hint').disabled = !this.myAct(view) || view.phase === 'end';
         $('#hint').hidden = Boolean(this.controller?.isOnline) || view.phase === 'end'; // ヒントはローカル対戦だけ
         // 終局のあとは、使えなくなるヒントの代わりに「結果」を出す（結果を閉じて盤を見ても戻れる）
