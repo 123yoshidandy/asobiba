@@ -7,7 +7,7 @@
  * - 評価：芸者ごとに、置いた枚数と見込みの差から好意を得る確率を出し、点数・人数と、11点・4人に届く見込みを点数にする
  * - 贈り物・競争は、相手が自分にいちばん不利なものを選ぶとみなして評価する。選ぶ側に回ったら、いちばん有利なものを選ぶ
  * - やさしい：ほとんど通る手からでたらめに選び、ときどき（sensible の割合で）ふつうの手を選ぶ
- * - ふつう：評価に揺れがあり、ときどき2番目以下の手を選ぶ。つよい：揺れも誤りもない
+ * - ふつう：評価に揺れがあり、ときどき2番目以下の手を選ぶ。つよい：揺れも誤りもなく、見込みの重み（STRONG_WEIGHTS）も違う
  */
 
 import { GEISHA, ACTIONS, ACTION_SIZES, countOf } from './game.js';
@@ -15,10 +15,20 @@ import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
+// 見込みの重み。どれも「これから」をどう数えるか
+//   draw：これから引くカードを、自分が使える分として数える割合
+//   keep・pass：手札が、自分の側・相手の側に置かれると見込む割合にかける
+//   gain：相手の贈り物・競争から、自分の側に来る枚数にかける
+//   hidden：相手の伏せた秘密を、何枚分と見るか
+//   sharp：枚数の差を、好意を得る確率にする傾き（大きいほど、差を決まったものとみる）
+const BASE_WEIGHTS = { draw: 1, keep: 1, pass: 1, gain: 0.8, hidden: 1, sharp: 2.4 };
+// つよい：まだ来ていないカードは当てにせず、伏せた秘密を重く見て、先のことは決めつけない
+const STRONG_WEIGHTS = { draw: 0.15, keep: 0.7, pass: 0.85, gain: 1, hidden: 1.5, sharp: 1.4 };
+
 export const PROFILES = {
     easy: { random: true, sensible: 0.15 },  // 通る手からでたらめに選ぶ。15% だけ、ふつうの手を選ぶ
     normal: { noise: 0.9, mistake: 0.1 },
-    strong: { noise: 0, mistake: 0 },   // 揺れのない設定（つよい・ヒントにも使う）
+    strong: { noise: 0, mistake: 0, weights: STRONG_WEIGHTS },   // 揺れのない設定（つよい・ヒントにも使う）
     random: { random: true }            // 通る手からでたらめに選ぶ（強さを測る比較用。選べる強さではない）
 };
 export const LEVELS = ['easy', 'normal', 'strong'];
@@ -71,7 +81,7 @@ export function readState(view, seat) {
 }
 
 // 自分から見た良さ（大きいほど良い）
-export function evaluate(state) {
+export function evaluate(state, weights = BASE_WEIGHTS) {
     const { hand, myPlaced, oppPlaced, myLeft, oppLeft, unknown, favor, seat } = state;
     const unknownTotal = Math.max(1, sum(unknown));
     const handTotal = sum(hand);
@@ -80,17 +90,17 @@ export function evaluate(state) {
     const myKeep = myHandle ? sum(myLeft.map(a => KEEP[a])) / myHandle : 0;
     const myGive = myHandle ? sum(myLeft.map(a => GIVE[a])) / myHandle : 0;
     // 相手：見えていないカードから、これから相手の側に置く枚数（伏せた秘密も含む）と、こちらに渡す枚数
-    const oppKeep = sum(oppLeft.map(a => KEEP[a])) + (state.oppSecretHidden ? 1 : 0);
+    const oppKeep = sum(oppLeft.map(a => KEEP[a])) + (state.oppSecretHidden ? weights.hidden : 0);
     const oppGive = sum(oppLeft.map(a => GIVE[a]));
     const left = myLeft.length + oppLeft.length;
-    const sharpness = 2.4 / (1 + 0.3 * left);
+    const sharpness = weights.sharp / (1 + 0.3 * left);
 
     let myPoints = 0, oppPoints = 0, myCount = 0, oppCount = 0;
     GEISHA.forEach((geisha, g) => {
         const share = unknown[g] / unknownTotal;
-        const mine = hand[g] + share * myLeft.length;
-        const expectMe = myPlaced[g] + mine * myKeep + share * oppGive * 0.8;
-        const expectOpp = oppPlaced[g] + mine * myGive + share * oppKeep;
+        const mine = hand[g] + share * myLeft.length * weights.draw;
+        const expectMe = myPlaced[g] + mine * myKeep * weights.keep + share * oppGive * weights.gain;
+        const expectOpp = oppPlaced[g] + mine * myGive * weights.pass + share * oppKeep;
         const bias = favor[g] === seat ? TIE_BIAS : favor[g] === 1 - seat ? -TIE_BIAS : 0;
         const p = sigmoid(sharpness * (expectMe - expectOpp + bias) * 1.6);
         myPoints += p * geisha.value;
@@ -119,8 +129,8 @@ function afterOffer(state, action, cards, options, index) {
 }
 
 // 相手は自分にいちばん不利なものを選ぶとみなす（相手も読み違えるので、平均も少し混ぜる）
-function offerScore(state, action, cards, options) {
-    const scores = options.map((_, i) => evaluate(afterOffer(state, action, cards, options, i)));
+function offerScore(state, action, cards, options, weights) {
+    const scores = options.map((_, i) => evaluate(afterOffer(state, action, cards, options, i), weights));
     return Math.min(...scores) * 0.8 + sum(scores) / scores.length * 0.2;
 }
 
@@ -150,7 +160,7 @@ function splits([a, b, c, d]) {
 }
 
 // 通る手を並べ、評価を付ける
-export function candidateActions(view, seat) {
+export function candidateActions(view, seat, weights = BASE_WEIGHTS) {
     const state = readState(view, seat);
     if (view.phase === 'choose') {
         const offer = view.pending;
@@ -159,7 +169,7 @@ export function candidateActions(view, seat) {
             const next = clone(state);
             option.forEach(c => { next.myPlaced[c]++; });
             options.forEach((other, i) => { if (i !== index) other.forEach(c => { next.oppPlaced[c]++; }); });
-            return { command: { type: 'pick', index }, score: evaluate(next) };
+            return { command: { type: 'pick', index }, score: evaluate(next, weights) };
         });
     }
     const list = [];
@@ -169,14 +179,14 @@ export function candidateActions(view, seat) {
             if (action === 'secret') {
                 const next = afterUse(state, action, cards);
                 next.myPlaced[cards[0]]++;
-                list.push({ command: { type: 'secret', card: cards[0] }, score: evaluate(next) });
+                list.push({ command: { type: 'secret', card: cards[0] }, score: evaluate(next, weights) });
             } else if (action === 'discard') {
-                list.push({ command: { type: 'discard', cards }, score: evaluate(afterUse(state, action, cards)) });
+                list.push({ command: { type: 'discard', cards }, score: evaluate(afterUse(state, action, cards), weights) });
             } else if (action === 'gift') {
-                list.push({ command: { type: 'gift', cards }, score: offerScore(state, action, cards, cards.map(c => [c])) });
+                list.push({ command: { type: 'gift', cards }, score: offerScore(state, action, cards, cards.map(c => [c]), weights) });
             } else {
                 splits(cards).forEach(groups => {
-                    list.push({ command: { type: 'compete', groups }, score: offerScore(state, action, cards, groups) });
+                    list.push({ command: { type: 'compete', groups }, score: offerScore(state, action, cards, groups, weights) });
                 });
             }
         });
@@ -187,7 +197,7 @@ export function candidateActions(view, seat) {
 export function chooseCpuCommand(game, seat = game.actor(), profile = PROFILES.normal) {
     const view = createGameView(game, seat, { since: game.logTotal, events: false });
     const random = cpuRandom(game, seat);
-    const candidates = candidateActions(view, seat);
+    const candidates = candidateActions(view, seat, profile.weights);
     if (candidates.length === 0) return null;
     if (profile.random) {
         if (!(profile.sensible > 0 && random() < profile.sensible)) return candidates[Math.floor(random() * candidates.length)].command;

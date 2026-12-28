@@ -66,7 +66,8 @@ describe('CPU', () => {
         const strongVsNormal = runMatches({ games: 300, a: 'strong', b: 'normal' });
         const normalVsEasy = runMatches({ games: 100, a: 'normal', b: 'easy' });
         expect(strongVsNormal.stuck + normalVsEasy.stuck).toBe(0);
-        expect(strongVsNormal.wins[0]).toBeGreaterThan(strongVsNormal.wins[1]);
+        // 40000試合で測った 76.4% から、300試合の誤差の幅（約5%）を引いた所を下限にする
+        expect(strongVsNormal.wins[0] / strongVsNormal.finished).toBeGreaterThan(0.71);
         expect(normalVsEasy.wins[0]).toBeGreaterThan(normalVsEasy.wins[1] * 2);
     });
 
