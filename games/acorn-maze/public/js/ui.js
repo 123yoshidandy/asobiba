@@ -104,6 +104,7 @@ export default class UI extends Shell {
                 music.play('pay');
                 vibrate(MISS);
                 this.addLog('つかまった');
+                this.toast(`つかまった！ 残り ${this.state.lives}`);
                 break;
             case 'stage':
                 music.play('turn');

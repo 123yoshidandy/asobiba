@@ -465,6 +465,7 @@ export default class UI {
                 music.play('miss');
                 vibrate(MISS);
                 this.addLog(`ボールを落とした（ライフ ${event.lives}）`);
+                this.toast(event.lives > 0 ? `ボールを落とした！ 残り ${event.lives}` : 'ボールを落とした！ ライフがなくなった');
                 break;
             case 'clear':
                 // 途中でやめても次のステージを選べるように、到達したステージだけ先に残す（オンラインは数えない）
