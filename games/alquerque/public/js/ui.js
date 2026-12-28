@@ -22,7 +22,7 @@ import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 import { withClockUI, clockSetting } from './clock-ui.js';
 import { FISCHER_PRESETS } from './clock-kit.js';
-import { cpuLevelSetting } from './cpu-levels.js';
+import { cpuLevelSetting, mountLevelNote } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'alquerque.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
@@ -56,6 +56,7 @@ const TITLE_PICKS = [0, 3, 1, 2, 4, 1, 0, 2];
 class UI {
     constructor() {
         this.settings = loadSettings();
+        mountLevelNote(globalThis.document?.querySelector('#cpu-level'));
         this.controller = null;
         this.hintCmd = null;
         this.view = null;

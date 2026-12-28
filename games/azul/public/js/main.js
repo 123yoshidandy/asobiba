@@ -18,6 +18,7 @@ import { preventZoom, registerServiceWorker } from './pwa.mjs';
 import * as Motion from './motion/motion.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { notifyBrokenSave } from './safe-storage.js';
+import { mountLevelNote } from './cpu-levels.js';
 
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
 const HUMAN_NAME = () => currentUser() || 'あなた';
@@ -700,6 +701,7 @@ function init() {
         storage.save('settings', app.settings);
         renderTitle();
     });
+    mountLevelNote($('#level-select'));
     $('#level-select').addEventListener('click', event => {
         const button = event.target.closest('button');
         if (!button) return;

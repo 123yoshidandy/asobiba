@@ -23,6 +23,7 @@ import { withClockUI, clockSetting } from './clock-ui.js';
 import { FISCHER_PRESETS } from './clock-kit.js';
 import { createGameView } from './game-view.js';
 import { createReview, replayViews, reviewStepOf, reviewLabel, reviewButtonHtml } from './review-kit.js';
+import { mountLevelNote } from './cpu-levels.js';
 
 const SETTINGS_KEY = 'backgammon.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
@@ -57,6 +58,7 @@ function saveSettings(settings) {
 class UI {
     constructor() {
         this.settings = loadSettings();
+        mountLevelNote(globalThis.document?.querySelector('#level'));
         this.controller = null;
         this.view = null;
         this.queue = [];

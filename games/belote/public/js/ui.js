@@ -18,6 +18,7 @@ import { symbolsSvg, suitIcon, cardHtml, backHtml } from './art.js';
 import { fly, rectOf, reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
+import { mountLevelNote } from './cpu-levels.js';
 
 const GAME = 'belote';
 const SETTINGS_KEY = 'belote.settings';
@@ -56,6 +57,7 @@ function saveSettings(settings) {
 export default class UI {
     constructor() {
         this.settings = loadSettings();
+        mountLevelNote(globalThis.document?.querySelector('#level'));
         this.controller = null;
         this.view = null;
         this.display = null;    // 画面に描いている状態（再生の途中ではビューより遅れている）
