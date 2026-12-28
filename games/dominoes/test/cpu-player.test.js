@@ -36,7 +36,7 @@ describe('CPU の強さ', () => {
     });
 
     it('ふつうは、やさしい3人を相手に、公平（4分の1）よりはっきり多く1位になる', () => {
-        expect(firstPlaces(['normal', 'easy', 'easy', 'easy'], 600)).toBeGreaterThan(170);
+        expect(firstPlaces(['normal', 'easy', 'easy', 'easy'], 600)).toBeGreaterThan(230);
     });
 
     it('つよいは、ふつう3人を相手に、公平（4分の1）よりはっきり多く1位になる', () => {
