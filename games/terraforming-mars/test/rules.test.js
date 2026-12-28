@@ -329,3 +329,18 @@ describe('短い設定', () => {
         expect([game.temperature, game.oxygen, game.oceans]).toEqual([-30, 0, 0]);
     });
 });
+
+describe('ヘリオンの熱', () => {
+    it('称号にも M€ として使える（M€ を先に使い、足りない分を熱で払う）', () => {
+        const game = started(2, { corps: ['helion'] });
+        const seat = game.decision.seat;
+        const p = game.players[seat];
+        p.corp = 'helion';
+        p.tr = 35;
+        p.res.mc = 3;
+        p.res.heat = 10;
+        ok(game, seat, { type: 'milestone', key: 'terraformer' });
+        expect(p.res.mc).toBe(0);
+        expect(p.res.heat).toBe(5);
+    });
+});

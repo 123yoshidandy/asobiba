@@ -259,7 +259,7 @@ export default class Game {
             if (c.type !== 'setup' || !d.corps.includes(c.corp)) return '企業を選んでください';
             return this.validKeep(c.keep, d.cards, cardOf(c.corp).mc) ? null : '買うカードが正しくないか、お金が足りません';
         }
-        if (d.kind === 'research') return c.type === 'research' && this.validKeep(c.keep, d.cards, p.res.mc) ? null : '買うカードが正しくないか、お金が足りません';
+        if (d.kind === 'research') return c.type === 'research' && this.validKeep(c.keep, d.cards, this.money(seat)) ? null : '買うカードが正しくないか、お金が足りません';
         if (d.kind === 'place') return c.type === 'place' && d.options.includes(c.space) ? null : 'そこには置けません';
         if (d.kind === 'target') return c.type === 'target' && (d.options.includes(c.seat) || (c.seat === null && d.optional)) ? null : 'その相手は選べません';
         if (d.kind === 'targetCard') return c.type === 'targetCard' && d.options.some(o => o.seat === c.seat && o.card === c.card) ? null : 'そのカードは選べません';
@@ -296,6 +296,20 @@ export default class Game {
         }
     }
 
+    // M€ として使える額（ヘリオンは熱も足せる）
+    money(seat) {
+        const p = this.players[seat];
+        return p.res.mc + (this.corpIs(seat, 'helion') ? p.res.heat : 0);
+    }
+
+    // M€ を払う。足りない分は熱で払う（ヘリオンだけが、足りないまま来る）
+    spendMc(seat, n) {
+        const p = this.players[seat];
+        const fromMc = Math.min(p.res.mc, n);
+        p.res.mc -= fromMc;
+        p.res.heat -= n - fromMc;
+    }
+
     greeneryCost(seat) { return PLANTS_FOR_GREENERY - (this.corpIs(seat, 'ecoLine') ? 1 : 0); }
 
     standardCost(seat, project) {
@@ -316,7 +330,7 @@ export default class Game {
         const need = { terraformer: 35, mayor: 3, gardener: 3, builder: 8, planner: 16 }[key];
         const now = this.milestoneProgress(seat, key);
         if (now < need) return `いま ${now}/${need}`;
-        return this.players[seat].res.mc < MILESTONE_COST ? 'M€ が足りません' : null;
+        return this.money(seat) < MILESTONE_COST ? 'M€ が足りません' : null;
     }
 
     milestoneProgress(seat, key) {
@@ -336,7 +350,7 @@ export default class Game {
         if (!AWARDS[key]) return 'その褒賞はありません';
         if (this.awards.some(a => a.key === key)) return '出資済みです';
         if (this.awards.length >= 3) return '3つとも出資されました';
-        return this.players[seat].res.mc < AWARD_COSTS[this.awards.length] ? 'M€ が足りません' : null;
+        return this.money(seat) < AWARD_COSTS[this.awards.length] ? 'M€ が足りません' : null;
     }
 
     awardValue(seat, key) {
@@ -427,7 +441,7 @@ export default class Game {
 
     doResearch(seat, c) {
         const p = this.players[seat];
-        p.res.mc -= c.keep.length * CARD_PRICE;
+        this.spendMc(seat, c.keep.length * CARD_PRICE);
         p.hand.push(...c.keep);
         this.discard.push(...this.researchOffers[seat].filter(k => !c.keep.includes(k)));
         this.emit({ type: 'research', seat, bought: c.keep.length });
@@ -489,13 +503,13 @@ export default class Game {
                 this.tasks.push({ op: 'temperature', steps: 1, seat });
                 break;
             case 'milestone':
-                p.res.mc -= MILESTONE_COST;
+                this.spendMc(seat, MILESTONE_COST);
                 this.milestones.push({ key: c.key, seat });
                 this.emit({ type: 'milestone', seat, key: c.key });
                 break;
             case 'award': {
                 const cost = AWARD_COSTS[this.awards.length];
-                p.res.mc -= cost;
+                this.spendMc(seat, cost);
                 this.awards.push({ key: c.key, seat });
                 this.emit({ type: 'award', seat, key: c.key, cost });
                 break;
@@ -807,8 +821,9 @@ export default class Game {
         if (v.steel) { pay.steel = Math.min(p.res.steel, Math.floor(left / 2)); left -= pay.steel * 2; }
         if (left > p.res.mc && v.titanium && pay.titanium < p.res.titanium) { pay.titanium++; left = Math.max(0, left - this.titaniumValue(seat)); }
         if (left > p.res.mc && v.steel && pay.steel < p.res.steel) { pay.steel++; left = Math.max(0, left - 2); }
-        pay.mc = left;
-        return pay.mc <= p.res.mc ? pay : null;
+        pay.mc = Math.min(left, p.res.mc);
+        if (this.corpIs(seat, 'helion') && left > pay.mc) pay.heat = Math.min(p.res.heat, left - pay.mc);
+        return pay.mc + (pay.heat ?? 0) >= left ? pay : null;
     }
 
     canCardAction(seat, key, variant) {
@@ -834,6 +849,7 @@ export default class Game {
         p.res.mc -= pay.mc;
         p.res.steel -= pay.steel;
         p.res.titanium -= pay.titanium;
+        p.res.heat -= pay.heat ?? 0;
         p.res.energy -= v.spend?.energy ?? 0;
         if (v.spend?.here) p.cardRes[key] -= v.spend.here;
         p.used.push(key);

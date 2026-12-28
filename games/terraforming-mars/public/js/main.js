@@ -499,7 +499,7 @@ function renderSheet() {
     let title = '';
     let body = '';
     if (sheet === 'buy' && (mine('setup') || mine('research'))) {
-        const money = mine('setup') ? (ui.corp ? cardOf(ui.corp).mc : 0) : me().res.mc;
+        const money = mine('setup') ? (ui.corp ? cardOf(ui.corp).mc : 0) : me().res.mc + (me().corp === 'helion' ? me().res.heat : 0);
         title = mine('setup') ? '企業と最初の手札' : '研究';
         const corps = mine('setup') ? `<h3>企業</h3><div class="corp-list">${d.corps.map(k => {
             const c = cardOf(k);
