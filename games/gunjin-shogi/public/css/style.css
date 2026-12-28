@@ -295,7 +295,9 @@ dialog h2:focus-visible { outline: none; }
     #screen-game:not([hidden]) { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto auto auto minmax(0, 1fr); column-gap: 10px; align-content: start; justify-content: center; }
     #screen-game > .stage { display: contents; }
     #screen-game .board-wrap { grid-column: 1; grid-row: 1 / -1; }
-    #screen-game .board { width: calc((100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 7 / 8); }
+    /* 高さを先に決め、枠と余白を引いた正方形のマス8段を必ず収める */
+    #screen-game .board { --board-h: calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); height: var(--board-h); width: calc((var(--board-h) - 22px) * 7 / 8 + 20px); aspect-ratio: auto; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: repeat(8, minmax(0, 1fr)); }
+    #screen-game .cell { min-width: 0; min-height: 0; }
     #screen-game > .bar { grid-column: 2; flex-wrap: wrap; justify-content: flex-end; height: auto; }
     #screen-game > .bar .status { flex: 1 0 100%; }
     #screen-game .info-row, #screen-game .rv-row, #screen-game .setup-actions { grid-column: 2; min-width: 0; }
