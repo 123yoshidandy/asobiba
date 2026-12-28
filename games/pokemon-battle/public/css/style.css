@@ -186,6 +186,7 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
     font-weight: 900; color: #fff; text-shadow: 0 0 3px #000, 0 1px 2px #000; animation: pop calc(1.3s * var(--motion-scale, 1)) ease-out forwards;
 }
 .pop b { font-size: 15px; }
+.pop b, .pop small { white-space: nowrap; }
 .pop small { font-size: 11px; color: #ffd75e; }
 .pop.super b { color: #ffd75e; }
 .pop.miss b { font-size: 12px; color: #d0d8e8; }
@@ -374,6 +375,12 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 /* 長い名前は省略して、上の帯を崩さない */
 .topbar .turn { min-width: 0; overflow: hidden; }
 .topbar .turn > * { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 幅の狭い縦画面：ボタンの間を詰めて、「あなたのフェイズ」を最後まで出す */
+@media (orientation: portrait) and (max-width: 374px) {
+    #screen-game .topbar { gap: 2px; padding: 4px; }
+    #screen-game .topbar .turn { min-width: 92px; }
+    #screen-game .topbar .phase { font-size: 11px; }
+}
 
 /* 要望・不具合のリンクも、隣のボタンと同じ色にする（指定がないと、リンクの既定の青になる） */
 .feedback-link { color: inherit; }
