@@ -122,7 +122,7 @@ export default class PuzzleView {
         });
         if (frame?.chain > 1) text(ctx, `${frame.chain} 連鎖`, GEO.X + CELL * 3, GEO.Y + CELL * 4, { size: 30, color: COLORS.gold });
         const mid = GEO.SIDE + 50;
-        text(ctx, '置く順', mid, GEO.Y + 8, { size: 13, color: COLORS.muted });
+        text(ctx, '置く順', mid, GEO.Y + 8, { size: 15, color: COLORS.muted });
         state.pairs.slice(state.moves.length).forEach((next, i) => {
             const cell = i === 0 ? 34 : 26;
             const top = GEO.Y + 28 + (i ? 84 + (i - 1) * 66 : 0);
@@ -224,6 +224,8 @@ export default class PuzzleView {
     }
 
     bind() {
+        // 解けた窓は閉じさせない（閉じると「次の問題」に進めない）
+        $('puzzle-result').addEventListener('cancel', (e) => e.preventDefault());
         $('puzzle-prev').addEventListener('click', () => this.step(-1));
         $('puzzle-next').addEventListener('click', () => this.step(1));
         $('puzzle-undo').addEventListener('click', () => this.undo());

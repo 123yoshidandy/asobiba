@@ -209,7 +209,7 @@ export function drawBoard(ctx, match, { banner = '', reduce = false, note = '' }
 
     const sx = GEO.SIDE;
     const mid = sx + 50;
-    text(ctx, 'つぎ', mid, GEO.Y + 8, { size: 13, color: COLORS.muted });
+    text(ctx, 'つぎ', mid, GEO.Y + 8, { size: 15, color: COLORS.muted });
     if (match.phase !== 'countdown') {
         for (let i = 0; i < 2; i++) {
             const pair = pairAt(match.seed, me.n + i);
@@ -224,17 +224,17 @@ export function drawBoard(ctx, match, { banner = '', reduce = false, note = '' }
         const cell = 16;
         const x = mid - cell * 3;
         const y = GEO.H - 8 - cell * VISIBLE;
-        text(ctx, 'CPU', mid, y - 34, { size: 13, color: COLORS.muted });
+        text(ctx, 'CPU', mid, y - 34, { size: 15, color: COLORS.muted });
         drawWarning(ctx, foe.pending + me.outgoing, x + 14, y - 14, 16);
         const active = foe.state === 'fall' && foe.cur;
         drawField(ctx, { x, y, cell, ...fieldOf(foe, reduce), cur: active ? foe.cur : null });
         if (foe.chain > 1 && (foe.state === 'pop' || foe.state === 'drop')) text(ctx, `${foe.chain} 連鎖`, mid, y + cell * 4, { size: 16, color: COLORS.gold });
     } else {
-        text(ctx, '最大の連鎖', mid, GEO.Y + 180, { size: 12, color: COLORS.muted });
+        text(ctx, '最大の連鎖', mid, GEO.Y + 180, { size: 15, color: COLORS.muted });
         text(ctx, String(me.maxChain), mid, GEO.Y + 206, { size: 26 });
-        text(ctx, '消した玉', mid, GEO.Y + 250, { size: 12, color: COLORS.muted });
+        text(ctx, '消した玉', mid, GEO.Y + 250, { size: 15, color: COLORS.muted });
         text(ctx, String(me.popped), mid, GEO.Y + 276, { size: 26 });
-        if (note) text(ctx, note, mid, GEO.Y + 330, { size: 11, color: COLORS.gold });
+        if (note) text(ctx, note, mid, GEO.Y + 330, { size: 15, color: COLORS.gold });
     }
     if (banner) text(ctx, banner, GEO.X + CELL * 3, GEO.Y + CELL * 5.5, { size: 60, color: COLORS.gold });
 }

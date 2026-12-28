@@ -178,6 +178,9 @@ export function createGame(seed, mode = 'solo', cpu = 'normal') {
     };
 }
 
+// 次に始める対局の形。対局中の「もう一度」「最初から」は今の対局と同じ形、タイトルからは選んでいる形
+export const nextGameOf = (match, settings) => (match ? [match.mode, match.cpu ?? settings.level] : [settings.mode, settings.level]);
+
 export const levelOf = (match, p = 0) => {
     if (match.mode === 'solo') return Math.min(MAX_LEVEL, 1 + Math.floor(match.players[p].pieces / 18));
     return Math.min(10, 1 + Math.floor(match.frame / (FPS * 30)));

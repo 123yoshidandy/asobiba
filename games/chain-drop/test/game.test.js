@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-    COLS, GARBAGE, SPAWN_X, VISIBLE, applyCommand, findGroups, index, landing, pairAt, resolve, restore, step
+    COLS, GARBAGE, SPAWN_X, VISIBLE, applyCommand, createGame, findGroups, index, landing, nextGameOf, pairAt, resolve, restore, step
 } from '../public/js/game.js';
 import { drop, playing, setBoard, settleTurn } from './helpers.js';
 
@@ -128,5 +128,14 @@ describe('途中の保存', () => {
 
     it('壊れた保存は読まない', () => {
         for (const raw of [null, {}, { v: 1 }, { ...playing(), players: [] }]) expect(restore(raw)).toBeNull();
+    });
+});
+
+describe('次の対局の形', () => {
+    const settings = { mode: 'solo', level: 'easy' };
+    it('対局中の「もう一度」は、タイトルの選びでなく、今の対局と同じ形', () => {
+        expect(nextGameOf(createGame(1, 'cpu', 'strong'), settings)).toEqual(['cpu', 'strong']);
+        expect(nextGameOf(createGame(1, 'solo'), { ...settings, mode: 'puzzle' })).toEqual(['solo', 'easy']);
+        expect(nextGameOf(null, settings)).toEqual(['solo', 'easy']);
     });
 });

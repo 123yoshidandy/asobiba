@@ -6,7 +6,7 @@
  * 途中のゲームは、玉を置くたび・一時停止・ホーム・画面を離れたときに保存し、タイトルの「続きから」で戻る
  */
 
-import { FPS, createGame, applyCommand, restore, levelOf } from './game.js';
+import { FPS, createGame, applyCommand, restore, levelOf, nextGameOf } from './game.js';
 import { advance, createBrain } from './driver.js';
 import { normalizeLevel } from './cpu-player.js';
 import { CPU_LEVEL_LABELS } from './cpu-levels.js';
@@ -160,7 +160,8 @@ export default class UI {
 
     startGame() {
         saveResume('save', null);
-        this.enter(createGame(createSeed(), this.settings.mode, this.settings.level));
+        const [mode, level] = nextGameOf(this.match, this.settings);
+        this.enter(createGame(createSeed(), mode, level));
         this.addLog(this.match.mode === 'cpu' ? `CPU（${CPU_LEVEL_LABELS[this.match.cpu]}）との対戦を始めた` : '1人で始めた');
     }
 
