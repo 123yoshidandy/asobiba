@@ -16,7 +16,7 @@ export const ABILITIES = {
     multiscale: { name: 'マルチスケイル', text: 'HPが満タンのとき、受けるダメージが半分' },
     intimidate: { name: 'いかく', text: '隣にいる敵の物理技のダメージを25%下げる' },
     waterabsorb: { name: 'ちょすい', text: 'みずの技を受けず、HPが1/4回復' },
-    voltabsorb: { name: 'ちくでん', text: 'でんきの技を受けず、HPが1/4回復' },
+    voltabsorb: { name: 'ちくでん', text: 'でんきの攻撃技を受けず、HPが1/4回復' },
     magicguard: { name: 'マジックガード', text: '技を直接受けたとき以外は、HPが減らない' },
     guts: { name: 'こんじょう', text: '状態異常のとき、物理技のダメージが1.5倍（やけどでも下がらない）' },
     sturdy: { name: 'がんじょう', text: 'HPが満タンなら、1回の技ではたおれない' },

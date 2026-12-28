@@ -282,7 +282,7 @@ export const STATUSES = {
     par: { name: 'まひ', mark: 'ま', immune: ['electric'], text: `移動力が${PARALYZE_SLOW}下がり、フェイズの始めに25%で動けない` },
     psn: { name: 'どく', mark: 'ど', immune: ['poison', 'steel'], text: '自分のフェイズの終わりにHPが1/8減る' },
     tox: { name: 'もうどく', mark: '猛', immune: ['poison', 'steel'], text: '自分のフェイズの終わりに、1/16、2/16…と増えながらHPが減る' },
-    frz: { name: 'こおり', mark: 'こ', immune: ['ice'], text: '動けない。フェイズの始めに20%でとける（3回めは必ず）。ほのお技を受けてもとける' }
+    frz: { name: 'こおり', mark: 'こ', immune: ['ice'], text: '動けない。フェイズの始めに20%でとける（3回めは必ず）。ほのおの攻撃技を受けてもとける' }
 };
 export const STAGE_NAMES = { atk: 'こうげき', def: 'ぼうぎょ', spa: 'とくこう', spd: 'とくぼう', spe: '移動力' };
 
