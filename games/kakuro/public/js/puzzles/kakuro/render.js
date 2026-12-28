@@ -154,7 +154,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             for (let d = 1; d <= 9; d++) {
                 if (!(notes & (1 << d))) continue;
                 const k = d - 1;
-                const text = svg('text', { class: 'note', x: (i % w) + ((k % 3) + 0.5) / 3, y: Math.floor(i / w) + (Math.floor(k / 3) + 0.5) / 3 + 0.02, 'font-size': 0.27 });
+                const text = svg('text', { class: 'note', x: (i % w) + ((k % 3) + 0.5) / 3, y: Math.floor(i / w) + (Math.floor(k / 3) + 0.5) / 3 + 0.02, 'font-size': 0.32 });
                 text.textContent = String(d);
                 texts.push(text);
             }

@@ -233,8 +233,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
                 const text = svg('text', {
                     class: 'd note',
                     x: left + (((k % noteCols) + 0.5) / noteCols) * 0.82,
-                    y: top + ((Math.floor(k / noteCols) + 0.5) / noteRows) * 0.58,
-                    'font-size': 0.23
+                    y: top + ((Math.floor(k / noteCols) + 0.5) / noteRows) * 0.6,
+                    'font-size': 0.28
                 });
                 text.textContent = String(d);
                 texts.push(text);
