@@ -122,10 +122,12 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .lot-info.empty { align-items: center; color: var(--muted); }
 
 /* 手札：多いときは重ねて1行に収める */
-.hand { flex: none; display: flex; align-items: flex-end; height: 86px; padding: 8px 2px 0; }
+/* 手札が多いときも、重なった札は 24px 見せて、入りきらない分は横に送る */
+.hand { flex: none; display: flex; align-items: flex-end; height: 86px; padding: 8px 2px 0; overflow-x: auto; touch-action: pan-x; }
 .hand .card { cursor: pointer; padding-bottom: 3px; }
 .hand .card .cname { display: none; }
-.hand .card + .card { margin-left: min(4px, calc((100% - var(--count) * 54px) / max(var(--count) - 1, 1))); }
+.hand .card + .card { margin-left: max(-30px, min(4px, calc((100% - var(--count) * 54px) / max(var(--count) - 1, 1)))); }
+.hand .card { flex: none; }
 .hand .card.can { box-shadow: 0 0 0 2px var(--gold), 0 2px 4px rgba(0, 0, 0, .45); }
 .hand .card.sel { transform: translateY(-8px); box-shadow: 0 0 0 3px #fff, 0 6px 10px rgba(0, 0, 0, .5); z-index: 1; }
 .hand .none { align-self: center; color: var(--muted); font-size: 13px; }

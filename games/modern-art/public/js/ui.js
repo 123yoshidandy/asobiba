@@ -535,9 +535,11 @@ export default class UI {
         const can = this.selectable(view);
         const hand = sortHand(me.hand);
         $('#hand').style.setProperty('--count', Math.max(hand.length, 1));
+        const scrolled = $('#hand').scrollLeft; // 描き直しても、送った位置を保つ
         $('#hand').innerHTML = hand.length
             ? hand.map(c => cardHtml(c, { cls: [can.includes(c) ? 'can' : '', this.selected === c ? 'sel' : ''].join(' ') })).join('')
             : '<span class="none">手札なし</span>';
+        $('#hand').scrollLeft = scrolled;
     }
 
     renderActions(view) {
