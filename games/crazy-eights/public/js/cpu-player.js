@@ -4,11 +4,11 @@
  * - ゲームの乱数は使わない。判断の揺れには、シードと手数と席から作った別の乱数を使う（記録の再現がずれないように）
  *
  * 出す札の選び方
- * - つよい：出したあとの手札を点数で比べる（WEIGHTS）。
- *   次の自分の番に出せる見込み（全員が出せなければ場は変わらないので、手札が今の札に合うか・手札を続けて何枚出せるか。
- *   だれかが出せば、スートと数字が散らばっているほどよい）、8は温存する、次の人が出せなくなりやすいスートにする
- *   （次の人の枚数が少ないほど重く見る。見えている札と、引いたことから分かる持っていないスート（lacks）から、
- *   次の人が出せる確率を見積もる）。3局戦では、相手の手札が少ないとき、点の大きい札を先に出す。手札が1枚になるなら、必ず出す
+ * - つよい：見えない札を何度も配り直し、候補の手（出せる札・8のスート・山札から引く・パス）ごとに
+ *   局の終わりまで打って、勝ちの見込みがいちばん高い手を選ぶ（search.js）。引いたことから分かる持っていないスート（lacks）は守って配る。
+ *   手札が1枚なら、そのまま出す
+ *   「重ねて出す」「手札の交換」を使うときは、読みを使わず、出したあとの手札を点数で比べる（WEIGHTS）：
+ *   次の自分の番に出せる見込み、8の温存、次の人が出せなくなりやすいスート、3局戦では点の大きい札を早く出す
  * - ふつう：8のほかに出せる札があれば、8は出さない。8を出すときは、手札に最も多いスートにする。あとは、出せる札から選ぶ
  *   （半分は、出したあとに同じスートが手札に多く残る札）
  * - やさしい：ほとんどでたらめ（出せる札から選ぶ。8も早く出す）
@@ -16,9 +16,7 @@
  * 重ねて出す：つよいは、全部重ねて、一番上の札を点数で比べる（8は1枚だけとも比べる）。ふつうは全部重ねる（8は上がれるときだけ）。
  * 手札の交換：つよいは、交換で減る枚数で決め、相手は手札の少ない人。ふつうは、手札が増える交換を避ける
  *
- * 出せる札があるときは、どの強さも、山札から引かずに出す（つよいに、8を温存して引く選択を足して cpu-match で比べたが、
- * 手札が増える分、勝率が下がった。引くのは、出せる札がないときだけ）
- * 山札から引いて、その札が出せるとき：つよいは、出す（8だけは、まだ余裕があれば温存してパスする）。ほかは出す
+ * 出せる札があるときの「引く」は、つよいの読みだけが選ぶ。ふつう・やさしいは、出せる札がないときだけ引く
  * ヒントは、つよいの決め方で選ぶ（選んだ強さに左右されない）
  */
 
@@ -26,6 +24,7 @@ import { SUITS, RANKS, DECK, EXCHANGE, ROTATE, rankOf, suitOf, isWild, isPlayabl
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
+import { evaluate } from './search.js';
 
 export const PROFILES = {
     easy: { sensible: 0.15 }, // 85% はでたらめ（random）、15% はふつう（normal）で選ぶ
@@ -200,7 +199,19 @@ function scorePlay(view, cards, suit, unseen) {
     return score;
 }
 
+// 候補は、出せる札（8はスートごと）と、引いたあとはパス、引く前は山札から引く（温存）
+function decideSearch(view, legal, random) {
+    const moves = legal.flatMap(card => (isWild(card) ? SUITS : [null]).map(suit => ({ type: 'play', card, suit })));
+    if (view.hand.length === 1) return moves[0];
+    if (view.drew) moves.push({ type: 'pass' });
+    else if (view.drawCount > 0) moves.push({ type: 'draw' });
+    if (moves.length === 1) return moves[0];
+    const values = evaluate(view, moves, random);
+    return moves[values.indexOf(Math.max(...values))];
+}
+
 function decideStrong(view, legal, random) {
+    if (!view.swap && !view.stack) return decideSearch(view, legal, random);
     const unseen = unseenCards(view);
     let best = null;
     legal.forEach(card => {

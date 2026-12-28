@@ -24,14 +24,15 @@ describe('強さ', () => {
     });
 
     it('やさしい < ふつう < つよい（2人で対戦して、勝ちの割合で比べる）', () => {
-        const games = 1000;
+        // つよいは読みで時間がかかるので、300局（ふつうに、測った値はおよそ65%）
+        const games = 300;
         const rate = (r) => r.wins[0] / r.finished;
         const strongVsNormal = runMatches({ games, profiles: ['strong', 'normal'] });
         const normalVsEasy = runMatches({ games, profiles: ['normal', 'easy'] });
         expect(strongVsNormal.stuck + normalVsEasy.stuck).toBe(0);
-        expect(rate(strongVsNormal)).toBeGreaterThan(0.52);
+        expect(rate(strongVsNormal)).toBeGreaterThan(0.58);
         expect(rate(normalVsEasy)).toBeGreaterThan(0.55);
-    });
+    }, 180000);
 });
 
 describe('CPU の決め方', () => {
