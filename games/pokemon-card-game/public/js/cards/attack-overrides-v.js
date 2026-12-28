@@ -99,12 +99,25 @@ function attachFromHand(ctx, filter, max, title) {
     });
 }
 
-// このワザのダメージで、相手のたねポケモンがきぜつしたなら、サイドを extra 枚多くとる（きぜつの確認の前に、印を付ける）
+// このワザのダメージで target がきぜつするとき、サイドを extra 枚多くとる。耐えて場に残ったら、何も残らない
+export function extraPrizesOnKnockout(ctx, target, extra) {
+    if (!target || target.damage < ctx.game.maxHp(target)) return;
+    ctx.game.addPlayerEffect(ctx.player, 'knockoutPrizes', ctx.game.turn, {
+        hooks: { prizeModifier: (g, source, pokemon, player, { byAttack }) => (byAttack && pokemon === target && g.currentAttack === ctx ? extra : 0) }
+    });
+}
+
+// 版4までの対局は、記録を同じに再現するため、ポケモンに枚数の印を付ける（耐えた相手にも印が残る）
+function basicKnockoutPrizes(ctx, extra) {
+    const { game, defender } = ctx;
+    if (!defender || game.topCard(defender).stage !== 0 || defender.damage < game.maxHp(defender)) return;
+    if (game.followsKnockoutPrizes) extraPrizesOnKnockout(ctx, defender, extra);
+    else defender.bonusPrizes = (defender.bonusPrizes ?? 0) + extra;
+}
+
+// このワザのダメージで、相手のたねポケモンがきぜつしたなら、サイドを extra 枚多くとる
 function extraPrizesIfBasicKnockedOut(extra) {
-    return ctx => {
-        const { game, defender } = ctx;
-        if (defender && game.topCard(defender).stage === 0 && defender.damage >= game.maxHp(defender)) defender.bonusPrizes = (defender.bonusPrizes ?? 0) + extra;
-    };
+    return ctx => basicKnockoutPrizes(ctx, extra);
 }
 
 // このポケモンについている [炎]または[雷] の基本エネルギーを、どちらかのタイプだけ max 枚までトラッシュし、1枚につき amount ダメージ追加（optional なら、トラッシュしなくてもよい）
@@ -764,10 +777,7 @@ export const ATTACK_OVERRIDES = {
     },
     'ヨクバリスVMAX/まるもうけ': {
         // このワザのダメージで、相手のたねポケモンがきぜつしたなら、サイドを2枚多くとる
-        after: ctx => {
-            const { game, defender } = ctx;
-            if (defender && game.topCard(defender).stage === 0 && defender.damage >= game.maxHp(defender)) defender.bonusPrizes = (defender.bonusPrizes ?? 0) + 2;
-        }
+        after: ctx => basicKnockoutPrizes(ctx, 2)
     },
     'ルガルガンVMAX/ハンティングクロー': {
         // 相手の場の残りHPが「60」以下のポケモンを1匹選び、きぜつさせる

@@ -6,8 +6,11 @@
  */
 
 import { useAttackAsThis } from './attack-overrides-a.js';
+import { extraPrizesOnKnockout } from './attack-overrides-v.js';
 
 const FOREVER = 1e9;
+// 「ポケモンV」にふくまれるルール（card-data.js の V_RULES と同じ）
+const V_RULES = ['v', 'vmax', 'vstar', 'vunion'];
 const SPECIAL = [['どく', 'poisoned'], ['やけど', 'burned'], ['ねむり', 'asleep'], ['マヒ', 'paralyzed'], ['こんらん', 'confused']];
 
 // ===== 道具 =====
@@ -345,9 +348,6 @@ function takeDefenderEnergy(ctx, to) {
         ([inst]) => { if (inst) game.removeEnergy(defender, inst, to); });
 }
 
-const prizeBonus = (ctx, pokemon, extra) => {
-    if (pokemon && pokemon.damage >= ctx.game.maxHp(pokemon)) pokemon.bonusPrizes = (pokemon.bonusPrizes ?? 0) + extra;
-};
 
 const both = ctx => [ctx.player, ctx.opponent];
 
@@ -451,7 +451,10 @@ export const TEXT_ATTACKS = {
             const candidates = player.discard.filter(inst => ['なぞの化石', 'めずらしい化石'].includes(game.cardName(inst)));
             pickCards(ctx, candidates, { max: 4, title: '山札にもどす化石を選ぶ' }, selected => {
                 selected.forEach(inst => game.moveCard(player.discard, player.deck, inst));
-                if (selected.length) game.shuffleDeck(player);
+                if (selected.length) {
+                    game.log(`山札にもどしたカード：${namesOf(game, selected)}`);
+                    game.shuffleDeck(player);
+                }
             });
         }
     },
@@ -520,7 +523,7 @@ export const TEXT_ATTACKS = {
         expected: ctx => ctx.damage + 100
     },
     // ごっつあんプリファイ
-    'このワザのダメージで、相手のポケモンがきぜつしたなら、サイドを1枚多くとる。': { after: ctx => prizeBonus(ctx, ctx.defender, 1) },
+    'このワザのダメージで、相手のポケモンがきぜつしたなら、サイドを1枚多くとる。': { after: ctx => extraPrizesOnKnockout(ctx, ctx.defender, 1) },
     // さくしのぐんばい
     '相手のバトルポケモンが持っているワザを1つ選ぶ。次の相手の番、このワザを受けたポケモンは、選ばれたワザが使えない。': lockAttack,
     // さじんふんしゃ
@@ -536,7 +539,7 @@ export const TEXT_ATTACKS = {
                 const card = game.cardOf(inst);
                 return trainerOf('supporter')(card) && card.supported && card.canPlay(game, player);
             });
-            pickCards(ctx, supporters, { max: 1, title: 'このワザの効果として使うサポートを選ぶ', purpose: 'copy-supporter' }, ([inst]) => {
+            pickCards(ctx, supporters, { min: 1, max: 1, title: 'このワザの効果として使うサポートを選ぶ', purpose: 'copy-supporter' }, ([inst]) => {
                 if (!inst) return;
                 const card = game.cardOf(inst);
                 game.log(`${card.name}の効果を、このワザの効果として使う`);
@@ -584,7 +587,7 @@ export const TEXT_ATTACKS = {
     },
     // つきよのきせき
     'コインを3回投げ、オモテの数ぶんまで自分のポケモンを選ぶ。その後、選んだポケモンから進化するカードを、自分の山札から1枚ずつ選び、それぞれにのせて進化させる。そして山札を切る。': {
-        after: ctx => evolveFromDeck(ctx, flips(ctx.game, 3))
+        after: ctx => evolveFromDeck(ctx, flips(ctx.game, 3), { upTo: true })
     },
     // たいかこうせん
     '相手の進化しているバトルポケモンから、「進化カード」を1枚はがして退化させる。はがしたカードは、相手の手札にもどす。': {
@@ -745,7 +748,8 @@ export const TEXT_ATTACKS = {
             const { game } = ctx;
             const tops = both(ctx).map(player => ({ player, inst: player.deck[0] })).filter(entry => entry.inst);
             tops.forEach(entry => game.millDeck(entry.player, 1));
-            ctx.damage += tops.filter(entry => isEnergy(game.cardOf(entry.inst))).length * 100;
+            // 効果でトラッシュされなかったカードは数えない
+            ctx.damage += tops.filter(entry => entry.player.discard.includes(entry.inst) && isEnergy(game.cardOf(entry.inst))).length * 100;
         }
     },
     // ふんばりクロー
@@ -814,7 +818,9 @@ export const TEXT_ATTACKS = {
         ...perCount(ctx => ctx.player.discard.filter(inst => isBasicEnergy(ctx.game.cardOf(inst))).length, 20),
         after: ctx => {
             const { game, player } = ctx;
-            player.discard.filter(inst => isBasicEnergy(game.cardOf(inst))).forEach(inst => game.moveCard(player.discard, player.deck, inst));
+            const energies = player.discard.filter(inst => isBasicEnergy(game.cardOf(inst)));
+            if (energies.length) game.log(`見せて山札にもどしたカード：${namesOf(game, energies)}`);
+            energies.forEach(inst => game.moveCard(player.discard, player.deck, inst));
             game.shuffleDeck(player);
         }
     },
@@ -1024,7 +1030,7 @@ export const TEXT_ATTACKS = {
     '相手のポケモン1匹に、30ダメージ。このワザのダメージで、相手のポケモンがきぜつしたなら、サイドを2枚多くとる。［ベンチは弱点・抵抗力を計算しない。］': {
         after: ctx => pickPokemon(ctx, ctx.game.inPlay(ctx.opponent), { title: '30ダメージを与えるポケモンを選ぶ', amount: 30 }, ([target]) => {
             ctx.game.dealAttackDamage(ctx, target, 30);
-            prizeBonus(ctx, target, 2);
+            extraPrizesOnKnockout(ctx, target, 2);
         })
     },
     // クレセントグロウ
@@ -1118,7 +1124,11 @@ export const TEXT_ATTACKS = {
             pickOption(ctx, types.map(entry => entry[0]), {
                 title: '相手の弱点にするタイプを選ぶ',
                 cpu: () => Math.max(0, types.findIndex(entry => ctx.game.typesOf(ctx.attacker).includes(entry[1])))
-            }, index => onDefender(ctx, 'texture', FOREVER, is => ({ weaknessOverride: (g, source, pokemon) => (is(g, pokemon) ? types[index][1] : null) })));
+            }, index => {
+                // 前に付けた弱点は、外してから付ける
+                if (canAffect(ctx, ctx.defender)) ctx.defender.effects = ctx.defender.effects.filter(effect => !effect.kind.startsWith('texture:'));
+                onDefender(ctx, 'texture', FOREVER, is => ({ weaknessOverride: (g, source, pokemon) => (is(g, pokemon) ? types[index][1] : null) }));
+            });
         }
     },
     // テングッバイ
@@ -1196,24 +1206,18 @@ export const TEXT_ATTACKS = {
             const bench = player.bench.filter(pokemon => top(game, pokemon).name === 'ドラメシヤ');
             const max = Math.min(bench.length, game.inPlay(opponent).length);
             if (max === 0) return;
-            const chosen = [];
-            const step = () => pickOption(ctx, ['1匹トラッシュする', 'ここまでにする'], {
-                title: `ベンチの「ドラメシヤ」をトラッシュする（${chosen.length}匹）`, cpu: () => 0
-            }, index => {
-                if (index === 0) {
-                    chosen.push(bench[chosen.length]);
-                    removeAll(ctx, chosen.at(-1), 'discard');
-                    if (chosen.length < max) {
-                        step();
-                        return;
-                    }
+            game.promptPokemon({
+                player, pokemon: bench, min: 0, max, title: 'トラッシュする「ドラメシヤ」を選ぶ', purpose: 'discard-own-bench',
+                // CPU は、エネルギーの少ないものから、できるだけ多く
+                cpuAnswer: () => range(bench.length).sort((x, y) => bench[x].energies.length - bench[y].energies.length || x - y).slice(0, max).sort((x, y) => x - y),
+                callback: chosen => {
+                    if (chosen.length === 0) return;
+                    chosen.forEach(pokemon => removeAll(ctx, pokemon, 'discard'));
+                    ctx.ignoreWeakness = true;
+                    ctx.ignoreResistance = true;
+                    snipe(ctx, game.inPlay(opponent), 100, chosen.length);
                 }
-                if (chosen.length === 0) return;
-                ctx.ignoreWeakness = true;
-                ctx.ignoreResistance = true;
-                snipe(ctx, game.inPlay(opponent), 100, chosen.length);
             });
-            step();
         }
     },
     // ドローセンス
@@ -1241,7 +1245,10 @@ export const TEXT_ATTACKS = {
     '自分の手札から「あまいミツ」を好きなだけ相手に見せて、その枚数×60ダメージ。': {
         before: ctx => {
             const honey = ctx.player.hand.filter(inst => ctx.game.cardName(inst) === 'あまいミツ');
-            pickCards(ctx, honey, { title: '見せる「あまいミツ」を選ぶ（1枚につき60ダメージ）', purpose: 'reveal-hand' }, selected => { ctx.damage = selected.length * 60; });
+            pickCards(ctx, honey, { title: '見せる「あまいミツ」を選ぶ（1枚につき60ダメージ）', purpose: 'reveal-hand' }, selected => {
+                ctx.damage = selected.length * 60;
+                if (selected.length) ctx.game.log(`見せたカード：${namesOf(ctx.game, selected)}`);
+            });
         },
         expected: ctx => ctx.player.hand.filter(inst => ctx.game.cardName(inst) === 'あまいミツ').length * 60
     },
@@ -1405,7 +1412,7 @@ export const TEXT_ATTACKS = {
         after: ctx => {
             const { game, player, defender } = ctx;
             const room = game.benchLimit(player) - player.bench.length;
-            const max = Math.min(room, defender && top(game, defender).rule === 'v' ? 5 : 1);
+            const max = Math.min(room, defender && V_RULES.includes(top(game, defender).rule) ? 5 : 1);
             if (max > 0) game.benchFromDeck(player, card => isPokemon(card) && card.stage === 0 && game.canBePutOnBench(card), max, 'bench-basic');
         }
     },
@@ -1443,7 +1450,7 @@ function songBonus(ctx) {
 }
 
 // 自分の場のポケモン count 匹まで、そのポケモンから進化するカードを山札から1枚ずつのせて進化させる
-function evolveFromDeck(ctx, count) {
+function evolveFromDeck(ctx, count, { upTo = false } = {}) {
     const { game, player } = ctx;
     const fits = pokemon => player.deck.filter(inst => { const card = game.cardOf(inst); return isPokemon(card) && card.evolvesFrom === top(game, pokemon).name; });
     const done = new Set();
@@ -1453,7 +1460,11 @@ function evolveFromDeck(ctx, count) {
             game.shuffleDeck(player);
             return;
         }
-        pickPokemon(ctx, list, { title: '進化させるポケモンを選ぶ', purpose: 'evolve-target' }, ([target]) => {
+        const evolve = ([target]) => {
+            if (!target) {
+                game.shuffleDeck(player);
+                return;
+            }
             done.add(target.id);
             pickCards(ctx, fits(target), { min: 1, max: 1, title: '進化させるカードを選ぶ', purpose: 'search-evolution' }, ([inst]) => {
                 if (inst) {
@@ -1462,7 +1473,10 @@ function evolveFromDeck(ctx, count) {
                 }
                 game.runNext(() => step(rest - 1));
             });
-        });
+        };
+        // 「数ぶんまで」は、何も選ばずに途中でやめられる
+        if (upTo) game.promptPokemon({ player, pokemon: list, min: 0, max: 1, title: '進化させるポケモンを選ぶ（選ばなければ終わる）', purpose: 'evolve-target', cpuAnswer: () => [0], callback: evolve });
+        else pickPokemon(ctx, list, { title: '進化させるポケモンを選ぶ', purpose: 'evolve-target' }, evolve);
     };
     step(count);
 }

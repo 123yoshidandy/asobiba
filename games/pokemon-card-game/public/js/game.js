@@ -48,7 +48,8 @@ const newTurnState = () => ({
 // 2：にげるときは枚数でなく何個ぶんかで払う。マリガンの追加は回数の差。同時の決着は、満たした条件が多い側の勝ち
 // 3：カードの文どおりの直し（followsCardText で分ける）
 // 4：出せるポケモン・エネルギーの個数・どうぐの枚数・選べる数・とったサイドの記録など、細かい文どおりの直し（followsCardDetails で分ける）
-export const RULES_VERSION = 4;
+// 5：追加のサイドは、そのワザのダメージできぜつしたときだけ（followsKnockoutPrizes で分ける）
+export const RULES_VERSION = 5;
 
 // 選んだエネルギー（units は1枚ずつの何個ぶんか、indices は選んだ番号）が、need 個ぶんに足り、どの1枚を外しても足りなくなるか
 export function paysExactly(units, indices, need) {
@@ -128,6 +129,11 @@ export default class Game {
     // ルールの版4からの直し（出せるポケモン・エネルギーの個数・どうぐの枚数・選べる数など）を使うか
     get followsCardDetails() {
         return this.rules >= 4;
+    }
+
+    // ルールの版5からの直し（追加のサイドが、耐えた相手に残らない）を使うか
+    get followsKnockoutPrizes() {
+        return this.rules >= 5;
     }
 
     setup() {
