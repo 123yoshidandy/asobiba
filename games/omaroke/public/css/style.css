@@ -357,6 +357,8 @@ button:disabled { opacity: .4; pointer-events: none; }
     padding: 12px;
     z-index: 5;
 }
+/* 選んでいる間も、上の帯（サウンドの切り替えなど）は押せるようにする */
+.choose { top: calc(max(8px, env(safe-area-inset-top)) + 42px); }
 .choose-box { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 10px; align-items: center; }
 .choose-role { margin: 0; font-size: 18px; display: flex; align-items: center; gap: 6px; }
 .choose-role b { color: var(--text); margin-left: 2px; }

@@ -313,6 +313,9 @@ button {
     outline: 2px solid var(--accent2);
 }
 
+/* サウンドの切り替えは、押す所を 44px にする */
+.setting input[name="sound"] + span { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 44px; }
+
 .start-buttons {
     display: flex;
     gap: 10px;
