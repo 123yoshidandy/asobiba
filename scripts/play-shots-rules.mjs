@@ -1,7 +1,7 @@
 // 対局の途中と終局の画面を撮る（scripts/play-shots.mjs）の、ブラウザを使わない部分。テストは scripts/play-shots.test.mjs
 
 export { startNote } from './layout-check-rules.mjs';
-import { seatOf } from './end-check-rules.mjs';
+import { seatOf, FIXED_SEAT } from './end-check-rules.mjs';
 import { createGame, advanceTo } from '../games/loop-land/public/js/game.js';
 
 export const RATIOS = [0.5, 0.9];
@@ -501,8 +501,9 @@ export function parseShotArgs(argv, games) {
 /**
  * 記録を ratio のあたりで切り、次が人の番になる切り方を決める。返り値は end-check-rules の buildSave に渡す { cut, human }。
  * 番の切れ目を選び、もとの人の席の番が近くにあれば、それを使う。決められなければ { reason }
+ * 画面の自分が席0に固定のゲーム（FIXED_SEAT）は、遠くても、もとの人の席の番だけから選ぶ
  */
-export function chooseStop(commands, players, ratio) {
+export function chooseStop(commands, players, ratio, game = '') {
     if (!Array.isArray(players) || players.length < 2) return { reason: '席が1つで、CPU に任せる相手がいない' };
     if (commands.length < 2) return { reason: '操作の記録が短すぎる' };
     const keys = players.map((player, index) => player?.id ?? index);
@@ -513,8 +514,9 @@ export function chooseStop(commands, players, ratio) {
         if (human >= 0) all.push({ cut, human, start: seatOf(commands[cut - 1]) !== seatOf(commands[cut]) });
     }
     const nearest = (list) => [...list].sort((a, b) => Math.abs(a.cut - target) - Math.abs(b.cut - target))[0];
-    const starts = all.filter((c) => c.start);
     const original = players.findIndex((p) => !p.isCPU);
+    if (FIXED_SEAT.includes(game) && all.some((c) => c.human === original)) all.splice(0, all.length, ...all.filter((c) => c.human === original));
+    const starts = all.filter((c) => c.start);
     const window = Math.max(3, Math.round(commands.length * 0.1));
     const found = nearest(starts.filter((c) => c.human === original && Math.abs(c.cut - target) <= window)) ?? nearest(starts) ?? nearest(all);
     return found ? { cut: found.cut, human: found.human } : { reason: '操作の記録に席がない' };

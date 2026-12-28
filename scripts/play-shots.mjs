@@ -837,13 +837,13 @@ async function shootGame(chrome, baseUrl, game, out, viewport = null) {
             for (const ratio of record ? RATIOS : []) {
                 const scene = `${ratio * 100}%`;
                 try {
-                    const plan = chooseStop(record.commands, save.data.players, ratio);
+                    const plan = chooseStop(record.commands, save.data.players, ratio, game);
                     if (plan.reason) {
                         add(scene, `撮れない：${plan.reason}`);
                         if (ratio === RATIOS[0]) await shootOpening();
                         continue;
                     }
-                    if (!await resume(buildSave(save.data, record.commands, plan, record.level))) {
+                    if (!await resume(buildSave(save.data, record.commands, plan, record.level, game))) {
                         add(scene, '撮れない：「続きから」のボタンが出ない', { problems: takeErrors() });
                         continue;
                     }
@@ -1089,10 +1089,10 @@ async function shootReveal(page, config, { add, shot }, game) {
         for (const level of LEVELS) {
             const { commands, error } = await simulate(game, save.data, level);
             if (error) continue;
-            const plan = chooseStop(commands, save.data.players, 0.3);
+            const plan = chooseStop(commands, save.data.players, 0.3, game);
             if (plan.reason) break;
             await page.open('__blank__');
-            await page.evaluate(`localStorage.setItem(${JSON.stringify(save.key)}, ${JSON.stringify(JSON.stringify(buildSave(save.data, commands, plan, REVEAL_LEVEL)))})`);
+            await page.evaluate(`localStorage.setItem(${JSON.stringify(save.key)}, ${JSON.stringify(JSON.stringify(buildSave(save.data, commands, plan, REVEAL_LEVEL, game)))})`);
             await page.open('');
             if (!await page.waitFor(() => page.evaluate(clickExpr(RESUME, '続きから')), 5000)) return none('撮れない：「続きから」のボタンが出ない');
             note = `${plan.cut} 手目から`;

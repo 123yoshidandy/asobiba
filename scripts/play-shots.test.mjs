@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, changedItems, newMarks, needsSecondPress, hintNote, simulationNote, sheetPages, cardProblems, screenSmallNote, parseSizes, revealKind, revealLabel, revealSummary, motionNote, motionProblems, vobacaSave, unionSave, TURNING_SAVES, tapProblems } from './play-shots-rules.mjs';
+import { buildSave } from './end-check-rules.mjs';
 import { fakeClock, loseInput, pointIn, LOSE_INPUTS } from './play-shots-lose.mjs';
 import VobacaGame from '../games/vobaca-break/public/js/game.js';
 import { runCpuStep, PROFILES } from '../games/vobaca-break/public/js/cpu-player.js';
@@ -35,6 +36,15 @@ test('切る場所は、次がもとの人の席になる、割合に近い番�
 test('もとの人の席の番が近くになければ、ほかの席にする', () => {
     const commands = [{ playerId: 0 }, ...Array.from({ length: 19 }, () => ({ playerId: 1 }))];
     assert.deepEqual(chooseStop(commands, players, 0.5), { cut: 1, human: 1 });
+});
+
+test('画面の自分が席0に固定のゲームは、席0の番だけから切り、人の席を替えても名前を入れ替えない', () => {
+    const commands = [{ playerId: 0 }, ...Array.from({ length: 19 }, () => ({ playerId: 1 }))];
+    assert.deepEqual(chooseStop([...commands, { playerId: 0 }], players, 0.5, 'pokemon-battle'), { cut: 20, human: 0 });
+    const saved = { players: [{ name: 'あなた', isCPU: false }, { name: 'CPU', isCPU: true }] };
+    const names = (game) => buildSave(saved, commands, { cut: 1, human: 1 }, 'normal', game).players.map((p) => p.name);
+    assert.deepEqual(names('pokemon-battle'), ['あなた', 'CPU']);
+    assert.deepEqual(names('go'), ['CPU', 'あなた']);
 });
 
 test('決められないときは理由', () => {

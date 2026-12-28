@@ -56,13 +56,17 @@ export function chooseCut(commands, players, { shortest = false } = {}) {
     return { cut: last[best] + 1, human: best };
 }
 
+// 進行役が、画面の自分を席0に固定しているゲーム。人の席をほかへ替えても、画面は席0の名前を自分として出す
+export const FIXED_SEAT = ['pokemon-battle', 'pokemon-card-game'];
+
 // 画面の「続きから」で開く保存。saved は開始の直後の保存（席の設定などはそのまま）
-export function buildSave(saved, commands, { cut, human }, level) {
+export function buildSave(saved, commands, { cut, human }, level, game = '') {
     const data = withLevel(saved, level);
     data.commands = commands.slice(0, cut);
-    // 人の席を替えたら、名前も入れ替える（「あなた」の席に CPU の名前が残ると、画像を見る人が取り違える）
+    // 人の席を替えたら、名前も入れ替える（「あなた」の席に CPU の名前が残ると、画像を見る人が取り違える）。
+    // 画面の自分が席0に固定のゲームは、入れ替えると自分の側が「CPU」になるので、そのままにする
     const original = data.players.findIndex((p) => !p.isCPU);
-    const nameFrom = (index) => (original < 0 ? index : index === human ? original : index === original ? human : index);
+    const nameFrom = (index) => (original < 0 || FIXED_SEAT.includes(game) ? index : index === human ? original : index === original ? human : index);
     data.players = data.players.map((p, index, all) => ({ ...p, ...('name' in p ? { name: all[nameFrom(index)].name } : {}), isCPU: index !== human }));
     // 協力ゲームの「全員を操作」のままだと、CPU の席も人の操作を待ち、画面が進まない
     if (data.mode === 'all') data.mode = 'team';

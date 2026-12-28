@@ -80,7 +80,7 @@ export async function prepare(game, saved, { spectate = false, ...options } = {}
         }
         const plan = chooseCut(commands, saved.players, options);
         if (plan.reason) return { reason: plan.reason };
-        return { data: buildSave(withLevel(saved, level), commands, plan, level) };
+        return { data: buildSave(withLevel(saved, level), commands, plan, level, game) };
     }
     return { reason };
 }
