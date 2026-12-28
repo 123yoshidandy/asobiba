@@ -193,6 +193,36 @@ button.card { cursor: pointer; }
 .art-large img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 10px; }
 .card-face { flex: none; }
 
+/* ---- 高さのある縦持ち：余った高さの分だけ、場の札と手札を縦に広げる ----
+   場の札は、上に絵（レストは横向き）、下に名前と BP・要/発。低い画面と横持ちは、上の並びのまま
+   動く札の複製（.union-flyer）にも同じ形が当たるように、.table の下には限らない。
+   284px は、場の4列と手札を除いた高さ（帯・説明・ボタン・席の欄・余白） */
+@media (orientation: portrait) and (min-height: 740px) {
+    .line, .line.energy { --h: clamp(84px, calc((100dvh - 284px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * .195), 140px); }
+    .line .card.has-art { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto; column-gap: 2px; align-content: stretch; padding: 1px 2px; }
+    .line .has-art .k-pic { grid-column: 1 / -1; grid-row: 1; justify-self: center; width: calc((var(--h) - 36px) * 5 / 7); height: calc(var(--h) - 36px); }
+    .line .has-art .k-name, .line .has-art.rested .k-name { grid-column: 1 / -1; grid-row: 2; justify-self: center; font-size: 10.5px; }
+    .line .has-art .k-bp, .line .has-art .k-kind, .line .has-art.rested .k-bp { grid-column: 1; grid-row: 3; font-size: 14px; }
+    .line .has-art.field .k-kind { font-size: 9px; }
+    .line .has-art .k-foot, .line .has-art.rested .k-foot { grid-column: 2; grid-row: 3; justify-content: flex-end; gap: 3px; font-size: 10px; }
+    .line .has-art.rested .k-pic { width: min(calc(var(--h) - 36px), 100%); height: auto; aspect-ratio: 7 / 5; }
+    .line .has-art .k-rest { left: auto; right: 2px; top: 1px; bottom: auto; }
+    .hand .card { height: clamp(96px, calc((100dvh - 284px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * .22), 136px); }
+    .hand .card.has-art { height: clamp(96px, calc((100dvh - 284px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * .22), 136px); width: calc(clamp(96px, calc((100dvh - 284px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * .22), 136px) * 5 / 7); }
+    .hand .has-art .k-name { font-size: 10.5px; }
+}
+
+/* 遊び方の一覧の絵 */
+.art-slot { display: block; flex: none; }
+.pile-list .card.has-art { width: 72px; height: 101px; padding: 0; border-top-width: 3px; }
+.pile-list .has-art .k-pic { position: absolute; inset: 0; }
+.pile-list .has-art > :not(.k-pic) { display: none; }
+
+/* ---- 動く札の複製（js/animate.js） ---- */
+.union-flyer > .ghost { display: block; width: 100%; height: 100%; margin: 0; padding: 0; overflow: visible; }
+.union-flyer .ghost > .card { width: 100% !important; height: 100% !important; }
+.union-flyer.card, .union-flyer > .card { width: 100%; height: 100%; }
+
 /* ---- 出した札を大きく見せる（js/reveal.js） ---- */
 .reveal { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 56px 12px 120px; pointer-events: none; }
 .rv-panel { display: flex; flex-direction: column; align-items: center; gap: 6px; width: min(300px, 100%); max-height: 100%; overflow: hidden; padding: 10px 12px; border: 2px solid var(--gold); border-radius: 14px; background: rgba(12, 20, 40, .96); box-shadow: 0 10px 36px rgba(0, 0, 0, .65); text-align: center; pointer-events: auto; cursor: pointer; animation: rv-in .18s ease-out; }

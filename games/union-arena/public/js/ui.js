@@ -13,6 +13,8 @@ import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } fro
 import { renderHelpPictures } from './help-pictures.js';
 import { loadArt, showLarge } from './card-art.js';
 import Reveal from './reveal.js';
+import { planMoves } from './moves.js';
+import * as Cards from './animate.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 
 const GAME = 'union-arena';
@@ -110,6 +112,7 @@ export default class UI {
         this.logLines = [];
         this.logSeen = 0;
         this.reveal.reset();
+        Cards.reset();
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
         this.onUpdate();
@@ -145,6 +148,7 @@ export default class UI {
         this.controller = null;
         this.view = null;
         this.reveal.reset();
+        Cards.reset();
         ['#result', '#log-dialog', '#card-dialog'].forEach((id) => { if ($(id).open) $(id).close(); });
     }
 
@@ -296,9 +300,14 @@ export default class UI {
         // 局面が進んだら、選んでいた札を外す
         if (before && before.steps !== view.steps) this.sel = {};
         if (this.hint && this.hint.at !== view.steps) this.hint = null;
+        // 描き直す前の位置を覚えて、差の分だけ札を動かす。大きく見せるのは、動いたあと
+        const table = $('#table');
+        const moves = planMoves(before, view);
+        const spots = moves.length ? Cards.snapshot(table) : null;
         this.render();
+        const moving = moves.length ? Cards.animate(table, spots, moves, view.you) : 0;
         if (!before) this.loadDeckArt(view);
-        this.reveal.update(view, CARDS, (seat) => (seat === view.you ? 'あなた' : escapeHtml(view.names[seat])));
+        this.reveal.update(view, CARDS, (seat) => (seat === view.you ? 'あなた' : escapeHtml(view.names[seat])), moving);
         if (before) this.effects(before, view);
         if (view.winner !== null && !$('#result').open) this.showResult();
     }
@@ -341,6 +350,7 @@ export default class UI {
         const scroll = hand?.scrollLeft ?? 0;
         $('#table').innerHTML = Board.renderTable(ctx);
         $('#table .hand').scrollLeft = scroll;
+        Cards.rehide($('#table'));
         const detail = Board.detail(ctx);
         const last = this.logLines.at(-1) ?? '';
         const text = ctx.hint ? `<div class="advice">おすすめ：<b>${escapeHtml(Board.hintText(ctx.hint, view, CARDS))}</b></div>`

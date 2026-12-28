@@ -47,6 +47,7 @@
 | `public/js/cpu-player.js` | CPU とヒント。自分の席のビューだけで決める |
 | `public/js/board.js`・`art.js`・`ui.js` | 場の描き方と操作・札と説明の文・画面の流れ |
 | `public/js/card-art.js`・`reveal.js` | カードの絵の取得先と対応表・出した札を大きく見せる窓 |
+| `public/js/moves.js`・`animate.js` | 前後のビューの差から札の動きを決める・場に当てる |
 | `server/src/game-definition.js` | オンライン対戦の定義 |
 
 `npm run cpu-match -w games/union-arena -- 100 strong,normal` で、CPU 同士の勝率を数えます。2026-12-28 の測定では、つよい対ふつう 92%（60局）、ふつう対やさしい 91%（120局）でした。

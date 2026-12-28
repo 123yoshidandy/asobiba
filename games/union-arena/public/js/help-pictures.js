@@ -1,6 +1,7 @@
 // 遊び方の図と、カードの一覧。画面と同じ札（art.js）で描き、一覧はカードのデータから作る
 import { CARDS, DECKS } from './cards/index.js';
 import { cardHtml, cardLines, cardStats, escapeHtml } from './art.js';
+import { loadArt } from './card-art.js';
 
 // 図の説明に使う、どのカードでもない見本の札
 const SAMPLE = { type: 'character', name: '見本のキャラ', color: 'blue', need: 2, ap: 1, energy: 1, bp: 3000, trigger: 'draw' };
@@ -18,9 +19,18 @@ const deckList = (deck) => {
     for (const id of deck.cards) counts.set(id, (counts.get(id) ?? 0) + 1);
     return `<details><summary>${escapeHtml(deck.name)}（${deck.cards.length}枚）</summary><ul class="pile-list">${[...counts].map(([id, count]) => {
         const data = CARDS[id];
-        return `<li>${cardHtml(data)}<span class="p-text"><b>${escapeHtml(data.name)}</b> ×${count}<br>${escapeHtml(id)}・${escapeHtml(cardStats(data))}<br>${escapeHtml(cardLines(data).join('／') || '効果なし')}</span></li>`;
+        return `<li><span class="art-slot" data-art-slot="${escapeHtml(id)}">${cardHtml(data)}</span><span class="p-text"><b>${escapeHtml(data.name)}</b> ×${count}<br>${escapeHtml(id)}・${escapeHtml(cardStats(data))}<br>${escapeHtml(cardLines(data).join('／') || '効果なし')}</span></li>`;
     }).join('')}</ul></details>`;
 };
+
+// デッキの一覧を開いたら、そのデッキの絵を読んで、読めた札から差し替える
+function showDeckArt(details) {
+    const slots = [...details.querySelectorAll('[data-art-slot]')];
+    const paint = (id) => slots.filter((slot) => slot.dataset.artSlot === id).forEach((slot) => { slot.innerHTML = cardHtml(CARDS[id], { id }); });
+    const ids = slots.map((slot) => slot.dataset.artSlot);
+    ids.forEach(paint);
+    loadArt(ids, { onLoad: paint });
+}
 
 export function renderHelpPictures(root = document) {
     root.querySelectorAll('[data-pic]').forEach((el) => {
@@ -29,5 +39,6 @@ export function renderHelpPictures(root = document) {
     });
     root.querySelectorAll('[data-decks]').forEach((el) => {
         el.innerHTML = DECKS.map(deckList).join('') || '<p class="muted">カードは準備中です。</p>';
+        el.querySelectorAll('details').forEach((details) => details.addEventListener('toggle', () => { if (details.open) showDeckArt(details); }));
     });
 }

@@ -189,8 +189,8 @@ function headHtml({ view, cards, who }, seat) {
     const player = view.players[seat];
     const active = view.winner === null && view.turn === seat ? 'active' : '';
     const energy = Object.values(energyOf({ cards, players: view.players }, seat)).reduce((sum, n) => sum + n, 0);
-    return `<div class="head ${active}"><span class="nm ellipsis">${who(seat)}</span>
-        <span class="stat life">ライフ${player.life.length}</span><span class="stat">手札${player.handCount}</span><span class="stat">山${player.deckCount}</span>
+    return `<div class="head ${active}" data-seat="${seat}"><span class="nm ellipsis">${who(seat)}</span>
+        <span class="stat life">ライフ${player.life.length}</span><span class="stat stat-hand">手札${player.handCount}</span><span class="stat stat-deck">山${player.deckCount}</span>
         <span class="stat ap">AP${player.ap - player.apRested}/${player.ap}</span><span class="stat">発生${energy}</span></div>`;
 }
 

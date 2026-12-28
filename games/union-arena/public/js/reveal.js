@@ -59,7 +59,8 @@ export default class Reveal {
         this.next();
     }
 
-    update(view, cards, who) {
+    // wait：札の動きにかかる時間。動き終わってから出す
+    update(view, cards, who, wait = 0) {
         const opened = this.seen === null;
         const { show, seen } = freshPlays(this.seen, view.plays);
         this.seen = seen;
@@ -72,8 +73,17 @@ export default class Reveal {
         this.queue = [...this.queue, ...items.map((item) => ({
             id: item.id, data: cards[item.id], html: revealHtml(item, cards[item.id], who(item.seat)), ms: revealMs(item, view.you)
         }))].slice(-MAX_QUEUE);
-        if (!this.done) this.next();
+        if (!this.done) {
+            if (wait > 0) this.hold(wait);
+            else this.next();
+        }
         return undefined;
+    }
+
+    // 出す前の間。CPU は、この間も待つ
+    hold(wait) {
+        Motion.track(new Promise((resolve) => { this.done = resolve; }), wait);
+        this.timer = setTimeout(() => this.next(), wait);
     }
 
     // 次の札を出す（なければ閉じる）
