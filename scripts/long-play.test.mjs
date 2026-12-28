@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { slope, growth, formatMarkdown, parseArgs } from './long-play.mjs';
+import { slope, growth, formatMarkdown, parseArgs, HOME } from './long-play.mjs';
 
 const samples = (nodes) => nodes.map((n) => ({ heap: 1000, nodes: n, listeners: 5, timers: 1 }));
 
@@ -19,4 +19,10 @@ test('表と引数', () => {
     assert.match(text, /理由（1本）：bb/);
     assert.equal(parseArgs(['go', '--rounds', '6']).rounds, 6);
     assert.throws(() => parseArgs(['--rounds', '0']));
+});
+
+test('ホームに戻るボタンは、ゲームごとの付け方の違いを拾う', () => {
+    for (const selector of ['#result-home', '[data-act="home"]', '[data-action="home"]', '#home', '#home-btn', '#menu-button']) {
+        assert.ok(HOME.includes(selector), selector);
+    }
 });

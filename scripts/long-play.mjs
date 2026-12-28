@@ -19,10 +19,13 @@ import { startStaticServer } from './lib/static-server.mjs';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const gamesDir = join(root, 'games');
 
-const GAME_TIMEOUT = 150000;  // 1本の上限
-const STALL_MS = 8000;
+const GAME_TIMEOUT = 420000;  // 1本の上限（札を出すまで CPU が長く待つゲームは、1局に20秒ほどかかる）
+const ROUND_TIMEOUT = 45000;  // 1局が終わるまで待つ上限
+const STALL_MS = 8000;        // 記録がこれだけ変わらなければ、「次へ」を探して押す
+const STUCK_MS = 30000;       // 押すものもないまま、これだけ変わらなければ止まったとみなす（CPU は20秒ほど待つことがある）
+const RETRIES = 3;            // 終局しないとき、残りを短く切り直す回数の上限
 const MIN_SAMPLES = 5;        // 増え方を見るのに要る、準備の1局を除いた局数
-const HOME = ['#result-home', '[data-act="home"]', '#home'];
+export const HOME = ['#result-home', '[data-act="home"]', '[data-action="home"]', '#home', '#home-btn', '#menu-button'];
 
 // 1局あたりの増え方が、これを超えて増え続けたら挙げる
 export const METRICS = {
@@ -130,8 +133,10 @@ async function checkGame(chrome, baseUrl, game, { rounds }) {
         if (!await waitFor(() => evaluate(clickExpr(config.selectors.start, '開始|スタート|はじめる|始める')), 5000)) return done('skip', '開始のボタンが見つからない');
         const save = await waitFor(async () => findSave(await evaluate(STORAGE_EXPR)), 6000);
         if (!save) return done('skip', '開始の直後に「続きから」の保存がない');
-        const { data, reason } = await prepare(game, save.data, { spectate: Boolean(config.hints.endSpectate) });
+        const spectate = Boolean(config.hints.endSpectate);
+        let { data, reason } = await prepare(game, save.data, { spectate });
         if (!data) return done('skip', reason);
+        let retries = 0;
         const key = JSON.stringify(save.key);
         const write = () => evaluate(`localStorage.setItem(${key}, ${JSON.stringify(JSON.stringify(data))})`);
         const read = () => evaluate(`localStorage.getItem(${key})`);
@@ -155,12 +160,21 @@ async function checkGame(chrome, baseUrl, game, { rounds }) {
                     last = now;
                     since = Date.now();
                 } else if (Date.now() - since > STALL_MS) {
-                    if (!await evaluate(clickExpr(['.banner-next'], NEXT_TEXT))) return 'stalled';
-                    since = Date.now();
+                    if (await evaluate(clickExpr(['.banner-next'], NEXT_TEXT))) since = Date.now();
+                    else if (Date.now() - since > STUCK_MS) return 'stalled';
                 }
                 return null;
-            }, 40000);
-            if (over !== 'over') return done('skip', `終局まで進まない（${round} 局目）`);
+            }, ROUND_TIMEOUT);
+            if (over !== 'over') {
+                // 画面の CPU が手元と違う手を打って人の番で止まる・残りが長くて終わらないときは、今の局面から残りが短い保存を作り直して、同じ局をやり直す
+                const raw = await read();
+                const next = retries < RETRIES && raw && raw !== 'null' ? (await prepare(game, JSON.parse(raw), { shortest: true, spectate })).data : null;
+                if (!next) return done('skip', `終局まで進まない（${round} 局目）`);
+                data = next;
+                retries++;
+                round--;
+                continue;
+            }
             await waitFor(() => shown(RESULT), 10000);
             await sleep(1500); // 演出のタイマーが終わるのを待つ
             if (!await evaluate('window.__longPlay === true')) return done('skip', '途中でページを読み込み直す');
