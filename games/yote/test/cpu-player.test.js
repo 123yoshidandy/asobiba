@@ -117,16 +117,14 @@ describe('跳ぶ・取る', () => {
 });
 
 describe('どの局面でも合法手を返す', () => {
-    it('どの強さの組み合わせでも、最後まで止まらずに終わる（引き分けを含む）', () => {
-        const pairs = [
-            ...Array.from({ length: 4 }, (_, i) => [['easy', 'easy'], i]),
-            ...Array.from({ length: 3 }, (_, i) => [['normal', 'normal'], i]),
-            [['strong', 'easy'], 1], [['easy', 'strong'], 2]
-        ];
-        pairs.forEach(([levels, seed]) => {
-            const { game } = playMatch({ levels, seed });
-            expect(game.isOver(), `${levels} ${seed}`).toBe(true);
-        });
+    // 1局ずつ分ける（まとめると、遅いマシンで時間の上限を超える）
+    it.each([
+        ...Array.from({ length: 4 }, (_, i) => ['easy', 'easy', i]),
+        ...Array.from({ length: 3 }, (_, i) => ['normal', 'normal', i]),
+        ['strong', 'easy', 1], ['easy', 'strong', 2]
+    ])('%s 対 %s（種 %i）でも、最後まで止まらずに終わる（引き分けを含む）', (first, second, seed) => {
+        const { game } = playMatch({ levels: [first, second], seed });
+        expect(game.isOver()).toBe(true);
     });
 
     it('読みが答えを出さなくても、runCpuStep は合法手を打つ。人の番や終局では打たない', () => {
