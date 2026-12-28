@@ -92,8 +92,9 @@ describe('CPU', () => {
     it('つよい・ふつう・やさしいの順に勝つ', () => {
         const strong = runMatches({ games: 600, a: 'strong', b: 'normal' });
         const normal = runMatches({ games: 600, a: 'normal', b: 'easy' });
-        expect(strong.a).toBeGreaterThan(strong.b);
-        expect(normal.a).toBeGreaterThan(normal.b);
+        // 40000局で測った 64.4%・82.2% から、600局の誤差の幅（約4%）を引いた所を下限にする
+        expect(strong.winsA + strong.draws / 2).toBeGreaterThan(600 * 0.6);
+        expect(normal.winsA + normal.draws / 2).toBeGreaterThan(600 * 0.78);
         expect(strong.stuck + normal.stuck).toBe(0);
     });
 });
