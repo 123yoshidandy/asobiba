@@ -425,3 +425,13 @@ dialog .note { margin: 0; text-align: center; color: var(--muted); font-size: 14
 .record-copy { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
 .record-copy[hidden], .record-text[hidden] { display: none; }
 .record-text { align-self: stretch; margin: 0; max-height: 30dvh; overflow: auto; overscroll-behavior: contain; touch-action: pan-y; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.5; text-align: left; -webkit-user-select: text; user-select: text; }
+
+/* 390px より狭い縦画面：ボタンの横には手番が入らないので、手番と直前の手は帯の下の1行に分ける */
+@media (max-width: 389px) and (orientation: portrait) {
+    #screen-game .bar { flex-wrap: wrap; justify-content: space-between; height: auto; row-gap: 2px; }
+    #screen-game .bar > * { order: 0; }
+    #screen-game .status { order: 1; flex: 0 0 100%; flex-wrap: nowrap; height: 18px; }
+    #screen-game .status .turn, #screen-game .status .check { flex: none; }
+    #screen-game .status .last { flex: 1 1 0; min-width: 0; margin: 0; text-align: right; }
+    #screen-game .status .last .ply { display: inline; }
+}
