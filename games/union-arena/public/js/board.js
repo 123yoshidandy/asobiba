@@ -226,7 +226,7 @@ function handHtml(ctx, targets) {
     const me = meOf(view);
     const pending = pendingOf(view);
     const face = (card) => cardHtml(cards[card.id], {
-        tag: 'button', attrs: `data-uid="${card.uid}"`,
+        tag: 'button', id: card.id, attrs: `data-uid="${card.uid}"`,
         cls: `${picked.includes(card.uid) ? 'picked' : ''} ${targets.has(card.uid) ? 'can' : ''}`
     });
     if (pending?.kind === 'life') {
@@ -238,7 +238,7 @@ function handHtml(ctx, targets) {
     const shown = new Set([...(me.hand ?? []), ...view.players.flatMap(fieldOf)].map((card) => card.uid));
     const outside = [...targets].filter((uid) => !shown.has(uid)).map((uid) => findCard(view, uid)).filter(Boolean);
     const revealed = view.pending?.kind === 'trigger' && !outside.some((card) => card.uid === view.pending.card.uid)
-        ? cardHtml(cards[view.pending.card.id], { tag: 'button', attrs: `data-uid="${view.pending.card.uid}"`, cls: 'revealed' }) : '';
+        ? cardHtml(cards[view.pending.card.id], { tag: 'button', id: view.pending.card.id, attrs: `data-uid="${view.pending.card.uid}"`, cls: 'revealed' }) : '';
     const hand = (me.hand ?? []).map(face).join('');
     return `<div class="hand" aria-label="手札">${revealed}${outside.map(face).join('')}${hand || (view.you === null || revealed ? '' : '<span class="table-note">手札はありません</span>')}</div>`;
 }

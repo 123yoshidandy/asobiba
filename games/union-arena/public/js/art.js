@@ -1,5 +1,7 @@
-// 札の見た目（HTML と CSS）と、札の説明、題の絵（SVG）。どれも文字と図形だけで自作したもの
+// 札の見た目（HTML と CSS）と、札の説明、題の絵（SVG）。文字の札と題の絵は自作。カードの絵は card-art.js
 // 効果の説明は、カードのデータの部品（手順）から、このファイルの言い方で組み立てる
+
+import { artHtml } from './card-art.js';
 
 export const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
@@ -99,7 +101,8 @@ export function cardStats(info) {
 export const cardLabel = (info) => [info.name, cardStats(info), ...cardLines(info)].join('。');
 
 // 場と手札の札。bp は常時の効果まで入れた今の BP（なければ、もとの値とこの番の増減）。card があれば、レスト・BP の増減・重なりを出す
-export function cardHtml(info, { card = null, bp, cls = '', attrs = '', tag = 'span' } = {}) {
+export function cardHtml(info, { card = null, id = card?.id, bp, cls = '', attrs = '', tag = 'span' } = {}) {
+    const art = id ? artHtml(id) : '';
     const type = tag === 'button' ? 'type="button"' : 'role="img"';
     const now = bp ?? (info.bp ?? 0) + (card?.boost ?? 0);
     const main = info.type === 'character'
@@ -107,9 +110,9 @@ export function cardHtml(info, { card = null, bp, cls = '', attrs = '', tag = 's
         : `<b class="k-kind">${TYPE_NAMES[info.type]}</b>`;
     const under = card?.under?.length ? '<i class="k-raid">重</i>' : '';
     const rest = card?.rested ? '<i class="k-rest">レスト</i>' : '';
-    const classes = ['card', `c-${info.color ?? 'none'}`, info.type, card?.rested ? 'rested' : '', cls].filter(Boolean).join(' ');
+    const classes = ['card', `c-${info.color ?? 'none'}`, info.type, card?.rested ? 'rested' : '', art ? 'has-art' : '', cls].filter(Boolean).join(' ');
     return `<${tag} ${type} class="${classes}" ${attrs} aria-label="${escapeHtml(info.name)} ${escapeHtml(cardStats(info))}${card?.rested ? ' レスト' : ''}">
-        <span class="k-name">${escapeHtml(info.name)}</span>${main}
+        ${art}<span class="k-name">${escapeHtml(info.name)}</span>${main}
         <span class="k-foot"><span>要${info.need ?? 0}${info.energy ? ` 発${info.energy}` : ''}</span><i class="k-trigger">${triggerMark(info.trigger)}</i></span>${under}${rest}</${tag}>`;
 }
 

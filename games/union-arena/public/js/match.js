@@ -49,6 +49,8 @@ export default class Match {
         this.state = createGame({ seed: options.seed, cards: data.cards, decks, first: options.first ?? 0 });
         this.commands = [];
         this.logs = [];
+        this.plays = [];   // 出した札と使ったイベント（画面が大きく出す。どれも公開の情報）
+        this.playCount = 0;
         this.lastError = null;
     }
 
@@ -72,9 +74,16 @@ export default class Match {
         }
         this.lastError = null;
         this.commands.push({ seat, command: action });
+        if (action.type === 'play') this.addPlay(before, seat, action);
         const text = logText(before, seat, action);
         if (text) this.logs.push(`${this.players[seat].name}：${text}`);
         return true;
+    }
+
+    addPlay(before, seat, action) {
+        const card = before.players[seat].hand.find((each) => each.uid === action.uid);
+        const kind = before.cards[card.id].type === 'event' ? 'event' : action.raidOn === undefined ? 'enter' : 'raid';
+        this.plays = [...this.plays, { seq: ++this.playCount, seat, kind, id: card.id }].slice(-3);
     }
 
     // 次に操作する席
@@ -100,6 +109,7 @@ export default class Match {
             deckNames: this.options.deckIds.map((id) => this.data.decks.find((deck) => deck.id === id).name),
             logs: this.logs.slice(since).slice(-LOG_LIMIT),
             logCount: this.logs.length,
+            plays: [...this.plays],
             steps: this.commands.length
         };
     }

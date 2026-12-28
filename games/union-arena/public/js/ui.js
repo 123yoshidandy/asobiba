@@ -11,6 +11,8 @@ import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-st
 import { getServerUrl } from './online-config.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { renderHelpPictures } from './help-pictures.js';
+import { loadArt, showLarge } from './card-art.js';
+import Reveal from './reveal.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 
 const GAME = 'union-arena';
@@ -36,6 +38,7 @@ export default class UI {
         this.sel = {};
         this.logLines = [];
         this.logSeen = 0;
+        this.reveal = new Reveal($('#reveal'));
         this.online = new NetplayLobby({
             title: TITLE,
             game: GAME,
@@ -106,6 +109,7 @@ export default class UI {
         this.lookedAt = null;
         this.logLines = [];
         this.logSeen = 0;
+        this.reveal.reset();
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
         this.onUpdate();
@@ -140,6 +144,7 @@ export default class UI {
         this.controller?.stop();
         this.controller = null;
         this.view = null;
+        this.reveal.reset();
         ['#result', '#log-dialog', '#card-dialog'].forEach((id) => { if ($(id).open) $(id).close(); });
     }
 
@@ -235,6 +240,7 @@ export default class UI {
         const el = event.target.closest('[data-uid]');
         if (!el || !this.view) return;
         this.hint = null;
+        this.reveal.clear();
         Board.onTap(Number(el.dataset.uid), this.context());
         music.play('select');
         this.render();
@@ -247,6 +253,7 @@ export default class UI {
         if (el.dataset.end === 'again') return $('#again').click();
         const entry = Board.buttonsFor(this.context())[Number(el.dataset.button)];
         if (!entry || !this.canAct()) return undefined;
+        this.reveal.clear();   // 次の操作に進んだら、出ている札は閉じる
         this.hint = null;
         if (entry.swap) this.sel.swap = entry.swap;
         else if (entry.keep) delete this.sel.swap;
@@ -270,7 +277,7 @@ export default class UI {
     showCard(id) {
         const data = CARDS[id];
         $('#card-title').textContent = data.name;
-        $('#card-face').innerHTML = cardHtml(data);
+        showLarge($('#card-face'), id, escapeHtml(data.name), cardHtml(data));
         $('#card-page').href = data.page;
         $('#card-stats').textContent = cardStats(data);
         $('#card-lines').innerHTML = cardLines(data).map((line) => `<li>${escapeHtml(line)}</li>`).join('') || '<li class="muted">効果なし</li>';
@@ -290,8 +297,21 @@ export default class UI {
         if (before && before.steps !== view.steps) this.sel = {};
         if (this.hint && this.hint.at !== view.steps) this.hint = null;
         this.render();
+        if (!before) this.loadDeckArt(view);
+        this.reveal.update(view, CARDS, (seat) => (seat === view.you ? 'あなた' : escapeHtml(view.names[seat])));
         if (before) this.effects(before, view);
         if (view.winner !== null && !$('#result').open) this.showResult();
+    }
+
+    // 使う2つのデッキの札の絵を読み、読めたら描き直す（続けて読めた分は1回にまとめる）
+    loadDeckArt(view) {
+        const ids = DECKS.filter((deck) => view.deckNames.includes(deck.name)).flatMap((deck) => deck.cards);
+        loadArt(ids, {
+            onLoad: () => {
+                clearTimeout(this.artTimer);
+                this.artTimer = setTimeout(() => this.render(), 60);
+            }
+        });
     }
 
     effects(before, view) {

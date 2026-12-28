@@ -163,6 +163,55 @@ button.card { cursor: pointer; }
 .card.revealed { outline: 3px dashed var(--gold); }
 .card.back { justify-content: center; align-items: center; color: #fff; background: repeating-linear-gradient(45deg, #38356b 0 6px, #2a2855 6px 12px); font-size: 12px; font-weight: 800; }
 
+/* ---- カードの絵（js/card-art.js。読めた札だけ has-art が付く） ---- */
+.k-pic { position: relative; display: block; overflow: hidden; pointer-events: none; }
+.k-art { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 3px; }
+/* 場の札：左に絵（レストは横向き）、右に名前・BP・エナジー */
+.line .card.has-art { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: repeat(3, auto); column-gap: 3px; align-content: space-between; align-items: center; padding: 1px 2px; }
+.line .has-art .k-pic { grid-column: 1; grid-row: 1 / span 3; width: calc((var(--h) - 8px) * 5 / 7); height: calc(var(--h) - 8px); }
+.line .has-art .k-name { font-size: 10px; }
+.line .has-art .k-bp { font-size: 14px; }
+.line .has-art .k-foot { justify-content: flex-start; font-size: 9.5px; }
+.line .has-art .k-trigger { position: absolute; left: 2px; top: 1px; min-width: 12px; border-radius: 3px; background: rgba(255, 255, 255, .92); font-size: 9px; text-align: center; }
+.line .has-art .k-trigger:empty { display: none; }
+.line .has-art .k-raid { left: 2px; right: auto; top: 15px; }
+.line .has-art .k-rest { left: 2px; right: auto; bottom: 1px; font-size: 9px; }
+.line .has-art.rested .k-pic { width: min(calc(var(--h) - 8px), 46px); height: auto; aspect-ratio: 7 / 5; }
+.line .has-art.rested .k-art { position: absolute; left: 50%; top: 50%; width: 71.43%; height: auto; aspect-ratio: 5 / 7; transform: translate(-50%, -50%) rotate(90deg); }
+.line .has-art.rested .k-bp { font-size: 12px; }
+.line .has-art.rested .k-name, .line .has-art.rested .k-foot { font-size: 9px; }
+/* 手札の札：絵を全面に敷き、上に名前、下に BP とエナジー */
+.hand .card.has-art { width: 68px; height: 96px; justify-content: flex-end; padding: 0; border-top-width: 3px; }
+.hand .has-art .k-pic { position: absolute; inset: 0; }
+.hand .has-art .k-name, .hand .has-art .k-bp, .hand .has-art .k-kind, .hand .has-art .k-foot { position: relative; padding: 0 3px; background: rgba(251, 248, 240, .9); }
+.hand .has-art .k-name { margin-bottom: auto; font-size: 10px; }
+.hand .has-art .k-bp { font-size: 14px; line-height: 1.05; text-align: center; }
+.hand .has-art .k-kind { text-align: center; }
+.hand .has-art .k-foot { font-size: 10px; }
+/* 大きく見せる絵 */
+.art-large { display: block; width: min(230px, 62vw, 30dvh); aspect-ratio: 5 / 7; }
+.art-large img { display: block; width: 100%; height: 100%; object-fit: contain; border-radius: 10px; }
+.card-face { flex: none; }
+
+/* ---- 出した札を大きく見せる（js/reveal.js） ---- */
+.reveal { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 56px 12px 120px; pointer-events: none; }
+.rv-panel { display: flex; flex-direction: column; align-items: center; gap: 6px; width: min(300px, 100%); max-height: 100%; overflow: hidden; padding: 10px 12px; border: 2px solid var(--gold); border-radius: 14px; background: rgba(12, 20, 40, .96); box-shadow: 0 10px 36px rgba(0, 0, 0, .65); text-align: center; pointer-events: auto; cursor: pointer; animation: rv-in .18s ease-out; }
+.rv-panel p { margin: 0; max-width: 100%; }
+.rv-head { display: flex; justify-content: center; gap: 8px; font-size: 13px; }
+.rv-head b { min-width: 0; }
+.rv-head span { flex: none; color: var(--gold); }
+.rv-face { display: flex; justify-content: center; }
+.rv-face .art-large { width: min(220px, 56vw, 36dvh); }
+.rv-face .card { width: 110px; height: 100px; }
+.rv-name { font-size: 15px; font-weight: 800; }
+.rv-text { font-size: 12.5px; line-height: 1.5; }
+@keyframes rv-in { from { opacity: 0; transform: scale(.85); } }
+@media (prefers-reduced-motion: reduce) { .rv-panel { animation: none; } }
+@media (orientation: landscape) and (max-height: 500px) {
+    .reveal { padding: 8px; }
+    .rv-face .art-large { width: min(150px, 40dvh); }
+}
+
 /* ---- 説明と操作 ---- */
 .message { height: 64px; justify-content: flex-end; }
 .message .detail { display: block; width: 100%; max-height: 46px; overflow: hidden; padding: 0 4px; border: none; background: none; color: var(--text); font-size: 11.5px; line-height: 1.35; text-align: left; cursor: pointer; }
@@ -195,6 +244,8 @@ summary { min-height: 36px; line-height: 36px; font-weight: 800; cursor: pointer
     .line .k-rest { bottom: 2px; }
     .hand { padding-top: 3px; }
     .hand .card { height: 62px; }
+    .hand .card.has-art { width: 46px; height: 64px; }
+    .hand .has-art .k-name { display: none; }
     .message { height: 50px; }
     .message .detail { max-height: 31px; }
     .actions { height: 42px; }

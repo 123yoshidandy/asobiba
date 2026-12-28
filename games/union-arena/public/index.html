@@ -42,7 +42,7 @@
                     <!-- オンライン対戦の接続先がないとき（デプロイ前の公開ページ）は隠す -->
                     <button type="button" id="online-button" class="btn secondary" hidden>オンラインで遊ぶ</button>
                 </div>
-                <p class="unofficial">このゲームは非公式のファンメイドで、株式会社バンダイ・各作品の権利者とは関係ありません。非営利・広告なしで公開しています。カードの絵は載せていません（札の説明から、公式のカードページを開けます）。ユニオンアリーナおよび作品の名称は各権利者の商標です。削除・表示停止のご連絡は <a href="https://github.com/123yoshidandy/asobiba/issues" target="_blank" rel="noopener">Issue</a> へお願いします。</p>
+                <p class="unofficial">このゲームは非公式のファンメイドで、株式会社バンダイ・各作品の権利者とは関係ありません。非営利・広告なしで公開しています。カードの絵は、このサイトには置かず、カードショップ「遊々亭」のサイトの画像を読み込んで表示しています。ユニオンアリーナおよび作品の名称は各権利者の商標です。削除・表示停止のご連絡は <a href="https://github.com/123yoshidandy/asobiba/issues" target="_blank" rel="noopener">Issue</a> へお願いします。</p>
             </div>
         </section>
 
@@ -64,6 +64,7 @@
             <div id="table" class="table"></div>
             <div id="message" class="message" aria-live="polite"></div>
             <div id="actions" class="actions"></div>
+            <div id="reveal" class="reveal" aria-hidden="true" hidden></div>
         </section>
     </main>
 
@@ -84,7 +85,7 @@
         <div id="card-face" class="card-face"></div>
         <p id="card-stats" class="note"></p>
         <ul id="card-lines" class="card-lines"></ul>
-        <a id="card-page" class="card-page" href="https://www.unionarena-tcg.com/jp/cardlist/" target="_blank" rel="noopener">公式のカードページで絵を見る</a>
+        <a id="card-page" class="card-page" href="https://www.unionarena-tcg.com/jp/cardlist/" target="_blank" rel="noopener">公式のカードページを開く</a>
         <div class="buttons"><button class="btn secondary close">閉じる</button></div>
     </dialog>
 
@@ -126,7 +127,7 @@
             <p>CPU は、やさしい・ふつう・つよいの3段階です。どの強さも、あなたの手札・山札・ライフの中身は見ていません。</p>
             <h3>カード</h3>
             <div data-decks></div>
-            <p class="legal">このゲームは非公式のファンメイドで、株式会社バンダイ・各作品の権利者とは関係ありません。非営利・広告なしで公開しています。カードの絵は載せていません（札の説明から、公式のカードページを開けます）。ユニオンアリーナおよび作品の名称は各権利者の商標です。削除・表示停止のご連絡は <a href="https://github.com/123yoshidandy/asobiba/issues" target="_blank" rel="noopener">Issue</a> へお願いします。</p>
+            <p class="legal">このゲームは非公式のファンメイドで、株式会社バンダイ・各作品の権利者とは関係ありません。非営利・広告なしで公開しています。カードの絵は、このサイトには置かず、カードショップ「遊々亭」のサイトの画像を読み込んで表示しています。ユニオンアリーナおよび作品の名称は各権利者の商標です。削除・表示停止のご連絡は <a href="https://github.com/123yoshidandy/asobiba/issues" target="_blank" rel="noopener">Issue</a> へお願いします。</p>
             <p>説明の文は、公式の文を言い換えたものです。</p>
         </div>
         <div class="buttons"><button class="btn secondary close">閉じる</button></div>
