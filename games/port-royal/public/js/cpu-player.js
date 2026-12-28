@@ -9,7 +9,7 @@
  * - 取るカード：取れる枚数ぶん、取る順を全部試し、点（雇う人物の点と力の見込み）とコインの合計が最も大きい組を選ぶ
  * - 手番でないときは、1コイン払っても得になるときだけ取る。遠征は条件を満たしたらすぐ取る
  * やさしい：1手ごとに85% は打てる手（めくる・止める・撃退・取る・取らない）からでたらめに選び、残りの15% だけふつうの判断をする
- * つよい：ふつうと同じ見積もりで、「もう1枚めくって増える見込み」を小さく見る（欲張らない。TUNING）
+ * つよい：ふつうと同じ見積もりで、「もう1枚めくって増える見込み」を小さく見て（欲張らない）、雇う人物の重みも変える（TUNING）
  */
 
 import { createRandom } from './random.js';
@@ -23,9 +23,12 @@ export { CPU_LEVELS };
 export const normalizeLevel = createNormalizeLevel();
 
 // やさしい以外の判断の調整値
+// gainEarly・gainLate：もう1枚めくって増える見込み（コイン）。ほかは、雇う人物の見込みの重み
+const WEIGHTS = { trader: 0.9, sword: 0.6, moreSword: 0.2, governor: 2.4, mademoiselle: 1.6, admiral: 1.0, jester: 0.8, symbol: 0.5, coin: 1 };
 export const TUNING = {
-    normal: { gainEarly: 1.2, gainLate: 0.35 },
-    strong: { gainEarly: 0.2, gainLate: 0.2 } // もう1枚めくる見込みを小さく見て、失敗しやすい欲張りをやめる
+    normal: { ...WEIGHTS, gainEarly: 1.2, gainLate: 0.35 },
+    // もう1枚めくる見込みを小さく見て失敗しやすい欲張りをやめ、コインと提督を重く、交易商・剣・道化師を軽く見る
+    strong: { ...WEIGHTS, gainEarly: 0.2, gainLate: 0.2, coin: 1.5, admiral: 2, trader: 0.3, sword: 0.1, jester: 0.2 }
 };
 const EASY_RANDOM_RATE = 0.85;
 
@@ -54,34 +57,34 @@ export function bustChance(game, seat) {
 const coinWorthOf = (p) => (p.coins.length < 6 ? 0.25 : p.coins.length < 10 ? 0.18 : 0.1);
 
 // 人物を雇ったときの見込みの価値（点に直す）
-function personValue(game, seat, id) {
+function personValue(game, seat, id, w) {
     const p = game.players[seat];
     const c = CARDS[id];
     const points = pointsOf(p);
     const late = points >= WIN_POINTS - 4;
     let value = c.vp * (late ? 1.6 : 1.0);
     if (!late) {
-        if (c.role === 'trader') value += 0.9;
-        if (c.role === 'sailor' || c.role === 'pirate') value += c.swords * (swordsOf(p) < 4 ? 0.6 : 0.2);
-        if (c.role === 'governor') value += 2.4;
-        if (c.role === 'mademoiselle') value += 1.6;
-        if (c.role === 'admiral') value += 1.0;
-        if (c.role === 'jester') value += 0.8;
+        if (c.role === 'trader') value += w.trader;
+        if (c.role === 'sailor' || c.role === 'pirate') value += c.swords * (swordsOf(p) < 4 ? w.sword : w.moreSword);
+        if (c.role === 'governor') value += w.governor;
+        if (c.role === 'mademoiselle') value += w.mademoiselle;
+        if (c.role === 'admiral') value += w.admiral;
+        if (c.role === 'jester') value += w.jester;
     }
     // 遠征に近づくなら足す
     if (c.symbol) {
         for (const e of game.expeditions) {
             if (!expeditionPayment(p, e) && expeditionPayment({ ...p, display: [...p.display, id] }, e)) value += CARDS[e].vp * 0.8 + CARDS[e].coins * 0.3;
         }
-        value += 0.5;
+        value += w.symbol;
     }
     return value;
 }
 
 // 取る順を全部試して、一番よい組の最初の1枚を返す（null なら取らない）
-function bestTake(game, seat, takes, fee) {
+function bestTake(game, seat, takes, fee, w) {
     const p = game.players[seat];
-    const coinWorth = coinWorthOf(p);
+    const coinWorth = coinWorthOf(p) * w.coin;
     let best = { score: 0, first: null };
     const search = (coins, display, harbor, left, score, first) => {
         if (score > best.score) best = { score, first };
@@ -97,7 +100,7 @@ function bestTake(game, seat, takes, fee) {
             } else {
                 const cost = hireCost(me, id) + fee;
                 if (coins < cost) continue;
-                search(coins - cost, [...display, id], rest, left - 1, score + personValue(game, seat, id) - cost * coinWorth, first ?? id);
+                search(coins - cost, [...display, id], rest, left - 1, score + personValue(game, seat, id, w) - cost * coinWorth, first ?? id);
             }
         }
     };
@@ -106,13 +109,13 @@ function bestTake(game, seat, takes, fee) {
 }
 
 // 今止めたときに取れるものの価値（コインの単位。人物は、点の見込みをコインに直して費用を引く）
-function harborValue(game, seat) {
+function harborValue(game, seat, w) {
     const takes = baseTakes(game.harbor) + countRole(game.players[seat], 'governor');
     const p = game.players[seat];
     const values = game.harbor.map(id => {
         const c = CARDS[id];
         if (c.kind === 'ship') return c.coins + traderBonus(p, c.color);
-        return hireCost(p, id) <= p.coins.length ? personValue(game, seat, id) * 3 - hireCost(p, id) : 0;
+        return hireCost(p, id) <= p.coins.length ? personValue(game, seat, id, w) * 3 - hireCost(p, id) : 0;
     }).sort((a, b) => b - a);
     return values.slice(0, takes).reduce((s, v) => s + Math.max(0, v), 0);
 }
@@ -153,7 +156,7 @@ export function chooseCommand(game, seat, level = game.players[seat].cpuLevel) {
     if (game.phase === 'discover') {
         if (game.drawnThisTurn === 0) return { type: 'draw' };
         const risk = bustChance(game, seat);
-        const now = harborValue(game, seat);
+        const now = harborValue(game, seat, tuning);
         // もう1枚で増える見込み（コイン）。港が少ないうちは良いカードが来やすく、色が増えると取れる枚数も増える
         const gain = game.harbor.length < 3 ? tuning.gainEarly : tuning.gainLate;
         // 失うもの（失敗の確率 × 今の価値）が、得るもの（成功の確率 × 増える見込み）より小さければ、もう1枚
@@ -162,7 +165,7 @@ export function chooseCommand(game, seat, level = game.players[seat].cpuLevel) {
     if (game.phase === 'trade') {
         const active = seat === game.current;
         const fee = active ? 0 : 1;
-        const first = bestTake(game, seat, game.takesLeft, fee);
+        const first = bestTake(game, seat, game.takesLeft, fee, tuning);
         return first === null ? { type: 'pass' } : { type: 'take', card: first };
     }
     return null;
