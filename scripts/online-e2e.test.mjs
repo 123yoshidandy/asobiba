@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createTestServer } from 'netplay-kit/server/testing.js';
-import { parseArgs, freePorts, createE2EPicker, moveOfSuggestion, publicDirOf, viewportOf, viewportFor } from './online-e2e.mjs';
+import { parseArgs, freePorts, createE2EPicker, E2E_MOVES, moveOfSuggestion, publicDirOf, viewportOf, viewportFor } from './online-e2e.mjs';
 import { loadDefinition } from './dev-online.mjs';
 
 test('引数：ゲーム・手数・画面の置き場所・終わりまで打つか', () => {
@@ -36,6 +36,25 @@ test('選んだ手は、サーバーの部屋の処理に受け付けられる�
         await clients[seat].send('command', { command: moveFor(room, seat) });
         assert.equal(clients[seat].last('error'), undefined);
         assert.equal((await server.store.getRoom(clients.code)).version, room.version + 1);
+    }
+});
+
+test('手の選び方を別に書いたゲームも、選んだ手がサーバーに受け付けられる', async () => {
+    for (const game of Object.keys(E2E_MOVES)) {
+        const definition = await loadDefinition(game);
+        const moveFor = await createE2EPicker(definition, publicDirOf(game), game);
+        const server = createTestServer(definition);
+        const names = ['あお', 'みどり', 'きいろ'].slice(0, Math.max(2, definition.minPlayers));
+        const clients = await server.createRoom(names);
+        await clients[0].send('start');
+        for (let i = 0; i < 4; i++) {
+            const room = await server.store.getRoom(clients.code);
+            const seat = names.findIndex((_, s) => moveFor(room, s));
+            assert.ok(seat >= 0, `${game}：${i + 1}手目を選べない`);
+            await clients[seat].send('command', { command: moveFor(room, seat) });
+            assert.equal(clients[seat].last('error'), undefined, game);
+            assert.ok((await server.store.getRoom(clients.code)).version > room.version, `${game}：${i + 1}手目が通らない`);
+        }
     }
 });
 

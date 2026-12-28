@@ -83,8 +83,22 @@ export function moveOfSuggestion(result) {
     return result;
 }
 
-export async function createE2EPicker(definition, publicDir) {
+// 記録から手を取り出せないゲーム（記録が配列・時計で進む・CPU の相手がいない）の、手の選び方。(作り直したゲーム, 席) => 手（打てなければ null）
+export const E2E_MOVES = {
+    archery: (game, seat) => (game.phase === 'play' && game.queue[0] === seat ? { type: 'shoot', n: game.arrows.length, x: 100, y: 100, t: 1000 } : null),
+    'penalty-kick': (game, seat) => (game.phase === 'play' && game.picks[seat] === null ? { type: 'pick', zone: (game.kicks.length + seat) % 6, n: game.kicks.length } : null),
+    // 打ち返す間合いは道具では計れないので、ラケットを動かす操作だけを、2人が交代で送る
+    'table-tennis': (game, seat) => (game.phase === 'play' && Math.floor(game.frame / 30) % 2 === seat ? { type: 'move', x: game.racket[seat] > 0 ? -50 : 50 } : null),
+    'odd-word-out': (game, seat) => {
+        if (!game.actors().includes(seat)) return null;
+        if (game.phase === 'reveal') return { type: 'ready' };
+        return game.phase === 'vote' ? { type: 'vote', target: game.targetsOf(seat)[0] } : { type: 'answer', choice: 0 };
+    }
+};
+
+export async function createE2EPicker(definition, publicDir, game = null) {
     const cpu = createMovePicker({ definition });
+    if (Object.hasOwn(E2E_MOVES, game ?? '')) return (room, seat) => E2E_MOVES[game](cpu.restore(room), seat);
     let viaSuggest = null;
     const jsDir = join(publicDir, 'js');
     for (const file of existsSync(jsDir) ? readdirSync(jsDir).filter((name) => name.endsWith('.js')) : []) {
@@ -158,7 +172,7 @@ export async function runE2E({ game, moves: requestedMoves = 6, shots = null, fi
     const definition = await loadDefinition(game);
     if (!definition) throw new Error(`${game} にゲームの定義（server/src/game-definition.js）がありません`);
     const publicDir = publicDirOf(game);
-    const moveFor = await createE2EPicker(definition, publicDir);
+    const moveFor = await createE2EPicker(definition, publicDir, game);
     const shotDir = shots ?? mkdtempSync(join(tmpdir(), 'online-e2e-'));
     mkdirSync(shotDir, { recursive: true });
 
@@ -231,9 +245,22 @@ export async function runE2E({ game, moves: requestedMoves = 6, shots = null, fi
         check.ok('A・B: 待合室に部屋番号が出ない', !await shownCode(a) && !await shownCode(b));
         await shoot(b, join(shotDir, `${game}-lobby-B.png`));
 
-        // 人数が足りなければ A が CPU を足し、始める
-        for (let count = 2; count < (definition.minPlayers ?? 2); count++) {
-            await click(a, '.netplay-lobby [data-act=add-cpu]');
+        // 人数が足りなければ、始められる人数になるまで A が CPU を足す。CPU を使えないゲームは、3人目からの画面を開いて入る
+        const pages = [a, b];
+        const roomNow = () => dev.store.rooms.get(dev.store.rooms.has(code) ? code : `${game}#${code}`);
+        const short = (count) => count < (definition.minPlayers ?? 2) || Boolean(definition.canStart?.(roomNow()));
+        for (let count = 2; count < (definition.maxPlayers ?? 2) && short(count); count++) {
+            if (definition.allowCpu === false) {
+                const page = await openPage(`http://p${count + 1}.localhost:${webPort}/?server=${server}`, `${count + 1}人目`);
+                await page.eval(`${onlineButton}.click(); true`);
+                await page.waitFor(`!document.querySelector('.netplay-lobby').hidden`);
+                await type(page, '.netplay-lobby [data-ref=name]', `${count + 1}人目`);
+                await page.waitFor(`Boolean(${roomButton})`);
+                await page.eval(`${roomButton}.click(); true`);
+                pages.push(page);
+            } else {
+                await click(a, '.netplay-lobby [data-act=add-cpu]');
+            }
             await a.waitFor(`window.__app.online.controller.lobby.players.length === ${count + 1}`);
         }
         await click(a, '.netplay-lobby [data-act=start]');
@@ -249,7 +276,7 @@ export async function runE2E({ game, moves: requestedMoves = 6, shots = null, fi
         let idleSince = null;
         // サーバーは送りすぎを黙って捨てる（定義の messagesPerSecond。既定は1秒に10通）ので、同じ席からはその間隔より空けて送る
         const sendGapMs = 1000 / (definition.messagesPerSecond ?? 10) + 10;
-        const lastSentAt = [0, 0];
+        const lastSentAt = pages.map(() => 0);
         const spent = []; // 1手ごとの、送ってから両方の画面に届くまでのミリ秒
         if (profile) {
             await b.cdp('Profiler.enable');
@@ -258,8 +285,8 @@ export async function runE2E({ game, moves: requestedMoves = 6, shots = null, fi
         for (let tries = 0; tries < moves * 4 && played < moves; tries++) {
             const room = dev.store.rooms.get(roomKey);
             if (room.status !== 'playing') break;
-            const seat = [0, 1].find((s) => moveFor(room, s));
-            if (seat === undefined) {
+            const seat = pages.findIndex((_, s) => moveFor(room, s));
+            if (seat < 0) {
                 idleSince ??= Date.now();
                 if (Date.now() - idleSince > NO_MOVE_MS) {
                     check.ok('打てる席がある', false, `${played} 手のあと、${NO_MOVE_MS / 1000} 秒たっても手を選べない`);
@@ -272,7 +299,7 @@ export async function runE2E({ game, moves: requestedMoves = 6, shots = null, fi
             await wait(Math.max(0, lastSentAt[seat] + sendGapMs - Date.now()));
             const sentAt = Date.now();
             lastSentAt[seat] = sentAt;
-            const page = seat === 0 ? a : b;
+            const page = pages[seat];
             const command = moveFor(room, seat);
             await page.waitFor('!window.__app.online.controller.awaitingResponse');
             if (!await page.eval(`window.__app.online.controller.send(${JSON.stringify(command)})`)) {
