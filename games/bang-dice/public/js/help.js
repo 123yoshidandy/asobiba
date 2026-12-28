@@ -30,7 +30,7 @@ ${pic('arrow')}
 </ul>
 ${pic('dynamite')}
 <ul class="help-list">
-    <li>${die('1')} ${die('2')} <strong>撃つ</strong>：1は距離1、2は距離2の人の体力を1減らす。距離は生きている人だけで、左右の近いほうを数える</li>
+    <li>${die('1')} ${die('2')} <strong>撃つ</strong>：1は距離1、2は距離2の人の体力を1減らす。距離は生きている人だけで、左右の近いほうを数える。その距離にだれもいないときは、いちばん遠い人を撃つ</li>
 </ul>
 ${pic('distance')}
 <ul class="help-list">

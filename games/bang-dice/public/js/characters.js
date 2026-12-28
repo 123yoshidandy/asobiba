@@ -5,7 +5,7 @@
 
 // 体力は保安官なら +2 する
 export const CHARACTERS = [
-    { id: 'bart', short: 'バート', name: 'バート・キャシディ', life: 8, ability: '撃たれて体力を失う代わりに、矢を取ってよい' },
+    { id: 'bart', short: 'バート', name: 'バート・キャシディ', life: 8, ability: '撃たれたら体力の代わりに矢を取れる（最後の1本は不可）' },
     { id: 'blackjack', short: 'ジャック', name: 'ブラック・ジャック', life: 8, ability: 'ダイナマイトも振り直せる（3つ以上出たときを除く）' },
     { id: 'calamity', short: 'カラミティ', name: 'カラミティ・ジャネット', life: 8, ability: '1と2を入れ替えて使える' },
     { id: 'gringo', short: 'グリンゴ', name: 'エル・グリンゴ', life: 7, ability: '自分の体力を減らした人は、矢を1本取る' },
