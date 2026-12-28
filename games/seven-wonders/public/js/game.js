@@ -158,8 +158,11 @@ export default class Game {
         if (command.action !== 'build') return '知らない操作です';
         const how = this.buildOptions(seat, command.card);
         if (!how) return 'その建物は建てられません';
-        if (command.free === 'chain') return how.free === 'chain' ? null : '無料では建てられません';
-        if (command.free === 'olympia') return how.olympia ? null : '無料の建設は使えません';
+        if (command.free === 'chain' && how.free !== 'chain') return '無料では建てられません';
+        if (command.free === 'olympia') {
+            if (!how.olympia) return '無料の建設は使えません';
+            return pay.left === 0 && pay.right === 0 ? null : '払う必要はありません';
+        }
         if (how.free === 'chain') return pay.left === 0 && pay.right === 0 ? null : '払う必要はありません';
         return how.options.some(samePay) ? null : 'その払い方はできません';
     }

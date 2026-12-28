@@ -88,6 +88,8 @@ describe('同時に選んで公開する', () => {
         const game = setupGame({ cities: [city('giza', 'A', ['baths']), city('rhodes'), city('alexandria')], hands: [['aqueduct', 'temple'], ['sawmill', 'quarry'], ['brickyard', 'foundry']], age: 2 });
         game.cities[0].coins = 0;
         expect(game.buildOptions(0, id('aqueduct')).free).toBe('chain');
+        // 無料の建設に、隣への支払い（負の額も）は付けられない
+        expect(game.applyCommand(0, build(id('aqueduct'), { left: -5, right: 0 }, 'chain'))).toBe(false);
         game.applyCommand(0, build(id('aqueduct'), { left: 0, right: 0 }, 'chain'));
         game.applyCommand(1, discard(id('sawmill')));
         game.applyCommand(2, discard(id('brickyard')));
@@ -143,6 +145,12 @@ describe('不思議の特別な力', () => {
         expect(game.cities[0].built).toContain('palace#3');
         expect(game.cities[0].freeBuildAge).toBe(1);
         expect(game.buildOptions(0, id('baths'))).toBeNull();
+    });
+
+    it('オリンピアの無料の建設に、隣への支払いは付けられない', () => {
+        const game = setupGame({ cities: [city('olympia', 'A', [], { stages: 2, coins: 0 }), city('rhodes'), city('alexandria')], hands: [['palace', 'theater'], ['altar', 'baths'], ['altar', 'theater']] });
+        expect(game.applyCommand(0, build('palace#3', { left: -5, right: 0 }, 'olympia'))).toBe(false);
+        expect(game.cities[0].coins).toBe(0);
     });
 
     it('バビロン B：各時代の 7 枚目も使える', () => {
