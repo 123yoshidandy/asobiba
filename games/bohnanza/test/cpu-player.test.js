@@ -35,6 +35,7 @@ describe('CPU どうしの試合', () => {
         expect(b.stuck).toBe(0);
         expect(b.wins[0]).toBeGreaterThan(b.wins[1]);
         expect(b.wins[0]).toBeGreaterThan(b.wins[2]);
+        expect(b.wins[0]).toBeGreaterThan(720); // 3人の互角は500。つよいは約800
     });
 });
 
