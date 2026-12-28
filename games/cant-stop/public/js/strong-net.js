@@ -54,13 +54,12 @@ const tops = run => run.reduce((t, pos, c) => t + (pos >= LEN[c] ? 1 : 0), 0);
 
 const best3 = values => values.sort((a, b) => b - a).slice(0, 3).reduce((a, b) => a + b, 0) / 3;
 
-// 局面 st（手番の人から見た { me, opp, claimed（-1 なし・0 自分・1 相手）, mine, theirs }）とランナーの勝つ見込み
-function value(st, run, n) {
-    const { w1, b1, w2, b2 } = load();
-    const hidden = Float64Array.from(b1);
+// 局面 st（手番の人から見た { me, opp, claimed（-1 なし・0 自分・1 相手）, mine, theirs }）とランナー run（本数 n）の、
+// 入力のうち0でないもの（番号と値）。学習の道具（scripts/train-strong.mjs）も使う
+export function features(st, run, n) {
+    const list = [];
     const push = (i, v) => {
-        if (!v) return;
-        for (let j = 0, base = i * HIDDEN; j < HIDDEN; j++) hidden[j] += w1[base + j] * v;
+        if (v) list.push([i, v]);
     };
     let top = 0;
     let mask = 0;
@@ -96,13 +95,23 @@ function value(st, run, n) {
     push(77, best3(other));
     push(78, st.theirs >= 2 ? 1 : 0);
     push(79, st.mine >= 2 ? 1 : 0);
+    return list;
+}
+
+// 今の重みでの勝つ見込み
+function value(st, run, n) {
+    const { w1, b1, w2, b2 } = load();
+    const hidden = Float64Array.from(b1);
+    for (const [i, v] of features(st, run, n)) {
+        for (let j = 0, base = i * HIDDEN; j < HIDDEN; j++) hidden[j] += w1[base + j] * v;
+    }
     let sum = b2;
     for (let j = 0; j < HIDDEN; j++) sum += w2[j] / (1 + Math.exp(-hidden[j]));
     return 1 / (1 + Math.exp(-sum));
 }
 
 // 列 c を1マス進めた [ランナー, 本数]。進めなければ null
-function advance(st, run, n, c) {
+export function advance(st, run, n, c) {
     const pos = run[c] >= 0 ? run[c] : st.me[c];
     if (st.claimed[c] >= 0 || pos >= LEN[c] || (run[c] < 0 && n >= MAX_RUNNERS)) return null;
     const next = run.slice();
@@ -111,10 +120,10 @@ function advance(st, run, n, c) {
 }
 
 // 進めたあとの値打ち（止めれば勝てるなら1）
-const after = (st, moved) => (st.mine + tops(moved[0]) >= COLUMNS_TO_WIN ? 1 : value(st, moved[0], moved[1]));
+const after = (st, moved, evaluate) => (st.mine + tops(moved[0]) >= COLUMNS_TO_WIN ? 1 : evaluate(st, moved[0], moved[1]));
 
 // run まで進んで止めたあとの、相手の番の初めの局面
-function passed(st, run) {
+export function passed(st, run) {
     const claimed = st.claimed.map(w => (w < 0 ? -1 : 1 - w));
     const me = st.opp.slice(), opp = st.me.slice();
     let gained = 0;
@@ -130,9 +139,9 @@ function passed(st, run) {
     return { me, opp, claimed, mine: st.theirs, theirs: st.mine + gained };
 }
 
-// もう1回振る場合の、勝つ見込み
-function rollValue(st, run, n) {
-    const lost = 1 - value(passed(st, NONE), NONE, 0);
+// もう1回振る場合の、勝つ見込み。evaluate は局面の見積もり
+export function rollValue(st, run, n, evaluate = value) {
+    const lost = 1 - evaluate(passed(st, NONE), NONE, 0);
     const cache = new Map();
     const memo = (key, make) => {
         if (!cache.has(key)) cache.set(key, make());
@@ -145,11 +154,11 @@ function rollValue(st, run, n) {
             const both = memo(x <= y ? x * 16 + y : y * 16 + x, () => {
                 const first = advance(st, run, n, x);
                 const second = first && advance(st, first[0], first[1], y);
-                return second ? after(st, second) : null;
+                return second ? after(st, second, evaluate) : null;
             });
             const list = both !== null ? [both] : [x, y].map(c => memo(200 + c, () => {
                 const one = advance(st, run, n, c);
-                return one ? after(st, one) : null;
+                return one ? after(st, one, evaluate) : null;
             }));
             for (const v of list) if (v !== null && (top === null || v > top)) top = v;
         }
@@ -178,7 +187,7 @@ export function netMove(game, seat) {
     for (const option of game.legalMoves()) {
         let moved = [run, n];
         for (const sum of option.sums) moved = advance(st, moved[0], moved[1], sum - 2);
-        const v = after(st, moved);
+        const v = after(st, moved, value);
         if (!best || v > best.v) best = { option, v };
     }
     return best?.option ?? null;
