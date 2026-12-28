@@ -8,7 +8,7 @@ const PHASE_NAMES = { mulligan: '準備', start: 'スタート', move: '移動',
 const NEXT_LABELS = { start: '移動へ', move: 'メインへ', main: 'アタックへ', attack: '番を終える' };
 const ZONE_NAMES = { front: 'フロント', energy: 'エナジー' };
 
-export const info = (view) => (view.phase === 'mulligan' ? '対戦の前' : `${view.turnCount}番目・${PHASE_NAMES[view.phase] ?? view.phase}`);
+export const info = (view) => (view.phase === 'mulligan' ? '対戦の前' : `${view.turnCount}番目`);
 
 const meOf = (view) => view.players[view.you ?? 0];
 const pendingOf = (view) => (view.pending && view.pending.player === view.you ? view.pending : null);

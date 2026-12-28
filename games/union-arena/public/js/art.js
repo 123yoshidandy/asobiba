@@ -113,13 +113,13 @@ export function watchImages(root = document) {
 const hasImage = (info) => Boolean(info.img) && !broken.has(info.img);
 
 // 絵だけを大きく出す（読めなければ空）
-export const largeImage = (info) => (hasImage(info) ? `<span class="card large with-img"><img class="k-img" src="${escapeHtml(info.img)}" alt="${escapeHtml(info.name)}" decoding="async"></span>` : '');
+export const largeImage = (info) => (hasImage(info) ? `<span class="card large with-img"><img class="k-img" src="${escapeHtml(info.img)}" alt="${escapeHtml(info.name)}" decoding="async" referrerpolicy="no-referrer"></span>` : '');
 
 // 場と手札の札。bp は常時の効果まで入れた今の BP（なければ、もとの値とこの番の増減）。card があれば、レスト・BP の増減・重なりを出す
 export function cardHtml(info, { card = null, bp, cls = '', attrs = '', tag = 'span' } = {}) {
     const type = tag === 'button' ? 'type="button"' : 'role="img"';
     const now = bp ?? (info.bp ?? 0) + (card?.boost ?? 0);
-    const image = hasImage(info) ? `<img class="k-img" src="${escapeHtml(info.img)}" alt="" loading="lazy" decoding="async" draggable="false">` : '';
+    const image = hasImage(info) ? `<img class="k-img" src="${escapeHtml(info.img)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" draggable="false">` : '';
     const main = info.type === 'character'
         ? `<b class="k-bp ${now === info.bp ? '' : 'mod'}">${now}</b>`
         : `<b class="k-kind">${TYPE_NAMES[info.type]}</b>`;
