@@ -5,18 +5,26 @@
  */
 
 import { createSeed, createRandom } from './random.js';
-import { AREA_NAMES, DECKS, DECK_KEYS, nameOf, shortOf } from './cards.js';
+import { AREA_NAMES, CARDS, DECKS, DECK_KEYS, nameOf, shortOf } from './cards.js';
 import { createMatch, moveError, applyMove } from './match.js';
+import { cleanName, expandDeck, validateDeck } from './deck-rules.js';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 2;
+const PLAY_LIMIT = 4;
 const DECK_VALUES = [...DECK_KEYS.map(value => ({ value, label: DECKS[value].short })), { value: 'random', label: 'おまかせ' }];
 // deckA は先頭の席（CPU 戦のあなた・部屋を作った人）、deckB はもう1人
 export const OPTIONS = [
     { key: 'deckA', label: 'あなた', onlineLabel: '部屋を作った人のデッキ', default: 'karasuno', values: DECK_VALUES },
     { key: 'deckB', label: '相手', onlineLabel: 'もう1人のデッキ', default: 'nekoma', values: DECK_VALUES }
 ];
+// 自分で組んだデッキは、設定の値を 'custom' にする。中身は options の customA・customB に入れるか、
+// 入れずに始めて、各プレイヤーが deck の操作で持ち込む（オンライン対戦）
+export const CUSTOM = 'custom';
+export const CUSTOM_KEYS = ['customA', 'customB'];
+export const SETTING_VALUES = [...DECK_VALUES, { value: CUSTOM, label: '持ち込み' }];
 export const COMMAND_FIELDS = {
+    deck: ['preset', 'name', 'cards'],
     mulligan: ['cards'], mode: ['mode'], enter: ['cards'], lost: [], skill: ['use', 'card'], event: ['card'], look: ['card'], next: []
 };
 export const PLAYER_COMMANDS = Object.keys(COMMAND_FIELDS);
@@ -31,14 +39,75 @@ export default class Game {
         if (options.cpuLevel !== undefined) this.options.cpuLevel = options.cpuLevel;
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU }));
-        this.decks = OPTIONS.map(o => (this.options[o.key] === 'random' ? DECK_KEYS[Math.floor(this.random() * DECK_KEYS.length)] : this.options[o.key]));
+        const records = OPTIONS.map((o, i) => {
+            if (options[o.key] !== CUSTOM) return null;
+            this.options[o.key] = CUSTOM;
+            const record = options[CUSTOM_KEYS[i]];
+            if (record === undefined) return null;
+            const error = validateDeck(record?.cards);
+            if (error) throw new Error(error);
+            this.options[CUSTOM_KEYS[i]] = { name: cleanName(record.name), cards: { ...record.cards } };
+            return this.options[CUSTOM_KEYS[i]];
+        });
+        // 持ち込みを待っている席
+        this.pending = OPTIONS.map((o, i) => (this.options[o.key] === CUSTOM && !records[i] ? i : null)).filter(i => i !== null);
+        this.records = records;
+        this.presets = [null, null];   // 持ち込みで選んだ既製デッキ
         this.winners = [];
         this.commands = [];
         this.logs = [];
         this.logDropped = 0;
+        this.plays = [];       // 画面で大きく見せる出来事（登場・イベント・スキル。だれが見てもよいものだけ）
+        this.playCount = 0;
         this.lastError = null;
-        this.match = createMatch(this.decks, this.random, Math.floor(this.random() * 2));
-        this.log(`${this.players.map((p, i) => `${p.name}（${DECKS[this.decks[i]].short}）`).join(' 対 ')}。最初のサーブは${this.players[this.match.first].name}`);
+        if (!this.pending.length) return this.startMatch();
+        this.decks = [null, null];
+        this.lists = [null, null];
+        // 持ち込みがそろうまでの、空の試合
+        this.match = { ...createMatch([[], []], this.random, 0), phase: 'deck', wait: 'deck', turn: this.pending[0] };
+    }
+
+    // 両方のデッキが決まったら、山札を切って配る
+    startMatch() {
+        this.decks = OPTIONS.map((o, i) => {
+            if (this.records[i]) return CUSTOM;
+            const key = this.presets[i] ?? this.options[o.key];
+            return key === 'random' ? DECK_KEYS[Math.floor(this.random() * DECK_KEYS.length)] : key;
+        });
+        this.lists = this.records.map(record => (record ? expandDeck(record.cards) : null));
+        this.match = createMatch(this.decks.map((key, i) => this.lists[i] ?? key), this.random, Math.floor(this.random() * 2));
+        this.log(`${this.players.map((p, i) => `${p.name}（${this.deckLabel(i)}）`).join(' 対 ')}。最初のサーブは${this.players[this.match.first].name}`);
+    }
+
+    // 画面に出すデッキの名前（自作は付けた名前。持ち込みの前は null）
+    deckLabel(seat) {
+        const key = this.decks[seat];
+        if (key === CUSTOM) return this.records[seat].name;
+        return DECKS[key]?.short ?? null;
+    }
+
+    // 持ち込みのデッキを受け取る。中身はここで必ず確かめる
+    submitDeck(seat, command) {
+        if (command.type !== 'deck' || !this.pending.includes(seat)) return this.fail('今はその操作はできません');
+        let record = null;
+        let move;
+        if (typeof command.preset === 'string') {
+            if (!Object.hasOwn(DECKS, command.preset)) return this.fail('そのデッキはありません');
+            move = { type: 'deck', preset: command.preset };
+        } else {
+            const error = validateDeck(command.cards);
+            if (error) return this.fail(error);
+            record = { name: cleanName(command.name), cards: { ...command.cards } };
+            move = { type: 'deck', ...structuredClone(record) };
+        }
+        this.records[seat] = record;
+        this.presets[seat] = move.preset ?? null;
+        this.pending = this.pending.filter(i => i !== seat);
+        this.commands.push({ playerId: seat, command: move });
+        this.log(`${this.players[seat].name}：デッキを選んだ`);
+        if (this.pending.length) this.match.turn = this.pending[0];
+        else this.startMatch();
+        return true;
     }
 
     get phase() {
@@ -54,7 +123,8 @@ export default class Game {
     }
 
     actors() {
-        return this.isOver() ? [] : [this.match.turn];
+        if (this.isOver()) return [];
+        return this.pending.length ? [...this.pending] : [this.match.turn];
     }
 
     applyCommand(seat, command) {
@@ -62,6 +132,7 @@ export default class Game {
         if (this.isOver()) return this.fail('試合は終わっています');
         if (!command || typeof command !== 'object' || !Object.hasOwn(COMMAND_FIELDS, command.type)) return this.fail('今はその操作はできません');
         if (!this.players[seat]) return this.fail('参加していません');
+        if (this.pending.length) return this.submitDeck(seat, command);
         if (this.match.turn !== seat) return this.fail('あなたの番ではありません');
         const move = { type: command.type };
         COMMAND_FIELDS[command.type].forEach(key => { move[key] = structuredClone(command[key] ?? null); });
@@ -91,7 +162,14 @@ export default class Game {
             lose: () => (data.left === null ? `${name}のロスト。セットカードがないので試合終了` : `${name}のロスト（残りのセットカード${data.left}枚）`)
         };
         this.log(lines[kind]());
+        if (['enter', 'event', 'skill'].includes(kind)) this.addPlay(kind, data);
         if (kind === 'lose' && data.left === null) this.log(`${this.players[1 - data.seat].name}の勝ち`);
+    }
+
+    addPlay(kind, { seat, area, cards, card }) {
+        const where = kind === 'enter' ? area : kind === 'event' ? this.match.phase : CARDS[card].skill.area;
+        this.plays.push({ seq: ++this.playCount, seat, kind, area: kind === 'skill' && CARDS[card].skill.kind === 'join' ? 'block' : where, cards: [...(cards ?? [card])] });
+        if (this.plays.length > PLAY_LIMIT) this.plays.shift();
     }
 
     get logTotal() {

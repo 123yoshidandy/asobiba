@@ -27,6 +27,11 @@
 
 「上を向く」の「レシーブが4以下なら、さらに+1」は、はじめの+1のあとの数で見る。最初のサーブ権は無作為に決め、放棄は聞かない（登場させずにロストするのとは別）。待ったはない。ヒントはローカル対戦だけ。
 
+## 画面
+
+- 縦持ちでは、画面の高さに余裕があるほど、コートと手札の札を高くする（札の比率 142:198 まで）
+- 登場・イベント・スキルは、その札を画面の中央に一時的に大きく出す（タップで閉じる）。相手のイベントは約3秒、自分のキャラは約1秒。出している間、CPU は次の手を待つ。続きから・再接続・途中参加では、過去の分は出さない
+
 ## カードの出典
 
 数値・枚数・スキルは、公式の収録カードの画像で確かめた（2026-12-28）。学年とポジションのうち、スキルのない札は小さい画像からの読み取りで、遊びには影響しない。
@@ -60,4 +65,4 @@
 
 - `npm test -w games/vobaca-break`
 - `node scripts/cpu-match.mjs 60 strong,normal`（このフォルダで）
-- カードの表は `public/js/cards.js`、試合の進め方は `public/js/match.js`、記録と再現は `public/js/game.js`、CPU は `public/js/cpu-player.js`、盤の描き方は `public/js/board.js`、カードの絵の切り出しは `public/js/card-art.js`
+- カードの表は `public/js/cards.js`、試合の進め方は `public/js/match.js`、記録と再現は `public/js/game.js`、CPU は `public/js/cpu-player.js`、盤の描き方は `public/js/board.js`、出した札の表示は `public/js/reveal.js`、カードの絵の切り出しは `public/js/card-art.js`

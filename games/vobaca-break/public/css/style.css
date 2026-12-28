@@ -218,7 +218,7 @@ button.card { cursor: pointer; }
 
 /* 小さい札：顔のあたりを切り出し、名前と数は下地を敷いて重ねる */
 .art-on .card, .art-on .cell { position: relative; overflow: hidden; }
-.art-on .card > .art, .art-on .cell > .art { position: absolute; z-index: 0; left: -20%; width: 122%; top: 40%; transform: translateY(calc(-1 * var(--face))); }
+.art-on .card > .art, .art-on .cell > .art { position: absolute; z-index: 0; left: -20%; width: 122%; top: min(40%, var(--face-top, 40px)); transform: translateY(calc(-1 * var(--face))); }
 .art-on .card.dim > .art { filter: grayscale(1); opacity: .45; }
 .art-on .card > :not(.art) { z-index: 1; }
 .art-on .k-name, .art-on .k-points, .art-on .k-event, .art-on .k-timing { position: relative; background: rgba(255, 250, 240, .86); }
@@ -233,7 +233,7 @@ button.card { cursor: pointer; }
 .art-on .k-order { bottom: 28px; }
 
 /* コート：絵は薄くして、文字を優先する */
-.art-on .cell > .art { opacity: .55; }
+.art-on .cell > .art { opacity: .55; --face-top: 24px; }
 .art-on .cell > :not(.art) { position: relative; z-index: 1; text-shadow: 0 0 3px #000, 0 0 3px #000; }
 
 /* 一覧と窓：カード全体 */
@@ -249,6 +249,54 @@ button.card { cursor: pointer; }
 @media (min-height: 640px) and (orientation: portrait) {
     .art-on .hand { grid-auto-rows: 88px; }
     .art-on .hand .card { height: 88px; }
+}
+
+/* 縦持ちでは、場の高さに合わせて、コートと手札の札を伸ばす（札の比率 142:198 より縦長にはしない）
+   132px は、欄2つ・ネット・すき間。手札が2段なら、コート2列と手札2段で残りを分ける */
+@media (orientation: portrait) {
+    .table { container-type: size; --cell-min: 60px; --card-min: 74px; --cell-share: .21; --card-share: .29; }
+    /* 9枚以上は3段になるので、1段を低くする */
+    .table:has(.hand > :nth-child(9)) { --cell-share: .18; --card-share: .2; }
+    .table .cell { height: clamp(var(--cell-min), calc((100cqh - 132px) * var(--cell-share)), calc((100cqw - 16px) / 5 * 198 / 142)); }
+    .table .hand { --card-h: clamp(var(--card-min), calc((100cqh - 132px) * var(--card-share)), calc((100cqw - 29px) / 4 * 198 / 142)); grid-auto-rows: var(--card-h); }
+    .table .hand .card { height: var(--card-h); }
+}
+@media (orientation: portrait) and (max-height: 600px) {
+    .table { --cell-min: 54px; --card-min: 70px; }
+}
+@media (orientation: portrait) and (min-height: 640px) {
+    .art-on .table { --card-min: 88px; }
+}
+
+/* ---- 出した札を大きく見せる（js/reveal.js） ---- */
+.reveal { position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center; padding: 56px 12px 120px; pointer-events: none; }
+.rv-panel { display: flex; flex-direction: column; align-items: center; gap: 6px; width: min(300px, 100%); max-height: 100%; overflow: hidden; padding: 10px 12px; border: 2px solid #ff9a3c; border-radius: 14px; background: rgba(12, 20, 40, .96); box-shadow: 0 10px 36px rgba(0, 0, 0, .65); text-align: center; pointer-events: auto; cursor: pointer; animation: rv-in .18s ease-out; }
+.rv-panel.nekoma { border-color: #ef6b6b; }
+.rv-panel p { margin: 0; max-width: 100%; }
+.rv-head { display: flex; align-items: baseline; justify-content: center; gap: 8px; font-size: 13px; }
+.rv-head b { min-width: 0; font-size: 15px; }
+.rv-head span { flex: none; color: var(--gold); font-weight: 800; }
+.rv-arts { display: flex; justify-content: center; gap: 6px; width: 100%; min-height: 0; }
+.rv-art { flex: none; width: min(170px, 44vw, 27dvh); }
+.rv-arts.many .rv-art { width: min(88px, 25vw, 18dvh); }
+.rv-art > .card { width: 100%; height: auto; aspect-ratio: 142 / 198; }
+.art-on .rv-art > .card { display: none; }
+.art-on .rv-art > .art { width: 100%; border-radius: 8px; }
+.rv-name { font-size: 15px; font-weight: 800; }
+.rv-name em { font-style: normal; font-size: 19px; color: var(--gold); }
+.rv-text { font-size: 13px; line-height: 1.5; text-align: left; }
+@keyframes rv-in { from { opacity: 0; transform: scale(.85); } }
+@media (prefers-reduced-motion: reduce) { .rv-panel { animation: none; } }
+@media (orientation: portrait) and (max-height: 600px) {
+    .reveal { padding: 44px 12px 64px; }
+    .rv-art { width: min(120px, 22dvh); }
+    .rv-text { font-size: 12px; line-height: 1.4; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+    .reveal { padding: 8px; }
+    .rv-panel { width: min(520px, 100%); display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; column-gap: 12px; }
+    .rv-arts { grid-column: 1; grid-row: 1 / span 3; width: auto; }
+    .rv-art { width: min(150px, 45dvh); }
 }
 
 /* 開始画面の権利の断り */

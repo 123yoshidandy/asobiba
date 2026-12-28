@@ -6,6 +6,7 @@
 import { MIN_PLAYERS, MAX_PLAYERS, OPTIONS } from './game.js';
 import { LEVELS, normalizeLevel } from './cpu-player.js';
 import * as Board from './board.js';
+import Reveal from './reveal.js';
 import { loadArt } from './card-art.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -38,6 +39,7 @@ export default class UI {
         this.sel = {};
         this.logLines = [];
         this.logSeen = 0;
+        this.reveal = new Reveal($('#reveal'));
         this.online = new NetplayLobby({
             title: 'ハイキュー!! バボカ!! BREAK',
             game: GAME,
@@ -103,6 +105,7 @@ export default class UI {
         this.lookedAt = null;
         this.logLines = [];
         this.logSeen = 0;
+        this.reveal.reset();
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
         this.onUpdate();
@@ -137,6 +140,7 @@ export default class UI {
         this.controller?.stop();
         this.controller = null;
         this.view = null;
+        this.reveal.reset();
         ['#result', '#log-dialog', '#pile-dialog'].forEach(id => { if ($(id).open) $(id).close(); });
     }
 
@@ -234,6 +238,7 @@ export default class UI {
         if (!this.canAct()) return;
         this.hint = null;
         this.sel = {};
+        this.reveal.clear(); // 次の操作に進んだら、出ている札は閉じる
         this.controller.send(command);
     }
 
@@ -260,6 +265,7 @@ export default class UI {
         if (before && before.logCount !== view.logCount) this.sel = {};
         if (this.hint && this.hint.at !== view.logCount) this.hint = null;
         this.render();
+        this.reveal.update(view, (seat) => this.nameOf(seat));
         if (before) this.effects(before, view);
         if (view.phase === 'end' && !$('#result').open) this.showResult();
     }

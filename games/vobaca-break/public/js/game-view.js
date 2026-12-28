@@ -25,14 +25,18 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         look: mine !== null && m.wait === 'look' && m.turn === mine ? m.sides[mine].deck.slice(0, m.look) : [],
         hand: mine === null ? [] : m.sides[mine].hand,
         winners: game.winners,
+        // 自分で組んだデッキの中身は、持ち主だけに渡す
+        myDeck: mine === null ? null : game.lists[mine],
+        deckPending: game.pending,
         players: game.players.map(p => {
             const side = m.sides[p.id];
             return {
-                id: p.id, name: p.name, isCPU: p.isCPU, deckKey: game.decks[p.id],
+                id: p.id, name: p.name, isCPU: p.isCPU, deckKey: game.decks[p.id], deckLabel: game.deckLabel(p.id),
                 handCount: side.hand.length, deckCount: side.deck.length, setCount: side.sets.length,
                 court: side.court, wing: side.wing, drop: side.drop, events: side.events, next: side.next
             };
         }),
+        plays: game.plays,
         logs: game.logs.slice(Math.max(0, since - game.logDropped)),
         logCount: game.logTotal
     });
