@@ -61,3 +61,7 @@ const level = levelSettings(normalizeLevel);
 - 強さの id が別のゲーム（game-2048・minesweeper・hit-and-blow・third-force）
 - 読み替え表が標準と違うまま残るゲーム：ubongo（`game.js` の `normalizeLevel` が hard・expert だけを strong に読み替える。master・practice・novice・見習い は normal のまま。置き換えるなら `aliases: { hard: 'strong', expert: 'strong' }` を渡せば同じ挙動にできる）
 - 強さを持たないゲーム（協力・リアルタイムなど）
+
+## 強さの違いの1行
+
+`mountLevelNote(ボタンを含む要素)` は、タイトルの強さのボタン（`data-level` か `data-value` が `easy`・`normal`・`strong`）の下に、選んでいる強さの違いを1行で出す。文は `CPU_LEVEL_NOTES`。開始のボタンが画面の外へ出る画面では出さない。すでに説明の欄があるゲームや、段階の意味が違うゲーム（協力の難易度など）には付けない。
