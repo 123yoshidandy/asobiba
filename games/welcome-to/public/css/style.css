@@ -402,6 +402,11 @@ button.recommended { box-shadow: 0 0 0 2px #7fe8ff, 0 0 12px rgba(127, 232, 255,
     .toast { left: calc(50% + min(100vw, 760px) * 0.3); top: calc(46px + env(safe-area-inset-top)); bottom: auto; max-width: calc(min(100vw, 760px) * 0.4 - 8px); }
 }
 
+/* 低い横画面：欄が狭いので、建てた数（×1）があるときは、軒数の字を左に寄せて重ならないようにする */
+@media (max-height: 520px) and (orientation: landscape) {
+    .estate:has(.estate-count) .estate-size { align-self: flex-start; padding-left: 3px; }
+}
+
 /* title-bar（タイトル画面の上部バー。全ゲーム共通の書き方） */
 #screen-title:not([hidden]) { padding-top: 54px; }
 .title-bar { position: fixed; z-index: 30; top: calc(6px + env(safe-area-inset-top, 0px)); left: max(calc(8px + env(safe-area-inset-left, 0px)), calc(50vw - 320px)); right: max(calc(8px + env(safe-area-inset-right, 0px)), calc(50vw - 320px)); height: 44px; box-sizing: border-box; padding: 0 2px; border-radius: 12px; background: rgba(0, 0, 0, .25); display: flex; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none; }
