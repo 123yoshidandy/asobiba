@@ -658,11 +658,13 @@ export default class UI {
         const hand = this.view.you === null ? [] : d.players[this.view.you].hand;
         const top = d.table.at(-1) ?? null;
         const fan = $('#hand');
+        const scrolled = fan.scrollTop; // 段に分けて送っていたときは、描き直しても位置を保つ
         fan.innerHTML = hand.map(card => {
             const cls = [this.pick?.kind === 'card' && this.pick.card === card ? 'picked' : '', matches(card, top) ? 'match' : ''].join(' ');
             return cardHtml(card, { cls, attrs: 'role="button"' });
         }).join('') || (this.view.you === null ? '' : '<p class="hand-note">手元に札はありません</p>');
         splitFan(fan);
+        fan.scrollTop = scrolled;
         this.markHint();
     }
 

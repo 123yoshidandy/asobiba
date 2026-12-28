@@ -685,9 +685,11 @@ export default class UI {
         if (!d) return;
         const hand = this.view.you === null ? [] : d.hand;
         const fan = $('#hand');
+        const scrolled = fan.scrollTop; // 段に分けて送っていたときは、描き直しても位置を保つ
         fan.innerHTML = hand.map(card => cardHtml(card, { cls: this.pick === rankOf(card) ? 'picked' : '', attrs: 'role="button"' })).join('')
             || (this.view.you === null ? '' : '<p class="hand-note">手元に札はありません</p>');
         splitFan(fan);
+        fan.scrollTop = scrolled;
         this.markHint();
     }
 
