@@ -296,6 +296,7 @@ export default class UI {
         this.resetTurning();
         this.anim = null;
         this.selected = null;
+        this.hint = null;
         this.peek = null;
         this.repetitionTold = false;
         this.revealed = false;
@@ -613,6 +614,7 @@ export default class UI {
         if (!this.controller?.undo()) return;
         music.play('cancel');
         this.selected = null;
+        this.hint = null;    // 手数で照らすので、残すと、戻して別の手順で同じ手数になったときに前のおすすめが光る
         this.resultTimer?.();
         this.resultTimer = null;
         document.querySelectorAll('dialog[open]').forEach(d => d.close());

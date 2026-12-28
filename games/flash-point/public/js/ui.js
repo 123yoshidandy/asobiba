@@ -432,9 +432,15 @@ export default class UI {
         else if (v.logTotal !== prev.logTotal) music.play('notify');
     }
 
+    // 局面が合わなくなったおすすめは捨てる。鍵は記録の数と消防士の位置・行動力なので、残すと、待ったのあと別の手を打った局面で前の印が光る
+    dropStaleHint(v) {
+        if (this.hint && this.hint.at !== hintKey(v)) this.hint = null;
+    }
+
     render() {
         const v = this.view;
         if (!v) return;
+        this.dropStaleHint(v);
         const g = Game.fromView(v);
         const my = this.isMyTurn();
         const p = v.players[v.current];
