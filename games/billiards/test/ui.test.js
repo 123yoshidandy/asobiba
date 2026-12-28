@@ -9,6 +9,22 @@ globalThis.window = { addEventListener() {}, matchMedia: () => ({ matches: false
 globalThis.document = { addEventListener() {}, getElementById: el, querySelector: () => null, querySelectorAll: () => [], documentElement: el(), head: el(), body: el(), createElement: el };
 const { default: UI } = await import('../public/js/ui.js');
 
+describe('打つ操作が届かなかったとき', () => {
+    it('返事待ちでなくなれば、打数が同じでも打てる状態に戻す', () => {
+        const game = new Game([{ name: 'a' }, { name: 'b' }], { seed: 1 });
+        const view = createGameView(game, game.current);
+        const ui = Object.create(UI.prototype);
+        const controller = { isOnline: true, awaitingResponse: true, getView: () => view };
+        Object.assign(ui, { controller, view, seenShot: view.shotSeq, lastSeq: view.eventSeq, sentShot: view.shotSeq, showEndButtons() {}, collectLog() {} });
+        const render = () => { try { ui.render(); } catch { /* 描画の先は調べない */ } };
+        render();
+        expect(ui.sentShot).toBe(view.shotSeq);
+        controller.awaitingResponse = false;
+        render();
+        expect(ui.sentShot).toBeNull();
+    });
+});
+
 describe('対局を始め直したとき', () => {
     it('前の対局と同じ「打数:手番」でも、手球の置き場所が入る', () => {
         const game = new Game([{ name: 'a' }, { name: 'b' }], { seed: 1 });

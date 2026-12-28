@@ -384,7 +384,9 @@ export default class UI {
         // 新しい1打の再生
         if (!still && view.lastShot && view.lastShot.seq > this.seenShot) this.startPlayback(view);
         this.seenShot = view.shotSeq;
-        if (this.sentShot !== null && view.shotSeq !== this.sentShot) this.sentShot = null;
+        // つなぎ直しで打った操作が失われると打数が進まないので、返事待ちでなくなったら打てる状態に戻す
+        const lost = this.controller.isOnline && !this.controller.awaitingResponse;
+        if (this.sentShot !== null && (view.shotSeq !== this.sentShot || lost)) this.sentShot = null;
         // 新しい出来事の知らせ（動きが終わってから）
         const fresh = view.events.filter(e => e.seq > this.lastSeq);
         this.lastSeq = view.eventSeq;

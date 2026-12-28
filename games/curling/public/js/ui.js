@@ -323,6 +323,7 @@ export default class UI {
         // 最後の投げを見せ終わる前にホームに戻っても残るように、終わった時点で記録する
         if (view.over && !this.resultShown) this.recordLocalResult(view);
         this.queue.push(...fresh);
+        this.releaseLostThrow(fresh);
         if (this.lagging(view)) this.catchUp();
         else this.pump();
     }
@@ -357,6 +358,15 @@ export default class UI {
 
     busy() {
         return this.phase === 'flight' || this.phase === 'replay' || this.phase === 'pause' || this.phase === 'banner';
+    }
+
+    // つなぎ直しで投げる操作が失われると、出来事が来ないまま待ち続けるので、投げられる状態に戻す
+    releaseLostThrow(fresh) {
+        if (this.phase !== 'hold' || fresh.length || !this.controller.isOnline || this.controller.awaitingResponse) return;
+        this.liveId = null;
+        this.display = null;
+        this.trail = [];
+        this.phase = 'idle';
     }
 
     // 見せていない出来事を、順に1つずつ見せる。全部見せ終わったら、今の状態に合わせる
