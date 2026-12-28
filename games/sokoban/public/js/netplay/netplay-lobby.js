@@ -1,4 +1,4 @@
-// netplay-kit 1.42.0（1e22944e7）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
+// netplay-kit 1.43.0（3694cda6d）からコピーしたファイル。ここでは直さず、netplay-kit で直してから同期する
 /**
  * オンライン対戦の入口とロビーの画面（どのゲームでも同じ見た目と流れ）と、ローカル対戦と同じ形のコントローラー
  * 画面は自分で作る（body の下に重ねて出す）。ゲームの側は、始まった・更新された・抜けた、の知らせを受けて盤面を描くだけ
@@ -528,6 +528,9 @@ const STYLE = `
 .netplay-status{position:fixed;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);z-index:2147483001;box-sizing:border-box;width:max-content;
   max-width:calc(100% - 24px);padding:6px 14px;border-radius:999px;font-size:13px;line-height:1.5;text-align:center;color:#fff;background:rgba(40,48,60,.92);pointer-events:none}
 .netplay-status[hidden]{display:none}
+.netplay-watching{position:fixed;left:50%;top:env(safe-area-inset-top,0px);transform:translateX(-50%);z-index:2147482999;padding:0 8px;border-radius:0 0 6px 6px;
+  font-size:11px;font-weight:700;line-height:13px;white-space:nowrap;color:#fff;background:rgba(40,48,60,.88);pointer-events:none}
+.netplay-watching[hidden]{display:none}
 .netplay-takeover{position:fixed;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);z-index:2147483002;box-sizing:border-box;width:min(420px,calc(100% - 24px));
   padding:10px 12px;border-radius:12px;font-family:inherit;font-size:14px;line-height:1.5;color:var(--np-fg,#1f2328);background:var(--np-bg,#fffdf8);box-shadow:0 8px 28px rgba(0,0,0,.35)}
 .netplay-takeover[hidden]{display:none}
@@ -824,16 +827,16 @@ export class NetplayLobby {
             this.checkReturn(message);
         });
         if (typeof document !== 'undefined') document.addEventListener?.('visibilitychange', this.visibilityListener);
-        // 切断している間に席が CPU に替わった：理由は error で出したので、ここでは出る（盤面を止めたまま残さない）
-        // （前の部屋に戻る途中なら、resumeSaved が入口に理由を出す）
-        controller.net.on('seatTaken', () => { if (current() && this.pending !== 'resume') { this.close(); this.callbacks.onExit(); } });
-        // 切れている間に部屋がなくなった・席を外された：同じく部屋の画面を閉じる（外されたときは、入口に理由を出す）
-        controller.net.on('roomLost', (error) => {
+        // 切断している間に席が CPU に替わった・部屋がなくなった・席を外された：部屋を出て（盤面を止めたまま残さない）、
+        // 入口に理由と次の操作を出す（前の部屋に戻る途中なら、resumeSaved が出す）
+        const lost = (error) => {
             if (!current() || this.pending === 'resume') return;
             this.close();
             this.callbacks.onExit();
-            if (error.code === 'removed') this.reopen(error.message);
-        });
+            this.reopen(['room_not_found', 'not_member'].includes(error.code) ? '接続が切れていた間に、部屋がなくなりました' : error.message);
+        };
+        controller.net.on('seatTaken', lost);
+        controller.net.on('roomLost', lost);
         controller.net.on('connection', (connected) => {
             if (!current()) return;
             if (!connected) this.settleLobby();
@@ -915,6 +918,12 @@ export class NetplayLobby {
         document.documentElement?.classList?.toggle('np-spectating', on);
     }
 
+    // 対局を観戦している間だけ、「観戦中」の札を出す（部屋の画面を出しているとき・対戦が終わったあとは出さない）
+    updateWatching() {
+        const lobby = this.controller?.lobby;
+        if (this.watching) this.watching.hidden = !(this.mode === 'playing' && lobby?.status === 'playing' && lobby.spectator);
+    }
+
     onLobby(lobby) {
         this.pending = null;
         this.markSpectating(Boolean(lobby.spectator));
@@ -993,6 +1002,7 @@ export class NetplayLobby {
             this.ended.querySelector('[data-act="rematch"]').hidden = Boolean(lobby.spectator);
         }
         if (this.ended) this.ended.hidden = !visible;
+        this.updateWatching();
     }
 
     // ===== 入口の操作 =====
@@ -1251,6 +1261,10 @@ export class NetplayLobby {
         this.status.className = 'netplay-status';
         this.status.setAttribute('role', 'status');
         this.status.hidden = true;
+        this.watching = document.createElement('div');
+        this.watching.className = 'netplay-watching';
+        this.watching.hidden = true;
+        this.watching.textContent = '観戦中';
         this.takeover = document.createElement('div');
         this.takeover.className = 'netplay-takeover';
         this.takeover.setAttribute('role', 'alert');
@@ -1271,7 +1285,7 @@ export class NetplayLobby {
         this.back.hidden = true;
         this.back.innerHTML = '<p>離れている間に、対戦が進みました</p><div class="np-row"><button type="button" class="np-primary" data-act="history" data-ref="history">記録を見る</button><button type="button" data-act="dismiss">閉じる</button></div>';
         this.back.querySelector('[data-ref="history"]').hidden = !this.onShowHistory;
-        document.body.append(this.root, this.offline, this.status, this.takeover, this.ended, this.updateNotice, this.back);
+        document.body.append(this.root, this.offline, this.status, this.takeover, this.ended, this.updateNotice, this.back, this.watching);
         this.updateNotice.addEventListener('click', (event) => {
             event.stopPropagation?.();
             const action = event.target.closest('[data-act]')?.dataset.act;
@@ -1439,6 +1453,7 @@ export class NetplayLobby {
     // （自分が切れているときと、「CPUに替える」の通知を出しているときは、そちらに任せる）
     updateStatus() {
         clearTimeout(this.statusTimer);
+        this.updateWatching();
         if (!this.status) return;
         const controller = this.controller;
         const lobby = controller?.lobby;
