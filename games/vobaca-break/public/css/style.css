@@ -119,27 +119,29 @@ b { font-weight: 800; }
 /* ---- コート ---- */
 .table { gap: 5px; }
 .head { flex: none; display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 6px; border: 1px solid var(--panel-line); border-radius: 8px; background: var(--panel); font-size: 12px; font-weight: 800; }
-.head.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.head.active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .head .nm { flex: 1 1 0; }
 .team { flex: none; padding: 1px 6px; border-radius: 5px; color: #fff; background: #20242e; border: 1px solid #ff9a3c; }
 .team.nekoma { background: #b13333; border-color: #fff; }
 .stat { flex: none; color: var(--muted); white-space: nowrap; }
-button.stat { height: 24px; padding: 0 8px; border: none; border-radius: 6px; background: rgba(255, 255, 255, .12); font-size: 12px; font-weight: 800; cursor: pointer; }
+button.stat { position: relative; height: 24px; padding: 0 10px; border: none; border-radius: 6px; background: rgba(255, 255, 255, .12); font-size: 12px; font-weight: 800; cursor: pointer; }
+button.stat::after { content: ''; position: absolute; inset: -6px -3px; }
 .sets { flex: none; color: var(--gold); letter-spacing: 1px; }
 .court { flex: none; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
-.cell { display: flex; flex-direction: column; min-width: 0; height: 60px; padding: 3px 5px; border: 1px solid var(--panel-line); border-left-width: 4px; border-radius: 7px; background: rgba(255, 255, 255, .1); text-align: left; line-height: 1.25; }
+.cell { display: flex; flex-direction: column; min-width: 0; height: 60px; padding: 2px 4px; border: 1px solid var(--panel-line); border-left-width: 4px; border-radius: 7px; background: rgba(255, 255, 255, .1); text-align: left; line-height: 1.25; }
 button.cell { cursor: pointer; }
 .cell.karasuno { border-left-color: #ff9a3c; }
 .cell.nekoma { border-left-color: #ef6b6b; }
 .cell.empty { background: rgba(0, 0, 0, .2); border-left-width: 1px; }
 .cell.active { border-color: var(--accent); background: rgba(255, 171, 69, .25); }
-.c-label { font-size: 11px; color: var(--muted); white-space: nowrap; }
-.c-name { font-size: 13px; }
-.c-foot { display: flex; align-items: baseline; justify-content: space-between; margin-top: auto; }
+.c-label { font-size: 11px; line-height: 1.15; color: var(--muted); white-space: nowrap; }
+.c-name { flex: none; font-size: 13px; line-height: 1.2; }
+.c-name.multi { font-size: 11px; line-height: 1.4; text-overflow: clip; }
+.c-foot { line-height: 1.1; display: flex; align-items: baseline; justify-content: space-between; margin-top: auto; }
 .c-point { font-size: 16px; font-weight: 800; }
 .c-point.mod { color: var(--gold); }
 .c-guts { font-size: 12px; font-weight: 800; color: var(--muted); }
-.net { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: 6px; overflow: hidden; font-size: 13px; font-weight: 800; white-space: nowrap; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .16) 0 1px, transparent 1px 12px), rgba(0, 0, 0, .3); border-top: 2px solid rgba(255, 255, 255, .7); }
+.net { flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; height: 30px; padding: 0 6px; border-radius: 6px; overflow: hidden; font-size: 13px; font-weight: 800; white-space: nowrap; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .16) 0 1px, transparent 1px 12px), rgba(0, 0, 0, .3); border-top: 2px solid rgba(255, 255, 255, .7); }
 .net .op { font-size: 21px; color: var(--gold); }
 .net .sum { padding: 0 8px; border-radius: 6px; color: #2b1a08; background: var(--gold); }
 .net .ok { color: #a9e6a0; }
@@ -148,7 +150,7 @@ button.cell { cursor: pointer; }
 .table-note { font-size: 12px; color: var(--muted); }
 
 /* ---- 札 ---- */
-.hand { flex: 1 0 auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 74px; align-content: start; gap: 6px 5px; padding: 5px 3px 4px; }
+.hand { flex: 1 0 auto; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 74px; align-content: start; gap: 6px 5px; padding: 6px 7px; }
 .card { position: relative; display: flex; flex-direction: column; justify-content: space-between; min-width: 0; height: 74px; padding: 4px 4px 3px; border: 1px solid rgba(0, 0, 0, .45); border-top: 5px solid #ff9a3c; border-radius: 7px; color: #1c2333; background: #fbf6ea; line-height: 1.1; text-align: left; box-shadow: 0 2px 3px rgba(0, 0, 0, .35); }
 .card.nekoma { border-top-color: #d64545; }
 .card.event { background: #dfe9ff; }
@@ -166,12 +168,15 @@ button.card { cursor: pointer; }
 .k-points i { font-size: 11px; font-style: normal; opacity: .75; }
 .k-points b { font-size: 16px; }
 .k-points .on { background: #ffcf8a; }
-.k-order { position: absolute; bottom: 38px; left: 3px; padding: 0 4px; border-radius: 4px; color: #fff; background: #1c2947; font-size: 11px; font-style: normal; font-weight: 800; }
+.k-order { position: absolute; bottom: 34px; left: 3px; line-height: 13px; padding: 0 4px; border-radius: 4px; color: #fff; background: #1c2947; font-size: 11px; font-style: normal; font-weight: 800; }
 
-.message { height: 54px; }
-.message .detail { max-width: 100%; white-space: normal; overflow: hidden; font-size: 12px; line-height: 1.4; max-height: 51px; text-align: left; color: var(--text); }
-.message .advice { flex: none; }
+.message { height: 58px; }
+.message .detail { max-width: 100%; white-space: normal; overflow: hidden; font-size: 12px; line-height: 1.4; max-height: 51px; text-align: left; color: var(--text); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+/* 長いスキル文（灰羽など）は、字を詰めて4行まで出す */
+.message .detail.long { font-size: 11px; line-height: 1.27; max-height: 56px; }
+.message .advice { flex: none; line-height: 1.2; }
 .message:has(.advice) .detail { max-height: 34px; }
+.message:has(.advice) .detail.long { max-height: 42px; }
 .actions .btn { height: 44px; max-width: none; font-size: 15px; }
 .actions .btn.wide { flex-grow: 2; }
 
@@ -186,6 +191,8 @@ button.card { cursor: pointer; }
 
 @media (max-height: 600px) and (orientation: portrait) {
     .cell { height: 54px; }
+    .hand { grid-auto-rows: 70px; }
+    .card { height: 70px; }
     .title-art { display: none !important; }
 }
 @media (orientation: landscape) and (max-height: 500px) {
@@ -193,9 +200,10 @@ button.card { cursor: pointer; }
     .table { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: repeat(5, auto); align-content: start; column-gap: 10px; }
     .head, .court, .net { grid-column: 1; }
     .hand { grid-column: 2; grid-row: 1 / span 5; }
-    .message { height: 36px; }
+    .message { height: 44px; }
     .message .last:not(:only-child) { display: none; }
-    .message .detail { max-height: 34px; }
+    .message .detail, .message .detail.long { max-height: 42px; }
+    .message:has(.advice) .detail, .message:has(.advice) .detail.long { max-height: 28px; }
     .actions { height: 44px; }
     .actions .btn { height: 40px; }
     .title-art { display: none !important; }

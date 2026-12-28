@@ -53,9 +53,11 @@ function cellHtml(view, p, area) {
     const mod = view.turn === p.id && view.phase !== 'end' ? view.mods[area] : 0;
     const guts = pile.length - 1;
     const names = area === 'block' ? blockers(p) : [topOf(pile)];
+    // 2人以上は枠に入らないので、頭の1文字を並べる（チームの中では重ならない）
+    const shown = names.length > 1 ? names.map(code => shortOf(code)[0]).join('・') : shortOf(names[0]);
     return `<button type="button" class="cell ${p.deckKey} ${active ? 'active' : ''}" data-tap="pile" data-seat="${p.id}" data-area="${area}"
         aria-label="${label}：${names.map(shortOf).join('・')}、ガッツ${guts}枚">
-        <span class="c-label">${label}</span><b class="c-name ellipsis">${names.map(shortOf).join('・')}</b>
+        <span class="c-label">${label}</span><b class="c-name ellipsis ${names.length > 1 ? 'multi' : ''}">${shown}</b>
         <span class="c-foot"><span class="c-point ${mod ? 'mod' : ''}">${sumOf(p, area) + mod}</span><span class="c-guts">${guts ? `G${guts}` : ''}</span></span></button>`;
 }
 
@@ -83,7 +85,7 @@ function netHtml(view) {
         const toss = sumOf(p, 'toss') + mods.toss;
         now = entered ? `攻撃 ${toss}＋${sumOf(p, 'attack') + mods.attack}＝${toss + sumOf(p, 'attack') + mods.attack}` : `トス ${toss}`;
     }
-    const notes = [view.now.attackDown ? `アタック−${view.now.attackDown}` : '', view.now.blockLimit < MAX_BLOCKERS ? `ブロック${view.now.blockLimit}人まで` : '', view.shut ? `ドシャット${view.shut}` : ''].filter(Boolean);
+    const notes = [view.now.attackDown ? `アタック−${view.now.attackDown}` : '', phase === 'start' && view.now.blockLimit < MAX_BLOCKERS ? `ブロック${view.now.blockLimit}人まで` : '', view.shut ? `ドシャット${view.shut}` : ''].filter(Boolean);
     return `<div class="net">${main}${now ? `<span class="sum">${now}</span>` : ''}${notes.map(n => `<span class="net-note">${n}</span>`).join('')}${!main && !now && !notes.length ? '<span class="net-line">ネット</span>' : ''}</div>`;
 }
 
@@ -195,7 +197,7 @@ export function detail(ctx) {
     if (sel.giveUp) return 'このセットを落とし、セットカード1枚を手札に加えます。両者は6枚になるまで引き、次は相手のサーブです';
     const code = view.wait === 'look' && can ? view.look[sel.look] : pickedCards(ctx).at(-1);
     if (can && view.wait === 'skill' && (code === undefined || CARDS[view.queue[0]].skill.discard)) return `<b>${shortOf(view.queue[0])}のスキル</b>：${skillTextOf(view.queue[0])}`;
-    if (code === undefined || (can && view.wait === 'mulligan')) return '';
+    if (code === undefined) return '';
     return `<b>${nameOf(code)}</b>${skillTextOf(code) ? `：${skillTextOf(code)}` : '：スキルなし'}`;
 }
 

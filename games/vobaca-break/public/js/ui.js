@@ -297,10 +297,11 @@ export default class UI {
         $('#mode-info').textContent = view.phase === 'end' ? '終了'
             : Board.info(view); // 幅が狭いので、番は下の案内に任せる
         $('#table').innerHTML = Board.renderTable(ctx);
-        const last = this.logLines.at(-1) ?? '';
+        const last = view.phase === 'end' ? '' : this.logLines.at(-1) ?? ''; // 終局は勝敗の行だけ
         const detail = Board.detail(ctx);
+        const long = detail.replace(/<[^>]*>/g, '').length > 70;
         const text = ctx.hint ? `<div class="advice">おすすめ：<b>${escapeHtml(Board.hintText(ctx.hint, view))}</b></div>` : detail ? '' : `<div>${Board.message(ctx)}</div>`;
-        $('#message').innerHTML = `${detail ? `<div class="detail">${detail}</div>` : `<div class="last">${escapeHtml(last)}</div>`}${text}`;
+        $('#message').innerHTML = `${detail ? `<div class="detail ${long ? 'long' : ''}">${detail}</div>` : `<div class="last">${escapeHtml(last)}</div>`}${text}`;
         let actions;
         if (view.phase === 'end') {
             actions = view.you === null ? '<span class="act-label">終わりました</span>'
