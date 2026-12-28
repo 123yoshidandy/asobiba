@@ -111,7 +111,7 @@ export function extraPrizesOnKnockout(ctx, target, extra) {
 function basicKnockoutPrizes(ctx, extra) {
     const { game, defender } = ctx;
     if (!defender || game.topCard(defender).stage !== 0 || defender.damage < game.maxHp(defender)) return;
-    if (game.followsKnockoutPrizes) extraPrizesOnKnockout(ctx, defender, extra);
+    if (game.followsCardReview) extraPrizesOnKnockout(ctx, defender, extra);
     else defender.bonusPrizes = (defender.bonusPrizes ?? 0) + extra;
 }
 

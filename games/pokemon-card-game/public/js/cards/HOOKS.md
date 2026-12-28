@@ -143,7 +143,7 @@ suppressAbility は特性にも書ける（ほかのポケモンの特性をな�
 - 手札：`discardHand(player)` `shuffleHandIntoDeck(player)` `putHandOnDeckBottom(player)` `discardRandomFromHand(player, n)` `revealHand(owner, viewer)`
 - ポケモン：`switchActive(player, benchPokemon)` `promptSwitchOwnActive(player, purpose, { optional })` `evolveInto(player, pokemon, inst)` `evolveFromOutside(player, pokemon, inst)` `returnToHand(player, pokemon)` `removeFromPlay(player, pokemon)`（トラッシュへ） `createPokemon(inst)`（ベンチに置くときは `player.bench.push(...)`。ベンチは `game.benchLimit(player)` 匹まで）
 - ダメージ：`putDamage(pokemon, amount)`（ダメカン。弱点・抵抗力なし） `heal(pokemon, amount)` `dealAttackDamage(ctx, target, amount)`（ワザのダメージ）
-- 特殊状態：`addCondition(pokemon, condition)` `clearConditions(pokemon)` `hasCondition(pokemon, condition)` `hasAnyCondition(pokemon)`
+- 特殊状態：`addCondition(pokemon, condition)` `clearSpecialConditions(pokemon)`（「特殊状態を回復する」。効果は残る） `clearConditions(pokemon)`（効果も消す。進化・ベンチに戻るときなど） `hasCondition(pokemon, condition)` `hasAnyCondition(pokemon)`
 - エネルギー：`moveEnergy(source, target, inst)` `moveBasicEnergy(source, target)` `attachFromOutside(pokemon, inst)` `attachAnyWay(player, insts, filter(pokemon), purpose)` `discardEnergyFrom(pokemon, count, type)`
 - 残る効果：`addEffect(pokemon, kind, untilTurn, extra)` `hasEffect(pokemon, kind)` `addPlayerEffect(player, kind, untilTurn)` `hasPlayerEffect(player, kind)`（untilTurn：この番だけなら `game.turn`、次の相手の番までなら `game.turn + 1`）
 - スタジアム・どうぐ：`discardStadium()` `discardTool(pokemon)` / `game.stadium`（{ inst, owner }）

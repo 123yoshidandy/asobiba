@@ -48,7 +48,7 @@ const newTurnState = () => ({
 // 2：にげるときは枚数でなく何個ぶんかで払う。マリガンの追加は回数の差。同時の決着は、満たした条件が多い側の勝ち
 // 3：カードの文どおりの直し（followsCardText で分ける）
 // 4：出せるポケモン・エネルギーの個数・どうぐの枚数・選べる数・とったサイドの記録など、細かい文どおりの直し（followsCardDetails で分ける）
-// 5：追加のサイドは、そのワザのダメージできぜつしたときだけ（followsKnockoutPrizes で分ける）
+// 5：カードの文との照合で見つかった直し（追加のサイド・特殊状態の回復・自分のベンチへのダメージ・エネルギーの数え方など。followsCardReview で分ける）
 export const RULES_VERSION = 5;
 
 // 選んだエネルギー（units は1枚ずつの何個ぶんか、indices は選んだ番号）が、need 個ぶんに足り、どの1枚を外しても足りなくなるか
@@ -131,8 +131,8 @@ export default class Game {
         return this.rules >= 4;
     }
 
-    // ルールの版5からの直し（追加のサイドが、耐えた相手に残らない）を使うか
-    get followsKnockoutPrizes() {
+    // ルールの版5からの直し（カードの文との照合で見つかったもの）を使うか
+    get followsCardReview() {
         return this.rules >= 5;
     }
 
@@ -1297,6 +1297,22 @@ export default class Game {
                 this.log(`${this.topCard(pokemon).name}の${CONDITION_NAMES[condition]}が回復した`);
             });
         }));
+    }
+
+    // 「特殊状態を回復する」。ワザなどの効果（pokemon.effects）は残る（版4までは、効果もいっしょに消えた）
+    clearSpecialConditions(pokemon) {
+        const effects = pokemon.effects;
+        this.clearConditions(pokemon);
+        if (this.followsCardReview) pokemon.effects = effects;
+    }
+
+    // 自分のワザの、自分のポケモンへのダメージ。ベンチのテラスタルは受けない（版4までは受けた）
+    putOwnAttackDamage(pokemon, amount) {
+        if (this.followsCardReview && this.ownerOf(pokemon)?.active !== pokemon && this.topCard(pokemon).tera) {
+            this.log(`${this.topCard(pokemon).name}はテラスタルのため、ダメージを受けない`);
+            return;
+        }
+        this.putDamage(pokemon, amount);
     }
 
     // 進化・退化したときに特殊状態と効果を消す（スタジアムなどで、こんらんが回復しないことがある：フック keepConfusionOnStageChange）

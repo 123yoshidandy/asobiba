@@ -956,7 +956,7 @@ onceForm('自分のポケモン全員のHPを、それぞれ「(\\d+)」回復�
 onceForm('自分のバトル場の進化ポケモンのHPを「(\\d+)」回復する。', m => activated(
     (game, player) => player.active?.damage > 0 && top(game, player.active).stage > 0, (game, player) => game.heal(player.active, Number(m[1]))));
 onceForm('自分のバトルポケモンの特殊状態を、すべて回復する。', () => activated(
-    (game, player) => Boolean(player.active) && game.hasAnyCondition(player.active), (game, player) => game.clearConditions(player.active)));
+    (game, player) => Boolean(player.active) && game.hasAnyCondition(player.active), (game, player) => game.clearSpecialConditions(player.active)));
 form(/^このポケモンに「(.+)」がついているなら、自分の番に1回使える。おたがいのバトルポケモンを、それぞれどくにする。$/, m => activated(
     (game, player, pokemon) => game.toolsOf(pokemon).some(inst => named(game.cardName(inst), m[1])),
     (game, player) => {

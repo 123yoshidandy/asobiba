@@ -87,7 +87,7 @@ export const needsUnitChoice = (game, pokemon, type) => game.followsCardDetails
     && game.energiesOfType(pokemon, type).some(inst => game.energyUnitsOfType(pokemon, [type], [inst]) > 1);
 
 // ポケモンについているエネルギーを count 個選んでトラッシュする（選ぶ人は chooser）
-function discardEnergies(ctx, pokemon, count, { type = null, chooser = ctx.player, to = 'discard' } = {}) {
+export function discardEnergies(ctx, pokemon, count, { type = null, chooser = ctx.player, to = 'discard' } = {}) {
     const { game } = ctx;
     if (!pokemon || !canAffect(ctx, pokemon, 'energy')) return;
     const owner = game.ownerOf(pokemon);
@@ -572,7 +572,7 @@ rule(/^相手のベンチポケモン(\d+)匹に、(それぞれ)?(\d+)ダメー
 rule(/^相手のベンチポケモン全員にも、それぞれ(\d+)ダメージ$/, m => after(ctx => ctx.opponent.bench.forEach(pk => ctx.game.dealAttackDamage(ctx, pk, Number(m[1])))));
 rule(/^相手のポケモン(\d+)匹に、(それぞれ)?(\d+)ダメージ$/, m => after(ctx => damageChosen(ctx, ctx.game.inPlay(ctx.opponent), Number(m[1]), Number(m[3]))));
 rule(/^相手のポケモン全員に、それぞれ(\d+)ダメージ$/, m => after(ctx => ctx.game.inPlay(ctx.opponent).forEach(pk => ctx.game.dealAttackDamage(ctx, pk, Number(m[1])))));
-rule(/^自分のベンチポケモン全員にも、それぞれ(\d+)ダメージ$/, m => after(ctx => ctx.player.bench.forEach(pk => ctx.game.putDamage(pk, Number(m[1])))));
+rule(/^自分のベンチポケモン全員にも、それぞれ(\d+)ダメージ$/, m => after(ctx => ctx.player.bench.forEach(pk => ctx.game.putOwnAttackDamage(pk, Number(m[1])))));
 rule(/^自分のベンチポケモン(\d+)匹にも、(\d+)ダメージ$/, m => after(ctx => {
     const { game, player } = ctx;
     const n = Math.min(Number(m[1]), player.bench.length);
@@ -584,7 +584,7 @@ rule(/^自分のベンチポケモン(\d+)匹にも、(\d+)ダメージ$/, m => 
         max: n,
         title: `${m[2]}ダメージを受ける自分のベンチポケモンを選ぶ`,
         purpose: 'self-damage-target',
-        callback: selected => selected.forEach(pk => game.putDamage(pk, Number(m[2])))
+        callback: selected => selected.forEach(pk => game.putOwnAttackDamage(pk, Number(m[2])))
     });
 }));
 rule(/^相手のバトルポケモンに、ダメカンを(\d+)個のせる$/, m => after(ctx => { if (canAffect(ctx, ctx.defender)) ctx.game.putDamage(ctx.defender, Number(m[1]) * 10); }));
@@ -687,7 +687,7 @@ rule(/^ダメカン(\d+)個を、相手のベンチポケモンに好きなよ�
 }));
 rule(/^おたがいのベンチポケモン全員にも、それぞれ(\d+)ダメージ$/, m => after(ctx => {
     ctx.opponent.bench.forEach(pk => ctx.game.dealAttackDamage(ctx, pk, Number(m[1])));
-    ctx.player.bench.forEach(pk => ctx.game.putDamage(pk, Number(m[1])));
+    ctx.player.bench.forEach(pk => ctx.game.putOwnAttackDamage(pk, Number(m[1])));
 }));
 rule(/^相手のポケモン(\d+)匹に、このポケモンについているエネルギーの数×(\d+)ダメージ$/, m => after(ctx =>
     damageChosen(ctx, ctx.game.inPlay(ctx.opponent), Number(m[1]), ctx.attacker.energies.length * Number(m[2])))
@@ -1002,7 +1002,7 @@ rule(/^自分の手札が(\d+)枚になるように、山札を引く$/, m => af
     const count = Number(m[1]) - ctx.player.hand.length;
     if (count > 0) ctx.game.draw(ctx.player, count);
 }));
-rule(/^このポケモンの特殊状態をすべて回復する$/, () => after(ctx => ctx.game.clearConditions(ctx.attacker)));
+rule(/^このポケモンの特殊状態をすべて回復する$/, () => after(ctx => ctx.game.clearSpecialConditions(ctx.attacker)));
 rule(/^おたがいのバトルポケモンを、それぞれねむりにする$/, () => after(ctx => {
     ctx.game.addCondition(ctx.attacker, 'asleep');
     if (canAffect(ctx, ctx.defender, 'condition')) ctx.game.addCondition(ctx.defender, 'asleep');

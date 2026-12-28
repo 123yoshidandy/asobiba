@@ -20,7 +20,7 @@
  *   - 文からタイプの記号が抜けていて、どのタイプか分からないもの
  */
 
-import { chooseEnergyUnits, needsUnitChoice, compileSentence, sentencesOf } from './attack-effects.js';
+import { chooseEnergyUnits, needsUnitChoice, compileSentence, sentencesOf, discardEnergies } from './attack-effects.js';
 
 const TYPES = {
     草: 'grass', 炎: 'fire', 水: 'water', 雷: 'lightning', 超: 'psychic', 闘: 'fighting', 悪: 'darkness', 鋼: 'metal', ドラゴン: 'dragon', 無色: 'colorless',
@@ -240,8 +240,11 @@ function takeFromDefender(ctx, count, to, filter = () => true) {
         }
     });
 }
-rule(new RegExp(`^相手のバトルポケモンについている${T}エネルギーを(\\d+)個選び、トラッシュする$`), m => after(ctx =>
-    takeFromDefender(ctx, Number(m[2]), 'discard', card => card.energyType === TYPES[m[1]])));
+rule(new RegExp(`^相手のバトルポケモンについている${T}エネルギーを(\\d+)個選び、トラッシュする$`), m => after(ctx => {
+    // 版5からは、そのタイプになる特殊エネルギーも選べる
+    if (ctx.game.followsCardReview) discardEnergies(ctx, ctx.defender, Number(m[2]), { type: TYPES[m[1]] });
+    else takeFromDefender(ctx, Number(m[2]), 'discard', card => card.energyType === TYPES[m[1]]);
+}));
 rule(/^相手のバトルポケモンについているエネルギーを(\d+)個選び、相手の手札にもどす$/, m => after(ctx => takeFromDefender(ctx, Number(m[1]), 'hand')));
 
 // --- 失敗・使える条件 ---
@@ -264,24 +267,26 @@ rule(/^このワザは、自分のトラッシュにサポートが1枚もない
 function cheaper(condition, cost) {
     return { phase: 'flag', flag: 'costFor', value: (game, pokemon) => (condition(game, pokemon) ? cost : undefined), run: () => {} };
 }
+// 版5からは、名前の空白をのぞいて比べる（「ブーストエナジー 未来」）
+const sameName = (game, a, b) => (game.followsCardReview ? a.replace(/\s/g, '') === b.replace(/\s/g, '') : a === b);
 const costOf = (type, count) => Array(Number(count ?? 1)).fill(type ? TYPES[type] : 'colorless');
 rule(new RegExp(`^このワザは、このポケモンにダメカンがのっているなら、${T}エネルギー1個で使える$`), m => cheaper((game, pk) => pk.damage > 0, costOf(m[1])));
 rule(new RegExp(`^このワザは、自分の手札が1枚もないなら、${T}?エネルギー1個で使える$`), m => cheaper((game, pk) => game.ownerOf(pk)?.hand.length === 0, costOf(m[1])));
 rule(new RegExp(`^この番、このポケモンがベンチからバトル場に出ていたなら、このワザは${T}エネルギー1個で使える$`), m =>
     cheaper((game, pk) => pk.movedToActiveTurn === game.turn, costOf(m[1])));
 rule(/^このワザは、このポケモンに「(.+)」がついているなら、エネルギー(\d+)個で使える$/, m =>
-    cheaper((game, pk) => game.toolsOf(pk).some(inst => game.cardName(inst) === m[1]), costOf(null, m[2])));
+    cheaper((game, pk) => game.toolsOf(pk).some(inst => sameName(game, game.cardName(inst), m[1])), costOf(null, m[2])));
 
 // --- 回復・特殊状態 ---
 rule(/^おたがいのバトルポケモンを、それぞれ(どく|やけど|マヒ|ねむり|こんらん)にする$/, m => after(ctx => {
     addConditions(ctx, ctx.defender, m[1]);
     ctx.game.addCondition(ctx.attacker, CONDITIONS[m[1]]);
 }));
-rule(/^このポケモンの特殊状態を、すべて回復する$/, () => after(ctx => ctx.game.clearConditions(ctx.attacker)));
-rule(/^相手のバトルポケモンの特殊状態をすべて回復する$/, () => after(ctx => { if (canAffect(ctx, ctx.defender)) ctx.game.clearConditions(ctx.defender); }));
+rule(/^このポケモンの特殊状態を、すべて回復する$/, () => after(ctx => ctx.game.clearSpecialConditions(ctx.attacker)));
+rule(/^相手のバトルポケモンの特殊状態をすべて回復する$/, () => after(ctx => { if (canAffect(ctx, ctx.defender)) ctx.game.clearSpecialConditions(ctx.defender); }));
 rule(/^このポケモンのHPを「(\d+)」回復し、特殊状態もすべて回復する$/, m => after(ctx => {
     ctx.game.heal(ctx.attacker, Number(m[1]));
-    ctx.game.clearConditions(ctx.attacker);
+    ctx.game.clearSpecialConditions(ctx.attacker);
 }));
 rule(/^このポケモンのHPを、すべて回復する$/, () => after(ctx => ctx.game.heal(ctx.attacker, ctx.attacker.damage)));
 rule(/^自分のベンチポケモン(\d+)匹(?:を選び、|の)HPを(?:「(\d+)」|すべて)回復する$/, m => after(ctx => {
@@ -308,7 +313,7 @@ rule(/^ダメカンがのっている相手のポケモン(\d+)匹に、それ�
 rule(/^「ポケモンのどうぐ」がついている相手のポケモン全員に、それぞれ(\d+)ダメージ$/, m => after(ctx =>
     ctx.game.inPlay(ctx.opponent).filter(pk => pk.tool).forEach(pk => ctx.game.dealAttackDamage(ctx, pk, Number(m[1])))));
 rule(/^自分のポケモン全員にも、それぞれ(\d+)ダメージ$/, m => after(ctx =>
-    ctx.game.inPlay(ctx.player).forEach(pk => ctx.game.putDamage(pk, Number(m[1])))));
+    ctx.game.inPlay(ctx.player).forEach(pk => ctx.game.putOwnAttackDamage(pk, Number(m[1])))));
 rule(/^自分のベンチポケモンを1匹選び、選んだポケモンにのっているダメカンをすべて、相手のバトルポケモンにのせ替える$/, () => after(ctx => {
     if (!canAffect(ctx, ctx.defender, 'moveCounters')) return;
     choosePokemon(ctx, {
@@ -376,7 +381,8 @@ rule(/^トラッシュした場合、相手のバトルポケモンについて�
 rule(/^次の相手の番、このポケモンは特性を持つポケモンからワザのダメージを受けない$/, () => after(ctx =>
     ctx.game.addEffect(ctx.attacker, 'preventDamageFromAbility', ctx.game.turn + 1)));
 rule(/^次の相手の番、このワザを受けた「ポケモンV」は、ワザが使えない$/, () => after(ctx => {
-    if (canAffect(ctx, ctx.defender) && ['v', 'vmax', 'vstar'].includes(top(ctx, ctx.defender).rule)) ctx.game.addEffect(ctx.defender, 'cannotAttack', ctx.game.turn + 1);
+    const rules = ctx.game.followsCardReview ? ['v', 'vmax', 'vstar', 'vunion'] : ['v', 'vmax', 'vstar'];
+    if (canAffect(ctx, ctx.defender) && rules.includes(top(ctx, ctx.defender).rule)) ctx.game.addEffect(ctx.defender, 'cannotAttack', ctx.game.turn + 1);
 }));
 
 // --- 手札・山札 ---
@@ -428,7 +434,9 @@ rule(/^相手の手札を見て、その中にエネルギーがあるなら、(
 function energyFilter(word) {
     const m = word.match(new RegExp(`^「?(?:基本)?${T}?エネルギー」?$`));
     if (!m) return null;
-    return card => isBasicEnergy(card, m[1] ? TYPES[m[1]] : null);
+    // 版5からは、タイプも「基本」も書いていない「エネルギー」は、特殊エネルギーもふくむ
+    const any = !m[1] && !word.includes('基本');
+    return game => card => (any && game.followsCardReview ? card.kind === 'energy' : isBasicEnergy(card, m[1] ? TYPES[m[1]] : null));
 }
 
 // つける先
@@ -442,16 +450,19 @@ function attachTargets(word) {
 }
 
 // cards を1匹につける（spread なら、1枚ずつ好きなポケモンへ）
-function attachTo(ctx, cards, targets, spread) {
+function attachTo(ctx, cards, targets, spread, fromHand = false) {
     const { game, player } = ctx;
     const list = () => targets(ctx).filter(pk => game.inPlay(player).includes(pk));
     if (!cards.length || !list().length) return;
     const ids = new Set(list().map(pk => pk.id));
     if (spread) {
-        game.attachAnyWay(player, cards, pk => ids.has(pk.id), 'attach-energy-target');
+        game.attachAnyWay(player, cards, pk => ids.has(pk.id), 'attach-energy-target', { fromHand });
         return;
     }
-    const put = target => cards.forEach(inst => game.attachFromOutside(target, inst));
+    const put = target => cards.forEach(inst => {
+        game.attachFromOutside(target, inst);
+        if (fromHand) game.afterAttachFromHand(player, target, inst);
+    });
     if (list().length === 1) {
         put(list()[0]);
         return;
@@ -473,11 +484,13 @@ rule(/^(のぞむなら、)?自分の(手札|トラッシュ)から(.+?)を(\d+)
         const zone = fromHand ? player.hand : player.discard;
         const max = Number(m[4]);
         chooseCards(ctx, {
-            cards: cardsOf(ctx, zone, filter), min: m[1] || m[5] ? 0 : max, max, title: 'つけるエネルギーを選ぶ', purpose: 'attach-energy', hints: { energyTargets: targets(ctx) },
+            cards: cardsOf(ctx, zone, filter(ctx.game)), min: m[1] || m[5] ? 0 : max, max, title: 'つけるエネルギーを選ぶ', purpose: 'attach-energy', hints: { energyTargets: targets(ctx) },
             done: selected => {
                 selected.forEach(inst => game.removeCard(zone, inst));
-                attachTo(ctx, selected, targets, Boolean(m[8]));
-                if (fromHand) selected.forEach(inst => {
+                // 版5からは、つけたときに「手札からつけた」効果を働かせる（選んでつける場合は、選んだ後になるため）
+                const later = game.followsCardReview;
+                attachTo(ctx, selected, targets, Boolean(m[8]), fromHand && later);
+                if (fromHand && !later) selected.forEach(inst => {
                     const host = game.inPlay(player).find(pk => pk.energies.includes(inst));
                     if (host) game.afterAttachFromHand(player, host, inst);
                 });
@@ -492,7 +505,7 @@ rule(/^自分の山札から(.+?)を(\d+)枚(まで)?選び、自分の(たね�
     return after(ctx => {
         if (!targets(ctx).length) return;
         ctx.game.searchDeck({
-            player: ctx.player, filter, max: Number(m[2]), title: 'つけるエネルギーを選ぶ', purpose: 'search-energy', energyTargets: targets(ctx), energyOne: true,
+            player: ctx.player, filter: filter(ctx.game), max: Number(m[2]), title: 'つけるエネルギーを選ぶ', purpose: 'search-energy', energyTargets: targets(ctx), energyOne: true,
             onSelected: found => attachTo(ctx, found, targets, false)
         });
     });
@@ -505,7 +518,7 @@ rule(/^自分のベンチポケモンを(\d+)匹まで選び、山札から(.+?)
         if (!max) return;
         const bench = [...ctx.player.bench];
         ctx.game.searchDeck({
-            player: ctx.player, filter, max, title: 'つけるエネルギーを選ぶ', purpose: 'search-energy', energyTargets: bench, energyEach: true,
+            player: ctx.player, filter: filter(ctx.game), max, title: 'つけるエネルギーを選ぶ', purpose: 'search-energy', energyTargets: bench, energyEach: true,
             onSelected: found => {
                 const used = new Set();
                 ctx.game.runNext(...found.map(inst => () => choosePokemon(ctx, {
@@ -558,6 +571,7 @@ rule(new RegExp(`^自分のトラッシュから${T}エネルギーを(\\d+)枚�
     chooseCards(ctx, {
         cards: cardsOf(ctx, player.discard, card => isBasicEnergy(card, TYPES[m[1]])), min: 0, max: Number(m[2]), title: '山札にもどすエネルギーを選ぶ', purpose: 'recover',
         done: selected => {
+            if (selected.length) game.log(`山札にもどしたカード：${selected.map(inst => game.cardName(inst)).join('・')}`);
             selected.forEach(inst => game.moveCard(player.discard, player.deck, inst));
             game.shuffleDeck(player);
         }
@@ -568,6 +582,7 @@ rule(/^自分のトラッシュからエネルギーを(\d+)枚まで選び、�
     chooseCards(ctx, {
         cards: cardsOf(ctx, player.discard, card => card.kind === 'energy'), min: 0, max: Number(m[1]), title: '山札にもどすエネルギーを選ぶ', purpose: 'recover',
         done: selected => {
+            if (selected.length) game.log(`山札にもどしたカード：${selected.map(inst => game.cardName(inst)).join('・')}`);
             selected.forEach(inst => game.moveCard(player.discard, player.deck, inst));
             game.shuffleDeck(player);
         }
@@ -578,7 +593,7 @@ rule(/^自分のトラッシュからエネルギーを(\d+)枚まで選び、�
 rule(/^自分の手札から(「ポケモンのどうぐ」|「?基本(?:\[[GRWLPFDMN]\]|草|炎|水|雷|超|闘|悪|鋼)?エネルギー」?|名前に「ボール」とつくグッズ)を(好きなだけ|(\d+)枚まで)トラッシュし、その枚数×(\d+)ダメージ(追加)?$/, m => {
     const filter = m[1] === '「ポケモンのどうぐ」' ? isTool
         : m[1].startsWith('名前に') ? card => card.kind === 'trainer' && card.trainerType === 'item' && card.name.includes('ボール')
-            : energyFilter(m[1]);
+            : energyFilter(m[1])?.(null); // 「基本」と書いたものだけなので、版で変わらない
     if (!filter) return null;
     const per = Number(m[4]);
     const limit = m[3] ? Number(m[3]) : Infinity;
@@ -600,8 +615,8 @@ rule(new RegExp(`^(?:のぞむなら、)?自分の場のポケモンについて
     const type = m[1] ? TYPES[m[1]] : null;
     const limit = m[2] === '好きなだけ' ? Infinity : parseInt(m[2], 10);
     const per = Number(m[4]);
-    const pairs = ctx => ctx.game.inPlay(ctx.player).flatMap(pk => pk.energies
-        .filter(inst => !type || ctx.game.cardOf(inst).energyType === type).map(inst => ({ pk, inst })));
+    const ofType = (game, pk) => (game.followsCardReview ? game.energiesOfType(pk, type) : pk.energies.filter(inst => game.cardOf(inst).energyType === type));
+    const pairs = ctx => ctx.game.inPlay(ctx.player).flatMap(pk => (type ? ofType(ctx.game, pk) : pk.energies).map(inst => ({ pk, inst })));
     return before(ctx => {
         ctx.damage = 0;
         const list = pairs(ctx);
@@ -665,7 +680,7 @@ const wholeText = (re, make) => whole.push([re, make]);
 
 wholeText(/^相手のバトルポケモンが特殊状態なら、(\d+)ダメージ追加。相手のバトルポケモンの特殊状態をすべて回復する$/, m => ({
     before: ctx => { if (ctx.defender && ctx.game.hasAnyCondition(ctx.defender)) ctx.damage += Number(m[1]); },
-    after: ctx => { if (canAffect(ctx, ctx.defender)) ctx.game.clearConditions(ctx.defender); },
+    after: ctx => { if (canAffect(ctx, ctx.defender)) ctx.game.clearSpecialConditions(ctx.defender); },
     expected: ctx => ctx.damage + (ctx.defender && ctx.game.hasAnyCondition(ctx.defender) ? Number(m[1]) : 0)
 }));
 wholeText(/^コインを(\d+)回投げ、オモテの数×(\d+)ダメージ。オモテが(\d+)回以上なら、相手のバトルポケモンを(どく|やけど|マヒ|ねむり|こんらん)にする$/, m => ({

@@ -692,7 +692,7 @@ export const ABILITY_EFFECTS = {
         type: 'passive',
         hooks: {
             // 自分の手札からこのポケモンにエネルギーをつけるたび、このポケモンの特殊状態をすべて回復する
-            onAttachEnergy: (game, source, player, pokemon) => { if (pokemon === source.pokemon) game.clearConditions(pokemon); }
+            onAttachEnergy: (game, source, player, pokemon) => { if (pokemon === source.pokemon) game.clearSpecialConditions(pokemon); }
         }
     },
     'じあいのヴェール': {
@@ -745,7 +745,7 @@ export const ABILITY_EFFECTS = {
             conditionImmune: (game, source, pokemon) => game.ownerOf(pokemon) === source.player && pokemon.energies.length > 0,
             conditionCured: (game, source, pokemon) => game.ownerOf(pokemon) === source.player && pokemon.energies.length > 0,
             onTurnEnd: (game, source) => game.inPlay(source.player).forEach(pokemon => {
-                if (pokemon.energies.length > 0 && game.hasAnyCondition(pokemon)) game.clearConditions(pokemon);
+                if (pokemon.energies.length > 0 && game.hasAnyCondition(pokemon)) game.clearSpecialConditions(pokemon);
             })
         }
     },
