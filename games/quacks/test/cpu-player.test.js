@@ -27,7 +27,7 @@ describe('CPU', () => {
     it('つよいは、ふつう3人の中で、公平な25%を大きく上回る（席を入れ替えても）', () => {
         const a = runMatches({ games: 150, profiles: ['strong', 'normal', 'normal', 'normal'], seedBase: 1 });
         const b = runMatches({ games: 150, profiles: ['normal', 'normal', 'strong', 'normal'], seedBase: 900 });
-        expect((a.wins[0] + b.wins[2]) / (a.finished + b.finished)).toBeGreaterThan(0.3);
+        expect((a.wins[0] + b.wins[2]) / (a.finished + b.finished)).toBeGreaterThan(0.38);
     });
 
     it('やさしいは、ほとんどでたらめ（鍋の1手がふつうと違う割合が高い）', () => {

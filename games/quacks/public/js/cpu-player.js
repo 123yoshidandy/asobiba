@@ -20,8 +20,8 @@ import { createNormalizeLevel } from './cpu-levels.js';
 export const PROFILES = {
     easy: { name: 'easy', ev: true, optimism: 0.1, noise: 0.35, smartShop: true, useRubies: true, shopNoise: 0.15, randomRate: 0.85 },
     normal: { name: 'normal', ev: true, optimism: 0.1, noise: 0.35, smartShop: true, useRubies: true, shopNoise: 0.15 },
-    // つよい：揺れなし。材料の値打ちは、進む量を重く・効果の上乗せを軽く見る（tune）
-    strong: { name: 'strong', ev: true, optimism: 0.5, noise: 0, smartShop: true, useRubies: true, shopNoise: 0, tune: { valueK: 1.6, baseK: 0.2, extraK: 0.7 } },
+    // つよい：揺れなし。材料の値打ちは、進む量を重く・効果の上乗せを軽く見る。さらに、クモは軽く、ドクロガは重く見て買う（tune の col は色ごとの倍率）
+    strong: { name: 'strong', ev: true, optimism: 0.5, noise: 0, smartShop: true, useRubies: true, shopNoise: 0, tune: { valueK: 1.6, baseK: 0.2, extraK: 0.7, col: { G: 0.6, K: 1.5 } } },
     random: { name: 'random', random: true }
 };
 
@@ -222,7 +222,7 @@ export function chipWorth(chip, round, bag = {}, tune = {}) {
     if (color === 'Y') worth += 1.1;
     if (color === 'P') worth += 1.5 + Math.min(2, count('P')) * 0.8;
     if (color === 'K') worth += 1.6;
-    worth = base + (worth - base) * (tune.extraK ?? 1);
+    worth = (base + (worth - base) * (tune.extraK ?? 1)) * (tune.col?.[color] ?? 1);
     const left = Math.max(0, ROUNDS - round);
     return worth * ((tune.leftBase ?? 0.4) + left * (tune.leftSlope ?? 0.3));
 }
