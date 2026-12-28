@@ -64,7 +64,7 @@ const SCENES = {
             Object.keys(ENEMIES).forEach((type, i) => {
                 const x = 30 + i * 58;
                 drawEnemy(ctx, type, x, 32, type === 'boss' ? 15 : type === 'swarm' ? 8 : 12);
-                text(ctx, ENEMIES[type].name, x, 62, { size: 11 });
+                text(ctx, ENEMIES[type].name, x, 62, { size: 12 });
             });
         }
     }

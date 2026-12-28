@@ -162,7 +162,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .context { display: flex; align-items: stretch; gap: 5px; height: 52px; min-width: 0; }
 .tip { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; margin: 0; text-align: center; font-size: 13px; line-height: 1.35; }
 .tip span, .tip small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.tip small { font-size: 11px; color: var(--muted); }
+.tip small { font-size: 12px; color: var(--muted); }
 .tool-btn {
     flex: 1 1 0;
     min-width: 0;
@@ -185,15 +185,15 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 .tool-btn.armed { border-color: var(--accent); background: rgba(255, 207, 106, .3); }
 .tool-btn:disabled { opacity: .4; cursor: default; }
 .tool-text { display: flex; flex-direction: column; align-items: flex-start; min-width: 0; white-space: nowrap; }
-.tool-text small { color: var(--gold); font-size: 11px; }
+.tool-text small { color: var(--gold); font-size: 12px; }
 .tool-btn.wide { flex: 0 1 112px; }
-.tool-btn.sell { flex-basis: 104px; font-size: 11.5px; }
+.tool-btn.sell { flex-basis: 104px; font-size: 12px; }
 .tower-info { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: center; font-size: 13px; line-height: 1.35; }
 .tower-info b, .tower-info small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.tower-info small { font-size: 11px; color: var(--muted); }
+.tower-info small { font-size: 12px; line-height: 1.25; white-space: normal; color: var(--muted); }
 .actions { display: flex; align-items: center; gap: 6px; }
 .preview { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; overflow: hidden; white-space: nowrap; }
-.preview-label { font-size: 11px; font-weight: 800; color: var(--muted); }
+.preview-label { font-size: 12px; font-weight: 800; color: var(--muted); }
 .chip { display: inline-flex; align-items: center; font-size: 12px; }
 .speed-btn { flex: none; width: 48px; height: 44px; border: 2px solid var(--panel-line); border-radius: 11px; background: rgba(255, 255, 255, .1); font-weight: 800; cursor: pointer; }
 .speed-btn[aria-pressed="true"] { color: #35260a; border-color: var(--accent); background: var(--accent); }
@@ -274,8 +274,8 @@ dialog h2:focus-visible { outline: none; }
 
 @media (max-width: 380px) {
     .tool-btn canvas { width: 20px !important; height: 20px !important; }
-    .tool-btn.wide { flex-basis: 100px; font-size: 11px; }
-    .chip { font-size: 11px; }
+    .tool-btn.wide { flex-basis: 100px; font-size: 12px; }
+    .chip { font-size: 12px; }
     .preview-label { display: none; }
     .counts { font-size: 13.5px; }
 }

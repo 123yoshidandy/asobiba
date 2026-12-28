@@ -36,8 +36,8 @@ const SCENES = {
             balls(ctx, [[160, 53, 1]], 0.45);
             balls(ctx, [[125, 165, 1]]);
             label(ctx, '壁で跳ね返る', 190, 140, COLORS.gold, 12);
-            label(ctx, 'ここに着く', 212, 55, COLORS.gold, 11);
-            label(ctx, '指で引いて狙い、離すと撃つ', 118, 184, COLORS.text, 11);
+            label(ctx, 'ここに着く', 212, 55, COLORS.gold, 12);
+            label(ctx, '指で引いて狙い、離すと撃つ', 118, 184, COLORS.text, 12);
         },
         lines: () => ['盤に指を置いて動かすと、<b>点線</b>で道筋が出ます。指を離すと撃ちます。発射台より下へ引くと、反対の向きに飛びます。']
     },
@@ -93,7 +93,7 @@ const SCENES = {
             for (let i = 0; i < COLOR_COUNT; i++) {
                 const x = 24 + i * 40;
                 balls(ctx, [[x, 26, i]]);
-                label(ctx, COLOR_NAMES[i], x, 56, COLORS.text, 11);
+                label(ctx, COLOR_NAMES[i], x, 56, COLORS.text, 12);
             }
         },
         lines: () => ['玉は色ごとに<b>模様</b>が違います。撃つ玉は、盤に残っている色からだけ出ます。']

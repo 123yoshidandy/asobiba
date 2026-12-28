@@ -26,7 +26,7 @@ function row(ctx, table, kinds) {
         const x = 8 + (i % 3) * 94;
         const y = 4 + Math.floor(i / 3) * 56;
         drawArt(ctx, kinds[i], x + 30, y, 34);
-        text(ctx, name, x + 47, y + 45, { size: 10 });
+        text(ctx, name, x + 47, y + 45, { size: 12 });
     });
 }
 

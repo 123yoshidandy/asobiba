@@ -372,7 +372,7 @@ export default class UI {
         } else {
             if (this.aim !== null && !game.over) drawGuide(ctx, game, trace(game, this.aim), game.queue[0]);
             drawShooter(ctx, game.over ? null : game.queue[0], game.over ? null : game.queue[1], game.every - game.sinceDrop);
-            if (!game.shots && this.aim === null) label(ctx, '指で引いて狙い、離すと撃つ', W / 2, SHOOTER.y - 56, COLORS.muted, 12);
+            if (!game.shots && this.aim === null) label(ctx, '指で引いて狙い、離すと撃つ', W / 2, SHOOTER.y - 56, COLORS.muted, 14);
         }
         if (this.resumeLeft > 0) {
             ctx.fillStyle = 'rgba(6, 10, 24, .55)';

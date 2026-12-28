@@ -133,10 +133,10 @@ export function drawShooter(ctx, current, next, count) {
     if (current !== null) drawBall(ctx, SHOOTER.x, SHOOTER.y, current);
     if (next !== null) {
         drawBall(ctx, NEXT_AT.x, NEXT_AT.y, next, R * 0.8);
-        label(ctx, 'つぎ ⇄', NEXT_AT.x, NEXT_AT.y + 24, COLORS.muted, 11);
+        label(ctx, 'つぎ ⇄', NEXT_AT.x, NEXT_AT.y + 24, COLORS.muted, 13);
     }
     if (count !== null) {
-        label(ctx, 'さがるまで', SHOOTER.x + 92, SHOOTER.y + 8, COLORS.muted, 11);
+        label(ctx, 'さがるまで', SHOOTER.x + 92, SHOOTER.y + 8, COLORS.muted, 13);
         label(ctx, `あと ${count} 発`, SHOOTER.x + 92, SHOOTER.y + 28, count <= 2 ? COLORS.red : COLORS.text, 15);
     }
 }

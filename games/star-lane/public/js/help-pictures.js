@@ -60,7 +60,7 @@ const SCENES = {
         draw(ctx) {
             BOSSES.forEach((boss, i) => {
                 drawBoss(ctx, i + 1, 50 + i * 96, 62);
-                text(ctx, boss.name, 50 + i * 96, 115, { size: 10 });
+                text(ctx, boss.name, 50 + i * 96, 115, { size: 12 });
             });
         }
     }

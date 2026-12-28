@@ -66,7 +66,7 @@ export function drawStage(ctx, map, width, height) {
         ctx.moveTo(0, sy);
         ctx.lineTo(width, sy);
         ctx.stroke();
-        label(ctx, `${toCm(y)}cm`, 6, sy - 8, COLORS.muted, 11, 'left');
+        label(ctx, `${toCm(y)}cm`, 6, sy - 8, COLORS.muted, 12, 'left');
     }
     const [left, top] = map(-PLATFORM_HALF, 0);
     const [right, bottom] = map(PLATFORM_HALF, -28);

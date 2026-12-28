@@ -139,7 +139,7 @@ export function drawField(ctx, state, { blasts = [], banner = '', sub = '', redu
         ctx.fillRect(20, 8, W - 40, 7);
         ctx.fillStyle = COLORS.red;
         ctx.fillRect(20, 8, (W - 40) * Math.max(0, state.boss.hp / state.boss.max), 7);
-        text(ctx, BOSSES[state.stage - 1].name, W / 2, 25, { size: 11, color: COLORS.muted });
+        text(ctx, BOSSES[state.stage - 1].name, W / 2, 26, { size: 13, color: COLORS.muted });
     }
     if (banner) {
         text(ctx, banner, W / 2, H * 0.42, { size: 40, color: COLORS.gold });

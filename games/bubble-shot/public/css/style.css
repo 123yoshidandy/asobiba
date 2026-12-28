@@ -230,7 +230,7 @@ dialog h2:focus-visible { outline: none; }
 .toast.show { opacity: 1; }
 
 @media (max-width: 400px) {
-    .counts { font-size: 11.5px; }
+    .counts { font-size: 12px; }
     .score { font-size: 20px; }
 }
 
