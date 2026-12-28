@@ -379,7 +379,7 @@ dialog h2:focus-visible { outline: none; }
     #screen-title .title-art { display: none; }
     #screen-title .subtitle { display: none; }
     #screen-title { max-width: 800px; }
-    #screen-title .setup { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 6px 16px; }
+    #screen-title .setup { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr); align-items: start; gap: 6px 16px; }
     #screen-title .setup > :not(.row) { grid-column: 1 / -1; }
     #screen-title .setup > .row.col:has(#faction) { grid-column: 1; }
 }
