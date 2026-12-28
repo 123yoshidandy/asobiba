@@ -533,9 +533,10 @@ export default class UI {
         });
         const pairs = this.peek?.ticket === undefined ? [] : [TICKETS[this.peek.ticket]];
         // 最後の1周の間は、地図の隅に出し続ける（地図の大きさは変えない）
-        const badge = view.phase === 'play' && view.lastPlayer !== null
-            ? `<span class="last-badge">${view.current === view.you ? '最後の手番' : '最後の1周'}</span>` : '';
-        $('map').innerHTML = mapSvg({ claimed: view.claimed, blocked, selected: this.selected, ticketCities, pairs }) + badge;
+        const badge = $('last-badge');
+        badge.hidden = !(view.phase === 'play' && view.lastPlayer !== null);
+        badge.textContent = view.current === view.you ? '最後の手番' : '最後の1周';
+        $('map').innerHTML = mapSvg({ claimed: view.claimed, blocked, selected: this.selected, ticketCities, pairs });
         // 目的地を光らせる間は全体を見せる。誰かが路線を引いたら、そこが見えるように送る
         $('map').classList.toggle('fit', Boolean(this.fitAll) || pairs.length > 0);
         const owned = ROUTES.filter(r => view.claimed[r.id] !== null && view.claimed[r.id] !== undefined).map(r => r.id);
