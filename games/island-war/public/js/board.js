@@ -86,7 +86,11 @@ export function message(ctx) {
     const { view, can, sel, who } = ctx;
     if (view.phase === 'end') return `${view.winners.map(who).join('・')}の勝ち`;
     if (!can) return `${who(view.turn)}の${PHASE_NAMES[view.phase]}の番です`;
-    if (view.phase === 'place') return `置く領地を押す（残り${view.reserve}人）`;
+    if (view.phase === 'place') {
+        if (sel.to === null) return `置く領地を押す（残り${view.reserve}人）`;
+        const n = sel.amount === 0 ? view.reserve : Math.min(sel.amount, view.reserve);
+        return `もう一度押すと、${TERRITORIES[sel.to].name}に${n}人置く`;
+    }
     if (view.phase === 'occupy') return `${TERRITORIES[view.pending.to].name}へ進める兵を選ぶ`;
     if (sel.from === null) return view.phase === 'attack' ? '攻める元の領地を押す' : '動かす元の領地を押す';
     if (sel.to === null) return view.phase === 'attack' ? '攻める先を押す' : '移動する先を押す';

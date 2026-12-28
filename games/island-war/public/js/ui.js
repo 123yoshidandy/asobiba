@@ -215,8 +215,10 @@ export default class UI {
             if (data.end === 'again') return $('#again').click();
             if (data.cmd) return this.send(JSON.parse(data.cmd));
             if (!this.canAct()) return undefined;
-            if (data.amount !== undefined) this.sel.amount = Number(data.amount);
-            else return this.tapSpot(Number(data.spot));
+            if (data.amount !== undefined) {
+                this.sel.amount = Number(data.amount);
+                if (this.view.phase === 'place') this.sel.to = null; // 置く数を変えたら、下見はやめる
+            } else return this.tapSpot(Number(data.spot));
             music.play('select');
             return this.render();
         };
@@ -227,13 +229,20 @@ export default class UI {
         });
     }
 
-    // 領地を押した：増兵はそのまま置く。攻撃と移動は、元と先を選ぶ
+    // 領地を押した：増兵は1人ならそのまま置き、5人・全部は下見して同じ領地をもう一度で置く。攻撃と移動は、元と先を選ぶ
     tapSpot(spot) {
         const view = this.view;
         if (!Board.targets(view, this.sel).includes(spot)) return undefined;
         if (view.phase === 'place') {
             const n = this.sel.amount === 0 ? view.reserve : Math.min(this.sel.amount, view.reserve);
-            return this.send({ type: 'place', to: spot, n });
+            if (this.sel.amount === 1 || this.sel.to === spot) {
+                this.sel.to = null;
+                return this.send({ type: 'place', to: spot, n });
+            }
+            this.sel.to = spot;
+            this.hint = null;
+            music.play('select');
+            return this.render();
         }
         const { from } = this.sel;
         // 自分の領地を押し直したら、元を選び直す（移動では、元を選んだあとの自分の領地は先になる）
