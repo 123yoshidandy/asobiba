@@ -1,7 +1,7 @@
 {
-  "version": "0.3.4",
+  "version": "0.3.5",
   "dir": "public/js",
   "files": {
-    "public/js/race-log.js": "405b11c1f4d1d73fa5e38a36a9647dc672cd9949e8de4700915bf35d5b107c15"
+    "public/js/race-log.js": "a342c509090b93efb82965b61670465304f2875caed1178a5d24c9566481aa24"
   }
 }

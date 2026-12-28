@@ -1,4 +1,4 @@
-// packages/solo-race-kit 0.3.4 からコピーしたファイル。ここでは直さず、packages/solo-race-kit で直してから同期する
+// packages/solo-race-kit 0.3.5 からコピーしたファイル。ここでは直さず、packages/solo-race-kit で直してから同期する
 /**
  * オンラインの記録（時間つきの操作の文字列。solo-race-kit の差分送りで使う。DOM に触れない）
  * 1 操作は「前の操作からの刻み数（36 進）＋操作の文字」。'S' は時間だけ進めた印で、先頭は必ず '0S'
