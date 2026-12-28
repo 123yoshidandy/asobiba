@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { LESSONS, LESSONS_KEY, passes, loadDone, markDone, nextLesson, lessonEntry } from '../public/js/lessons.js';
 import { normalizeTactic } from '../public/js/rules.js';
 import { lineText } from '../public/js/rules-text.js';
+import { createLessonScreen } from '../public/js/lesson-screen.js';
 
 const data = new Map();
 globalThis.localStorage = {
@@ -65,5 +66,16 @@ describe('タイトルの手ほどきの入口', () => {
         expect(nextLesson([ids[0], ids[2]])).toBe(LESSONS[1]);
         expect(lessonEntry(ids)).toBeNull();
         expect(nextLesson(ids)).toBeNull();
+    });
+});
+
+describe('「最初に戻す」を確かめるかどうか', () => {
+    it('始めの戦術のままなら進みなし、直してあれば進みあり', () => {
+        globalThis.document = { getElementById: () => ({ addEventListener() {} }) };
+        const screen = createLessonScreen({});
+        delete globalThis.document;
+        const lesson = LESSONS[0];
+        expect(screen.edited(lesson.id, structuredClone(lesson.start))).toBe(false);
+        expect(screen.edited(lesson.id, structuredClone(lesson.solution))).toBe(true);
     });
 });

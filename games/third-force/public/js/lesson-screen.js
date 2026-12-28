@@ -5,6 +5,7 @@
 
 import { LESSONS, LESSON_SEED, lessonById, loadDone, markDone, nextLesson } from './lessons.js';
 import { observe, summarize } from './report.js';
+import { normalizeTactic } from './rules.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -89,6 +90,14 @@ export function createLessonScreen({ edit, play, finish, leave, sound }) {
     return {
         open, start, challenge, showResult,
         keep: (id, tactic) => drafts.set(id, tactic),
+        // 始めの戦術から直してあるか（直していなければ、「最初に戻す」は確かめない）
+        edited(id, tactic) {
+            try {
+                return JSON.stringify(normalizeTactic(tactic)) !== JSON.stringify(normalizeTactic(lessonById(id).start));
+            } catch {
+                return true;
+            }
+        },
         reset(id) { drafts.delete(id); start(id); }
     };
 }

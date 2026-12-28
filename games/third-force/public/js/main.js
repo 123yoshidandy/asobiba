@@ -529,6 +529,19 @@ function onTacticsClick(event) {
 
 // ---------- エディタ ----------
 
+// 手ほどきの「最初に戻す」の2回押し。1回目は文を変えて、4秒で戻す
+let resetArmed = null; // { at, timer }
+function disarmReset() {
+    if (!resetArmed) return;
+    clearTimeout(resetArmed.timer);
+    $('lesson-reset').textContent = '最初に戻す';
+    resetArmed = null;
+}
+function armReset() {
+    resetArmed = { at: performance.now(), timer: setTimeout(disarmReset, ARM_MS) };
+    $('lesson-reset').textContent = 'もう一度で戻す';
+}
+
 // 閉じる前の書きかけが残っていたら、別の戦術を開く（下書きを書き換える）前に一覧へ保存する。開いてよければ true
 // 保存先は「続きから」→戻る と同じ（元の戦術があれば書き換え、なければ足す）。選んでいる戦術は変えない
 function keepDraft() {
@@ -555,6 +568,7 @@ function keepDraft() {
 function openEditor(tactic, id, stageId = challenging, lessonId = null, fromLeague = false) {
     stopBattle();
     hintScreen.close();
+    disarmReset();
     editorFromLeague = fromLeague; // 総当たりから直しに来たら、戻る先は総当たり
     challenging = stageId;
     learning = lessonId;
@@ -1206,7 +1220,20 @@ function setup() {
         try { tactic = editor.normalized(); } catch (error) { toast(error.message); music.play('error'); return; }
         lessons.challenge(learning, tactic);
     });
-    $('lesson-reset').addEventListener('click', () => { lessons.reset(learning); music.play('cancel'); });
+    $('lesson-reset').addEventListener('click', (event) => {
+        // 直してあるときは戻せないので、もう一度押して決める
+        if (lessons.edited(learning, editor.draft)) {
+            if (!resetArmed) {
+                armReset();
+                music.play('select');
+                return;
+            }
+            if (event.detail > 0 && performance.now() - resetArmed.at < DOUBLE_TAP_MS) return;
+        }
+        disarmReset();
+        lessons.reset(learning);
+        music.play('cancel');
+    });
     $('open-command').addEventListener('click', () => { commandScreen.open(); music.play('select'); });
     $('open-stages').addEventListener('click', () => { showScene('stages'); music.play('select'); });
     $('stages-back').addEventListener('click', () => { showScene(fromCard ? 'card' : 'title'); music.play('cancel'); });

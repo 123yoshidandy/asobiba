@@ -53,6 +53,8 @@ const stepper = (arg, value, step, text = String(value), big = 0) => `<div class
     ${big ? `<button type="button" class="wide" data-arg="${arg}" data-delta="${big}">＋${big}</button>` : ''}</div>`;
 const arg = (label, body) => `<div class="arg"><span>${esc(label)}</span>${body}</div>`;
 
+export const UNDO_MS = 6000; // 消した直後の「元に戻す」を出しておく長さ
+
 // foe() は、直している戦術の相手 { name, boost }（いなければ null）。倒すのに要る発数を、相手の強化込みで数える
 export function createEditor({ onChange = () => {}, onSound = () => {}, foe = () => null } = {}) {
     let draft = null;
@@ -65,7 +67,32 @@ export function createEditor({ onChange = () => {}, onSound = () => {}, foe = ()
     let recommendedArm = null; // ヒントで直した兵器（印を付ける）
     let hintUndo = [];      // ヒントを入れる前の戦術（古い順）。ほかの直しをするまで「元に戻す」で1つずつ戻せる
 
-    const changed = () => { hintUndo = []; onChange(draft); };
+    let removed = null;     // 消した直後の「元に戻す」{ text, draft, hintUndo, recommended, timer }。ほかの直しか、数秒で消える
+
+    const forgetRemoved = () => {
+        clearTimeout(removed?.timer);
+        removed = null;
+    };
+
+    const changed = () => { forgetRemoved(); hintUndo = []; onChange(draft); };
+
+    // 消す前の形を控える（消したあとに offerUndo へ渡す）
+    const snapshot = () => ({ draft: structuredClone(draft), hintUndo, recommended, recommendedFormation });
+
+    function offerUndo(before, text) {
+        removed = { ...before, text, timer: setTimeout(() => { removed = null; render(); }, UNDO_MS) };
+        render();
+    }
+
+    function restoreRemoved() {
+        const saved = removed;
+        if (!saved) return;
+        draft = saved.draft;
+        changed();
+        ({ hintUndo, recommended, recommendedFormation } = saved); // 消す前の「ヒントの直しを戻す」もそのまま
+        render();
+        onSound('cancel');
+    }
 
     // 何も選ばずに戻ったら、足した条件はなかったことにする（下書きにも「元に戻す」にも触れない）
     function dropAdded() {
@@ -202,7 +229,8 @@ export function createEditor({ onChange = () => {}, onSound = () => {}, foe = ()
         const body = $('editor-body');
         const count = hintUndo.length;
         const undo = count ? `<div class="hint-undo"><span>ヒントの直しを${count > 1 ? `${count}か所` : ''}入れました</span><span class="hint-undo-buttons"><button type="button" id="hint-undo" class="tertiary small">${count > 1 ? '1つ戻す' : '元に戻す'}</button>${count > 1 ? '<button type="button" id="hint-undo-all" class="tertiary small">全部戻す</button>' : ''}</span></div>` : '';
-        body.innerHTML = undo + (tab === 'rules' ? renderRules() : tab === 'arms' ? renderArms() : renderFormations());
+        const back = removed ? `<div class="hint-undo" role="status"><span>${esc(removed.text)}</span><span class="hint-undo-buttons"><button type="button" id="delete-undo" class="tertiary small">元に戻す</button></span></div>` : '';
+        body.innerHTML = (back || undo) + (tab === 'rules' ? renderRules() : tab === 'arms' ? renderArms() : renderFormations());
     }
 
     // ---------- 1行のシート ----------
@@ -328,7 +356,7 @@ export function createEditor({ onChange = () => {}, onSound = () => {}, foe = ()
             if (d.op === 'down' && i < draft.rules.length - 1) { [draft.rules[i + 1], draft.rules[i]] = [draft.rules[i], draft.rules[i + 1]]; lineIndex++; }
             if (d.op === 'toggle') line.on = !line.on;
             if (d.op === 'copy') { draft.rules.splice(i + 1, 0, structuredClone(line)); lineIndex++; }
-            if (d.op === 'delete') { draft.rules.splice(i, 1); $('line-sheet').close(); afterEdit('cancel'); return; }
+            if (d.op === 'delete') { const before = snapshot(); draft.rules.splice(i, 1); $('line-sheet').close(); afterEdit('cancel'); offerUndo(before, `ルール ${i + 1} を削除しました`); return; }
             afterEdit('place');
             return;
         }
@@ -371,6 +399,7 @@ export function createEditor({ onChange = () => {}, onSound = () => {}, foe = ()
         if (!button || button.disabled) return;
         const d = button.dataset;
         if (d.line !== undefined) { openLine(Number(d.line)); onSound('select'); return; }
+        if (button.id === 'delete-undo') return restoreRemoved();
         if (button.id === 'hint-undo' || button.id === 'hint-undo-all') {
             if (!hintUndo.length) return;
             const at = button.id === 'hint-undo' ? hintUndo.length - 1 : 0;
@@ -425,7 +454,12 @@ export function createEditor({ onChange = () => {}, onSound = () => {}, foe = ()
                 if (y !== null) f.push({ type: 'infantry', y });
             }
             else if (d.remove === 'member') f.splice(Number(d.member), 1);
-            else if (d.remove === 'formation') draft.formations.splice(Number(d.form), 1);
+            else if (d.remove === 'formation') {
+                const before = snapshot();
+                draft.formations.splice(Number(d.form), 1);
+                finish('cancel');
+                return offerUndo(before, '編成を消しました');
+            }
             return finish(d.remove ? 'cancel' : 'select');
         }
     }
@@ -467,6 +501,7 @@ export function createEditor({ onChange = () => {}, onSound = () => {}, foe = ()
             recommendedArm = null;
             recommendedFormation = -1;
             hintUndo = [];
+            forgetRemoved();
             render();
         },
         get draft() { return draft; },

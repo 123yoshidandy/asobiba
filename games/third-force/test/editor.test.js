@@ -1,6 +1,6 @@
 // 戦術のエディタ。画面の代わりを渡し、ボタンを押したことにして戦術が変わることを確かめる
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { createEditor } from '../public/js/editor.js';
+import { createEditor, UNDO_MS } from '../public/js/editor.js';
 import { MAX_RULES, MONEY_MAX, normalizeTactic } from '../public/js/rules.js';
 
 function element() {
@@ -170,5 +170,47 @@ describe('戦術のエディタ', () => {
         expect(body().innerHTML).toContain('arm-card recommended');
         body().click({ arm: 'tank', key: 'advance', value: '"home"' });
         expect(body().innerHTML).not.toContain('hint-undo');
+    });
+});
+
+describe('消した直後の「元に戻す」', () => {
+    let nodes;
+    let editor;
+    const $ = id => nodes.get(id) ?? nodes.set(id, element()).get(id);
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        nodes = new Map();
+        vi.stubGlobal('document', { getElementById: $, querySelector: () => $('tabs'), querySelectorAll: () => [] });
+        editor = createEditor({ onChange: () => {} });
+        editor.open(tactic());
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+    });
+
+    const remove = () => {
+        $('editor-body').click({ line: '0' });
+        $('line-body').click({ op: 'delete' });
+    };
+
+    it('消した行は、知らせの「元に戻す」で戻る', () => {
+        remove();
+        expect(editor.draft.rules).toHaveLength(0);
+        expect($('editor-body').innerHTML).toContain('id="delete-undo"');
+        $('editor-body').click({}, 'delete-undo');
+        expect(editor.draft.rules).toHaveLength(1);
+        expect($('editor-body').innerHTML).not.toContain('id="delete-undo"');
+    });
+
+    it('数秒たつか、別の直しをすると、知らせは消える', () => {
+        remove();
+        vi.advanceTimersByTime(UNDO_MS);
+        expect($('editor-body').innerHTML).not.toContain('id="delete-undo"');
+        editor.open(tactic());
+        remove();
+        editor.rename('べつ');
+        expect($('editor-body').innerHTML).not.toContain('id="delete-undo"');
     });
 });
