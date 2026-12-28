@@ -169,7 +169,31 @@ function loopLandMiddle() {
     return state;
 }
 
+// 詰め（後から読む画面）。一覧と1問目が出なければ、問題として出す
+const tsumeScenes = () => [
+    { scene: '詰め：一覧', name: 'tsume', restart: true, click: '#open-tsume', expect: '#tsume-grid button', wait: 20000 },
+    { scene: '詰め：1問目', name: 'tsume-first', click: '#tsume-grid button[data-index="0"]', expect: '#tsume-board > *', wait: 20000 }
+];
+
+// 終局のあとの分かれ目。2人で数手指した途中の保存を開き、投了してすぐ終局にする。欄は、見返している間（‹ で戻ったあと）だけ出る
+const TWO_HUMANS = [{ name: '先手', isCPU: false }, { name: '後手', isCPU: false }];
+export const turningSave = (options, moves) => ({ players: structuredClone(TWO_HUMANS), options, commands: moves.map((command, i) => ({ playerId: i % 2, command })) });
+export const TURNING_SAVES = {
+    // 1.f3 e5 2.g4（次に Qh4 で詰む手を許した）
+    chess: turningSave({}, [['f2', 'f3'], ['e7', 'e5'], ['g2', 'g4']].map(([from, to]) => ({ type: 'move', from, to }))),
+    // ▲7六歩 △3四歩 ▲3三角不成（角をただで取られる）
+    shogi: turningSave({}, [[56, 47], [24, 33], [64, 24]].map(([from, to]) => ({ type: 'move', from, to }))),
+    go: turningSave({ size: 9 }, [40, 20, 60, 24].map((sq) => ({ type: 'move', sq })))
+};
+const turningScenes = (game, jump = true) => [
+    { scene: '終局の盤（見返す前）', name: 'over-board', restart: true, store: { [`${game}.save`]: TURNING_SAVES[game] }, click: ['#resume', '#resign', '#resign-yes', '#result-board'], wait: 20000 },
+    { scene: '分かれ目の欄', name: 'turning', click: '[data-review="-1"]', expect: '.tp:not([hidden]) .tp-status', busy: 'さがしています', wait: 45000, scroll: '.tp' },
+    ...(jump ? [{ scene: '分かれ目の局面', name: 'turning-scene', click: '.tp-next', expect: '.tp:not([hidden]) .tp-text:not(:empty)', scroll: '.tp' }] : [])
+];
+
 export const SCREENS = {
+    chess: [...tsumeScenes(), ...turningScenes('chess')],
+    shogi: [...tsumeScenes(), ...turningScenes('shogi')],
     'union-arena': [
         unionScene('盤：アクティブ・レスト・レイド・BP の増減', 'board', 'board'),
         unionScene('札の説明：大きい絵', 'zoom', 'board', ['#table .hand [data-uid]', '#message .detail']),
@@ -287,7 +311,10 @@ export const SCREENS = {
         { scene: '記録：リーグ戦', name: 'record-league', click: ['#open-record', '.record-team summary'], restart: true, scroll: '.record-team' }
     ],
     go: [
-        { scene: 'タイトル：くわしい設定', name: 'more', click: '.more-settings summary', scroll: '.steppers' }
+        { scene: 'タイトル：くわしい設定', name: 'more', click: '.more-settings summary', scroll: '.steppers' },
+        ...tsumeScenes(),
+        // 短い対局では分かれ目の印が出ないことがあるので、欄が出るところまで
+        ...turningScenes('go', false)
     ],
     'third-force': [
         { scene: '勝ち抜きの一覧', name: 'stages', click: '#open-stages' },

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, changedItems, newMarks, needsSecondPress, hintNote, simulationNote, sheetPages, cardProblems, screenSmallNote, parseSizes, revealKind, revealLabel, revealSummary, vobacaSave, unionSave } from './play-shots-rules.mjs';
+import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, changedItems, newMarks, needsSecondPress, hintNote, simulationNote, sheetPages, cardProblems, screenSmallNote, parseSizes, revealKind, revealLabel, revealSummary, vobacaSave, unionSave, TURNING_SAVES } from './play-shots-rules.mjs';
 import VobacaGame from '../games/vobaca-break/public/js/game.js';
 import { runCpuStep, PROFILES } from '../games/vobaca-break/public/js/cpu-player.js';
 import { CARDS } from '../games/vobaca-break/public/js/cards.js';
@@ -274,4 +274,13 @@ test('ヒントと関係のない変化は、「出た」と数えない', () =>
     assert.deepEqual(changedItems(['波 1', 'x'], ['波 2', 'x']), ['波 2']);
     assert.equal(changedText(['波 2'], ['波 3', '右へ'], ['波 2']), '右へ');
     assert.deepEqual(newMarks([{ name: '.advice', key: 'P advice 残り3' }], [{ name: '.advice', key: 'P advice 残り2' }]), []);
+});
+
+test('分かれ目の撮影用の保存は、そのまま再生できて、投了できる', async () => {
+    for (const [game, save] of Object.entries(TURNING_SAVES)) {
+        const { default: Game } = await import(`../games/${game}/public/js/game.js`);
+        const replayed = Game.replay(save.players, save.options, save.commands);
+        assert.equal(replayed.commands.length, save.commands.length, game);
+        assert.ok(replayed.applyCommand(save.commands.length % 2, { type: 'resign' }), game);
+    }
 });

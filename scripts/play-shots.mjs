@@ -982,7 +982,7 @@ async function shootFirst(page, config, { add, shot, size }, game) {
 async function shootScreens(page, steps, { add, shot, size }) {
     await page.open('');
     await page.evaluate(call(settle, 4000));
-    for (const { scene, name, click, restart = false, wait = 5000, store = {}, hash = '', scroll = null, hold = null } of steps) {
+    for (const { scene, name, click, restart = false, wait = 5000, store = {}, hash = '', scroll = null, hold = null, expect = null, busy = null } of steps) {
         page.renew(GAME_TIMEOUT + wait);   // 場面が増えても、あとの場面が時間切れにならないように、場面ごとに数え直す
         if (restart) {   // タイトルから開き直す（store があれば、先に保存へ入れる）
             for (const [key, value] of Object.entries(store)) await page.evaluate(`localStorage.setItem(${JSON.stringify(key)}, ${JSON.stringify(JSON.stringify(value))})`);
@@ -997,6 +997,11 @@ async function shootScreens(page, steps, { add, shot, size }) {
         for (const selector of [click].flat()) {
             if (!await page.waitFor(() => page.evaluate(call(clickShown, selector)), wait)) return shot(scene, `${name}-missing`, `撮れない：${selector} が見えていない`);   // 原因を見分けられるよう、そのときの画面を残す
             await sleep(GUARD_MS);
+        }
+        // 出るはずのもの（後から読む画面など）が出なければ、そのときの画面を撮って問題にする
+        if (expect && !await page.waitFor(() => page.evaluate(call(expectShown, expect, busy)), wait)) {
+            await shot(scene, `${name}-missing`, '', { found: [`${expect} が出ない（${wait / 1000} 秒待った）`] });
+            continue;
         }
         if (scroll) await page.evaluate(call(scrollToElement, scroll, 'center'));
         if (hold) {   // タイマーを止めている間は settle が終わらないので、出始めの動きだけ待つ
@@ -1094,8 +1099,8 @@ async function shootScenes(chrome, baseUrl, game, out, scenes, lobbyServer, view
         try {
             page = await openPage(chrome, baseUrl, game, pageSize);
             if (before) await before(page);
-            const shot = async (scene, name, note, { measure = null, clip = null } = {}) => {
-                const problems = [];
+            const shot = async (scene, name, note, { measure = null, clip = null, found = [] } = {}) => {
+                const problems = [...found];
                 if (measure) {
                     const { rects, barTexts, boxes, seenTexts, buttonRects, icons, ...measured } = await page.evaluate(call(measureScreen, measure));
                     measured.outside = barOutside(barTexts);
@@ -1148,6 +1153,11 @@ function scrollToElement(selector, block) {
     if (!el || el.getClientRects().length === 0) return false;
     el.scrollIntoView({ block, behavior: 'instant' });
     return true;
+}
+
+// 見えていて、busy の文言（調べている途中など）が消えていれば true
+function expectShown(selector, busy) {
+    return [...document.querySelectorAll(selector)].some((e) => e.getClientRects().length > 0 && !(busy && e.textContent.includes(busy)));
 }
 
 // 見えている最初の要素を押す。なければ false
