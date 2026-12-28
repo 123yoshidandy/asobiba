@@ -1255,3 +1255,47 @@ describe('NetplayLobby：相手が部屋を出て決着した窓（leaveEffect: 
         lobby.close();
     });
 });
+
+describe('部屋を失ったときの理由と、観戦中の札（1.43.0）', () => {
+    let dom;
+    let lobby;
+    afterEach(() => {
+        lobby?.close();
+        dom?.restore();
+        dom = null;
+    });
+    const setup = (options = {}) => {
+        dom = installFakeDom();
+        lobby = new NetplayLobby({ serverUrl: 'ws://localhost:1', game: 'race', ...options });
+        return lobby;
+    };
+
+    it.each([['roomLost', 'room_not_found', '部屋が見つかりません'], ['seatTaken', 'seat_taken', '接続が切れていた間に、席が CPU に替わったので、この部屋には戻れません']])(
+        '%s：タイトルに1回戻してから、入口に理由を出す', (event, code, message) => {
+            const calls = [];
+            setup({ onExit: () => calls.push('exit') });
+            vi.spyOn(lobby, 'reopen').mockImplementation(text => calls.push(text));
+            lobby.connect().net.emit(event, { code, message });
+            expect(calls).toEqual(['exit', code === 'room_not_found' ? '接続が切れていた間に、部屋がなくなりました' : message]);
+        });
+
+    it('観戦している対局の間だけ、「観戦中」の札を出す', () => {
+        setup();
+        lobby.mount();
+        const room = { status: 'playing', matchId: 1, spectator: true };
+        lobby.controller = { view: {}, lobby: room, net: { close() {} }, settle() {} };
+        lobby.mode = 'playing';
+        lobby.updateWatching();
+        expect(lobby.watching.hidden).toBe(false);
+        lobby.show('leave');
+        expect(lobby.watching.hidden).toBe(true);
+        lobby.mode = 'playing';
+        room.status = 'ended';
+        lobby.updateWatching();
+        expect(lobby.watching.hidden).toBe(true);
+        room.status = 'playing';
+        room.spectator = false;
+        lobby.updateWatching();
+        expect(lobby.watching.hidden).toBe(true);
+    });
+});
