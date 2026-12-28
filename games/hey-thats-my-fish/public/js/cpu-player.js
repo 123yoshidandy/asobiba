@@ -12,7 +12,8 @@
  * ふつう：先を読む。自分の手をすべて試し、見込みのよい手をいくつか選んで、ほかの人が順に一番よい手（その人の見積もりで）を返し、
  *        自分がもう1手打ったあとの形勢で決める。自分の領域を囲う手と、相手を閉じ込める手が、見積もりの差として選ばれる
  *        置くときは、置いた後の形勢がいちばんよいマスに置く
- * つよい：2人戦は、自分と相手が交互に最善を打つとして3手先まで alpha-beta で読む（読む局面の数で打ち切る）。3人以上は、ふつうと同じ読み方を、見込みのよい手を多めに残し、「ほかの人が打ち、自分が打つ」を2回まで読む。迷い（揺れ）もない
+ * つよい：2人戦は、自分と相手が交互に最善を打つとして3手先まで alpha-beta で読む（読む局面の数で打ち切る）。
+ *        3人以上は、置くのも動かすのも、終局まで何度も打ってみて、勝ちやすかった手を選ぶ（モンテカルロ木探索。打ち切りは回数）
  * やさしい：置くのも動かすのも、ほとんど（85%）でたらめな合法手。15% だけふつうの手を選ぶ
  */
 
@@ -26,8 +27,6 @@ export { CPU_LEVELS };
 export const normalizeLevel = createNormalizeLevel({ extraIds: ['greedy'] });
 const SENSIBLE = 0.15;      // やさしいが、ふつうの手を選ぶ割合
 const SHORTLIST = 5;        // 先を読む自分の手の数
-const STRONG_SHORTLIST = 10;
-const STRONG_CYCLES = 2;
 const CONTEST_DECAY = 0.8;  // 競う氷を、歩数ごとに割り引く
 const CONTEST_WEIGHT = 0.6; // 競う氷の重み
 
@@ -182,6 +181,8 @@ export function chooseCommand(view, level = 'normal', rand = viewRandom(view)) {
     level = normalizeLevel(level);
     // やさしい：ほとんどでたらめ。15% だけふつうの手
     if (level === 'easy') level = rand() < SENSIBLE ? 'normal' : 'random';
+    // つよいの3人以上は、置くのも動かすのも、終局まで打ってみて決める
+    if (level === 'strong' && view.players.length > 2 && ['place', 'move'].includes(view.phase)) return monteCarlo(view, rand);
     if (view.phase === 'place') {
         if (!view.placeable.length) return null;
         if (level === 'random') return { type: 'place', cell: view.placeable[Math.floor(rand() * view.placeable.length)] };
@@ -247,32 +248,210 @@ function searchMove(s, seat, moves) {
 }
 
 function chooseMove(s, seat, moves, rand, strong = false) {
-    if (strong && s.n === 2) return searchMove(s, seat, moves);
-    const cycles = strong ? STRONG_CYCLES : 1;
+    if (strong) return searchMove(s, seat, moves); // つよいの3人以上は、chooseCommand で monteCarlo に分かれる
     // 1手目をすべて見積もり、よいものを残す
     const first = moves.map(m => ({ m, t: play(s, m) }))
-        .map(x => ({ ...x, score: evaluate(x.t, seat) + (strong ? 0 : rand() * 0.05) }))
+        .map(x => ({ ...x, score: evaluate(x.t, seat) + rand() * 0.05 }))
         .sort((a, b) => b.score - a.score)
-        .slice(0, strong ? STRONG_SHORTLIST : SHORTLIST);
+        .slice(0, SHORTLIST);
     let best = null;
     for (const { m, t: start } of first) {
-        // 「ほかの人が順に一番よい手を返し、自分の番まで進める。自分がもう1手打つ」を cycles 回くり返す
+        // ほかの人が順に一番よい手を返し、自分の番まで進める。自分がもう1手打つ
         let t = start;
-        for (let c = 0; c < cycles; c++) {
-            for (let k = 0; k < s.n && t.current !== seat && !t.out.every(Boolean); k++) {
-                const reply = bestReply(t, t.current);
-                if (!reply) break;
-                t = play(t, reply);
-            }
-            if (!(t.current === seat && !t.out[seat])) break;
+        for (let k = 0; k < s.n && t.current !== seat && !t.out.every(Boolean); k++) {
+            const reply = bestReply(t, t.current);
+            if (!reply) break;
+            t = play(t, reply);
+        }
+        if (t.current === seat && !t.out[seat]) {
             const mine = bestReply(t, seat);
-            if (!mine) break;
-            t = play(t, mine);
+            if (mine) t = play(t, mine);
         }
         const score = evaluate(t, seat);
         if (!best || score > best.score) best = { m, score };
     }
     return best.m;
+}
+
+// ---- つよい（3人以上）：モンテカルロ木探索 ----
+// 盤は全員に見えているので、ビューの局面から終局まで何度も打つ。木の中では、番の人が自分の勝ちやすい手を選ぶ（UCT）
+// 手は「ペンギンの番号 × 64 ＋ 行き先」の整数。打ち切りは時間ではなく回数
+
+const PLAYOUTS = { 3: 900, 4: 1200 }; // 人数ごとの、打ってみる回数
+const EXPLORE = 0.35;    // 試していない手を試す度合い
+const ROLLOUT_PICK = 3;  // 終局まで打つときは、でたらめな手をこの数だけ引いて、行き先の魚が多いものを打つ
+const FISH_SHARE = 0.5;  // 点のうち、勝ち負けでなく魚の差で決める割合
+
+// 各マスから、6方向のまっすぐの道
+const RAYS = NEIGHBORS.map((around, c) => around.map((_, d) => {
+    const ray = [];
+    for (let x = NEIGHBORS[c][d]; x >= 0; x = NEIGHBORS[x][d]) ray.push(x);
+    return ray;
+}).filter(ray => ray.length));
+
+function playoutState(view) {
+    const occupied = new Array(view.fish.length).fill(false);
+    view.penguins.forEach(p => { if (p.cell !== null) occupied[p.cell] = true; });
+    const n = view.players.length;
+    const placed = view.penguins.filter(p => p.cell !== null).length;
+    const placing = view.phase === 'place' ? view.penguins.length - placed : 0;
+    return {
+        n,
+        fish: [...view.fish],
+        occupied,
+        pos: view.penguins.map(p => p.cell ?? -1),
+        owner: view.penguins.map(p => p.owner),
+        got: view.players.map(p => p.fish),
+        tiles: view.players.map(p => p.tiles),
+        out: view.players.map(p => p.out),
+        current: view.current,
+        placing,
+        first: (((view.current - placed) % n) + n) % n // 置き始めた人が、先に動かす
+    };
+}
+
+const copyState = (s) => ({ ...s, fish: s.fish.slice(), occupied: s.occupied.slice(), pos: s.pos.slice(), got: s.got.slice(), tiles: s.tiles.slice(), out: s.out.slice() });
+const finished = (s) => s.placing === 0 && s.out.every(Boolean);
+
+function listMoves(s) {
+    const list = [];
+    if (s.placing > 0) {
+        const i = s.owner.findIndex((o, k) => o === s.current && s.pos[k] < 0);
+        s.fish.forEach((f, c) => { if (f === 1 && !s.occupied[c]) list.push(i * 64 + c); });
+        return list;
+    }
+    for (let i = 0; i < s.pos.length; i++) {
+        if (s.owner[i] !== s.current || s.pos[i] < 0) continue;
+        for (const ray of RAYS[s.pos[i]]) {
+            for (let k = 0; k < ray.length && s.fish[ray[k]] > 0 && !s.occupied[ray[k]]; k++) list.push(i * 64 + ray[k]);
+        }
+    }
+    return list;
+}
+
+function take(s, i) {
+    const c = s.pos[i];
+    s.got[s.owner[i]] += s.fish[c];
+    s.tiles[s.owner[i]] += 1;
+    s.fish[c] = 0;
+    s.occupied[c] = false;
+}
+
+// 次の動ける人へ進める。動けない人は、足もとの氷を取って抜ける
+function passTurn(s) {
+    for (let k = 0; k < s.n; k++) {
+        s.current = (s.current + 1) % s.n;
+        if (s.out[s.current]) continue;
+        const free = s.pos.some((c, i) => c >= 0 && s.owner[i] === s.current && RAYS[c].some(ray => s.fish[ray[0]] > 0 && !s.occupied[ray[0]]));
+        if (free) return;
+        for (let i = 0; i < s.pos.length; i++) if (s.owner[i] === s.current && s.pos[i] >= 0) { take(s, i); s.pos[i] = -1; }
+        s.out[s.current] = true;
+    }
+}
+
+function applyMove(s, m) {
+    const i = m >> 6;
+    const to = m & 63;
+    if (s.placing > 0) {
+        s.placing -= 1;
+        s.pos[i] = to;
+        s.occupied[to] = true;
+        if (s.placing > 0) s.current = (s.current + 1) % s.n;
+        else {
+            s.current = (s.first + s.n - 1) % s.n;
+            passTurn(s);
+        }
+        return;
+    }
+    take(s, i);
+    s.pos[i] = to;
+    s.occupied[to] = true;
+    passTurn(s);
+}
+
+function playToEnd(s, int) {
+    while (!finished(s)) {
+        const list = listMoves(s);
+        if (!list.length) {
+            passTurn(s);
+            continue;
+        }
+        let m = list[int(list.length)];
+        if (!s.placing) {
+            for (let k = 1; k < ROLLOUT_PICK; k++) {
+                const other = list[int(list.length)];
+                if (s.fish[other & 63] > s.fish[m & 63]) m = other;
+            }
+        }
+        applyMove(s, m);
+    }
+}
+
+// 終局の点（人ごとに0〜1）。勝ちは魚の数、並んだら氷の枚数
+function rewards(s) {
+    const rank = s.got.map((fish, i) => fish * 100 + s.tiles[i]);
+    const top = Math.max(...rank);
+    const winners = rank.filter(r => r === top).length;
+    return s.got.map((fish, i) => {
+        const other = Math.max(...s.got.filter((_, j) => j !== i));
+        const margin = Math.max(0, Math.min(1, 0.5 + (fish - other) / 30));
+        return (1 - FISH_SHARE) * (rank[i] === top ? 1 / winners : 0) + FISH_SHARE * margin;
+    });
+}
+
+function monteCarlo(view, rand) {
+    const root = playoutState(view);
+    let seed = Math.floor(rand() * 2 ** 32) >>> 0 || 1;
+    const int = (n) => { // xorshift（同じ rand なら同じ手になる）
+        seed ^= seed << 13;
+        seed >>>= 0;
+        seed ^= seed >>> 17;
+        seed ^= seed << 5;
+        seed >>>= 0;
+        return seed % n;
+    };
+    const tree = { visits: 0, moves: listMoves(root), kids: [] };
+    if (!tree.moves.length) return null;
+    const playouts = tree.moves.length === 1 ? 1 : PLAYOUTS[root.n];
+    for (let n = 0; n < playouts; n++) {
+        const s = copyState(root);
+        const path = [];
+        let node = tree;
+        while (!finished(s)) {
+            node.moves ??= listMoves(s);
+            if (!node.moves.length) break;
+            let child = null;
+            const untried = node.moves.length - node.kids.length;
+            if (untried > 0) {
+                const next = node.kids.length;
+                const j = next + int(untried);
+                [node.moves[next], node.moves[j]] = [node.moves[j], node.moves[next]];
+                child = { move: node.moves[next], mover: s.current, visits: 0, score: 0, moves: null, kids: [] };
+                node.kids.push(child);
+                path.push(child);
+                applyMove(s, child.move);
+                break;
+            }
+            const spread = Math.log(node.visits);
+            let best = -Infinity;
+            for (const kid of node.kids) {
+                const value = kid.score / kid.visits + EXPLORE * Math.sqrt(spread / kid.visits);
+                if (value > best) { best = value; child = kid; }
+            }
+            path.push(child);
+            applyMove(s, child.move);
+            node = child;
+        }
+        playToEnd(s, int);
+        const result = rewards(s);
+        tree.visits += 1;
+        for (const step of path) {
+            step.visits += 1;
+            step.score += result[step.mover];
+        }
+    }
+    const { move } = tree.kids.reduce((a, b) => (b.visits > a.visits ? b : a));
+    return view.phase === 'place' ? { type: 'place', cell: move & 63 } : { type: 'move', penguin: move >> 6, to: move & 63 };
 }
 
 // CPU 用の乱数（ゲームの乱数とは別）

@@ -37,6 +37,14 @@ describe('CPU どうしの試合', () => {
         expect(runMatches({ games: 30, count: 2, levels: ['easy', 'normal'] }).wins[1]).toBeGreaterThan(27);
         expect(runMatches({ games: 30, count: 2, levels: ['greedy', 'normal'] }).wins[1]).toBeGreaterThan(18);
     }, 120000);
+
+    // 同じ強さなら 3人で 33%・4人で 25%。600局超で測った値（54%・40%）から、40局の誤差の幅（約15%）を引いた所を下限にする
+    it('3人以上でも、つよいはふつうに勝ち越す', () => {
+        for (const [count, floor] of [[3, 0.38], [4, 0.27]]) {
+            const { wins, finished } = runMatches({ games: 40, count, levels: ['strong', ...Array(count - 1).fill('normal')] });
+            expect(wins[0] / finished, `${count}人`).toBeGreaterThan(floor);
+        }
+    }, 120000);
 });
 
 describe('CPU の判断', () => {
