@@ -2,7 +2,7 @@
  * CPU の手を決める（DOM に依存しない）
  * - 見るのは、その席のビューだけ（ほかの人の手札や山札はのぞかない。取られて消えた札は、みんなが見ているので使う）
  * - ゲームの乱数は使わない。判断の揺れには、シードと手数と席から作った別の乱数を使う（記録の再現がずれないように）
- * - easy（やさしい）は、ほとんどでたらめに選び、15% だけふつうの決め方で選ぶ
+ * - easy（やさしい）は、ほとんどでたらめに選び、15% だけふつうの決め方で選ぶ。始めたばかりの人のように、取れる札をときどき見落とす
  * - normal（ふつう）は、取る札の「価値」（スコパ・セッテベッロ・コイン・7・6）を足した得点で選ぶ。取れない札は一番価値の低いものを置く。
  *   相手の取り返しや、見えていない札は考えない。選びに少し揺れがあり、ときどき（3割）でたらめに選ぶ
  * - strong（つよい）は、見えていない札（山札と相手の手札）の分布から、相手がこの場を取れる確率を数え、
@@ -16,7 +16,7 @@ import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
-    easy: { sensible: 0.15 }, // 85% はでたらめ（random）、15% はふつう（normal）で選ぶ
+    easy: { sensible: 0.15, miss: 0.3 }, // sensible はふつうの決め方。残りはでたらめで、miss の割合で、取れる札を見落とす
     normal: { simple: true, noise: 2, blunder: 0.3 },
     strong: { simple: false, noise: 0, blunder: 0 },
     random: { random: true } // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
@@ -28,8 +28,6 @@ export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つ�
 // 保存や部屋の設定に残った古い強さの名前も、今の3段階に読み替える（知らない名前はふつう）
 export const normalizeLevel = createNormalizeLevel();
 
-// やさしいは、1手ごとに「でたらめ」か「ふつう」かを引く
-const resolve = (profile, random) => (profile.sensible === undefined ? profile : random() < profile.sensible ? PROFILES.normal : PROFILES.random);
 
 // 今操作が必要な CPU の席
 export const cpuActors = (game) => game.actors().filter(seat => game.players[seat].isCPU);
@@ -195,7 +193,13 @@ function strongValue(view, move, ctx) {
 export function decideMove(view, random, profile = PROFILES.normal) {
     const legal = view.legal;
     if (legal.length === 1) return legal[0];
-    profile = resolve(profile, random);
+    // やさしい：始めたばかりの人のように、取れる札をときどき見落とす
+    if (profile.miss !== undefined && random() < profile.sensible) profile = PROFILES.normal;
+    if (profile.miss !== undefined) {
+        const places = legal.filter(m => m.take.length === 0);
+        const list = places.length && random() < profile.miss ? places : legal;
+        return list[Math.floor(random() * list.length)];
+    }
     if (profile.random || random() < (profile.blunder ?? 0)) return legal[Math.floor(random() * legal.length)];
     let ctx = null;
     if (!profile.simple) {
