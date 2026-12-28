@@ -46,7 +46,7 @@ concurrency:
   group: layout-check-${{ github.ref }}-${{ inputs.sizes || 'all' }}-${{ inputs.measure || false }}-${{ inputs.turn || false }}-${{ inputs.text }}-${{ inputs.zoom }}-${{ inputs.games && github.run_id || '' }}
   cancel-in-progress: true
 
-# GitHub からの取り寄せが止まったら、60秒であきらめる（checkout が自分でやり直す。止まったまま時間切れになったことがある）
+# GitHub からの取り寄せの転送が遅いままなら、git に打ち切らせる指定。何も届かずに止まったときは打ち切られなかったことがあるので、checkout の手順にも時間の上限を付けてある
 env:
   GIT_HTTP_LOW_SPEED_LIMIT: '1000'
   GIT_HTTP_LOW_SPEED_TIME: '60'
@@ -61,7 +61,19 @@ jobs:
         # ふだんは4組。任意の指定は8組。ゲームを指定したときは1組
         shard: ${{ fromJSON(inputs.games && '[1]' || (inputs.turn || inputs.text || inputs.zoom) && '[1,2,3,4,5,6,7,8]' || '[1,2,3,4]') }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # 取り寄せが止まったら 2 分で打ち切り、残った git を止めて、1回だけやり直す（ふだんは20秒以内）
+      - name: Checkout
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Stop the stalled git
+        if: steps.checkout.outcome != 'success'
+        run: pkill -f 'git-remote-https|git .*fetch' || true
+      - name: Checkout (retry)
+        if: steps.checkout.outcome != 'success'
+        timeout-minutes: 2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
         with:
           install: 'true' # build-site.mjs が esbuild でコメントと字下げを落とす
@@ -105,7 +117,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # 取り寄せが止まったら 2 分で打ち切り、残った git を止めて、1回だけやり直す（ふだんは20秒以内）
+      - name: Checkout
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Stop the stalled git
+        if: steps.checkout.outcome != 'success'
+        run: pkill -f 'git-remote-https|git .*fetch' || true
+      - name: Checkout (retry)
+        if: steps.checkout.outcome != 'success'
+        timeout-minutes: 2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

@@ -77,7 +77,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  # GitHub からの取り寄せが止まったら、60秒であきらめる（checkout が自分でやり直す。止まったまま時間切れになったことがある）
+  # GitHub からの取り寄せの転送が遅いままなら、git に打ち切らせる指定。何も届かずに止まったときは打ち切られなかったことがあるので、checkout の手順にも時間の上限を付けてある
   GIT_HTTP_LOW_SPEED_LIMIT: '1000'
   GIT_HTTP_LOW_SPEED_TIME: '60'
   # ロール web-games-cfn-deploy と、成果物の置き場所 web-games-online/ は、netplay-kit の template/github-deploy.yaml で作る
@@ -125,7 +125,21 @@ jobs:
       has_tests: ${{ steps.plan.outputs.has_tests }}
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
+      # 取り寄せが止まったら 3 分で打ち切り、残った git を止めて、1回だけやり直す（ふだんは20秒以内）
       - name: Checkout
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+      - name: Stop the stalled git
+        if: steps.checkout.outcome != 'success'
+        run: pkill -f 'git-remote-https|git .*fetch' || true
+      - name: Checkout (retry)
+        if: steps.checkout.outcome != 'success'
+        timeout-minutes: 3
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.ref }}
@@ -201,8 +215,21 @@ jobs:
     name: test-games (${{ matrix.shard }})
     steps:
       # plan が選んだときのコミットを取り出す（比べた範囲と、テストするコードをそろえる）
+      # 取り寄せが止まったら 2 分で打ち切り、残った git を止めて、1回だけやり直す（ふだんは20秒以内）
       - name: Checkout
+        id: checkout
         if: needs.plan.outputs.has_tests == 'true'
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+      - name: Stop the stalled git
+        if: needs.plan.outputs.has_tests == 'true' && steps.checkout.outcome != 'success'
+        run: pkill -f 'git-remote-https|git .*fetch' || true
+      - name: Checkout (retry)
+        if: needs.plan.outputs.has_tests == 'true' && steps.checkout.outcome != 'success'
+        timeout-minutes: 2
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.plan.outputs.sha }}
@@ -238,7 +265,21 @@ jobs:
       contents: read
     steps:
       # plan が選んだコミットを取り出す（テストするコードと、本番に出すコードをそろえる。github.sha ではなく、plan が動いた時点の先端）
+      # 取り寄せが止まったら 3 分で打ち切り、残った git を止めて、1回だけやり直す（ふだんは20秒以内）
       - name: Checkout
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          fetch-depth: 0
+      - name: Stop the stalled git
+        if: steps.checkout.outcome != 'success'
+        run: pkill -f 'git-remote-https|git .*fetch' || true
+      - name: Checkout (retry)
+        if: steps.checkout.outcome != 'success'
+        timeout-minutes: 3
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.plan.outputs.sha }}
@@ -299,7 +340,25 @@ jobs:
       contents: read
       id-token: write
     steps:
+      # 取り寄せが止まったら 2 分で打ち切り、残った git を止めて、1回だけやり直す（ふだんは20秒以内）
       - name: Checkout deploy settings
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.sha }}
+          sparse-checkout: |
+            /server/template.yaml
+            /server/samconfig.toml
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - name: Stop the stalled git
+        if: steps.checkout.outcome != 'success'
+        run: pkill -f 'git-remote-https|git .*fetch' || true
+      - name: Checkout deploy settings (retry)
+        if: steps.checkout.outcome != 'success'
+        timeout-minutes: 2
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.plan.outputs.sha }}

@@ -18,7 +18,7 @@ permissions:
   # 最後に成功したテストのコミットを、gh run list で調べる
   actions: read
 
-# GitHub からの取り寄せが止まったら、60秒であきらめる（checkout が自分でやり直す。止まったまま時間切れになったことがある）
+# GitHub からの取り寄せの転送が遅いままなら、git に打ち切らせる指定。何も届かずに止まったときは打ち切られなかったことがあるので、checkout の手順にも時間の上限を付けてある
 env:
   GIT_HTTP_LOW_SPEED_LIMIT: '1000'
   GIT_HTTP_LOW_SPEED_TIME: '60'
@@ -29,7 +29,19 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # 取り寄せが止まったら 2 分で打ち切り、残った git を止めて、1回だけやり直す（ふだんは20秒以内）
+      - name: Checkout
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Stop the stalled git
+        if: steps.checkout.outcome != 'success'
+        run: pkill -f 'git-remote-https|git .*fetch' || true
+      - name: Checkout (retry)
+        if: steps.checkout.outcome != 'success'
+        timeout-minutes: 2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
         with:
           install: 'true'
@@ -61,7 +73,21 @@ jobs:
       matrix: ${{ steps.plan.outputs.matrix }}
       has_targets: ${{ steps.plan.outputs.has_targets }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # 取り寄せが止まったら 3 分で打ち切り、残った git を止めて、1回だけやり直す（ふだんは20秒以内）
+      - name: Checkout
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Stop the stalled git
+        if: steps.checkout.outcome != 'success'
+        run: pkill -f 'git-remote-https|git .*fetch' || true
+      - name: Checkout (retry)
+        if: steps.checkout.outcome != 'success'
+        timeout-minutes: 3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - uses: ./.github/actions/setup
@@ -100,7 +126,19 @@ jobs:
       matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
     name: test (${{ matrix.shard }})
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # 取り寄せが止まったら 2 分で打ち切り、残った git を止めて、1回だけやり直す（ふだんは20秒以内）
+      - name: Checkout
+        id: checkout
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Stop the stalled git
+        if: steps.checkout.outcome != 'success'
+        run: pkill -f 'git-remote-https|git .*fetch' || true
+      - name: Checkout (retry)
+        if: steps.checkout.outcome != 'success'
+        timeout-minutes: 2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
         with:
           install: 'true'
