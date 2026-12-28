@@ -25,6 +25,9 @@ export function createStreakScreen({ tactic, options, pick, watch, edit, openRec
     const signature = () => `${tactic().name}\n${contentOf(tactic())}`;
     const finished = () => Boolean(result) && streakOver(result.fights) && result.shown === result.fights.length;
 
+    // 記録は計算が済んだ時点で残すので、全員分を出し終えるまでは、始める前の記録を見せる（結末が先に分からないように）
+    const shownBest = () => (result && !finished() ? result.best : loadStreak());
+
     // 画面を離れたら、計算の途中のものは捨てる。計算が済んでいれば、結果は全部出した形で残す
     function leave() {
         job?.stop();
@@ -61,7 +64,7 @@ export function createStreakScreen({ tactic, options, pick, watch, edit, openRec
 
     function render() {
         const done = finished();
-        const best = loadStreak();
+        const best = shownBest();
         $('streak-best').textContent = best ? `最高記録：${best.n}人（${best.tactic.name}）` : '最高記録：まだありません';
         $('streak-record').hidden = !best;
         $('streak-start').hidden = Boolean(result);
@@ -99,7 +102,8 @@ export function createStreakScreen({ tactic, options, pick, watch, edit, openRec
     function start() {
         leave();
         const mine = structuredClone(tactic());
-        const current = result = { sig: signature(), tactic: mine, fights: [], shown: 0, before: loadStreak()?.n ?? 0, reasons: null };
+        const best = loadStreak();
+        const current = result = { sig: signature(), tactic: mine, fights: [], shown: 0, best, before: best?.n ?? 0, reasons: null };
         instant = false;
         sound('select');
         job = runStreak(mine, (fight) => {
@@ -137,7 +141,7 @@ export function createStreakScreen({ tactic, options, pick, watch, edit, openRec
         reveal();
     });
     $('streak-record').addEventListener('click', () => {
-        const best = loadStreak();
+        const best = shownBest();
         if (best) openRecord(best.tactic);
     });
     $('streak-summary').addEventListener('click', (event) => {
