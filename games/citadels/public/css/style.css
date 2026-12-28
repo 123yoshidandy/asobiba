@@ -661,3 +661,9 @@ dialog h2:focus-visible { outline: none; }
 /* 結果の3つのボタンは、狭い画面でもはみ出さないように1段で分け合う */
 #result .buttons { flex-wrap: nowrap; gap: 8px; }
 #result .buttons .btn { flex: 1 1 0; min-width: 0; padding-left: 4px; padding-right: 4px; white-space: nowrap; }
+
+/* 幅の狭い画面：手番が進んで字が増えても、右のボタンに重ならないようにする（入らない分は2段目に回す） */
+@media (max-width: 374px) {
+    .bar { gap: 3px; }
+    .status { flex-wrap: wrap; column-gap: 5px; padding-left: 2px; font-size: 13px; line-height: 1.3; }
+}

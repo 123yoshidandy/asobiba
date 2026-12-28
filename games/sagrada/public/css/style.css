@@ -444,6 +444,10 @@ dialog .buttons { flex: none; display: flex; justify-content: center; gap: 12px;
 .die.c-yellow::before { background: rgba(58, 44, 6, .24); }
 .cell:is(.r-red, .r-yellow, .r-green, .r-blue, .r-purple)::before { content: ''; position: absolute; inset: 24%; clip-path: var(--mk); background: rgba(30, 22, 16, .36); pointer-events: none; }
 
+/* 幅の狭い画面：「ラウンド 10/10」でも、右端のボタンが画面の外に出ないようにする */
+@media (max-width: 374px) {
+    .bar { gap: 3px; }
+}
 /* ごく狭い画面（拡大して幅が 300px ほど）では、上の帯のボタンを少し細くし、入りきらない分は次の段に折り返す */
 @media (max-width: 340px) {
     .bar:has(> #home) { flex-wrap: wrap; justify-content: flex-end; gap: 2px; height: auto; }

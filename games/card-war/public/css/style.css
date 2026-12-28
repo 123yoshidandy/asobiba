@@ -435,6 +435,11 @@ dialog h2:focus-visible { outline: none; }
 .end-actions { display: flex; flex: none; grid-column: 1 / -1; justify-content: center; align-items: center; gap: 10px; margin: 0 auto; }
 .end-actions .btn { flex: none; width: auto; margin: 0; white-space: nowrap; }
 
+/* 幅の狭い画面：回数が3桁でも、右端のボタンが画面の外に出ないようにする */
+@media (max-width: 374px) {
+    .topbar { gap: 4px; }
+    .topbar > .mode-info { padding-left: 6px; padding-right: 6px; }
+}
 /* ごく狭い画面（拡大して幅が 300px ほど）では、上の帯の字を省略記号で縮め、入りきらないボタンは次の段に折り返す */
 @media (max-width: 340px) {
     .topbar:has(> #home) { flex-wrap: wrap; justify-content: flex-end; gap: 2px; height: auto; }

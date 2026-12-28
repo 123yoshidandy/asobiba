@@ -332,3 +332,8 @@ dialog h2:focus-visible { outline: none; }
 /* 3〜4人のとき、持ち時間の欄の代わりに出す一言 */
 .clock-note { margin: 0; color: var(--muted); font-size: 13px; font-weight: 700; text-align: center; }
 .clock-note[hidden] { display: none; }
+
+/* 幅の狭い画面：番の文が「…」で切れないようにする */
+@media (max-width: 374px) {
+    .topbar { gap: 3px; }
+}

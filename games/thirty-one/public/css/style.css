@@ -453,6 +453,11 @@ dialog h2:focus-visible { outline: none; }
 #result .buttons { gap: 8px; }
 #result .buttons .btn { flex: 1 1 0; min-width: 0; padding-left: 6px; padding-right: 6px; white-space: nowrap; }
 
+/* 幅の狭い画面：「第10ラウンド」でも、右端のボタンが画面の外に出ないようにする */
+@media (max-width: 374px) {
+    .topbar { gap: 4px; }
+    .topbar > .mode-info { padding-left: 6px; padding-right: 6px; }
+}
 /* ごく狭い画面（拡大して幅が 300px ほど）では、下のボタンを詰める */
 @media (max-width: 340px) {
     .actions { gap: 4px; }

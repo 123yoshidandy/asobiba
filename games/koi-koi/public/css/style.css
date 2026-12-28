@@ -466,6 +466,11 @@ dialog h2:focus-visible { outline: none; }
 /* 役の行は、上の取った札の帯（同じ操作）と枠の下の余白まで当たる範囲にする。行の高さは変えない */
 .side .y-line { height: 36px; padding-top: 13px; padding-bottom: 5px; margin: -13px 0 -5px; }
 
+/* 幅の狭い画面：「第12回戦 全12回」でも、右端のボタンが画面の外に出ないようにする */
+@media (max-width: 374px) {
+    .topbar { gap: 3px; }
+    .topbar > .round-info { gap: 4px; padding-left: 6px; padding-right: 6px; }
+}
 /* ごく狭い画面（拡大して幅が 300px ほど）では、上の帯の字を省略記号で縮め、入りきらないボタンは次の段に折り返す */
 @media (max-width: 340px) {
     .topbar:has(> #home) { flex-wrap: wrap; justify-content: flex-end; gap: 2px; height: auto; }
