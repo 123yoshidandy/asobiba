@@ -241,7 +241,7 @@ button {
     stroke-linejoin: round;
 }
 .city-name { font-size: 12.5px; fill: #2b1d10; stroke: rgba(240, 228, 196, .92); stroke-width: 3.2px; }
-.pr-name { font-size: 11px; fill: rgba(74, 46, 22, .78); stroke: rgba(240, 228, 196, .6); stroke-width: 2.4px; letter-spacing: .05em; }
+.pr-name { font-size: 13px; fill: rgba(74, 46, 22, .78); stroke: rgba(240, 228, 196, .6); stroke-width: 2.4px; letter-spacing: .05em; }
 .coin-n { font-size: 11px; fill: #4a2e10; stroke: none; }
 .bonus { stroke: #2b1d10; stroke-width: 1.2; }
 .bonus.coin { fill: #f3e5bd; }
