@@ -511,6 +511,7 @@ class UI {
         // 2人で1台では「相手を隠す」は選べない
         if (mode === 'two' && this.settings.blind === 'rival') this.settings.blind = 'latest';
         mark('#blind', this.settings.blind);
+        $('#blind-note').hidden = mode !== 'two';
         document.querySelectorAll('#blind button').forEach(b => { b.disabled = !blindChoices(mode === 'two').includes(b.dataset.value); });
         mark('#cpu-level', level);
         mark('#color', color);

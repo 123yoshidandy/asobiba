@@ -513,6 +513,7 @@ export default class UI {
         document.querySelector('#size [data-value="13"]').disabled = phantom;
         document.querySelector('#variant [data-value="phantom"]').disabled = mode === 'two';
         document.querySelector('#variant [data-value="pair"]').disabled = mode === 'two';
+        $('#two-note').hidden = mode !== 'two';
         $('#pair-note').hidden = variant !== 'pair';
         document.querySelectorAll('#clock button').forEach(b => { b.disabled = variant === 'pair'; });
         $('#phantom-note').hidden = !phantom;

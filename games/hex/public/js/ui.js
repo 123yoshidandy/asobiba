@@ -339,6 +339,7 @@ class UI {
         mark('#size', size);
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
         $('#swap-rule').classList.toggle('off', mode === 'cpu' && blind === 'on');   // 目隠しではスワップしない
+        $('#swap-note').hidden = !(mode === 'cpu' && blind === 'on');
     }
 
     // 盤全体の小さな絵。赤が上から下までつながった場面（つないだ道を金で囲む）
