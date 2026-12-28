@@ -8,7 +8,7 @@
  *   - 場に置く札は、相手のだれかに取られたときの損が小さいもの（同じ月の残りが見えている札は安全）
  *   - 続けるのは、7点未満で、手札が3枚以上あり、自分にあと1枚の役があり、だれも続けておらず、相手に見込みがないときだけ
  * - normal（ふつう）：札の種類の値打ち（光 > タネ・短冊 > カス）と、自分の役の候補で選び、ときどきでたらめに選ぶ。相手の札は見ない
- * - easy（やさしい）：ほとんどでたらめに選び、15% だけふつうの決め方で選ぶ
+ * - easy（やさしい）：ほとんどでたらめに選び、15% だけふつうの決め方で選ぶ。始めたばかりの人のように、役ができたら必ずこいこいする
  */
 
 import { kindOf, monthOf, DECK } from './cards.js';
@@ -18,7 +18,7 @@ import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
-    easy: { sensible: 0.15 }, // 85% はでたらめ（random）、15% はふつう（normal）で選ぶ
+    easy: { sensible: 0.15, alwaysKoi: true }, // 85% はでたらめ（random）、15% はふつう（normal）で選ぶ。こいこいは必ず
     normal: { aware: false, blunder: 0.3 },
     strong: { aware: true, blunder: 0 },
     random: { random: true } // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
@@ -111,6 +111,7 @@ export function decide(view, random, profile = PROFILES.normal) {
     const p = resolve(profile, random);
     const legal = view.legal;
     if (legal.length === 0) return null;
+    if (profile.alwaysKoi && view.phase === 'koi') return { type: 'koi', call: true };
     if (p.random || (p.blunder && random() < p.blunder)) return legal[Math.floor(random() * legal.length)];
     if (view.phase === 'koi') return { type: 'koi', call: p.aware ? wantsKoi(view) : view.hand.length >= 4 && baseOf(view.players[view.you].captured) < 5 };
     const scored = legal.map(move => ({ move, score: (p.aware ? awareScore : simpleScore)(view, move) + random() * 0.01 }));
