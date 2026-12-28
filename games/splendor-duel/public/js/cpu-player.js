@@ -22,7 +22,8 @@ const NORMAL = { overlook: 0.2, noise: 0.25, lineSlip: 0.2, skipBuy: 0.1, reserv
 export const PROFILES = {
     easy: { ...NORMAL, randomRate: 0.85 },
     normal: NORMAL,
-    strong: { overlook: 0, noise: 0.05, lineSlip: 0, skipBuy: 0, reserveRate: 0.35, block: 1, privilegeUse: 1 }
+    // つよい：ねらうカードの先回りの予約はせず（止めるときと、取る色がないときは予約する）、早く買えるカード・冠・ボーナスを重く見て、特権を惜しまない
+    strong: { overlook: 0, noise: 0.05, lineSlip: 0, skipBuy: 0, reserveRate: 0, block: 1, privilegeUse: 1, haste: 2, crown: 1.3, bonus: 1.4, privilegeValue: 1 }
 };
 export { CPU_LEVELS };
 
@@ -203,14 +204,14 @@ function evaluateCards(view, me, random, profile) {
 
         const late = me.points >= 10 || me.cards.length >= 8;
         let value = card.points * (late ? 1.3 : 1);
-        value += card.crowns * (me.crowns + card.crowns >= 3 && me.crowns < 3 ? 1.6 : me.crowns + card.crowns >= 6 && me.crowns < 6 ? 1.6 : 0.7);
-        value += card.bonus * (late ? 0.35 : 0.8);
+        value += card.crowns * (me.crowns + card.crowns >= 3 && me.crowns < 3 ? 1.6 : me.crowns + card.crowns >= 6 && me.crowns < 6 ? 1.6 : (profile.crown ?? 0.7));
+        value += card.bonus * (late ? 0.35 : (profile.bonus ?? 0.8));
         if (card.ability) value += ABILITY_VALUE[card.ability];
         if (color && COLORS.includes(color) && card.points > 0) value += (me.colorPoints[color] / WIN_COLOR_POINTS) * card.points;
         const wins = winsWith(me, card, color, view);
         if (wins) value += 20;
         value *= 1 + (random() * 2 - 1) * profile.noise;
-        const score = value / (turns + 1);
+        const score = value / (turns + 1) ** (profile.haste ?? 1);
         plans.push({ card, reserved, need, deficit, missing, turns, value, score, wins, reachable, affordable: missing === 0 && view.affordable.includes(id) });
     });
     return plans;
@@ -260,7 +261,7 @@ function chooseLine(view, me, lines, targets, random, profile) {
 // 特権を使えば、勝てるカードかねらうカードが今すぐ買えるなら、その不足の色のマス
 function choosePrivilegeCell(view, me, targets, random, profile) {
     if (me.privileges <= 0 || view.replenished) return null;
-    const plan = targets.find(p => p.missing > 0 && p.missing <= me.privileges && (p.wins || p.value >= 3));
+    const plan = targets.find(p => p.missing > 0 && p.missing <= me.privileges && (p.wins || p.value >= (profile.privilegeValue ?? 3)));
     if (!plan || random() >= profile.privilegeUse) return null;
     // 黄金で埋める分を除いた不足（missing）を、盤にある不足の色で埋められるか
     const onBoard = {};

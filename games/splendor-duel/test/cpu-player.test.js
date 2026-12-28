@@ -87,6 +87,6 @@ describe('CPU', () => {
         const easy = runMatches({ games: 100, profiles: ['easy', 'normal'], seedBase: 500 });
         expect(easy.wins[1]).toBeGreaterThan(easy.wins[0]);
         const normal = runMatches({ games: 100, profiles: ['normal', 'strong'], seedBase: 500 });
-        expect(normal.wins[1]).toBeGreaterThan(normal.wins[0]);
+        expect(normal.wins[1]).toBeGreaterThan(65); // 5,000局では約74%。100局の誤差の幅（約9）を引いた所
     });
 });
