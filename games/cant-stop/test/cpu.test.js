@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
 import { runCpuStep, chooseMove, shouldContinue, normalizeLevel, LEVELS, expectedGain } from '../public/js/cpu-player.js';
 import { setupGame, snapshot, players } from './helpers.js';
+import { runMatches } from '../scripts/cpu-match.mjs';
 
 const cpus = n => players(n).map(p => ({ ...p, isCPU: true }));
 
@@ -59,7 +60,7 @@ describe('CPU', () => {
         [undefined, null, 'random', 'x'].forEach(id => expect(normalizeLevel(id)).toBe('normal'));
     });
 
-    it('やさしい < ふつう < つよい（同じ種の試合で、取った列の数で比べる）', () => {
+    it('やさしい < ふつう（同じ種の試合で、取った列の数で比べる）', () => {
         const claimed = { easy: 0, normal: 0, strong: 0 };
         for (let seed = 1; seed <= 24; seed++) {
             const ids = ['easy', 'normal', 'strong'];
@@ -70,7 +71,12 @@ describe('CPU', () => {
             game.players.forEach((_, seat) => { claimed[seatLevels[seat]] += game.claimedCount(seat); });
         }
         expect(claimed.easy).toBeLessThan(claimed.normal);
-        expect(claimed.normal).toBeLessThan(claimed.strong);
+    });
+
+    it('つよいは、ふつうに大きく勝ち越す（2人で席を入れ替え、決まったシード）', () => {
+        const r = runMatches({ games: 200, levels: ['strong', 'normal'] });
+        expect(r.finished).toBe(200);
+        expect(r.wins[0] / r.finished).toBeGreaterThan(0.65);
     });
 });
 

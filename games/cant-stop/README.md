@@ -37,7 +37,7 @@ python3 -m http.server 8080
 
 組は「列の長さに対する進み」と「新しいランナーを出す損」で選び、続けるかどうかは「バーストの確率 × 失う進み」と「もう 1 回振ったときの見込みの進み（1296 通りの平均）」を比べて決める。人間らしいゆらぎ（慎重さの幅、組の選び方のゆらぎ）を入れて、強すぎないようにしている。
 
-- やさしい・ふつう（既定）・つよい の 3 段階（id は `easy`・`normal`・`strong`。旧 id は `normalizeLevel` で読み替える）。やさしいは、決めるたびに 15% だけふつう、残りは合法な手のでたらめ（組も、続けるか止めるかも）。つよいは、ゆらぎなしで、相手が勝ちそうなときに攻める
+- やさしい・ふつう（既定）・つよい の 3 段階（id は `easy`・`normal`・`strong`。旧 id は `normalizeLevel` で読み替える）。やさしいは、決めるたびに 15% だけふつう、残りは合法な手のでたらめ（組も、続けるか止めるかも）。つよいは、自己対戦で学習した小さいニューラルネット（入力80・隠れ層40。`strong-net.js`、重みは `strong-weights.js`）で局面の勝つ見込みを見積もる。組は進めたあとの見込みがいちばん高いものを選び、続けるかは、止めた場合と次の出目（126通り）の平均を比べる（次に出る目は見ない）。ふつうに、2人で約76%（約2900局。前の「つよい」には約70%）、3人でふつう2人に約56%、4人でふつう3人に約48%勝つ
 - 強さの測定：`npm run cpu-match -- <試合数> <強さの並び>`（例：`npm run cpu-match -- 400 normal,strong`）。`naive`（ランナーが 3 つ出たら止める）・`random`（でたらめ）は測定用で、画面には出さない
 
 ## テスト
@@ -54,6 +54,7 @@ npm test
 | `public/js/game.js` | ゲーム本体。進め方の一覧（`moveOptions`）、バーストの確率、`applyCommand` と `Game.replay` |
 | `public/js/game-view.js` | ビュー |
 | `public/js/cpu-player.js` | CPU |
+| `public/js/strong-net.js`・`strong-weights.js` | つよい CPU の評価と、その重み |
 | `public/js/game-controller.js` | ローカル対戦のコントローラー（`getView()` / `send()`） |
 | `public/js/board-view.js` | 盤面とダイスの絵（SVG） |
 | `public/js/main.js` | 画面の進行 |

@@ -2,6 +2,7 @@
  * CPU：ダイスの組の選び方と、続けるか止めるかを決める
  * DOM に依存しない。ゲームの乱数は使わず、状態から作った別の乱数を使う（記録の再現がずれないように）
  *
+ * つよいは、学習した評価で選ぶ（strong-net.js）。下は、ふつうとやさしいの決め方
  * 続けるか：バーストの確率 × 失う進み と、もう 1 回振ったときの見込みの進み を比べる
  * 強すぎないように、人間らしいゆらぎを入れる（LEVELS）
  *   caution   慎重さの幅（毎回この範囲から選ぶ。1 が損得の釣り合い。小さいほど攻める）
@@ -12,13 +13,14 @@
 import { createRandom } from './random.js';
 import { COLUMNS, COLUMN_LENGTH, COLUMNS_TO_WIN, MAX_RUNNERS, moveOptions, simulate, bustChance } from './game.js';
 import { createNormalizeLevel } from './cpu-levels.js';
+import { netMove, netContinue } from './strong-net.js';
 
 export const LEVELS = {
     // やさしい：決めるたびに、sensible の確率だけふつう、残りはでたらめ（random）で打つ
     easy: { caution: [0.2, 3], noise: 0.45, newRunnerPenalty: 0, urgency: false, sensible: 0.15 },
     normal: { caution: [0.45, 1.7], noise: 0.15, newRunnerPenalty: 0.06, urgency: false },
-    // 強さを測るための、ゆらぎのない CPU（画面では使わない）
-    strong: { caution: [1, 1], noise: 0, newRunnerPenalty: 0.1, urgency: true },
+    // つよい：勝つ見込みを見積もって選ぶ（strong-net.js）。ゆらぎはない
+    strong: { caution: [1, 1], noise: 0, newRunnerPenalty: 0.1, urgency: true, net: true },
     // 比べるための、でたらめに打つ CPU（画面では使わない）
     random: { caution: [0, 3], noise: 100, newRunnerPenalty: 0, urgency: false, randomStop: true },
     // 比べるための、初心者によくある打ち方（ランナーが 3 つ出たら止める。画面では使わない）
@@ -58,6 +60,10 @@ function moveValue(option, state, cfg) {
 
 export function chooseMove(game, seat, cfg = LEVELS.normal, random = cpuRandom(game, seat)) {
     cfg = resolveCfg(cfg, random);
+    if (cfg.net) {
+        const option = netMove(game, seat);
+        return option ? { type: 'move', pair: option.pair, sums: option.sums } : null;
+    }
     const state = game.ruleState();
     let best = null;
     game.legalMoves().forEach(option => {
@@ -108,6 +114,7 @@ export function shouldContinue(game, seat, cfg = LEVELS.normal, random = cpuRand
     if (cfg.stopAtThree) return Object.keys(state.runners).length < MAX_RUNNERS;
     const p = bustChance(state);
     if (p === 0) return true;
+    if (cfg.net) return netContinue(game, seat);
     const atRisk = runnerValue(state.runners, base);
     const gain = expectedGain(state, cfg);
     let caution = cfg.caution[0] + random() * (cfg.caution[1] - cfg.caution[0]);
