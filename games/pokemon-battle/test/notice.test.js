@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { rivalAttacks } from '../public/js/game-view.js';
+import { judgeText } from '../public/js/describe.js';
 
 describe('相手の番の攻撃', () => {
     const log = (seat, text, extra = {}) => ({ seat, text, ...extra });
@@ -13,5 +14,18 @@ describe('相手の番の攻撃', () => {
             log(0, 'ターン 2：あなた のフェイズ')
         ];
         expect(rivalAttacks({ you: 0, logs })).toEqual([{ unit: 1, target: 2, text: 'A の 技 → B に 10' }]);
+    });
+});
+
+describe('時間切れの判定の数', () => {
+    const view = (reason) => ({
+        you: 0,
+        players: [{ name: 'じぶん' }, { name: 'CPU' }],
+        sides: [{ units: Array(6).fill({}) }, { units: Array(6).fill({}) }],
+        result: { winner: 0, reason, scores: [3.12, 1.5] }
+    });
+    it('残りHPの平均を、自分から添える。全員たおした決着には出さない', () => {
+        expect(judgeText(view('time'))).toBe('残りHPの平均：あなた 52%・CPU 25%');
+        expect(judgeText(view('ko'))).toBe('');
     });
 });

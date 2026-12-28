@@ -11,7 +11,7 @@ import {
     TERRAINS, RULES_VERSION, poolOf, statsOf, moveRangeOf
 } from './data.js';
 import { reachable, targetsFrom, key, dist, rangeOf, movOf, terrainAt, forecast, isSelfMove, selfUsable, verOf } from './rules.js';
-import { effectText, moveNumbers, forecastText, conditionText, traitText, unitMarks } from './describe.js';
+import { effectText, moveNumbers, forecastText, conditionText, traitText, unitMarks, judgeText } from './describe.js';
 import { ABILITIES, ABILITY_OF, ITEMS } from './traits.js';
 import { planAttack, rivalAttacks } from './game-view.js';
 import { normalizeLevel } from './cpu-player.js';
@@ -2159,7 +2159,7 @@ export default class UI {
         this.openSheet({
             kind: 'result',
             title: gym && r.winner === me ? '突破！' : title,
-            html: `<p class="sheet-text">${END_REASONS[r.reason]}（${v.round}ターン）</p>${lost ? TURNING_BOX : ''}${gym ? resultHtml(gym, r, v.round) : ''}${gym === 'champion' && r.winner === me ? '<p class="ucond">次は、残りの★・■しばり勝ち・リーグ戦・バトルファクトリーの連勝に挑めます</p>' : ''}${gym && r.winner === me && isRuleOnly(this.controller.game.commands) ? '<p class="rule-mark got">◎ おまかせ勝ち：この相手に印が付きました</p>' : ''}${gym && r.winner === me && keptBind(gym, this.controller.game.commands) ? '<p class="rule-mark got">■ しばり勝ち：この相手に印が付きました</p>' : ''}${row(me)}${row(1 - me)}${gym && r.winner !== me ? '<p class="ucond order-tip">「この相手で試す」で、勝ちやすい並び順も探せます</p>' : ''}`,
+            html: `<p class="sheet-text">${END_REASONS[r.reason]}（${v.round}ターン）</p>${judgeText(v) ? `<p class="sheet-text">${escapeHtml(judgeText(v))}</p>` : ''}${lost ? TURNING_BOX : ''}${gym ? resultHtml(gym, r, v.round) : ''}${gym === 'champion' && r.winner === me ? '<p class="ucond">次は、残りの★・■しばり勝ち・リーグ戦・バトルファクトリーの連勝に挑めます</p>' : ''}${gym && r.winner === me && isRuleOnly(this.controller.game.commands) ? '<p class="rule-mark got">◎ おまかせ勝ち：この相手に印が付きました</p>' : ''}${gym && r.winner === me && keptBind(gym, this.controller.game.commands) ? '<p class="rule-mark got">■ しばり勝ち：この相手に印が付きました</p>' : ''}${row(me)}${row(1 - me)}${gym && r.winner !== me ? '<p class="ucond order-tip">「この相手で試す」で、勝ちやすい並び順も探せます</p>' : ''}`,
             items: [
                 ...(next ? [{ label: '次の相手', primary: true, run: () => { this.foeReturn = null; this.showFoe(next.id); } }] : []),
                 // 記録から挑んだときは、記録へ戻る
@@ -2184,7 +2184,7 @@ export default class UI {
         this.openSheet({
             kind: 'result',
             title,
-            html: `<p class="sheet-text">${END_REASONS[v.result.reason]}（${v.round}ターン）</p><p class="sheet-text">${run?.streak ?? 0} 連勝（最高記録 ${Factory.loadBest()} 連勝）</p>${line}${lost ? TURNING_BOX : ''}${rows}`,
+            html: `<p class="sheet-text">${END_REASONS[v.result.reason]}（${v.round}ターン）</p>${judgeText(v) ? `<p class="sheet-text">${escapeHtml(judgeText(v))}</p>` : ''}<p class="sheet-text">${run?.streak ?? 0} 連勝（最高記録 ${Factory.loadBest()} 連勝）</p>${line}${lost ? TURNING_BOX : ''}${rows}`,
             items: [
                 { label: won ? '入れ替えへ' : 'ファクトリーへ', primary: true, run: () => this.showFactory() },
                 { label: 'ホーム', id: 'result-home', run: () => this.showTitle() },
