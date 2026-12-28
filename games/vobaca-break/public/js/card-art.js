@@ -50,12 +50,13 @@ export function singleOf(code) {
 
 const ready = new Set();   // 画像が読めた学校と、1枚ずつの札の番号
 const singles = new Map();   // 読み始めた1枚ずつの画像（持ち続けて、描き直しのたびに読み直さないようにする）
-let page = null;   // loadArt で受け取った { root, ImageClass }
+let page = null;   // loadArt で受け取った { root, ImageClass } と、絵のある画面にする印を付けたか（on）
 
 // 画像が読めたら、絵のある画面にする印を付け、出ている札も切り替える
 function show(root, key, selector) {
     ready.add(key);
-    root.classList.add('art-on');
+    if (!page.on) root.classList.add('art-on');
+    page.on = true;
     root.querySelectorAll?.(selector).forEach(el => el.classList.add('ready'));
 }
 
@@ -113,7 +114,7 @@ export function artHtml(code) {
 // 並べた画像は、読み込めるかを1回だけ確かめて、読めた学校の札から絵に切り替える。1枚ずつの画像は、札を出すときに読む
 export function loadArt(root = document.documentElement, ImageClass = globalThis.Image) {
     if (!ImageClass) return;
-    page = { root, ImageClass };
+    page = { root, ImageClass, on: false };
     const used = new Set(CARDS.map(card => cropOf(card.code)?.team));
     Object.entries(ART_URLS).filter(([team]) => used.has(team)).forEach(([team, url]) => {
         const image = new ImageClass();
