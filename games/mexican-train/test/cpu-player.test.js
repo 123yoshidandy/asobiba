@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { createGameView } from '../public/js/game-view.js';
-import { PROFILES, LEVELS, normalizeLevel, chooseCpuCommand, decide, moveValue, bestChain, cpuActors } from '../public/js/cpu-player.js';
+import { TRAIN_SEARCH, PROFILES, LEVELS, normalizeLevel, chooseCpuCommand, decide, moveValue, bestChain, cpuActors } from '../public/js/cpu-player.js';
 import { createRandom } from '../public/js/random.js';
 import { MEXICAN } from '../public/js/game.js';
 import { makeGame, setup, playToEnd } from './helpers.js';
@@ -40,12 +40,15 @@ describe('CPU の強さ', () => {
     });
 
     it('つよいは、ふつう3人を相手に、公平（4分の1）よりはっきり多く1位になる', () => {
-        expect(firstPlaces(['strong', 'normal', 'normal', 'normal'], 300)).toBeGreaterThan(100);
+        // 打ち進める読みは1局が重いので、局数は少なめ（172試合で 52%。公平は 25%）
+        expect(firstPlaces(['strong', 'normal', 'normal', 'normal'], 40)).toBeGreaterThan(13);
     });
 });
 
 describe('CPU の手', () => {
     it('どの強さでも、できる手だけを選び、最後まで止まらない（2〜4人・複数局も）', () => {
+        const { playouts, maxSamples } = TRAIN_SEARCH;
+        Object.assign(TRAIN_SEARCH, { playouts: 100, maxSamples: 32 }); // 進み方の確かめなので、読みは浅くする
         for (const level of ['easy', 'normal', 'strong', 'random']) {
             for (let seed = 1; seed <= 6; seed++) {
                 const game = makeGame(seed, { rounds: seed % 3 === 0 ? 4 : 1 }, 2 + (seed % 3));
@@ -57,6 +60,7 @@ describe('CPU の手', () => {
                 expect(game.isOver()).toBe(true);
             }
         }
+        Object.assign(TRAIN_SEARCH, { playouts, maxSamples });
     });
 
     it('同じ局面なら、同じ手を選ぶ（ゲームの乱数を使わない）', () => {

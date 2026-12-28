@@ -11,7 +11,8 @@
  * - easy（やさしい）は、値打ちのいちばん低い手（へたな手）を多めに選び、残りはほとんどでたらめ（5% だけふつうの決め方）
  * - normal（ふつう）は、手早い決め方に揺れと、ときどきの誤りを混ぜる
  * - strong（つよい）は、先を読む（ヒントにも使う）：手札で、自分の列につなげられる最も長い（目の合計が大きい）並びを
- *   探し、1手ごとに「この牌 ＋ そのあとに続けて出せる目の合計」を比べる。足止め・ダブルの扱いも、ふつうより細かく見る
+ *   探し、1手ごとに「この牌 ＋ そのあとに続けて出せる目の合計」を比べる。足止め・ダブルの扱いも、ふつうより細かく見る。
+ *   そのうえで、見えない牌を配り直して局の終わりまで打ち進め、点がいちばん良くなる手を選ぶ（回数で打ち切る）
  */
 
 import { MEXICAN, CHICKEN, TOES, TILES, MAX_PIP, accessibleTrains, handPoints, engineTile, attach, pipsOf, pointsOf, isDouble } from './game.js';
@@ -22,7 +23,7 @@ import { createNormalizeLevel } from './cpu-levels.js';
 export const PROFILES = {
     easy: { sensible: 0.05, poor: 0.65 }, // 5% はふつう、65% は値打ちのいちばん低い手、残りはでたらめ
     normal: { noise: 2.4, blunder: 0.1 },
-    strong: { plan: true },    // 並びを読む
+    strong: { plan: true },    // 並びを読み、局の終わりまで打ち進めて選ぶ
     random: { random: true }  // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
 };
 
@@ -329,17 +330,110 @@ function searchChicken(view, moves, random) {
     return toCommand(moves[totals.indexOf(Math.max(...totals))]);
 }
 
-function planMove(ctx, moves) {
-    let best = moves[0];
+// ---- メキシカン・トレインの strong：見えない牌を配り直して、局の終わりまで打ち進めてみる ----
+
+// playouts：打ち進める回数の目安（手の数で分ける）。prior：並びを読んだ値打ちを混ぜる割合。noise：打ち進める間の手の揺れ
+// own・follow・lone：打ち進める間の手で、自分の列・続けられる牌・続かないダブルに足し引きする値。out・first：出し切った・その局でいちばん点が少ないときの加点
+export const TRAIN_SEARCH = { playouts: 1500, batch: 16, keep: 0.6, maxSamples: 400, prior: 0.5, noise: 3, own: 2, follow: 3, lone: 6, out: 10, first: 20 };
+
+function trainMove(state, seat) {
+    const hand = state.hands[seat];
+    const count = new Array(MAX_PIP + 1).fill(0);
+    for (const tile of hand) {
+        const [a, b] = pipsOf(tile);
+        count[a]++;
+        if (b !== a) count[b]++;
+    }
+    let best = null;
     let bestValue = -Infinity;
-    for (const move of moves) {
-        const value = planValue(ctx, move);
-        if (value > bestValue) {
-            best = move;
-            bestValue = value;
+    for (const train of state.trains) {
+        if (state.openDouble !== null ? train.id !== state.openDouble : !(train.id === seat || train.id === MEXICAN || train.marker)) continue;
+        const from = train.end;
+        if (!count[from]) continue;
+        const own = train.id === seat ? TRAIN_SEARCH.own : 0;
+        for (const tile of hand) {
+            const [a, b] = pipsOf(tile);
+            if (a !== from && b !== from) continue;
+            const end = from === a ? b : a;
+            const follow = count[end] - (a === end || b === end ? 1 : 0);
+            const value = weightOf(tile) + own + (follow ? TRAIN_SEARCH.follow : a === b ? -TRAIN_SEARCH.lone : 0) + state.random() * TRAIN_SEARCH.noise;
+            if (value > bestValue) {
+                best = { tile, train };
+                bestValue = value;
+            }
         }
     }
-    return toCommand(best);
+    return best;
+}
+
+// state の seat が tile を train に出す（game.js の play と同じ進み方）
+function applyTrain(state, seat, tile, train) {
+    const hand = state.hands[seat];
+    hand.splice(hand.indexOf(tile), 1);
+    const [a, b] = pipsOf(tile);
+    train.end = a === train.end ? b : a;
+    if (train.id === seat) train.marker = false;
+    state.openDouble = a === b ? train.id : null;
+}
+
+// 局の終わりまで打ち進め、you の得（ほかの人の点の平均 − 自分の点 ＋ 加点）を返す
+function playoutTrain(state, you, turn) {
+    const n = state.hands.length;
+    let passes = 0;
+    for (let guard = 0; guard < 800; guard++) {
+        const hand = state.hands[turn];
+        if (!hand.length) break;
+        let move = trainMove(state, turn);
+        if (!move && state.boneyard.length > 0) {
+            hand.push(state.boneyard.pop());
+            move = trainMove(state, turn);
+        }
+        if (!move) {
+            state.trains[turn].marker = true;
+            passes = state.boneyard.length === 0 ? passes + 1 : 0;
+            if (passes >= n * 2) break;
+            turn = (turn + 1) % n;
+            continue;
+        }
+        passes = 0;
+        applyTrain(state, turn, move.tile, move.train);
+        if (!isDouble(move.tile)) turn = (turn + 1) % n;
+    }
+    const points = state.hands.map(handPoints);
+    const others = points.filter((_, i) => i !== you);
+    const low = Math.min(...others);
+    const bonus = (state.hands[you].length === 0 ? TRAIN_SEARCH.out : 0) + TRAIN_SEARCH.first * (points[you] < low ? 1 : points[you] === low ? 0.5 : 0);
+    return others.reduce((a, b) => a + b, 0) / (n - 1) - points[you] + bonus;
+}
+
+function searchTrain(view, moves, random) {
+    if (view.hand.length === 1) return toCommand(moves[0]); // 出し切れる
+    const seen = new Set([...view.hand, ...view.trains.flatMap(t => t.tiles), engineTile(view.engine)]);
+    const hidden = TILES.filter(tile => !seen.has(tile));
+    const ctx = contextOf(view);
+    // 配り直しを batch 回ずつ進め、そのたびに見込みの低い手を落として、残りの手に回数を寄せる
+    let alive = moves.map((move, i) => ({ move, i, prior: TRAIN_SEARCH.prior * planValue(ctx, move), total: 0 }));
+    const score = (c, n) => c.prior + c.total / n;
+    let used = 0;
+    let dealt = 0;
+    while (used < TRAIN_SEARCH.playouts && dealt < TRAIN_SEARCH.maxSamples) {
+        for (let s = 0; s < TRAIN_SEARCH.batch; s++) {
+            const deal = dealHidden(view, hidden, random);
+            for (const c of alive) {
+                const state = {
+                    hands: deal.hands.map(h => [...h]), boneyard: [...deal.boneyard], openDouble: view.openDouble, random,
+                    trains: view.trains.map(t => ({ id: t.id, end: t.end, marker: t.marker }))
+                };
+                applyTrain(state, view.you, c.move.tile, state.trains.find(t => t.id === c.move.train));
+                c.total += playoutTrain(state, view.you, isDouble(c.move.tile) ? view.you : (view.you + 1) % view.players.length);
+            }
+        }
+        dealt += TRAIN_SEARCH.batch;
+        used += TRAIN_SEARCH.batch * alive.length;
+        alive.sort((x, y) => score(y, dealt) - score(x, dealt) || x.i - y.i);
+        if (alive.length > 2) alive = alive.slice(0, Math.max(2, Math.ceil(alive.length * TRAIN_SEARCH.keep)));
+    }
+    return toCommand(alive[0].move);
 }
 
 const contextOf = (view) => ({ hand: view.hand, trains: view.trains, players: view.players, you: view.you, variant: view.variant });
@@ -355,7 +449,7 @@ export function decide(view, random, profile = PROFILES.normal) {
         return toCommand(moves[values.indexOf(Math.min(...values))]);
     }
     if (profile.plan && view.variant === CHICKEN) return moves.length === 1 ? toCommand(moves[0]) : searchChicken(view, moves, random);
-    if (profile.plan) return planMove(contextOf(view), moves);
+    if (profile.plan) return moves.length === 1 ? toCommand(moves[0]) : searchTrain(view, moves, random);
     if (random() < profile.blunder) return toCommand(moves[Math.floor(random() * moves.length)]);
     return quickMove(contextOf(view), moves, random, profile.noise);
 }
