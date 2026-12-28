@@ -212,7 +212,7 @@ export default class Online {
         $('online-result-note').textContent = `${this.nameOf(me)} - ${this.nameOf(1 - me)}`;
         // 観戦している人には「もう一度」を出さない
         $('online-again').hidden = view.you === null;
-        if (view.you !== null) music.play(won ? 'win' : 'lose');
+        if (view.you !== null) music.play(view.winner === 'draw' ? 'notify' : won ? 'win' : 'lose');
         this.ui.openDialog(dialog);
     }
 }

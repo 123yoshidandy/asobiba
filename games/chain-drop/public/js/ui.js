@@ -222,7 +222,7 @@ export default class UI {
         const { best } = this.outcome;
         const cpu = match.mode === 'cpu';
         const title = cpu ? (match.winner === 0 ? '勝ち！' : match.winner === 1 ? '負け' : '引き分け') : (best ? '新記録！' : 'ゲームオーバー');
-        music.play(cpu ? (match.winner === 0 ? 'win' : 'lose') : (best ? 'win' : 'lose'));
+        music.play(cpu ? (match.winner === 0 ? 'win' : match.winner === 1 ? 'lose' : 'notify') : (best ? 'win' : 'lose'));
         $('result-title').textContent = title;
         $('result-mode').textContent = cpu ? `CPU（${CPU_LEVEL_LABELS[match.cpu]}）と対戦` : 'ひとりで';
         $('result-main').textContent = `${formatScore(me.score)} 点`;
