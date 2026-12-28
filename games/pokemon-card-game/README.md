@@ -155,6 +155,9 @@ CPU の強さは、開始画面の「強さ」で3段階から選びます（`pu
 - 苦手なこと：先読みはその番のワザまでで、次の番より先の準備（2番かけて大きなワザを使うなど）は決まりでしか考えない。グッズなどは、カードに書いた「使いたい」の目安（`cpuWants`）で使うので、目安のないカードは使いどころがずれやすい。ヤドキング（山札をトラッシュして、そのワザを使う）のような組み立ての要るデッキは、ワザを使わずに番を終えることが多く、CPU 同士では勝率が低い
 - `npm run cpu-match -w games/pokemon-card-game` で、構築済みデッキの総当たりを CPU 同士で戦わせ、デッキごとの勝率と、止まらずに決着するかを確かめられる（引数は1組あたりの試合数・デッキのID・最初のシード）
 - 強さの差は `npm run cpu-match -w games/pokemon-card-game -- duel strong 2`（`easy 2`）で、「ふつう」との勝率を測る
+- 同じデッキどうしで2つの強さを比べるのは `npm run cpu-match -w games/pokemon-card-game -- levels strong normal 50 1`（種の数・最初の種・打ち切りの秒）。1つの種で、両方の席に同じ構築済みデッキを持たせ、強さの席を入れ替えて2試合打つ
+  - 「つよい」の試合は1試合に十数秒かかる。多く測るときは、GitHub の CPU Match を最初の種をずらして4本並べる：`gh workflow run cpu-match.yml -f game=pokemon-card-game -f runs="levels strong normal 100 1 2700; levels strong normal 100 101 2700; levels strong normal 100 201 2700; levels strong normal 100 301 2700"`
+  - 手元で測った値：「つよい」の「ふつう」への勝率は約66%（141試合、95%の幅58〜73%）、「ふつう」の「やさしい」への勝率は約96%（1,596試合）
 - CPU を直すときは、`npm run cpu-match -w games/pokemon-card-game -- duel reply=0.5,next=0.3 2` で、調整値（`cpu-player.js` の `DEFAULT_TUNING`）を変えた CPU と今の CPU を、同じシード・同じデッキで席を入れ替えて戦わせ、勝ち越した値だけを取り入れる
 
 ### 最強のデッキ

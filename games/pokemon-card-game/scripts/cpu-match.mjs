@@ -7,8 +7,15 @@
  *   例: node scripts/cpu-match.mjs duel reply=0.5,next=0.3 2
  *   調整値は cpu-player.js の DEFAULT_TUNING。同じシード・同じ席で、CPU だけを入れ替えて2試合ずつ戦う（強さが同じなら、ちょうど50%になる）
  * 強さを「ふつう」と戦わせる: 調整値のところに strong か easy を書く（例: node scripts/cpu-match.mjs duel easy 1）
+ * 2つの強さを、同じデッキどうしで比べる: node scripts/cpu-match.mjs levels <強さA> <強さB> [種の数] [最初の種] [打ち切りの秒]
+ *   例: node scripts/cpu-match.mjs levels strong normal 50 1
+ *   1つの種で、両方の席に同じ構築済みデッキを持たせ、強さの席を入れ替えて2試合打つ（デッキは種の順に回す）。A の勝率を出す。
+ *   種の数か秒で打ち切る。分けて流すときは、最初の種をずらす
  * 1組の試合は、先の席とあとの席を交互に入れ替える
  */
+
+import { availableParallelism } from 'node:os';
+import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 
 import Game from '../public/js/game.js';
 import { runCpuStep, actingPlayerId, DEFAULT_TUNING } from '../public/js/cpu-player.js';
@@ -33,24 +40,84 @@ export function playMatch({ deckIds, seed, tunings = [], levels = [] }) {
     return game;
 }
 
+// 1試合を打って、勝った席（決着しなければ null）を返す
+const winnerOf = job => {
+    const game = playMatch(job);
+    return game.phase === 'end' ? game.winner : null;
+};
+
+// 「つよい」は1試合に十数秒かかるので、2試合以上は別のスレッドで並べて打つ（打つ手と結果は、順に打つのと同じ）
+async function winnersOf(jobs) {
+    const size = Math.min(jobs.length, availableParallelism());
+    if (size < 2) return jobs.map(winnerOf);
+    const winners = new Array(jobs.length);
+    let next = 0;
+    const work = async () => {
+        while (next < jobs.length) {
+            const index = next++;
+            winners[index] = await new Promise((resolve, reject) => {
+                const worker = new Worker(new URL(import.meta.url), { workerData: { cpuMatchJob: jobs[index] } });
+                worker.once('message', winner => worker.terminate().then(() => resolve(winner)));
+                worker.once('error', reject);
+            });
+        }
+    };
+    await Promise.all(Array.from({ length: size }, work));
+    return winners;
+}
+
 // 席ごとに強さを指定した対戦（全ゲームの強さを測る scripts/cpu-strength.mjs が呼ぶ）。
 // 2試合を1組にして、同じシードでデッキを席の間で入れ替える
-function runLevelMatches({ games, levels, seedBase }) {
-    const result = { wins: [0, 0], draws: 0, finished: 0, stuck: 0 };
-    for (let i = 0; i < games; i++) {
+async function runLevelMatches({ games, levels, seedBase }) {
+    const jobs = Array.from({ length: games }, (_, i) => {
         const k = seedBase - 1 + i;
         const pair = Math.floor(k / 2);
         const ids = [DECKS[pair % DECKS.length].id, DECKS[(pair * 3 + 1) % DECKS.length].id];
-        const game = playMatch({ deckIds: k % 2 === 0 ? ids : [ids[1], ids[0]], seed: pair + 1, levels });
-        if (game.phase !== 'end') {
+        return { deckIds: k % 2 === 0 ? ids : [ids[1], ids[0]], seed: pair + 1, levels };
+    });
+    const result = { wins: [0, 0], draws: 0, finished: 0, stuck: 0 };
+    for (const winner of await winnersOf(jobs)) {
+        if (winner === null) {
             result.stuck++;
             continue;
         }
         result.finished++;
-        if (game.winner === 'draw') result.draws++;
-        else result.wins[game.winner]++;
+        if (winner === 'draw') result.draws++;
+        else result.wins[winner]++;
     }
     return result;
+}
+
+// 同じデッキどうしで、強さ a と b を比べる。1つの種で席を入れ替えて2試合。seconds を過ぎたら、その組で打ち切る
+export function runSameDeck({ a, b, pairs, firstSeed = 1, seconds = Infinity, log = () => {} }) {
+    const total = { wins: 0, played: 0, stuck: 0, byDeck: {} };
+    const started = Date.now();
+    for (let seed = firstSeed; seed < firstSeed + pairs && Date.now() - started < seconds * 1000; seed++) {
+        const id = DECKS[(seed - 1) % DECKS.length].id;
+        const count = (total.byDeck[id] ??= { wins: 0, played: 0 });
+        for (const me of [0, 1]) {
+            const before = Date.now();
+            const winner = winnerOf({ deckIds: [id, id], seed, levels: me === 0 ? [a, b] : [b, a] });
+            if (winner === null) total.stuck++;
+            const score = winner === null || winner === 'draw' ? 0.5 : winner === me ? 1 : 0;
+            [total, count].forEach(c => {
+                c.wins += score;
+                c.played++;
+            });
+            log(`種 ${seed} ${id} ${a}が席${me}：${score === 1 ? '勝ち' : score === 0 ? '負け' : '引き分け・未決着'}（${((Date.now() - before) / 1000).toFixed(1)}秒）`);
+        }
+    }
+    return total;
+}
+
+function levelsMain([a, b, pairsText, seedText, secondsText]) {
+    if (!CPU_LEVELS.includes(a) || !CPU_LEVELS.includes(b)) throw new Error(`強さは ${CPU_LEVELS.join('・')}`);
+    const started = Date.now();
+    const r = runSameDeck({ a, b, pairs: Number(pairsText ?? DECKS.length), firstSeed: Number(seedText ?? 1), seconds: secondsText ? Number(secondsText) : Infinity, log: console.log });
+    const percent = value => (value * 100).toFixed(1);
+    const [low, high] = wilson(r.wins, r.played);
+    console.log(`${a} の ${b} への勝率 ${percent(r.wins / r.played)}% [${percent(low)}–${percent(high)}%]（${r.played} 試合・勝ち点 ${r.wins}・進まなくなった ${r.stuck}・${((Date.now() - started) / 1000).toFixed(0)}秒）`);
+    Object.entries(r.byDeck).forEach(([id, c]) => console.log(`  ${id} どうし ${percent(c.wins / c.played)}%（${c.played} 試合）`));
 }
 
 export function runMatches({ games, deckIds, seedBase = 1, levels }) {
@@ -133,7 +200,11 @@ function duelMain([tuningText, gamesText, deckText, seedText]) {
     });
 }
 
-if (import.meta.url === `file://${process.argv[1]}` && process.argv[2] === 'duel') {
+if (!isMainThread && workerData?.cpuMatchJob) {
+    parentPort.postMessage(winnerOf(workerData.cpuMatchJob));
+} else if (import.meta.url === `file://${process.argv[1]}` && process.argv[2] === 'levels') {
+    levelsMain(process.argv.slice(3));
+} else if (import.meta.url === `file://${process.argv[1]}` && process.argv[2] === 'duel') {
     duelMain(process.argv.slice(3));
 } else if (import.meta.url === `file://${process.argv[1]}`) {
     const games = Number(process.argv[2] ?? 2);
