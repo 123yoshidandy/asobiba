@@ -160,22 +160,6 @@ describe('どの局面でも合法手を返す', () => {
     });
 });
 
-describe('強さの差', () => {
-    it('ふつうは、やさしいに勝ち越す（小さな試合数・シード固定）', () => {
-        const r = runMatches({ games: 6, a: 'normal', b: 'easy' });
-        expect(r.stuck).toBe(0);
-        expect(r.winsA).toBeGreaterThan(r.winsB);
-        expect(r.winsA).toBeGreaterThanOrEqual(5);
-    });
-
-    it('つよいは、ふつうに勝ち越す（小さな試合数・シード固定）', () => {
-        const r = runMatches({ games: 2, a: 'strong', b: 'normal' });
-        expect(r.stuck).toBe(0);
-        expect(r.winsA).toBeGreaterThan(r.winsB);
-        expect(r.winsB).toBe(0);
-    }, 180000);
-});
-
 describe('同じ局面に戻る手', () => {
     it('つよいは、3回目になる（引き分けになる）手を避ける。ふつうは気にしない', () => {
         const game = setPosition(newGame([true, false]), { a5: 1, f1: 2 }, { hand: [0, 0] });

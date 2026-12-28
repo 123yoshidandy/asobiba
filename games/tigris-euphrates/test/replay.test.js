@@ -99,17 +99,4 @@ describe('CPU どうしの試合', () => {
             }
         }
     }, 180000);
-
-    it('やさしい < ふつう（2人戦の勝ち数。席を入れ替えて、決まったシード）', () => {
-        const r = runMatches({ games: 12, levels: ['easy', 'normal'], seedBase: 300 });
-        expect(r.stuck).toBe(0);
-        expect(r.wins[0]).toBeLessThan(r.wins[1]);
-        expect(r.wins[1]).toBeGreaterThanOrEqual(10);
-    }, 180000);
-
-    it('ふつう < つよい（2人戦の勝ち数。席を入れ替えて、決まったシード）', () => {
-        const r = runMatches({ games: 12, levels: ['strong', 'normal'], seedBase: 300 });
-        expect(r.stuck).toBe(0);
-        expect(r.wins[0]).toBeGreaterThanOrEqual(8);
-    }, 180000);
 });

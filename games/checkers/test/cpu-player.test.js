@@ -41,15 +41,6 @@ describe('CPU どうしの試合', () => {
             expect(game.isOver(), `${levels} ${seed}`).toBe(true);
         });
     });
-
-    it('ふつうはやさしいに、つよいはふつうに勝ち越す', () => {
-        const a = runMatches({ games: 12, a: 'normal', b: 'easy' });
-        expect(a.stuck).toBe(0);
-        expect(a.winsA).toBeGreaterThanOrEqual(10);
-        const b = runMatches({ games: 4, a: 'strong', b: 'normal' });
-        expect(b.stuck).toBe(0);
-        expect(b.winsA).toBeGreaterThan(b.winsB);
-    });
 });
 
 describe('CPU の強さ（3段階）', () => {

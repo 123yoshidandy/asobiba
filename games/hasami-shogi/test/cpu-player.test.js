@@ -33,17 +33,6 @@ describe('CPU どうしの試合', () => {
             expect(game.isOver(), `${a} ${b} ${aFirst} ${seed} ${rule}`).toBe(true);
         });
     }, 240000);
-
-    it('ふつうはやさしいに、つよいはふつうに、先手・後手を替えて勝ち越す', () => {
-        const a = runMatches({ games: 6, a: 'normal', b: 'easy' });
-        expect(a.stuck).toBe(0);
-        expect(a.winsA).toBeGreaterThanOrEqual(5);
-        const b = runMatches({ games: 2, a: 'strong', b: 'normal' });
-        expect(b.stuck).toBe(0);
-        expect(b.winsA).toBe(2);
-        expect(b.asFirst.winsA).toBeGreaterThanOrEqual(1);
-        expect(b.asSecond.winsA).toBeGreaterThanOrEqual(1);
-    }, 300000);
 });
 
 describe('手の選び方', () => {

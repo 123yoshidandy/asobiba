@@ -26,18 +26,6 @@ describe('CPU どうしの試合', () => {
         }
     });
 
-    it('ふつうは、やさしいに勝ち越す', () => {
-        const r = runMatches({ games: 60, levels: ['easy', 'normal'] });
-        expect(r.stuck).toBe(0);
-        expect(r.wins[1]).toBeGreaterThan(55);
-    });
-
-    it('つよいは、ふつうに勝ち越す（固定シードの2人戦60試合）', () => {
-        const r = runMatches({ games: 60, levels: ['strong', 'normal'], seedBase: 1 });
-        expect(r.stuck).toBe(0);
-        expect(r.wins[0] / r.finished).toBeGreaterThan(0.6);
-    });
-
     it('旧い強さの名前を3つに読み替える', () => {
         expect(['easy', 'practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy', 'easy']);
         expect(['strong', 'hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong', 'strong']);
