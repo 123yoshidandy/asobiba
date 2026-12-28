@@ -99,12 +99,19 @@ function statusValue(t, status) {
     return base * Math.min(1, 0.3 + t.hp / t.maxHp);
 }
 
+// 版3：かけても相手の得になるか、何も起きない状態異常（こんじょうはやけど・どくで強くなる。マジックガードはHPが減らない）
+function wasted(t, status) {
+    const poison = status === 'psn' || status === 'tox';
+    if (t.ability === 'guts') return poison || status === 'brn';
+    return t.ability === 'magicguard' && (poison || (status === 'brn' && t.stats.atk <= t.stats.spa));
+}
+
 // 版2：追加効果の点（与えるダメージの点に足す）
 function effectValue(u, t, moveId) {
     const e = EFFECTS[moveId];
     if (!e?.chance) return 0;
     const p = effectChance(u, e.chance) / 100; // てんのめぐみの2倍は、ここで入る
-    if (e.status) return t.status || immuneTo(t.types, e.status) || (t.item === 'lum' && !t.itemUsed) ? 0 : p * statusValue(t, e.status);
+    if (e.status) return t.status || immuneTo(t.types, e.status) || wasted(t, e.status) || (t.item === 'lum' && !t.itemUsed) ? 0 : p * statusValue(t, e.status);
     return p * 12;
 }
 
@@ -152,7 +159,7 @@ export function bestAction(s, seat, list = null) {
             if (ver >= 2 && t.guard) continue;
             if (!isAttack(moveId)) {
                 const { status } = MOVES[moveId];
-                if (t.status || immuneTo(t.types, status, moveId) || (t.item === 'lum' && !t.itemUsed)) continue;
+                if (t.status || immuneTo(t.types, status, moveId) || wasted(t, status) || (t.item === 'lum' && !t.itemUsed)) continue;
                 const value = statusValue(t, status) * accuracyOf(s, u, t, moveId) / 100;
                 consider(8 + value - danger(s, seat, threats, u, o.to) * 30 - o.steps * 0.1, o.to, o.move, o.target);
                 continue;
