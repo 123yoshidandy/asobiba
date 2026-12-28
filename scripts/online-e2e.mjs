@@ -169,6 +169,14 @@ export function topFunctions({ nodes, samples = [], timeDeltas = [] }, n = 12) {
     return [...total].sort((a, b) => b[1] - a[1]).slice(0, n).map(([name, ms]) => ({ name, ms: Math.round(ms) }));
 }
 
+// 観戦の画面を飛ばす理由。観戦するなら null
+export function spectateSkipReason(definition, settings) {
+    if (!canSpectate(definition)) return '観戦できない（このゲームには観戦がないので、飛ばす）';
+    // 早解きなど、観戦の一覧にわざと出さない設定の部屋
+    if (definition.canSpectate?.(settings) === false) return '観戦できない（この設定の部屋は観戦できないので、飛ばす）';
+    return null;
+}
+
 export async function runE2E({ game, moves: requestedMoves = 6, shots = null, finish = false, profile = false, spectate = false }) {
     if (CUSTOM_LOBBY.includes(game)) throw new Error(`${game} は入口とロビーが独自の画面なので、この試験では扱えません（node scripts/online-e2e-custom.mjs で確かめる）`);
     const moves = finish ? FINISH_MAX_MOVES : requestedMoves;
@@ -280,7 +288,8 @@ export async function runE2E({ game, moves: requestedMoves = 6, shots = null, fi
         await extra?.started(pages, roomNow);
 
         let watcher = null;
-        if (spectate && !canSpectate(definition)) console.log('観戦できない（このゲームには観戦がないので、飛ばす）');
+        const skipWatch = spectate ? spectateSkipReason(definition, roomNow().settings) : null;
+        if (skipWatch) console.log(skipWatch);
         else if (spectate) {
             const { createWatcher } = await import('./online-e2e-watch.mjs');
             watcher = await createWatcher({

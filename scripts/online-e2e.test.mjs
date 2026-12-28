@@ -3,8 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createTestServer } from 'netplay-kit/server/testing.js';
-import { parseArgs, freePorts, createE2EPicker, E2E_MOVES, moveOfSuggestion, publicDirOf, viewportOf, viewportFor } from './online-e2e.mjs';
+import { parseArgs, freePorts, createE2EPicker, E2E_MOVES, moveOfSuggestion, publicDirOf, viewportOf, viewportFor, spectateSkipReason } from './online-e2e.mjs';
 import { loadDefinition } from './dev-online.mjs';
+import { overlapSize } from './online-e2e-watch.mjs';
 
 test('引数：ゲーム・手数・画面の置き場所・終わりまで打つか', () => {
     assert.deepEqual(parseArgs(['azul']), { game: 'azul', moves: 6, shots: null, finish: false, profile: false, spectate: false });
@@ -79,4 +80,18 @@ test('ページの大きさは、ゲームの向きに合わせる（横のゲ�
         const { width, height } = viewportOf(game);
         assert.ok([[844, 390], [390, 664]].some(([w, h]) => w === width && h === height), `${game}: ${width}×${height}`);
     }
+});
+
+test('観戦の一覧に出さない設定の部屋は、観戦を飛ばす', () => {
+    const definition = { spectatorView: () => ({}), maxSpectators: 4, canSpectate: (settings) => settings?.play === 'coop' };
+    assert.equal(spectateSkipReason(definition, { play: 'coop' }), null);
+    assert.match(spectateSkipReason(definition, { play: 'race' }), /この設定の部屋は観戦できない/);
+    assert.match(spectateSkipReason({}, {}), /このゲームには観戦がない/);
+});
+
+test('札との重なりは、0.5px 未満を数えない', () => {
+    const badge = { left: 100, right: 160, top: 0, bottom: 13 };
+    assert.deepEqual(overlapSize({ left: 150, right: 200, top: 2, bottom: 44 }, badge), { width: 10, height: 11 });
+    assert.equal(overlapSize({ left: 160, right: 200, top: 0, bottom: 44 }, badge), null);
+    assert.equal(overlapSize({ left: 120, right: 140, top: 12.8, bottom: 44 }, badge), null);
 });
