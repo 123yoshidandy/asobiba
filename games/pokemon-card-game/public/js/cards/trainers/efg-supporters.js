@@ -114,7 +114,7 @@ function attachBasicFromDiscard(game, player, { type, filter = () => true, title
         min: 1,
         max: 1,
         title,
-        purpose: 'discard-energy-pick',
+        purpose: 'discard-energy-pick', energyTargets: targets,
         callback: ([inst]) => {
             game.removeCard(player.discard, inst);
             attachFromOutsideTo(game, player, inst, targets, `${game.cardName(inst)}をつけるポケモンを選ぶ`, then);
@@ -769,7 +769,7 @@ export const TRAINER_EFFECTS = {
                             min: 1,
                             max: 1,
                             title: `${game.topCard(pokemon).name}につける基本エネルギーを選ぶ`,
-                            purpose: 'discard-energy-pick',
+                            purpose: 'discard-energy-pick', energyTargets: [pokemon],
                             callback: ([inst]) => {
                                 game.removeCard(player.discard, inst);
                                 game.attachFromOutside(pokemon, inst);

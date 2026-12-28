@@ -920,7 +920,8 @@ function energyScore(game, player, pokemon, inst) {
 // 山札からエネルギーを選ぶ：足りないエネルギーがいちばん減るものから順に、上限の枚数まで取る（山札の最後の1枚は残す）
 //   効果が渡す手がかり  energyTargets：つけられるポケモン / energyOne：まとめて1匹につける / energyEach：1匹に1枚ずつ
 function pickEnergies(game, player, prompt) {
-    const count = Math.max(prompt.min, Math.min(prompt.max, Math.max(1, player.deck.length - 1)));
+    const fromDeck = prompt.cards.every(inst => player.deck.includes(inst));
+    const count = fromDeck ? Math.max(prompt.min, Math.min(prompt.max, Math.max(1, player.deck.length - 1))) : prompt.max;
     const targets = prompt.energyTargets?.length ? prompt.energyTargets : game.inPlay(player);
     const attacks = ownedCards(game, player).flatMap(card => card.attacks ?? []);
     // どのポケモンの足しにもならないときは、自分のワザのコストにあるタイプを先に
@@ -945,7 +946,9 @@ function pickEnergies(game, player, prompt) {
                 if (chosen.includes(index)) return;
                 added.forEach((list, pokemon) => {
                     const score = prompt.energyEach && list.length ? 0 : gain(pokemon, list, inst);
-                    const value = score * 10 + usable(inst);
+                    // 同じなら、そのポケモンのワザのコストに書いてあるタイプを先に（無色にしか使えないものより）
+                    const typed = game.attacksOf(pokemon).some(attack => attack.cost.includes(game.cardOf(inst).energyType));
+                    const value = score * 10 + (typed ? 2 : 0) + usable(inst);
                     if (!best || value > best.value) best = { index, inst, pokemon, score, value };
                 });
             });
@@ -958,6 +961,71 @@ function pickEnergies(game, player, prompt) {
     };
     const groups = prompt.energyOne ? targets.map(pokemon => [pokemon]) : [targets];
     return groups.map(pick).reduce((best, result) => (result.total > best.total ? result : best)).chosen;
+}
+
+// 持っているエネルギーを、つける・移す・使う先がわかる選択
+const ATTACH_PURPOSES = new Set(['attach-energy', 'attach-from-hand', 'attach-energy-card', 'attach-energy-hand', 'discard-energy-pick', 'heavy-baton', 'look-top-energy']);
+// 相手のエネルギーをはがす選択
+const STRIP_PURPOSES = new Set(['discard-opponent-energy', 'crushing-hammer-energy', 'enhanced-hammer-energy', 'chill-teaser-energy']);
+// ついているエネルギーを手放す選択（自分のもの）
+const GIVE_UP_PURPOSES = new Set(['retreat-energy', 'discard-own-energy', 'move-energy']);
+
+// 盤面を見て答える選択。当てはまらなければ null
+function answerByBoard(game, player, prompt) {
+    const { purpose, type, min, max } = prompt;
+    if (purpose === 'discard-stadium') return Boolean(game.stadium) && game.stadium.owner !== player.id;
+    if (type !== 'cards' || max === 0) return null;
+    if (ATTACH_PURPOSES.has(purpose)) {
+        return prompt.cards.every(inst => game.cardOf(inst).kind === 'energy') ? pickEnergies(game, player, prompt) : null;
+    }
+    // 決まった個数を手放す：ワザに足りないエネルギーが、なるべく増えないものから
+    if (GIVE_UP_PURPOSES.has(purpose) && min === max && prompt.need === undefined) return pickAttached(game, prompt, min, -1);
+    // 相手のエネルギーをはがす：相手がいちばん困るものから
+    if (STRIP_PURPOSES.has(purpose)) return pickAttached(game, prompt, max, 1);
+    // 次の番にまた使えるように、希望のお守りなどは上限まで手札に加える
+    if (purpose === 'hope-amulet') {
+        const scores = prompt.cards.map(inst => needValue(game, player, game.cardOf(inst)));
+        return scores.map((_, index) => index).sort((a, b) => scores[b] - scores[a] || a - b).slice(0, max).sort((a, b) => a - b);
+    }
+    if (purpose === 'discard-own-hand') {
+        const scores = prompt.cards.map(inst => keepValue(game, player, inst, prompt.cards));
+        return scores.map((_, index) => index).sort((a, b) => scores[a] - scores[b] || a - b).slice(0, min).sort((a, b) => a - b);
+    }
+    return null;
+}
+
+// 場のポケモンについているエネルギーから count 枚。harm：1 なら持ち主がいちばん困るもの、-1 なら困らないものから
+//   場についていないカードが混じっていれば null
+function pickAttached(game, prompt, count, harm) {
+    const inPlay = game.players.flatMap(owner => game.inPlay(owner));
+    const owners = prompt.cards.map(inst => inPlay.find(pokemon => pokemon.energies.includes(inst)));
+    if (owners.some(owner => !owner)) return null;
+    const chosen = [];
+    // 選んだものと extra を除いたときに、ワザに足りないエネルギーの数
+    const lack = (pokemon, extra) => {
+        const kept = pokemon.energies;
+        pokemon.energies = kept.filter(inst => inst !== extra && !chosen.some(index => prompt.cards[index] === inst));
+        try {
+            return game.attacksOf(pokemon).reduce((sum, attack) => sum + missingEnergy(game, pokemon, game.attackCost(pokemon, attack)), 0);
+        } finally {
+            pokemon.energies = kept;
+        }
+    };
+    while (chosen.length < count) {
+        let best = null;
+        prompt.cards.forEach((inst, index) => {
+            if (chosen.includes(index)) return;
+            const pokemon = owners[index];
+            // 特殊エネルギーは、相手のものは先に、自分のものは後に
+            // 同じなら、ワザのコストに書いてあるタイプのほうが大事（無色にしか使えないものより）
+            const typed = game.attacksOf(pokemon).some(attack => attack.cost.includes(game.cardOf(inst).energyType));
+            const value = harm * ((lack(pokemon, inst) - lack(pokemon, null)) * 10 + (game.cardOf(inst).basic ? 0 : 1) + (typed ? 0.5 : 0));
+            if (!best || value > best.value) best = { index, value };
+        });
+        if (!best) break;
+        chosen.push(best.index);
+    }
+    return chosen.sort((a, b) => a - b);
 }
 
 // そのポケモン（と、その進化先）のワザ：{ cost, damage, stage }
@@ -1167,6 +1235,11 @@ function answerPrompt(game, prompt) {
         const answer = answerBySimulation(game, prompt);
         if (answer) return answer;
     }
+    // 「やさしい」のほかは、効果が決まった答え方を持たない（先頭から選ぶだけの）選択を、盤面を見て答える
+    if (!easyAnswers && (!prompt.cpuAnswer || prompt.cpuDefault)) {
+        const better = answerByBoard(game, player, prompt);
+        if (better !== null) return better;
+    }
     // カードの効果が答え方を書いていれば、それを使う
     if (prompt.cpuAnswer) {
         const custom = prompt.cpuAnswer(game, prompt);
@@ -1240,6 +1313,7 @@ function answerPrompt(game, prompt) {
         case 'self-damage-target':
             return indices(prompt.pokemon, pokemon => remainingHp(game, pokemon), prompt.min);
         case 'potion':
+        case 'heal-target':
             return indices(prompt.pokemon, pokemon => pokemon.damage, 1);
         case 'energy-switch-source':
             return indices(prompt.pokemon, pokemon => (pokemon === player.active ? -100 : 0) + pokemon.energies.length, 1);

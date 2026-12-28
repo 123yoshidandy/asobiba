@@ -206,7 +206,7 @@ function attachFromDiscard(game, player, targetFilter, title) {
         min: 1,
         max: 1,
         title,
-        purpose: 'discard-energy-pick',
+        purpose: 'discard-energy-pick', energyTargets: game.inPlay(player).filter(targetFilter),
         callback: ([inst]) => {
             game.removeCard(player.discard, inst);
             game.attachAnyWay(player, [inst], targetFilter, 'attach-energy-target');

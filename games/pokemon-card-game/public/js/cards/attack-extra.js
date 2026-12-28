@@ -61,12 +61,12 @@ const enoughToKnockOut = (ctx, base, per, max) => {
     return firstIndices(need > max ? max : Math.max(need, 0));
 };
 
-function chooseCards(ctx, { cards, min = 0, max, title, purpose, cpu, done, player = ctx.player }) {
+function chooseCards(ctx, { cards, min = 0, max, title, purpose, cpu, done, player = ctx.player, hints = {} }) {
     const n = Math.min(max, cards.length);
     if (n === 0) return;
     ctx.game.promptCards({
-        player, cards, min: Math.min(min, n), max: n, title, purpose,
-        cpuAnswer: cpu ?? (() => firstIndices(n)),
+        ...hints, player, cards, min: Math.min(min, n), max: n, title, purpose,
+        cpuAnswer: cpu ?? (() => firstIndices(n)), cpuDefault: !cpu,
         callback: done
     });
 }
@@ -473,7 +473,7 @@ rule(/^(のぞむなら、)?自分の(手札|トラッシュ)から(.+?)を(\d+)
         const zone = fromHand ? player.hand : player.discard;
         const max = Number(m[4]);
         chooseCards(ctx, {
-            cards: cardsOf(ctx, zone, filter), min: m[1] || m[5] ? 0 : max, max, title: 'つけるエネルギーを選ぶ', purpose: 'attach-energy',
+            cards: cardsOf(ctx, zone, filter), min: m[1] || m[5] ? 0 : max, max, title: 'つけるエネルギーを選ぶ', purpose: 'attach-energy', hints: { energyTargets: targets(ctx) },
             done: selected => {
                 selected.forEach(inst => game.removeCard(zone, inst));
                 attachTo(ctx, selected, targets, Boolean(m[8]));

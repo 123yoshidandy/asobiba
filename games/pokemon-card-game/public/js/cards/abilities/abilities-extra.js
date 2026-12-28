@@ -60,7 +60,7 @@ const firstOfName = (game, source) => {
 function chooseCards(game, player, { cards, min = 0, max = cards.length, title, purpose, cpu, done }) {
     const n = Math.min(max, cards.length);
     if (n === 0) return;
-    game.promptCards({ player, cards, min: Math.min(min, n), max: n, title, purpose, cpuAnswer: cpu ?? (() => allIndices(n)), callback: done });
+    game.promptCards({ player, cards, min: Math.min(min, n), max: n, title, purpose, cpuAnswer: cpu ?? (() => allIndices(n)), cpuDefault: !cpu, callback: done });
 }
 
 function choosePokemon(game, player, { pokemon, count = 1, title, purpose, amount, cpu, done }) {
