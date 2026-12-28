@@ -230,6 +230,8 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
     .deck-info b:first-of-type { margin-right: 3px; }
 }
 .deck-info { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--ink-soft); font-weight: 800; white-space: nowrap; }
+/* 字を大きくすると帯に入りきらないので、山札・残りは折り返して、右端のボタンを全部残す（ごく狭い画面は下の指定） */
+@media (min-width: 341px) { #topbar > .deck-info { min-width: 0; flex-wrap: wrap; } }
 .deck-info b { color: var(--ink); font-size: 15px; }
 .deck-info .sep { margin: 0 2px; opacity: 0.6; }
 .deck-icon, .mini-back {
@@ -343,7 +345,8 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
     width: 100%;
     max-width: 84px;
     min-height: 32px;
-    padding: 0 4px;
+    flex-wrap: wrap;
+    padding: 0 2px;
     border: 1.5px dashed rgba(255, 255, 255, 0.35);
     border-radius: 10px;
     background: transparent;
