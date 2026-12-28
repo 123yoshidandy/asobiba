@@ -29,6 +29,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         playable: acting && m.wait === 'free' ? [...new Set(m.sides[mine].hand.filter(code => canPlayEvent(m, code)))] : [],
         shown: m.shown,
         sealed: m.sealed,
+        debt: m.debt,
         judge: m.judge,
         look: mine !== null && m.wait === 'look' && m.turn === mine ? m.sides[mine].deck.slice(0, m.look) : [],
         hand: mine === null ? [] : m.sides[mine].hand,

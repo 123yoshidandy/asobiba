@@ -4,7 +4,7 @@
  *
  * phase：mulligan → serve → （start → block）か（start → draw → receive → toss → attack）
  * wait：今の番の人が決めること。mulligan・mode（ブロックかレシーブか）・enter（登場）・skill（登場したときのスキル）・free（イベント）・look（山札の上を見る）・choose（効果の中の選択。中身は choice）
- * 決めることは、いつも turn の人だけにある
+ * 決めることは、いつも turn の人だけにある（相手のイベントで手札を落とすときも、番の人が自分の番に選ぶ）
  *
  * 結果の変わらない選択は聞かない：強くするキャラ（その段のキャラだけに意味がある）、山札の下に置く順
  * 払うガッツは下の札から自動で選ぶ（払った札の学校を見るスキルは、その学校の札を先に払う）
@@ -20,9 +20,10 @@ export const LOOK_CARDS = 3;
 export const PAY_GUTS = 4;       // 「優勝候補」で払うガッツ
 const SEARCH_NAMES = ['灰羽 リエーフ', '犬岡 走'];
 const HAIBA = CARDS.find(c => c.skill?.kind === 'join');
+const THOUGHT = CARDS.find(c => c.kind === 'thought');
 const KUROO = '黒尾 鉄朗';
 
-const noEffect = () => ({ attackDown: 0, blockLimit: MAX_BLOCKERS, tossDown: 0 });
+const noEffect = () => ({ attackDown: 0, blockLimit: MAX_BLOCKERS, tossDown: 0, tax: 0, rally: 0 });
 const SEIJOH = '青葉城西';
 export const areasOf = (skill) => [].concat(skill.area);
 const noMods = () => ({ serve: 0, block: 0, receive: 0, toss: 0, attack: 0 });
@@ -49,6 +50,7 @@ export function createMatch(deckKeys, random, first) {
         choice: null,        // wait が choose のとき：{ kind, card, options }
         sealed: [],          // このターン、もう使えないイベント名
         shown: null,         // このターンに公開した札：{ seat, card }
+        debt: 0,             // 「俺も思った」で、番の人がこれから落とす手札の枚数
         judge: null,         // 直前の判定：{ seat, area, dp, op, ok }
         over: null           // { winner }
     };
@@ -119,8 +121,13 @@ const charaIs = (m, area, school) => {
 const EVENT_CONDITIONS = {
     today: (m) => ['宮 侑', '宮 治'].includes(nameOfTop(m, 'toss')),
     surely: (m) => m.phase === 'attack' || charaIs(m, 'serve', SEIJOH),
-    captain: (m) => m.sides[m.turn].deck.length > 0 || charaIs(m, 'receive', SEIJOH)
+    captain: (m) => m.sides[m.turn].deck.length > 0 || charaIs(m, 'receive', SEIJOH),
+    recover: (m) => recoverable(m.sides[m.turn]).length > 0,
+    thought: (m) => nameOfTop(m, m.phase) === '及川 徹',
+    strong: (m) => m.sides[m.turn].deck.length > 0 || charaIs(m, 'receive', SEIJOH)
 };
+// ドロップにある青葉城西のキャラ
+const recoverable = (side) => [...new Set(side.drop.filter(code => !CARDS[code].event && schoolOf(code, SEIJOH)))];
 const nameOfTop = (m, area) => {
     const code = topOf(m.sides[m.turn].court[area]);
     return code === null ? null : nameOf(code);
@@ -136,6 +143,7 @@ export function canPlayEvent(m, code) {
 export function skillCards(m, code) {
     const { skill } = CARDS[code];
     const { hand } = m.sides[m.turn];
+    if (skill.discardSchool) return [...new Set(hand.filter(c => schoolOf(c, skill.discardSchool)))];
     if (skill.discard || skill.bottom) return [...new Set(hand)];
     if (skill.eventCost) return [...new Set(hand.filter(c => CARDS[c].event))];
     return null;
@@ -148,7 +156,12 @@ export function skillUsable(m, code) {
     const { skill } = CARDS[code];
     if (skill.needToss && nameOfTop(m, 'toss') !== skill.needToss) return false;
     if (skill.opMax !== undefined && !(m.op && m.op.value <= skill.opMax)) return false;
+    if (skill.opMin !== undefined && !(m.op && m.op.value >= skill.opMin)) return false;
+    if (skill.discardSchool) return skillCards(m, code).length > 0;
     if (skill.discard) return side.hand.length >= skill.discard;
+    if (skill.upTo !== undefined && side.hand.length >= skill.upTo) return false;
+    // 費用のないワンタッチは、サイドブロッカーでも使える
+    if (skill.kind === 'skip' && !skill.guts) return blockersOf(side).includes(code);
     if (skill.bottom || skill.eventCost) return skillCards(m, code).length > 0;
     if (skill.forced) return true;
     if (skill.kind === 'join') {
@@ -216,8 +229,8 @@ export function applyMove(m, move, { random = null, say = () => {} } = {}) {
     case 'enter': return doEnter(m, move.cards, say);
     case 'skill': {
         const code = m.queue.shift();
-        if (move.use) useSkill(m, code, move.card, say);
-        if (m.choice) return undefined;
+        const moved = move.use && useSkill(m, code, move.card, say, random);
+        if (moved || m.choice) return undefined;
         return advance(m, say);
     }
     case 'choose': return doChoose(m, move.pick, say);
@@ -231,6 +244,7 @@ export function applyMove(m, move, { random = null, say = () => {} } = {}) {
         if (move.card !== null) {
             take(seen, move.card);
             side.hand.push(move.card);
+            gained(m);
         }
         side.deck.push(...seen);
         say('found', { seat, card: move.card });
@@ -285,13 +299,33 @@ function doEnter(m, cards, say) {
     if (m.phase === 'block') side.wing = cards.slice(1);
     if (m.phase === 'attack') m.mods.attack -= m.now.attackDown;
     if (m.phase === 'toss') m.mods.toss -= m.now.tossDown;
+    if (m.phase === 'receive' && schoolOf(cards[0], SEIJOH)) m.mods.receive += m.now.rally;
     say('enter', { seat: m.turn, area: m.phase, cards });
     m.queue = cards.filter(code => CARDS[code].skill && areasOf(CARDS[code].skill).includes(m.phase) && CARDS[code].skill.kind !== 'join');
     if (m.phase === 'block' && topOf(side.court.attack) === HAIBA.code) m.queue.push(HAIBA.code);
     advance(m, say);
 }
 
-function useSkill(m, code, chosen, say) {
+// 「引く」以外で手札が増えた
+function gained(m) {
+    m.debt += m.now.tax;
+}
+
+// ブロックを終えて、ドローへ進む（残りのスキル・イベント・判定はしない。センターの札はブロックに残る）
+function skipBlock(m, skill, say) {
+    const side = m.sides[m.turn];
+    m.queue = [];
+    m.shut = 0;
+    side.drop.push(...side.wing);
+    side.wing = [];
+    if (skill.minus) m.op = { ...m.op, value: Math.max(0, m.op.value - skill.minus) };
+    if (skill.rally) m.now.rally += skill.rally;
+    say('skip', { seat: m.turn, value: skill.minus ?? 0 });
+    startReceive(m, say);
+}
+
+// 別の段へ進んだら true
+function useSkill(m, code, chosen, say, random) {
     const side = m.sides[m.turn];
     const { skill } = CARDS[code];
     const area = areasOf(skill).includes(m.phase) ? m.phase : areasOf(skill)[0];
@@ -307,7 +341,10 @@ function useSkill(m, code, chosen, say) {
         side.events.push(chosen);
     } else if (skill.guts) paid = payGuts(side, area, skill.guts, skill.paidSchool);
     if (skill.draw || skill.kind === 'read') draw(side, 1);
-    if (skill.plus && (!skill.paidSchool || paid.every(c => schoolOf(c, skill.paidSchool)))) {
+    if (skill.kind === 'refill') draw(side, skill.upTo - side.hand.length);
+    if (skill.drawIfAll && [...Object.values(side.court).filter(pile => pile.length).map(topOf), ...side.wing].every(c => schoolOf(c, skill.drawIfAll))) draw(side, 1);
+    const allPaid = !skill.paidSchool || paid.every(c => schoolOf(c, skill.paidSchool));
+    if (skill.plus && allPaid) {
         const behind = skill.behind && side.sets.length < m.sides[1 - m.turn].sets.length ? skill.behind : 0;
         m.mods[area] += skill.plus + behind;
     }
@@ -326,6 +363,18 @@ function useSkill(m, code, chosen, say) {
         if (found !== undefined) ask(m, 'recall', code, [found, null]);
     }
     if (skill.kind === 'choose') ask(m, 'option', code, ['serveUp', 'tossDown']);
+    if (skill.kind === 'refresh' && allPaid) {
+        const foe = m.sides[1 - m.turn];
+        foe.deck = shuffle([...foe.deck, ...foe.hand], random);
+        foe.hand = [];
+        draw(foe, HAND_SIZE);
+        say('refresh', { seat: 1 - m.turn });
+    }
+    if (skill.kind === 'skip') {
+        skipBlock(m, skill, say);
+        return true;
+    }
+    return false;
 }
 
 function ask(m, kind, card, options) {
@@ -342,6 +391,7 @@ function doChoose(m, pick, say) {
     if (kind === 'recall' && pick !== null) {
         take(side.events, pick);
         side.hand.push(pick);
+        gained(m);
         say('recall', { seat, card: pick });
         return ask(m, 'bottom', card, [...new Set(side.hand)]);
     }
@@ -358,6 +408,22 @@ function doChoose(m, pick, say) {
         draw(side, 1);
         say('pay', { seat, guts: PAY_GUTS });
     } else if (kind === 'reveal' && pick) reveal(m, say);
+    else if (kind === 'recover') {
+        take(side.drop, pick);
+        side.hand.push(pick);
+        gained(m);
+        say('recover', { seat, card: pick });
+    } else if (kind === 'draw') {
+        if (pick) {
+            draw(side, 1);
+            say('drew', { seat });
+        }
+        cheer(m);
+    } else if (kind === 'drop') {
+        take(side.hand, pick);
+        side.drop.push(pick);
+        say('taxed', { seat, card: pick });
+    }
     return advance(m, say);
 }
 
@@ -367,9 +433,15 @@ function reveal(m, say) {
     const code = side.deck.shift();
     const hit = schoolOf(code, SEIJOH);
     (hit ? side.hand : side.deck).push(code);
+    if (hit) gained(m);
     if (CARDS[code].event) draw(side, 1);
     m.shown = { seat: m.turn, card: code };
     say('reveal', { seat: m.turn, card: code, hit });
+}
+
+// 「お前達は 強いよ」：引いたあとの手札の枚数で決まる
+function cheer(m) {
+    if (charaIs(m, 'receive', SEIJOH)) m.mods.receive += m.sides[m.turn].hand.length <= 3 ? 2 : 1;
 }
 
 function playEvent(m, code, say) {
@@ -377,8 +449,15 @@ function playEvent(m, code, say) {
     say('event', { seat: m.turn, card: code });
     const { kind, name } = CARDS[code];
     // 「決める」はアタックのときだけ引き、「主将悲しい」は引かずに公開する
-    if (kind !== 'captain' && (kind !== 'surely' || m.phase === 'attack')) draw(side, 1);
-    if (kind === 'finalist') {
+    if (!['captain', 'recover', 'strong'].includes(kind) && (kind !== 'surely' || m.phase === 'attack')) draw(side, 1);
+    if (kind === 'recover') return ask(m, 'recover', code, recoverable(side));
+    if (kind === 'strong') {
+        if (side.deck.length) return ask(m, 'draw', code, [true, false]);
+        cheer(m);
+    } else if (kind === 'thought') {
+        if (m.phase === 'toss') m.mods.toss += 1;
+        m.sides[1 - m.turn].next.tax += 1;
+    } else if (kind === 'finalist') {
         if (charaIs(m, 'receive', '稲荷崎')) m.mods.receive += 1;
         if (gutsOf(side, 'receive') >= PAY_GUTS) return ask(m, 'pay', code, [true, false]);
     } else if (kind === 'today') m.mods.toss += 1;
@@ -411,6 +490,12 @@ function playEvent(m, code, say) {
 
 // 次に決めることまで進める：使えるスキル → 使えるイベント → その段の終わり
 function advance(m, say) {
+    // 手札を落とすのが残っていれば、先に選ぶ
+    if (m.debt > 0 && m.sides[m.turn].hand.length) {
+        m.debt--;
+        return ask(m, 'drop', THOUGHT.code, unique(m.sides[m.turn].hand));
+    }
+    m.debt = 0;
     while (m.queue.length) {
         if (skillUsable(m, m.queue[0])) {
             if (!CARDS[m.queue[0]].skill.forced) {
@@ -466,6 +551,7 @@ function clearTurn(m) {
     m.choice = null;
     m.sealed = [];
     m.shown = null;
+    m.debt = 0;
 }
 
 function endTurn(m, op, say) {

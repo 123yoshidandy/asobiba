@@ -41,20 +41,24 @@ const costCards = (view) => view.skillCards ?? (CARDS[view.queue[0]].skill.disca
 // 費用の種類ごとの言い方。button はボタンに、guide は案内に、done はヒントに出す
 function costOf(code) {
     const { skill } = CARDS[code];
-    if (skill.discard) return { button: '手札1枚', guide: '手札を1枚選んでドロップ', done: 'をドロップ' };
+    if (skill.discard) return { button: '手札1枚', guide: `手札の${skill.discardSchool ? `${skill.discardSchool}の札` : ''}を1枚選んでドロップ`, done: 'をドロップ' };
     if (skill.bottom) return { button: '手札1枚を下へ', guide: '手札を1枚選んで山札の下へ', done: 'を山札の下へ' };
     if (skill.eventCost) return { button: 'イベント1枚', guide: '手札のイベントを1枚選んでイベントエリアへ', done: 'をイベントエリアへ' };
+    if (!skill.guts) return { button: '', guide: '費用なし', done: '' };
     return { button: `${skill.guts}ガッツ`, guide: `ガッツ${skill.guts}枚を払う`, done: '' };
 }
 
-// 効果の中の選択で、札を並べて選ぶときの札（イベントエリアから戻す札）
-const choiceCards = (view) => (view.wait === 'choose' && view.choice?.kind === 'recall' ? view.choice.options.filter(code => code !== null) : null);
+// 効果の中の選択で、札を並べて選ぶときの札（イベントエリアから戻す札、ドロップから加える札）
+const ROW_LABEL = { recall: 'イベントエリアの札', recover: 'ドロップの札' };
+const choiceCards = (view) => (view.wait === 'choose' && view.choice && ROW_LABEL[view.choice.kind] ? view.choice.options.filter(code => code !== null) : null);
+// 効果の中の選択で、手札から1枚を選ぶ場面
+const FROM_HAND = ['bottom', 'drop'];
 
 function usable(view, code) {
     if (view.wait === 'mulligan') return true;
     if (view.wait === 'enter') return canEnterView(view, code);
     if (view.wait === 'free') return canPlay(view, code);
-    if (view.wait === 'choose') return view.choice?.kind === 'bottom' && view.choice.options.includes(code);
+    if (view.wait === 'choose') return FROM_HAND.includes(view.choice?.kind) && view.choice.options.includes(code);
     return view.wait === 'skill' && Boolean(costCards(view)?.includes(code));
 }
 
@@ -105,7 +109,7 @@ function netHtml(view) {
         const toss = sumOf(p, 'toss') + mods.toss;
         now = entered ? `攻撃 ${toss}＋${sumOf(p, 'attack') + mods.attack}＝${toss + sumOf(p, 'attack') + mods.attack}` : `トス ${toss}`;
     }
-    const notes = [view.now.attackDown ? `アタック−${view.now.attackDown}` : '', view.now.tossDown ? `トス−${view.now.tossDown}` : '', phase === 'start' && view.now.blockLimit < MAX_BLOCKERS ? `ブロック${view.now.blockLimit}人まで` : '', view.shut ? `ドシャット${view.shut}` : ''].filter(Boolean);
+    const notes = [view.now.attackDown ? `アタック−${view.now.attackDown}` : '', view.now.tossDown ? `トス−${view.now.tossDown}` : '', phase === 'start' && view.now.blockLimit < MAX_BLOCKERS ? `ブロック${view.now.blockLimit}人まで` : '', view.shut ? `ドシャット${view.shut}` : '', view.now.tax && phase !== 'end' ? '手札が増えると捨てる' : ''].filter(Boolean);
     return `<div class="net">${main}${now ? `<span class="sum">${now}</span>` : ''}${notes.map(n => `<span class="net-note">${n}</span>`).join('')}${!main && !now && !notes.length ? '<span class="net-line">ネット</span>' : ''}</div>`;
 }
 
@@ -119,7 +123,7 @@ export function renderTable(ctx) {
     const row = can && view.wait === 'look' ? view.look : can ? choiceCards(view) : null;
     if (row) {
         const looking = view.wait === 'look';
-        hand = `<div class="hand look" aria-label="${looking ? '山札の上の札' : 'イベントエリアの札'}">${row.map((code, i) => cardHtml(code, {
+        hand = `<div class="hand look" aria-label="${looking ? '山札の上の札' : ROW_LABEL[view.choice.kind]}">${row.map((code, i) => cardHtml(code, {
             tag: 'button', cls: `${sel.look === i ? 'picked' : ''} ${!looking || isSearchTarget(code) ? '' : 'dim'}`, attrs: `data-tap="look" data-index="${i}" aria-pressed="${sel.look === i}"`
         })).join('')}</div>`;
     } else {
@@ -159,7 +163,8 @@ export function renderActions(ctx) {
     case 'skill': {
         const list = costCards(view);
         const ready = !list || (cards.length === 1 && list.includes(cards[0]));
-        return `${button(`使う（${costOf(view.queue[0]).button}）`, ready ? attr({ type: 'skill', use: true, card: list ? cards[0] : null }) : 'disabled', `primary${rec(hint?.use === true)}`)}${button('使わない', attr({ type: 'skill', use: false, card: null }), `secondary${rec(hint?.use === false)}`)}`;
+        const cost = costOf(view.queue[0]).button;
+        return `${button(cost ? `使う（${cost}）` : '使う', ready ? attr({ type: 'skill', use: true, card: list ? cards[0] : null }) : 'disabled', `primary${rec(hint?.use === true)}`)}${button('使わない', attr({ type: 'skill', use: false, card: null }), `secondary${rec(hint?.use === false)}`)}`;
     }
     case 'free': {
         const ok = cards.length === 1 && canPlay(view, cards[0]);
@@ -183,6 +188,9 @@ function chooseActions(ctx) {
     switch (kind) {
     case 'recall': return `${decide('手札に戻す', choiceCards(view)[sel.look])}${choose('戻さない', null, 'secondary')}`;
     case 'bottom': return decide('山札の下へ置く', pickedCards(ctx).find(code => options.includes(code)));
+    case 'drop': return decide('ドロップする', pickedCards(ctx).find(code => options.includes(code)));
+    case 'recover': return decide('手札に加える', choiceCards(view)[sel.look]);
+    case 'draw': return `${choose('1枚引く', true, 'primary')}${choose('引かない', false, 'secondary')}`;
     case 'option': return `${choose('サーブ+1', 'serveUp', 'primary')}${choose('相手のトス−2', 'tossDown', 'secondary')}`;
     case 'pay': return `${choose(`${PAY_GUTS}ガッツで1枚引く`, true, 'primary')}${choose('払わない', false, 'secondary')}`;
     default: return `${choose('公開する', true, 'primary')}${choose('公開しない', false, 'secondary')}`;
@@ -241,7 +249,10 @@ const CHOICE_TEXT = {
     bottom: '手札を1枚選んで、山札の下へ置きます（必ず1枚）',
     option: 'どちらか1つを選びます。このキャラのサーブ+1か、次の相手の番のトス−2',
     pay: `レシーブのガッツ${PAY_GUTS}枚を払うと、1枚引けます`,
-    reveal: '山札の上の1枚を公開できます。青葉城西なら手札へ、ほかは山札の下へ。イベントなら1枚引きます'
+    reveal: '山札の上の1枚を公開できます。青葉城西なら手札へ、ほかは山札の下へ。イベントなら1枚引きます',
+    recover: 'ドロップの青葉城西のキャラを1枚選んで、手札に加えます（必ず1枚）',
+    draw: '1枚まで引けます。そのあと青葉城西のレシーブキャラのレシーブ+1（手札が3枚以下なら+2）',
+    drop: '引く以外で手札が増えたので、手札を1枚選んでドロップします（必ず1枚）'
 };
 
 // 選んでいる札の説明（あれば、履歴の行の代わりに出す）。効果で選ぶ場面は、どの札の何を選ぶかを出す
@@ -267,7 +278,8 @@ function waiting({ view, who }) {
     if (view.wait === 'skill') return `${name}が${shortOf(view.queue[0])}のスキルを使うか選んでいます`;
     if (view.wait === 'choose') {
         const play = view.plays?.at(-1);
-        return play && play.seat === view.turn ? `${name}が${shortOf(play.cards[0])}の効果を選んでいます` : `${name}が効果を選んでいます`;
+        // 手札が増えて落とす番もあるので、その間は札の名前を出さない
+        return !view.now.tax && play && play.seat === view.turn ? `${name}が${shortOf(play.cards[0])}の効果を選んでいます` : `${name}が効果を選んでいます`;
     }
     if (view.wait === 'look') return `${name}が山札の上の札を選んでいます`;
     return `${name}が考えています`;
@@ -305,6 +317,9 @@ function chooseText(pick, kind) {
     switch (kind) {
     case 'recall': return pick === null ? '戻さない' : `${shortOf(pick)}を手札に戻す`;
     case 'bottom': return `${shortOf(pick)}を山札の下へ`;
+    case 'drop': return `${shortOf(pick)}をドロップ`;
+    case 'recover': return `${shortOf(pick)}を手札に加える`;
+    case 'draw': return pick ? '1枚引く' : '引かない';
     case 'option': return pick === 'serveUp' ? 'サーブ+1' : '相手のトス−2';
     case 'pay': return pick ? `${PAY_GUTS}ガッツを払って引く` : '払わない';
     default: return pick ? '公開する' : '公開しない';

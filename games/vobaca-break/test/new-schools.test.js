@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { CARDS, DECKS, DECK_KEYS, codeOf, schoolOf } from '../public/js/cards.js';
-import { applyMove, blockGroups, canPlayEvent, moveError } from '../public/js/match.js';
+import { applyMove, blockGroups, canPlayEvent, moveError, skillCards } from '../public/js/match.js';
 import { createGameView } from '../public/js/game-view.js';
 import Game from '../public/js/game.js';
 import { K, players, makeGame, ready } from './helpers.js';
@@ -8,6 +8,7 @@ import { K, players, makeGame, ready } from './helpers.js';
 const no = (set, n) => codeOf(`HV-D0${set}-${String(n).padStart(3, '0')}`);
 const S = (n) => no(3, n);   // 稲荷崎
 const J = (n) => no(4, n);   // 青葉城西
+const P = (no) => codeOf(`HV-${no}`);   // 青葉城西のブースター
 
 // 席0が、指定の段で登場かイベントを選ぶ所
 function at(phase, { hand, court = {}, wait = 'enter', op = null, events = [], deck } = {}) {
@@ -28,6 +29,7 @@ const act = (m, move) => {
     return m;
 };
 const enter = (m, code) => act(m, { type: 'enter', cards: [code] });
+const createSkillCards = (m) => skillCards(m, m.queue[0]);
 const use = (m, card = null) => act(m, { type: 'skill', use: true, card });
 const choose = (m, pick) => act(m, { type: 'choose', pick });
 const play = (m, card) => act(m, { type: 'event', card });
@@ -188,5 +190,95 @@ describe('稲荷崎と青葉城西の札', () => {
         expect(new Game(players(), { deckA: 'random' }).options.pool).toBe(DECK_KEYS.length);
         expect(makeGame(1, { deckA: 'random' }).options.pool).toBe(2);
         expect(makeGame(1, { deckA: 'random', pool: 4 }).options.pool).toBe(4);
+    });
+});
+
+describe('青葉城西のブースター', () => {
+    it('組むための札で、既製デッキには入らない', () => {
+        expect(DECKS.seijoh.size).toBe(13);
+        expect(CARDS.filter(c => /^HV-P/.test(c.no))).toHaveLength(14);
+        expect(schoolOf(P('P03-006'), '疑似ユース')).toBe(true);
+    });
+
+    it('及川は、相手の手札を引き直させる', () => {
+        const m = at('serve', { hand: [P('P01-034')], court: { serve: [J(3)] } });
+        const foe = m.sides[1];
+        foe.hand = foe.hand.slice(0, 2);
+        const size = foe.deck.length;
+        applyMove(m, { type: 'enter', cards: [P('P01-034')] });
+        applyMove(m, { type: 'skill', use: true, card: null }, { random: () => 0.5 });
+        expect(foe.hand.length + foe.deck.length).toBe(size + 2);
+        expect(foe.hand.length).toBeGreaterThanOrEqual(6);
+    });
+
+    it('ワンタッチは、相手のオフェンスを下げて、ブロックを飛ばす', () => {
+        const m = at('block', { hand: [P('P03-006'), J(6), J(3)], op: 5 });
+        act(m, { type: 'enter', cards: [J(6), P('P03-006')] });
+        use(m);
+        expect(m.phase).toBe('receive');
+        expect(m.op.value).toBe(3);
+        expect(m.sides[0].wing).toEqual([]);
+        expect(m.sides[0].court.block).toEqual([J(6)]);
+        expect(m.sides[0].hand).toHaveLength(2);
+    });
+
+    it('松川は、ブロックを飛ばして、青葉城西のレシーブを上げる', () => {
+        const m = at('block', { hand: [P('P01-037'), J(3), J(3)], op: 8, court: { block: [J(7)] } });
+        use(enter(m, P('P01-037')));
+        expect(m.now.rally).toBe(3);
+        expect(enter(m, J(3)).op).toBeNull();
+    });
+
+    it('渡は、青葉城西の札をドロップして、そろっていれば1枚引く', () => {
+        const m = at('receive', { hand: [P('P01-039'), J(3), K(1)], op: 6, court: { receive: [] } });
+        enter(m, P('P01-039'));
+        expect(createSkillCards(m)).toEqual([J(3)]);
+        use(m, J(3));
+        expect(said.some(x => x.kind === 'skill' && x.discarded === J(3))).toBe(true);
+    });
+
+    it('国見は、手札が3枚になるまで引く', () => {
+        const m = at('receive', { hand: [P('P02-058')], op: 3, court: { receive: [J(9), J(9)] } });
+        use(enter(m, P('P02-058')));
+        expect(m.sides[0].hand).toHaveLength(3);
+    });
+
+    it('「指揮者」は、ドロップの青葉城西のキャラを手札に戻す', () => {
+        const m = at('receive', { hand: [P('P01-086')], wait: 'free', op: 3, court: { receive: [J(8)] } });
+        expect(canPlayEvent(m, P('P01-086'))).toBe(false);
+        m.sides[0].drop = [K(1), J(4), J(12)];
+        play(m, P('P01-086'));
+        expect(m.choice.options).toEqual([J(4)]);
+        choose(m, J(4));
+        expect(m.sides[0].hand).toEqual([J(4)]);
+    });
+
+    it('「俺も思った」のあと、相手は引く以外で手札が増えるたびに1枚落とす', () => {
+        const m = at('toss', { hand: [P('P01-087')], wait: 'free', court: { toss: [J(3)] } });
+        play(m, P('P01-087'));
+        expect(m.mods.toss).toBe(1);
+        expect(m.sides[1].next.tax).toBe(1);
+        const taxed = at('receive', { hand: [P('P01-086'), J(3)], wait: 'free', op: 3, court: { receive: [J(8)] } });
+        taxed.now.tax = 1;
+        taxed.sides[0].drop = [J(4)];
+        play(taxed, P('P01-086'));
+        choose(taxed, J(4));
+        expect(taxed.choice.kind).toBe('drop');
+        choose(taxed, J(4));
+        expect(taxed.sides[0].drop).toContain(J(4));
+        expect(taxed.debt).toBe(0);
+    });
+
+    it('「強いよ」は、引くかを選び、手札が3枚以下ならレシーブがさらに+1', () => {
+        const setup = () => at('receive', { hand: [P('P01-088'), K(1), K(2), K(3)], wait: 'free', op: 9, court: { receive: [J(3)] } });
+        const drawn = setup();
+        drawn.sides[0].hand.push(K(5));
+        play(drawn, P('P01-088'));
+        choose(drawn, true);
+        expect(drawn.judge.dp).toBe(CARDS[J(3)].points[2] + 1);
+        const kept = setup();
+        play(kept, P('P01-088'));
+        choose(kept, false);
+        expect(kept.judge.dp).toBe(CARDS[J(3)].points[2] + 2);
     });
 });

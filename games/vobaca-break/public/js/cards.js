@@ -1,7 +1,7 @@
 /**
- * カードの表。スターターデッキ「烏野高校」（HV-D01）・「音駒高校」（HV-D02）・「稲荷崎高校」（HV-D03）・「青葉城西高校」（HV-D04）の50種
+ * カードの表。スターターデッキ「烏野高校」（HV-D01）・「音駒高校」（HV-D02）・「稲荷崎高校」（HV-D03）・「青葉城西高校」（HV-D04）の50種と、青葉城西のブースターの単品14種
  * 数値・枚数・スキルは、公式の収録カードの画像で確かめた（出典は README）。スキルの文は、意味を変えずに言い換えた
- * 札は表の番号（0〜49）で持つ。同じ番号の札どうしは区別しない
+ * 札は表の番号（0〜63）で持つ。同じ番号の札どうしは区別しない
  *
  * points：サーブ・ブロック・レシーブ・トス・アタックの順。null は「－」（そのエリアに登場できない）
  * skill：{ area, guts（払う枚数）か discard（手札をドロップする枚数）, kind, text }。area のエリアに登場したときに使える
@@ -77,6 +77,24 @@ const SEIJOH = [
     event('HV-D04-013', 4, 'さすがお前らしっかりしすぎて主将悲しい!!', '主将悲しい', ['receive'], 'captain', '自分の青葉城西のキャラ1人のレシーブ+1。山札の上を1枚まで公開し、青葉城西なら手札に加え、ほかは山札の下へ。公開した札がイベントなら1枚引く')
 ];
 
+// 青葉城西のブースターの単品。既製デッキには入らず、「デッキを組む」で使う
+const SEIJOH_BOOSTER = [
+    chara('HV-P01-034', 0, '及川 徹', '及川', 3, 'S', [5, 0, 0, 1, 0], { area: 'serve', guts: 1, kind: 'refresh', paidSchool: '青葉城西', text: 'サーブに登場したとき、1ガッツを払える。払った札が青葉城西なら、相手は手札をすべて山札に戻して混ぜ、6枚引く' }),
+    chara('HV-P01-036', 0, '金田一 勇太郎', '金田一', 1, 'MB', [3, 3, 2, 0, 3]),
+    chara('HV-P01-037', 0, '松川 一静', '松川', 3, 'MB', [1, 3, 1, 0, 2], { area: 'block', guts: 1, kind: 'skip', opMin: 8, rally: 3, text: 'ブロックに登場したとき、相手のオフェンスポイントが8以上なら、1ガッツを払える。すぐにブロックを終えてドローへ進み、このターン、自分の青葉城西のレシーブキャラは登場するたびレシーブ+3' }),
+    chara('HV-P01-038', 0, '花巻 貴大', '花巻', 3, 'WS', [1, 2, 5, 0, 2]),
+    chara('HV-P01-039', 0, '渡 親治', '渡', 2, 'Li', [null, null, 5, 1, 0], { area: 'receive', discard: 1, discardSchool: '青葉城西', kind: 'boost', plus: 1, opMin: 6, drawIfAll: '青葉城西', text: 'レシーブに登場したとき、相手のオフェンスポイントが6以上なら、手札の青葉城西の札1枚をドロップできる。このキャラのレシーブ+1。自分のキャラがすべて青葉城西なら1枚引く' }),
+    chara('HV-P01-042', 0, '京谷 賢太郎', '京谷', 2, 'WS', [5, 0, 4, 0, 3]),
+    chara('HV-P02-058', 0, '国見 英', '国見', 1, 'WS', [1, 0, 5, 0, 0], { area: 'receive', guts: 2, kind: 'refill', upTo: 3, text: 'レシーブに登場したとき、手札が3枚未満なら、2ガッツを払って、手札が3枚になるまで引ける' }),
+    { ...chara('HV-P03-006', 0, '金田一 勇太郎', '金田一', 1, 'MB', [2, 2, 2, 0, 2], { area: 'block', guts: 0, kind: 'skip', opMin: 4, minus: 2, text: 'ブロックに登場したとき、相手のオフェンスポイントが4以上なら、「ワンタッチ2」を使える（オフェンスポイント−2で、ドローとレシーブへ進む）' }), school: ['青葉城西', '疑似ユース'] },
+    { ...chara('HV-P03-008', 0, '国見 英', '国見', 1, 'WS', [0, 0, 5, 1, 2]), school: ['青葉城西', '疑似ユース'] },
+    chara('HV-P03-058', 0, '及川 徹', '及川', 3, 'S', [5, 2, 0, 2, 0]),
+    chara('HV-P03-059', 0, '岩泉 一', '岩泉', 3, 'WS', [4, 3, 1, 0, 3]),
+    event('HV-P01-086', 0, '"指揮者"が代われば "音"が変わる', '指揮者', ['draw', 'receive'], 'recover', '自分のドロップエリアの青葉城西のキャラ1枚を手札に加える'),
+    event('HV-P01-087', 0, '俺も思った☆', '俺も思った', ['serve', 'toss'], 'thought', 'サーブキャラかトスキャラが及川のときだけ使える。1枚引き、及川のトス+1。次の相手のターン、相手は「引く」以外で手札を増やすたび、手札1枚をドロップする'),
+    event('HV-P01-088', 0, 'お前達は 強いよ', '強いよ', ['receive'], 'strong', '1枚まで引き、自分の青葉城西のキャラ1人のレシーブ+1。手札が3枚以下なら、さらに+1')
+];
+
 export const DECKS = {
     karasuno: { name: '烏野高校', short: '烏野', from: 0, size: KARASUNO.length },
     nekoma: { name: '音駒高校', short: '音駒', from: KARASUNO.length, size: NEKOMA.length },
@@ -86,8 +104,9 @@ export const DECKS = {
 export const DECK_KEYS = Object.keys(DECKS);
 
 // team は既製デッキと絵のキー。school は効果が見る所属（team とは別に持つ）
-const set = (list, team, school) => list.map(c => ({ ...c, team, school: [school] }));
-export const CARDS = [...set(KARASUNO, 'karasuno', '烏野'), ...set(NEKOMA, 'nekoma', '音駒'), ...set(INARIZAKI, 'inarizaki', '稲荷崎'), ...set(SEIJOH, 'seijoh', '青葉城西')]
+const set = (list, team, school) => list.map(c => ({ ...c, team, school: c.school ?? [school] }));
+export const CARDS = [...set(KARASUNO, 'karasuno', '烏野'), ...set(NEKOMA, 'nekoma', '音駒'), ...set(INARIZAKI, 'inarizaki', '稲荷崎'), ...set(SEIJOH, 'seijoh', '青葉城西'),
+    ...set(SEIJOH_BOOSTER, 'seijoh', '青葉城西')]
     .map((c, code) => ({ ...c, code }));
 
 export const codeOf = (no) => CARDS.findIndex(c => c.no === no);

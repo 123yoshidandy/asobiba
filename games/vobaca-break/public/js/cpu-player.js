@@ -46,12 +46,17 @@ const WORTH = CARDS.map(c => (c.event ? 2.5 : Math.max((POINT.receive[c.code] ??
 
 const countKind = (hand, kind) => hand.reduce((n, code) => n + (CARDS[code].kind === kind && CARDS[code].event ? 1 : 0), 0);
 
+const opEnough = (m, skill) => skill.opMin === undefined || (m.op?.value ?? 0) >= skill.opMin;
+// 自分が登場したあとに、費用にする札が残るか
+const canDrop = (side, skill) => side.hand.filter(c => !skill.discardSchool || schoolOf(c, skill.discardSchool)).length > 1;
+
 // スキルとイベントを使ったときの、レシーブの上限
 function receivePower(m, code) {
     const side = m.sides[m.turn];
     const { skill } = CARDS[code];
     let power = POINT.receive[code];
-    if (skill?.area === 'receive' && skill.plus && (skill.discard ? side.hand.length > 1 : side.court.receive.length >= skill.guts)) power += skill.plus;
+    if (skill?.area === 'receive' && skill.plus && opEnough(m, skill) && (skill.discard ? canDrop(side, skill) : side.court.receive.length >= skill.guts)) power += skill.plus;
+    if (schoolOf(code, '青葉城西')) power += m.now.rally + countKind(side.hand, 'strong') * (side.hand.length <= 4 ? 2 : 1);
     if (schoolOf(code, '稲荷崎')) power += countKind(side.hand, 'finalist');
     if (schoolOf(code, '青葉城西')) power += countKind(side.hand, 'captain');
     power += countKind(side.hand, 'hands');
@@ -67,6 +72,7 @@ function boostOf(m, area, code, toss = null) {
     if (skill.needToss && (toss === null || nameOf(toss) !== skill.needToss)) return 0;
     if (skill.paidSchool && side.court[area].filter(c => schoolOf(c, skill.paidSchool)).length < skill.guts) return 0;
     if (skill.bottom && side.hand.length < 2) return 0;
+    if (!opEnough(m, skill) || (skill.discardSchool && !canDrop(side, skill))) return 0;
     const behind = skill.behind && side.sets.length < m.sides[1 - m.turn].sets.length ? skill.behind : 0;
     return skill.plus + behind + (skill.foeAttack ? 1.2 : 0);
 }
@@ -122,7 +128,13 @@ function blockScore(m, cards) {
     const attacker = topOf(side.court.attack);
     if (sum < m.op.value && attacker !== null && CARDS[attacker].skill?.kind === 'join' && gutsOf(side, 'attack') >= 2
         && !cards.includes(attacker) && cards.length < m.now.blockLimit) sum += POINT.block[attacker];
-    if (sum < m.op.value) return -Infinity;
+    // 届かなくても、ブロックを飛ばすスキルが使えれば、レシーブに回れる
+    if (sum < m.op.value) {
+        if (skill?.kind !== 'skip' || !opEnough(m, skill) || guts < skill.guts) return -Infinity;
+        const need = m.op.value - (skill.minus ?? 0) - (skill.rally ?? 0);
+        if (!side.hand.some(code => !cards.includes(code) && POINT.receive[code] >= need)) return -Infinity;
+        return -1 - WORTH[cards[0]] * 0.3;
+    }
     return bonus - cards.length * 1.6 - cards.reduce((n, code) => n + WORTH[code], 0) * 0.3;
 }
 
@@ -180,7 +192,9 @@ function skillMove(m) {
     const { skill } = CARDS[m.queue[0]];
     const cards = skillCards(m, m.queue[0]);
     const use = (yes) => ({ type: 'skill', use: yes, card: yes && cards ? cheapest(cards) : null });
-    if (skill.kind === 'join') return use(pointOf(m) < m.op.value);
+    if (skill.kind === 'join' || skill.kind === 'skip') return use(pointOf(m) < m.op.value);
+    // 相手の手札を引き直させるのは、相手の手札が多いときだけ
+    if (skill.kind === 'refresh' && m.sides[1 - m.turn].hand.length < 6) return use(false);
     // 払った札の学校がそろわないと意味がないスキルは、そろうときだけ
     if (skill.paidSchool) return use(side.court[m.phase].slice(0, -1).filter(c => schoolOf(c, skill.paidSchool)).length >= skill.guts);
     // レシーブは、足りないときだけ（1枚引けるものは使う）
@@ -201,7 +215,13 @@ function freeMove(m) {
 // 効果の中の選択：戻せる札は戻し、いちばん要らない札を下に置き、引ける方を選ぶ
 function chooseMove(m) {
     const { kind, options } = m.choice;
-    const pick = kind === 'bottom' ? cheapest(options) : kind === 'option' ? 'tossDown' : options[0];
+    const side = m.sides[m.turn];
+    let pick = options[0];
+    if (kind === 'bottom' || kind === 'drop') pick = cheapest(options);
+    else if (kind === 'option') pick = 'tossDown';
+    else if (kind === 'recover') pick = best(options, code => WORTH[code]);
+    // 引くと手札が4枚になって、レシーブが届かなくなるときは引かない
+    else if (kind === 'draw') pick = !(side.hand.length === 3 && pointOf(m) + 2 >= m.op.value && pointOf(m) + 1 < m.op.value);
     return { type: 'choose', pick };
 }
 
@@ -273,7 +293,7 @@ function matchFromView(view, random) {
         sides, first: view.first, turn: view.turn, phase: view.phase, wait: view.wait, set: view.set, turns: view.turns,
         op: view.op && { ...view.op }, mods: { ...view.mods }, now: { ...view.now }, shut: view.shut, queue: view.queue.slice(),
         look: view.look.length, judge: view.judge, over: null,
-        choice: view.choice && { ...view.choice, options: view.choice.options.slice() }, sealed: view.sealed.slice(), shown: view.shown
+        choice: view.choice && { ...view.choice, options: view.choice.options.slice() }, sealed: view.sealed.slice(), shown: view.shown, debt: view.debt
     };
 }
 
