@@ -11,6 +11,13 @@ import { FOUL_LIMIT } from './game.js';
 import { effectiveType, moveFrom, moveTo, isDrop, dropType, isPromote, sideOf, typeOf, rowOf, colOf, deadEnd, STEPS, RAYS, FU, FIVE, FIVE_INSIDE, SIZE, KYOTO_BASE } from './rules.js';
 
 // board[sq] の駒の利き（升の一覧）。味方のいる升も、守っているので入る
+// 盤を見ても分からない決まりの名前（対局中の帯に出す）
+export function ruleTag(view) {
+    if (view.annan) return '安南';
+    if (view.noHand) return '持ち駒なし';
+    return view.goal === 'check' ? '王手で勝ち' : '';
+}
+
 // annan：安南将棋（真後ろの味方の動き）
 export function attacksFrom(board, sq, annan = false, variant) {
     if (board.length === CELLS) return miniAttacks(board, sq);

@@ -18,7 +18,7 @@ import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { getServerUrl, GAME } from './online-config.js';
 import { recordResult, currentUser } from './netplay/user-stats.js';
 import Game, { PLAYERS, CLOCK_PRESETS } from './game.js';
-import { createGameView, attacksFrom, blockedReason } from './game-view.js';
+import { createGameView, attacksFrom, blockedReason, ruleTag } from './game-view.js';
 import { createReview, replayViews, reviewButtonHtml, reviewStepOf, reviewLabel } from './review-kit.js';
 import { createTurningPoints, framesOf } from './turning-points.js';
 import { createTurningFeed } from './turning-feed.js';
@@ -800,7 +800,9 @@ export default class UI {
         // 見返しの間は、手数を上の行に出すので、手だけを出す
         const count = review?.reviewing ? review.ply : view.logCount;
         const text = count ? escapeHtml((this.revealed?.logs ?? view.logs)[count - 1]) : '';
-        const last = count ? `<span class="last">${review?.reviewing ? '' : `<span class="ply">${count}手目 </span>`}${text}</span>` : '<span class="last">開始</span>';
+        const tag = ruleTag(view);
+        const head = tag ? `<b>${tag}</b> ` : '';
+        const last = count ? `<span class="last">${head}${review?.reviewing ? '' : `<span class="ply">${count}手目 </span>`}${text}</span>` : `<span class="last">${head}開始</span>`;
         $('#status').innerHTML = `<span class="turn ${cls}">${turn}</span>${check}${last}`;
     }
 

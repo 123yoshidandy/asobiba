@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import Game, { FOUL_LIMIT } from '../public/js/game.js';
-import { createGameView } from '../public/js/game-view.js';
+import { createGameView, ruleTag } from '../public/js/game-view.js';
 import { decide, runCpuStep, suggest } from '../public/js/cpu-player.js';
 import { sqOf, pieceOf, Position, FU, OU, HI, GOTE } from '../public/js/rules.js';
 import LocalGameController from '../public/js/game-controller.js';
@@ -250,5 +250,12 @@ describe('遊び方の保存と部屋の設定', () => {
         const mini = make({ kind: 'mini', handicap: 'rook', layout: 'random' });
         expect(mini.options).toEqual({ variant: 'mini' });
         expect(definition.restore(definition.persist(mini)).pos.toSfen()).toBe(mini.pos.toSfen());
+    });
+});
+
+describe('対局中の帯に出す決まりの名前', () => {
+    it('盤を見て分からない決まりだけ、名前を返す', () => {
+        const tag = (options) => ruleTag(createGameView(new Game(human(), options), 0));
+        expect([tag({ annan: true }), tag({ noHand: true }), tag({ goal: 'check' }), tag({})]).toEqual(['安南', '持ち駒なし', '王手で勝ち', '']);
     });
 });
