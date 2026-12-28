@@ -301,7 +301,7 @@ const coinPreventSelf = (condition = () => true) => ({
     hooks: {
         preventDamage: (game, source, ctx, target) => {
             if (target !== source.pokemon || !condition(game, source)) return false;
-            return game.flipCoin();
+            return game.flipCoin(source.player);
         }
     }
 });
@@ -466,7 +466,7 @@ export const ABILITY_EFFECTS = {
         type: 'passive',
         hooks: {
             preventKnockout: (game, source, pokemon, player, { byAttack }) => {
-                if (pokemon !== source.pokemon || !byAttack || !game.flipCoin()) return false;
+                if (pokemon !== source.pokemon || !byAttack || !game.flipCoin(source.player)) return false;
                 pokemon.damage = game.maxHp(pokemon) - 10;
                 game.log(`${game.topCard(pokemon).name}はくちないからだで、残りHP10で場に残った`);
                 return true;

@@ -178,8 +178,8 @@ function chooseEasyCommand(game, playerId) {
         if (legal.retreat.length && random() < 0.1) moves.push({ type: 'retreat', target: pickOne(legal.retreat) });
         if (moves.length) return pickOne(moves);
     }
-    const attacks = legal.attacks.flatMap((ok, index) => (ok ? [index] : []));
-    return attacks.length ? { type: 'attack', index: pickOne(attacks) } : { type: 'endTurn' };
+    const attacks = attackCommands(legal);
+    return attacks.length ? pickOne(attacks) : { type: 'endTurn' };
 }
 
 // ===== 先まで進めて比べる =====
@@ -223,7 +223,7 @@ function rolloutCandidates(game, me, usual) {
         seen.add(name);
         list.push(command);
     };
-    legal.attacks.forEach((ok, index) => ok && add({ type: 'attack', index }));
+    attackCommands(legal).forEach(command => add(command));
     add({ type: 'endTurn' });
     for (const [uid, targets] of Object.entries(legal.hand)) {
         const card = game.cardOf(player.hand.find(inst => inst.uid === uid));
@@ -416,10 +416,9 @@ function bestFinish(state, me, { attach = true } = {}) {
     const player = state.players[me];
     const legal = state.getLegalActions(me);
     let best = { value: trial(state, me, [{ type: 'endTurn' }]), command: { type: 'endTurn' } };
-    legal.attacks.forEach((ok, index) => {
-        if (!ok) return;
-        const value = trial(state, me, [{ type: 'attack', index }]) + 1;
-        if (value > best.value) best = { value, command: { type: 'attack', index } };
+    attackCommands(legal).forEach(command => {
+        const value = trial(state, me, [command]) + 1;
+        if (value > best.value) best = { value, command };
     });
     if (attach && !state.turnState.energyAttached && player.active) {
         const seen = new Set();
@@ -641,7 +640,7 @@ function chooseMainAction(game, player) {
     }
 
     // ワザ（または番を終える）
-    if (plan.base.command.type === 'attack' && legal.attacks[plan.base.command.index]) return plan.base.command;
+    if (plan.base.command.type === 'attack' && attackCommands(legal).some(command => command.index === plan.base.command.index && command.pokemon === plan.base.command.pokemon)) return plan.base.command;
     // ワザを使えないなら、番が終わるスタジアムの効果（ミアレシティ）もここで使う
     // ほかのスタジアムの効果は、カードの cpuWantsUse が「使いたい」と言うときだけ使う（使い続けて対戦が終わらなくなることがある）
     if (legal.stadium) {
@@ -1214,6 +1213,12 @@ function maxDamageAgainst(game, player, attacker, defender) {
     return best;
 }
 
+// 今使えるワザの操作（バトルポケモンのワザと、ベンチから使えるワザ）
+const attackCommands = legal => [
+    ...legal.attacks.flatMap((ok, index) => (ok ? [{ type: 'attack', index }] : [])),
+    ...(legal.benchAttacks ?? []).filter(entry => !entry.reason).map(({ pokemon, index }) => ({ type: 'attack', index, pokemon }))
+];
+
 // エネルギーが足りるワザのうち、ダメージの一番大きいもの（なければ null）。legal を渡せば今使えるかも確かめる
 function bestAttack(game, player, attacker, opponent, legal) {
     if (!attacker) return null;
@@ -1266,7 +1271,8 @@ function chooseAnswer(game, prompt) {
         return indices(prompt.cards, inst => needValue(game, player, game.cardOf(inst)), 1);
     }
     // 自分の番に出た「1つ選ぶ」選択は、先読みで答える（ボスの指令の相手・入れ替える先・まねするワザなど）
-    if (simDepth === 0 && game.current === player.id && game.phase === 'main' && prompt.max === 1 && prompt.min === 1
+    // ジャンケンは先読みしない（試すと、相手の手を見て選ぶことになる）
+    if (simDepth === 0 && game.current === player.id && game.phase === 'main' && prompt.max === 1 && prompt.min === 1 && prompt.purpose !== 'janken'
         && (prompt.type === 'pokemon' || prompt.type === 'choose')) {
         const answer = answerBySimulation(game, prompt);
         if (answer) return answer;

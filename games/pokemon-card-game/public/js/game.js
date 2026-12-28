@@ -95,6 +95,7 @@ export default class Game {
             effects: [], // プレイヤーにかかる効果（グッズが使えない、など）{ kind, untilTurn }
             knockedOutByAttackTurn: -1, // 相手の番に、ワザのダメージで自分のポケモンがきぜつした番と、その名前
             knockedOutByAttackNames: [],
+            knockedOutByAttackTypes: [], // 同じく、きぜつしたポケモンのタイプ
             knockedOutOnOpponentTurn: -1, // 相手の番に、理由を問わず自分のポケモンがきぜつした番
             knockedOutTurn: -1, // 理由を問わず、自分のポケモンがきぜつした番と、その名前
             knockedOutNames: []
@@ -334,12 +335,13 @@ export default class Game {
                 const burn = BURN_DAMAGE + this.hookSum('burnDamage', pokemon);
                 pokemon.damage += burn;
                 this.log(`${name}はやけどで${burn}ダメージ`);
-                if (this.flipCoin()) {
+                if (this.flipCoin(null)) {
                     pokemon.burned = false;
                     this.log(`${name}のやけどが治った`);
                 }
             }
-            if (pokemon.rotation === 'asleep' && this.flipCoin()) {
+            // ねむりで投げるコインが増えていたら（sleepCoins）、すべてオモテのときだけ回復する
+            if (pokemon.rotation === 'asleep' && Array.from({ length: pokemon.sleepCoins ?? 1 }, () => this.flipCoin(null)).every(Boolean)) {
                 pokemon.rotation = null;
                 this.log(`${name}は目を覚ました`);
             }
@@ -383,7 +385,11 @@ export default class Game {
             if (player.id !== this.current) {
                 player.knockedOutOnOpponentTurn = this.turn;
                 if (this.resolvingAttack) {
-                    if (player.knockedOutByAttackTurn !== this.turn) player.knockedOutByAttackNames = [];
+                    if (player.knockedOutByAttackTurn !== this.turn) {
+                        player.knockedOutByAttackNames = [];
+                        player.knockedOutByAttackTypes = [];
+                    }
+                    player.knockedOutByAttackTypes.push(...this.typesOf(pokemon));
                     player.knockedOutByAttackTurn = this.turn;
                     player.knockedOutByAttackNames.push(card.name);
                 }
@@ -489,7 +495,7 @@ export default class Game {
     //   { type: 'useStadium' }                スタジアムの効果を使う
     //     useAbility の from：'tool' なら、どうぐで使えるようになった特性（VSTARパワー）
     //   { type: 'retreat', target }           にげる（target は入れ替えるベンチポケモン）
-    //   { type: 'attack', index }             バトルポケモンのワザを使う（番が終わる）
+    //   { type: 'attack', index, pokemon }    バトルポケモンのワザを使う（番が終わる）。pokemon は、ベンチから使えるワザを使うベンチポケモン
     //   { type: 'endTurn' }                   番を終える
     //   { type: 'answer', answer }            選択に答える（cards・pokemon・choose はインデックスの配列、confirm は真偽値）
     //   { type: 'concede' }                   降参する（相手の勝ちで決着する）
@@ -512,7 +518,7 @@ export default class Game {
             case 'useDiscardAction': accepted = this.run(main() ?? this.checkDiscardAction(player, command.uid), () => this.useDiscardAction(player, command.uid)); break;
             case 'useStadium': accepted = this.run(main() ?? this.checkStadium(player), () => this.useStadium(player)); break;
             case 'retreat': accepted = this.run(main() ?? this.checkRetreat(player, command.target), () => this.retreat(player, command.target)); break;
-            case 'attack': accepted = this.run(main() ?? this.checkAttack(player, command.index), () => this.attack(player, command.index)); break;
+            case 'attack': accepted = this.run(main() ?? this.checkAttack(player, command.index, command.pokemon), () => this.attack(player, command.index, command.pokemon)); break;
             case 'endTurn': accepted = this.run(main(), () => this.endTurn()); break;
             case 'answer': accepted = this.run(this.checkAnswer(player, command.answer), () => this.resolvePrompt(command.answer)); break;
             case 'concede': accepted = this.run(this.phase === 'end' ? 'もう決着しています' : null, () => this.endGame(this.opponentOf(player).id, 'concede', `${player.name}は降参した`)); break;
@@ -724,10 +730,16 @@ export default class Game {
         return null;
     }
 
-    checkAttack(player, index) {
-        const active = player.active;
+    // ワザを使うポケモン（from がベンチポケモンならそれ。指定がなければバトルポケモン）
+    attackerOf(player, from) {
+        return from === undefined || from === null ? player.active : this.inPlay(player).find(pokemon => pokemon.id === from) ?? null;
+    }
+
+    checkAttack(player, index, from) {
+        const active = this.attackerOf(player, from);
         const attack = active && this.attacksOf(active)[index];
         if (!attack) return 'ワザを選んでください';
+        if (active !== player.active && !attack.fromBench) return 'このワザは、ベンチからは使えません';
         if (this.turn === 1 && !attack.firstTurnOk && !this.hookAny('allowFirstTurnAttack', player, active, attack)) return '先攻の最初の番はワザを使えません';
         if (attack.vstarPower && player.vstarUsed) return 'VSTARパワーは、対戦中に1回しか使えません';
         // ねむり・マヒでもワザが使えるどうぐ（フック ignoreAttackConditions）
@@ -836,6 +848,7 @@ export default class Game {
                 if (!target.tool) target.tool = inst;
                 else if (!target.tool2) target.tool2 = inst;
                 else target.extraTools.push(inst);
+                target.toolFromHandTurn = this.turn; // 「この番、手札からどうぐをつけていたなら」
                 this.log(`${this.topCard(target).name}に${card.name}をつけた`);
                 return;
             }
@@ -990,8 +1003,8 @@ export default class Game {
         });
     }
 
-    attack(player, index) {
-        const attacker = player.active;
+    attack(player, index, from) {
+        const attacker = this.attackerOf(player, from);
         const attack = this.attacksOf(attacker)[index];
         if (attack.vstarPower) player.vstarUsed = true;
         this.turnState.attacked = true;
@@ -1111,7 +1124,8 @@ export default class Game {
                 .filter(effect => !effect.attack || effect.attack === ctx.attack?.name)
                 .reduce((sum, effect) => sum + effect.amount, 0);
         }
-        if (isActive) {
+        // benchWeakness：ベンチでも弱点・抵抗力を計算するワザ
+        if (isActive || ctx.benchWeakness) {
             const attackerTypes = this.typesOf(ctx.attacker);
             const weakness = this.weaknessOf(target);
             if (weakness && attackerTypes.includes(weakness) && !ctx.ignoreWeakness && !this.hasEffect(target, 'noWeakness')) damage *= this.hookAny('weaknessMultiplier', ctx, target) ?? WEAKNESS_MULTIPLIER;
@@ -1141,6 +1155,11 @@ export default class Game {
         if (opposing && damage > 0) {
             const log = target.damageTakenLog;
             target.damageTakenLog = { turn: this.turn, amount: (log?.turn === this.turn ? log.amount : 0) + damage };
+        }
+        // この番に「れんげき」のワザのダメージを受けたら、きぜつする（にげきひっさつ）
+        if (damage > 0 && attackerCard.strike === 'rapid' && this.effectsOf(target, 'rapidDoom').some(effect => effect.turn === this.turn)) {
+            target.damage = Math.max(target.damage, this.maxHp(target));
+            this.log(`${card.name}は、にげきひっさつの効果できぜつする`);
         }
         // ダメージの計算が終わった後（0でも呼ぶ。きのみのように、働いた後にトラッシュするカードのため）
         if (opposing) this.hookAll('afterAttackDamage', ctx, target, damage);
@@ -1273,6 +1292,7 @@ export default class Game {
         }
         if (condition === 'poisoned' || condition === 'burned') pokemon[condition] = true;
         else pokemon.rotation = condition;
+        if (condition === 'asleep') delete pokemon.sleepCoins; // 新しいねむりは、コイン1回にもどる
         if (condition === 'confused') pokemon.confusionDamage = null; // こんらんでのせるダメージ（null なら30。効果で変わる）
         this.log(`${this.topCard(pokemon).name}は${CONDITION_NAMES[condition]}になった`);
     }
@@ -1726,9 +1746,11 @@ export default class Game {
         return drawn.length;
     }
 
-    flipCoin() {
+    // thrower は投げる人（既定は手番の人。ポケモンチェックは null）。「投げるコインはすべてウラ」の効果は、本人の番に投げるコインだけ
+    flipCoin(thrower = this.players[this.current]) {
         this.coinFlips = (this.coinFlips ?? 0) + 1; // 投げた回数（コインを投げなおす効果のため）
-        const heads = this.random() < 0.5;
+        const tails = thrower?.id === this.current && thrower.effects.some(effect => effect.kind === 'coinsTails' && effect.untilTurn === this.turn);
+        const heads = this.random() < 0.5 && !tails;
         this.log(`コイン：${heads ? 'オモテ' : 'ウラ'}`);
         this.event('coin', { heads });
         return heads;
@@ -1914,7 +1936,8 @@ export default class Game {
     weaknessOf(pokemon) {
         const override = this.hookAny('weaknessOverride', pokemon);
         if (override === 'none') return null;
-        return override ?? this.topCard(pokemon).weakness;
+        // ワザの効果で、弱点のタイプが変わっていることがある（きょうふをきざむ）
+        return override ?? this.effectsOf(pokemon, 'weaknessIs').at(-1)?.type ?? this.topCard(pokemon).weakness;
     }
 
     // 特性がなくなっているか（ポケモンについている効果か、ほかのカードの効果で）
@@ -2328,6 +2351,9 @@ export default class Game {
         const attacks = player.active ? this.attacksOf(player.active) : [];
         actions.reasons.attacks = attacks.map((_, index) => this.checkAttack(player, index) ?? null);
         actions.attacks = actions.reasons.attacks.map(reason => !reason);
+        // ベンチから使えるワザ（{ pokemon, index, reason }。reason が null なら使える）
+        actions.benchAttacks = player.bench.flatMap(pokemon => this.attacksOf(pokemon).flatMap((attack, index) => (attack.fromBench
+            ? [{ pokemon: pokemon.id, index, reason: this.checkAttack(player, index, pokemon.id) ?? null }] : [])));
         actions.retreat = player.bench.map(pokemon => pokemon.id).filter(id => !this.checkRetreat(player, id));
         if (actions.retreat.length === 0) actions.reasons.retreat = this.checkRetreat(player, player.bench[0]?.id);
         // 特性を使うボタンがあるはずのポケモンだけ、使えない理由を残す

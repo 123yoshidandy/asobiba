@@ -22,7 +22,7 @@ export const COMMAND_FIELDS = {
     useDiscardAction: ['uid'],
     useStadium: [],
     retreat: ['target'],
-    attack: ['index'],
+    attack: ['index', 'pokemon'],
     endTurn: [],
     concede: [],
     answer: ['answer']

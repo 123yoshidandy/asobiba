@@ -604,7 +604,7 @@ export const ABILITY_EFFECTS = {
             preventKnockout: (game, source, pokemon, player, { byAttack }) => {
                 if (pokemon !== source.pokemon || !byAttack || !lastAttackDamage(game, pokemon)) return false;
                 game.log(`${source.card.name}の特性「ふんばりボディ」`);
-                if (!game.flipCoin()) return false;
+                if (!game.flipCoin(source.player)) return false;
                 pokemon.damage = game.maxHp(pokemon) - 10;
                 game.log(`${source.card.name}はきぜつせず、残りHP10で場に残った`);
                 return true;
@@ -978,7 +978,7 @@ export const ABILITY_EFFECTS = {
             onKnockout: (game, source, pokemon, player) => {
                 if (player === source.player || player.active !== pokemon || !isFirstHolder(game, source)) return;
                 game.log(`${source.card.name}の特性「ワンダーキッス」`);
-                if (!game.flipCoin()) return;
+                if (!game.flipCoin(source.player)) return;
                 const taken = source.player.prizes.splice(0, 1);
                 if (taken.length === 0) return;
                 source.player.hand.push(...taken);

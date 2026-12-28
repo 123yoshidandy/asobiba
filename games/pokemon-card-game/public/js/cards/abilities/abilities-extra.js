@@ -231,7 +231,7 @@ form(/^このポケモンがいるかぎり、エネルギーがついている�
     passive({ preventEffects: (game, source, ctx, target) => mine(game, source, target) && hasEnergy(game, target) }));
 
 // --- コインでダメージを受けない ---
-const coinGuard = when => passive({ preventDamage: (game, source, ctx, target) => when(game, source, target) && game.flipCoin() });
+const coinGuard = when => passive({ preventDamage: (game, source, ctx, target) => when(game, source, target) && game.flipCoin(source.player) });
 form(/^このポケモンがワザのダメージを受けるとき、自分はコインを1回投げる。オモテなら、このポケモンはそのダメージを受けない。$/, () =>
     coinGuard((game, source, target) => target === source.pokemon));
 form(/^このポケモンがこんらんなら、このポケモンがワザのダメージを受けるとき、自分はコインを1回投げる。オモテなら、このポケモンはそのダメージを受けない。$/, () =>
@@ -384,7 +384,7 @@ form(/^このポケモンのHPがまんたんの状態で、相手のポケモ�
     hitBack((game, target, damage) => hpLeft(game, target) <= 0 && target.damage === damage, counterAttacker(Number(m[1]))));
 form(/^このポケモンが、バトル場で相手のポケモンからワザのダメージを受けてきぜつしたとき、自分はコインを1回投げる。オモテなら、ワザを使ったポケモンをきぜつさせる。$/, () =>
     hitBack(knockedInActive, (game, source, ctx) => {
-        if (game.flipCoin() && canTouch(game, ctx.attacker, 'counters')) game.putDamage(ctx.attacker, Math.max(0, hpLeft(game, ctx.attacker)));
+        if (game.flipCoin(source.player) && canTouch(game, ctx.attacker, 'counters')) game.putDamage(ctx.attacker, Math.max(0, hpLeft(game, ctx.attacker)));
     }));
 form(/^このポケモンが、バトル場で相手のポケモンからワザのダメージを受けたとき、このポケモンに「ポケモンのどうぐ」がついているなら、ワザを使ったポケモンにダメカンを(\d+)個のせる。$/, m =>
     hitBack((game, target) => inActive(game, target) && Boolean(target.tool), counterAttacker(Number(m[1]))));
@@ -429,19 +429,19 @@ form(/^このポケモンが、バトル場で相手のポケモンからワザ�
     }));
 
 const fewerPrizes = (when, amount) => passive({
-    prizeModifier: (game, source, pokemon, player, info) => (pokemon === source.pokemon && when(game, pokemon, info) ? -amount : 0)
+    prizeModifier: (game, source, pokemon, player, info) => (pokemon === source.pokemon && when(game, pokemon, info, source.player) ? -amount : 0)
 });
 form(/^このポケモンが、相手の「ポケモンV」からワザのダメージを受けてきぜつしても、相手はサイドをとれない。$/, () =>
     fewerPrizes((game, pokemon, { byAttack }) => byAttack && Boolean(game.currentAttack) && isV(top(game, game.currentAttack.attacker)), 9));
 form(/^このポケモンがねむりなら、相手のポケモンからワザのダメージを受けてきぜつしても、相手はサイドをとれない。$/, () =>
     fewerPrizes((game, pokemon, { byAttack }) => byAttack && game.hasCondition(pokemon, 'asleep'), 9));
-form(/^このポケモンがきぜつしたとき、自分はコインを1回投げる。オモテなら、相手はサイドをとれない。$/, () => fewerPrizes(game => game.flipCoin(), 9));
+form(/^このポケモンがきぜつしたとき、自分はコインを1回投げる。オモテなら、相手はサイドをとれない。$/, () => fewerPrizes((game, pokemon, info, owner) => game.flipCoin(owner), 9));
 form(/^このポケモンが、バトル場できぜつしたとき、自分はコインを1回投げる。オモテなら、とられるサイドは1枚少なくなる。$/, () =>
-    fewerPrizes((game, pokemon) => inActive(game, pokemon) && game.flipCoin(), 1));
+    fewerPrizes((game, pokemon, info, owner) => inActive(game, pokemon) && game.flipCoin(owner), 1));
 form(/^このポケモンが、ワザのダメージを受けてきぜつするとき、自分はコインを1回投げる。オモテなら、このポケモンはきぜつせず、残りHPが「10」の状態で場に残る。$/, () =>
     passive({
         preventKnockout: (game, source, pokemon, player, { byAttack }) => {
-            if (pokemon !== source.pokemon || !byAttack || !game.flipCoin()) return false;
+            if (pokemon !== source.pokemon || !byAttack || !game.flipCoin(source.player)) return false;
             pokemon.damage = game.maxHp(pokemon) - 10;
             return true;
         }

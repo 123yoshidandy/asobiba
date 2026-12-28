@@ -5,6 +5,7 @@
  * プレイヤーにかかる効果のフックで働かせる（lasting）
  */
 
+import { createRandom } from '../random.js';
 import { useAttackAsThis, avoidDead } from './attack-overrides-a.js';
 import { extraPrizesOnKnockout } from './attack-overrides-v.js';
 
@@ -1484,3 +1485,88 @@ function evolveFromDeck(ctx, count, { upTo = false } = {}) {
 }
 
 TEXT_ATTACKS['コインを1回投げオモテなら、特殊状態の中から1つを選び、相手のバトルポケモンをその状態にする。'] = TEXT_ATTACKS['コインを1回投げオモテなら、特殊状態の中から1つ選び、相手のバトルポケモンをその状態にする。'];
+
+// ===== 特別な仕組みのワザ（ここの効果は、付けた目印があるときだけ、本体の動きを変える） =====
+
+// このねむりで投げるコインは2回になり、すべてオモテが出ないと回復しない
+function deepSleep(ctx, pokemon) {
+    ctx.game.addCondition(pokemon, 'asleep');
+    if (pokemon.rotation === 'asleep') pokemon.sleepCoins = 2;
+}
+TEXT_ATTACKS['このポケモンをねむりにする。このねむりで投げるコインは2回になり、すべてオモテが出ないと回復しない。'] = { after: ctx => deepSleep(ctx, ctx.attacker) };
+TEXT_ATTACKS['相手のバトルポケモンをねむりにする。このねむりで投げるコインは2回になり、すべてオモテが出ないと回復しない。'] = {
+    after: ctx => { if (canAffect(ctx, ctx.defender, 'condition')) deepSleep(ctx, ctx.defender); }
+};
+
+TEXT_ATTACKS['相手のポケモン1匹に、60ダメージ。このワザのダメージは、ベンチでも弱点・抵抗力を計算する。'] = {
+    after: ctx => ctx.game.promptPokemon({
+        player: ctx.player, pokemon: ctx.game.inPlay(ctx.opponent), min: 1, max: 1, title: '60ダメージを与えるポケモンを選ぶ', purpose: 'snipe-target', amount: 60,
+        callback: ([target]) => {
+            ctx.benchWeakness = true;
+            ctx.game.dealAttackDamage(ctx, target, 60);
+        }
+    }),
+    expected: () => 60
+};
+
+TEXT_ATTACKS['次の自分の番、このワザを受けたポケモンは、「れんげき」のポケモンからワザのダメージを受けたらきぜつする。'] = {
+    after: ctx => {
+        const turn = ctx.game.turn + 2;
+        if (canAffect(ctx, ctx.defender, 'effect')) ctx.game.addEffect(ctx.defender, 'rapidDoom', turn, { turn });
+    }
+};
+
+TEXT_ATTACKS['次の自分の番の終わりまで、このワザを受けたポケモンの弱点は[D]タイプになる。［弱点は「×2」でダメージ計算をする。］'] = {
+    after: ctx => { if (canAffect(ctx, ctx.defender, 'effect')) ctx.game.addEffect(ctx.defender, 'weaknessIs', ctx.game.turn + 2, { type: 'darkness' }); }
+};
+
+TEXT_ATTACKS['自分のベンチのポケモンの数×20ダメージ追加。このワザのダメージは弱点を計算しない。'] = {
+    before: ctx => {
+        ctx.damage += ctx.player.bench.length * 20;
+        ctx.ignoreWeakness = true;
+    },
+    expected: ctx => ctx.damage + ctx.player.bench.length * 20
+};
+
+TEXT_ATTACKS['次の相手の番、相手が投げるコインは、すべてウラとしてあつかう。'] = {
+    after: ctx => ctx.game.addPlayerEffect(ctx.opponent, 'coinsTails', ctx.game.turn + 1)
+};
+
+TEXT_ATTACKS['このワザは、このポケモンがベンチにいても使える。'] = { fromBench: true };
+
+const costUpTwo = {
+    after: ctx => { if (canAffect(ctx, ctx.defender, 'effect')) ctx.game.addEffect(ctx.defender, 'attackCostUp', ctx.game.turn + 1, { amount: 2 }); }
+};
+TEXT_ATTACKS['次の相手の番、このワザを受けたポケモンは、ワザを使うためのエネルギーが、エネルギー2個ぶん多くなる。'] = costUpTwo;
+
+TEXT_ATTACKS['前の相手の番に、ワザのダメージで、自分の{F}ポケモンがきぜつしていたなら、120ダメージ追加。'] = bonus(ctx =>
+    ctx.player.knockedOutByAttackTurn === ctx.game.turn - 1 && ctx.player.knockedOutByAttackTypes.includes('fighting'), 120);
+
+TEXT_ATTACKS['この番、手札からこのポケモンに「ポケモンのどうぐ」をつけていたなら、70ダメージ追加。'] = bonus(ctx => ctx.attacker.toolFromHandTurn === ctx.game.turn, 70);
+
+// ジャンケンは、使った人・相手の順に選び、両方が出そろうまで何も記録に出さない（相手の画面には「選んでいます」とだけ出る）
+const JANKEN = ['グー', 'チョキ', 'パー'];
+function janken(ctx, win) {
+    const { game, player, opponent } = ctx;
+    const choose = (chooser, done) => game.promptChoose({
+        player: chooser, options: [...JANKEN], min: 1, max: 1, title: 'ジャンケン：出す手を選ぶ', purpose: 'janken',
+        // CPU の手は、相手の手と関係なく決める（対戦の乱数は進めない）
+        cpuAnswer: g => [Math.floor(createRandom((Math.imul(g.seed ^ 0x6a09e667, 31) + g.promptCount * 7919 + chooser.id) >>> 0)() * 3)],
+        callback: ([index]) => done(index)
+    });
+    choose(player, mine => choose(opponent, theirs => {
+        game.log(`ジャンケン：${player.name}は${JANKEN[mine]}、${opponent.name}は${JANKEN[theirs]}`);
+        if (mine === theirs) {
+            game.log('あいこ。もう一度');
+            janken(ctx, win);
+        } else if ((mine + 1) % 3 === theirs) {
+            game.log(`${player.name}の勝ち`);
+            win();
+        } else {
+            game.log(`${opponent.name}の勝ち`);
+        }
+    }));
+}
+TEXT_ATTACKS['相手プレイヤーとジャンケンをし、自分が勝ったなら、次の相手の番、このポケモンはワザのダメージや効果を受けない。'] = {
+    after: ctx => janken(ctx, () => ctx.game.addEffect(ctx.attacker, 'preventAll', ctx.game.turn + 1))
+};

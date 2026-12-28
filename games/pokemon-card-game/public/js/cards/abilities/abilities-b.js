@@ -466,7 +466,7 @@ export const ABILITY_EFFECTS = {
         type: 'passive',
         hooks: {
             // preventDamage は、ワザのダメージを与えるときだけ呼ばれるので、ここでコインを投げる
-            preventDamage: (game, source, ctx, target) => target === source.pokemon && game.flipCoin()
+            preventDamage: (game, source, ctx, target) => target === source.pokemon && game.flipCoin(source.player)
         }
     },
     'ゴミダウナー': {

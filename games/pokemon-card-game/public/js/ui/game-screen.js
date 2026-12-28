@@ -117,7 +117,8 @@ export default class GameScreen {
             case 'useDiscardAction': return 'トラッシュのカードの効果を使う';
             case 'retreat': return 'にげる';
             case 'attack': {
-                const attack = me.active?.top ? getCard(me.active.top).attacks?.[c.index] : null;
+                const user = c.pokemon === undefined ? me.active : me.bench.find(pokemon => pokemon.id === c.pokemon);
+                const attack = user?.top ? getCard(user.top).attacks?.[c.index] : null;
                 return attack?.name ? `ワザ「${attack.name}」` : 'ワザを使う';
             }
             case 'endTurn': return '番を終える';
@@ -132,7 +133,7 @@ export default class GameScreen {
         const view = this.view;
         const legal = view?.legal;
         const me = view?.players[view.viewerId];
-        const canAttack = legal?.attacks?.some(Boolean);
+        const canAttack = legal?.attacks?.some(Boolean) || legal?.benchAttacks?.some(entry => !entry.reason);
         const canAttach = (me?.hand ?? []).some(inst => legal?.hand[inst.uid] && getCard(inst.id).kind === 'energy');
         if (!canAttack && !canAttach) return this.send({ type: 'endTurn' });
         showConfirm($('confirm'), {
@@ -328,9 +329,13 @@ export default class GameScreen {
         const isActive = owner.active?.id === id;
         // 自分のポケモンで、使えないワザ・にげる・特性があれば、その理由を添える（判定は本体のものを使う）
         const reasons = legal?.reasons;
-        const attacks = isActive ? [...getCard(pokemon.top).attacks ?? [], ...pokemon.extraAttacks ?? []] : [];
+        // ベンチから使えるワザ（ディメンションハンド）は、ベンチのポケモンからも使える
+        const benched = isActive ? [] : (legal?.benchAttacks ?? []).filter(entry => entry.pokemon === id);
+        const allAttacks = [...getCard(pokemon.top).attacks ?? [], ...pokemon.extraAttacks ?? []];
+        const attacks = isActive ? allAttacks : [];
         const note = reasons ? blockedNote({
-            attacks: attacks.map((attack, index) => ({ name: attack.name, reason: reasons.attacks[index] })),
+            attacks: [...attacks.map((attack, index) => ({ name: attack.name, reason: reasons.attacks[index] })),
+                ...benched.map(entry => ({ name: allAttacks[entry.index].name, reason: entry.reason }))],
             retreat: isActive ? reasons.retreat : null,
             abilities: [
                 { name: '特性', reason: reasons.abilities?.[id] },
@@ -342,13 +347,13 @@ export default class GameScreen {
             pokemon,
             note,
             actions: {
-                attacks: isActive ? legal?.attacks : null,
+                attacks: isActive ? legal?.attacks : allAttacks.map((_, index) => benched.some(entry => entry.index === index && !entry.reason)),
                 retreat: isActive && legal?.retreat.length > 0,
                 ability: legal?.abilities.includes(id),
                 toolAbility: legal?.toolAbilities?.includes(id)
             },
             onToolAbility: () => this.send({ type: 'useAbility', target: id, from: 'tool' }),
-            onAttack: index => this.send({ type: 'attack', index }),
+            onAttack: index => this.send(isActive ? { type: 'attack', index } : { type: 'attack', index, pokemon: id }),
             onAbility: () => this.send({ type: 'useAbility', target: id }),
             onRetreat: () => {
                 const targets = legal.retreat;
@@ -417,7 +422,7 @@ export default class GameScreen {
         $('end-turn').disabled = !view.legal?.endTurn || Boolean(prompt);
         $('end-turn').classList.toggle('recommended', hint?.type === 'endTurn');
         // ワザ・にげる・特性は、自分のバトル場（にげる・特性は対象）のポケモンを光らせる
-        const hintTarget = hint && (hint.target ?? (['attack', 'retreat'].includes(hint.type) ? me.active?.id : undefined));
+        const hintTarget = hint && (hint.target ?? (['attack', 'retreat'].includes(hint.type) ? hint.pokemon ?? me.active?.id : undefined));
         if (hintTarget !== undefined) document.querySelector(`#my-side [data-pokemon="${hintTarget}"], #opp-side [data-pokemon="${hintTarget}"]`)?.classList.add('recommended');
         const log = $('log');
         log.innerHTML = view.log.slice(-40).map(text => `<li class="${text.startsWith('—') ? 'log-turn' : ''}">${escapeHtml(text)}</li>`).join('');
@@ -537,7 +542,8 @@ export default class GameScreen {
         const tile = (pokemon, active) => {
             const classes = [];
             if (highlight.has(pokemon.id)) classes.push('target');
-            const canAct = legal && ((active && (legal.attacks.some(Boolean) || legal.retreat.length)) || legal.abilities.includes(pokemon.id) || legal.toolAbilities?.includes(pokemon.id));
+            const canAct = legal && ((active && (legal.attacks.some(Boolean) || legal.retreat.length)) || legal.abilities.includes(pokemon.id) || legal.toolAbilities?.includes(pokemon.id)
+                || legal.benchAttacks?.some(entry => entry.pokemon === pokemon.id && !entry.reason));
             if (canAct && !highlight.size) classes.push('playable');
             return `<div class="slot ${active ? 'slot-active' : 'slot-bench'} ${classes.join(' ')}">${pokemonTile(pokemon, { active })}</div>`;
         };
