@@ -237,6 +237,8 @@ function startCpuMatch() {
     startLoop();
 }
 
+const RESULT_DELAY_MS = 900; // 決着から、CPU 対戦の結果を出すまで
+
 function stepCpuMatch() {
     if (countdown > 0) {
         countdown--;
@@ -254,7 +256,12 @@ function stepCpuMatch() {
     // ログインしていれば、結果を記録する（オンライン対戦はサーバーが記録する。id は盤面のシードから作り、同じ対戦を2回数えない）
     recordResult({ game: 'panel-de-pon', id: `panel-de-pon-${cpuSeed}`, outcome: resultTitle === 'WIN' ? 'win' : resultTitle === 'LOSE' ? 'loss' : 'draw' });
     playResult(resultTitle);
-    showVersusResult(resultTitle, `${cpuWins[0]} - ${cpuWins[1]}`, { labels: { rematch: 'もう一度', room: 'タイトルへ' } });
+    // 最後の盤が見えるよう、少し間を置いてから結果を出す
+    const match = cpuMatch;
+    const title = resultTitle;
+    setTimeout(() => {
+        if (scene === 'gameover' && cpuMatch === match) showVersusResult(title, `${cpuWins[0]} - ${cpuWins[1]}`, { labels: { rematch: 'もう一度', room: 'タイトルへ' } });
+    }, RESULT_DELAY_MS);
 }
 
 // ===== オンライン対戦 =====
