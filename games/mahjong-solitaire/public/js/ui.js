@@ -278,18 +278,18 @@ export default class UI {
         if (!raw) return this.refreshTitle();
         const game = replayDuel(raw);
         if (game.over) return this.startDuel(raw);
-        this.openDuel(game, { foe: normalizeFoe(raw.foe) }, false);
+        this.openDuel(game, { foe: normalizeFoe(raw.foe), counted: raw.counted === true }, false);
     }
 
     // 対戦の盤を出す。online があれば、サーバーの局面（自分の席 seat・名前 names・操作を送る send）
-    openDuel(game, { foe = 'human', online = null }, fresh) {
+    openDuel(game, { foe = 'human', online = null, counted = false }, fresh) {
         this.closeDialogs();
         this.cancelResult?.();
         this.stopTimer();
         clearTimeout(this.cpuTimer);
         this.autoToken++;
         this.setLocked(false);
-        this.session = { mode: 'duel', online: Boolean(online), net: online, foe, seed: game.seed, layout: game.layout, maxShuffles: 0, elapsed: 0, hints: 0, done: game.over };
+        this.session = { mode: 'duel', online: Boolean(online), net: online, foe, seed: game.seed, layout: game.layout, maxShuffles: 0, elapsed: 0, hints: 0, done: game.over, counted };
         this.game = game;
         this.selected = null;
         this.clearHint();
@@ -380,6 +380,7 @@ export default class UI {
         const game = this.game;
         if (this.session.online || !game.commands.length) return;
         clearTimeout(this.cpuTimer);
+        this.cancelResult?.();   // 終局の直後に戻したとき、戻した盤の上に結果を出さない
         let commands = game.commands;
         let before;
         do {
@@ -405,8 +406,10 @@ export default class UI {
         s.done = true;
         const me = s.online ? s.net.seat : 0;
         const mine = s.online || s.foe !== 'human';
-        if (!s.online) {
-            saveResume('duel', null);
+        if (!s.online) saveResume('duel', null);
+        // 成績は1局に1回（終局のあとに戻して打ち直しても、足さない）
+        if (!s.online && !s.counted) {
+            s.counted = true;
             if (mine) {
                 const stats = load('duelStats') ?? {};
                 const row = stats[s.foe] ?? { played: 0, won: 0 };
@@ -667,7 +670,7 @@ export default class UI {
         if (!s || !this.game || s.done || s.online) return;
         if (s.mode === 'duel') {
             const { seed, layout, first, commands } = this.game;
-            if (commands.length) saveResume('duel', { seed, layout, first, commands, foe: s.foe });
+            if (commands.length) saveResume('duel', { seed, layout, first, commands, foe: s.foe, ...(s.counted && { counted: true }) });
             return;
         }
         if (this.timerSince !== null) {
