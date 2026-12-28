@@ -2414,6 +2414,11 @@ body.is-top {
     .game-board .cell { width: min(50px, calc((100dvh - 130px) / 7)); height: min(50px, calc((100dvh - 130px) / 7)); }
 }
 
+/* 高さ 375px などでは、ピースを小さくして下が切れないようにする */
+@media (orientation: landscape) and (max-height: 389px) {
+    .game-container > .blocks-container { --block-cell: 19px; }
+}
+
 /* title-bar（タイトル画面の上部バー。全ゲーム共通の書き方） */
 #screen-title:not([hidden]) { padding-top: 54px; }
 .title-bar { position: fixed; z-index: 30; top: calc(6px + env(safe-area-inset-top, 0px)); left: max(calc(8px + env(safe-area-inset-left, 0px)), calc(50vw - 320px)); right: max(calc(8px + env(safe-area-inset-right, 0px)), calc(50vw - 320px)); height: 44px; box-sizing: border-box; padding: 0 2px; border-radius: 12px; background: rgba(0, 0, 0, .25); display: flex; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none; }

@@ -275,6 +275,16 @@ button:disabled { opacity: .4; cursor: default; }
     #screen-game .hidden-die { width: 20px; height: 20px; }
 }
 
+/* 幅の狭い横向き（667×375 など）：右の列を広げ、ダイスの欄はマスのすぐ下から置く。コーヒーの行は折り返す */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 760px) {
+    #screen-game { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
+    #screen-game .columns { grid-template-columns: auto auto; justify-content: space-between; grid-row: 2 / span 3; gap: 4px; }
+    #screen-game .col { gap: 1px; padding: 2px 4px 3px; }
+    #screen-game .coffee-row { flex-wrap: wrap; row-gap: 2px; }
+    #screen-game > .tray { grid-row: 5 / span 2; gap: 4px; padding: 2px 6px; }
+    #screen-game .tray .chip { height: 40px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
 }
