@@ -5,7 +5,8 @@
  *       （1マス埋めると −2 を避けられる。進むと1マスにつきボタン1つなので、時間1をボタン1と見なす）
  *       置き場所の良さも少し足し、いちばん高いものが「進む」より良ければ買う
  * 置く：キルトの縁やほかのパッチに接するほど良く、1マスだけ孤立した空きを作るほど悪い
- * 強すぎないように、人間らしい見落とし（パッチや置き場所を見ない）と見積もりのぶれを入れる。
+ * つよい（strong）は、この見積もりを使わず、相手の手も含めて先まで読む（search.js）
+ * ふつうとやさしいは、強すぎないように、人間らしい見落とし（パッチや置き場所を見ない）と見積もりのぶれを入れる。
  * やさしい（easy）は、1手ごとに85% は打てる手からでたらめに選び、残りの15% だけふつうの判断をする。
  * CPU の判断には、ゲームの乱数を使わない（状態から作った別の乱数を使う）
  */
@@ -15,12 +16,13 @@ import {
 } from './game.js';
 import { PATCHES } from './patches.js';
 import { createRandom } from './random.js';
+import { searchCommand } from './search.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export const CPU_STYLES = {
     easy: { overlook: 0.15, noise: 1.2, randomRate: 0.85 },
     normal: { overlook: 0.15, noise: 1.2 },
-    strong: { overlook: 0, noise: 0 } // 見落としもぶれもない。ヒントも同じ
+    strong: { search: { depth: 8, nodes: 6000 } } // 先まで読む。ヒントも同じ
 };
 
 // 画面で選ぶ強さ
@@ -126,6 +128,7 @@ function randomCommand(game, seat, random) {
 
 // CPU の手（操作）を決める
 export function chooseCommand(game, seat = game.current, style = CPU_STYLES.normal) {
+    if (style.search) return searchCommand(game, seat, style.search);
     const random = cpuRandom(game, seat);
     const quilt = game.players[seat].quilt;
     if (game.pendingLeather) return { type: 'leather', ...chooseLeather(quilt) };
@@ -159,7 +162,7 @@ export function runCpuStep(game, style = CPU_STYLES.normal) {
     return game.applyCommand(seat, { type: 'advance' });
 }
 
-// ヒント：人の番に、CPU（見落としもぶれもない強さ）が選ぶ手を返す。パッチワークに隠れた情報はない
+// ヒント：人の番に、つよい CPU が選ぶ手を返す。パッチワークに隠れた情報はない
 // 状態は変えず、ゲームの乱数も使わないので、記録の再現に影響しない
 export function suggest(game, seat) {
     if (game.phase === 'end' || game.current !== seat) return null;

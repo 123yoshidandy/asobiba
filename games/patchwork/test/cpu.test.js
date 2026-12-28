@@ -23,8 +23,8 @@ function wins(a, b, games) {
 describe('CPU', () => {
     it('強さの順：やさしい < ふつう < つよい', () => {
         expect(wins('easy', 'normal', 100)).toBeLessThan(0.15);
-        expect(wins('strong', 'normal', 150)).toBeGreaterThan(0.55);
-    });
+        expect(wins('strong', 'normal', 40)).toBeGreaterThan(0.85);
+    }, 60000);
 
     it('normalizeLevel：旧い id を読み替える', () => {
         expect(['hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong']);
@@ -35,7 +35,8 @@ describe('CPU', () => {
 
     for (const style of ['easy', 'normal', 'strong']) {
         it(`${style}：CPU だけの試合が最後まで進み、記録から再現できる`, () => {
-            for (let seed = 1; seed <= 25; seed++) {
+            // つよいは先まで読むので、局数を減らす
+            for (let seed = 1; seed <= (style === 'strong' ? 6 : 25); seed++) {
                 const game = new Game(CPUS(), { seed: seed * 31 });
                 let steps = 0;
                 while (isCpuTurn(game)) {
