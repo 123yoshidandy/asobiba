@@ -873,7 +873,7 @@ export default class UI {
         this.board.render(state, marks);
         if (this.homePending) {
             this.homePending = false;
-            this.board.home(state.units.find(u => u.seat === this.view.seat && u.kind === 'char')?.hex);
+            this.board.home(state.units.find(u => u.seat === this.view.you && u.kind === 'char')?.hex);
         }
     }
 
