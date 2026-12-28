@@ -649,3 +649,9 @@ button {
     .game .panel { height: 290px; }
     .tabs .tab { height: 30px; }
 }
+
+/* はじめの案内を出している間は、案内の分を地図だけから削らない。背の低い縦画面では、直前の出来事の行をたたみ、下の欄を少し低くする */
+@media (orientation: portrait) and (max-height: 700px) {
+    .game:has(> .fs-card) .news { display: none; }
+    .game:has(> .fs-card) .panel { height: 260px; }
+}
