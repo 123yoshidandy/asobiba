@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
 import { SPECIES } from '../public/js/data.js';
-import { forecast, dist } from '../public/js/rules.js';
+import { forecast, dist, planTactics } from '../public/js/rules.js';
 import { forecastText } from '../public/js/describe.js';
 import { createGameView, planAttack, rivalAttacks } from '../public/js/game-view.js';
 import { bestAction } from '../public/js/cpu-player.js';
@@ -11,7 +11,7 @@ import { put, faintAllBut } from './helpers.js';
 function duel(own, moves, foe, at = [[3, 8], [3, 6]]) {
     const team = (first, set) => [first, 'venusaur', 'snorlax', 'gengar', 'machamp', 'scizor']
         .map((id, i) => ({ id, moves: i === 0 && set ? set : [...SPECIES[id].set], rules: [], item: null }));
-    const game = new Game([{ name: 'A' }, { name: 'B' }], { seed: 5, map: 0, first: 0, rules: 5 });
+    const game = new Game([{ name: 'A' }, { name: 'B' }], { seed: 5, map: 0, first: 0, rules: 6 });
     expect(game.applyCommand(0, { type: 'team', team: team(own, moves) }), game.lastError).toBe(true);
     expect(game.applyCommand(1, { type: 'team', team: team(foe) }), game.lastError).toBe(true);
     for (const seat of [0, 1]) {
@@ -55,5 +55,24 @@ describe('手触りの直し', () => {
         const attacks = list.map(e => e.command).filter(c => c.target === 0);
         expect(attacks.length > 0).toBe(true);
         expect(attacks.every(c => c.move === 2)).toBe(true);
+    });
+});
+
+describe('版6の戦術ルール', () => {
+    const plan = (ver, foe, moves = ['surf', 'hydropump', 'icebeam', 'protect']) => {
+        const game = duel('blastoise', moves, foe);
+        game.ver = ver;
+        return planTactics(game, 0, 0, [{ cond: 'always', act: 'weakest' }]);
+    };
+
+    it('版5までは今までどおり打ち、版6は相手が回復する技を打たない', () => {
+        const water = ['surf', 'hydropump', 'protect', 'toxic'];
+        expect(plan(5, 'lapras', water).move).toBe(0);
+        expect(plan(6, 'lapras', water).move).toBe(null);
+        expect(plan(6, 'lapras').move).toBe(2);
+    });
+
+    it('ばけのかわは、はがしにいく', () => {
+        expect(plan(6, 'mimikyu').move === null).toBe(false);
     });
 });

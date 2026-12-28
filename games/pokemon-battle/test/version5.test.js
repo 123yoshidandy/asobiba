@@ -53,7 +53,7 @@ const put = (game, i, id, x, y, hp) => {
 
 describe('版5', () => {
     it('版4の対戦は、前と同じ結果になる。CPU は版5でも版4と同じ手を指す', () => {
-        expect(RULES_VERSION).toBe(5);
+        expect(RULES_VERSION).toBe(6);
         for (const [name, hash] of Object.entries(BEFORE4)) {
             const [level, seed] = name.split('/');
             expect(`${name} ${withOldSets(() => digest(4, Number(seed), level))}`).toBe(`${name} ${hash}`);

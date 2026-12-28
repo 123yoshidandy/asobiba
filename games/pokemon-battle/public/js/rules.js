@@ -268,8 +268,18 @@ function planSupport(s, seat, i, all) {
 // 行動 act を、操作 { to, move, target } にする（move・target が null なら待機）
 export function planAction(s, seat, i, act, cells = reachable(s, seat, i), all = attackOptions(s, seat, i, cells)) {
     const u = unitsOf(s, seat)[i];
-    const foes = enemiesOf(s, seat);
-    const options = all.filter(o => isAttack(u.moves[o.move]));
+    let foes = enemiesOf(s, seat);
+    let options = all.filter(o => isAttack(u.moves[o.move]));
+    // 版6：こうかのない攻撃（相手が回復するものを含む）は選ばず、傷つけられる相手を狙う。まもっている相手は今までどおり
+    if (verOf(s) >= 6) {
+        const works = (moveId, t, at) => {
+            const hit = strike(s, seat, u, t, moveId, ROLL_MAX, at);
+            return hit.damage > 0 || !!hit.veil; // ばけのかわは、はがすために当てる
+        };
+        options = options.filter(o => works(u.moves[o.move], unitsOf(s, 1 - seat)[o.target], o.to));
+        const hurtable = foes.filter(e => u.moves.some(m => isAttack(m) && works(m, e.u, u)));
+        if (hurtable.length) foes = hurtable;
+    }
     const cell = (c) => tieKey(s, seat, c);
     if (act === 'wait' || foes.length === 0) return stay(u);
     // 版5の2つは、狙える敵がいなければ null（戦術ルールは次の行へ）
