@@ -6,7 +6,7 @@
  * 状態は draft（戦術のオブジェクト）だけ。変えるたびに onChange で知らせる（続きからの保存）
  */
 
-import { ARMS, ARM_TYPES, HEIGHT, OVERLAP } from './arms.js';
+import { ARMS, ARM_TYPES, HEIGHT, OVERLAP, costOf } from './arms.js';
 import {
     CLASSES, NEAR_CLASSES, THREAT_DISTS, MONEY_STEP, MONEY_MAX, COUNT_MAX, LIFE_STEP, LIFE_MIN, LIFE_MAX, TIME_STEP, TIME_PICK_MAX,
     CHANCE_STEP, WAITS, UNITS, POSITIONS, ADVANCES, KEEP_FROM, KEEP_DISTS, LOW_LIFES, MAX_RULES, MAX_CONDS, MAX_FORMATIONS,
@@ -208,7 +208,7 @@ export function createEditor({ onChange = () => {}, onSound = () => {}, foe = ()
                 <div class="stepper"><button type="button" data-form="${i}" data-member="${j}" data-dy="-10" class="wide">−10</button><button type="button" data-form="${i}" data-member="${j}" data-dy="-1" aria-label="上へ">−</button><output>${m.y}</output><button type="button" data-form="${i}" data-member="${j}" data-dy="1" aria-label="下へ">＋</button><button type="button" data-form="${i}" data-member="${j}" data-dy="10" class="wide">＋10</button></div>
                 <button type="button" class="icon-button" data-form="${i}" data-member="${j}" data-remove="member" aria-label="外す" title="外す"${f.length <= 1 ? ' disabled' : ''}><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
             </div>${blocked[j] ? `<p class="note warn">！ ${ARMS[m.type].name}（高さ${m.y}）は上の兵器と近いので、ふつうは出撃しません。差を${OVERLAP + 1}以上に</p>` : ''}`).join('');
-            const cost = f.reduce((sum, m) => sum + ARMS[m.type].cost, 0);
+            const cost = costOf(f);
             return `<div class="formation${i === recommendedFormation ? ' recommended' : ''}">
                 <div class="formation-head"><span>${FORMATION_NAMES[i]}（${cost}）</span>
                     <button type="button" class="icon-button" data-form="${i}" data-remove="formation" aria-label="編成を消す" title="${used(i) ? '使っている行があるので消せません' : '編成を消す'}"${used(i) || i !== draft.formations.length - 1 ? ' disabled' : ''}><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>

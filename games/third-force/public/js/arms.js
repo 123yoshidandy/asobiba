@@ -26,6 +26,9 @@ export const ARMS = {
     bomber: { name: '爆撃機', short: '爆', onAir: true, vsEarth: false, vsAir: false, life: 200, attack: 100, range: 0, cooltime: 10, bullets: 4, speed: 2.0, cost: 2000, note: '撃てないが、速く飛んで陣地を攻撃する' }
 };
 
+// 並べた兵器 [{ type }…] の費用の合計
+export const costOf = (list) => list.reduce((sum, e) => sum + ARMS[e.type].cost, 0);
+
 // 敵陣に着くと陣地を攻撃する兵器
 export const RAIDERS = ['infantry', 'bomber'];
 

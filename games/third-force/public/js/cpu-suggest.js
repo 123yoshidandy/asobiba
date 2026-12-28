@@ -13,7 +13,7 @@ import {
     MAX_RULES, MONEY_MAX, COUNT_MAX, LIFE_STEP, LIFE_MIN, LIFE_MAX, TIME_PICK_MAX, CHANCE_STEP, THREAT_DISTS, WAITS,
     POSITIONS, ADVANCES, KEEP_DISTS, LOW_LIFES, lineHasThreat, normalizeTactic
 } from './rules.js';
-import { ARMS, ARM_TYPES } from './arms.js';
+import { ARMS, ARM_TYPES, costOf } from './arms.js';
 import { armName, unitName, condText, lineText, ADVANCE_NAMES, POSITION_NAMES, FORMATION_NAMES } from './rules-text.js';
 import { violations } from './challenges.js';
 
@@ -56,7 +56,8 @@ export function trial(tactic, opponent, seeds = 10) {
         if (battle.winner === side) result.wins++;
         else if (battle.winner === null) result.draws++;
         else result.losses++;
-        result.diff += battle.sides[side].life - battle.sides[1 - side].life;
+        // 画面の体力と同じく、0 より下は 0 にして差を取る
+        result.diff += Math.max(0, battle.sides[side].life) - Math.max(0, battle.sides[1 - side].life);
     });
     return result;
 }
@@ -153,9 +154,8 @@ export function candidates(tactic, condition = null, fired = null) {
             return;
         }
         const members = tactic.formations[act.i] ?? [];
-        const cost = (list) => list.reduce((sum, e) => sum + ARMS[e.type].cost, 0);
         tactic.formations.forEach((other, f) => {
-            if (f === act.i || (idle && !(cost(other) < cost(members)))) return;
+            if (f === act.i || (idle && !(costOf(other) < costOf(members)))) return;
             add({ kind: 'form', line: i, text: `${no}の${FORMATION_NAMES[act.i]}を${FORMATION_NAMES[f]}に変える`, detail }, (t) => { t.rules[i].act.i = f; });
         });
         for (const from of new Set(members.map((e) => e.type))) {

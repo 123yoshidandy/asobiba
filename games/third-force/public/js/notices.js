@@ -3,7 +3,7 @@
  * 出すのは、rules.js の評価から必ずそうなると言えるものだけ
  */
 
-import { ARMS, ARM_TYPES, HEIGHT, OVERLAP, MAX_TICKS, TICKS_PER_SECOND, START_LIFE } from './arms.js';
+import { ARMS, ARM_TYPES, HEIGHT, OVERLAP, MAX_TICKS, TICKS_PER_SECOND, START_LIFE, costOf } from './arms.js';
 
 const END_SECONDS = Math.floor(MAX_TICKS / TICKS_PER_SECOND);
 
@@ -44,7 +44,6 @@ function nearNotice(line) {
     return null;
 }
 
-const formationCost = (formation) => formation.reduce((sum, e) => sum + ARMS[e.type].cost, 0);
 const cheapest = Math.min(...ARM_TYPES.map((t) => ARMS[t].cost));
 
 // 1行の中身だけで分かる知らせ
@@ -56,7 +55,7 @@ function ownNotices(line, tactic) {
     else {
         const act = line.act;
         const cost = act.k === 'spawn' ? (act.unit === 'random' ? cheapest : ARMS[act.unit].cost)
-            : act.k === 'formation' ? formationCost(tactic.formations[act.i] ?? []) : 0;
+            : act.k === 'formation' ? costOf(tactic.formations[act.i] ?? []) : 0;
         if (cost > 0 && line.when.some((c) => c.k === 'money' && c.op === 'lt' && c.n <= cost)) out.push('お金が足りない条件なので、出撃しません');
     }
     if (line.when.some((c) => c.k === 'time' && c.op === 'lt' && c.n > END_SECONDS)) out.push(`対戦は${END_SECONDS}秒で終わるので、この時間の条件は効きません`);

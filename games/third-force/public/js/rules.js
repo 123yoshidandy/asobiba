@@ -9,7 +9,7 @@
  */
 
 import { normalizeBoost } from './boost.js';
-import { ARMS, ARM_TYPES, WIDTH, HEIGHT, FIRE_RANGE, OVERLAP, TICKS_PER_SECOND, canHit, BAND, bandsOf } from './arms.js';
+import { ARMS, ARM_TYPES, WIDTH, HEIGHT, FIRE_RANGE, OVERLAP, TICKS_PER_SECOND, canHit, BAND, bandsOf, costOf } from './arms.js';
 
 export const MAX_RULES = 12;
 export const MAX_CONDS = 2;
@@ -283,7 +283,7 @@ export function decideSpawns(tactic, env) {
             spawns = [{ type, y }];
         } else {
             const formation = tactic.formations[act.i];
-            const total = formation.reduce((sum, e) => sum + ARMS[e.type].cost, 0);
+            const total = costOf(formation);
             if (env.own.money < total) return { line: -1, spawns: [] };
             spawns = [];
             for (const e of formation) {

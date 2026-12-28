@@ -7,7 +7,7 @@ import { ARMS, ARM_TYPES } from './arms.js';
 import { armSvg } from './art.js';
 import { CPU_LEVELS, cpuTactic, normalizeLevel } from './cpu-tactics.js';
 import { STAGES, stageById, loadProgress, isOpen } from './stages.js';
-import { orderSpawn, createCommandBattle } from './command.js';
+import { orderSpawn, createCommandBattle, spendable } from './command.js';
 import { loadMarks, stageOfFoe } from './command-marks.js';
 import { normalizeTactic } from './rules.js';
 import { observe, summarize } from './report.js';
@@ -83,8 +83,7 @@ export function createCommandScreen({ start, settings, save, myTactic, options, 
     function update() {
         const current = run();
         if (current?.mode !== 'command') return;
-        const pending = current.record.manual.inputs.filter((i) => i.t >= current.battle.time);
-        const money = current.battle.sides[0].money - pending.reduce((sum, i) => sum + ARMS[i.type].cost, 0);
+        const money = spendable(current.battle, current.record.manual);
         for (const button of $('command-units').children) {
             const poor = ARMS[button.dataset.type].cost > money;
             if (button.classList.contains('poor') !== poor) button.classList.toggle('poor', poor);

@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
-import { createCommandBattle, orderSpawn, normalizeManual } from '../public/js/command.js';
+import { createCommandBattle, orderSpawn, normalizeManual, spendable } from '../public/js/command.js';
 import { step, advanceTo, hashBattle } from '../public/js/battle.js';
 import { observe, summarize } from '../public/js/report.js';
+import { ARMS, costOf } from '../public/js/arms.js';
 import { BUILTIN } from '../public/js/cpu-tactics.js';
 
 const tactics = [BUILTIN.sample, BUILTIN.random];
@@ -70,5 +71,14 @@ describe('指揮の対戦', () => {
             [{ t: 4, type: 'tank', y: 0 }, { t: 2, type: 'tank', y: 0 }]]) {
             expect(() => normalizeManual({ inputs })).toThrow();
         }
+    });
+});
+
+describe('出撃に使えるお金', () => {
+    it('頼んでまだ出ていない分を引く', () => {
+        const battle = { time: 4, sides: [{ money: 3000 }] };
+        const manual = { inputs: [{ t: 2, type: 'tank', y: 10 }, { t: 4, type: 'infantry', y: 50 }] };
+        expect(spendable(battle, manual)).toBe(3000 - ARMS.infantry.cost);
+        expect(costOf(manual.inputs)).toBe(ARMS.tank.cost + ARMS.infantry.cost);
     });
 });
