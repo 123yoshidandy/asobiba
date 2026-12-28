@@ -514,8 +514,13 @@ button.recommended, .card.recommended { box-shadow: 0 0 0 2px #7fe8ff, 0 0 12px 
     .card-name, .slot-name { -webkit-line-clamp: 4; }
 }
 
-/* 字を大きくして相手の欄に3行が入らないときは、直前の行動の行を省く（盤は縮めない。欄を押すと相手の盤が見られる） */
-.opp { container-type: size; font-size: 12px; grid-template-rows: auto auto minmax(0, 1fr); }
-@container (max-height: 2.7em) {
-    .opp-last { display: none; }
+/* 字を大きくして相手の欄に3行が入らないときは、直前の行動の行を省く（盤は縮めない。欄を押すと相手の盤が見られる）。
+   下の2行は縦に並べ、入らない行は右の隠れた列へ送る */
+.opp { grid-template-rows: auto minmax(0, 1fr); }
+.opp-lines { grid-column: 1 / -1; align-self: stretch; display: flex; flex-direction: column; flex-wrap: wrap; align-content: flex-start; min-width: 0; overflow: hidden; }
+.opp-lines > .opp-sub { flex: none; width: 100%; }
+/* 高さ38pxの欄でも、3行が入る行の高さにする */
+@media (max-height: 600px) {
+    .opp { line-height: 11px; }
+    .opp-name, .opp-score { line-height: 13px; }
 }

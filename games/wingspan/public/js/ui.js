@@ -437,8 +437,8 @@ export default class UI {
             return `<button class="opp ${turn ? 'turn' : ''} ${this.flashSeats?.has(p.id) ? 'flash' : ''}" data-peek="${p.id}">
                 <span class="opp-name">${v.firstPlayer === p.id && v.phase === 'play' ? '<i class="first" title="先手"></i>' : ''}${esc(p.name)}</span>
                 <span class="opp-score">${p.score}<small>点</small></span>
-                <span class="opp-sub">鳥${birds} 手${p.handCount} 餌${p.foodTotal}</span>
-                <span class="opp-sub opp-last">${esc(this.lastMove(p.id))}</span>
+                <span class="opp-lines"><span class="opp-sub">鳥${birds} 手${p.handCount} 餌${p.foodTotal}</span>
+                    <span class="opp-sub opp-last">${esc(this.lastMove(p.id))}</span></span>
             </button>`;
         }).join('');
     }
