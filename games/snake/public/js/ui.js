@@ -229,7 +229,7 @@ export default class UI {
         const { result, best } = this.outcome;
         this.releaseInputs();
 
-        music.play(result.full ? 'win' : best ? 'win' : 'lose');
+        music.play(result.full || result.cleared || best ? 'win' : 'lose');
         $('result-title').textContent = result.cleared ? `面 ${result.stage} クリア！` : result.full ? '盤がいっぱい！' : best ? '新記録！' : 'ゲームオーバー';
         $('result-mode').textContent = `${MODES[result.mode].label}${result.stage ? ` ${result.stage}` : ''}・${SPEEDS[result.speed].label}`;
         $('again').textContent = result.cleared && result.stage < STAGE_COUNT ? '次の面' : 'もう一度';
@@ -486,7 +486,7 @@ export default class UI {
                 this.record();
                 break;
             case 'done':
-                this.addLog(REASONS.full);
+                this.addLog(REASONS[event.reason]);
                 this.record();
                 break;
             default:
