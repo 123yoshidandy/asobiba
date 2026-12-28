@@ -9,6 +9,7 @@ const PLAYER_TYPES = ['answer', 'next', 'extraDraw', 'move', 'play', 'activate',
 export function createDefinition(data) {
     const known = (id) => data.decks.some((deck) => deck.id === id);
     const fallback = () => data.decks[0]?.id ?? '';
+    const defaults = () => ({ deck0: fallback(), deck1: data.decks[1]?.id ?? fallback(), cpuLevel: 'normal' });
     return {
         minPlayers: 2,
         maxPlayers: 2,
@@ -18,7 +19,7 @@ export function createDefinition(data) {
         leaveEffect: 'resign',
 
         settings: {
-            defaults: () => ({ deck0: fallback(), deck1: data.decks[1]?.id ?? fallback(), cpuLevel: 'normal' }),
+            defaults,
             validate: (patch, current) => {
                 const next = { ...current, ...patch };
                 if (typeof next.cpuLevel !== 'string') throw new Error('CPU の強さが正しくありません');
@@ -30,7 +31,7 @@ export function createDefinition(data) {
             }
         },
 
-        create: ({ players, settings, random }) => new Match(
+        create: ({ players, settings = defaults(), random }) => new Match(
             players.map((player) => ({ name: player.name, isCPU: Boolean(player.isCPU) })),
             {
                 seed: Math.floor(random() * 2 ** 32),
