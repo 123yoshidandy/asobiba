@@ -1984,3 +1984,13 @@ dialog::backdrop {
 .actions.sea :is(#act-roll, #act-end, #act-confirm, #act-cancel-dev) {
     grid-column: span 2;
 }
+
+/* 低い横画面では盤面が約半分に縮むので、盤面の字を大きくする（丸の中に収まる大きさ） */
+@media (orientation: landscape) and (max-height: 500px) {
+    .spot-label { font-size: 18px; dominant-baseline: central; transform: translateY(-4px); }
+    /* 港の割合と、出にくい数字（字が小さい札）も大きくする */
+    .harbor text, .harbor text.small { font-size: 21px; }
+    .harbor text.small { transform: translateY(1px); }
+    .harbor use { transform: translateY(-2px); }
+    .token text:is([font-size="17"], [font-size="18"]) { font-size: 20px; }
+}

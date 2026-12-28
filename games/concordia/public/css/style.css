@@ -612,3 +612,8 @@ dialog [tabindex="-1"]:focus { outline: none; }
     .pchip { padding: 0 5px; }
     .pstats { gap: 4px; }
 }
+
+/* 低い横画面では地図が約半分に縮むので、州の名前を大きくする */
+@media (orientation: landscape) and (max-height: 500px) {
+    .pr-name { font-size: 18px; }
+}
