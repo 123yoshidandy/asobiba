@@ -240,6 +240,13 @@ a.link { display: inline-flex; align-items: center; }
     *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
+/* 背の低い横向きのタイトル：飾りを隠し、間を詰めて、開始のボタンまで1画面に収める */
+@media (orientation: landscape) and (max-height: 500px) {
+    #screen-title .title-art { display: none; }
+    #screen-title { gap: 8px; }
+    #screen-title .panel { gap: 8px; padding: 10px 14px; }
+}
+
 /* title-bar（タイトル画面の上部バー。全ゲーム共通の書き方） */
 #screen-title:not([hidden]) { padding-top: 54px; }
 .title-bar { position: fixed; z-index: 30; top: calc(6px + env(safe-area-inset-top, 0px)); left: max(calc(8px + env(safe-area-inset-left, 0px)), calc(50vw - 320px)); right: max(calc(8px + env(safe-area-inset-right, 0px)), calc(50vw - 320px)); height: 44px; box-sizing: border-box; padding: 0 2px; border-radius: 12px; background: rgba(0, 0, 0, .25); display: flex; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none; }
