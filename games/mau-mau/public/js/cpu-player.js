@@ -13,7 +13,7 @@
  *   手札が1枚になるなら、必ず出す。マウは忘れず、言い忘れた人は必ず指摘する
  * - ふつう：特殊札（J・7・休み札）は温存して、ふつうの札から出す。ふつうの札がなければ、7・休み札・Jの順。
  *   Jを出すときは、手札に最も多いスートにする。7が重なったときは、必ず返す。マウは忘れず、言い忘れた人は必ず指摘する
- * - やさしい：ほとんどでたらめ（出せる札から選ぶ。Jも早く出す。マウを忘れ、指摘も見逃しやすい）
+ * - やさしい：始めたばかりの人のように、Jはすぐ出し（指定するスートは考えない）、ほかは一番弱い札から出す。マウを忘れ、指摘も見逃しやすい
  *
  * 山札から引いて、その札が出せるとき：つよいは、出す（Jだけは、まだ余裕があれば温存してパスする）。ほかは出す
  * ヒントは、つよいの決め方で選ぶ（選んだ強さに左右されない）
@@ -25,7 +25,7 @@ import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
-    easy: { sensible: 0.15 }, // 85% はでたらめ（random）、15% はふつう（normal）で選ぶ
+    easy: { kind: 'easy' }, // J はすぐ出し、弱い札から出す。マウはよく忘れる
     normal: { kind: 'normal' },
     strong: { kind: 'strong' },
     random: { kind: 'random' } // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
@@ -41,8 +41,6 @@ export const CATCH_RATE = { random: 0.35, normal: 1, strong: 1 };
 // 保存や部屋の設定に残った古い強さの名前も、今の3段階に読み替える（知らない名前はふつう）
 export const normalizeLevel = createNormalizeLevel();
 
-// やさしいは、1手ごとに「でたらめ」か「ふつう」かを引く
-const resolve = (profile, random) => (profile.sensible === undefined ? profile : random() < profile.sensible ? PROFILES.normal : PROFILES.random);
 
 // 今動かす CPU の席
 export function cpuActors(game) {
@@ -239,14 +237,24 @@ function decideRandom(view, legal, random) {
     return { type: 'play', card, suit: isWild(card) ? pick(SUITS, random) : null };
 }
 
+// やさしい：始めたばかりの人のように、J はすぐ出し（指定するスートは考えない）、ほかは一番弱い札から出す
+function decideEasy(view, legal, random) {
+    const jack = legal.find(isWild);
+    if (jack) return decideRandom(view, [jack], random);
+    const order = (card) => '789TJQKA23456'.indexOf(card[0]);
+    return decideNormal(view, [[...legal].sort((a, b) => order(a) - order(b))[0]], random);
+}
+
 // ビューだけから、手番の席の次の1手を決める
 export function decide(view, random, profile = PROFILES.normal) {
-    const chosen = resolve(profile, random);
+    // やさしいは、指摘・宣言の見落としは、でたらめの打ち手と同じ割合
+    const chosen = profile.kind === 'easy' ? PROFILES.random : profile;
     // 前の人がマウを言い忘れていたら、指摘する（見逃すこともある）
     if (view.catchable && random() < CATCH_RATE[chosen.kind]) return { type: 'catch' };
     const legal = view.hand.filter(card => isPlayable(card, view.discards.at(-1), view.suit, view.pending));
     if (legal.length === 0) return { type: view.drew ? 'pass' : 'draw' };
-    const command = chosen.kind === 'strong' ? decideStrong(view, legal, random)
+    const command = profile.kind === 'easy' ? decideEasy(view, legal, random)
+        : chosen.kind === 'strong' ? decideStrong(view, legal, random)
         : chosen.kind === 'normal' ? decideNormal(view, legal, random)
         : decideRandom(view, legal, random);
     // 手札が1枚になる札を出すときは、マウを宣言する（忘れることがある）

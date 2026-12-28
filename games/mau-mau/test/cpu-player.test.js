@@ -31,7 +31,7 @@ describe('強さ', () => {
         const normalVsEasy = runMatches({ games, profiles: ['normal', 'easy'] });
         expect(strongVsNormal.stuck + normalVsEasy.stuck).toBe(0);
         expect(rate(strongVsNormal)).toBeGreaterThan(0.52);
-        expect(rate(normalVsEasy)).toBeGreaterThan(0.55);
+        expect(rate(normalVsEasy)).toBeGreaterThan(0.7);
     });
 });
 
