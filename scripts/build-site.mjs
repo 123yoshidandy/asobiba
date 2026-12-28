@@ -24,6 +24,7 @@ import {
     normalize, compareByReading, hasReading, searchKeywords, SUBGENRE_GROUPS
 } from './portal/filter.js';
 import { writeFeedbackPage } from './feedback/page.mjs';
+import { injectVariantOpener, variantChoices } from './portal/variant-choices.mjs';
 import { listGames, publicDirOf } from './lib/games.mjs';
 import { readPrecache } from '../packages/pwa/tools/precache.mjs';
 import { escapeHtml } from './portal/html.js';
@@ -63,7 +64,16 @@ for (const game of games) {
     // 情報が足りないゲームも一覧には出す（足りないことは check-games.mjs が知らせる）
     const meta = gameMetadata(gamesDir, game);
     if (meta.errors.length > 0) missing.push(game);
+    // 一覧の検索から遊び方を選んで開けるように、写した index.html にだけ部品を足す（scripts/portal/variant-open.js）
+    if (meta.variants.length > 0) {
+        const page = join(target, 'index.html');
+        writeFileSync(page, injectVariantOpener(readFileSync(page, 'utf8'), game, meta.variants));
+    }
+    // 遊び方のうち、選んで開けないもの（一覧ではリンクにせず、文字で出す）
+    const openable = meta.variants.length > 0 ? variantChoices(game, meta.variants, readFileSync(join(target, 'index.html'), 'utf8')) : {};
+    const textOnly = meta.variants.filter((variant) => !Object.hasOwn(openable, variant));
     entries.push({
+        textOnly,
         game,
         name: manifest.name,
         shortName: manifest.short_name ?? '',
@@ -100,7 +110,7 @@ const added = loadAdded();
 const rank = JSON.parse(readFileSync(new URL('./portal/rank.json', import.meta.url), 'utf8'));
 const { levels: timeLevelList, levelOf, rankOf: timeRankOf, valueOf: timeValueOf, total: timeTotal } = timeLevels(entries.map((e) => ({ game: e.game, minutes: e.minutes, fine: rank[e.game]?.minutes })));
 const { levels: weightLevelList, levelOf: weightLevelOf, rankOf: weightRankOf, total: weightTotal } = weightLevels(entries.map((e) => ({ game: e.game, weight: e.weight, fine: rank[e.game]?.difficulty })));
-const cards = entries.map(({ game, name, shortName, icon, color, players, original, aliases, genres, subs, variants, minutes, weight, online }) => {
+const cards = entries.map(({ game, name, shortName, icon, color, players, original, aliases, genres, subs, variants, textOnly, minutes, weight, online }) => {
     // 名前・短い名前・原題・読み・フォルダ名を、区切り文字でつないで1つにする（語をまたいで当たらないように）
     const search = [name, shortName, original, ...aliases, game].map(normalize).join('/');
     const names = [name, shortName].filter(Boolean).map(normalize).join('/');
@@ -108,13 +118,12 @@ const cards = entries.map(({ game, name, shortName, icon, color, players, origin
     // 札の名前の下の、人数と時間の目安（幅が足りなければ、人数と時間の間で折る）
     const meta = [playersText(players), minutesText(minutes)].filter(Boolean);
     const metaHtml = meta.map((part, i) => `<span>${escapeHtml(part)}${i < meta.length - 1 ? '・' : ''}</span>`).join('');
-    return `            <li data-game="${escapeHtml(game)}" data-search="${escapeHtml(search)}" data-name="${escapeHtml(names)}" data-keywords="${escapeHtml(keywords)}" data-players="${players.join(' ')}" data-genres="${escapeHtml(genres.join('|'))}"${subs.length > 0 ? ` data-subs="${escapeHtml(subs.join('|'))}"` : ''}${online ? ' data-online="1"' : ''} data-variants="${escapeHtml(variants.join('|'))}" data-minutes="${minutes ? minutes.join(' ') : ''}" data-time-level="${levelOf.get(game) ?? ''}" data-time-rank="${timeRankOf.get(game) ?? ''}" data-time-value="${timeValueOf.has(game) ? Math.round(timeValueOf.get(game)) : ''}" data-weight-level="${weightLevelOf.get(game) ?? ''}" data-weight-rank="${weightRankOf.get(game) ?? ''}" data-weight="${weight ?? ''}" data-added="${added[game] ?? ''}"><a href="${game}/" style="--color: ${escapeHtml(color)}">
+    return `            <li data-game="${escapeHtml(game)}" data-search="${escapeHtml(search)}" data-name="${escapeHtml(names)}" data-keywords="${escapeHtml(keywords)}" data-players="${players.join(' ')}" data-genres="${escapeHtml(genres.join('|'))}"${subs.length > 0 ? ` data-subs="${escapeHtml(subs.join('|'))}"` : ''}${online ? ' data-online="1"' : ''} data-variants="${escapeHtml(variants.join('|'))}"${textOnly.length > 0 ? ` data-text-only="${escapeHtml(textOnly.join('|'))}"` : ''} data-minutes="${minutes ? minutes.join(' ') : ''}" data-time-level="${levelOf.get(game) ?? ''}" data-time-rank="${timeRankOf.get(game) ?? ''}" data-time-value="${timeValueOf.has(game) ? Math.round(timeValueOf.get(game)) : ''}" data-weight-level="${weightLevelOf.get(game) ?? ''}" data-weight-rank="${weightRankOf.get(game) ?? ''}" data-weight="${weight ?? ''}" data-added="${added[game] ?? ''}"><a href="${game}/" style="--color: ${escapeHtml(color)}">
                 ${icon ? `<img src="${escapeHtml(icon)}" alt="" width="72" height="72" loading="lazy">` : ''}
                 <span class="name">${escapeHtml(name)}</span>
                 <span class="meta">${metaHtml}</span>
                 <span class="mine" hidden></span>
-                <span class="hit" hidden></span>
-            </a><button type="button" class="fav" data-fav="${escapeHtml(game)}" aria-pressed="false" aria-label="${escapeHtml(name)} をお気に入りにする" hidden>☆</button></li>`;
+            </a><div class="hit" hidden></div><button type="button" class="fav" data-fav="${escapeHtml(game)}" aria-pressed="false" aria-label="${escapeHtml(name)} をお気に入りにする" hidden>☆</button></li>`;
 }).join('\n');
 
 // 説明の文は HTML に入れず、別のファイルにする（画面側は textContent で入れる）
@@ -285,7 +294,8 @@ ${modulePreloads(['page.js', 'stats.js', 'settings.js', 'rooms.js'])}
         #results-title { max-width: 1080px; margin: 0 auto; padding: 16px 16px 0; font-size: 0.9rem; color: var(--muted); }
         #games { list-style: none; margin: 0 auto; padding: 8px 16px 16px; max-width: 1080px; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
         #games li[hidden] { display: none; }
-        #games li { position: relative; }
+        #games li { position: relative; display: flex; flex-direction: column; }
+        #games li > a { flex: 1; }
         /* カードの右上の ☆（押すとお気に入り）。カードの角に重ね、押せる広さは 36px 取る */
         .fav { position: absolute; top: 6px; right: 4px; width: 36px; height: 36px; padding: 0; border: none; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 1.2rem; line-height: 1; cursor: pointer; }
         .fav[hidden] { display: none; }
@@ -311,8 +321,8 @@ ${modulePreloads(['page.js', 'stats.js', 'settings.js', 'rooms.js'])}
         #info-dialog .tool { min-height: 44px; min-width: 88px; justify-content: center; font-size: 0.9rem; padding: 8px 14px; }
         .fav[aria-pressed="true"] { color: var(--star); }
         .fav:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
-        #games a, .shelf-list a { height: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 8px 14px; border-radius: 14px; background: var(--card); color: inherit; text-decoration: none; border-top: 4px solid var(--color); box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); transition: transform 0.12s; }
-        #games a:hover, #games a:focus-visible, .shelf-list a:hover, .shelf-list a:focus-visible { transform: translateY(-2px); }
+        #games li > a, .shelf-list a { height: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 16px 8px 14px; border-radius: 14px; background: var(--card); color: inherit; text-decoration: none; border-top: 4px solid var(--color); box-shadow: 0 1px 3px rgb(0 0 0 / 0.12); transition: transform 0.12s; }
+        #games li > a:hover, #games li > a:focus-visible, .shelf-list a:hover, .shelf-list a:focus-visible { transform: translateY(-2px); }
         #games img, .shelf-list img { border-radius: 16px; }
         /* 「最近遊んだゲーム」「よく遊んでいるゲーム」の横並び（page.js がカードのリンクを複製して入れる。対象がなければ欄ごと隠す） */
         .shelf { max-width: 1080px; margin: 0 auto; padding: 16px 16px 0; }
@@ -325,7 +335,7 @@ ${modulePreloads(['page.js', 'stats.js', 'settings.js', 'rooms.js'])}
         .shelf .more[hidden] { display: none; }
         .shelf .more:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
         .name { font-size: 0.85rem; text-align: center; line-height: 1.35; overflow-wrap: anywhere; }
-        #games li.picked a { outline: 3px solid var(--accent); outline-offset: 3px; }
+        #games li.picked > a { outline: 3px solid var(--accent); outline-offset: 3px; }
         #pick-panel { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
         #pick-panel[hidden] { display: none; }
         #pick-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; max-width: 560px; margin: 0 auto; width: 100%; }
@@ -341,7 +351,8 @@ ${modulePreloads(['page.js', 'stats.js', 'settings.js', 'rooms.js'])}
         .mine { font-size: 0.7rem; font-weight: 600; color: var(--accent); white-space: nowrap; }
         .mine[hidden] { display: none; }
         /* 検索で当たった、変わった遊び方の名前（page.js が入れる） */
-        .hit { font-size: 0.7rem; line-height: 1.3; text-align: center; color: var(--muted); max-width: 100%; overflow-wrap: anywhere; }
+        .hit { display: flex; flex-direction: column; gap: 4px; margin-top: 4px; font-size: 0.7rem; line-height: 1.3; text-align: center; color: var(--muted); overflow-wrap: anywhere; }
+        .hit a { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 4px 6px; border: 1px solid var(--accent); border-radius: 10px; font-size: 0.75rem; font-weight: 600; line-height: 1.3; text-align: center; color: var(--accent); background: var(--card); text-decoration: none; overflow-wrap: anywhere; }
         .hit[hidden] { display: none; }
         /* 新しく足したゲームのお知らせ（news.js・page.js） */
         #news { max-width: 1080px; margin: 0 auto; padding: 8px 16px 0; display: flex; align-items: center; gap: 4px; }

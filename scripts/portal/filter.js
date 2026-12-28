@@ -315,6 +315,9 @@ const variantsFor = (game, word) => (game.variants ?? []).filter((variant) => {
 // ゲームの札に出す、当たった遊び方（名前・原題に当たった語は数えない。重なりなし）
 export const variantHits = (game, q) => [...new Set(queryWords(q).filter((word) => !includesWord(game.search, word)).flatMap((word) => variantsFor(game, word)))];
 
+// 遊び方を選んだ状態でゲームを開く URL（受け取る側は variant-open.js。招待の ?room= とは混ざらないように # で渡す）
+export const variantHref = (gameHref, variant) => `${gameHref}#asobi=${encodeURIComponent(variant)}`;
+
 // game は { description（正規化した説明。読み込むまでは空）, subs（下の分類）, search（正規化した名前・原題・フォルダ名）, variants（変わった遊び方の名前）, players（人数の一覧）, genres, minutes（[短い, 長い] か null）, weight（1〜5 か null）,
 //   timeRank・weightRank（全ゲームの中での順位。0 始まり。書いていなければ null）, fav（お気に入りか）, played（遊んだことがあるか）}
 // 時間や難しさを書いていないゲームは、その範囲を狭めたときには出さない

@@ -4,7 +4,7 @@ import { createFavorites } from './favorites.js';
 import { sharedSettings } from './settings-model.js';
 import { createRecent, recentShelf, frequentShelf, resumeShelf, similarShelf, SHOWN, RESUME_SHOWN } from './recent.js';
 import { currentUser, resolveStatsUrl } from './user-stats.js';
-import { EMPTY_STATE, queryWords, parseState, stateToSearch, isEmptyState, activeFilterCount, clearFilters, cycleGenre, hasExplicitConditions, createFilterMemory, isBeginnerPreset, toggleBeginner, TIME_CHOICES, WEIGHT_CHOICES, WEIGHT_LABELS, PLAYER_MIN, MANY_PLAYERS, normalizeRank, normalizePlayers, nextPlayed, matches, sortGames, resultsHeading, variantHits, normalize, pickAgain, pickCandidates, toggleChoice, SUBGENRES, availableSubgenres } from './filter.js';
+import { EMPTY_STATE, queryWords, parseState, stateToSearch, isEmptyState, activeFilterCount, clearFilters, cycleGenre, hasExplicitConditions, createFilterMemory, isBeginnerPreset, toggleBeginner, TIME_CHOICES, WEIGHT_CHOICES, WEIGHT_LABELS, PLAYER_MIN, MANY_PLAYERS, normalizeRank, normalizePlayers, nextPlayed, matches, sortGames, resultsHeading, variantHits, variantHref, normalize, pickAgain, pickCandidates, toggleChoice, SUBGENRES, availableSubgenres } from './filter.js';
 import { createInfo } from './info.js';
 import { createNews, newsText } from './news.js';
 
@@ -38,6 +38,7 @@ const cards = [...list.querySelectorAll(':scope > li')].map((li) => ({
     description: '',
     variants: (li.dataset.variants ?? '').split('|').filter(Boolean),
     hit: li.querySelector('.hit'),
+    textOnly: (li.dataset.textOnly ?? '').split('|').filter(Boolean),
     // 時間は「短い 長い」、難しさは 1〜5。書いていないゲームは空
     minutes: li.dataset.minutes ? li.dataset.minutes.split(' ').map(Number) : null,
     // 全ゲームを短い順・かんたんな順に並べたときの順位（シークバーの範囲）と、その目安（時間は分、難しさは段階）
@@ -69,7 +70,6 @@ const createShelf = (sectionId, listId) => {
                 const li = document.createElement('li');
                 li.dataset.game = card.li.dataset.game;
                 const link = card.li.querySelector('a').cloneNode(true);
-                link.querySelector('.hit')?.remove(); // 検索で当たった遊び方は、一覧の札だけに出す
                 li.append(link);
                 return li;
             }));
@@ -266,6 +266,23 @@ pickOne.addEventListener('click', () => {
     pickOne.textContent = 'もう一度';
 });
 
+// 検索で当たった遊び方は、札の下に出す。選んで開けるものは「ゲーム名：遊び方」のリンク、開けないものは文字だけ
+const renderHit = (card, found) => {
+    card.hit.hidden = found.length === 0;
+    const key = found.join('|');
+    if (card.hit.dataset.found === key) return;
+    card.hit.dataset.found = key;
+    const name = card.li.querySelector('.name').textContent;
+    const links = found.filter((variant) => !card.textOnly.includes(variant)).map((variant) => {
+        const a = document.createElement('a');
+        a.href = variantHref(card.li.querySelector('a').getAttribute('href'), variant);
+        a.textContent = `${name}：${variant}`;
+        return a;
+    });
+    const rest = found.filter((variant) => card.textOnly.includes(variant));
+    card.hit.replaceChildren(...links, ...(rest.length > 0 ? [`遊び方：${rest.join('・')}`] : []));
+};
+
 let sorted = null;
 const subGroup = document.getElementById('sub-group');
 const render = () => {
@@ -287,8 +304,7 @@ const render = () => {
         card.li.hidden = !hit;
         if (hit) shown++;
         const found = hit ? variantHits(card, state.q) : [];
-        card.hit.textContent = found.length > 0 ? `遊び方：${found.join('・')}` : '';
-        card.hit.hidden = found.length === 0;
+        renderHit(card, found);
     }
     for (const [key, value] of Object.entries({ players: state.players, time: state.time, weight: state.weight })) renderRange(key, value);
     for (const chip of chips) {

@@ -7,6 +7,8 @@
 //   portal.aliases（読みや別名）は任意
 // - 変わった遊び方の名前：portal.variants（任意。一覧の検索で名前から見つけるための短い名前の一覧。例 ["霧", "逆ルール"]）。
 //   強さ・人数・持ち時間・盤の大きさだけの違いは入れない
+//   一覧の検索では「ゲーム名：遊び方」のリンクになる。押すと variant-choices.mjs が index.html の選択肢と突き合わせて、その遊び方を選んだ状態で開く
+//   （名前と選択肢の文字が違って選べないときは、VARIANT_OVERRIDES に足す）
 // - 標準の52枚のトランプ（スート・ランク）で遊ぶゲームは、package.json の portal.playingCards を true にする。
 //   ジャンル「トランプ」は portal.genres に書かず、ここから付ける（花札・UNO 型・専用カードのゲームは含めない）
 // - 遊ぶ時間と難しさ：package.json の portal.minutes と portal.weight に書く（docs/standards.md の portal-meta）
