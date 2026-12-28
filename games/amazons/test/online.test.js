@@ -2,9 +2,12 @@ import { describe, it, expect } from 'vitest';
 import { testOnline } from 'test-kit/online.js';
 import { createTestServer } from 'netplay-kit/server/testing.js';
 import definition from '../server/src/game-definition.js';
-import { suggest } from '../public/js/cpu-player.js';
+import { suggest, LEVELS } from '../public/js/cpu-player.js';
 
 // 共通のテストは、ヒント（suggest：つよい）で終局まで打つ。1手に最大 0.5 秒ほどかかるので、時間に余裕を持たせる
+// ここで確かめるのは部屋の流れで、手の強さではない。このファイルの中だけ、ヒント（つよい）の読みを浅くする
+Object.assign(LEVELS.strong, { depth: 1, rootQueens: 6, rootLimit: 6, endgame: undefined });
+
 testOnline({ definition, suggest });
 
 describe('オンライン対戦（アマゾン）', () => {

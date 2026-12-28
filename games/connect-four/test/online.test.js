@@ -2,7 +2,10 @@ import { describe, it, expect } from 'vitest';
 import { testOnline } from 'test-kit/online.js';
 import { createTestServer } from 'netplay-kit/server/testing.js';
 import definition from '../server/src/game-definition.js';
-import { suggest } from '../public/js/cpu-player.js';
+import { suggest, LEVELS } from '../public/js/cpu-player.js';
+
+// ここで確かめるのは部屋の流れで、手の強さではない。このファイルの中だけ、ヒント（つよい）の読みを浅くする
+Object.assign(LEVELS.strong, { depth: 2, maxDepth: 2, nodeLimit: 3000, exact: 6, exactLimit: 20000 });
 
 testOnline({ definition, suggest });
 
