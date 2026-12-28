@@ -533,3 +533,7 @@ dialog h2:focus-visible { outline: none; }
 @media (max-width: 340px) {
     .status { flex-wrap: wrap; align-content: center; column-gap: 4px; line-height: 1.2; }
 }
+
+/* 字を大きくしたとき：番の表示を次の段に回して切らない */
+.bar { height: auto; min-height: 36px; }
+.status { flex-wrap: wrap; align-content: center; column-gap: 4px; line-height: 1.15; }

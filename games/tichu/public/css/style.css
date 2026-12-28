@@ -374,3 +374,8 @@ dialog h2:focus-visible { outline: none; }
     .scoreboard .goal { font-size: 10px; letter-spacing: -.02em; }
     #screen-title .title-art { margin-bottom: 26px; }
 }
+
+/* 字が大きいとき：ラウンドと目標の点は2段に折り返し、席の名前が入らなければ上がりの順を次の段に送る */
+.topbar { height: auto; min-height: 34px; }
+.scoreboard > .goal { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
+.seat:not(.me) .seat-head { flex-wrap: wrap; }

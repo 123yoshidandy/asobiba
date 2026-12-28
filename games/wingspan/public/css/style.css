@@ -501,3 +501,15 @@ button.recommended, .card.recommended { box-shadow: 0 0 0 2px #7fe8ff, 0 0 12px 
     #screen-title > .setup-panel { padding: 6px 10px; }
     #app:has(> #screen-title:not([hidden])) { max-width: 844px; }
 }
+
+/* 盤の段が低いとき（字を大きくしたときなど）は、行動の欄は絵を、鳥の欄は名前を先に縮める。点と「+」は欠けさせない */
+.act { min-height: 0; }
+.act-ic { flex: 0 1 auto; min-height: 0; }
+.slot.bird .slot-name { flex: 0 1 auto; min-height: 0; }
+.slot-bottom { flex: none; }
+/* ごく狭い画面（拡大して幅が 300px ほど）では、ラウンドと手番の数を2段に分け、鳥の名前は4行まで出す */
+@media (max-width: 340px) {
+    .topbar:has(> #home) > #round-info { white-space: normal; line-height: 1.15; }
+    #round-info > small { display: block; margin-left: 0; }
+    .card-name, .slot-name { -webkit-line-clamp: 4; }
+}

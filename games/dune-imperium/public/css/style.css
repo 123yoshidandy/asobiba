@@ -586,3 +586,10 @@ ul.plain { margin: 0; padding-left: 4px; list-style: none; font-size: 13px; line
     #screen-title .save-note { display: none; }
     #app:has(> #screen-title:not([hidden])) { max-width: 844px; }
 }
+
+/* 字が大きいときや狭いとき：番の表示は次の段に回し、戦いの戦力と行き先の得るものは欠けないように伸ばす */
+.bar { height: auto; min-height: 36px; }
+.status { flex-wrap: wrap; align-content: center; column-gap: 8px; line-height: 1.15; }
+.str { height: auto; min-height: 16px; line-height: 16px; }
+.sp-gain { max-height: none; }
+.sp-name { -webkit-line-clamp: 3; }

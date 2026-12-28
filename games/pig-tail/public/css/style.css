@@ -456,3 +456,8 @@ dialog h2:focus-visible { outline: none; }
     .row-label { min-width: 34px; }
     .segment button { min-width: 0; padding: 0 7px; font-size: 14px; white-space: nowrap; }
 }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、輪の札を少し細くして、隣の札が真ん中まで重ならないようにする */
+@media (max-width: 340px) and (orientation: portrait) {
+    .ring { --cw: min(6cqw, 11cqh); }
+}

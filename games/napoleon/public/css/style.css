@@ -555,3 +555,6 @@ dialog h2:focus-visible { outline: none; }
     .s-score { font-size: 10.5px; }
     .seat .badge { padding: 0 2px; font-size: 10px; }
 }
+
+/* 名前と役の札が横に入らないときは、札を次の段に送って名前を残す */
+.seats .s-line { flex-wrap: wrap; height: auto; min-height: 18px; }

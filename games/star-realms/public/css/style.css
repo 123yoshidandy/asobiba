@@ -599,3 +599,7 @@ div.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; ma
 @media (max-width: 340px) {
     .segmented button { min-width: 0; padding-left: 7px; padding-right: 7px; font-size: 14px; white-space: nowrap; }
 }
+
+/* 字を大きくしたとき：下のボタンは2行になれるよう、高さを中身に合わせて伸ばす */
+.actions { height: auto; min-height: 50px; }
+.actions .btn { height: auto; min-height: 44px; padding: 0 6px; line-height: 1.15; }

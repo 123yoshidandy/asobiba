@@ -515,3 +515,6 @@ dialog h2:focus-visible { outline: none; }
     .row-label { min-width: 34px; }
     .segment button { min-width: 0; padding: 0 7px; font-size: 14px; white-space: nowrap; }
 }
+
+/* 字を大きくしたとき：直前のやりとりの2行が下で欠けないように伸ばす */
+.recent { height: auto; min-height: 30px; }
