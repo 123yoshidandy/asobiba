@@ -273,3 +273,10 @@ dialog h2:focus-visible { outline: none; }
     .score { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
     .song-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; text-align: center; text-wrap: balance; }
 }
+
+/* 背の低い横向きのタイトル：副題を隠し、曲を3列に並べて、開始のボタンまで1画面に収める */
+@media (orientation: landscape) and (max-height: 500px) {
+    #screen-title .subtitle { display: none; }
+    #screen-title .setup { width: min(100%, 480px); }
+    #screen-title .song-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

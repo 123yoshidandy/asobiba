@@ -422,3 +422,13 @@ dialog.sheet::backdrop { background: rgba(6, 9, 14, .6); }
 
 /* 読み上げだけに使う欄 */
 .sr-only { position: fixed; left: 0; top: 0; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* 背の低い横向きのタイトル：左に見出し、右に設定と開始の2列にして、開始のボタンまで1画面に収める */
+@media (orientation: landscape) and (max-height: 500px) {
+    #screen-title .title-inner { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 390px); grid-template-rows: auto auto auto auto 1fr auto auto; width: min(100%, 640px); padding: 0 12px 4px; column-gap: 12px; row-gap: 4px; align-content: start; }
+    #screen-title .title-art { display: none; }
+    #screen-title .title-inner > * { grid-column: 1; min-width: 0; margin: 4px 0 0; text-align: center; }
+    #screen-title .title-inner > .settings { grid-column: 2; grid-row: 1 / 6; margin: 0; gap: 4px; }
+    #screen-title .title-inner > .title-buttons { grid-column: 2; grid-row: 6; margin: 0; }
+    #screen-title .title-inner > .title-links { grid-column: 2; grid-row: 7; margin: 0; }
+}

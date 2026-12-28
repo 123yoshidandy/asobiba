@@ -525,3 +525,10 @@ dialog h2:focus-visible { outline: none; }
 .card.c-pink::after { content: '桃'; }
 .card.c-orange::after { content: '橙'; }
 .card.c-white::after { content: '白'; }
+
+/* 背の低い横向きのタイトル：飾りの絵を隠し、見出しを小さくして、開始のボタンまで1画面に収める */
+@media (orientation: landscape) and (max-height: 500px) {
+    #screen-title .title-art { display: none; }
+    #screen-title .logo { font-size: 22px; }
+    #screen-title .logo span { display: inline; font-size: 18px; }
+}

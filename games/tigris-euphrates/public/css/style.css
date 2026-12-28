@@ -414,3 +414,11 @@ dialog h2:focus-visible { outline: none; }
     .status .who { max-width: 100%; gap: 4px; }
     .status .counts { font-size: 11px; --mini: 12px; }
 }
+
+/* 背の低い横向きのタイトル：飾りの絵を隠し、左に見出し、右に設定と開始の2列にして、開始のボタンまで1画面に収める */
+@media (orientation: landscape) and (max-height: 500px) {
+    #screen-title:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 390px); grid-template-rows: auto auto auto auto 1fr; justify-content: center; align-content: start; column-gap: 12px; row-gap: 4px; padding-bottom: 4px; }
+    #screen-title > .title-art { display: none; }
+    #screen-title > :not(.title-bar, .setup) { grid-column: 1; justify-self: center; min-width: 0; margin: 4px 0 0; text-align: center; }
+    #screen-title > .setup { grid-column: 2; grid-row: 1 / -1; align-self: start; width: 100%; max-width: none; margin: 0; gap: 4px; }
+}

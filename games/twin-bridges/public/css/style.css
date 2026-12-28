@@ -256,3 +256,9 @@ dialog h2:focus-visible { outline: none; }
 .fig-cap { max-width: 100%; font-size: 13px; line-height: 1.55; text-align: center; }
 .fig-group { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .fig-note { font-size: 12px; line-height: 1.4; text-align: center; }
+
+/* 背の低い横向きのタイトル：設定を2列に並べて、開始のボタンまで1画面に収める */
+@media (orientation: landscape) and (max-height: 500px) {
+    #screen-title .setup { display: grid; grid-template-columns: auto auto; justify-content: center; justify-items: center; gap: 4px 8px; max-width: 460px; }
+    #screen-title .setup > :is(.buttons, .cpu-level-note) { grid-column: 1 / -1; }
+}

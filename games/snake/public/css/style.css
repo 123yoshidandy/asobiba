@@ -330,3 +330,8 @@ dialog h2:focus-visible { outline: none; }
 #screen-title :is(.buttons, .title-buttons, .title-actions, .start-buttons):has(> :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn)) { flex-wrap: wrap; justify-content: center; max-width: calc(100vw - 32px); }
 #screen-title .title-bar .title-tools > * { min-width: 44px; min-height: 44px; }
 @media (max-height: 500px) { #screen-title :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn) { width: 200px; } }
+
+/* 背の低い横向きのタイトル：副題を隠して、開始のボタンまで1画面に収める */
+@media (orientation: landscape) and (max-height: 500px) {
+    #screen-title .subtitle { display: none; }
+}

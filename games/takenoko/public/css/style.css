@@ -527,3 +527,8 @@ dialog.sheet::backdrop { background: rgba(10, 20, 10, 0.6); }
 .me-done::after { content: ''; position: absolute; inset: -8px -4px; }
 .opp { position: relative; }
 .opp::after { content: ''; position: absolute; inset: -3px 0; }
+
+/* 背の低い横向きのタイトル：飾りの絵を隠して、開始のボタンまで1画面に収める */
+@media (orientation: landscape) and (max-height: 500px) {
+    #screen-title .title-art { display: none; }
+}

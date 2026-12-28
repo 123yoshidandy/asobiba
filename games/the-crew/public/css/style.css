@@ -687,3 +687,8 @@ body.landscape #right { display: flex; flex-direction: column; gap: 4px; min-hei
     #topbar { flex-wrap: wrap; justify-content: flex-end; height: auto; min-height: 44px; }
     #topbar > .icon-btn { flex: none; width: 32px; min-width: 32px; }
 }
+
+/* 背の低い横向きのタイトル：飾りの絵を隠して、開始のボタンまで1画面に収める */
+@media (orientation: landscape) and (max-height: 500px) {
+    #screen-title .title-art { display: none; }
+}
