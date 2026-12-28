@@ -52,19 +52,23 @@ const strategies = {
     }
 };
 
+function play(names, seed, random) {
+    const game = new Game(names.map((n, k) => ({ name: `${n}${k}`, isCPU: true })), { seed });
+    let steps = 0;
+    while (!game.isOver) {
+        if (++steps > 400) throw new Error(`終わらない試合 seed=${game.seed}`);
+        if (!game.applyCommand(game.current, strategies[names[game.current]](game, random))) throw new Error(game.lastError);
+    }
+    return game;
+}
+
 function bench(a, b) {
     const stats = { [a]: { wins: 0, score: 0, empty: 0 }, [b]: { wins: 0, score: 0, empty: 0 } };
     let turns = 0;
     const start = performance.now();
     for (let i = 0; i < GAMES; i++) {
         const names = i % 2 === 0 ? [a, b] : [b, a];
-        const game = new Game(names.map((n, k) => ({ name: `${n}${k}`, isCPU: true })), { seed: 1000 + i * 7919 });
-        const random = createRandom(i);
-        let steps = 0;
-        while (!game.isOver) {
-            if (++steps > 400) throw new Error(`終わらない試合 seed=${game.seed}`);
-            if (!game.applyCommand(game.current, strategies[names[game.current]](game, random))) throw new Error(game.lastError);
-        }
+        const game = play(names, 1000 + i * 7919, createRandom(i));
         turns += game.commands.length;
         names.forEach((name, seat) => {
             const s = game.result.standings.find(e => e.seat === seat);
@@ -83,10 +87,41 @@ function bench(a, b) {
     }
 }
 
-const pairs = [
-    ['normal', 'normal'], ['easy', 'easy'], ['normal', 'strong'], ['easy', 'normal'],
-    ['normal', 'simple'], ['easy', 'simple'], ['strong', 'simple'], ['normal', 'random'], ['simple', 'simple']
-];
-for (const [a, b] of pairs) {
-    if (!only || a === only || b === only) bench(a, b);
+// 1局を打ち、勝った席の並びを返す（引き分けは空、終わらなければ null）
+const winnersOf = (seats, seed) => {
+    const { winner } = play(seats, seed, createRandom(seed)).result;
+    return winner === null || winner === undefined ? [] : [winner];
+};
+
+// 強さを測る道具（scripts/cpu-strength.mjs）から呼ぶ形。同じ配りを人数分、強さの並びを1席ずつずらして打つ
+// wins は levels の位置ごと。seedBase は開始番号（1なら最初の配りから）
+export function runMatches({ games, levels, seedBase = 1 }) {
+    const n = levels.length;
+    const wins = Array(n).fill(0);
+    let finished = 0;
+    let stuck = 0;
+    let draws = 0;
+    for (let i = 0; i < games; i++) {
+        const k = seedBase - 1 + i;
+        const shift = k % n;
+        const winners = winnersOf(levels.map((_, seat) => levels[(seat + shift) % n]), 1000 + Math.floor(k / n));
+        if (!winners) {
+            stuck++;
+            continue;
+        }
+        finished++;
+        if (!winners.length) draws++;
+        for (const seat of winners) wins[(seat + shift) % n] += 1 / winners.length;
+    }
+    return { wins, draws, finished, stuck };
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+    const pairs = [
+        ['normal', 'normal'], ['easy', 'easy'], ['normal', 'strong'], ['easy', 'normal'],
+        ['normal', 'simple'], ['easy', 'simple'], ['strong', 'simple'], ['normal', 'random'], ['simple', 'simple']
+    ];
+    for (const [a, b] of pairs) {
+        if (!only || a === only || b === only) bench(a, b);
+    }
 }

@@ -94,21 +94,49 @@ function bench(lineup) {
         `${name}: 勝率 ${(100 * s.wins / s.games).toFixed(1)}% 平均 ${(s.score / s.games).toFixed(1)}点 捨て ${(s.discarded / s.games).toFixed(2)}枚`).join(' / ')}`);
 }
 
-const lineups = [
-    ['normal', 'normal'],
-    ['normal', 'normal', 'normal'],
-    ['normal', 'normal', 'normal', 'normal'],
-    ['easy', 'easy'],
-    ['normal', 'strong'],
-    ['easy', 'normal'],
-    ['normal', 'simple'],
-    ['easy', 'simple'],
-    ['normal', 'random'],
-    ['strong', 'simple'],
-    ['simple', 'simple'],
-    ['normal', 'simple', 'simple', 'simple']
-];
-if (RULES) console.log('中王国・調和あり');
-for (const lineup of lineups) {
-    if (!only || lineup.includes(only)) bench(lineup);
+// 1局を打ち、勝った席の並びを返す（引き分けは空、終わらなければ null）
+const winnersOf = (seats, seed) => play(seats, seed).result.winners;
+
+// 強さを測る道具（scripts/cpu-strength.mjs）から呼ぶ形。同じ配りを人数分、強さの並びを1席ずつずらして打つ
+// wins は levels の位置ごと。seedBase は開始番号（1なら最初の配りから）
+export function runMatches({ games, levels, seedBase = 1 }) {
+    const n = levels.length;
+    const wins = Array(n).fill(0);
+    let finished = 0;
+    let stuck = 0;
+    let draws = 0;
+    for (let i = 0; i < games; i++) {
+        const k = seedBase - 1 + i;
+        const shift = k % n;
+        const winners = winnersOf(levels.map((_, seat) => levels[(seat + shift) % n]), 1000 + Math.floor(k / n));
+        if (!winners) {
+            stuck++;
+            continue;
+        }
+        finished++;
+        if (!winners.length) draws++;
+        for (const seat of winners) wins[(seat + shift) % n] += 1 / winners.length;
+    }
+    return { wins, draws, finished, stuck };
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+    const lineups = [
+        ['normal', 'normal'],
+        ['normal', 'normal', 'normal'],
+        ['normal', 'normal', 'normal', 'normal'],
+        ['easy', 'easy'],
+        ['normal', 'strong'],
+        ['easy', 'normal'],
+        ['normal', 'simple'],
+        ['easy', 'simple'],
+        ['normal', 'random'],
+        ['strong', 'simple'],
+        ['simple', 'simple'],
+        ['normal', 'simple', 'simple', 'simple']
+    ];
+    if (RULES) console.log('中王国・調和あり');
+    for (const lineup of lineups) {
+        if (!only || lineup.includes(only)) bench(lineup);
+    }
 }
