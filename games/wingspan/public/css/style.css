@@ -463,3 +463,8 @@ button.recommended, .card.recommended { box-shadow: 0 0 0 2px #7fe8ff, 0 0 12px 
     .hand { grid-area: 6 / 2; }
     .prompt { grid-area: 7 / 2; align-self: start; }
 }
+
+/* 横向き：はじめての案内は左下に浮かせず、上の帯の下の行に置く（指している所に重ならないように） */
+@media (orientation: landscape) and (max-height: 520px) {
+    #screen-game > .fs-card.fs-float { position: static; width: auto; margin: 0 6px; }
+}

@@ -418,3 +418,8 @@ dialog h2:focus-visible { outline: none; }
     .mat-row { grid-area: 5 / 2; }
     .panel { grid-area: 6 / 2; height: auto; min-height: 0; }
 }
+
+/* 横向き：はじめての案内は左下に浮かせず、上の帯の下の行に置く（指している所に重ならないように） */
+@media (orientation: landscape) and (max-height: 520px) {
+    #screen-game > .fs-card.fs-float { position: static; width: auto; margin: 0 6px; }
+}

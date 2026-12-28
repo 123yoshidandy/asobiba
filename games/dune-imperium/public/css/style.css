@@ -570,3 +570,8 @@ ul.plain { margin: 0; padding-left: 4px; list-style: none; font-size: 13px; line
     #hand { grid-area: 5 / 2; }
     #actions { grid-area: 6 / 2; }
 }
+
+/* 横向き：はじめての案内は左下に浮かせず、上の帯の下の行に置く（指している所に重ならないように） */
+@media (orientation: landscape) and (max-height: 520px) {
+    #screen-game > .fs-card.fs-float { position: static; width: auto; margin: 0 6px; }
+}

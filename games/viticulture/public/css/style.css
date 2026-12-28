@@ -561,3 +561,8 @@ button.recommended { box-shadow: 0 0 0 2px #7fe8ff, 0 0 12px rgba(127, 232, 255,
     .act-main { flex: 1 1 auto; min-width: auto; flex-wrap: wrap; gap: 6px; }
     .act-main:has(.hint) { flex-basis: 0; min-width: 0; }
 }
+
+/* 横向き：はじめての案内は左下に浮かせず、上の帯の下の行に置く（指している所に重ならないように） */
+@media (orientation: landscape) and (max-height: 520px) {
+    #screen-game > .fs-card.fs-float { position: static; width: auto; margin: 0 6px; }
+}
