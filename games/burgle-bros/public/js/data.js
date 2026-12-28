@@ -48,7 +48,7 @@ export const ROOMS = {
     secret: { name: '隠し扉', short: '隠扉', count: 2, text: 'この部屋の壁は、泥棒なら通り抜けられる' },
     duct: { name: '通気ダクト', short: 'ダクト', count: 2, text: '同じ階のもう1つのダクトへ、1アクションで移れる' },
     thermo: { name: '熱センサー', short: '熱', count: 3, alarm: 'thermo', text: '手番の終わりにここにいると警報（止められない）' },
-    walkway: { name: '吊り通路', short: '通路', count: 3, text: '2階より上で、入ってめくると下の階へ落ちる' }
+    walkway: { name: '吊り通路', short: '通路', count: 3, text: '2階・3階で、入ってめくると下の階へ落ちる' }
 };
 
 export const ALARM_ROOMS = ['fingerprint', 'laser', 'motion', 'thermo'];
@@ -71,7 +71,7 @@ export const TOOLS = {
     blueprints: { name: '設計図', short: '設計図', text: '自分の階の、めくっていない部屋を1つめくる' },
     rollerskates: { name: 'ローラースケート', short: 'スケート', text: 'この手番のアクションが2つ増える' },
     invisible: { name: '透明スーツ', short: '透明', text: '次の自分の手番まで、見つからない' },
-    smoke: { name: '煙幕', short: '煙幕', text: 'この手番の終わりに、自分の階の見張りが動かない' },
+    smoke: { name: '煙幕', short: '煙幕', text: 'この手番の終わりに、使った階の見張りが動かない' },
     crowbar: { name: 'バール', short: 'バール', text: 'となりの暗証番号の扉を開ける' },
     stethoscope: { name: '聴診器', short: '聴診器', text: '自分の階の金庫にダイスを1個足す' },
     virus: { name: 'ウイルス', short: 'ウイルス', text: '3種類のハックを2つずつ足す' },
