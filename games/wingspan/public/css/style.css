@@ -427,3 +427,11 @@ button.recommended, .card.recommended { box-shadow: 0 0 0 2px #7fe8ff, 0 0 12px 
 @container (max-width: 80px) {
     .goal-chip .goal-name { display: none; }
 }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、上の帯の字を省略記号で縮め、入りきらないボタンは次の段に折り返す */
+@media (max-width: 340px) {
+    .topbar:has(> #home) { flex-wrap: wrap; justify-content: flex-end; gap: 2px; height: auto; }
+    .topbar:has(> #home) > .icon-btn { flex: none; width: 32px; min-width: 32px; }
+    .topbar:has(> #home) > .round-info { flex: 1 1 0; min-width: 80px; margin: 0; padding-left: 2px; padding-right: 2px; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+    .topbar:has(> #home) > .round-info > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+}

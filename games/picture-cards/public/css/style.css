@@ -456,3 +456,12 @@ dialog h2:focus-visible { outline: none; }
 .log-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; min-height: 120px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; }
 .log-list li { padding: 4px 8px; border-radius: 6px; font-size: 13px; background: rgba(0, 0, 0, .16); }
 #result .note { margin: 0; font-size: 13px; text-align: center; }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、上の帯の字を省略記号で縮め、入りきらないボタンは次の段に折り返す */
+@media (max-width: 340px) {
+    .topbar:has(> #home) { flex-wrap: wrap; justify-content: flex-end; gap: 2px; height: auto; }
+    .topbar:has(> #home) > .icon-btn { flex: none; width: 32px; min-width: 32px; }
+    .topbar:has(> #home) > .round-info { flex: 1 1 0; min-width: 80px; margin: 0; padding-left: 2px; padding-right: 2px; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+    .topbar:has(> #home) > .round-info > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+    .topbar:has(> #home) > .round-info .dir { font-size: 11px; }
+}

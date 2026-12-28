@@ -434,3 +434,11 @@ dialog h2:focus-visible { outline: none; }
 /* 結果の窓の3つのボタンは、狭い画面でも1段に収める */
 #result .buttons { gap: 8px; }
 #result .buttons .btn { flex: 1 1 0; min-width: 0; padding-left: 6px; padding-right: 6px; white-space: nowrap; }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、上の帯の字を省略記号で縮め、入りきらないボタンは次の段に折り返す */
+@media (max-width: 340px) {
+    .topbar:has(> #home) { flex-wrap: wrap; justify-content: flex-end; gap: 2px; height: auto; }
+    .topbar:has(> #home) > .icon-btn { flex: none; width: 32px; min-width: 32px; }
+    .topbar:has(> #home) > .mode-info { flex: 1 1 0; min-width: 80px; margin: 0; padding-left: 2px; padding-right: 2px; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+    .topbar:has(> #home) > .mode-info > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+}

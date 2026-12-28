@@ -553,3 +553,11 @@ dialog.sheet::backdrop { background: rgba(4, 6, 16, 0.7); }
 
 /* 読み上げだけに使う欄 */
 .sr-only { position: fixed; left: 0; top: 0; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、上の帯の字を省略記号で縮め、入りきらないボタンは次の段に折り返す */
+@media (max-width: 340px) {
+    #topbar { flex-wrap: wrap; justify-content: flex-end; gap: 2px; height: auto; }
+    #topbar > .icon-btn { flex: none; width: 32px; min-width: 32px; }
+    #topbar > .deck-info { flex: 1 1 0; min-width: 80px; margin: 0; padding-left: 2px; padding-right: 2px; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+    #topbar > .deck-info > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+}

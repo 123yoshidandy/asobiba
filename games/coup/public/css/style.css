@@ -535,3 +535,9 @@ dialog h2:focus-visible { outline: none; }
 .pick-slot { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .pick-slot small { min-height: 14px; font-size: 11px; font-weight: 800; color: var(--gold); }
 .exchange-lost { margin: 0; text-align: center; font-size: 13px; color: var(--muted); }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、上の帯のボタンを少し細くし、入りきらない分は次の段に折り返す */
+@media (max-width: 340px) {
+    .bar:has(> #home) { flex-wrap: wrap; justify-content: flex-end; gap: 2px; height: auto; }
+    .bar:has(> #home) > .icon-btn { flex: none; width: 32px; min-width: 32px; }
+}

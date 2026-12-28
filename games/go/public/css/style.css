@@ -366,3 +366,11 @@ dialog .link { align-self: center; padding: 2px 8px; }
 .player .name .up { text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 2px; }
 .status .next-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .variant-note { max-width: 330px; margin: 0 auto; color: var(--muted); font-size: 12px; line-height: 1.5; text-align: center; }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、上の帯の字を省略記号で縮め、入りきらないボタンは次の段に折り返す */
+@media (max-width: 340px) {
+    .bar:has(> #home) { flex-wrap: wrap; justify-content: flex-end; gap: 2px; height: auto; }
+    .bar:has(> #home) > .icon-btn { flex: none; width: 32px; min-width: 32px; }
+    .bar:has(> #home) > .move-number { flex: 1 1 0; min-width: 80px; margin: 0; padding-left: 2px; padding-right: 2px; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+    .bar:has(> #home) > .move-number > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+}

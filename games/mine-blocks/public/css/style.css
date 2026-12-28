@@ -2431,3 +2431,8 @@ body.is-top {
 
 /* 観戦中は、想定解を試合が終わるまで出さない */
 .solution-board[hidden], #onlineSolutionLabel[hidden] { display: none; }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、上の帯のボタンの間を詰める */
+@media (max-width: 340px) {
+    .app-header .buttons { gap: 1px; }
+}

@@ -395,3 +395,11 @@ dialog h2:focus-visible { outline: none; }
     .actions:has(.rv-btn) .rv-btn { width: 44px; }
     .actions:has(.rv-btn) .btn { padding: 0 2px; font-size: 13px; }
 }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、上の帯の字を省略記号で縮め、入りきらないボタンは次の段に折り返す */
+@media (max-width: 340px) {
+    .topbar:has(> #home) { flex-wrap: wrap; justify-content: flex-end; gap: 2px; height: auto; }
+    .topbar:has(> #home) > .icon-btn { flex: none; width: 32px; min-width: 32px; }
+    .topbar:has(> #home) > :is(.match-info, .turn-info) { flex: 1 1 0; min-width: 80px; margin: 0; padding-left: 2px; padding-right: 2px; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+    .topbar:has(> #home) > :is(.match-info, .turn-info) > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+}

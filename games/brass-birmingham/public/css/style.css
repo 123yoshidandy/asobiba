@@ -572,3 +572,9 @@ dialog h2 { margin: 0; font-size: 18px; color: var(--brass); outline: none; disp
 /* 押す範囲を、見た目を変えずに広げる */
 .topbar > .icon-btn { position: relative; }
 .topbar > .icon-btn::after { content: ''; position: absolute; inset: -3px -2px; }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、上の帯のボタンを少し細くし、入りきらない分は次の段に折り返す */
+@media (max-width: 340px) {
+    .topbar:has(> #home) { flex-wrap: wrap; justify-content: flex-end; gap: 2px; height: auto; }
+    .topbar:has(> #home) > .icon-btn { flex: none; width: 32px; min-width: 32px; }
+}

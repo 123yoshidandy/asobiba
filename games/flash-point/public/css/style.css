@@ -248,3 +248,10 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 
 /* 薄い文字を読めるようにする */
 .setup-row.off { opacity: .5; }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、上の帯の数とボタンを2段に折り返す */
+@media (max-width: 340px) {
+    #screen-game .topbar { flex-wrap: wrap; height: auto; }
+    #screen-game .topbar > .icons { margin-left: auto; gap: 2px; }
+    #screen-game .topbar .icon-btn { width: 32px; min-width: 32px; }
+}

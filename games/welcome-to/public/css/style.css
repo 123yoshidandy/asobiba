@@ -429,3 +429,9 @@ button.recommended { box-shadow: 0 0 0 2px #7fe8ff, 0 0 12px rgba(127, 232, 255,
     .topbar .icon-btn { width: 32px; }
     .topbar .long { display: none; }
 }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、上の帯のボタンを少し細くし、入りきらない分は次の段に折り返す */
+@media (max-width: 340px) {
+    .topbar:has(> #home) { flex-wrap: wrap; justify-content: flex-end; gap: 2px; height: auto; }
+    .topbar:has(> #home) > .icon-btn { flex: none; width: 32px; min-width: 32px; }
+}

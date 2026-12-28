@@ -362,3 +362,9 @@ dialog h2:focus-visible { outline: none; }
 
 /* 終局のあとの見返し（欄の高さは変えない） */
 .note .rv-btn { margin: -7px 0; }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、上の帯のボタンを少し細くし、入りきらない分は次の段に折り返す */
+@media (max-width: 340px) {
+    .bar:has(> #home) { flex-wrap: wrap; justify-content: flex-end; gap: 2px; height: auto; }
+    .bar:has(> #home) > .icon-btn { flex: none; width: 32px; min-width: 32px; }
+}

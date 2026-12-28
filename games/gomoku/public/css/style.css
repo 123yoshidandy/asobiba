@@ -363,3 +363,9 @@ dialog .link { align-self: center; padding: 2px 8px; }
 .record-copy { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
 .record-copy[hidden], .record-text[hidden] { display: none; }
 .record-text { align-self: stretch; margin: 0; max-height: 30dvh; overflow: auto; overscroll-behavior: contain; touch-action: pan-y; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.5; text-align: left; -webkit-user-select: text; user-select: text; }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、上の帯のボタンを少し細くし、入りきらない分は次の段に折り返す */
+@media (max-width: 340px) {
+    .bar:has(> #home) { flex-wrap: wrap; justify-content: flex-end; gap: 2px; height: auto; }
+    .bar:has(> #home) > .icon-btn { flex: none; width: 32px; min-width: 32px; }
+}

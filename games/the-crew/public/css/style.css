@@ -681,3 +681,9 @@ body.landscape #right { display: flex; flex-direction: column; gap: 4px; min-hei
 
 /* 読み上げだけに使う欄 */
 .sr-only { position: fixed; left: 0; top: 0; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、上の帯のボタンを少し細くし、入りきらない分は次の段に折り返す */
+@media (max-width: 340px) {
+    #topbar { flex-wrap: wrap; justify-content: flex-end; height: auto; min-height: 44px; }
+    #topbar > .icon-btn { flex: none; width: 32px; min-width: 32px; }
+}
