@@ -335,6 +335,21 @@ describe('選ぶ効果', () => {
     });
 });
 
+describe('次に獲得する艦', () => {
+    it('ただで獲得した艦が「次の艦」になり、そのあと買う艦は捨て札へ置く', () => {
+        const g = newGame(22);
+        const row = setRow(g, ['tradingPost', 'flagship', 'ram', 'corvette', 'tradePod']);
+        const [freighter, shuttle, carrier, fighter] = setHand(g, 0, ['freighter', 'federationShuttle', 'blobCarrier', 'blobFighter']);
+        [freighter, shuttle, carrier].forEach(id => play(g, id));
+        stackDeck(g, 0, ['scout']);
+        play(g, fighter);
+        choose(g, { cards: [row[1]] });
+        expect(g.applyCommand(0, { type: 'buy', card: row[3] })).toBe(true);
+        expect(g.players[0].deck[0]).toBe(row[1]);
+        expect(g.players[0].discard).toContain(row[3]);
+    });
+});
+
 describe('断る操作', () => {
     it('断った操作では状態が変わらない', () => {
         const g = newGame(30);

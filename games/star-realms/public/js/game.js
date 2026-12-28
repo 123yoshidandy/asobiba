@@ -47,6 +47,9 @@ export function attackError(combat, bases, target) {
     return combat >= c.defense ? null : '戦闘が足りません';
 }
 
+// 規則の版（版のない記録は 1）。2：ただで獲得して山札の上に置く艦も、「次に獲得する艦」に数える
+export const RULES_VERSION = 2;
+
 export default class Game {
     // players: [{ name, isCPU, cpuLevel }]、options: { seed, startPlayer }
     constructor(players, options = {}) {
@@ -55,7 +58,7 @@ export default class Game {
         this.random = createRandom(seed);
         const drawn = Math.floor(this.random() * 2);
         this.cpuSalt = Math.floor(this.random() * 2 ** 32) >>> 0;
-        this.options = { seed, startPlayer: options.startPlayer ?? drawn };
+        this.options = { seed, startPlayer: options.startPlayer ?? drawn, rules: options.rules ?? RULES_VERSION };
         // カードの実体：番号 → カードの種類
         this.cards = [];
         const make = (key) => this.cards.push(key) - 1;
@@ -330,7 +333,7 @@ export default class Game {
         const onTop = top || (this.turn.topdeckNext && CARDS[key].type === 'ship');
         if (onTop) {
             p.deck.unshift(id);
-            if (!top) this.turn.topdeckNext = false;
+            if (!top || (this.options.rules >= 2 && CARDS[key].type === 'ship')) this.turn.topdeckNext = false;
         } else {
             p.discard.push(id);
         }
@@ -545,7 +548,7 @@ export default class Game {
     }
 
     static replay(players, options, commands) {
-        const game = new Game(players, options);
+        const game = new Game(players, { ...options, rules: options.rules ?? 1 });
         commands.forEach(({ playerId, command }, index) => {
             if (!game.applyCommand(playerId, command)) {
                 throw new Error(`操作 ${index} を再現できませんでした: ${game.lastError}`);
