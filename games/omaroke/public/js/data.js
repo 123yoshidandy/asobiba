@@ -79,7 +79,7 @@ export const ABILITIES = {
     sandVeil: { name: 'すながくれ', text: '攻撃を受けるとき、おてんきチェックが「すなあらし」ならよける' },
     skillLink: { name: 'スキルリンク', text: '「くらえ！」を番に何回でも使える' },
     defiant: { name: 'まけんき', text: '手札の上限が 6 枚になる' },
-    harvest: { name: 'しゅうかく', text: '手札を捨てたあと、1 枚引く' },
+    harvest: { name: 'しゅうかく', text: '自分の番の終わりに 1 枚引く（上限を超えた手札を捨てたあと）' },
     sereneGrace: { name: 'てんのめぐみ', text: '自分が使うキズぐすりの回復 +1' },
     download: { name: 'ダウンロード', text: '相手の手札が自分より多いなら、わざのダメージ +1' },
     staticAb: { name: 'せいでんき', text: 'わざでダメージを受けたとき、おてんきチェックが「はれ」なら、攻撃した相手をまひにする' },
