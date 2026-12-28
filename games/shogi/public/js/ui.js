@@ -802,7 +802,7 @@ export default class UI {
         if (review?.reviewing) {
             turn = reviewLabel(review);
         } else if (view.over) {
-            turn = this.resultTitle(view);
+            turn = escapeHtml(this.resultTitle(view));
         } else if (view.players[view.current].isCPU) {
             turn = 'CPU 考え中…';
             cls = 'thinking';
@@ -985,7 +985,8 @@ export default class UI {
     resultTitle(v) {
         if (v.winner === null) return v.reason === 'repetition' ? '千日手（引き分け）' : '引き分け';
         if (v.twoPlayers) return `${this.sideText(v.winner)}の勝ち`;
-        return v.winner === v.you ? 'あなたの勝ち' : 'CPU の勝ち';
+        if (v.winner === v.you) return 'あなたの勝ち';
+        return this.controller?.isOnline ? `${v.players[v.winner].name}の勝ち` : 'CPU の勝ち';
     }
 
     showResult() {
