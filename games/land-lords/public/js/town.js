@@ -47,7 +47,7 @@ export const SHELTER = 6;
 
 export const groupSquares = (group) => SQUARES.map((s, i) => (s.group === group ? i : -1)).filter(i => i >= 0);
 export const STOPS = SQUARES.map((s, i) => (s.type === 'stop' ? i : -1)).filter(i => i >= 0);
-export const isOwnable = (i) => SQUARES[i]?.type === 'land' || SQUARES[i]?.type === 'stop';
+export const isOwnable = (i) => Number.isInteger(i) && (SQUARES[i]?.type === 'land' || SQUARES[i]?.type === 'stop');
 
 // 家賃：[そろっていない, そろった, 建物1, 2, 3]（土地の値段に対する割合）
 export const RENT_RATE = [0.3, 0.6, 1.5, 3, 4.5];

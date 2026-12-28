@@ -67,3 +67,16 @@ describe('ルール', () => {
         expect(new Game([{ name: 'a' }, { name: 'b' }], { seed: 1 }).options.rounds).toBe('12');
     });
 });
+
+describe('土地の番号の形', () => {
+    it('番号でない土地は持ちかけられない', () => {
+        const game = makeGame(1, 2);
+        const square = SQUARES.findIndex(s => s.type === 'land');
+        const seat = game.turn;
+        game.phase = 'roll';
+        game.owner[square] = 1 - seat;
+        game.players[seat].cash = 9999;
+        expect(game.applyCommand(seat, { type: 'offer', square: String(square), give: null, rate: 2 })).toBe(false);
+        expect(game.applyCommand(seat, { type: 'offer', square, give: null, rate: 2 })).toBe(true);
+    });
+});

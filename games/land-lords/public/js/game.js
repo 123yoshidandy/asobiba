@@ -78,7 +78,7 @@ export default class Game {
 
     canBuild(seat, square) {
         const s = SQUARES[square];
-        return s?.type === 'land' && this.owner[square] === seat && this.ownsGroup(seat, s.group)
+        return Number.isInteger(square) && s?.type === 'land' && this.owner[square] === seat && this.ownsGroup(seat, s.group)
             && this.houses[square] < MAX_HOUSES && this.players[seat].cash >= GROUPS[s.group].build;
     }
 
