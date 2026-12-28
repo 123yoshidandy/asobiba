@@ -359,6 +359,7 @@ export const ABILITY_EFFECTS = {
             max: 1,
             title: 'ベンチポケモンにつける基本エネルギーを選ぶ',
             purpose: 'search-energy',
+            energyTargets: [...player.bench],
             onSelected: ([inst]) => {
                 if (!inst) return;
                 choosePokemon(game, player, player.bench, `${game.cardName(inst)}をつけるベンチポケモンを選ぶ`, 'attach-bench', target => {

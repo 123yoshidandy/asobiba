@@ -1516,7 +1516,8 @@ export default class Game {
     }
 
     // 山札から条件に合うカードを max 枚まで選ぶ。選んだら onSelected（山札から取り除いた後）、最後に山札を切る
-    searchDeck({ player, filter, max, title, purpose, onSelected }) {
+    // extra は、選択にそのまま残す（CPU への手がかりなど）
+    searchDeck({ player, filter, max, title, purpose, onSelected, ...extra }) {
         const candidates = player.deck.filter(inst => filter(this.cardOf(inst)));
         // 山札の中身は、探す本人には見える（選択の画面で「山札をすべて見る」に使う）
         const deck = [...player.deck];
@@ -1536,6 +1537,7 @@ export default class Game {
             return;
         }
         this.promptCards({
+            ...extra,
             player,
             cards: candidates,
             min: 0,

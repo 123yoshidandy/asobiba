@@ -833,6 +833,7 @@ export const TRAINER_EFFECTS = {
                             max: 1,
                             title: `${game.topCard(pokemon).name}につける基本エネルギーを選ぶ（それぞれちがうタイプ）`,
                             purpose: 'search-energy',
+                            energyTargets: [pokemon],
                             onSelected: ([inst]) => {
                                 if (!inst) return;
                                 used.push(game.cardOf(inst).energyType);

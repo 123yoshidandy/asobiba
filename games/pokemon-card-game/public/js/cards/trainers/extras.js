@@ -50,6 +50,7 @@ const DELTA_GIFT_ATTACK = {
             max: 1,
             title: `${game.topCard(target).name}につける基本エネルギーを選ぶ`,
             purpose: 'search-energy',
+            energyTargets: [target],
             onSelected: found => found.forEach(inst => game.attachFromOutside(target, inst))
         }));
         game.runNext(...steps);

@@ -492,7 +492,7 @@ rule(/^自分の山札から(.+?)を(\d+)枚(まで)?選び、自分の(たね�
     return after(ctx => {
         if (!targets(ctx).length) return;
         ctx.game.searchDeck({
-            player: ctx.player, filter, max: Number(m[2]), title: 'つけるエネルギーを選ぶ', purpose: 'search-energy',
+            player: ctx.player, filter, max: Number(m[2]), title: 'つけるエネルギーを選ぶ', purpose: 'search-energy', energyTargets: targets(ctx), energyOne: true,
             onSelected: found => attachTo(ctx, found, targets, false)
         });
     });
@@ -505,7 +505,7 @@ rule(/^自分のベンチポケモンを(\d+)匹まで選び、山札から(.+?)
         if (!max) return;
         const bench = [...ctx.player.bench];
         ctx.game.searchDeck({
-            player: ctx.player, filter, max, title: 'つけるエネルギーを選ぶ', purpose: 'search-energy',
+            player: ctx.player, filter, max, title: 'つけるエネルギーを選ぶ', purpose: 'search-energy', energyTargets: bench, energyEach: true,
             onSelected: found => {
                 const used = new Set();
                 ctx.game.runNext(...found.map(inst => () => choosePokemon(ctx, {

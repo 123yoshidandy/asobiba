@@ -1321,6 +1321,7 @@ export const ATTACK_OVERRIDES = {
                 max: 2,
                 title: 'このポケモンにつける基本悪エネルギーを2枚まで選ぶ',
                 purpose: 'search-energy',
+                energyTargets: [attacker],
                 onSelected: found => {
                     found.forEach(inst => game.attachFromOutside(attacker, inst));
                     if (found.length > 0) game.addCondition(attacker, 'poisoned');
@@ -1576,6 +1577,8 @@ export const ATTACK_OVERRIDES = {
                 max: 2,
                 title: 'ベンチポケモンにつける基本エネルギーを2枚まで選ぶ',
                 purpose: 'search-energy',
+                energyTargets: [...player.bench],
+                energyOne: true,
                 onSelected: found => {
                     if (found.length === 0) return;
                     game.promptPokemon({
@@ -1893,6 +1896,7 @@ export const ATTACK_OVERRIDES = {
                 max: 2,
                 title: 'つける基本エネルギーを2枚まで選ぶ',
                 purpose: 'search-energy',
+                energyOne: true,
                 onSelected: found => {
                     if (found.length === 0) return;
                     const targets = game.inPlay(player);

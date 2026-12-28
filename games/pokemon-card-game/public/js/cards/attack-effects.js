@@ -754,6 +754,8 @@ rule(/^自分の山札から(.+?)を(\d+)枚(まで)?選び、(このポケモ�
             max,
             title: 'つけるエネルギーを選ぶ',
             purpose: 'search-energy',
+            energyTargets: game.inPlay(player).filter(pk => (where === 'このポケモン' ? pk === attacker
+                : where === '自分の「ポケモンV」' ? isV(game.topCard(pk)) : where !== 'ベンチポケモン' || pk !== player.active)),
             onSelected: found => {
                 if (where === 'このポケモン') {
                     found.forEach(inst => game.attachFromOutside(attacker, inst));

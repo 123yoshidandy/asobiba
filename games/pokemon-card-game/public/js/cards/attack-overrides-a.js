@@ -447,6 +447,7 @@ function attachFromDeck(ctx, { filter, max, where }) {
         max,
         title: 'つけるエネルギーを選ぶ',
         purpose: 'search-energy',
+        energyTargets: game.inPlay(player).filter(where),
         onSelected: found => game.attachAnyWay(player, found, where, 'attach-energy-target')
     });
 }
@@ -887,6 +888,7 @@ export const ATTACK_OVERRIDES = {
                 max: heads,
                 title: `このポケモンにつける基本エネルギーを${heads}枚まで選ぶ`,
                 purpose: 'search-energy',
+                energyTargets: [attacker],
                 onSelected: found => found.forEach(inst => game.attachFromOutside(attacker, inst))
             });
         }

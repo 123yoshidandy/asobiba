@@ -53,6 +53,7 @@ const EASY_USUAL = 0.15;  // やさしい：手番の操作で、ふつうの手
 const EASY_FINISH = 0.3;  // やさしい：残りの準備をやめて、ワザか番を終えるに進む割合
 const EASY_ABILITIES = 3; // やさしい：同じ特性を1つの番に使う回数の上限
 let tuning = DEFAULT_TUNING;
+let easyAnswers = false; // 「やさしい」で打っている間は true（選択への答え方を、ふつうより弱いままにする）
 
 let simDepth = 0; // 写しの中で判断しているときは 1 以上（写しの中では、選択への答えを先読みしない）
 let budget = 0;
@@ -80,9 +81,11 @@ export function runCpuStep(game, options = {}) {
     const style = CPU_STYLES[normalizeLevel(options.level ?? game.level)];
     tuning = options.tuning ?? style.tuning;
     try {
-        return cpuStep(game, style.easy && !options.tuning);
+        easyAnswers = style.easy && !options.tuning;
+        return cpuStep(game, easyAnswers);
     } finally {
         tuning = DEFAULT_TUNING;
+        easyAnswers = false;
     }
 }
 
@@ -914,6 +917,49 @@ function energyScore(game, player, pokemon, inst) {
     return best;
 }
 
+// 山札からエネルギーを選ぶ：足りないエネルギーがいちばん減るものから順に、上限の枚数まで取る（山札の最後の1枚は残す）
+//   効果が渡す手がかり  energyTargets：つけられるポケモン / energyOne：まとめて1匹につける / energyEach：1匹に1枚ずつ
+function pickEnergies(game, player, prompt) {
+    const count = Math.max(prompt.min, Math.min(prompt.max, Math.max(1, player.deck.length - 1)));
+    const targets = prompt.energyTargets?.length ? prompt.energyTargets : game.inPlay(player);
+    const attacks = ownedCards(game, player).flatMap(card => card.attacks ?? []);
+    // どのポケモンの足しにもならないときは、自分のワザのコストにあるタイプを先に
+    const usable = inst => (attacks.some(attack => attack.cost.includes(game.cardOf(inst).energyType)) ? 1 : 0);
+    // pokemon に added もついたとして、inst をつける点数
+    const gain = (pokemon, added, inst) => {
+        const kept = pokemon.energies;
+        pokemon.energies = [...kept, ...added];
+        try {
+            return energyScore(game, player, pokemon, inst);
+        } finally {
+            pokemon.energies = kept;
+        }
+    };
+    const pick = group => {
+        const added = new Map(group.map(pokemon => [pokemon, []]));
+        const chosen = [];
+        let total = 0;
+        while (chosen.length < count) {
+            let best = null;
+            prompt.cards.forEach((inst, index) => {
+                if (chosen.includes(index)) return;
+                added.forEach((list, pokemon) => {
+                    const score = prompt.energyEach && list.length ? 0 : gain(pokemon, list, inst);
+                    const value = score * 10 + usable(inst);
+                    if (!best || value > best.value) best = { index, inst, pokemon, score, value };
+                });
+            });
+            if (!best) break;
+            chosen.push(best.index);
+            total += best.value;
+            if (best.score > 0) added.get(best.pokemon).push(best.inst);
+        }
+        return { total, chosen: chosen.sort((a, b) => a - b) };
+    };
+    const groups = prompt.energyOne ? targets.map(pokemon => [pokemon]) : [targets];
+    return groups.map(pick).reduce((best, result) => (result.total > best.total ? result : best)).chosen;
+}
+
 // そのポケモン（と、その進化先）のワザ：{ cost, damage, stage }
 // ワザの見積もりのダメージ。ほかのポケモンのワザをまねるワザ（ナイトジョーカーなど）は、自分の場のほかのポケモンのワザのいちばん大きいもの
 function goalDamage(game, player, pokemon, attack, defender) {
@@ -1150,7 +1196,8 @@ function answerPrompt(game, prompt) {
         case 'energy-retrieval':
             return indices(prompt.cards, cardScore, prompt.max);
         case 'search-energy':
-            return [0];
+            // やさしいは、いつも1枚だけ
+            return easyAnswers || !fromDeck || prompt.max === 0 ? [0] : pickEnergies(game, player, prompt);
         case 'mulligan-draw':
             return [prompt.options.length - 1];
         case 'search-pokemon': {

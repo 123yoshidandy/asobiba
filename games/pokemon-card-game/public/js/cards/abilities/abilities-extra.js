@@ -73,8 +73,7 @@ function choosePokemon(game, player, { pokemon, count = 1, title, purpose, amoun
     game.promptPokemon({ player, pokemon, min: n, max: n, title, purpose, amount, ...(cpu ? { cpuAnswer: cpu } : {}), callback: done });
 }
 
-// purpose が 'search-card' なら、CPU は上限まで取る（'search-energy' は、CPU が1枚しか取らない）
-const search = (game, player, filter, max, title, purpose, done) => game.searchDeck({ player, filter, max, title, purpose, onSelected: done });
+const search = (game, player, filter, max, title, purpose, done, hints = {}) => game.searchDeck({ player, filter, max, title, purpose, onSelected: done, ...hints });
 const searchToHand = (game, player, filter, max, title, reveal = true) =>
     search(game, player, filter, max, title, 'search-card', found => game.addToHand(player, found, { reveal }));
 
@@ -519,7 +518,7 @@ evolveForm('自分の山札を上から(\\d+)枚見て、その中から基本�
     onEvolve((game, player) => player.deck.length > 0, (game, player) => lookAttach(game, player, Number(m[1]), card => isBasicEnergy(card), true)));
 evolveForm(`自分の山札から((?:「?(?:基本)?${T}?エネルギー」?|基本エネルギー))を(\\d+)枚まで選び、自分のポケモンに好きなようにつける。そして山札を切る。`, m =>
     onEvolve((game, player) => player.deck.length > 0, (game, player) => search(game, player, card => isBasicEnergy(card, m[2] && TYPES[m[2]]), Number(m[3]),
-        'つけるエネルギーを選ぶ', 'search-card', found => attachEach(game, player, found))));
+        'つけるエネルギーを選ぶ', 'search-energy', found => attachEach(game, player, found))));
 evolveForm(`相手のバトルポケモンを(${COND}(?:[とや]${COND})*)にする。`, m =>
     onEvolve((game, player) => Boolean(game.opponentOf(player).active), (game, player) => conditionsOn(game, game.opponentOf(player).active, m[1])));
 evolveForm('おたがいのバトルポケモンを、それぞれどくとねむりにする。', () => onEvolve(() => true, (game, player) => {
@@ -728,23 +727,23 @@ onceForm(`このポケモンにダメカンを(\\d+)個のせる。その後、�
     (game, player, pokemon) => player.deck.length > 0 && hpLeft(game, pokemon) > Number(m[1]) * 10,
     (game, player, pokemon) => {
         game.putDamage(pokemon, Number(m[1]) * 10);
-        search(game, player, card => isBasicEnergy(card, TYPES[m[2]]), 1, 'つけるエネルギーを選ぶ', 'search-card',
-            found => found.forEach(inst => game.attachFromOutside(pokemon, inst)));
+        search(game, player, card => isBasicEnergy(card, TYPES[m[2]]), 1, 'つけるエネルギーを選ぶ', 'search-energy',
+            found => found.forEach(inst => game.attachFromOutside(pokemon, inst)), { energyTargets: [pokemon] });
     }, { cpuWants: (game, player, pokemon) => hpLeft(game, pokemon) > 60 && pokemon.energies.length < 3 }));
 onceForm('自分の山札から「?基本(\\[[GRWLPFDM]\\])?エネルギー」?を1枚選び、このポケモンにつける。そして山札を切る。', m => activated(
     (game, player) => player.deck.length > 0,
-    (game, player, pokemon) => search(game, player, card => isBasicEnergy(card, m[1] && TYPES[m[1]]), 1, 'つけるエネルギーを選ぶ', 'search-card',
-        found => found.forEach(inst => game.attachFromOutside(pokemon, inst)))));
+    (game, player, pokemon) => search(game, player, card => isBasicEnergy(card, m[1] && TYPES[m[1]]), 1, 'つけるエネルギーを選ぶ', 'search-energy',
+        found => found.forEach(inst => game.attachFromOutside(pokemon, inst)), { energyTargets: [pokemon] })));
 onceForm('自分の山札から特殊エネルギーを(\\d+)枚まで選び、自分のポケモン1匹につける。そして山札を切る。', m => activated(
     (game, player) => player.deck.length > 0,
-    (game, player) => search(game, player, card => card.kind === 'energy' && !card.basic, Number(m[1]), 'つけるエネルギーを選ぶ', 'search-card',
-        found => attachToOne(game, player, found, game.inPlay(player)))));
+    (game, player) => search(game, player, card => card.kind === 'energy' && !card.basic, Number(m[1]), 'つけるエネルギーを選ぶ', 'search-energy',
+        found => attachToOne(game, player, found, game.inPlay(player)), { energyOne: true })));
 form(/^このポケモンがバトル場にいるなら、自分の番に1回使える。自分のベンチの「(.+)」全員に、山札から(\[[GRWLPFDM]\]|草|炎|水|雷|超|闘|悪|鋼)エネルギーを1枚ずつつける。そして山札を切る。$/, m => activated(
     (game, player, pokemon) => player.active === pokemon && player.deck.length > 0 && player.bench.some(pk => named(top(game, pk).name, m[1])),
     (game, player) => {
         const targets = player.bench.filter(pk => named(top(game, pk).name, m[1]));
-        search(game, player, card => isBasicEnergy(card, TYPES[m[2]]), targets.length, 'つけるエネルギーを選ぶ', 'search-card',
-            found => found.forEach((inst, index) => game.attachFromOutside(targets[index], inst)));
+        search(game, player, card => isBasicEnergy(card, TYPES[m[2]]), targets.length, 'つけるエネルギーを選ぶ', 'search-energy',
+            found => found.forEach((inst, index) => game.attachFromOutside(targets[index], inst)), { energyTargets: targets, energyEach: true });
     }));
 onceForm('自分の山札からサポートを1枚選び、相手に見せて、手札に加える。そして山札を切る。', () => activated(
     (game, player) => player.deck.length > 0, (game, player) => searchToHand(game, player, isSupporter, 1, '手札に加えるサポートを選ぶ')));
@@ -831,13 +830,13 @@ form(/^自分の番に1回使えて、使ったなら、番は終わる。自分
 form(/^自分の番に1回使えて、使ったなら、このポケモンをきぜつさせる。自分の山札から「?基本(\[[GRWLPFDM]\])?エネルギー」?を(\d+)枚まで選び、自分のポケモンに好きなようにつける。そして山札を切る。$/, m => activated(
     (game, player) => player.deck.length > 0 && game.inPlay(player).length > 1,
     (game, player, pokemon) => {
-        search(game, player, card => isBasicEnergy(card, m[1] && TYPES[m[1]]), Number(m[2]), 'つけるエネルギーを選ぶ', 'search-card', found => {
+        search(game, player, card => isBasicEnergy(card, m[1] && TYPES[m[1]]), Number(m[2]), 'つけるエネルギーを選ぶ', 'search-energy', found => {
             attachEach(game, player, found, pk => pk !== pokemon);
             game.runNext(() => {
                 pokemon.damage = game.maxHp(pokemon);
                 game.checkKnockouts();
             });
-        });
+        }, { energyTargets: game.inPlay(player).filter(pk => pk !== pokemon) });
     }, { cpuWants: () => false }));
 anyForm('自分の手札から「?基本(\\[[GRWLPFDM]\\])?エネルギー」?を1枚選び、自分のポケモンにつける。', m => activated(
     (game, player) => hasCard(game, player.hand, card => isBasicEnergy(card, m[1] && TYPES[m[1]])),

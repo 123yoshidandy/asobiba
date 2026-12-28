@@ -90,6 +90,7 @@ export const ATTACK_OVERRIDES = {
                 max: 2,
                 title: '「未来」のポケモンにつける基本エネルギーを2枚まで選ぶ',
                 purpose: 'search-energy',
+                energyTargets: game.inPlay(player).filter(pokemon => game.topCard(pokemon).future),
                 onSelected: found => game.attachAnyWay(player, found, pokemon => Boolean(game.topCard(pokemon).future), 'attach-energy-target')
             });
         }
@@ -182,6 +183,7 @@ export const ATTACK_OVERRIDES = {
                 max: 1,
                 title: `つける基本エネルギーを選ぶ（ちがうタイプで、あと${3 - chosen.length}枚まで）`,
                 purpose: 'search-energy',
+                energyTargets: game.inPlay(player).filter(pokemon => game.topCard(pokemon).tera),
                 onSelected: found => {
                     if (found.length === 0) {
                         game.attachAnyWay(player, chosen, pokemon => Boolean(game.topCard(pokemon).tera), 'attach-energy-target');

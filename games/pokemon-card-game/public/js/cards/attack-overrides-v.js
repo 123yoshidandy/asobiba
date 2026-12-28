@@ -409,6 +409,7 @@ export const ATTACK_OVERRIDES = {
                 max: 1,
                 title: '「フュージョン」のポケモンにつけるエネルギーを選ぶ',
                 purpose: 'search-energy',
+                energyTargets: fusion,
                 onSelected: found => {
                     if (found.length) game.attachAnyWay(player, found, pokemon => game.topCard(pokemon).strike === 'fusion', 'attach-energy-target');
                 }
@@ -473,6 +474,7 @@ export const ATTACK_OVERRIDES = {
                 max: 2,
                 title: 'ポケモン1匹につける基本エネルギーを選ぶ（2枚まで）',
                 purpose: 'search-energy',
+                energyOne: true,
                 onSelected: found => {
                     if (found.length === 0) return;
                     const targets = game.inPlay(player);
