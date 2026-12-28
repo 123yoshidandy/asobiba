@@ -97,3 +97,17 @@ describe('記録からの再現', () => {
         expect(snapshot(Game.replay(saved.players, saved.options, saved.commands))).toBe(snapshot(game));
     });
 });
+
+describe('列に入った札の場所', () => {
+    it('はずれと「止める」で、どこに入ったかを残す', () => {
+        const rows = [[B(1), B(8)], [W(3), W(9)]];
+        const miss = rig({ rows, drawn: W(5), deck: [B(10)] });
+        miss.applyCommand(0, { type: 'guess', target: 1, index: 0, value: 0 });
+        expect(miss.last.added).toBe(1);
+        expect(miss.players[0].row[1]).toMatchObject({ id: W(5), open: true });
+        const stop = rig({ rows, drawn: W(11), deck: [B(10)] });
+        stop.applyCommand(0, { type: 'guess', target: 1, index: 0, value: 3 });
+        stop.applyCommand(0, { type: 'stop' });
+        expect(stop.last).toMatchObject({ kind: 'stop', seat: 0, added: 2 });
+    });
+});

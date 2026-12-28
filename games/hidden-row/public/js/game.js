@@ -59,7 +59,7 @@ export default class Game {
         this.phase = 'guess';   // guess：当てる / decide：当たったあと / penalty：山がなくて自分の札を表にする / end
         this.outOrder = [];     // 脱落した順の席
         this.winners = [];
-        this.last = null;       // 直前の出来事：{ seq, kind: 'hit'|'miss'|'stop'|'reveal', seat, target, index, color, value }
+        this.last = null;       // 直前の出来事：{ seq, kind: 'hit'|'miss'|'stop'|'reveal', seat, target, index, color, value, added }（added は miss・stop で seat の列に入れた場所）
         this.seq = 0;
         this.clock = this.options.startAt;
         this.deadline = null;
@@ -158,7 +158,7 @@ export default class Game {
     miss(info) {
         this.record({ kind: 'miss', ...info });
         if (this.drawn !== null) {
-            this.insert(true);
+            this.last.added = this.insert(true);   // 画面で、増えた札に印を付ける
             this.endTurn();
         } else {
             this.phase = 'penalty';
@@ -169,8 +169,8 @@ export default class Game {
     doStop() {
         if (this.phase !== 'decide') return this.fail('今は止められません');
         this.log(`${this.players[this.turn].name}は止める`);
-        if (this.drawn !== null) this.insert(false);
-        this.record({ kind: 'stop' });
+        const added = this.drawn !== null ? this.insert(false) : null;
+        this.record({ kind: 'stop', added });
         this.endTurn();
         return true;
     }
@@ -199,13 +199,15 @@ export default class Game {
         return this.doReveal({ index: this.players[this.turn].row.findIndex(t => !t.open) });
     }
 
-    // 引いた札を、数の順の場所に入れる
+    // 引いた札を、数の順の場所に入れる。戻り値は、入れた場所（左から0）
     insert(open) {
         const row = this.players[this.turn].row;
         const at = row.findIndex(t => t.id > this.drawn);
-        row.splice(at < 0 ? row.length : at, 0, { id: this.drawn, open, not: [] });
+        const place = at < 0 ? row.length : at;
+        row.splice(place, 0, { id: this.drawn, open, not: [] });
         if (open) this.log(`${this.players[this.turn].name}は引いた札（${colorName(colorOf(this.drawn))}の ${valueOf(this.drawn)}）を表にして入れる`);
         this.drawn = null;
+        return place;
     }
 
     record(event) {

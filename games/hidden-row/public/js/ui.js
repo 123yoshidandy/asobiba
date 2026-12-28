@@ -374,7 +374,10 @@ export default class UI {
             const usable = mine ? this.canAct() && view.phase === 'penalty' && hidden : this.canGuess() && hidden;
             const picked = !mine && this.pick?.target === p.id && this.pick.index === index;
             const recommended = hint && mine && hint.type === 'reveal' && hint.index === index;
-            const fresh = last && ((last.kind === 'hit' && !mine && last.target === p.id && last.index === index));
+            // 直前に変わった札：当てられた札・自分で表にした札・列に入った札
+            const fresh = !!last && ((last.kind === 'hit' && last.target === p.id && last.index === index)
+                || (last.kind === 'reveal' && last.seat === p.id && last.index === index)
+                || (last.seat === p.id && last.added === index));
             const cls = [tile.open ? 'open' : '', picked ? 'pick' : '', recommended || (picked && hint?.type === 'guess') ? 'recommended' : '', fresh ? 'fresh' : ''].join(' ');
             const label = `${mine ? '自分' : p.name}の左から${index + 1}番目、${colorName(tile.color)}の${value === null ? '伏せ札' : value}${tile.open ? '（表）' : ''}`;
             return tileHtml(tile.color, value, {
@@ -476,6 +479,8 @@ export default class UI {
             const p = view.players[seat];
             return `<li class="${view.winners.includes(seat) ? 'winner' : ''} ${seat === view.you ? 'mine' : ''}"><span class="r-place">${i + 1}位</span><span class="r-name">${escapeHtml(p.name)}</span><span class="r-card">${p.alive ? `伏せ ${p.row.filter(t => !t.open).length}枚` : '全部表'}</span></li>`;
         }).join('');
+        // 観戦している人には「もう一度」を出さない
+        $('#again').hidden = view.you === null;
         $('#result').showModal();
     }
 
