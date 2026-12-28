@@ -34,6 +34,7 @@ import { ABILITY_EFFECTS as ABILITIES_TAGS } from './cards/abilities/abilities-t
 import { ABILITY_EFFECTS as ABILITIES_MORE } from './cards/abilities/abilities-more.js';
 import { ABILITY_EFFECTS as ABILITIES_V } from './cards/abilities/abilities-v.js';
 import { extraAbility } from './cards/abilities/abilities-extra.js';
+import { TEXT_ABILITIES } from './cards/abilities/abilities-text.js';
 import { TRAINER_EFFECTS as TRAINERS_BASE } from './cards/trainer-effects.js';
 import { TRAINER_EFFECTS as SUPPORTERS } from './cards/trainers/supporters.js';
 import { TRAINER_EFFECTS as ITEMS } from './cards/trainers/items.js';
@@ -153,7 +154,8 @@ function buildPokemon(data) {
     const attacks = data.attacks.map(attack => buildAttack(data, attack));
     const abilityData = data.abilities?.[0] ?? null;
     // 追加分の特性（abilities-extra.js）は、名前で引けなかった特性だけに、文から作る
-    const abilityEffect = abilityData ? (ABILITY_EFFECTS[`${data.name}/${abilityData.name}`] ?? ABILITY_EFFECTS[abilityData.name] ?? extraAbility(abilityData.text)) : null;
+    const abilityEffect = abilityData ? (ABILITY_EFFECTS[`${data.name}/${abilityData.name}`] ?? ABILITY_EFFECTS[abilityData.name] ?? extraAbility(abilityData.text)
+        ?? TEXT_ABILITIES[abilityData.text.replace(/\s/g, '')]) : null;
     const ability = abilityData ? { name: abilityData.name, text: abilityData.text, type: 'unknown', vstarPower: isVstarPowerText(abilityData.text), ...abilityEffect } : null;
     const supported = data.stage >= 0
         && !UNIMPLEMENTED_RULES.has(data.rule)
