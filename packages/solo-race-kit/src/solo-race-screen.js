@@ -24,8 +24,17 @@ const PROGRESS_MS = 2000;  // 記録を送る間隔（変わったときだけ�
 const RESEND_MS = 6000;    // 確定を送っても受け付けられないとき、送り直すまで
 const SAVE_MS = 1000;      // 差分送りのゲーム（毎フレーム changed を呼ぶ）で、端末に保存する間隔
 
+// 端末の保存。参照するだけで例外になる端末（保存を断る設定）では、保存せずに遊ぶ
+const deviceStorage = () => {
+    try {
+        return globalThis.localStorage;
+    } catch {
+        return null;
+    }
+};
+
 export class SoloRaceSession {
-    constructor({ adapter, storageKey, onBegin, onTick = () => {}, onEnd = () => {}, storage = globalThis.localStorage }) {
+    constructor({ adapter, storageKey, onBegin, onTick = () => {}, onEnd = () => {}, storage = deviceStorage() }) {
         this.adapter = adapter;
         this.storageKey = storageKey;
         this.onBegin = onBegin;

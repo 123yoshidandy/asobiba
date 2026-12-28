@@ -215,3 +215,24 @@ describe('端末の保存がいっぱいのとき', () => {
         expect(session.load()).toBeNull();
     });
 });
+
+describe('端末の保存を断る設定のとき', () => {
+    it('参照が例外になる端末でも作れて、保存せずに遊べる', () => {
+        const before = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+        Object.defineProperty(globalThis, 'localStorage', { configurable: true, get() { throw new Error('SecurityError'); } });
+        try {
+            const sent = [];
+            const view = { phase: 'playing', seat: 0, startAt: 0, endsAt: Infinity, deal: { seed: 1, settings: {} }, players: [{ finishedAt: null }] };
+            const session = new SoloRaceSession({ adapter: { create: () => ({}), logOf: () => 'abc', measure: () => ({ done: false }) }, storageKey: 'test.race', onBegin: () => {} });
+            session.attach({ getView: () => view, send: (command) => { sent.push(command); return true; } });
+            session.changed();
+            session.flush();
+            session.stop();
+            expect(session.load()).toBeNull();
+            expect(sent).toEqual([{ type: 'progress', log: 'abc' }]);
+        } finally {
+            if (before) Object.defineProperty(globalThis, 'localStorage', before);
+            else delete globalThis.localStorage;
+        }
+    });
+});
