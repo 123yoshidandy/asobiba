@@ -4,6 +4,7 @@
 // - 対局は各ゲームの scripts/cpu-match.mjs の runMatches（席ごとの強さ・初めの手のばらし方は、ゲームが持つ）を少しずつ呼ぶ。
 //   論理パズル（puzzle-kit）は、CPU の解く時間の早解きで比べる
 // - 1つの組は --seconds か --max 局まで。40局に満たなければ「局数が足りない」
+// - 続きの対局を打てるように、runMatches は開始番号（seedBase）を受け取ること。受け取らないものは、同じ対局の繰り返しになるので対象外にする
 // - 3人以上は、強い方を1席おき（奇数は1席）に座らせ、勝ちの取り分を人数で割った期待の値と比べる
 // - 知らせるだけで、差が小さくても終了コードは0。CI（cpu-strength.yml）で手で流す
 import { readdirSync, readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
@@ -19,7 +20,7 @@ export const PAIRS = [['strong', 'normal'], ['normal', 'easy']];
 export const MIN_GAMES = 40;
 // 2人に直した勝率で 55%・60%（期待の値との比で 1.1・1.2）に満たなければ「差が小さい」
 export const NEED = { strong: 1.1, normal: 1.2 };
-const SEATS = { mahjong: 4 }; // 最少の人数では runMatches の席が合わないゲーム
+const SEATS = { mahjong: 4, whist: 4 }; // 最少の人数では runMatches の席が合わないゲーム
 const MARK = '@@';
 
 // runMatches の引数の名前（先頭の { … } の中）。関数の文字列から読む
@@ -46,6 +47,13 @@ export function modeOf(params) {
     if (params.includes('factions')) return 'factions';
     if (params.includes('a') && params.includes('b')) return 'ab';
     if (params.includes('profiles') || params.includes('levels')) return 'seats';
+    return null;
+}
+
+// runMatches で測れないわけ。測れるなら null
+export function skipReason(params) {
+    if (!modeOf(params)) return `runMatches で強さを席ごとに指定できない（${params.join('・')}）`;
+    if (!params.includes('seedBase')) return 'runMatches が開始番号（seedBase）を受け取らない';
     return null;
 }
 
@@ -95,7 +103,8 @@ async function seatsPlayer(game, a, b) {
     const { runMatches } = await import(pathToFileURL(file).href);
     const params = paramsOf(runMatches.toString());
     const mode = modeOf(params);
-    if (!mode) return { skip: `runMatches で強さを席ごとに指定できない（${params.join('・')}）` };
+    const reason = skipReason(params);
+    if (reason) return { skip: reason };
     if (mode === 'factions') return factionPlayer(runMatches, a, b);
     let count = 2;
     if (mode === 'seats') {
@@ -108,7 +117,9 @@ async function seatsPlayer(game, a, b) {
         batch: count,
         expected: lineup.filter((level) => level === a).length / count,
         async play(done) {
-            const result = await runMatches({ games: count, a, b, profiles: lineup, levels: lineup, count, seedBase: 1 + done });
+            // a・b で指定するゲームには、席ごとの並びを渡さない（levels が別の意味のことがある）
+            const seats = mode === 'ab' ? {} : { profiles: lineup, levels: lineup, count };
+            const result = await runMatches({ games: count, a, b, ...seats, seedBase: 1 + done });
             return readResult(result, { mode, lineup, a, played: count });
         }
     };

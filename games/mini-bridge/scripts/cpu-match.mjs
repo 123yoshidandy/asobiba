@@ -17,7 +17,9 @@ export function playMatch({ profiles, seed, deals = 4 }) {
     return game;
 }
 
-export function runMatches({ seeds, a, b, deals = 4, seedBase = 1 }) {
+// games（局数）を渡したときは、その局数になる種の数にする
+export function runMatches({ games, seeds, a, b, deals = 4, seedBase = 1 }) {
+    seeds ??= Math.ceil(games / 2);
     const result = { games: 0, wins: 0, losses: 0, draws: 0, stuck: 0 };
     for (let i = 0; i < seeds; i++) {
         for (const side of [0, 1]) {
@@ -29,7 +31,7 @@ export function runMatches({ seeds, a, b, deals = 4, seedBase = 1 }) {
             result[diff > 0 ? 'wins' : diff < 0 ? 'losses' : 'draws']++;
         }
     }
-    return result;
+    return { ...result, winsA: result.wins, winsB: result.losses, finished: result.games };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

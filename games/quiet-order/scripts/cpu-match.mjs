@@ -12,17 +12,31 @@ export function playMatch({ level, seed, count = 3, levels = 5 }) {
     return game;
 }
 
-export function runMatches({ games = 1000, level = 'normal', count = 3, levels = 5 } = {}) {
+// a・b を渡したときは、同じ配りを2つの強さで遊び、ミスの少ない方を勝ちとする（協力ゲームなので、直接は対戦しない）
+export function runMatches({ games = 1000, level = 'normal', count = 3, levels, a, b, seedBase = 1 } = {}) {
+    if (a && b) return compare({ games, a, b, count, levels: levels ?? 8, seedBase });
+    levels ??= 5;
     let wins = 0;
     let mistakes = 0;
     let stuck = 0;
     for (let i = 0; i < games; i++) {
-        const game = playMatch({ level, seed: 1000 + i, count, levels });
+        const game = playMatch({ level, seed: 999 + seedBase + i, count, levels });
         if (!game.isOver()) stuck++;
         if (game.won) wins++;
         mistakes += game.mistakes;
     }
     return { level, count, levels, win: +(wins / games).toFixed(3), mistakes: +(mistakes / games).toFixed(2), stuck };
+}
+
+function compare({ games, a, b, count, levels, seedBase }) {
+    const result = { winsA: 0, winsB: 0, draws: 0, stuck: 0, finished: 0 };
+    for (let i = 0; i < games; i++) {
+        const [x, y] = [a, b].map(level => playMatch({ level, seed: 999 + seedBase + i, count, levels }));
+        if (!x.isOver() || !y.isOver()) { result.stuck++; continue; }
+        result.finished++;
+        result[x.mistakes < y.mistakes ? 'winsA' : x.mistakes > y.mistakes ? 'winsB' : 'draws']++;
+    }
+    return result;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

@@ -30,18 +30,20 @@ export function playMatch({ levels, seed, handSize = 5 }) {
 }
 
 // 2人で、席を入れ替えながら戦わせる
-export function runMatches({ games = 200, a = 'strong', b = 'normal', handSize = 5 } = {}) {
+// seedBase は開始番号（1なら最初から）。続きの番号を渡すと、その先の対局を打つ
+export function runMatches({ games = 200, a = 'strong', b = 'normal', handSize = 5, seedBase = 1 } = {}) {
     let wins = 0;
     let draws = 0;
     let stuck = 0;
     for (let i = 0; i < games; i++) {
-        const swap = i % 2 === 1;
-        const game = playMatch({ levels: swap ? [b, a] : [a, b], seed: 1000 + i, handSize });
+        const k = seedBase - 1 + i;
+        const swap = k % 2 === 1;
+        const game = playMatch({ levels: swap ? [b, a] : [a, b], seed: 1000 + k, handSize });
         if (!game.isOver()) stuck++;
         else if (game.winners.length > 1) draws++;
         else if (game.winners[0] === (swap ? 1 : 0)) wins++;
     }
-    return { a, b, games, win: +(wins / games).toFixed(3), draws, stuck };
+    return { a, b, games, win: +(wins / games).toFixed(3), draws, stuck, winsA: wins, winsB: games - wins - draws - stuck, finished: games - stuck };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

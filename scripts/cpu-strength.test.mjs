@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { paramsOf, modeOf, factionPlayer, lineupOf, readResult, wilson, judge, parseArgs, formatMarkdown } from './cpu-strength.mjs';
+import { paramsOf, modeOf, factionPlayer, lineupOf, skipReason, readResult, wilson, judge, parseArgs, formatMarkdown } from './cpu-strength.mjs';
 
 test('runMatches の引数の名前を読む', () => {
     const params = paramsOf('function runMatches({ games, profiles, options = { a: 1, b: [2, 3] }, seedBase = 1 }) { return {}; }');
@@ -8,6 +8,12 @@ test('runMatches の引数の名前を読む', () => {
     assert.equal(modeOf(params), 'seats');
     assert.equal(modeOf(['games', 'a', 'b']), 'ab');
     assert.equal(modeOf(['games', 'count', 'level']), null);
+});
+
+test('開始番号を受け取らない runMatches は、測らない', () => {
+    assert.equal(skipReason(['games', 'a', 'b', 'seedBase']), null);
+    assert.match(skipReason(['games', 'a', 'b', 'budgetMs']), /開始番号/);
+    assert.match(skipReason(['games', 'count', 'level', 'seedBase']), /強さを席ごとに/);
 });
 
 test('座り方と、結果の読み取り', () => {

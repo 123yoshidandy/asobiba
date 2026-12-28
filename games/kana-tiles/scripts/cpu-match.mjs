@@ -19,21 +19,25 @@ export function playMatch({ levels, seed }) {
 }
 
 // 2人で、席を入れ替えながら戦わせる
-export function runMatches({ games = 20, a = 'strong', b = 'normal' } = {}) {
+// seedBase は開始番号（1なら最初から）。続きの番号を渡すと、その先の対局を打つ
+export function runMatches({ games = 20, a = 'strong', b = 'normal', seedBase = 1 } = {}) {
     let wins = 0;
     let stuck = 0;
+    let draws = 0;
     let slowest = 0;
     let points = 0;
     for (let i = 0; i < games; i++) {
-        const swap = i % 2 === 1;
-        const result = playMatch({ levels: swap ? [b, a] : [a, b], seed: 1000 + i });
+        const k = seedBase - 1 + i;
+        const swap = k % 2 === 1;
+        const result = playMatch({ levels: swap ? [b, a] : [a, b], seed: 1000 + k });
         const { game } = result;
         slowest = Math.max(slowest, result.slowest);
         points += game.scores[swap ? 1 : 0];
         if (!game.isOver()) stuck++;
-        else if (game.winners.length === 1 && game.winners[0] === (swap ? 1 : 0)) wins++;
+        else if (game.winners.length !== 1) draws++;
+        else if (game.winners[0] === (swap ? 1 : 0)) wins++;
     }
-    return { a, b, games, win: +(wins / games).toFixed(3), pointsA: Math.round(points / games), stuck, slowestMs: Math.round(slowest) };
+    return { a, b, games, win: +(wins / games).toFixed(3), pointsA: Math.round(points / games), stuck, slowestMs: Math.round(slowest), winsA: wins, winsB: games - wins - draws - stuck, draws, finished: games - stuck };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

@@ -12,18 +12,20 @@ export function playMatch({ levels, seed }) {
     return game;
 }
 
-export function runMatches({ games = 100, a = 'strong', b = 'normal' } = {}) {
+// seedBase は開始番号（1なら最初から）。続きの番号を渡すと、その先の対局を打つ
+export function runMatches({ games = 100, a = 'strong', b = 'normal', seedBase = 1 } = {}) {
     const count = { a: 0, b: 0, draw: 0, stuck: 0, turns: 0 };
     for (let i = 0; i < games; i++) {
-        const seat = i % 2;
-        const game = playMatch({ levels: seat === 0 ? [a, b] : [b, a], seed: 1000 + i });
+        const k = seedBase - 1 + i;
+        const seat = k % 2;
+        const game = playMatch({ levels: seat === 0 ? [a, b] : [b, a], seed: 1000 + k });
         count.turns += game.turns / games;
         if (!game.isOver()) count.stuck++;
         else if (game.winner === 'draw') count.draw++;
         else count[game.winner === seat ? 'a' : 'b']++;
     }
     count.turns = Math.round(count.turns);
-    return count;
+    return { ...count, winsA: count.a, winsB: count.b, draws: count.draw, finished: games - count.stuck };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

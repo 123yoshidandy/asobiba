@@ -26,12 +26,14 @@ export function playMatch({ levels, seed }) {
     return { game, maxMs };
 }
 
-export function runMatches({ games, a, b, budgetMs = Infinity }) {
+// seedBase は開始番号（1なら最初から）。続きの番号を渡すと、その先の対局を打つ
+export function runMatches({ games, a, b, budgetMs = Infinity, seedBase = 1 }) {
     const r = { played: 0, winsA: 0, winsB: 0, draws: 0, maxMs: 0 };
     const begin = performance.now();
     for (let i = 0; i < games && performance.now() - begin < budgetMs; i++) {
-        const swap = i % 2 === 1;
-        const seed = 1000 + Math.floor(i / 2) * 2; // 先に出す席が同じになるように、偶数にする
+        const k = seedBase - 1 + i;
+        const swap = k % 2 === 1;
+        const seed = 1000 + Math.floor(k / 2) * 2; // 先に出す席が同じになるように、偶数にする
         const { game, maxMs } = playMatch({ levels: swap ? [b, a] : [a, b], seed });
         r.played++;
         r.maxMs = Math.max(r.maxMs, maxMs);
