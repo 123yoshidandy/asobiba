@@ -57,6 +57,23 @@ function saveSettings(settings) {
     } catch { /* 保存できない環境でも遊べるようにする */ }
 }
 
+// 重なった札の見える幅が 24px を割るときは、2段以上に分ける
+const MIN_STEP = 24;
+function splitFan(fan) {
+    if (!fan.clientWidth) return;
+    fan.querySelectorAll('.row-break').forEach(el => el.remove());
+    fan.classList.remove('rows');
+    const cards = [...fan.querySelectorAll('.card')];
+    fan.style.setProperty('--n', Math.max(1, cards.length));
+    if (!cards.length) return;
+    const perRow = Math.max(1, Math.floor((fan.clientWidth - cards[0].offsetWidth - 2) / MIN_STEP) + 1);
+    if (cards.length <= perRow) return;
+    const size = Math.ceil(cards.length / Math.ceil(cards.length / perRow));
+    fan.classList.add('rows');
+    fan.style.setProperty('--n', size);
+    for (let i = size; i < cards.length; i += size) cards[i].before(Object.assign(document.createElement('span'), { className: 'row-break' }));
+}
+
 export default class UI {
     constructor() {
         this.settings = loadSettings();
@@ -281,6 +298,7 @@ export default class UI {
 
         $('#hint').addEventListener('click', () => this.showHint());
         $('#draw-pile').addEventListener('click', () => this.tapDrawPile());
+        window.addEventListener('resize', () => splitFan($('#hand')));
         $('#hand').addEventListener('click', (event) => {
             const card = event.target.closest('.card[data-card]');
             if (card) this.tapCard(card.dataset.card);
@@ -793,12 +811,15 @@ export default class UI {
         const acting = this.idle() && this.canAct();
         if (this.sel !== null && !hand.includes(this.sel)) this.sel = null;
         const fan = $('#hand');
+        const scrolled = fan.scrollTop; // 描き直しても、送った位置を保つ
         fan.style.setProperty('--n', hand.length);
         fan.innerHTML = hand.map(card => {
             const ok = legal.includes(card);
             const cls = [ok ? 'playable' : '', acting && !ok ? 'dim' : '', card === this.sel ? 'picked' : '', card === this.fresh ? 'fresh' : ''].join(' ');
             return cardHtml(card, { cls, attrs: `role="button" ${acting && !ok ? 'aria-disabled="true"' : ''}` });
         }).join('');
+        splitFan(fan);
+        fan.scrollTop = scrolled;
         this.markHint();
     }
 
