@@ -32,10 +32,10 @@ describe('強さ', () => {
         const normal2 = runMatches({ games: 2000, profiles: ['normal', 'easy'] });
         expect(strong4.stuck + normal4.stuck + strong2.stuck + normal2.stuck).toBe(0);
         // 4人で公平なら 25%（同じ数なら、みんな勝ちなので少し上がる）。強い順に、はっきり勝ち越す
-        expect(strong4.wins[0] / 800).toBeGreaterThan(0.4);
+        expect(strong4.wins[0] / 800).toBeGreaterThan(0.6); // 約67%。800局の誤差の幅（約3）より下
         expect(normal4.wins[0] / 800).toBeGreaterThan(0.4);
         // 2人は、運が大きい。それでも、強いほうが勝ち越す
-        expect(strong2.wins[0] / 2000).toBeGreaterThan(0.51);
+        expect(strong2.wins[0] / 2000).toBeGreaterThan(0.53); // 約56%。2000局の誤差の幅（約2）より下
         expect(normal2.wins[0] / 2000).toBeGreaterThan(0.51);
     });
 });

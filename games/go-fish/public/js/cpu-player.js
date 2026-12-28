@@ -7,8 +7,8 @@
  * - 「A が 7 をたずねた」なら、そのとき A は 7 を持っている。「B に 7 をたずねて、持っていなかった」なら、B は 7 を持っていない
  *   （そのあと山札から引いて持つことはあるが、記録からは分からない）。もらった・取られた札も、同じ記録から追える
  *
- * - つよい：記録をすべて追い、相手ごとに、数字を持っている見込みを数える。見込み × 手に入る枚数
- *   （同じ数字を多く持つほど得。3枚持っていれば、ブックになる）がいちばん大きい手を選ぶ。外れて数字を知られる損も、少し見る
+ * - つよい：記録をすべて追い、相手ごとに、少なくとも持っている枚数と、持っていないと分かったあとに引いた枚数を数えて、
+ *   数字を持っている見込みを出す。見込み × 手に入る枚数（同じ数字を多く持つほど得。3枚持っていれば、ブックになる）がいちばん大きい手を選ぶ
  * - ふつう：記録を見て「持っていると分かる相手と数字」を、3回に1回くらいは選ぶ。あとは、たまに多く持つ数字を選ぶ以外は、ほとんどでたらめ
  * - やさしい：当たりそうにない相手と数字を多めにたずねる（残りはほとんどでたらめ。ふつうの決め方は 5%）
  */
@@ -24,7 +24,7 @@ const LACK_FACTOR = 0.15;    // 持っていないと答えた数字を、その
 export const PROFILES = {
     easy: { sensible: 0.05, poor: 0.6 }, // 5% はふつう、60% は当たりそうにない手、残りはでたらめ
     normal: { memory: 0.35, greedy: 0.35 },
-    strong: { counting: true, book: 3, have: 1, hide: 0.3 },
+    strong: { counting: true, book: 3, have: 1, sureBook: 5 },
     random: { random: true }    // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
 };
 
@@ -98,6 +98,45 @@ export function holdChance(view, know, target, rank) {
     return know.lacks[target].has(rank) ? chance * LACK_FACTOR : chance;
 }
 
+// ---- つよいの数え方 ----
+
+// 記録を順にたどり、席ごとに次の2つを追う
+//   known：少なくとも持っている枚数（たずねた数字は1枚以上。もらった分と、引き当てた1枚を足す）
+//   fresh：持っていないと分かった数字（渡したあと・持っていないと答えたあと）の、そのあと引いた枚数
+export function trackCards(view) {
+    const known = view.players.map(() => new Map());
+    const fresh = view.players.map(() => new Map());
+    view.asks.forEach(({ seat, target, rank, given, fished, lucky }) => {
+        known[seat].set(rank, Math.max(1, known[seat].get(rank) ?? 0) + given + (lucky ? 1 : 0));
+        fresh[seat].delete(rank);
+        known[target].delete(rank);
+        fresh[target].set(rank, 0);
+        if (fished) fresh[seat].forEach((n, r) => fresh[seat].set(r, n + 1));
+    });
+    view.players.forEach(p => p.books.forEach(rank => [...known, ...fresh].forEach(map => map.delete(rank))));
+    return { known, fresh };
+}
+
+// target が rank を持っている見込みと、もらえそうな枚数
+export function estimate(view, track, target, rank, mine) {
+    const sure = track.known[target].get(rank) ?? 0;
+    if (sure > 0) return { chance: 1, cards: Math.min(sure, BOOK_SIZE - mine) };
+    const others = view.players.filter(p => p.id !== view.you);
+    const left = Math.max(0, BOOK_SIZE - mine - others.reduce((n, p) => n + (track.known[p.id].get(rank) ?? 0), 0));
+    // rank が入っていてもおかしくない手札の枚数（分かっている札を除く。持っていないと分かったあとなら、引いた分だけ）
+    const slots = (p) => {
+        const unknown = Math.max(0, p.count - [...track.known[p.id].values()].reduce((a, b) => a + b, 0));
+        const since = track.fresh[p.id].get(rank);
+        return since === undefined ? unknown : Math.min(since, unknown);
+    };
+    const pool = view.pondCount + others.reduce((n, p) => n + slots(p), 0);
+    const here = slots(view.players[target]);
+    if (pool === 0 || here === 0 || left === 0) return { chance: 0, cards: 0 };
+    let none = 1;
+    for (let i = 0; i < left; i++) none *= Math.max(0, pool - here - i) / (pool - i);
+    return { chance: 1 - none, cards: Math.min(left, left * here / pool) };
+}
+
 // ---- 選ぶ ----
 
 export function decideCommand(view, random, profile = PROFILES.normal) {
@@ -124,15 +163,15 @@ export function decideCommand(view, random, profile = PROFILES.normal) {
         return { type: 'ask', target: pick(targets, random), rank: pick(pool, random) };
     }
 
-    // つよい：見込み × 手に入る枚数（多く持つ数字ほど得。ブックになるなら加点）から、外れたときの損を引いた値がいちばん大きい手（同点はでたらめに）
-    // 外れると、相手にその数字を持っていると知られる（あとで取られやすい）。すでに自分でたずねた数字は、もう知られているので損にしない
-    const told = new Set(view.asks.filter(a => a.seat === view.you).map(a => a.rank));
+    // つよい：見込み × 手に入る枚数（多く持つ数字ほど得。ブックになるなら加点）がいちばん大きい手（同点はでたらめに）
+    // 分かっている枚数で必ずブックになる手は、さらに加点する
+    const track = trackCards(view);
     const options = ranks.flatMap(rank => targets.map(target => {
-        const chance = holdChance(view, know, target, rank);
         const have = counts[rank];
-        const gain = chance * (1 + profile.have * have + (have >= BOOK_SIZE - 1 ? profile.book : 0));
-        const leak = told.has(rank) ? 0 : (1 - chance) * profile.hide * have;
-        return { command: { type: 'ask', target, rank }, value: gain - leak };
+        const { chance, cards } = estimate(view, track, target, rank, have);
+        let value = chance * (1 + profile.have * have + (have >= BOOK_SIZE - 1 ? profile.book : 0));
+        if (chance === 1 && have + cards >= BOOK_SIZE) value += profile.sureBook;
+        return { command: { type: 'ask', target, rank }, value };
     }));
     const best = Math.max(...options.map(o => o.value));
     return pick(options.filter(o => o.value >= best - 1e-9), random).command;
