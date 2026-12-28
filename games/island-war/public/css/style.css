@@ -272,3 +272,9 @@ dialog h2:focus-visible { outline: none; }
     #screen-game > .message { grid-area: 4 / 2; height: auto; min-height: 0; }
     #screen-game > .actions { grid-area: 5 / 2; }
 }
+
+/* 幅の狭い横向き：巡と勝ちの条件は、ボタンの下の行に1行で出す */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 760px) {
+    #screen-game > .topbar { flex-wrap: wrap; height: auto; row-gap: 2px; }
+    #screen-game .mode-info { order: 1; flex: 1 0 100%; height: auto; padding: 1px; white-space: nowrap; }
+}
