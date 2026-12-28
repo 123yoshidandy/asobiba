@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Match from '../public/js/match.js';
+import { freeAp, totalEnergy } from '../public/js/game.js';
 import { suggest } from '../public/js/cpu-player.js';
 import { buttonsFor, detail, hintSelection, hintText, message, onTap, renderTable, resultRows } from '../public/js/board.js';
 import { DATA } from './fixtures.js';
@@ -44,5 +45,12 @@ describe('盤', () => {
         expect(ctx.sel.uids).toEqual([uid]);
         onTap(uid, ctx);
         expect(ctx.sel.uids).toEqual([]);
+    });
+});
+
+describe('欄の数', () => {
+    it('残りの AP と発生エナジーの合計', () => {
+        expect(freeAp({ ap: 3, apRested: 1 })).toBe(2);
+        expect(totalEnergy({ cards: { a: { color: 'g', energy: 1 } }, players: [{ energy: [{ id: 'a' }, { id: 'a' }], front: [] }] }, 0)).toBe(2);
     });
 });

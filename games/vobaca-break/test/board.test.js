@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { detail, handOf, hintSelection, hintText, message, onTap, pileDialog, renderActions, renderTable, resultRows } from '../public/js/board.js';
 import { createGameView } from '../public/js/game-view.js';
+import { baseOf } from '../public/js/match.js';
+import { POINT } from '../public/js/cards.js';
 import { runCpuStep, suggest, PROFILES } from '../public/js/cpu-player.js';
 import { N, facing, makeGame } from './helpers.js';
 
@@ -48,5 +50,12 @@ describe('盤', () => {
         const { html } = pileDialog(viewOf(m, 0), 1, 'attack', who);
         expect(html.indexOf('灰羽')).toBeLessThan(html.indexOf('山本'));
         expect(html).toContain('ガッツ');
+    });
+});
+
+describe('エリアの合計', () => {
+    it('ブロックは、センターとサイドの数を足す', () => {
+        const code = POINT.block.findIndex((n) => n !== null);
+        expect(baseOf({ court: { block: [code] }, wing: [code] }, 'block')).toBe(POINT.block[code] * 2);
     });
 });

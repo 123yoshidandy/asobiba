@@ -4,8 +4,8 @@
  * sel：{ picks: [手札の位置…]（ブロックは先頭がセンター）, look: 札を並べて選ぶ場面（山札の上・イベントの札）で選んだ位置, giveUp: ロストの確かめ中 }
  */
 
-import { AREAS, AREA_LETTERS, AREA_NAMES, CARDS, POINT, isEvent, nameOf, shortOf, skillTextOf } from './cards.js';
-import { MAX_BLOCKERS, PAY_GUTS, isSearchTarget, topOf } from './match.js';
+import { AREAS, AREA_LETTERS, AREA_NAMES, CARDS, isEvent, nameOf, shortOf, skillTextOf } from './cards.js';
+import { MAX_BLOCKERS, PAY_GUTS, baseOf, blockersOf, enterable, isSearchTarget, topOf } from './match.js';
 import { cardHtml, motifHtml, titleArt } from './art.js';
 import { artHtml } from './card-art.js';
 
@@ -24,15 +24,8 @@ const pickedCards = ({ view, sel }) => picksOf(sel).map(i => handOf(view)[i]);
 
 const blockLimit = (view) => Math.min(MAX_BLOCKERS, view.now.blockLimit);
 
-// その札を、今の段に登場させられるか（match.js の canEnter と同じ条件を、ビューで見る）
-export function canEnterView(view, code) {
-    if ((POINT[view.phase]?.[code] ?? null) === null) return false;
-    const { court } = view.players[view.turn];
-    if (view.phase === 'attack' && view.now.noMB && CARDS[code].position === 'MB') return false;
-    if (view.phase === 'toss') return nameOf(code) !== nameOf(topOf(court.receive));
-    if (view.phase === 'attack') return nameOf(code) !== nameOf(topOf(court.toss));
-    return true;
-}
+// その札を、今の段に登場させられるか
+export const canEnterView = (view, code) => enterable(view.phase, view.players[view.turn].court, view.now.noMB, code);
 // 使えるイベントは、条件つきのものがあるので、ビューの playable で見る
 const canPlay = (view, code) => (view.playable ? view.playable.includes(code) : isEvent(code) && CARDS[code].timing.includes(view.phase));
 
@@ -68,8 +61,7 @@ function usable(view, code) {
 
 // ---- コート ----
 
-const blockers = (p) => [topOf(p.court.block), ...p.wing].filter(code => code !== null);
-const sumOf = (p, area) => (area === 'block' ? blockers(p) : [topOf(p.court[area])]).reduce((n, code) => n + POINT[area][code], 0);
+const blockers = (p) => blockersOf(p).filter(code => code !== null);
 
 function cellHtml(view, p, area) {
     const pile = p.court[area];
@@ -86,7 +78,7 @@ function cellHtml(view, p, area) {
     return `<button type="button" class="cell ${CARDS[names[0]].team} ${active ? 'active' : ''}" data-tap="pile" data-seat="${p.id}" data-area="${area}"
         aria-label="${label}：${names.map(shortOf).join('・')}、ガッツ${guts}枚">
         ${artHtml(names[0])}${motifHtml(names[0])}<span class="c-label">${label}</span><b class="c-name ellipsis ${names.length > 1 ? 'multi' : ''}">${shown}</b>
-        <span class="c-foot"><span class="c-point ${mod ? 'mod' : ''}">${sumOf(p, area) + mod}</span><span class="c-guts">${guts ? `G${guts}` : ''}</span></span></button>`;
+        <span class="c-foot"><span class="c-point ${mod ? 'mod' : ''}">${baseOf(p, area) + mod}</span><span class="c-guts">${guts ? `G${guts}` : ''}</span></span></button>`;
 }
 
 function headHtml({ view, who }, p) {
@@ -106,12 +98,12 @@ function netHtml(view) {
     if (op && phase !== 'end') main = `<span>${AREA_NAMES[op.from]}のオフェンス</span><b class="op">${op.value}</b>`;
     else if (judge && phase !== 'end' && ['toss', 'attack'].includes(phase)) main = `<span class="ok">${AREA_NAMES[judge.area]}成功 ${judge.dp}対${judge.op}</span>`;
     let now = '';
-    if (phase === 'serve' && entered) now = `サーブ ${sumOf(p, 'serve') + mods.serve}`;
-    else if (['receive', 'block'].includes(phase) && entered) now = `${AREA_NAMES[phase]} ${sumOf(p, phase) + mods[phase]}`;
-    else if (phase === 'toss' && entered) now = `トス ${sumOf(p, 'toss') + mods.toss}`;
+    if (phase === 'serve' && entered) now = `サーブ ${baseOf(p, 'serve') + mods.serve}`;
+    else if (['receive', 'block'].includes(phase) && entered) now = `${AREA_NAMES[phase]} ${baseOf(p, phase) + mods[phase]}`;
+    else if (phase === 'toss' && entered) now = `トス ${baseOf(p, 'toss') + mods.toss}`;
     else if (phase === 'attack') {
-        const toss = sumOf(p, 'toss') + mods.toss;
-        now = entered ? `攻撃 ${toss}＋${sumOf(p, 'attack') + mods.attack}＝${toss + sumOf(p, 'attack') + mods.attack}` : `トス ${toss}`;
+        const toss = baseOf(p, 'toss') + mods.toss;
+        now = entered ? `攻撃 ${toss}＋${baseOf(p, 'attack') + mods.attack}＝${toss + baseOf(p, 'attack') + mods.attack}` : `トス ${toss}`;
     }
     const notes = [view.now.attackDown ? `アタック−${view.now.attackDown}` : '', view.now.tossDown ? `トス−${view.now.tossDown}` : '', phase === 'start' && view.now.blockLimit < MAX_BLOCKERS ? `ブロック${view.now.blockLimit}人まで` : '', view.shut ? `ドシャット${view.shut}` : '', view.now.tax && phase !== 'end' ? '手札が増えると捨てる' : '', view.now.noMB && phase !== 'end' ? 'MBはアタックに出せない' : '', view.now.muted && phase !== 'end' ? 'レシーブ・トスのスキル不可' : '', view.now.centerDown && phase !== 'end' ? `センターブロック−${view.now.centerDown}` : ''].filter(Boolean);
     return `<div class="net">${main}${now ? `<span class="sum">${now}</span>` : ''}${notes.map(n => `<span class="net-note">${n}</span>`).join('')}${!main && !now && !notes.length ? '<span class="net-line">ネット</span>' : ''}</div>`;

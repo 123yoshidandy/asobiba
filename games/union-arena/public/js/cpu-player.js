@@ -1,5 +1,5 @@
 // CPU とヒント。見えてよい情報（自分の席のビュー）だけで手を選ぶ
-import { legalActions, bpOf, keywordsOf, energyOf } from './game.js';
+import { legalActions, bpOf, keywordsOf, totalEnergy, freeAp } from './game.js';
 import { createRandom, hashSeed } from './random.js';
 import { createNormalizeLevel, CPU_LEVEL_LABELS } from './cpu-levels.js';
 
@@ -29,8 +29,8 @@ export function chooseAction(view, cards, level = 'normal', hidden = 0) {
     const value = (card) => bp(card) / 1000 + (info(card).need ?? 0) * 1.5 + (info(card).energy ?? 0)
         + (info(card).keywords?.impact ?? 0);
     const totalValue = (uids) => uids.reduce((sum, uid) => sum + value(byUid(uid)), 0);
-    const energy = Object.values(energyOf(state, seat)).reduce((sum, n) => sum + n, 0);
-    const free = me.ap - me.apRested;
+    const energy = totalEnergy(state, seat);
+    const free = freeAp(me);
     const myCharacters = [...me.front, ...me.energy].filter((card) => info(card).type === 'character');
     const hasAlly = (name) => myCharacters.some((card) => info(card).name === name);
     const foeWithin = (step) => {

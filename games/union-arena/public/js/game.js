@@ -76,12 +76,16 @@ const isCharacter = (state, card) => def(state, card).type === 'character';
 const charactersOf = (state, seat) => onField(state.players[seat]).filter((card) => isCharacter(state, card));
 const seatOf = (state, card) => state.players.findIndex((player) => findOnField(player, card.uid));
 
+// 発生エナジーの色を問わない合計と、残りの AP（画面と CPU でも使う）
+export const totalEnergy = (state, seat) => Object.values(energyOf(state, seat)).reduce((sum, n) => sum + n, 0);
+export const freeAp = (player) => player.ap - player.apRested;
+
 // 常時の効果の条件。bpAtLeast はキーワード、energyAtLeast は BP の計算だけで使う（計算が循環しない）
 function holds(state, seat, when, card) {
     if (!when) return true;
     if (when.ally && !charactersOf(state, seat).some((each) => def(state, each).name === when.ally)) return false;
     if (when.self === 'active' && card?.rested) return false;
-    if (when.energyAtLeast && Object.values(energyOf(state, seat)).reduce((sum, n) => sum + n, 0) < when.energyAtLeast) return false;
+    if (when.energyAtLeast && totalEnergy(state, seat) < when.energyAtLeast) return false;
     return !when.bpAtLeast || bpOf(state, card) >= when.bpAtLeast;
 }
 const auraOf = (state, card, key) => {
@@ -114,7 +118,7 @@ const enoughEnergy = (state, seat, card) => (energyOf(state, seat)[def(state, ca
 
 function payAp(state, seat, n) {
     const player = state.players[seat];
-    need(player.ap - player.apRested >= n, 'AP が足りない');
+    need(freeAp(player) >= n, 'AP が足りない');
     player.apRested += n;
 }
 
@@ -685,7 +689,7 @@ export function legalActions(state, seat) {
     }
     if (seat !== state.turn) return [];
     const list = [{ type: 'next' }];
-    const free = me.ap - me.apRested;
+    const free = freeAp(me);
     const { phase } = state;
     if (phase === 'start' && !me.extraDrawn && free >= 1 && (me.deckCount ?? me.deck.length) > 0) list.push({ type: 'extraDraw' });
     if (phase === 'start' || phase === 'move') {

@@ -1,7 +1,7 @@
 // 場の描き方と、押したときの操作（画面の流れは ui.js）。ビューとカードの表だけを使う
 // ボタンは legalActions の一覧から作る。上から、相手の欄とエナジー・フロント、帯、自分のフロント・エナジーと欄、手札
 // sel：{ uids: [選んだ札…], swap: 入れ替え先を選んでいる操作の置き場 }
-import { legalActions, energyOf, bpOf, LINE_SIZE } from './game.js';
+import { legalActions, totalEnergy, freeAp, bpOf, LINE_SIZE } from './game.js';
 import { cardHtml, cardLines, cardStats, escapeHtml } from './art.js';
 
 const PHASE_NAMES = { mulligan: '準備', start: 'スタート', move: '移動', main: 'メイン', attack: 'アタック', end: 'エンド' };
@@ -188,10 +188,10 @@ export function renderActions(ctx) {
 function headHtml({ view, cards, who }, seat) {
     const player = view.players[seat];
     const active = view.winner === null && view.turn === seat ? 'active' : '';
-    const energy = Object.values(energyOf({ cards, players: view.players }, seat)).reduce((sum, n) => sum + n, 0);
+    const energy = totalEnergy({ cards, players: view.players }, seat);
     return `<div class="head ${active}" data-seat="${seat}"><span class="nm ellipsis">${who(seat)}</span>
         <span class="stat life">ライフ${player.life.length}</span><span class="stat stat-hand">手札${player.handCount}</span><span class="stat stat-deck">山${player.deckCount}</span>
-        <span class="stat ap">AP${player.ap - player.apRested}/${player.ap}</span><span class="stat">発生${energy}</span></div>`;
+        <span class="stat ap">AP${freeAp(player)}/${player.ap}</span><span class="stat">発生${energy}</span></div>`;
 }
 
 function lineHtml(ctx, seat, zone, targets) {

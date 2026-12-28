@@ -103,14 +103,15 @@ function payGuts(side, area, count, school = null) {
 
 // ---- できるかどうか ----
 
-export const canEnter = (m, code) => {
-    if (code === undefined || POINT[m.phase]?.[code] === null || POINT[m.phase]?.[code] === undefined) return false;
-    const { court } = m.sides[m.turn];
-    if (m.phase === 'attack' && m.now.noMB && CARDS[code].position === 'MB') return false;
-    if (m.phase === 'toss') return nameOf(code) !== nameOf(topOf(court.receive));
-    if (m.phase === 'attack') return nameOf(code) !== nameOf(topOf(court.toss));
+// 画面（ビュー）でも同じ条件を使う
+export const enterable = (phase, court, noMB, code) => {
+    if ((POINT[phase]?.[code] ?? null) === null) return false;
+    if (phase === 'attack' && noMB && CARDS[code].position === 'MB') return false;
+    if (phase === 'toss') return nameOf(code) !== nameOf(topOf(court.receive));
+    if (phase === 'attack') return nameOf(code) !== nameOf(topOf(court.toss));
     return true;
 };
+export const canEnter = (m, code) => code !== undefined && enterable(m.phase, m.sides[m.turn].court, m.now.noMB, code);
 
 // 番の人のエリアのキャラが、その学校か
 const charaIs = (m, area, school) => {
@@ -575,11 +576,13 @@ function advance(m, say) {
     resolve(m, say);
 }
 
+// エリアに出ているキャラの数の合計（増減は含まない）。side は court と wing を持つもの（ビューの players でもよい）
+export const baseOf = (side, area) => (area === 'block' ? blockersOf(side).filter(code => code !== null) : [topOf(side.court[area])])
+    .reduce((sum, code) => sum + POINT[area][code], 0);
+
 // 番の人の、今のポイント（登場しているキャラと、このターンの増減）
 export function pointOf(m, area = m.phase) {
-    const side = m.sides[m.turn];
-    if (area === 'block') return blockersOf(side).reduce((sum, code) => sum + POINT.block[code], 0) + m.mods.block;
-    return POINT[area][topOf(side.court[area])] + m.mods[area];
+    return baseOf(m.sides[m.turn], area) + m.mods[area];
 }
 
 function resolve(m, say) {
