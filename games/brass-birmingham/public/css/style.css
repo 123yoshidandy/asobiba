@@ -208,12 +208,12 @@ button:disabled { cursor: default; }
 .town.off { opacity: .28; }
 .slot-bg { fill: #e6dac0; stroke: #b4a07d; stroke-width: 1; }
 .slot-ind { stroke: rgba(0, 0, 0, .25); stroke-width: .8; }
-.slot-ind-text { font-size: 10.5px; font-weight: 700; text-anchor: middle; }
+.slot-ind-text { font-size: 13px; font-weight: 700; text-anchor: middle; }
 
 .tile-bg { stroke-width: 3.5; }
 .tile-ind { font-size: 15px; font-weight: 700; text-anchor: middle; }
-.tile-level { font-size: 11px; font-weight: 700; text-anchor: middle; }
-.tile-vp { font-size: 9px; font-weight: 700; text-anchor: end; fill: #fff; }
+.tile-level { font-size: 13px; font-weight: 700; text-anchor: middle; }
+.tile-vp { font-size: 13px; font-weight: 700; text-anchor: end; fill: #fff; paint-order: stroke; stroke: #2b2018; stroke-width: 3px; }
 .cube.coal { fill: #111; stroke: #f2efe9; stroke-width: 1; }
 .cube.iron { fill: #e8792d; stroke: #5a2a0a; stroke-width: .6; }
 .cube.beer { fill: #f1c15a; stroke: #5a3d0a; stroke-width: .6; }
@@ -221,7 +221,7 @@ button:disabled { cursor: default; }
 .merchant-box { fill: #4b3a2c; stroke: #2b2018; stroke-width: 1.5; }
 .merchant.off { opacity: .25; }
 .merchant-name { font-size: 15px; font-weight: 700; text-anchor: middle; fill: #4b3a2c; paint-order: stroke; stroke: #e9dcc0; stroke-width: 4px; }
-.merchant-bonus { font-size: 12px; text-anchor: middle; fill: #5d4a36; paint-order: stroke; stroke: #e9dcc0; stroke-width: 3px; }
+.merchant-bonus { font-size: 13px; text-anchor: middle; fill: #5d4a36; paint-order: stroke; stroke: #e9dcc0; stroke-width: 3px; }
 .merchant-slot { fill: #f3e7cb; stroke: #2b2018; }
 .merchant-slot.blank { fill: #7d6a56; }
 .merchant-tile-text { font-size: 15px; font-weight: 700; text-anchor: middle; dominant-baseline: middle; fill: #3a2a1a; }

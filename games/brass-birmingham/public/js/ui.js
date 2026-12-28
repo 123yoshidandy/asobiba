@@ -166,8 +166,9 @@ export default class UI {
         $('#screen-game').hidden = false;
         this.map.setup(this.view.state);
         this.map.resize();
-        this.map.resetZoom();
+        this.map.markKey = undefined;
         this.render();
+        this.map.openAt(this.ownPoints(), this.ownPoints()[0]);
         if (!controller.isOnline) controller.scheduleCpu();
     }
 
@@ -728,7 +729,12 @@ export default class UI {
             if (reason) return this.toast(reason, 3600);
             this.mode = { type: arg, card: null, links: [], sales: [], industries: [], cards: [], slot: null, industry: null };
             if (['loan', 'pass', 'network', 'sell', 'develop'].includes(arg)) this.mode.card = this.defaultCard();
-            if (arg === 'build' || arg === 'sell' || arg === 'network') this.map.resetZoom();
+            if (arg === 'build' || arg === 'sell' || arg === 'network') {
+                this.render();
+                const { pick } = this.mapPicks();
+                const points = (pick?.slots ?? []).map(id => this.map.pointOf('slot', id)).concat((pick?.links ?? []).map(id => this.map.pointOf('link', id))).filter(Boolean);
+                this.map.openAt(points, this.ownPoints()[0]);
+            }
         } else if (act === 'cancel') {
             this.mode = null;
         } else if (act === 'confirm') {
@@ -788,6 +794,14 @@ export default class UI {
                 this.render();
             }
         }
+    }
+
+    // 自分のタイルとリンクの場所（新しいものが先）
+    ownPoints() {
+        const { state, seat } = this.view;
+        const slots = Object.entries(state.board).filter(([, t]) => t.owner === seat).map(([id]) => this.map.pointOf('slot', id));
+        const links = Object.entries(state.links).filter(([, owner]) => owner === seat).map(([id]) => this.map.pointOf('link', id));
+        return [...slots, ...links].filter(Boolean).reverse();
     }
 
     focusSlot(slot) {

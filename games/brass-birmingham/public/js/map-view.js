@@ -18,6 +18,7 @@ const MAX_ZOOM = 5;
 const TAP_PX = 22;           // 指の届く範囲
 const PICK_PX = 28;          // 選ぶものがこの大きさ（px）以上なら、そのまま選ぶ
 const DRAG_PX = 8;
+const HOME_SCALE = 0.78;   // 開いたときの倍率（画面の px / 地図の座標）。13 の字が10px になる
 
 const el = (name, attrs = {}, text = null) => {
     const node = document.createElementNS(NS, name);
@@ -107,8 +108,8 @@ export default class MapView {
                 allowed.forEach((ind, j) => {
                     const cx = r.x + r.w / 2 + (allowed.length === 1 ? 0 : (j === 0 ? -9 : 9));
                     const cy = r.y + r.h / 2;
-                    slotG.append(el('circle', { cx, cy, r: 8.5, fill: INDUSTRY_COLORS[ind], class: 'slot-ind' }));
-                    slotG.append(el('text', { x: cx, y: cy + 4, class: 'slot-ind-text', fill: INDUSTRY_TEXT[ind] }, INDUSTRIES[ind].short));
+                    slotG.append(el('circle', { cx, cy, r: 9.5, fill: INDUSTRY_COLORS[ind], class: 'slot-ind' }));
+                    slotG.append(el('text', { x: cx, y: cy + 4.6, class: 'slot-ind-text', fill: INDUSTRY_TEXT[ind] }, INDUSTRIES[ind].short));
                 });
                 g.append(slotG);
             });
@@ -159,6 +160,7 @@ export default class MapView {
         this.targets = [];
         const markSlots = new Set(marks?.slots ?? []);
         const markLinks = new Set(marks?.links ?? []);
+        this.follow([...markSlots].map(id => this.pointOf('slot', id)).concat([...markLinks].map(id => this.pointOf('link', id))).filter(Boolean));
         const selSlots = new Set(selected?.slots ?? []);
         const selLinks = new Set(selected?.links ?? []);
         markSlots.forEach(slot => {
@@ -245,10 +247,52 @@ export default class MapView {
         this.apply();
     }
 
+    // 選ぶ先や直前の手の場所（地図の座標）
+    pointOf(kind, id) {
+        if (kind === 'link') return LINK_BY_ID[id] ? linkSegments(LINK_BY_ID[id]).mid : null;
+        const r = this.slotRectOf(id);
+        return r ? { x: r.x + r.w / 2, y: r.y + r.h / 2 } : null;
+    }
+
+    isVisible(point) {
+        const s = this.scale;
+        return point.x >= this.vx + 20 && point.x <= this.vx + this.cw / s - 20 && point.y >= this.vy + 20 && point.y <= this.vy + this.ch / s - 20;
+    }
+
+    // 字が読める倍率で開く（全体は ⤢ のボタン）。points が収まらなければ、anchor にいちばん近いものを真ん中にする
+    openAt(points, anchor = LOCATIONS.birmingham) {
+        if (!this.cw || !this.ch || !this.bw) return;
+        const base = this.scale / this.k;
+        this.k = Math.min(MAX_ZOOM, Math.max(1, HOME_SCALE / base));
+        let at = anchor;
+        if (points.length) {
+            const xs = points.map(p => p.x);
+            const ys = points.map(p => p.y);
+            const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+            const fits = x1 - x0 <= this.cw / this.scale - 60 && y1 - y0 <= this.ch / this.scale - 60;
+            const near = (p) => Math.hypot(p.x - anchor.x, p.y - anchor.y);
+            at = fits ? { x: (x0 + x1) / 2, y: (y0 + y1) / 2 } : [...points].sort((a, b) => near(a) - near(b))[0];
+        }
+        this.cx = at.x;
+        this.cy = at.y;
+        this.apply();
+    }
+
+    // 直前の手が画面の外だったら、そこへ寄せる
+    follow(points) {
+        const key = points.map(p => `${p.x},${p.y}`).join();
+        const changed = this.markKey !== undefined && key !== this.markKey;
+        this.markKey = key;
+        if (!changed || !this.cw || !points.length || points.some(p => this.isVisible(p))) return;
+        this.cx = points[0].x;
+        this.cy = points[0].y;
+        this.apply();
+    }
+
     // 地図の座標の点を、画面の真ん中に寄せて拡大する
-    // 建てる場所が指で選べるくらいに見えていれば、拡大しない（広い画面）
+    // 指で選べる大きさで、画面の中に見えていれば、動かさない
     focus(point, k = 2.4) {
-        if (SW * this.scale >= PICK_PX) return;
+        if (SW * this.scale >= PICK_PX && this.isVisible(point)) return;
         this.k = Math.max(this.k, k);
         this.cx = point.x;
         this.cy = point.y;
