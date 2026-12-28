@@ -84,7 +84,7 @@ export default class UI extends Shell {
     result(state) {
         const total = rules.RULES[state.level].blocks;
         return {
-            title: state.won ? '全部抜いた！' : '終了', main: `${state.score} 点`,
+            title: state.won ? '全部抜いた！' : state.sub === 'fall' ? '塔が崩れました' : '槌を使い切りました', main: `${state.score} 点`,
             rows: [['抜いた段', `${state.next} / ${total}`], ['ぴたり', `${state.perfect} 回`], ['残った槌', `${state.swings} 回`]]
         };
     }

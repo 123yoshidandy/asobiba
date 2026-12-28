@@ -83,6 +83,7 @@ export default class UI extends Shell {
         } else if (event.type === 'miss') {
             music.play('error', { volume: 0.7 });
             const why = event.reason === 'self' ? '自分の線に触れた' : event.reason === 'walker' ? '陸を回る敵に触れた' : '線を切られた';
+            this.lastMiss = { state: this.state, why };
             this.toast(`${why}！`);
             this.addLog(why);
             this.persist();
@@ -123,7 +124,8 @@ export default class UI extends Shell {
         return {
             title: won ? '全部の面をクリア！' : 'ゲーム終了',
             main: `${state.score} 点`,
-            rows: [['着いた面', `${state.stage} / ${rules.STAGES}`], ['取った割合', `${rules.percentOf(state)}%`]]
+            rows: [['着いた面', `${state.stage} / ${rules.STAGES}`], ['取った割合', `${rules.percentOf(state)}%`],
+                ...(!won && this.lastMiss?.state === state ? [['最後のミス', this.lastMiss.why]] : [])]
         };
     }
 

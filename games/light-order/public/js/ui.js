@@ -166,7 +166,7 @@ export default class UI extends Shell {
     }
 
     result(state) {
-        const title = state.vs ? (state.draw ? '引き分け' : state.won ? 'あなたの勝ち！' : 'CPU の勝ち') : state.won ? 'クリア！' : 'ここまで';
+        const title = state.vs ? (state.draw ? '引き分け' : state.won ? 'あなたの勝ち！' : 'CPU の勝ち') : state.won ? 'クリア！' : 'まちがえました';
         const rows = [['覚えた長さ', `${state.score} 個`]];
         if (state.vs) rows.push(['つづいた長さ', `${state.seq.length} 個`]);
         else rows.push(['目標', `${rules.goalOf(state)} 個`]);

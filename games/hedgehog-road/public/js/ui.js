@@ -96,7 +96,8 @@ export default class UI extends Shell {
     result(state) {
         return {
             title: state.phase === 'clear' ? '全部の道を帰り着いた！' : 'ゲームオーバー',
-            rows: [['着いた道', `${state.phase === 'clear' ? STAGES : state.stage - 1} / ${STAGES}`], ['残り', `${state.lives}`]]
+            rows: [['着いた道', `${state.phase === 'clear' ? STAGES : state.stage - 1} / ${STAGES}`], ['残り', `${state.lives}`],
+                ...(state.phase !== 'clear' && this.lastMiss?.state === state ? [['最後のミス', this.lastMiss.why]] : [])]
         };
     }
 
@@ -109,7 +110,8 @@ export default class UI extends Shell {
                 this.splash = { ...event, age: 0 };
                 music.play('pay');
                 vibrate(MISS);
-                this.addLog({ car: '車にぶつかった', water: '川に落ちた', away: '川で流された', time: '時間切れになった' }[event.cause]);
+                this.lastMiss = { state: this.state, why: { car: '車にぶつかった', water: '川に落ちた', away: '川で流された', time: '時間切れになった' }[event.cause] };
+                this.addLog(this.lastMiss.why);
                 this.persist();
                 break;
             case 'stage':

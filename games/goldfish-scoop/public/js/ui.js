@@ -106,7 +106,7 @@ export default class UI extends Shell {
 
     result(state) {
         const { target } = rules.RULES[state.level];
-        return { title: state.score >= target ? '目標達成！' : '終了', main: `${state.caught} 匹`, rows: [['点', `${state.score} 点`], ['目標', `${target} 点`]] };
+        return { title: state.score >= target ? '目標達成！' : '紙がなくなりました', main: `${state.caught} 匹`, rows: [['点', `${state.score} 点`], ['目標', `${target} 点`]] };
     }
 
     drawTitleArt() {
