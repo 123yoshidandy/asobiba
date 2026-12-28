@@ -1,4 +1,4 @@
-/* packages/puzzle-kit 0.12.4 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する */
+/* packages/puzzle-kit 0.12.5 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する */
 /* パズルのゲームの共通の見た目（puzzle-kit）：紙と墨のような落ち着いた色。種類の画面も、ここの変数を使う
    ゲームごとの色は css/theme.css で :root の変数を上書きする */
 :root {
@@ -247,3 +247,10 @@ a.link { display: inline-flex; align-items: center; }
 .title-bar .icon-btn, .title-bar .portal-link { position: static; display: grid; place-items: center; box-sizing: border-box; flex: none; width: 44px; height: 44px; min-height: 44px; margin: 0; padding: 0; }
 .title-bar .icon-btn:focus-visible, .title-bar .portal-link:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 @media (max-height: 700px) { #screen-title:not([hidden]) { overflow-y: auto; justify-content: safe center; touch-action: pan-y; } }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）でも、難しさの「むずかしい」が切れないように、見出しと字を詰める */
+@media (max-width: 340px) {
+    .row:has(#difficulty) { gap: 6px; }
+    .row:has(#difficulty) .row-label { width: 44px; }
+    #difficulty button { padding: 0 4px; font-size: 13px; }
+}
