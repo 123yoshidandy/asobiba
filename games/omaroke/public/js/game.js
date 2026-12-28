@@ -39,13 +39,15 @@ export const COMMAND_FIELDS = {
 const LOG_KEEP = 300;
 // 基本ルールのレベルアップ（ふしぎなアメ・ミュウの祝福）で上がる最大 HP の上限
 const LEVEL_UP_CAP = 2;
+// 規則の版（版のない記録は 1）。2：プリンのライブのおてんきチェックにも、ひでりが効く
+export const RULES_VERSION = 2;
 
 export default class Game {
     // players: [{ name, isCPU }] / options: { seed, mode: 'basic' | 'expert', level }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は ${MIN_PLAYERS}〜${MAX_PLAYERS} 人です`);
         const seed = (options.seed ?? createSeed()) >>> 0;
-        this.options = { ...options, seed, mode: options.mode === 'expert' ? 'expert' : 'basic' };
+        this.options = { ...options, seed, mode: options.mode === 'expert' ? 'expert' : 'basic', rules: options.rules ?? RULES_VERSION };
         this.mode = this.options.mode;
         this.random = createRandom(seed);
         this.cards = buildDeck();
@@ -78,7 +80,7 @@ export default class Game {
     }
 
     static replay(players, options, commands) {
-        const game = new Game(players, options);
+        const game = new Game(players, { ...options, rules: options.rules ?? 1 });
         // 記録の再現では、あとから「使えない」にした手（何も起きないカード）も、当時のとおりに通す
         game.replaying = true;
         commands.forEach(({ seat, command }, i) => {
@@ -1054,7 +1056,7 @@ export default class Game {
             this.discard.push(id);
             this.log(`${this.players[to].name}は${this.cardName(id)}を捨てた`);
         } else if (card === 'jigglypuff') {
-            const w = this.weatherCheck(`${this.players[to].name}`);
+            const w = this.weatherCheck(`${this.players[to].name}`, this.options.rules >= 2 ? to : null);
             if (w === 'rain' || w === 'snow') this.setStatus(to, 'sleep');
         }
         return true;

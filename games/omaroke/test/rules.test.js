@@ -7,6 +7,17 @@ import { players, chooseAll, setupGame, stackWeather, handKeys, cardOf, snapshot
 // 追加効果も特性もない（またはテストに関わらない）ポケモン
 const PLAIN = ['rhydon', 'golduck', 'slowbro', 'starmie'];
 
+describe('ひでりとプリンのライブ', () => {
+    it('ひでりのポケモンは、プリンのライブでねむらない', () => {
+        const game = setupGame({ mons: ['rhydon', 'ninetales', 'slowbro', 'starmie'], hands: ['jigglypuff'] });
+        stackWeather(game, 'rain', 'rain', 'rain');
+        expect(game.applyCommand(0, { type: 'play', card: cardOf(game, 0, 'jigglypuff') })).toBe(true);
+        expect(game.players[1].pokemon[0].status).toBeNull();
+        expect(game.players[2].pokemon[0].status).toBeNull();
+        expect(game.players[3].pokemon[0].status).toBe('sleep');
+    });
+});
+
 describe('準備', () => {
     it('4〜6 人。役割は 4 人で 1 人ずつ、5〜6 人は挑戦者が増える', () => {
         expect(() => new Game(players(3))).toThrow();
