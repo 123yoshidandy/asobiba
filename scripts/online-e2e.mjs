@@ -1,5 +1,5 @@
 // オンライン対戦の通し試験：ヘッドレス Chrome で2人分のページを開き、共通のロビーから部屋を作って数手打つ（AWS は使わない）
-// 使い方: node scripts/online-e2e.mjs <ゲーム> [--moves 6] [--finish] [--profile] [--shots <フォルダ>]
+// 使い方: node scripts/online-e2e.mjs <ゲーム> [--moves 6] [--finish] [--profile] [--spectate] [--shots <フォルダ>]
 // - 全ゲーム用のテスト用サーバー（dev-online.mjs と同じ）と画面の配信を、このプロセスの中で空いているポートに立て、終わったら止める（8080 は使わない）
 // - A は localhost、B は 127.0.0.1 で開く（参加情報の保存が混ざらない）。A が部屋を作り、B が参加できる部屋の一覧から入り、A が始める
 //   部屋はすべて公開で、部屋番号は画面に出ない（入口・一覧・待合室の文字に部屋番号がないことも確かめる）
@@ -10,6 +10,7 @@
 // - --finish を付けると、決まった手数で止めずに対戦の終わりまで打ち、利用者ごとの記録（docs/user-stats.md）に
 //   A・B の両方の結果と、互いの勝ち負けが入ったかを確かめる
 // - --profile を付けると、手を打つ間の B のページで時間のかかった関数を出す（画面が重い原因を探すとき）
+// - --spectate を付けると、始まったあと3つ目の画面が一覧から観戦で入る（online-e2e-watch.mjs。観戦できないゲームは飛ばす）
 // - 結果は「OK／NG 項目」で出し、NG があれば終了コード1。画面の PNG は --shots のフォルダ（省くと一時フォルダ）に置く
 // - ページの大きさは、ゲームの向きに合わせて layout-check と同じスマホの大きさにする（横のゲームは 844×390）
 import net from 'node:net';
@@ -23,18 +24,20 @@ import { startMultiDevServer } from 'netplay-kit/server/dev-server.js';
 import { createMovePicker } from 'test-kit/picker.js';
 import { SIZES, phoneSize } from './layout-check-rules.mjs';
 import { loadDefinition } from './dev-online.mjs';
+import { canSpectate } from './online-e2e-spectate-rules.mjs';
 import { fileIn, startStaticServer } from './lib/static-server.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const AVOID_PORTS = [8080]; // ユーザーが自分で使う
 export function parseArgs(argv) {
-    const args = { game: null, moves: 6, shots: null, finish: false, profile: false };
+    const args = { game: null, moves: 6, shots: null, finish: false, profile: false, spectate: false };
     const rest = [...argv];
     while (rest.length > 0) {
         const arg = rest.shift();
         if (arg === '--moves') args.moves = Number(rest.shift());
         else if (arg === '--finish') args.finish = true;
         else if (arg === '--profile') args.profile = true;
+        else if (arg === '--spectate') args.spectate = true;
         else if (arg === '--shots') args.shots = rest.shift();
         else if (!arg.startsWith('--')) args.game = arg;
     }
@@ -166,7 +169,7 @@ export function topFunctions({ nodes, samples = [], timeDeltas = [] }, n = 12) {
     return [...total].sort((a, b) => b[1] - a[1]).slice(0, n).map(([name, ms]) => ({ name, ms: Math.round(ms) }));
 }
 
-export async function runE2E({ game, moves: requestedMoves = 6, shots = null, finish = false, profile = false }) {
+export async function runE2E({ game, moves: requestedMoves = 6, shots = null, finish = false, profile = false, spectate = false }) {
     if (CUSTOM_LOBBY.includes(game)) throw new Error(`${game} は入口とロビーが独自の画面なので、この試験では扱えません（node scripts/online-e2e-custom.mjs で確かめる）`);
     const moves = finish ? FINISH_MAX_MOVES : requestedMoves;
     const definition = await loadDefinition(game);
@@ -187,6 +190,7 @@ export async function runE2E({ game, moves: requestedMoves = 6, shots = null, fi
     // vobaca-break は、2人が持ち込みのデッキを選んでから打つ（online-e2e-vobaca.mjs）
     const extra = game === 'vobaca-break' ? (await import('./online-e2e-vobaca.mjs')).createExtra({ definition, check, shotDir }) : null;
     let chrome;
+    const watched = []; // 観戦の画面（例外を一緒に確かめる）
     const server = encodeURIComponent(`ws://localhost:${wsPort}`);
     const click = (page, selector) => page.eval(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return false; el.click(); return true; })()`);
     const type = (page, selector, value) => page.eval(`(() => { document.querySelector(${JSON.stringify(selector)}).value = ${JSON.stringify(value)}; return true; })()`);
@@ -275,6 +279,18 @@ export async function runE2E({ game, moves: requestedMoves = 6, shots = null, fi
 
         await extra?.started(pages, roomNow);
 
+        let watcher = null;
+        if (spectate && !canSpectate(definition)) console.log('観戦できない（このゲームには観戦がないので、飛ばす）');
+        else if (spectate) {
+            const { createWatcher } = await import('./online-e2e-watch.mjs');
+            watcher = await createWatcher({
+                game, check, shotDir, viewport, shoot, onlineButton, hostName: 'あお', boardDrawn: BOARD_DRAWN,
+                open: () => openPage(`http://watch.localhost:${webPort}/?server=${server}`, '観戦')
+            });
+            watched.push(watcher.page);
+            await watcher.join();
+        }
+
         // 手番の席のページから打つ。部屋の版が進み、両方のページに届くまで待つ
         // 部屋のキーは今は部屋番号だけ（移行前は ゲーム#部屋番号）。どちらでも探せるようにする
         const roomKey = dev.store.rooms.has(code) ? code : `${game}#${code}`;
@@ -323,8 +339,11 @@ export async function runE2E({ game, moves: requestedMoves = 6, shots = null, fi
             extra?.moved(room, command);
             played++;
             spent.push(Date.now() - sentAt);
+            // 観戦の画面は、頼まれた手数まで進んだところで確かめる
+            if (watcher && played === Math.max(1, requestedMoves) && dev.store.rooms.get(roomKey).status === 'playing') await watcher.inspect();
         }
         extra?.report();
+        await watcher?.finish(dev.store.rooms.get(roomKey));
         if (profile) {
             const { profile: result } = await b.cdp('Profiler.stop');
             console.log('B のページで時間のかかった関数（自分の処理だけ、ミリ秒）');
@@ -408,6 +427,7 @@ export async function runE2E({ game, moves: requestedMoves = 6, shots = null, fi
         }
 
         const errors = [...await a.eval('window.__errs'), ...await b.eval('window.__errs'), ...consoleErrors];
+        for (const page of watched) errors.push(...await page.eval('window.__errs'));
         check.ok('画面のエラーがない', errors.length === 0, errors.slice(0, 3).join(' | '));
     } catch (error) {
         check.ok('通し試験が最後まで進む', false, String(error.message).slice(0, 400));
@@ -423,7 +443,7 @@ export async function runE2E({ game, moves: requestedMoves = 6, shots = null, fi
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const args = parseArgs(process.argv.slice(2));
     if (!args.game || !Number.isFinite(args.moves)) {
-        console.error('使い方: node scripts/online-e2e.mjs <ゲーム> [--moves 6] [--finish] [--profile] [--shots <フォルダ>]');
+        console.error('使い方: node scripts/online-e2e.mjs <ゲーム> [--moves 6] [--finish] [--profile] [--spectate] [--shots <フォルダ>]');
         process.exit(2);
     }
     runE2E(args).catch((error) => {

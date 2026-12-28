@@ -7,10 +7,11 @@ import { parseArgs, freePorts, createE2EPicker, E2E_MOVES, moveOfSuggestion, pub
 import { loadDefinition } from './dev-online.mjs';
 
 test('引数：ゲーム・手数・画面の置き場所・終わりまで打つか', () => {
-    assert.deepEqual(parseArgs(['azul']), { game: 'azul', moves: 6, shots: null, finish: false, profile: false });
-    assert.deepEqual(parseArgs(['--moves', '3', 'go', '--shots', '/x']), { game: 'go', moves: 3, shots: '/x', finish: false, profile: false });
-    assert.deepEqual(parseArgs(['azul', '--finish']), { game: 'azul', moves: 6, shots: null, finish: true, profile: false });
+    assert.deepEqual(parseArgs(['azul']), { game: 'azul', moves: 6, shots: null, finish: false, profile: false, spectate: false });
+    assert.deepEqual(parseArgs(['--moves', '3', 'go', '--shots', '/x']), { game: 'go', moves: 3, shots: '/x', finish: false, profile: false, spectate: false });
+    assert.deepEqual(parseArgs(['azul', '--finish']), { game: 'azul', moves: 6, shots: null, finish: true, profile: false, spectate: false });
     assert.equal(parseArgs(['azul', '--profile']).profile, true);
+    assert.equal(parseArgs(['azul', '--spectate']).spectate, true);
 });
 
 test('空いているポートを重ならずに選び、8080 は使わない', async () => {
