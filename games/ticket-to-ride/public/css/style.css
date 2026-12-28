@@ -331,6 +331,11 @@ button.ticket.on { opacity: 1; border-color: var(--accent); box-shadow: 0 0 0 2p
 /* ヒントのおすすめ */
 button.recommended { box-shadow: 0 0 0 2px #7fe8ff, 0 0 12px rgba(127, 232, 255, .6); }
 
+/* 横向き：知らせは盤に重ねない（右の列の上の帯に重ね、札の市場を隠さない） */
+@media (orientation: landscape) and (max-height: 500px) {
+    .toast { left: calc(50% + min(100vw, 980px) / 2 - 115px); top: calc(2px + env(safe-area-inset-top)); bottom: auto; max-width: 206px; padding: 4px 10px; font-size: 13px; }
+}
+
 /* title-bar（タイトル画面の上部バー。全ゲーム共通の書き方） */
 #screen-title:not([hidden]) { padding-top: 54px; }
 .title-bar { position: fixed; z-index: 30; top: calc(6px + env(safe-area-inset-top, 0px)); left: max(calc(8px + env(safe-area-inset-left, 0px)), calc(50vw - 320px)); right: max(calc(8px + env(safe-area-inset-right, 0px)), calc(50vw - 320px)); height: 44px; box-sizing: border-box; padding: 0 2px; border-radius: 12px; background: rgba(0, 0, 0, .25); display: flex; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none; }
