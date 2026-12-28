@@ -563,7 +563,8 @@ export default class UI {
         } else {
             const action = this.analyze();
             if (!action) {
-                html = log;
+                // 自分の番だと分かるように知らせ、直前の相手の手も下に残す
+                html = `<span class="act-turn"><span class="act-note">あなたの番：市場から取るか、手札を売る</span>${log}</span>`;
             } else {
                 const note = action.ok ? (action.note ? `<span class="act-note">${action.note}</span>` : '') : (action.reason ? `<span class="act-reason">${action.reason}</span>` : '');
                 html = `${note}<button class="btn small primary${this.hinted && action.ok ? ' suggested' : ''}" data-act="go" ${action.ok ? '' : 'disabled'}>${action.label}</button>${cancel}`;
