@@ -128,9 +128,9 @@ describe('進化元', () => {
     const all = Object.values(CARDS).filter(card => card.kind === 'pokemon');
     const stagesOf = name => new Set(all.filter(card => card.name === name).map(card => card.stage));
 
-    it('進化元は、進化の段階がちょうど1つ下のポケモン（化石は除く）', () => {
+    it('進化元は、進化の段階がちょうど1つ下のポケモン（化石のグッズは除く）', () => {
         const wrong = all
-            .filter(card => card.evolvesFrom && !/化石/.test(card.evolvesFrom) && !NO_DATA.includes(card.evolvesFrom) && !noBase(card))
+            .filter(card => card.evolvesFrom && !/化石|コハク/.test(card.evolvesFrom) && !NO_DATA.includes(card.evolvesFrom) && !noBase(card))
             .filter(card => !stagesOf(card.evolvesFrom).has(card.stage - 1))
             .map(card => `${card.name}（${card.id}）← ${card.evolvesFrom}`);
         expect(wrong).toEqual([]);
