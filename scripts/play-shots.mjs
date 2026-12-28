@@ -472,6 +472,25 @@ function measureCards() {
     return { cut, overlap };
 }
 
+// press を押し、始まった動きをすべて at ミリ秒で止める。then は止めたまま続けて押し、引き継がれた動きもその時刻で止める
+function freezeMotion({ press, at, then }) {
+    const shown = (selector) => [...document.querySelectorAll(selector)].find((e) => e.getClientRects().length > 0 && !e.disabled);
+    const button = shown(press);
+    if (!button) return false;
+    window.__shotHold = true;
+    const pause = (time) => document.getAnimations().forEach((animation) => {
+        animation.pause();
+        if (time !== null) animation.currentTime = time;
+    });
+    button.click();
+    pause(at);
+    if (then) {
+        shown(then)?.click();
+        pause(null);
+    }
+    return true;
+}
+
 // reveal の場面だけ、読み込む前に入れる：__shotHold の間は、時間が来たタイマーを呼ばずにためる（出ている演出を消さず、対局も進めない）
 function holdTimers() {
     const realSet = window.setTimeout.bind(window);
@@ -982,7 +1001,7 @@ async function shootFirst(page, config, { add, shot, size }, game) {
 async function shootScreens(page, steps, { add, shot, size }) {
     await page.open('');
     await page.evaluate(call(settle, 4000));
-    for (const { scene, name, click, restart = false, wait = 5000, store = {}, hash = '', scroll = null, hold = null, expect = null, busy = null, run = null, tap = null } of steps) {
+    for (const { scene, name, click, restart = false, wait = 5000, store = {}, hash = '', scroll = null, hold = null, freeze = null, expect = null, busy = null, run = null, tap = null } of steps) {
         page.renew(GAME_TIMEOUT + wait);   // 場面が増えても、あとの場面が時間切れにならないように、場面ごとに数え直す
         if (restart) {   // タイトルから開き直す（store があれば、先に保存へ入れる）
             for (const [key, value] of Object.entries(store)) await page.evaluate(`localStorage.setItem(${JSON.stringify(key)}, ${JSON.stringify(JSON.stringify(value))})`);
@@ -994,6 +1013,7 @@ async function shootScreens(page, steps, { add, shot, size }) {
             await page.evaluate(call(holdTimers));
             await page.evaluate(call(watchReveal, hold));
         }
+        if (freeze) await page.evaluate(call(holdTimers));   // 止めたあと、時間が来たタイマーに片付けさせない
         if (run) await page.evaluate(run);
         for (const selector of [click].flat()) {
             if (!await page.waitFor(() => page.evaluate(call(clickShown, selector)), wait)) return shot(scene, `${name}-missing`, `撮れない：${selector} が見えていない`);   // 原因を見分けられるよう、そのときの画面を残す
@@ -1005,7 +1025,14 @@ async function shootScreens(page, steps, { add, shot, size }) {
             continue;
         }
         if (scroll) await page.evaluate(call(scrollToElement, scroll, 'center'));
-        if (hold) {   // タイマーを止めている間は settle が終わらないので、出始めの動きだけ待つ
+        if (freeze) {   // 絵が届いてから押し、動きを決まった時刻で止める
+            await page.evaluate(call(settle, 4000));
+            if (!await page.waitFor(() => page.evaluate(call(freezeMotion, freeze)), wait)) {
+                await shot(scene, `${name}-missing`, `撮れない：${freeze.press} が見えていない`);
+                continue;
+            }
+            await sleep(GUARD_MS);
+        } else if (hold) {   // タイマーを止めている間は settle が終わらないので、出始めの動きだけ待つ
             if (!await page.waitFor(() => page.evaluate('Boolean(window.__shotReveal)'), wait)) {
                 await shot(scene, `${name}-missing`, `撮れない：${hold} に演出が出ない`);
                 continue;
@@ -1013,7 +1040,7 @@ async function shootScreens(page, steps, { add, shot, size }) {
             await sleep(400);
         } else await page.evaluate(call(settle, 3000));
         await shot(scene, name, '', { measure: size, found: tap ? tapProblems(await page.evaluate(call(measureTargets, tap))) : [] });
-        if (hold) await page.evaluate('window.__shotRelease()');
+        if (hold || freeze) await page.evaluate('window.__shotRelease()');
     }
 }
 
@@ -1114,7 +1141,7 @@ async function shootScenes(chrome, baseUrl, game, out, scenes, lobbyServer, view
                     problems.push(...describeProblems(measured, measure));
                 }
                 const image = `${game}-${name}${tag}.png`;
-                if (externalImages && !clip && name.startsWith('reveal-')) {
+                if (externalImages && !clip && /^(reveal|motion)-/.test(name)) {
                     const { data } = await captureScreen(chrome, page.sessionId);
                     writeFileSync(join(out, image), Buffer.from(data, 'base64'));
                 } else await page.capture(join(out, image), clip);

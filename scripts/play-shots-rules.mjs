@@ -102,6 +102,10 @@ const UNION_SAVES = {
     trigger: [69, ['hunter','geass'], [[0,{type:'answer',choice:1,redraw:false}],[1,{type:'answer',choice:2,redraw:false}],[0,{type:'next'}],[0,{type:'next'}],[0,{type:'play',uid:11,zone:'energy'}],[0,{type:'next'}],[0,{type:'next'}],[1,{type:'next'}],[1,{type:'next'}],[1,{type:'next'}],[1,{type:'next'}],[0,{type:'move',uids:[11]}],[0,{type:'play',uid:34,zone:'energy'}],[0,{type:'next'}],[0,{type:'attack',uid:11}],[1,{type:'answer',choice:3}]]]
 };
 
+// 動きの撮影用。play は人がこれから札を出す所、move はこれから場の札を移動する所（上の対局を途中で切る）
+UNION_SAVES.play = [7, UNION_SAVES.event[1], UNION_SAVES.event[2].slice(0, 4)];
+UNION_SAVES.move = [69, UNION_SAVES.trigger[1], UNION_SAVES.trigger[2].slice(0, 11)];
+
 export function unionSave(name) {
     const [seed, deckIds, moves] = UNION_SAVES[name];
     return {
@@ -113,6 +117,9 @@ export function unionSave(name) {
 }
 
 const unionScene = (scene, name, save, click = [], rest = {}) => ({ scene, name, restart: true, store: { 'union-arena.save': unionSave(save) }, click: ['#resume', ...click], ...rest });
+// freeze は、press を押した直後の動きを at ミリ秒で止めて撮る。then があれば、止めたまま続けて押す（描き直しても動きが続くか）
+// 名前が motion- で始まると、reveal- と同じく絵を待たずに撮る
+const unionMotion = (scene, name, save, card, button, then = null) => unionScene(scene, name, save, [card], { freeze: { press: `#actions .btn[data-button="${button}"]`, at: 160, then } });
 // 遊び方の札の一覧（絵と番号と名前が並ぶ）を開いて、nth 枚目の所を撮る。deck は1か2
 const unionList = (deck, nth) => {
     const list = `#help [data-decks] details:nth-child(${deck})`;
@@ -231,6 +238,9 @@ export const SCREENS = {
         unionScene('相手が札を出した大きい表示', 'reveal-enter', 'enter', [], { hold: '#reveal', wait: 20000 }),
         unionScene('相手がイベントを使った大きい表示', 'reveal-event', 'event', [], { hold: '#reveal', wait: 20000 }),
         unionScene('相手のトリガーの大きい表示', 'reveal-trigger', 'trigger', ['#table .hand .card.back', '#actions .btn.primary'], { hold: '#reveal', wait: 20000 }),
+        unionMotion('登場して飛んでいる途中', 'motion-enter', 'play', '#table .hand [data-uid="16"]', 1),
+        unionMotion('出してすぐ移動：場の札が動いている途中', 'motion-move', 'move', '#table .line.energy [data-uid="11"]', 0),
+        unionMotion('移動の途中に手札を押して描き直す', 'motion-move-tap', 'move', '#table .line.energy [data-uid="11"]', 0, '#table .hand [data-uid]'),
         ...[1, 2].flatMap((deck) => [2, 6, 10, 14, 17].map((nth) => unionList(deck, nth)))
     ],
     'loop-land': [

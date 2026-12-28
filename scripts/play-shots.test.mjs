@@ -7,6 +7,7 @@ import { CARDS } from '../games/vobaca-break/public/js/cards.js';
 import UnionMatch from '../games/union-arena/public/js/match.js';
 import { suggest as unionSuggest } from '../games/union-arena/public/js/cpu-player.js';
 import { bpOf as unionBpOf } from '../games/union-arena/public/js/game.js';
+import { buttonsFor as unionButtons, onTap as unionTap } from '../games/union-arena/public/js/board.js';
 import { CARDS as UNION_CARDS, DECKS as UNION_DECKS } from '../games/union-arena/public/js/cards/index.js';
 
 const players = [{ isCPU: false }, { isCPU: true }];
@@ -287,5 +288,14 @@ test('分かれ目の撮影用の保存は、そのまま再生できて、投�
         const replayed = Game.replay(save.players, save.options, save.commands);
         assert.equal(replayed.commands.length, save.commands.length, game);
         assert.ok(replayed.applyCommand(save.commands.length % 2, { type: 'resign' }), game);
+    }
+});
+
+test('ユニオンアリーナの動きの撮影：札を押すと、決めた番号のボタンで札が出る・移動する', () => {
+    for (const [name, uid, button, label] of [['play', 16, 1, 'エナジーへ出す'], ['move', 11, 0, '移動（1体）']]) {
+        const view = UnionMatch.replay(unionSave(name), { cards: UNION_CARDS, decks: UNION_DECKS }).view(0);
+        const ctx = { view, cards: UNION_CARDS, sel: {}, can: true };
+        unionTap(uid, ctx);
+        assert.equal(unionButtons(ctx)[button].label, label);
     }
 });
