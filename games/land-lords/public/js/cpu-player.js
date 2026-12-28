@@ -10,7 +10,8 @@ import { OFFER_RATES } from './game.js';
 
 export const LEVELS = CPU_LEVEL_LABELS;
 export const PROFILES = {
-    easy: { id: 'easy' },
+    // offerChance：自分の番に、相手の土地を値段の1.5倍で持ちかける割合（始めたばかりの人は、欲しい土地にすぐお金を出す）
+    easy: { id: 'easy', offerChance: 0.12 },
     normal: { id: 'normal', reserve: 350, buyRate: 0.62, buildReserve: 700, offers: false },
     strong: { id: 'strong', reserve: 60, buyRate: 1, buildReserve: 120, offers: true }
 };
@@ -74,6 +75,14 @@ function accepts(game, seat, profile) {
 const completes = (game, seat, square, give) => SQUARES[square].type === 'land'
     && groupSquares(SQUARES[square].group).every(i => i === square || (game.owner[i] === seat && i !== give));
 
+// やさしい：土地はめったに買わず建てない。ときどき、相手の土地を高いお金で持ちかける
+function easyOffer(game, seat, rand) {
+    if (game.offered) return null;
+    const list = game.owner.map((_, square) => ({ type: 'offer', square, give: null, rate: 1.5 }))
+        .filter(offer => !game.offerProblem(seat, offer));
+    return list.length && rand() < PROFILES.easy.offerChance ? list[Math.floor(rand() * list.length)] : null;
+}
+
 function easyCommand(game, seat, rand) {
     switch (game.phase) {
         case 'buy': return { type: rand() < 0.08 ? 'buy' : 'pass' };
@@ -82,7 +91,7 @@ function easyCommand(game, seat, rand) {
             const spots = game.owner.map((_, i) => i).filter(i => game.canSell(seat, i));
             return { type: 'sell', square: spots[Math.floor(rand() * spots.length)] };
         }
-        default: return { type: 'roll' };
+        default: return easyOffer(game, seat, rand) ?? { type: 'roll' };
     }
 }
 

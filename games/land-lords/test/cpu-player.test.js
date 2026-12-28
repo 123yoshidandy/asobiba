@@ -24,6 +24,6 @@ describe('CPU', () => {
         const strong = runMatches({ games: 600, profiles: ['strong', 'normal'] });
         const normal = runMatches({ games: 600, profiles: ['normal', 'easy'] });
         expect(strong.wins[0]).toBeGreaterThan(strong.wins[1]);
-        expect(normal.wins[0]).toBeGreaterThan(normal.wins[1]);
+        expect(normal.wins[0]).toBeGreaterThan(600 * 0.73);
     });
 });
