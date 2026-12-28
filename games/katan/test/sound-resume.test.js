@@ -1,6 +1,9 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { unlockSound } from '../public/js/sound.js';
 
+// music.js は読み込んだ時点で画面に触れるので、代わりを置く（効果音は入）
+vi.mock('../public/js/music.js', () => ({ music: { getSettings: () => ({ effects: true }) } }));
+
 afterEach(() => vi.unstubAllGlobals());
 
 describe('効果音の再開', () => {
