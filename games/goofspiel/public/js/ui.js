@@ -475,7 +475,7 @@ export default class UI {
         }
         if (view.you === null) return '<span class="muted">観戦中です</span>';
         if (view.yourBid !== null) return '<span class="muted">ほかの人が出すのを待っています</span>';
-        return `<span class="muted">${this.selected === null ? '賞品に出す札を選んでください' : '「出す」を押すと、伏せて出します'}</span>`;
+        return `<span class="muted">${this.selected === null ? '賞品に出す札を選んでください' : '「〜を出す」を押すと、伏せて出します'}</span>`;
     }
 
     // 手札：1〜13を並べて、持っている札だけ選べる
