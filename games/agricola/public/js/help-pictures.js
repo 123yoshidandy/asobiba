@@ -87,7 +87,7 @@ const SCENES = {
     // 柵で囲って牧場。1マスに同じ種類2頭、厩で倍
     fence: () => row(`${panel(strip([{ kind: 'pasture', fences: 'tbl', animal: 'sheep', count: TWO_CELLS }, { kind: 'pasture', fences: 'tbr' }]), `2マスで ${TWO_CELLS}頭`)}${panel(strip([{ kind: 'pasture', fences: 'tblr', animal: 'boar', count: WITH_STABLE, stable: true }]), `厩で ${WITH_STABLE}頭`)}${caption([
         '柵（茶色の線）で囲うと牧場',
-        '1マスに同じ種類2頭、厩があれば倍'
+        '1マスに同じ種類2頭、厩1つごとに倍'
     ])}`),
 
     // 終わりの得点の表（数 → 点）

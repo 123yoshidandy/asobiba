@@ -28,7 +28,7 @@ export function helpHtml() {
         ${pic('sow')}
         <ul class="help-list">
             <li>${sym('fence')}<div><strong>柵</strong>　柵1本に木1、15本まで。つながったマスを囲って牧場に。2つ目からは今の牧場のとなり。牧場の中のマスだけを選ぶと分けられる</div></li>
-            <li>${sym('sheep')}<div><strong>動物</strong>　牧場1マスに同じ種類2頭（厩があれば倍）、柵のない厩に1頭、家に1頭。入りきらない動物は、調理の進歩があれば食料に、なければ逃がす</div></li>
+            <li>${sym('sheep')}<div><strong>動物</strong>　牧場1マスに同じ種類2頭（厩1つごとに倍）、柵のない厩に1頭、家に1頭。入りきらない動物は、調理の進歩があれば食料に、なければ逃がす</div></li>
         </ul>
         ${pic('fence')}
         <ul class="help-list">
