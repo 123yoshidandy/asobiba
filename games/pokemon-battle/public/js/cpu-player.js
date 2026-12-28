@@ -99,19 +99,21 @@ function statusValue(t, status) {
     return base * Math.min(1, 0.3 + t.hp / t.maxHp);
 }
 
-// 版3：かけても相手の得になるか、何も起きない状態異常（こんじょうはやけど・どくで強くなる。マジックガードはHPが減らない）
-function wasted(t, status) {
+// 版6：かけても相手の得になるか、何も起きない状態異常は選ばない（こんじょうはやけど・どくで強くなる。マジックガードはHPが減らない）
+// 版5までの対戦は、CPU の手も前と同じにする
+function wasted(t, status, ver) {
+    if (ver < 6) return false;
     const poison = status === 'psn' || status === 'tox';
     if (t.ability === 'guts') return poison || status === 'brn';
     return t.ability === 'magicguard' && (poison || (status === 'brn' && t.stats.atk <= t.stats.spa));
 }
 
 // 版2：追加効果の点（与えるダメージの点に足す）
-function effectValue(u, t, moveId) {
+function effectValue(u, t, moveId, ver) {
     const e = EFFECTS[moveId];
     if (!e?.chance) return 0;
     const p = effectChance(u, e.chance) / 100; // てんのめぐみの2倍は、ここで入る
-    if (e.status) return t.status || immuneTo(t.types, e.status) || wasted(t, e.status) || (t.item === 'lum' && !t.itemUsed) ? 0 : p * statusValue(t, e.status);
+    if (e.status) return t.status || immuneTo(t.types, e.status) || wasted(t, e.status, ver) || (t.item === 'lum' && !t.itemUsed) ? 0 : p * statusValue(t, e.status);
     return p * 12;
 }
 
@@ -159,7 +161,7 @@ export function bestAction(s, seat, list = null) {
             if (ver >= 2 && t.guard) continue;
             if (!isAttack(moveId)) {
                 const { status } = MOVES[moveId];
-                if (t.status || immuneTo(t.types, status, moveId) || wasted(t, status) || (t.item === 'lum' && !t.itemUsed)) continue;
+                if (t.status || immuneTo(t.types, status, moveId) || wasted(t, status, ver) || (t.item === 'lum' && !t.itemUsed)) continue;
                 const value = statusValue(t, status) * accuracyOf(s, u, t, moveId) / 100;
                 consider(8 + value - danger(s, seat, threats, u, o.to) * 30 - o.steps * 0.1, o.to, o.move, o.target);
                 continue;
@@ -170,7 +172,7 @@ export function bestAction(s, seat, list = null) {
             const frac = Math.min(o.exp, t.hp) / t.maxHp;
             let score = 10 + frac * 100 + ko * 80 - danger(s, seat, threats, u, o.to, ko >= 0.5 ? o.target : null) * 30 - o.steps * 0.1;
             if (ver >= 2) {
-                score += effectValue(u, t, moveId) * (ver >= 3 ? accuracyOf(s, u, t, moveId) : accuracy(moveId, ver)) / 100 * (1 - ko);
+                score += effectValue(u, t, moveId, ver) * (ver >= 3 ? accuracyOf(s, u, t, moveId) : accuracy(moveId, ver)) / 100 * (1 - ko);
                 if (u.ability !== 'magicguard') score -= (EFFECTS[moveId]?.recoil ?? 0) * Math.min(o.exp, t.hp) / u.maxHp * 60;
             }
             if (ver >= 3) {
