@@ -3,7 +3,7 @@ import Game, { LIVES } from '../public/js/game.js';
 import { DECK, totalOf } from '../public/js/cards.js';
 import { createGameView } from '../public/js/game-view.js';
 import { chooseCpuCommand, PROFILES, suggest } from '../public/js/cpu-player.js';
-import { playMatch } from '../scripts/cpu-match.mjs';
+import { playMatch, runMatches } from '../scripts/cpu-match.mjs';
 
 const newGame = (n = 3, seed = 1) => new Game(Array.from({ length: n }, (_, i) => ({ name: `P${i}` })), { seed });
 
@@ -67,6 +67,17 @@ describe('進行', () => {
             }
         }
     });
+});
+
+describe('CPU の強さ', () => {
+    // 多くの局で測った値（2人 70.8%・81.8%）から、400局の誤差の幅（約4%）を引いた所を下限にする
+    it('つよい > ふつう > やさしい（席を入れ替えて、決まったシードで）', () => {
+        for (const [a, b, floor] of [['strong', 'normal', 0.65], ['normal', 'easy', 0.77]]) {
+            const { winsA, finished, stuck } = runMatches({ games: 400, a, b });
+            expect(stuck).toBe(0);
+            expect(winsA / finished).toBeGreaterThan(floor);
+        }
+    }, 60000);
 });
 
 describe('ヒント', () => {

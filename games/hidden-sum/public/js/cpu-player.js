@@ -1,21 +1,27 @@
 /**
  * CPU の宣言（DOM に依存しない）。自分の席のビューだけを見る
- * - 見えていない札（自分と中央）を、残りの札から何度も引いてみて、合計の見込みを数える
- * - やさしい：見える合計に気分の数を足して比べる。ふつう：見込みだけで決める
- *   つよい：ほかの人の宣言から、自分の札の大きさも読む
+ * - やさしい：打てる手からでたらめに選ぶ（上げ幅は小さめ）。ときどき（sensible の割合で）ふつうの手
+ * - ふつう：見えていない札（自分と中央）を、残りの札から何度も引いてみて、合計の見込みを数える
+ * - つよい：自分の札の候補ごとに「ほかの人からは合計がどう見えるか」を残りの札の全部の組で数え、
+ *   宣言から自分の札の見込みを直し、次の人が「うそだ」と言う見込みを入れて、「うそだ」と言うか、直前の1つ上を宣言するかを選ぶ
  */
 import { createGameView } from './game-view.js';
 import { createRandom, randomInt } from './random.js';
-import { DECK, totalOf, numberOf } from './cards.js';
+import { DECK, totalOf } from './cards.js';
+import { MAX_BID } from './game.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export { CPU_LEVELS };
 export const normalizeLevel = createNormalizeLevel();
 
 export const PROFILES = {
-    easy: { samples: 0 },
-    normal: { samples: 250, infer: false, margin: 0.14 },
-    strong: { samples: 900, infer: true, margin: 0.06, push: 1.1 }
+    easy: { samples: 0, sensible: 0.15, doubt: 0.3, step: 12 }, // doubt：「うそだ」と言う割合。step：宣言の上げ幅の上限
+    normal: { samples: 250, margin: 0.14 },
+    // push：ほかの人は、通る見込みがこれ以上の数まで上げてくるとみる
+    // over・under：宣言がその数より上・下のときの、ありえなさの幅。floor：どの札でも残す重み
+    // doubt・blur：次の人が「うそだ」と言い始める見込みと、そのばらつき
+    // margin：自分から「うそだ」と言うのをためらう分。blur は広めにとる（打ち方の違う相手にも崩れないように）
+    strong: { samples: 0, exact: true, push: 0.7, over: 2, under: 3, floor: 0.01, doubt: 0.4, blur: 0.35, margin: 0.1 }
 };
 
 export function cpuSeat(game) {
@@ -43,58 +49,115 @@ export function unseen(view) {
     return (pool.length >= 3 ? pool : DECK).map(back);
 }
 
-// 合計の見込み：[{ total, weight }]
+// 合計の見込み：引いてみた合計の一覧（ふつう）
 export function estimate(view, seat, profile, random) {
     const pool = unseen(view);
     const others = view.players.filter(p => p.card !== null);
-    const mean = pool.reduce((a, c) => a + numberOf(c), 0) / pool.length;
     const samples = [];
     for (let k = 0; k < profile.samples; k++) {
         const rest = pool.slice();
         const take = () => (rest.length ? rest.splice(randomInt(random, rest.length), 1)[0] : null);
         const mine = take();
         const center = take();
-        const { total } = totalOf([mine, center, ...others.map(p => p.card)], take);
-        let weight = 1;
-        if (profile.infer) {
-            // ほかの人は、自分の札を知らないまま、見える札に合う数を言っているはず
-            for (const b of view.bids) {
-                if (b.seat === seat) continue;
-                const them = view.players[b.seat].card;
-                const seen = others.reduce((a, p) => a + numberOf(p.card), 0) - numberOf(them) + numberOf(mine);
-                const over = Math.max(0, b.value - (seen + mean * 2 + 4));
-                weight *= Math.exp(-(over * over) / 200);
-            }
-        }
-        samples.push({ total, weight });
+        samples.push(totalOf([mine, center, ...others.map(p => p.card)], take).total);
     }
     return samples;
 }
 
-const chance = (samples, value) => {
-    let all = 0;
-    let hit = 0;
-    for (const s of samples) {
-        all += s.weight;
-        if (s.total >= value) hit += s.weight;
+const chance = (samples, value) => samples.filter(total => total >= value).length / samples.length;
+
+// ---- つよい：残りの札を全部の組で数える ----
+
+const LOW = 60;
+const SIZE = 500;
+const count = (cards) => totalOf(cards.map(c => (c === '?' ? 3 : c)), null).total; // ？は、引き直す札をならして3とみる
+
+// 合計の一覧から、「合計が v 以上になる割合」を引けるようにする
+function survival(totals) {
+    const share = new Float64Array(SIZE);
+    for (const t of totals) share[Math.max(0, Math.min(SIZE - 1, t + LOW))] += 1 / totals.length;
+    for (let i = SIZE - 2; i >= 0; i--) share[i] += share[i + 1];
+    return (value) => share[Math.max(0, Math.min(SIZE - 1, value + LOW))];
+}
+
+// 自分の札の候補ごとの { weight（ありそうな度合い）, mine（本当の合計）, next（次の人から見た合計）, push（次の人が上げてくる数） }
+function hypotheses(view, seat, profile, next) {
+    const pool = unseen(view);
+    const others = view.players.filter(p => p.card !== null);
+    const pairs = [];
+    for (let a = 0; a < pool.length; a++) for (let b = a + 1; b < pool.length; b++) pairs.push([pool[a], pool[b]]);
+    const list = [];
+    for (const card of new Set(pool)) {
+        const seen = new Map();
+        // p の人は、自分の札と中央の札が見えない
+        const belief = (p) => {
+            if (!seen.has(p)) {
+                const shown = [...others.filter(o => o.id !== p).map(o => o.card), card];
+                seen.set(p, survival(pairs.map(([x, y]) => count([...shown, x, y]))));
+            }
+            return seen.get(p);
+        };
+        const reach = (atLeast) => {
+            let value = 1;
+            while (atLeast(value + 1) >= profile.push) value++;
+            return value;
+        };
+        let weight = pool.filter(c => c === card).length;
+        let last = 0;
+        for (const bid of view.bids) {
+            if (bid.seat !== seat) {
+                const gap = bid.value - Math.max(reach(belief(bid.seat)), last + 1);
+                // 直前の1つ上は、仕方なく上げただけかもしれないので、低くても札の手がかりにしない
+                if (gap > 0 || bid.value > last + 1) weight *= profile.floor + Math.exp(-(gap * gap) / (2 * (gap > 0 ? profile.over : profile.under) ** 2));
+            }
+            last = bid.value;
+        }
+        const rest = pool.slice();
+        rest.splice(rest.indexOf(card), 1);
+        const shown = [...others.map(o => o.card), card];
+        list.push({ weight, mine: survival(rest.map(c => count([...shown, c]))), next: belief(next), push: reach(belief(next)) });
     }
-    return all ? hit / all : 0;
-};
+    return list;
+}
+
+function aim(view, seat, profile) {
+    const last = view.bids.at(-1)?.value ?? 0;
+    const n = view.players.length;
+    let next = seat;
+    for (let i = 1; i < n; i++) {
+        if (view.players[(seat + i) % n].lives > 0) {
+            next = (seat + i) % n;
+            break;
+        }
+    }
+    const list = hypotheses(view, seat, profile, next);
+    const all = list.reduce((a, h) => a + h.weight, 0);
+    const mean = (f) => list.reduce((a, h) => a + h.weight * f(h), 0) / all;
+    // 宣言は、直前の1つ上。命を失わない見込みは、「うそだ」と言われて当たっているか、次の人が上げた数に合計が届かないか
+    const value = last + 1;
+    const score = mean((h) => {
+        const doubted = 1 / (1 + Math.exp((h.next(value) - profile.doubt) / profile.blur));
+        return doubted * h.mine(value) + (1 - doubted) * (1 - h.mine(Math.max(value + 1, h.push)));
+    });
+    if (last && 1 - mean(h => h.mine(last)) > score + profile.margin) return { type: 'doubt' };
+    return { type: 'bid', value };
+}
 
 export function decide(view, seat, profile, random) {
+    if (profile.exact) return aim(view, seat, profile);
     const last = view.bids.at(-1)?.value ?? 0;
     const next = Math.max(1, last + 1);
     if (!profile.samples) {
-        const seen = view.players.reduce((a, p) => a + numberOf(p.card), 0);
-        if (last && last > seen + randomInt(random, 22) - 4) return { type: 'doubt' };
-        return { type: 'bid', value: next + randomInt(random, 4) };
+        if (random() < profile.sensible) return decide(view, seat, PROFILES.normal, random);
+        if (last && (random() < profile.doubt || next > MAX_BID)) return { type: 'doubt' };
+        return { type: 'bid', value: Math.min(MAX_BID, next + randomInt(random, profile.step)) };
     }
     const samples = estimate(view, seat, profile, random);
     // うそだと言って勝つ見込みと、もう一段上げて通る見込みを比べる
     if (last && 1 - chance(samples, last) > chance(samples, next) + profile.margin) return { type: 'doubt' };
-    // 余裕があるうちは大きめに上げる（push が 1 を超えるつよいは、手の内を見せないように1ずつ上げる）
+    // 余裕があるうちは大きめに上げる
     let value = next;
-    while (value < next + 30 && chance(samples, value + 1) >= (profile.push ?? 0.72)) value++;
+    while (value < next + 30 && chance(samples, value + 1) >= 0.72) value++;
     return { type: 'bid', value };
 }
 
