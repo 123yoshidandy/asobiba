@@ -85,9 +85,9 @@ button {
     transition: transform .08s, box-shadow .08s;
 }
 .btn.primary { color: #2d1f04; background: linear-gradient(#f8d983, var(--gold)); box-shadow: 0 4px 0 var(--gold-deep); }
-.btn.secondary { color: #fff; background: linear-gradient(#58b6c3, var(--teal)); box-shadow: 0 4px 0 var(--teal-deep); }
+.btn.secondary { color: #142c3f; background: linear-gradient(#58b6c3, var(--teal)); box-shadow: 0 4px 0 var(--teal-deep); }
 .btn.chop { color: #fff; background: linear-gradient(#5d7d93, #46647a); box-shadow: 0 4px 0 #2a3f4e; }
-.btn.chop.on { background: linear-gradient(#58b6c3, var(--teal)); box-shadow: 0 4px 0 var(--teal-deep), 0 0 0 3px var(--gold); }
+.btn.chop.on { color: #142c3f; background: linear-gradient(#58b6c3, var(--teal)); box-shadow: 0 4px 0 var(--teal-deep), 0 0 0 3px var(--gold); }
 .btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, .3); }
 .btn:disabled { opacity: .4; cursor: default; }
 

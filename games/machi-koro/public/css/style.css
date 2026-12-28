@@ -90,7 +90,7 @@ button {
     transition: transform .08s, box-shadow .08s;
 }
 .btn.primary { color: #2d1f04; background: linear-gradient(#fadb87, var(--gold)); box-shadow: 0 4px 0 var(--gold-deep); }
-.btn.secondary { color: #fff; background: linear-gradient(#63b6e8, var(--sky)); box-shadow: 0 4px 0 var(--sky-deep); }
+.btn.secondary { color: #3a2a00; background: linear-gradient(#63b6e8, var(--sky)); box-shadow: 0 4px 0 var(--sky-deep); }
 .btn.ghost { color: #fff; background: linear-gradient(#5e7f99, #4a6880); box-shadow: 0 4px 0 #2c4253; }
 .btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, .3); }
 .btn:disabled { opacity: .4; cursor: default; }

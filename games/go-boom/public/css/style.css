@@ -102,7 +102,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     cursor: pointer;
     transition: transform .08s, box-shadow .08s;
 }
-.btn.primary { color: #fff; background: linear-gradient(#ffbd73, var(--accent)); box-shadow: 0 4px 0 var(--accent-deep); }
+.btn.primary { color: #231000; background: linear-gradient(#ffbd73, var(--accent)); box-shadow: 0 4px 0 var(--accent-deep); }
 .btn.secondary { color: #fff; background: linear-gradient(#7a5cb4, #5f4496); box-shadow: 0 4px 0 #3b2866; }
 .btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, .3); }
 .btn:disabled { opacity: .4; cursor: default; }

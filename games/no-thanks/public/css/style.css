@@ -147,7 +147,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     cursor: pointer;
     transition: transform .08s, box-shadow .08s;
 }
-.btn.primary { color: #fff; background: linear-gradient(#ff7aa3, var(--accent)); box-shadow: 0 4px 0 var(--accent-deep); }
+.btn.primary { color: #3a2600; background: linear-gradient(#ff7aa3, var(--accent)); box-shadow: 0 4px 0 var(--accent-deep); }
 .btn.secondary { color: #fff; background: linear-gradient(#6a58b0, #4d3e8c); box-shadow: 0 4px 0 #2f2560; }
 .btn.take { color: #3a2600; background: linear-gradient(#ffd77a, var(--chip)); box-shadow: 0 4px 0 var(--chip-edge); }
 .btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, .3); }

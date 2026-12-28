@@ -84,9 +84,9 @@ button {
     transition: transform calc(.08s * var(--motion-scale, 1)), box-shadow calc(.08s * var(--motion-scale, 1));
 }
 .btn.primary { color: #2d1f04; background: linear-gradient(#f9da86, var(--gold)); box-shadow: 0 4px 0 var(--gold-deep); }
-.btn.secondary { color: #fff; background: linear-gradient(#52bfd0, var(--sea)); box-shadow: 0 4px 0 var(--sea-deep); }
+.btn.secondary { color: #0d2436; background: linear-gradient(#52bfd0, var(--sea)); box-shadow: 0 4px 0 var(--sea-deep); }
 .btn.accent { color: #fff; background: linear-gradient(#58c4d4, #2c97ab); box-shadow: 0 4px 0 #1b6170; }
-.btn.call { color: #fff; background: linear-gradient(#f59479, var(--coral)); box-shadow: 0 4px 0 #a84a33; }
+.btn.call { color: #2d1f04; background: linear-gradient(#f59479, var(--coral)); box-shadow: 0 4px 0 #a84a33; }
 .btn.ghost { color: var(--muted); background: rgba(255, 255, 255, .1); box-shadow: 0 3px 0 rgba(0, 0, 0, .3); }
 .btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0, 0, 0, .3); }
 .btn:disabled { opacity: .4; cursor: default; }
@@ -277,7 +277,7 @@ button {
 .opp-score { grid-row: 1 / 3; grid-column: 2; font-size: 22px; font-weight: 800; color: var(--gold); }
 .opp-sub { display: flex; gap: 8px; font-size: 12px; color: var(--muted); --ico: 13px; }
 .opp-sub span { display: inline-flex; align-items: center; gap: 2px; }
-.badge { position: absolute; right: 4px; top: -7px; padding: 0 5px; border-radius: 6px; background: var(--coral); color: #fff; font-size: 10px; font-weight: 800; line-height: 15px; }
+.badge { position: absolute; right: 4px; top: -7px; padding: 0 5px; border-radius: 6px; background: var(--coral); color: #2d1f04; font-size: 10px; font-weight: 800; line-height: 15px; }
 
 .table { flex: none; height: 104px; display: flex; align-items: center; justify-content: center; gap: 10px; }
 .table .slot { position: relative; width: 66px; cursor: pointer; }
@@ -286,7 +286,7 @@ button {
 .pile-count { position: absolute; right: -6px; top: -6px; min-width: 18px; padding: 0 4px; border-radius: 99px; background: rgba(5, 18, 28, .8); color: var(--muted); font-size: 11px; font-weight: 800; text-align: center; line-height: 18px; }
 .round-info { display: flex; flex-direction: column; gap: 4px; margin-left: 4px; font-size: 13px; color: var(--muted); }
 .round-info .round { font-weight: 800; color: var(--text); }
-.round-info .lc { padding: 1px 6px; border-radius: 6px; background: var(--coral); color: #fff; font-size: 12px; font-weight: 800; }
+.round-info .lc { padding: 1px 6px; border-radius: 6px; background: var(--coral); color: #2d1f04; font-size: 12px; font-weight: 800; }
 
 .me {
     flex: none;

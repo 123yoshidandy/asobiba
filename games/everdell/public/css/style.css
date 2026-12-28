@@ -250,7 +250,7 @@ dialog .focus-sink:focus, dialog .focus-sink:focus-visible { outline: none; }
 .season { flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; font-size: 14px; font-weight: 800; color: #fff; }
 .season.mini { width: 18px; height: 18px; font-size: 11px; }
 .season.s0 { background: #6d8fb3; }
-.season.s1 { background: #d47ca0; }
+.season.s1 { background: #d47ca0; color: #3a2604; }
 .season.s2 { background: #5aa04a; }
 .season.s3 { background: #c97a2c; }
 
