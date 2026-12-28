@@ -261,6 +261,20 @@ button:disabled { opacity: .4; cursor: default; }
     main, .screen { height: auto; min-height: 100dvh; }
 }
 
+/* 横向きの対局画面：左に進入路と計器、右にマスとダイスを並べて、1画面に収める */
+@media (orientation: landscape) and (max-height: 500px) {
+    #screen-game { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); grid-template-rows: repeat(6, auto); align-content: start; gap: 3px 8px; max-width: 844px; height: 100dvh; min-height: 0; overflow-y: auto; touch-action: pan-y; }
+    #screen-game > .topbar { grid-column: 1 / -1; }
+    #screen-game .cockpit { display: contents; }
+    #screen-game > .track, #screen-game .instrument, #screen-game > .prompt { grid-column: 1; }
+    #screen-game .columns { grid-column: 2; grid-row: 2 / span 4; align-self: start; }
+    #screen-game > .tray { grid-column: 2; grid-row: 6; align-self: start; }
+    #screen-game .icon-button, #screen-game .die-button { width: 44px; height: 44px; }
+    #screen-game .slot { flex: 0 1 44px; width: 44px; min-width: 0; height: 44px; }
+    #screen-game .die, #screen-game .die.placed, #screen-game .die-button .die { width: 30px; height: 30px; }
+    #screen-game .hidden-die { width: 20px; height: 20px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
 }

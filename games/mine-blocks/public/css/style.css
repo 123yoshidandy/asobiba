@@ -2402,6 +2402,18 @@ body.is-top {
 .title-bar .sound-toggle[aria-pressed="true"] .sound-off { display: none; }
 .title-bar .sound-toggle[aria-pressed="false"] { opacity: .55; }
 
+/* 横向きの対局画面：左に盤、右に残り時間などとピースを並べて、1画面に収める（盤は最大 7×7） */
+@media (orientation: landscape) and (max-height: 500px) {
+    .container { max-width: 844px; padding: 6px 8px; }
+    .app-header { margin-bottom: 6px; }
+    .game-container { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; column-gap: 10px; row-gap: 6px; align-items: start; padding: 8px; }
+    .game-container > * { grid-column: 2; }
+    .game-container > .game-board { grid-column: 1; grid-row: 1 / -1; --board-gap: 3px; margin: 0; padding: 8px; }
+    .game-container > .stats { margin: 0; }
+    .game-container > .blocks-container { width: 100%; grid-template-columns: repeat(auto-fill, var(--slot)); gap: 6px; padding: 8px; }
+    .game-board .cell { width: min(50px, calc((100dvh - 130px) / 7)); height: min(50px, calc((100dvh - 130px) / 7)); }
+}
+
 /* title-bar（タイトル画面の上部バー。全ゲーム共通の書き方） */
 #screen-title:not([hidden]) { padding-top: 54px; }
 .title-bar { position: fixed; z-index: 30; top: calc(6px + env(safe-area-inset-top, 0px)); left: max(calc(8px + env(safe-area-inset-left, 0px)), calc(50vw - 320px)); right: max(calc(8px + env(safe-area-inset-right, 0px)), calc(50vw - 320px)); height: 44px; box-sizing: border-box; padding: 0 2px; border-radius: 12px; background: rgba(0, 0, 0, .25); display: flex; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none; }

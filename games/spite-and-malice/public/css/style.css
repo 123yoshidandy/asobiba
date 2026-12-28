@@ -345,6 +345,18 @@ dialog h2:focus-visible { outline: none; }
     .btn { height: 50px; }
 }
 
+/* 横にした低い画面：左に相手・場・自分の山、右に手札とボタンを並べる */
+@media (orientation: landscape) and (max-height: 500px) {
+    #app:has(> #screen-game:not([hidden])) { max-width: 900px; }
+    #screen-game:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-rows: 36px auto minmax(0, 1fr) auto; grid-template-areas: "top top" "opp hand" "stage hand" "me actions"; column-gap: 12px; }
+    #screen-game > .topbar { grid-area: top; }
+    #opp { grid-area: opp; }
+    #stage { grid-area: stage; }
+    #me { grid-area: me; }
+    #hand { grid-area: hand; align-self: center; }
+    #actions { grid-area: actions; align-self: center; }
+}
+
 /* ---- ゲーム一覧へのリンク ----
    タイトル画面の左上に置く。ホーム画面に置いたアプリとして開いたときは、一覧へ移ると外のページになるので隠す */
 .portal-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 10px; border-radius: 10px; color: var(--muted); font-size: 14px; font-weight: 800; text-decoration: none; }
