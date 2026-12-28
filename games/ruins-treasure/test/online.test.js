@@ -6,7 +6,7 @@ import { suggest } from '../public/js/cpu-player.js';
 
 testOnline({ definition, suggest });
 
-describe('オンライン対戦（遺跡の宝）', () => {
+describe('オンライン対戦（インカの黄金）', () => {
     it('ビューに山札の並びと、ほかの人の選びは入らない', async () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['あお', 'みどり']);

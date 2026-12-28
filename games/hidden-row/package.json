@@ -16,7 +16,10 @@
       5,
       15
     ],
-    "weight": 2
+    "weight": 2,
+    "aliases": [
+      "かくれ数列"
+    ]
   },
   "standards": {
     "skip": {

@@ -9,9 +9,19 @@
   },
   "portal": {
     "original": "Crokinole",
-    "aliases": ["クロキノール", "円盤はじき", "おはじき", "指はじき"],
-    "genres": ["スポーツ"],
-    "minutes": [5, 12],
+    "aliases": [
+      "円盤はじき",
+      "おはじき",
+      "指はじき",
+      "はじき盤"
+    ],
+    "genres": [
+      "スポーツ"
+    ],
+    "minutes": [
+      5,
+      12
+    ],
     "weight": 1
   },
   "standards": {

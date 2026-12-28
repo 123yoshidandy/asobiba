@@ -3,7 +3,7 @@ import { legalMoves, applyMove, blockedReason, DONE } from '../public/js/rules.j
 
 const state = (a, b) => ({ pieces: [a, b] });
 
-describe('ウルの競走のルール', () => {
+describe('ロイヤル・ゲーム・オブ・ウルのルール', () => {
     it('0 の目では動けない。出していない駒は1つにまとめる', () => {
         expect(legalMoves(state([0, 0], [0, 0]), 0, 0)).toEqual([]);
         expect(legalMoves(state([0, 0], [0, 0]), 0, 2)).toEqual([{ piece: 0, from: 0, to: 2, capture: false }]);

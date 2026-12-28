@@ -1,12 +1,12 @@
 /**
- * 床落としの盤の描き方と、押したときの動き
+ * アイソレーションの盤の描き方と、押したときの動き
  * 白の駒は丸、黒の駒は四角（色だけに頼らない）。落ちた床は穴にして×を書く
  */
 
 import { pic } from './help-pictures.js';
 import { around, ptName, COLOR_NAME, createState, applyTo } from './rules.js';
 
-export const TITLE = '床落とし';
+export const TITLE = 'アイソレーション';
 export const STEP_NAMES = { move: '動く', drop: '落とす' };
 
 const PAWN = {

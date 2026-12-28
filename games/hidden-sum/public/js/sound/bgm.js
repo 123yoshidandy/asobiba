@@ -1,5 +1,5 @@
 /**
- * 見えない合計の BGM：腹をさぐり合う、夜の焚き火の軽い曲
+ * コヨーテの BGM：腹をさぐり合う、夜の焚き火の軽い曲
  */
 (function () {
     const CHORDS_A = 'Am | F | G | Em | Am | F | G | Am';

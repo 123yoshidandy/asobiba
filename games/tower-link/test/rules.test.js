@@ -16,7 +16,7 @@ const state = (values) => {
     return s;
 };
 
-describe('つながりの塔の決まり', () => {
+describe('DVONNの決まり', () => {
     it('39か所と49か所。並びは点対称で、同じ種なら同じ', () => {
         for (const [variant, count] of [['small', 39], ['large', 49]]) {
             const s = createState(variant, 5);

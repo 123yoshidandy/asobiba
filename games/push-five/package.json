@@ -2,7 +2,9 @@
   "name": "push-five",
   "private": true,
   "type": "module",
-  "controllerKit": ["duel-game-controller.js"],
+  "controllerKit": [
+    "duel-game-controller.js"
+  ],
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
@@ -18,7 +20,9 @@
     "original": "Push Five in a Row",
     "aliases": [
       "押し出し五目",
-      "スライド五目並べ"
+      "スライド五目並べ",
+      "おしならべ",
+      "Quixo"
     ],
     "genres": [
       "アブストラクト"

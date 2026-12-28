@@ -2,7 +2,9 @@
   "name": "queue-cards",
   "private": true,
   "type": "module",
-  "controllerKit": ["table-game-controller.js"],
+  "controllerKit": [
+    "table-game-controller.js"
+  ],
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
@@ -18,7 +20,9 @@
     "original": "ぎょうれつ札",
     "aliases": [
       "行列札",
-      "ぎょうれつふだ"
+      "ぎょうれつふだ",
+      "ぎょうれつ札",
+      "Parade"
     ],
     "genres": [
       "カードゲーム"

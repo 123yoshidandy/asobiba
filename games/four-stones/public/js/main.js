@@ -1,5 +1,5 @@
 /**
- * 四面押し石の起動
+ * Shobuの起動
  */
 
 import UI from './ui.js';

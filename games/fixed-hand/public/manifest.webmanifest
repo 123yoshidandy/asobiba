@@ -1,6 +1,6 @@
 {
-    "name": "ならび固定",
-    "short_name": "ならび固定",
+    "name": "SCOUT",
+    "short_name": "SCOUT",
     "description": "手札の並びを変えられないカードゲーム。続いて並んだ札で場より強い組を出すか、場の端を取って手札に入れます。3〜5人。CPU とも遊べます",
     "lang": "ja",
     "start_url": "./",

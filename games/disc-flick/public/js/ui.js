@@ -1,5 +1,5 @@
 /**
- * はじき盤の画面
+ * クロキノールの画面
  * - 盤（#sheet の Canvas。render.js）。自分の打つ側が下（オンラインの席1は盤を回す。2人で1台のときは回さない）
  * - 自分の番：盤を指で引っ張って離すと、引いた向きと反対へ弾く。長く引くほど強い。引き始めに戻して離すとやめる
  *   打つ位置は、外の線の上の円盤をそのまま横へ動かすか、下のつまみで選ぶ
@@ -71,7 +71,7 @@ export default class UI {
         this.canvas = $('sheet');
         this.ctx = this.canvas.getContext('2d');
         this.online = new NetplayLobby({
-            title: 'はじき盤',
+            title: 'クロキノール',
             game: GAME,
             serverUrl: getServerUrl(),
             cpuStepDelayMs: CPU_STEP_DELAY_MS,

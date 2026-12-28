@@ -15,7 +15,7 @@ const cells = (html) => [...html.matchAll(/<button type="button" class="cell([^"
 const tap = (view, pick, board, pt) => onTap(view, pick, { board: String(board), pt: String(pt) });
 const stonesMatch = (state, list) => list.filter(c => c.color !== stoneAt(state, c.board, c.pt));
 
-describe('四面押し石の盤の描画', () => {
+describe('Shobuの盤の描画', () => {
     it('4つの盤の64マスに、局面どおりの石を描く', () => {
         const state = createState();
         const list = cells(draw(viewOf(state)));

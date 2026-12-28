@@ -1,12 +1,12 @@
 /**
- * わならべの盤の描き方と、押したときの動き
+ * YINSHの盤の描き方と、押したときの動き
  * 白は明るい色、黒は暗い色。黒の印と輪には、まん中に白い十字を付ける（色の濃さだけに頼らない）
  */
 
 import { pic } from './help-pictures.js';
 import { PLACE, NEXT, ptName, COLOR_NAME, rowsOf, createState, applyTo, poolLeft } from './rules.js';
 
-export const TITLE = 'わならべ';
+export const TITLE = 'YINSH';
 export const STEP_NAMES = { ring: '輪を置く', move: '動かす', row: '取り除く' };
 
 // 盤の座標：点の間隔を10。幅 96.6、高さ 110

@@ -1,5 +1,5 @@
 /**
- * はじき盤の起動
+ * クロキノールの起動
  */
 import UI from './ui.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';

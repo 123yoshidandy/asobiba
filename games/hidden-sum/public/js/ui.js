@@ -1,5 +1,5 @@
 /**
- * 見えない合計の画面
+ * コヨーテの画面
  * - 上に席の一覧（ほかの人の札は表、自分の札は裏）、中央の札と今の宣言、下に宣言する数と「うそだ」
  * - だれかが「うそだ」と言うと、全部の札と合計を開いて見せる（端末の中の対戦では、閉じるまで CPU を止める）
  */
@@ -17,7 +17,7 @@ const COUNTS = [2, 3, 4, 5, 6, 7, 8];
 export default class UI extends BaseUI {
     constructor() {
         super({
-            title: '見えない合計',
+            title: 'コヨーテ',
             local,
             keys: [['count', 'count', Number], ['level', 'level']],
             normalize: (s) => ({ count: COUNTS.includes(Number(s?.count)) ? Number(s.count) : 4, level: normalizeLevel(s?.level) }),

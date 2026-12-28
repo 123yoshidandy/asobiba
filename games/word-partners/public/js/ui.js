@@ -38,7 +38,7 @@ export default class UI {
         this.picked = null;
         this.draft = { word: '', count: 2 };
         this.online = new NetplayLobby({
-            title: 'ふたりの合言葉',
+            title: 'コードネーム：デュエット',
             game: GAME,
             serverUrl: getServerUrl(),
             cpuStepDelayMs: 1100,

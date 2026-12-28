@@ -1,6 +1,6 @@
 {
-    "name": "村の夜",
-    "short_name": "村の夜",
+    "name": "人狼",
+    "short_name": "人狼",
     "description": "村にまぎれた人狼を、話し合いと投票で見つけるゲーム。5〜9人。CPU とも、1台を回しても遊べます",
     "lang": "ja",
     "start_url": "./",

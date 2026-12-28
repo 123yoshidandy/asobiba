@@ -1,11 +1,11 @@
 /**
- * おしならべの盤の描き方と、押したときの動き
+ * クイキシオの盤の描き方と、押したときの動き
  * 印は ◯ と ✕ の形で分ける（色だけに頼らない）
  */
 
 import { COLOR_NAME, ptName, createState, applyTo, winningLine, isEdge } from './rules.js';
 
-export const TITLE = 'おしならべ';
+export const TITLE = 'クイキシオ';
 export const STEP_NAMES = { play: '手番' };
 
 const SHAPE = {

@@ -1,5 +1,5 @@
 /**
- * 無言で順番の画面。上から、仲間の枚数・場の札・自分の手札
+ * ザ・マインドの画面。上から、仲間の枚数・場の札・自分の手札
  * 画面はビューだけを見て描く。操作は controller.send() に送る
  */
 
@@ -22,7 +22,7 @@ export default class UI extends Shell {
     constructor() {
         super({
             id: 'quiet-order',
-            title: '無言で順番',
+            title: 'ザ・マインド',
             rows: ROWS,
             Controller: LocalGameController,
             saves: { load: loadSavedGame, peek: peekSavedGame, clear: clearSavedGame },

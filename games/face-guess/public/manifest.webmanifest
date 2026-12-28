@@ -1,6 +1,6 @@
 {
-    "name": "かおあてクイズ",
-    "short_name": "かおあてクイズ",
+    "name": "Guess Who?",
+    "short_name": "Guess Who?",
     "description": "はい・いいえの質問で、相手の顔を24人の中から当てる2人用の推理ゲーム。CPU ともオンラインでも、1台を2人でも遊べる",
     "lang": "ja",
     "start_url": "./",

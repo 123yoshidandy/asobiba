@@ -11,7 +11,7 @@ const openAll = (game) => {
 };
 const card = (v, up = true) => ({ v, up });
 
-describe('十二枚くらべのルール', () => {
+describe('スカイジョーのルール', () => {
     it('札は150枚。12枚ずつ伏せて配り、2枚ずつ開いて始まる', () => {
         expect(DECK).toHaveLength(150);
         const game = makeGame(1, 4);

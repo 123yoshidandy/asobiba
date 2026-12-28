@@ -4,7 +4,7 @@ import { createState, applyTo, legalCommands, playable, POINTS, APEX } from '../
 
 const place = (state, pt) => applyTo(state, { type: 'place', pt });
 
-describe('玉積みピラミッドの決まり', () => {
+describe('ピロスの決まり', () => {
     it('置き場は30。上の段は、下の4つがそろうまで置けない', () => {
         expect(POINTS).toBe(30);
         let s = createState();

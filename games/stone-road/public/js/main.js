@@ -1,5 +1,5 @@
 /**
- * 石の道の起動
+ * Takの起動
  */
 
 import UI from './ui.js';

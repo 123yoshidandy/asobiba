@@ -2,7 +2,9 @@
   "name": "tree-lane",
   "private": true,
   "type": "module",
-  "controllerKit": ["table-game-controller.js"],
+  "controllerKit": [
+    "table-game-controller.js"
+  ],
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
@@ -18,7 +20,9 @@
     "original": "並木道",
     "aliases": [
       "なみきみち",
-      "木のカードの道"
+      "木のカードの道",
+      "並木道",
+      "アルボレータム"
     ],
     "genres": [
       "カードゲーム"

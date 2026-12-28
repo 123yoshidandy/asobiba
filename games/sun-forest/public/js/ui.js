@@ -1,5 +1,5 @@
 /**
- * 日まわりの森の画面
+ * フォトシンセシスの画面
  * - 盤（SVG）。自分の木を押すと「育てる・切る・種をまく」、空きのマスを押して種の行き先を選ぶ
  * - 下の段で仕入れと、番を終える。影のマスは暗く、日は盤の外の丸
  */
@@ -16,7 +16,7 @@ const DELAY = 650;
 export default class UI extends BaseUI {
     constructor() {
         super({
-            title: '日まわりの森',
+            title: 'フォトシンセシス',
             local,
             keys: [['count', 'count', Number], ['level', 'level']],
             normalize: (s) => ({ count: [2, 3, 4].includes(Number(s?.count)) ? Number(s.count) : 2, level: normalizeLevel(s?.level) }),

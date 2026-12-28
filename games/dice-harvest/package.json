@@ -16,7 +16,12 @@
       10,
       20
     ],
-    "weight": 1
+    "weight": 1,
+    "aliases": [
+      "収穫ダイス",
+      "Heckmeck",
+      "Pickomino"
+    ]
   },
   "standards": {
     "skip": {

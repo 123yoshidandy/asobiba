@@ -1,5 +1,5 @@
 /**
- * わならべの起動
+ * YINSHの起動
  */
 
 import UI from './ui.js';

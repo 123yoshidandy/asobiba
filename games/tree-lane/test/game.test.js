@@ -7,7 +7,7 @@ import { makeGame } from './helpers.js';
 
 const c = (species, n) => species * 8 + n - 1;
 
-describe('並木道のルール', () => {
+describe('アーボレータムのルール', () => {
     it('道は数字が増える順。同じ木4枚以上・1始まり・8終わりは加点', () => {
         expect(pathPoints([c(0, 1), c(1, 3), c(0, 5)])).toBe(4);
         expect(pathPoints([c(0, 1), c(0, 3), c(0, 5), c(0, 8)])).toBe(11);

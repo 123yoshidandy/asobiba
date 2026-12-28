@@ -4,7 +4,7 @@ import { createGameView } from '../public/js/game-view.js';
 import { runCpuStep, PROFILES } from '../public/js/cpu-player.js';
 import { makeGame } from './helpers.js';
 
-describe('四色の数けしのルール', () => {
+describe('クウィックスのルール', () => {
     it('左から右へだけ付けられる。右端は×が5つ以上のときだけ', () => {
         expect(canMark([3], 2)).toBe(false);
         expect(canMark([3], 4)).toBe(true);

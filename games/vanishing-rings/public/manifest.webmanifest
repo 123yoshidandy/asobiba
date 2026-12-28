@@ -1,6 +1,6 @@
 {
-    "name": "消える輪",
-    "short_name": "消える輪",
+    "name": "ZÈRTZ",
+    "short_name": "ZÈRTZ",
     "description": "輪がどんどん抜けていく盤で、玉を飛びこえて集める2人の盤ゲーム。CPU とも、2人で1台でも、オンラインでも遊べます",
     "lang": "ja",
     "start_url": "./",

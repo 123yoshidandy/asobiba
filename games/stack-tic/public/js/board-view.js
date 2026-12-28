@@ -1,11 +1,11 @@
 /**
- * かさね三目の盤の描き方と、押したときの動き
+ * ゴブレットの盤の描き方と、押したときの動き
  * 赤の駒には●、青の駒には▲の印を付ける（色だけに頼らない）。大きさは円の大きさと字で表す
  */
 
 import { colorOfPiece, sizeOf, sizeName, ptName, handSizes, handCount, topOf, winningLine, createState, applyTo, COLOR_NAME } from './rules.js';
 
-export const TITLE = 'かさね三目';
+export const TITLE = 'ゴブレット';
 export const STEP_NAMES = { play: '手番' };
 
 const MARK = {

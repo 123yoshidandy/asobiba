@@ -1,5 +1,5 @@
 /**
- * かおあてクイズの起動
+ * Guess Who?の起動
  */
 
 import UI from './ui.js';

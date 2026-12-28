@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import Game, { ROLE_COUNTS, ROUNDS } from '../public/js/game.js';
 import { makeGame, players, seatsOf, playNight, passDay } from './helpers.js';
 
-describe('村の夜のルール', () => {
+describe('人狼のルール', () => {
     it.each([5, 6, 7, 8, 9])('%i人の役の数', (count) => {
         const game = makeGame(3, count);
         for (const [role, n] of Object.entries(ROLE_COUNTS[count])) expect(seatsOf(game, role)).toHaveLength(n);

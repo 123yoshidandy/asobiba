@@ -6,7 +6,7 @@ const state = (black, white) => ({ ...createState(), b: [black, white] });
 const UP = 0;
 const move = (board, from, dir, dist, board2, from2) => ({ type: 'move', board, from, dir, dist, board2, from2 });
 
-describe('四面押し石の決まり', () => {
+describe('Shobuの決まり', () => {
     it('どの盤も4つずつで始まり、合法手は自分の側の盤と、色の違う盤の組', () => {
         const start = createState();
         for (const side of start.b) expect(side.map(countOf)).toEqual([4, 4, 4, 4]);

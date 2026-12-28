@@ -12,7 +12,7 @@ const play = (game, until) => {
     }
 };
 
-describe('ぎょうれつ札のルール', () => {
+describe('パレードのルール', () => {
     it('66枚。手札5枚と、列の6枚で始まる', () => {
         expect(DECK).toHaveLength(66);
         const game = makeGame(1, 5);

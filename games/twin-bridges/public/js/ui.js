@@ -1,4 +1,4 @@
-/** 二色の橋の画面。盤の小さい点を押すと、自分の色の橋が架かる */
+/** ブリジットの画面。盤の小さい点を押すと、自分の色の橋が架かる */
 import BaseUI, { $, escapeHtml } from './base-ui.js';
 import { eventText, COLOR_NAMES } from './game.js';
 import { normalizeLevel } from './cpu-player.js';
@@ -12,7 +12,7 @@ const DELAY = 700;
 export default class UI extends BaseUI {
     constructor() {
         super({
-            title: '二色の橋',
+            title: 'ブリジット',
             local,
             keys: [['mode', 'mode'], ['level', 'level'], ['size', 'size', Number], ['swap', 'swap']],
             normalize: (s) => ({ mode: s?.mode === 'two' ? 'two' : 'cpu', level: normalizeLevel(s?.level), size: normalizeSize(s?.size), swap: s?.swap === 'off' ? 'off' : 'on' }),

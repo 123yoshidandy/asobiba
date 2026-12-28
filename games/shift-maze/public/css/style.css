@@ -295,7 +295,7 @@ dialog h2:focus-visible { outline: none; }
 #result .buttons .btn { flex: 1 1 0; min-width: 0; padding-left: 6px; padding-right: 6px; white-space: nowrap; }
 
 
-/* ---- からくり迷路 ---- */
+/* ---- ラビリンス ---- */
 .segment button { width: 62px; padding: 0; white-space: nowrap; }
 .setup { gap: 6px; }
 .hp-row { display: flex; justify-content: center; gap: 12px; margin: 4px 0; }

@@ -6,7 +6,7 @@ import { chooseCpuCommand, PROFILES } from '../public/js/cpu-player.js';
 
 testOnline({ definition, suggest: (game, seat) => chooseCpuCommand(game, seat, PROFILES.normal) });
 
-describe('オンライン対戦（見えない合計）', () => {
+describe('オンライン対戦（コヨーテ）', () => {
     it('自分の札は届かず、ほかの人の札は届く。観戦には届かない', async () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['A', 'B']);

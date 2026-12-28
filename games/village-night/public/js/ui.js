@@ -38,7 +38,7 @@ export default class UI {
         this.hint = null;
         this.sel = {};
         this.online = new NetplayLobby({
-            title: '村の夜',
+            title: '人狼',
             game: GAME,
             serverUrl: getServerUrl(),
             cpuStepDelayMs: 900,

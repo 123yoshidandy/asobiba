@@ -2,7 +2,9 @@
   "name": "twelve-cards",
   "private": true,
   "type": "module",
-  "controllerKit": ["table-game-controller.js"],
+  "controllerKit": [
+    "table-game-controller.js"
+  ],
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
@@ -18,7 +20,9 @@
     "original": "十二枚くらべ",
     "aliases": [
       "じゅうにまいくらべ",
-      "12枚くらべ"
+      "12枚くらべ",
+      "十二枚くらべ",
+      "Skyjo"
     ],
     "genres": [
       "カードゲーム"

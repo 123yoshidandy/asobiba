@@ -1,5 +1,5 @@
 /**
- * 石の道の盤の描き方と、押したときの動き
+ * Takの盤の描き方と、押したときの動き
  * 黒の石は濃い色で点、白の石は明るい色で輪（色だけに頼らない）。寝石は平ら、立石は立った板、かしら石は丸
  * 置く：種類を選び、マスを押して（下書き）、もう一度押すと決まる
  * 動かす：(1) 自分が上の塔を押す (2) 持つ数を決める (3) 向きを選ぶ (4) 1マスずつ落とす数を決める。いつでもやめられる
@@ -7,7 +7,7 @@
 
 import { COLOR_NAME, KIND_NAMES, DIR_NAMES, createState, ownerOf, kindOf, topOf, pieceFor, neighbor, carry, isOpening, cellName, findRoad, flatCounts } from './rules.js';
 
-export const TITLE = '石の道';
+export const TITLE = 'Tak';
 export const STEP_NAMES = { play: '手番' };
 
 const look = (color) => (color === 1 ? { fill: '#2b2b33', line: '#f4ecdc' } : { fill: '#f6efdf', line: '#24242a' });

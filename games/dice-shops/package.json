@@ -2,7 +2,9 @@
   "name": "dice-shops",
   "private": true,
   "type": "module",
-  "controllerKit": ["table-game-controller.js"],
+  "controllerKit": [
+    "table-game-controller.js"
+  ],
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
@@ -18,7 +20,9 @@
     "original": "さいころ六軒",
     "aliases": [
       "さいころろっけん",
-      "6軒"
+      "6軒",
+      "さいころ六軒",
+      "Las Vegas"
     ],
     "genres": [
       "ダイス"

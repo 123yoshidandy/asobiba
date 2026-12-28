@@ -86,7 +86,7 @@ function goHome() {
 }
 
 const online = new NetplayLobby({
-    title: '連鎖の用紙',
+    title: 'ガンツ・シェーン・クレバー',
     game: GAME,
     serverUrl: getServerUrl(),
     minPlayers: 2,

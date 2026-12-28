@@ -52,7 +52,7 @@ export default class UI {
         this.lastSeq = 0;
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
         this.online = new NetplayLobby({
-            title: '遺跡の宝',
+            title: 'インカの黄金',
             game: 'ruins-treasure',
             serverUrl: getServerUrl(),
             cpuStepDelayMs: 700,

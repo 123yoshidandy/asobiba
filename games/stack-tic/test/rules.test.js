@@ -8,7 +8,7 @@ const run = (moves, variant = '3') => moves.reduce((s, m) => {
     return applyTo(s, m);
 }, createState(variant));
 
-describe('かさね三目の決まり', () => {
+describe('ゴブレットの決まり', () => {
     it('大きい駒は小さい駒にかぶせられる。同じ大きさと小さい駒は置けない', () => {
         const s = run([P(2, 4), P(3, 4)]);
         expect(topOf(s, 4)).toBe(23);

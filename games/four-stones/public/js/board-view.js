@@ -1,12 +1,12 @@
 /**
- * 四面押し石の盤の描き方と、押したときの動き
+ * Shobuの盤の描き方と、押したときの動き
  * 黒の石は丸、白の石は四角（色だけに頼らない）。濃い盤・淡い盤は字でも示す
  * 選び方：(1) 自分の側の盤の石 → 行き先 (2) 印の付いた石（か、その行き先）
  */
 
 import { RAY, ARROWS, DIR_NAMES, COLOR_NAME, createState, stoneAt, isDark, homeColor, boardName, ptName, pushOf, countOf } from './rules.js';
 
-export const TITLE = '四面押し石';
+export const TITLE = 'Shobu';
 export const STEP_NAMES = { play: '手番' };
 
 const SHAPE = {

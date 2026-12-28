@@ -15,7 +15,7 @@ const state = (values, extra = {}) => {
     return s;
 };
 
-describe('わならべの決まり', () => {
+describe('YINSHの決まり', () => {
     it('盤は85点。輪を5つずつ置くと、動かす番になる', () => {
         expect(POINTS).toBe(85);
         expect(WINDOWS.every(row => row.length === 5)).toBe(true);

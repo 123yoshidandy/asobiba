@@ -19,7 +19,7 @@ export default class UI extends Shell {
     constructor() {
         super({
             id: 'face-guess',
-            title: 'かおあてクイズ',
+            title: 'Guess Who?',
             rows: ROWS,
             Controller: LocalGameController,
             saves: { load: loadSavedGame, peek: peekSavedGame, clear: clearSavedGame },

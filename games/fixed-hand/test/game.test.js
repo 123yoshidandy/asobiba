@@ -15,7 +15,7 @@ const play = (game, until = () => game.isOver()) => {
     for (let i = 0; i < 4000 && !until(); i++) expect(runCpuStep(game, game.actors()[0], PROFILES.normal), game.lastError).toBe(true);
 };
 
-describe('ならび固定のルール', () => {
+describe('SCOUTのルール', () => {
     it.each([[3, 36], [4, 44], [5, 45]])('%i人は%i枚を同じ数ずつ配る', (count, size) => {
         expect(deckIds(count)).toHaveLength(size);
         const game = makeGame(1, count);

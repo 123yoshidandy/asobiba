@@ -1,6 +1,6 @@
 {
-    "name": "石の道",
-    "short_name": "石の道",
+    "name": "Tak",
+    "short_name": "Tak",
     "description": "石を置き、積んだ塔を崩しながら進んで、端から端へ道をつなぐ2人の盤ゲーム。CPU とも、2人で1台でも、オンラインでも遊べます",
     "lang": "ja",
     "start_url": "./",

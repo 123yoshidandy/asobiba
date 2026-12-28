@@ -66,7 +66,7 @@ class UI {
         $('#symbols').innerHTML = symbolsSvg();
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。2人で、足りない席は CPU
         this.online = new NetplayLobby({
-            title: 'おばけ合戦',
+            title: 'ガイスター',
             game: GAME,
             serverUrl: getServerUrl(),
             cpuStepDelayMs: 750,

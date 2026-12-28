@@ -7,7 +7,7 @@ import Game from '../public/js/game.js';
 const players = [{ name: 'a' }, { name: 'b' }];
 const at = (cells, over = {}) => ({ ...createState(5), moves: 2, stacks: Array.from({ length: 25 }, (_, i) => cells[i] ?? ''), ...over });
 
-describe('石の道の決まり', () => {
+describe('Takの決まり', () => {
     it('石の数は、5×5 が21個とかしら石1個、6×6 が30個と1個', () => {
         expect(SUPPLY[5]).toEqual([21, 1]);
         expect(SUPPLY[6]).toEqual([30, 1]);

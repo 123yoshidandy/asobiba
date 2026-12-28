@@ -1,11 +1,11 @@
 /**
- * 玉積みピラミッドの盤の描き方と、押したときの動き（真上から見た図。上の段ほど中央に寄る）
+ * ピロスの盤の描き方と、押したときの動き（真上から見た図。上の段ほど中央に寄る）
  * 黒の玉には白い十字を付ける（色の濃さだけに頼らない）。上の段の玉には段の数を書く
  */
 
 import { SPOTS, APEX, ptName, COLOR_NAME, playable, isFree, createState, applyTo } from './rules.js';
 
-export const TITLE = '玉積みピラミッド';
+export const TITLE = 'ピロス';
 export const STEP_NAMES = { move: '置く', take: '戻す' };
 
 const FILL = { 1: '#f4efe2', 2: '#2a2a33' };

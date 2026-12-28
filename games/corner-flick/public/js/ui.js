@@ -1,5 +1,5 @@
 /**
- * 四隅はじきの画面
+ * カロムの画面
  * - 盤は Canvas。自分の打つ側が下（オンラインの席1は盤を回す）
  * - 盤を引っ張って離すと、引いた向きと反対へ打つ。打ち駒の位置は、下のつまみで選ぶ
  * - どの1打も、ビューの出来事（打つ前の盤・打ち方）から同じ物理でなぞって見せる
@@ -23,7 +23,7 @@ const round4 = (v) => Math.round(v * 10000) / 10000 || 0;
 export default class UI extends BaseUI {
     constructor() {
         super({
-            title: '四隅はじき',
+            title: 'カロム',
             local,
             keys: [['mode', 'mode'], ['level', 'level']],
             normalize: (s) => ({ mode: s?.mode === 'two' ? 'two' : 'cpu', level: normalizeLevel(s?.level) }),

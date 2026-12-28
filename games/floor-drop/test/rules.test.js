@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
 import { createState, applyTo, legalCommands, searchCommands } from '../public/js/rules.js';
 
-describe('床落としの決まり', () => {
+describe('アイソレーションの決まり', () => {
     it('1歩動いてから、床を1マス落とすと相手の番になる', () => {
         let s = createState();
         expect([s.w, s.h]).toEqual([6, 8]);

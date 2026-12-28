@@ -1,5 +1,5 @@
 /**
- * 見えない合計の起動
+ * コヨーテの起動
  */
 import UI from './ui.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';

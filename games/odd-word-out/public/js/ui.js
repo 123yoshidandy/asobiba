@@ -33,7 +33,7 @@ export default class UI {
         this.view = null;
         this.talkUntil = 0;
         this.online = new NetplayLobby({
-            title: 'なかま外れはだれ',
+            title: 'ワードウルフ',
             game: GAME,
             serverUrl: getServerUrl(),
             minPlayers: MIN_PLAYERS,

@@ -6,7 +6,7 @@ import { suggest } from '../public/js/cpu-player.js';
 
 testOnline({ definition, suggest });
 
-describe('オンライン対戦（ウルの競走）', () => {
+describe('オンライン対戦（ロイヤル・ゲーム・オブ・ウル）', () => {
     it('ロビーで決めた駒の数で始まり、シードは届かない', async () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['あお', 'しろ']);

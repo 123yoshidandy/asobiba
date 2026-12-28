@@ -1,5 +1,5 @@
 /**
- * つながりの塔の起動
+ * DVONNの起動
  */
 
 import UI from './ui.js';

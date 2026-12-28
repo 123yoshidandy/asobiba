@@ -63,7 +63,7 @@ export default class UI {
         this.drag = null;
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。部屋の設定で、CPU の強さを選ぶ
         this.online = new NetplayLobby({
-            title: 'タイルラミー',
+            title: 'ラミーキューブ',
             game: GAME,
             serverUrl: getServerUrl(),
             cpuStepDelayMs: 900,

@@ -1,5 +1,5 @@
 /**
- * 日まわりの森の起動
+ * フォトシンセシスの起動
  */
 import UI from './ui.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';

@@ -6,7 +6,7 @@
 
 import { CELLS, COLOR_NAMES, GOALS, NEIGHBORS, createState, cellName, stockOf } from './rules.js';
 
-export const TITLE = '消える輪';
+export const TITLE = 'ZÈRTZ';
 
 const S = 100;
 const FILL = ['#f7f3e8', '#9aa0a8', '#1b1b1f'];

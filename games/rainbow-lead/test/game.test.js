@@ -8,7 +8,7 @@ import { makeGame } from './helpers.js';
 // 色（0=赤〜6=紫）と数字から札にする
 const c = (color, n) => color * 7 + n - 1;
 
-describe('にじの首位とりのルール', () => {
+describe('レッド7のルール', () => {
     it('同じ数字なら赤に近いほうが強い', () => {
         expect(score([c(0, 7)], 0)).toBeGreaterThan(score([c(6, 7)], 0));
         expect(score([c(6, 7)], 0)).toBeGreaterThan(score([c(0, 6)], 0));

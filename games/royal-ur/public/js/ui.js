@@ -1,5 +1,5 @@
 /**
- * ウルの競走の画面
+ * ロイヤル・ゲーム・オブ・ウルの画面
  * - 盤（#board）は縦長の SVG。自分の道は右の列と中の列で、点線で示す。動かせる駒は光り、行き先に丸が出る
  * - 下に、賽（#dice）と操作（#actions）。自分の番に「賽を振る」を押すと振り、駒か行き先を選ぶ
  * - 取る・花・上がり・進めないことは、盤の上に大きく出す
@@ -52,7 +52,7 @@ export default class UI {
         this.log = [];            // 履歴の行（ビューの出来事から作る）
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）。2〜4人で、足りない席は CPU
         this.online = new NetplayLobby({
-            title: 'ウルの競走',
+            title: 'ロイヤル・ゲーム・オブ・ウル',
             game: GAME,
             serverUrl: getServerUrl(),
             cpuStepDelayMs: CPU_STEP_DELAY_MS,

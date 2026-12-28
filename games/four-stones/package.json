@@ -2,7 +2,9 @@
   "name": "four-stones",
   "private": true,
   "type": "module",
-  "controllerKit": ["duel-game-controller.js"],
+  "controllerKit": [
+    "duel-game-controller.js"
+  ],
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
@@ -18,7 +20,10 @@
     "original": "Shobu",
     "aliases": [
       "4つの盤の石押し",
-      "押し石"
+      "押し石",
+      "四面押し石",
+      "ショウブ",
+      "しょうぶ"
     ],
     "genres": [
       "アブストラクト",

@@ -6,7 +6,7 @@
 
 import { SIZE, COUNT, COLOR_NAMES, createState, cellName, colOf, rowOf, distance, countOf } from './rules.js';
 
-export const TITLE = '染めひろげ';
+export const TITLE = 'アタックス';
 
 const S = 100;
 const xy = (i) => [colOf(i) * S + S / 2, rowOf(i) * S + S / 2];

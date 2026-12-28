@@ -1,9 +1,14 @@
 {
   "name": "tower-link",
-  "lineKit": ["engine.js", "cpu-player.js"],
+  "lineKit": [
+    "engine.js",
+    "cpu-player.js"
+  ],
   "private": true,
   "type": "module",
-  "controllerKit": ["duel-game-controller.js"],
+  "controllerKit": [
+    "duel-game-controller.js"
+  ],
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
@@ -20,7 +25,10 @@
     "aliases": [
       "つながりのとう",
       "塔積み",
-      "重ね塔"
+      "重ね塔",
+      "つながりの塔",
+      "ディヴォン",
+      "ドヴォン"
     ],
     "genres": [
       "アブストラクト"

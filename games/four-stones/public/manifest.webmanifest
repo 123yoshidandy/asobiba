@@ -1,6 +1,6 @@
 {
-    "name": "四面押し石",
-    "short_name": "四面押し石",
+    "name": "Shobu",
+    "short_name": "Shobu",
     "description": "4つの盤で2つの動きを続けて行い、どれか1つの盤から相手の石を全部押し出す2人の盤ゲーム。CPU とも、2人で1台でも遊べます",
     "lang": "ja",
     "start_url": "./",

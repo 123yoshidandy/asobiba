@@ -6,7 +6,7 @@
 
 import { geometry, createState, cellName, COLOR_NAMES, bits } from './rules.js';
 
-export const TITLE = '輪と橋';
+export const TITLE = 'ハバナ';
 
 const R = 50;
 const H = Math.sqrt(3) * R;

@@ -5,7 +5,7 @@ import Game from '../public/js/game.js';
 const players = [{ name: 'a' }, { name: 'b' }];
 const empty = (over = {}) => ({ ...createState(), board: Array(64).fill(0), ...over });
 
-describe('色の塔の決まり', () => {
+describe('カミサドの決まり', () => {
     it('盤は各行・各列に8色が1つずつで、塔の色は立っているマスの色', () => {
         for (let k = 0; k < 8; k++) {
             expect(new Set(BOARD.slice(k * 8, k * 8 + 8)).size).toBe(8);

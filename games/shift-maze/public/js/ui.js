@@ -46,7 +46,7 @@ export default class UI {
         this.resultTimer = null;
         this.resultShown = false;
         this.online = new NetplayLobby({
-            title: 'からくり迷路',
+            title: 'ラビリンス',
             game: GAME,
             serverUrl: getServerUrl(),
             cpuStepDelayMs: 1400,

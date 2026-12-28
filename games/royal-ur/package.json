@@ -9,13 +9,22 @@
   },
   "portal": {
     "original": "Royal Game of Ur",
-    "aliases": ["ろいやるげーむおぶうる", "ウル王のゲーム", "ウルの王族のゲーム"],
+    "aliases": [
+      "ろいやるげーむおぶうる",
+      "ウル王のゲーム",
+      "ウルの王族のゲーム",
+      "ウルの競走"
+    ],
     "genres": [
       "ダイス",
       "ボードゲーム"
     ],
-    "players": [2],
-    "variants": ["短い対局"],
+    "players": [
+      2
+    ],
+    "variants": [
+      "短い対局"
+    ],
     "minutes": 10,
     "weight": 1
   },

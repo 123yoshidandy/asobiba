@@ -1,5 +1,5 @@
 /**
- * 二色の橋の起動
+ * ブリジットの起動
  */
 import UI from './ui.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';

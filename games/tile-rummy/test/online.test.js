@@ -6,7 +6,7 @@ import { suggest } from '../public/js/cpu-player.js';
 
 testOnline({ definition, suggest });
 
-describe('オンライン対戦（タイルラミー）', () => {
+describe('オンライン対戦（ラミーキューブ）', () => {
     it('自分の手札だけが届き、ほかの人の手札と山の中身は届かない', async () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['あお', 'みどり', 'もも']);

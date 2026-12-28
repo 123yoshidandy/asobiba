@@ -50,7 +50,7 @@ export default class UI {
         this.logLines = [];
         this.logSeen = 0;
         this.online = new NetplayLobby({
-            title: '収穫ダイス',
+            title: 'ヘックメック',
             game: GAME,
             serverUrl: getServerUrl(),
             cpuStepDelayMs: 900,

@@ -1,12 +1,12 @@
 /**
- * つながりの塔の盤の描き方と、押したときの動き
+ * DVONNの盤の描き方と、押したときの動き
  * 白の塔は丸、黒の塔は八角形（色だけに頼らない）。赤い芯は ◆。塔の数字は高さ
  */
 
 import { pic } from './help-pictures.js';
 import { boardOf, ptName, COLOR_NAME, CORE, createState, scoreOf } from './rules.js';
 
-export const TITLE = 'つながりの塔';
+export const TITLE = 'DVONN';
 export const STEP_NAMES = { move: '手番' };
 
 // 列の間隔は、点の間隔の1.15倍（押しやすくする。直線は直線のまま）

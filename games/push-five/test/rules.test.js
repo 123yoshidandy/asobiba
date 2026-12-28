@@ -7,7 +7,7 @@ const marks = (map) => {
     return state;
 };
 
-describe('おしならべの決まり', () => {
+describe('クイキシオの決まり', () => {
     it('押し込める端は、行と列の別の端（角は2つ、辺は3つ）', () => {
         expect(destinations(0).sort((a, b) => a - b)).toEqual([4, 20]);
         expect(destinations(2).sort((a, b) => a - b)).toEqual([0, 4, 22]);

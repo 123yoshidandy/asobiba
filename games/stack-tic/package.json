@@ -2,7 +2,9 @@
   "name": "stack-tic",
   "private": true,
   "type": "module",
-  "controllerKit": ["duel-game-controller.js"],
+  "controllerKit": [
+    "duel-game-controller.js"
+  ],
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
@@ -19,7 +21,9 @@
     "aliases": [
       "かぶせる三目並べ",
       "重ね三目並べ",
-      "マトリョーシカ三目"
+      "マトリョーシカ三目",
+      "かさね三目",
+      "Gobblet"
     ],
     "genres": [
       "アブストラクト"

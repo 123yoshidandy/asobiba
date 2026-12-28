@@ -1,12 +1,12 @@
 /**
- * 色の塔の盤の描き方と、押したときの動き
+ * カミサドの盤の描き方と、押したときの動き
  * マスと塔の色には、それぞれ印（● ▲ ■ ◆ ★ ✚ ♥ ☾）を付ける（色だけに頼らない）。黒の塔は角丸の四角、白の塔は丸
  * 選び方：塔 → 行き先（動かす塔が決まっているときは、行き先だけでよい）
  */
 
 import { BOARD, TINT_NAMES, MARKS, COLOR_NAME, createState, ownerOf, tintOf, pieceFor, cellName, tintLabel, pushOf, applyTo, rowOf, colOf } from './rules.js';
 
-export const TITLE = '色の塔';
+export const TITLE = 'カミサド';
 export const STEP_NAMES = { play: '手番', next: '次へ' };
 export const TINT_HEX = ['#e8862a', '#2f6fd0', '#8a4fc0', '#dd6c9f', '#e3bd1f', '#cc322c', '#2a8f47', '#8a5a33'];
 

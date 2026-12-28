@@ -6,7 +6,7 @@
 
 import { createTrack, moveResult, ACCELS, GOAL_Y, startY } from './rules.js';
 
-export const TITLE = '方眼レース';
+export const TITLE = 'レーストラック';
 
 const S = 100;
 export const CAR_COLORS = ['#ffd257', '#ff7a66', '#7fd0ff', '#d9a8ff'];

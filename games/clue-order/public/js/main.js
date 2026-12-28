@@ -1,5 +1,5 @@
 /**
- * ことばの順番の起動
+ * itoの起動
  */
 
 import UI from './ui.js';

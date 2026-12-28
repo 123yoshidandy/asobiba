@@ -4,7 +4,7 @@ import { createGameView } from '../public/js/game-view.js';
 import { suggest, runCpuStep, PROFILES } from '../public/js/cpu-player.js';
 import { makeGame } from './helpers.js';
 
-describe('さいころ六軒のルール', () => {
+describe('ラスベガスのルール', () => {
     it('店には合計5万以上の札が、大きい順に並ぶ', () => {
         expect(NOTES).toHaveLength(54);
         const game = makeGame(1, 4);

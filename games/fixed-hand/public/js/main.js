@@ -1,5 +1,5 @@
 /**
- * ならび固定の起動
+ * SCOUTの起動
  */
 
 import UI from './ui.js';

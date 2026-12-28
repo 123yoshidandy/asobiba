@@ -1,5 +1,5 @@
 /**
- * 消える輪の起動
+ * ZÈRTZの起動
  */
 
 import UI from './ui.js';

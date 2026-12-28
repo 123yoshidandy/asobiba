@@ -1,6 +1,6 @@
 {
-    "name": "わならべ",
-    "short_name": "わならべ",
+    "name": "YINSH",
+    "short_name": "YINSH",
     "description": "輪を直線に走らせて印を裏返し、5つ並べて輪を取る2人用ゲーム。CPU とも、2人で1台でも遊べます",
     "lang": "ja",
     "start_url": "./",
