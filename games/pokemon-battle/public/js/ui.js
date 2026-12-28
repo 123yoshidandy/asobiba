@@ -1566,7 +1566,12 @@ export default class UI {
             this.hint = null;
             this.land = null;
         }
-        if (prev && prev.current !== v.current) this.autoOnce = false;
+        if (prev && prev.current !== v.current) {
+            this.autoOnce = false;
+            // 見ていた欄が残ると、相手の攻撃のまとめが出ないので閉じる
+            this.inspect = null;
+            this.land = null;
+        }
         // オンライン：編成の段階では、保存した編成をそのまま送らず、編成画面を開いて「決定」で送る
         // ローカル：CPU相手はすぐ始めるため、保存した編成をそのまま送る
         if (v.phase === 'setup' && v.you !== null && !v.players[v.you].ready && !this.teamSent && this.controller.canControl(v.you)) {
@@ -1664,7 +1669,10 @@ export default class UI {
             }
             if (hit && hit.seat === me && hit.i !== s.unit) {
                 if (!hit.u.acted) this.select(hit.i);
-                else this.showInspect(hit);
+                else {
+                    this.sel = null; // 選んでいるあいだは、下の欄がそのポケモンのままになる
+                    this.showInspect(hit);
+                }
                 return;
             }
             if (cells.has(key({ x, y })) && !(hit && hit.i === s.unit)) {
@@ -1712,8 +1720,9 @@ export default class UI {
     // 相手を押した：今の場所から届くならそこから、届かなければ届くマスへ動いて攻撃する
     attackTap(target) {
         const v = this.view;
-        const s = this.sel;
+        let s = this.sel;
         const me = this.you;
+        if (s.move !== null && isSelfMove(v.sides[me].units[s.unit].moves[s.move])) s = this.sel = { ...s, move: null };
         // 戻せないので、同じ相手をもう一度押して決める
         if (s.aim?.target === target) {
             if (this.pointerClick && performance.now() < this.aimGuardUntil) return;
@@ -2021,6 +2030,7 @@ export default class UI {
     showEvents(v) {
         const fx = $('board').querySelector('.fx');
         if (!fx) return;
+        const stacked = new Map(); // マスごとの、出した数
         for (const e of v.events) {
             if (e.type === 'move') continue;
             // 自分に使う技と、やけど・どく・反動は、そのポケモンの上に出す
@@ -2032,14 +2042,17 @@ export default class UI {
             const miss = !own && (!e.hit || support);
             el.className = `pop${miss ? ' miss' : ''}${!own && e.eff > 1 ? ' super' : ''}`;
             el.style.transform = `translate(${p.x * 100}%, ${p.y * 100}%)`;
+            const nth = stacked.get(`${p.x},${p.y}`) ?? 0;
+            stacked.set(`${p.x},${p.y}`, nth + 1);
+            if (nth) el.style.top = `${nth * 18}px`;
             let main;
             let sub = '';
             if (e.type === 'tick') main = `-${e.damage}`;
             else if (e.type === 'heal') main = `+${e.heal}`;
             else if (e.type === 'self') main = e.heal !== undefined ? `+${e.heal}` : MOVES[e.move].protect ? 'まもる' : '↑';
             else {
-                main = e.guarded ? 'まもった' : !e.hit ? 'はずれ' : support ? (e.status ? conditionText({ stages: {}, status: e.status })[0].split('（')[0] : '効かない') : `-${e.damage}`;
-                if (e.hit && !support && e.eff !== 1) sub = e.eff === 0 ? 'こうかなし' : e.eff > 1 ? 'ばつぐん' : 'いまひとつ';
+                main = e.guarded ? 'まもった' : !e.hit ? 'はずれ' : support ? (e.status ? conditionText({ stages: {}, status: e.status })[0].split('（')[0] : '効かない') : e.damage ? `-${e.damage}` : e.eff === 0 ? 'こうかなし' : 'ふせいだ';
+                if (e.hit && !support && e.damage && e.eff !== 1) sub = e.eff === 0 ? 'こうかなし' : e.eff > 1 ? 'ばつぐん' : 'いまひとつ';
             }
             el.innerHTML = `<b>${main}</b>${sub ? `<small>${sub}</small>` : ''}`;
             fx.appendChild(el);

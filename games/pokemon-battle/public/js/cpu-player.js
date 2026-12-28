@@ -157,6 +157,8 @@ export function bestAction(s, seat, list = null) {
                 consider(8 + value - danger(s, seat, threats, u, o.to) * 30 - o.steps * 0.1, o.to, o.move, o.target);
                 continue;
             }
+            // こうかがない攻撃は選ばない（ちょすい・ちくでんは相手が回復する）。ばけのかわは、はがすために当てる
+            if (o.exp <= 0 && !strike(s, seat, u, t, moveId, 1, o.to).veil) continue;
             const ko = koChance(s, seat, u, t, moveId, o.to);
             const frac = Math.min(o.exp, t.hp) / t.maxHp;
             let score = 10 + frac * 100 + ko * 80 - danger(s, seat, threats, u, o.to, ko >= 0.5 ? o.target : null) * 30 - o.steps * 0.1;

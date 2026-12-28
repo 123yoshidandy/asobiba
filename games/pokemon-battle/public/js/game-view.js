@@ -8,6 +8,8 @@ import { MAX_ROUNDS } from './data.js';
 import { attackOptions, key, isAttack } from './rules.js';
 
 const RULE_TAG = /（(ルール\d+|おまかせ)）/;
+// フェイズの始めに出る行（自分が動かした行ではない）
+const PHASE_START = /(のこおりがとけた|はこおって動けない|は体がしびれて動けない)$/;
 
 const unitView = (u, own) => ({
     ...u,
@@ -46,6 +48,7 @@ export function rivalAttacks(view) {
     for (let i = view.logs.length - 1; i >= 0; i--) {
         const log = view.logs[i];
         if (log.text.startsWith('ターン ') || log.seat === null) continue;
+        if (log.target === undefined && PHASE_START.test(log.text)) continue;
         if (log.seat === view.you) break;
         if (log.target !== undefined) lines.push({ unit: log.unit, target: log.target, text: log.text.replace(RULE_TAG, '') });
     }
@@ -59,7 +62,8 @@ export function planAttack(view, seat, sel, target) {
     const moves = sel.move === null ? own.map((id, m) => m).filter(m => isAttack(own[m])) : [sel.move];
     const usable = (o) => o.target === target && moves.includes(o.move);
     const here = attackOptions(view, seat, sel.unit, new Map([[key(sel.to), { ...sel.to, steps: 0 }]])).filter(usable);
-    const pick = here.sort((a, b) => b.exp - a.exp)[0]
-        ?? attackOptions(view, seat, sel.unit).filter(usable).sort((a, b) => b.exp - a.exp || a.steps - b.steps)[0];
+    const near = here.sort((a, b) => b.exp - a.exp)[0];
+    const far = near?.exp > 0 ? null : attackOptions(view, seat, sel.unit).filter(usable).sort((a, b) => b.exp - a.exp || a.steps - b.steps)[0];
+    const pick = far && (!near || far.exp > 0) ? far : near;
     return pick ? { target, to: pick.to, move: pick.move, exp: pick.exp } : null;
 }

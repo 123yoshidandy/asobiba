@@ -94,8 +94,18 @@ export function forecast(s, seat, i, m, target) {
         stab: ver >= 2 && isAttack(moveId) && (u.types.includes(MOVES[moveId].type) || u.ability === 'protean'),
         ...(ver >= 3 ? { tags: top.tags } : {}),
         ko: !isAttack(moveId) ? null : low.damage >= t.hp ? 'sure' : high >= t.hp ? 'maybe' : null,
-        guarded: !!t.guard
+        guarded: !!t.guard,
+        ...statusBlock(t, moveId)
     };
+}
+
+// 状態異常をかける技が効かないわけ。効くなら何も足さない
+function statusBlock(t, moveId) {
+    const { status } = MOVES[moveId];
+    if (!status) return {};
+    if (t.status) return { blocked: '相手はもう状態異常なので、効かない' };
+    if (immuneTo(t.types, status, moveId)) return { blocked: 'このタイプの相手には効かない' };
+    return t.item === 'lum' && !t.itemUsed ? { blocked: '相手のラムのみで、すぐ治る' } : {};
 }
 
 // 動けるマス（自分のマスを含む）。味方は通り抜けられるが、止まれない。敵と岩は通れない
