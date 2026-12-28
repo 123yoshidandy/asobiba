@@ -6,7 +6,7 @@
 
 import { AREA_NAMES, CARDS, DECKS, POINT, nameOf, schoolOf, skillTextOf } from './cards.js';
 import { cardHtml } from './art.js';
-import { artHtml } from './card-art.js';
+import { artHtml, refreshArt } from './card-art.js';
 import * as Motion from './motion/motion.js';
 
 // 1回の操作で増える出来事は1つまで。これより多く増えていたら、再接続などの追いつきとして出さない
@@ -120,6 +120,7 @@ export default class Reveal {
         const item = this.queue.shift();
         this.element.hidden = !item;
         this.element.innerHTML = item?.html ?? '';
+        refreshArt(this.element);
         if (item) {
             Motion.track(new Promise(resolve => { this.done = resolve; }), item.ms);
             this.timer = setTimeout(() => this.next(), item.ms);

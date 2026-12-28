@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { ART_URLS, SHEETS, artHtml, cropOf, loadArt } from '../public/js/card-art.js';
+import { ART_URLS, SHEETS, SINGLES, SINGLE_BASE, artHtml, cropOf, loadArt, singleOf } from '../public/js/card-art.js';
 import { CARDS } from '../public/js/cards.js';
 import { K, N } from './helpers.js';
 
@@ -41,5 +41,34 @@ describe('カードの絵の切り出し', () => {
         expect(artHtml(K(1))).toContain('ready');
         expect(artHtml(N(1))).not.toContain('ready');
         expect(run(Object.values(ART_URLS)).classes).toEqual([]);
+    });
+});
+
+describe('ブースターの札の、1枚ずつの画像', () => {
+    const boosters = CARDS.filter(c => /^HV-P/.test(c.no));
+
+    it('出した札の画像だけを1回読み、読めたら絵にする', () => {
+        const images = [];
+        const root = { style: { setProperty: () => {} }, classList: { add: () => {} } };
+        loadArt(root, class { constructor() { images.push(this); } });
+        const before = images.length;
+        const [first, second] = boosters;
+        expect(artHtml(first.code)).not.toContain('ready');
+        artHtml(first.code);
+        expect(images.slice(before).map(image => image.src)).toEqual([singleOf(first.code).url]);
+        images.at(-1).onload();
+        expect(artHtml(first.code)).toContain('ready');
+        expect(artHtml(second.code)).not.toContain('ready');
+    });
+
+    it('ブースターの札は、全部に画像の表がある', () => {
+        expect(Object.keys(SINGLES).sort()).toEqual(boosters.map(c => c.no.slice(3)).sort());
+        boosters.forEach(({ code, no }) => {
+            expect(cropOf(code)).toBeNull();
+            const { url, face } = singleOf(code);
+            expect(url).toMatch(new RegExp(`^${SINGLE_BASE}/${no.slice(0, 6)}/${no}-(N|R|S)\\.jpg$`));
+            expect(face).toBeGreaterThan(0);
+            expect(artHtml(code)).not.toMatch(/undefined|NaN/);
+        });
     });
 });

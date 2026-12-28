@@ -1,6 +1,8 @@
 /**
- * 公式サイトのカードの絵（リンクで表示する。画像は置かず、sw.js でもしまわない）
- * デッキごとに収録カードを並べた1枚の画像から、CSS で1枚ずつ切り出す。画像がない札・読めない学校の札は、自作の記号の札のまま
+ * カードの絵（リンクで表示する。画像は置かず、sw.js でもしまわない）
+ * スターターデッキは、公式サイトの「収録カードを並べた1枚の画像」から、CSS で1枚ずつ切り出す
+ * ブースターの札は、カード販売店の1枚ずつの画像を、画面に出す札の分だけ読む
+ * 画像がない札・読めない札は、自作の図柄の札のまま
  */
 
 import { CARDS } from './cards.js';
@@ -23,7 +25,56 @@ export const SHEETS = {
 };
 export const ART_URLS = Object.fromEntries(Object.values(SHEETS).map(sheet => [sheet.team, sheet.url]));
 
-const ready = new Set();   // 画像が読めた学校
+// ブースターの札の1枚ずつの画像の置き場。空にすると読まなくなり、自作の図柄の札に戻る
+export const SINGLE_BASE = 'https://static.mycalinks.io/app/item/image/BCG/card';
+
+// カード番号（HV- のあと）：[画像の名前のレア, 顔の高さ（札の上からの割合）]
+export const SINGLES = {
+    'P01-003': ['S', 38], 'P01-007': ['R', 25], 'P01-008': ['S', 16], 'P01-009': ['N', 14], 'P01-010': ['S', 30],
+    'P01-011': ['R', 19], 'P01-012': ['N', 19], 'P01-013': ['N', 44], 'P01-014': ['R', 21], 'P01-015': ['N', 15],
+    'P01-016': ['N', 24], 'P01-022': ['S', 26], 'P01-024': ['N', 22], 'P01-025': ['S', 17], 'P01-026': ['N', 48],
+    'P01-027': ['R', 21], 'P01-029': ['R', 37], 'P01-030': ['N', 21], 'P01-031': ['N', 20], 'P01-032': ['R', 19],
+    'P01-034': ['R', 32], 'P01-036': ['N', 20], 'P01-037': ['N', 30], 'P01-038': ['N', 20], 'P01-039': ['N', 32],
+    'P01-042': ['R', 19], 'P01-074': ['N', 23], 'P01-075': ['N', 21], 'P01-077': ['N', 37], 'P01-080': ['N', 25],
+    'P01-082': ['S', 28], 'P01-084': ['N', 22], 'P01-086': ['R', 26], 'P01-087': ['N', 38], 'P01-088': ['N', 22],
+    'P02-058': ['R', 17], 'P03-006': ['N', 14], 'P03-008': ['R', 17], 'P03-058': ['R', 17], 'P03-059': ['N', 17]
+};
+
+export function singleOf(code) {
+    const id = CARDS[code]?.no.slice(3);
+    if (!SINGLE_BASE || !Object.hasOwn(SINGLES, id)) return null;
+    const [rarity, face] = SINGLES[id];
+    const product = id.slice(0, 3);
+    return { id, face, team: CARDS[code].team, url: `${SINGLE_BASE}/HV-${product}/HV-${id}-${rarity}.jpg` };
+}
+
+const ready = new Set();   // 画像が読めた学校と、1枚ずつの札の番号
+const singles = new Map();   // 読み始めた1枚ずつの画像（持ち続けて、描き直しのたびに読み直さないようにする）
+let page = null;   // loadArt で受け取った { root, ImageClass }
+
+// 画像が読めたら、絵のある画面にする印を付け、出ている札も切り替える
+function show(root, key, selector) {
+    ready.add(key);
+    root.classList.add('art-on');
+    root.querySelectorAll?.(selector).forEach(el => el.classList.add('ready'));
+}
+
+// 画面に出す札の画像を、初めて出すときに読む
+function request({ id, url }) {
+    if (!page?.ImageClass || singles.has(id)) return;
+    const { root, ImageClass } = page;
+    const image = new ImageClass();
+    singles.set(id, image);
+    image.onload = () => show(root, id, `i.art[data-single="${id}"]`);
+    image.src = url;
+}
+
+// 文字列で控えてから出す画面（大きく見せる札）で、控えている間に読めた札を切り替える
+export function refreshArt(element) {
+    element.querySelectorAll?.('i.art').forEach(el => {
+        if (ready.has(el.dataset.single ?? el.dataset.sheet)) el.classList.add('ready');
+    });
+}
 
 function sheetOf(code) {
     const [, product, number] = /^HV-(D\d\d)-(\d{3})$/.exec(CARDS[code]?.no ?? '') ?? [];
@@ -45,26 +96,30 @@ const percent = (value) => `${Math.round(value * 100000) / 1000}%`;
 
 // 絵の要素（絵のない札は空）。読めるまでは ready を付けず、CSS で出さない
 export function artHtml(code) {
+    const single = singleOf(code);
+    if (single) {
+        const { id, team, face, url } = single;
+        request(single);
+        const style = `--as:100% 100%;--ax:0%;--ay:0%;--face:${face}%;--src:url('${url}')`;
+        return `<i class="art single ${team}${ready.has(id) ? ' ready' : ''}" data-single="${id}" style="${style}" aria-hidden="true"></i>`;
+    }
     const crop = cropOf(code);
     if (!crop) return '';
     const { team, x, y, face, sheet: { width, height, cardWidth, cardHeight } } = crop;
     const style = `--as:${percent(width / cardWidth)} ${percent(height / cardHeight)};--ax:${percent(x / (width - cardWidth))};--ay:${percent(y / (height - cardHeight))};--face:${face}%`;
-    return `<i class="art ${team}${ready.has(team) ? ' ready' : ''}" style="${style}" aria-hidden="true"></i>`;
+    return `<i class="art ${team}${ready.has(team) ? ' ready' : ''}" data-sheet="${team}" style="${style}" aria-hidden="true"></i>`;
 }
 
-// 読み込めるかを1回だけ確かめて、読めた学校の札から絵に切り替える
+// 並べた画像は、読み込めるかを1回だけ確かめて、読めた学校の札から絵に切り替える。1枚ずつの画像は、札を出すときに読む
 export function loadArt(root = document.documentElement, ImageClass = globalThis.Image) {
     if (!ImageClass) return;
+    page = { root, ImageClass };
     const used = new Set(CARDS.map(card => cropOf(card.code)?.team));
-    let on = false;
     Object.entries(ART_URLS).filter(([team]) => used.has(team)).forEach(([team, url]) => {
         const image = new ImageClass();
         image.onload = () => {
-            ready.add(team);
             root.style.setProperty(`--art-${team}`, `url("${url}")`);
-            if (!on) root.classList.add('art-on');
-            on = true;
-            root.querySelectorAll?.(`i.art.${team}`).forEach(el => el.classList.add('ready'));
+            show(root, team, `i.art[data-sheet="${team}"]`);
         };
         image.src = url;
     });

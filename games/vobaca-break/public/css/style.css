@@ -261,6 +261,7 @@ button.card { cursor: pointer; }
 .art.ready.nekoma { background-image: var(--art-nekoma); }
 .art.ready.inarizaki { background-image: var(--art-inarizaki); }
 .art.ready.seijoh { background-image: var(--art-seijoh); }
+.art.ready.single { background-image: var(--src); }
 
 /* 小さい札：顔のあたりを切り出し、名前と数は下地を敷いて重ねる */
 :root .card:where(:has(> .art.ready)), :root .cell:where(:has(> .art.ready)) { position: relative; overflow: hidden; }
