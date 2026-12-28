@@ -8,7 +8,8 @@
  *   自分が次の番に出せなくなる確率を低くする。切り札は温存し、次の人を脱落させられるときに使う。
  *   残りが2人で、相手を脱落させる手があれば、必ず選ぶ
  * - ふつう：切り札（K・9・4）と10は、ほかに出せる札があれば温存する。半分は、合計がいちばん低くなる出し方を選ぶ
- * - やさしい：ほとんどでたらめ（出せる札と足す数から選ぶ）
+ * - やさしい：始めたばかりの人のような打ち方。切り札（4・9、次に K）を先に使ってしまい、残りは足す数の小さい札から出す
+ *   （大きい札が手に残り、合計が上がると出せなくなる）。1割は、ふつうと同じ
  *
  * ヒントは、つよいの決め方で選ぶ（選んだ強さに左右されない）
  */
@@ -19,7 +20,7 @@ import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
-    easy: { sensible: 0.15 }, // 85% はでたらめ（random）、15% はふつう（normal）で選ぶ
+    easy: { poor: 0.9 }, // 9割はへたな手（poor）、1割はふつう（normal）で選ぶ
     normal: { kind: 'normal' },
     strong: { kind: 'strong' },
     random: { kind: 'random' } // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
@@ -31,8 +32,8 @@ export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つ�
 // 保存や部屋の設定に残った古い強さの名前も、今の3段階に読み替える（知らない名前はふつう）
 export const normalizeLevel = createNormalizeLevel();
 
-// やさしいは、1手ごとに「でたらめ」か「ふつう」かを引く
-const resolve = (profile, random) => (profile.sensible === undefined ? profile : random() < profile.sensible ? PROFILES.normal : PROFILES.random);
+// やさしいは、1手ごとに「へたな手」か「ふつう」かを引く
+const resolve = (profile, random) => (profile.poor === undefined ? profile : random() < profile.poor ? { kind: 'poor' } : PROFILES.normal);
 
 // 今動かす CPU の席
 export function cpuActors(game) {
@@ -138,6 +139,12 @@ function decideRandom(view, options, random) {
     return pick(options, random);
 }
 
+// へたな手：切り札があれば先に使う（4・9、次に K）。なければ、足す数の小さい出し方
+function decidePoor(view, options) {
+    const trump = options.find(o => isTrump(o.card) && rankOf(o.card) !== 'K') ?? options.find(o => isTrump(o.card));
+    return trump ?? options.reduce((low, o) => (o.delta < low.delta ? o : low));
+}
+
 // ビューだけから、手番の席の次の1手を決める。出せる札がなければ null（脱落している）
 export function decide(view, random, profile = PROFILES.normal) {
     const options = optionsOf(view.hand, view.total);
@@ -145,6 +152,7 @@ export function decide(view, random, profile = PROFILES.normal) {
     const chosen = resolve(profile, random);
     const choice = chosen.kind === 'strong' ? decideStrong(view, options, random)
         : chosen.kind === 'normal' ? decideNormal(view, options, random)
+            : chosen.kind === 'poor' ? decidePoor(view, options)
             : decideRandom(view, options, random);
     // 足す数は、選ぶ余地があるときだけ付ける
     const multi = deltasOf(choice.card, view.total).length > 1;
