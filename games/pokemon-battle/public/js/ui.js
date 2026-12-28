@@ -1818,7 +1818,7 @@ export default class UI {
         $('auto').hidden = !!this.controller.puzzle;
         const me = this.you;
         const phaseText = v.result ? '決着' : v.phase === 'setup' ? '編成中' : v.current === me ? 'あなたのフェイズ' : `${escapeHtml(v.players[v.current].name)}のフェイズ`;
-        $('turn').innerHTML = `<b>${v.phase === 'setup' ? '準備' : this.controller.puzzle ? (this.controller.def.turns === 2 ? `2手詰め${puzzleNo(this.controller.puzzle)}・${v.round}/2` : `詰め ${this.controller.puzzle}`) : this.controller.factory || this.controller.league ? `${this.controller.factory ?? this.controller.league}戦目 ターン${v.round}/${v.maxRounds}` : this.controller.gym ? `ターン ${v.round}` : `ターン ${v.round}/${v.maxRounds}`}</b><span class="phase ${v.current === me ? 'mine' : 'foe'}">${phaseText}</span>${this.controller.gym ? this.gymGoals(v.round) : ''}`;
+        $('turn').innerHTML = `<b>${v.phase === 'setup' ? '準備' : this.controller.puzzle ? (this.controller.def.turns === 2 ? `2手詰め${puzzleNo(this.controller.puzzle)}・${v.round}/2` : `詰め ${this.controller.puzzle}`) : this.controller.factory || this.controller.league ? `${this.controller.factory ?? this.controller.league}戦目・${v.round}/${v.maxRounds}` : this.controller.gym ? `ターン ${v.round}` : `ターン ${v.round}/${v.maxRounds}`}</b><span class="phase ${v.current === me ? 'mine' : 'foe'}">${phaseText}</span>${this.controller.gym ? this.gymGoals(v.round) : ''}`;
         this.renderBoard();
         this.renderPanel();
     }
