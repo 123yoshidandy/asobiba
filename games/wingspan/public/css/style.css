@@ -486,4 +486,5 @@ button.recommended, .card.recommended { box-shadow: 0 0 0 2px #7fe8ff, 0 0 12px 
     #screen-title > :not(.title-bar, .setup-panel) { grid-column: 1; justify-self: center; min-width: 0; margin: 4px 0 0; text-align: center; }
     #screen-title > .setup-panel { grid-column: 2; grid-row: 1 / -1; align-self: start; width: 100%; max-width: none; margin: 0; gap: 4px; }
     #screen-title > .setup-panel { padding: 6px 10px; }
+    #app:has(> #screen-title:not([hidden])) { max-width: 844px; }
 }

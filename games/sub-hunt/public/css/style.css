@@ -352,4 +352,5 @@ dialog h2:focus-visible { outline: none; }
     #screen-title > .title-art { display: none; }
     #screen-title > :not(.title-bar, .setup) { grid-column: 1; justify-self: center; min-width: 0; margin: 4px 0 0; text-align: center; }
     #screen-title > .setup { grid-column: 2; grid-row: 1 / -1; align-self: start; width: 100%; max-width: none; margin: 0; gap: 4px; }
+    #app:has(> #screen-title:not([hidden])) { max-width: 844px; }
 }
