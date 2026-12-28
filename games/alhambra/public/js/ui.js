@@ -611,7 +611,7 @@ export default class UI {
         let html;
         // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
         if (view.phase === 'end') {
-            html = `<button class="btn small secondary" data-act="result">結果</button>${this.controller?.lobby?.spectator ? '' : '<button class="btn small primary" data-act="again">もう一度</button>'}`;
+            html = `<button class="btn small secondary" data-act="result">結果</button>${this.controller?.lobby?.spectator ? '' : '<button class="btn small primary" data-act="again" data-result-guard>もう一度</button>'}`;
         } else if (this.myTurn('place') || this.myTurn('final')) {
             const tile = this.tileToPlace();
             const more = view.toPlace.length > 1 ? `<button class="btn small ghost" data-act="next-tile">次（${view.toPlace.length}）</button>` : '';
@@ -758,7 +758,7 @@ export default class UI {
         $('#scores-title').textContent = title;
         $('#scores-body').innerHTML = `<table class="score-table round">${head}${rows}</table>${view.roundsScored > 1 ? this.roundTabs(round, final) : ''}`;
         $('#scores-buttons').innerHTML = final
-            ? '<button class="btn primary" data-act="again">もう一度</button><button class="btn secondary" data-act="close">盤を見る</button><button class="btn secondary" data-act="home">ホーム</button>'
+            ? '<button class="btn primary" data-act="again" data-result-guard>もう一度</button><button class="btn secondary" data-act="close">盤を見る</button><button class="btn secondary" data-act="home">ホーム</button>'
             : '<button class="btn secondary" data-act="close">閉じる</button>';
         if (!$('#scores').open) $('#scores').showModal();
     }

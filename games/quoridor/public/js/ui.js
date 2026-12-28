@@ -557,7 +557,7 @@ class UI {
                 </button>`;
         } else if (v.over) {
             // 結果の窓を閉じて盤を見たあとも、もう一度と結果に戻れる
-            const again = this.controller.lobby?.spectator ? '' : '<button class="btn primary small" data-act="again">もう一度</button>';
+            const again = this.controller.lobby?.spectator ? '' : '<button class="btn primary small" data-act="again" data-result-guard>もう一度</button>';
             actions.innerHTML = `${again}<button class="btn secondary small" data-act="result">結果</button>`;
         } else if (this.passOnly) {
             actions.innerHTML = '<button class="btn primary small" data-act="pass">パス</button>';

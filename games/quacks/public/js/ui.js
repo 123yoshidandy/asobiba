@@ -490,7 +490,7 @@ export default class UI {
         if (view.phase !== 'end') this.boardView = false;
         // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
         if (view.phase === 'end') {
-            html = `<button class="btn secondary" data-act="result">結果</button>${this.controller?.lobby?.spectator ? '' : '<button class="btn primary" data-act="again">もう一度</button>'}`;
+            html = `<button class="btn secondary" data-act="result">結果</button>${this.controller?.lobby?.spectator ? '' : '<button class="btn primary" data-act="again" data-result-guard>もう一度</button>'}`;
         } else if (view.phase === 'brew' && p.brew && !p.brew.done) {
             const specials = [];
             if (me.canBubble) specials.push(`<button class="btn special" data-act="bubble">${icon('back')}白を戻す</button>`);

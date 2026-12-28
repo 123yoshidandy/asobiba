@@ -437,7 +437,7 @@ export default class UI {
         const can = this.canPick();
         // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
         if (view.phase === 'end') {
-            $('#actions').innerHTML = `<button class="btn secondary" data-act="result">結果</button>${this.controller?.lobby?.spectator ? '' : '<button class="btn primary" data-act="again">もう一度</button>'}`;
+            $('#actions').innerHTML = `<button class="btn secondary" data-act="result">結果</button>${this.controller?.lobby?.spectator ? '' : '<button class="btn primary" data-act="again" data-result-guard>もう一度</button>'}`;
             return;
         }
         const need = this.chopsticks ? 2 : 1;

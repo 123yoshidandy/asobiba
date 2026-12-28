@@ -552,7 +552,7 @@ export default class UI {
             <button class="step" data-act="step" data-d="1">+1</button><button class="step" data-act="step" data-d="10">+10</button></div>`;
         // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
         if (view.phase === 'end') {
-            html = `<button class="btn small secondary" data-act="result">結果</button>${this.controller?.lobby?.spectator ? '' : '<button class="btn small primary" data-act="again">もう一度</button>'}`;
+            html = `<button class="btn small secondary" data-act="result">結果</button>${this.controller?.lobby?.spectator ? '' : '<button class="btn small primary" data-act="again" data-result-guard>もう一度</button>'}`;
         } else if (this.myAct(view)) {
             if (view.phase === 'play') {
                 html = `<span class="hint">${this.selected === null ? '出す絵を選ぶ' : this.cardNote(view, this.selected)}</span>

@@ -654,7 +654,7 @@ export default class UI {
         let buttons = '';
         // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
         if (v.phase === 'end') {
-            buttons = `<button class="btn small secondary" data-act="result">結果</button>${this.controller?.lobby?.spectator ? '' : '<button class="btn small primary" data-act="again">もう一度</button>'}`;
+            buttons = `<button class="btn small secondary" data-act="result">結果</button>${this.controller?.lobby?.spectator ? '' : '<button class="btn small primary" data-act="again" data-result-guard>もう一度</button>'}`;
         } else if (mine && this.wiping) {
             buttons = `<button class="btn small secondary" data-act="wipe-cancel">やめる</button>
                 <button class="btn small primary" data-act="wipe-go" ${this.wiping.size ? '' : 'disabled'}>流す</button>`;

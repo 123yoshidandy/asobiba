@@ -647,7 +647,7 @@ export default class UI {
         const el = $('actions');
         // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
         if (view.phase === 'end') {
-            el.innerHTML = `<button class="act skip" data-act="result">結果</button>${this.controller?.lobby?.spectator ? '' : '<button class="act" data-act="again">もう一度</button>'}`;
+            el.innerHTML = `<button class="act skip" data-act="result">結果</button>${this.controller?.lobby?.spectator ? '' : '<button class="act" data-act="again" data-result-guard>もう一度</button>'}`;
             return;
         }
         if (!o || o.type === 'next') {
@@ -729,7 +729,7 @@ export default class UI {
         if (view.phase === 'end') {
             overlay.hidden = Boolean(this.boardView); // 盤を見ている間は隠す
             $('result-body').innerHTML = this.finalHtml(view);
-            $('result-buttons').innerHTML = '<button class="btn primary" data-act="again">もう一度</button><button class="btn secondary" data-act="look">盤を見る</button><button class="btn secondary" data-act="home">ホーム</button>';
+            $('result-buttons').innerHTML = '<button class="btn primary" data-act="again" data-result-guard>もう一度</button><button class="btn secondary" data-act="look">盤を見る</button><button class="btn secondary" data-act="home">ホーム</button>';
             return;
         }
         // オンラインは、「次へ」を押したあとも、全員が押すまで結果を出しておく

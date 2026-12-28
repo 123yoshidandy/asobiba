@@ -559,7 +559,7 @@ export default class UI {
         const v = this.view;
         let s = '';
         // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
-        if (v.phase === 'end') s = `<button class="btn secondary small" data-action="result">結果</button>${this.controller?.lobby?.spectator ? '' : '<button class="btn primary small" data-action="again">もう一度</button>'}`;
+        if (v.phase === 'end') s = `<button class="btn secondary small" data-action="result">結果</button>${this.controller?.lobby?.spectator ? '' : '<button class="btn primary small" data-action="again" data-result-guard>もう一度</button>'}`;
         else if (this.myTurn && v.phase === 'architect') {
             s = this.buildableCities().some(city => this.canBuild(city))
                 ? '<button class="btn secondary small finish-early" data-action="finish">終える<small>まだ建てられます</small></button>'

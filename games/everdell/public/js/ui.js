@@ -722,7 +722,7 @@ export default class UI {
         let html = '';
         if (v.phase === 'end') {
             // 結果を閉じて盤を見ても、もう一度と結果へ戻れるようにする
-            const again = this.controller.lobby?.spectator ? '' : '<button id="again-board" class="btn primary" data-act="again">もう一度</button>';
+            const again = this.controller.lobby?.spectator ? '' : '<button id="again-board" class="btn primary" data-act="again" data-result-guard>もう一度</button>';
             html = `${again}<button id="result-open" class="btn secondary" data-act="result">結果を見る</button>`;
         } else if (v.prompt && !v.prompt.waiting) {
             html = '<span class="act-label">効果の選択の途中です</span><button class="btn primary" data-act="reopen">選択に戻る</button>';

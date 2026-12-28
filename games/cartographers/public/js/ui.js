@@ -586,7 +586,7 @@ export default class UI {
         const view = this.view;
         // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
         if (view.phase === 'end') {
-            $('#actions').innerHTML = `<button class="btn small secondary" data-act="result">結果</button>${this.controller?.lobby?.spectator ? '' : '<button class="btn small primary" data-act="again">もう一度</button>'}`;
+            $('#actions').innerHTML = `<button class="btn small secondary" data-act="result">結果</button>${this.controller?.lobby?.spectator ? '' : '<button class="btn small primary" data-act="again" data-result-guard>もう一度</button>'}`;
             return;
         }
         const placement = this.placement();
@@ -666,7 +666,7 @@ export default class UI {
             : `<p class="muted">${tied > view.winners.length ? '同点：異形の減点の合計が少ないほうの勝ち' : '合計も異形の減点も同じです'}</p>`;
         $('#scores-body').innerHTML = `<table class="score-table">${head}${rows}</table>${note}${done === 0 ? '<p class="muted">まだ得点した季節はありません</p>' : ''}`;
         $('#scores-buttons').innerHTML = final
-            ? '<button class="btn primary" data-act="again">もう一度</button><button class="btn secondary" data-act="close">盤を見る</button><button class="btn secondary" data-act="home">ホーム</button>'
+            ? '<button class="btn primary" data-act="again" data-result-guard>もう一度</button><button class="btn secondary" data-act="close">盤を見る</button><button class="btn secondary" data-act="home">ホーム</button>'
             : '<button class="btn secondary" data-act="close">閉じる</button>';
         if (!$('#scores').open) $('#scores').showModal();
     }
