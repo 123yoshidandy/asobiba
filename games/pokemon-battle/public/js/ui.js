@@ -1931,8 +1931,9 @@ export default class UI {
         let actions = '';
         const unitInfo = (u, own) => `<div class="unit-head">${avatar(u.id)}<div><div class="uname">${own ? '' : '<span class="foe-tag">相手</span>'}${u.name} ${typeChips(u.types)}${own && u.acted && this.isMyTurn() ? '<small class="acted">行動ずみ</small>' : ''}</div>`
             + `<div class="uhp">${hpBar(u)}<span>${u.hp}/${u.maxHp}</span><small>移動${movOf(u)}</small></div></div></div>`;
-        const condition = (unit) => {
-            const list = conditionText(unit);
+        const condition = (unit, seat = me) => {
+            // 「このフェイズは動けない」は、その持ち主のフェイズの間だけ（記録の値は次の自分のフェイズまで残る）
+            const list = conditionText(seat === v.current ? unit : { ...unit, stuck: false });
             return (list.length ? `<p class="ucond">${list.join('／')}</p>` : '') + traitText(unit).map(line => `<p class="ucond">${line}</p>`).join('');
         };
         if (v.phase === 'setup') {
@@ -1971,7 +1972,7 @@ export default class UI {
             // 2手詰めの相手は、動く順と戦術ルールを見せる（読むための手がかり）
             const plan = !own && this.controller.def?.turns === 2
                 ? `<div class="urules">動く順 ${this.inspect.unit + 1}番目　${escapeHtml(rulesText(this.controller.def.foe[this.inspect.unit].rules))}</div>` : '';
-            info = unitInfo(u, own) + plan + condition(u) + `<div class="umoves">${u.moves.map(m => `<span class="mv">${moveLine(m, u)}</span>`).join('')}</div>`
+            info = unitInfo(u, own) + plan + condition(u, this.inspect.seat) + `<div class="umoves">${u.moves.map(m => `<span class="mv">${moveLine(m, u)}</span>`).join('')}</div>`
                 + (own && u.rules ? `<div class="urules">${escapeHtml(rulesText(u.rules))}</div>` : '');
             if (this.isMyTurn() && !this.autoOn && !this.autoOnce) actions = this.phaseButtons();
         } else if (this.land) {
