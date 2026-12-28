@@ -22,10 +22,12 @@ describe('ヒント（おすすめの手）', () => {
 
     it('研究で引いた札にも、通る手を出す（求めるだけでは状態を変えない）', () => {
         let seen = 0;
-        for (let seed = 1; seed <= 6 && seen < 3; seed++) {
+        for (let seed = 1; seed <= 3; seed++) {
             const game = new Game(players(2), { seed });
             for (let i = 0; i < 600 && game.phase !== 'end'; i++) {
                 const seat = game.current;
+                // CPU はめったに研究を選ばないので、4手ごとにこちらから研究する
+                if (game.phase === 'action' && i % 4 === 0) game.applyCommand(seat, { type: 'research', level: 1 + (i / 4) % 3 });
                 if (game.phase !== 'research') {
                     expect(runCpuStep(game, seat)).toBe(true);
                     continue;
