@@ -24,6 +24,7 @@ import {
     normalize, compareByReading, hasReading, searchKeywords, SUBGENRE_GROUPS
 } from './portal/filter.js';
 import { preloadPage } from './lib/module-preload.mjs';
+import { stripDirs } from './lib/strip-comments.mjs';
 import { writeFeedbackPage } from './feedback/page.mjs';
 import { injectVariantOpener, variantChoices } from './portal/variant-choices.mjs';
 import { listGames, publicDirOf } from './lib/games.mjs';
@@ -713,6 +714,11 @@ writeFeedbackPage(site, { games: entries.map(({ game, name }) => ({ game, name }
 // 各ゲームの写しの index.html に、import でたどる JS の先読みを足す（scripts/lib/module-preload.mjs。元のファイルは変えない）
 const preloads = games.map((game) => preloadPage(join(site, game)));
 console.log(`先読み（modulepreload）を足しました：1本あたり最大 ${Math.max(0, ...preloads.map((p) => p.count))} 件、合計 ${Math.round(preloads.reduce((sum, p) => sum + p.bytes, 0) / 1024)}KB`);
+
+// 最後に、写しの JS・CSS のコメントと字下げを落とす（scripts/lib/strip-comments.mjs）
+const stripped = await stripDirs([...games, PORTAL_DIR].map((name) => join(site, name)));
+if (stripped) console.log(`コメントと字下げを落としました：${stripped.stripped} ファイル（元のまま ${stripped.kept}）、${Math.round(stripped.saved / 1024 / 1024)}MB 減`);
+else console.warn('esbuild がないので、JS・CSS は元のまま公開します（npm ci すると、コメントと字下げを落とします）');
 
 console.log(`${entries.length} 本を _site/ に集めました`);
 const unadded = entries.filter((e) => !added[e.game]).map((e) => e.game);

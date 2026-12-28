@@ -58,6 +58,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup
+        with:
+          install: 'true' # build-site.mjs が esbuild でコメントと字下げを落とす
       # 日本語の字体
       - name: Install Japanese fonts
         uses: ./.github/actions/fonts
