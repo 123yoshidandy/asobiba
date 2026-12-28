@@ -8,6 +8,7 @@ const snapshot = (game) => JSON.stringify({ state: game.state, commands: game.co
 // netplay-kit が行う流れ（create → 操作 → persist → restore）を、共通部品なしでなぞる
 const ctxFor = (game, seat, command) => {
     const ctx = { game, seat, message: { command }, rejected: null, ignored: false };
+    ctx.random = createRandom(9);
     ctx.reject = (reason) => { ctx.rejected = reason; };
     ctx.ignore = () => { ctx.ignored = true; };
     return ctx;
@@ -101,5 +102,17 @@ describe('オンライン対戦のゲームの定義', () => {
         game.finish([0, 1], 'limit');
         expect(definition.result(game)).toEqual({ winners: [0, 1] });
         expect(definition.isOver(game)).toBe(true);
+    });
+});
+
+describe('投げる乱数', () => {
+    it('端末が送った値は使わず、サーバーで引いた値を記録する', () => {
+        const game = definition.create({
+            players: [{ name: 'A', isCPU: false }, { name: 'B', isCPU: false }],
+            random: createRandom(5),
+            settings: {}
+        });
+        definition.actions.command(ctxFor(game, game.current, { ...exact(0, -103), seed: 1 }));
+        expect(game.commands.at(-1).command.seed).not.toBe(1);
     });
 });

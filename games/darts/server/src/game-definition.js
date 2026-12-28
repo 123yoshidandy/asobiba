@@ -3,7 +3,7 @@
  * server/src/handler.js（AWS）と、web-games の npm run dev:online（手元のテスト用サーバー）が、この定義を使う
  *
  * 部屋には参加者・シード・操作の記録だけを保存し、操作を受けるたびに記録からゲームを再現する
- * 投げた位置は、端末が決めた狙い（x, y）・ばらつき（spread）・乱数のシード（seed）から、ここで決める。結果は全員に同じものを送る
+ * 投げた位置は、端末が決めた狙い（x, y）・ばらつき（spread）と、サーバーで引いた乱数のシード（seed）から、ここで決める。結果は全員に同じものを送る
  * ダーツには隠れた情報がない。ビューにはシードも操作の記録も入れない
  * 2〜4人で、足りない席は CPU で埋められる。ロビーの設定：CPU の強さ・ゲーム（01・カウントアップ・クリケット）・01 の持ち点・ダブルアウト
  */
@@ -50,13 +50,15 @@ export default {
     joinMark: (game) => Math.max(0, game.eventSeq - 20),
 
     actions: {
-        command({ game, seat, message, reject }) {
+        command({ game, seat, message, reject, random }) {
             // 操作の中身の検証と、記録する項目の絞り込みは Game.applyCommand が行う（断るときは状態を変えない）
             const command = message?.command;
             if (!command || typeof command !== 'object' || !Object.hasOwn(COMMAND_FIELDS, command.type)) {
                 return reject('今はその操作はできません');
             }
-            if (!game.applyCommand(seat, command)) return reject(game.lastError ?? '今はその操作はできません');
+            // 投げた位置を決める乱数は、サーバーで引く（端末の値は使わない）
+            const thrown = command.type === 'throw' ? { ...command, seed: Math.floor(random() * 2 ** 32) } : command;
+            if (!game.applyCommand(seat, thrown)) return reject(game.lastError ?? '今はその操作はできません');
         }
     },
 
