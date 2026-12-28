@@ -1,0 +1,41 @@
+{
+  "name": "vobaca-break",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "cpu-match": "node scripts/cpu-match.mjs"
+  },
+  "dependencies": {
+    "netplay-kit": "*"
+  },
+  "devDependencies": {
+    "test-kit": "*"
+  },
+  "portal": {
+    "original": "ハイキュー!! バボカ!! BREAK",
+    "aliases": [
+      "バボカ",
+      "バボカブレイク",
+      "ハイキュー",
+      "バボカ!!BREAK",
+      "VOBACA",
+      "トレーディングカード",
+      "ファンメイド"
+    ],
+    "genres": [
+      "カードゲーム"
+    ],
+    "minutes": [
+      10,
+      20
+    ],
+    "weight": 3
+  },
+  "standards": {
+    "skip": {
+      "undo": "隠れた手札と山札があり、戻すと引いた札を見てからやり直せて有利になる"
+    }
+  }
+}

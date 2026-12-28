@@ -1,12 +1,4 @@
 {
- "beach-volley": {
-  "difficulty": 0.32,
-  "minutes": 3
- },
- "animal-auction": {
-  "difficulty": 0.42,
-  "minutes": 15
- },
  "abalone": {
   "difficulty": 0.44,
   "minutes": 20
@@ -42,6 +34,10 @@
  "amazons": {
   "difficulty": 0.22,
   "minutes": 20
+ },
+ "animal-auction": {
+  "difficulty": 0.42,
+  "minutes": 15
  },
  "animal-derby": {
   "difficulty": 0.52,
@@ -90,6 +86,10 @@
  "battleship": {
   "difficulty": 0.51,
   "minutes": 10
+ },
+ "beach-volley": {
+  "difficulty": 0.32,
+  "minutes": 3
  },
  "beat-tap": {
   "difficulty": 0.03,
@@ -651,6 +651,10 @@
   "difficulty": 0.2,
   "minutes": 4.8
  },
+ "guandan": {
+  "difficulty": 0.83,
+  "minutes": 25
+ },
  "gunjin-shogi": {
   "difficulty": 0.12,
   "minutes": 15
@@ -874,6 +878,10 @@
  "lits": {
   "difficulty": 0.92,
   "minutes": 10
+ },
+ "loop-land": {
+  "difficulty": 0.3,
+  "minutes": 3
  },
  "lords-of-waterdeep": {
   "difficulty": 0.4,
@@ -1647,6 +1655,10 @@
   "difficulty": 0.62,
   "minutes": 25.5
  },
+ "top-racer": {
+  "difficulty": 0.35,
+  "minutes": 2
+ },
  "tower-link": {
   "difficulty": 0.24,
   "minutes": 15
@@ -1714,6 +1726,10 @@
  "viticulture": {
   "difficulty": 0.42,
   "minutes": 52
+ },
+ "vobaca-break": {
+  "difficulty": 0.4,
+  "minutes": 15
  },
  "wagashi-match": {
   "difficulty": 0.37,
@@ -1794,17 +1810,5 @@
  "zoo-builder": {
   "difficulty": 0.63,
   "minutes": 15.6
- },
- "guandan": {
-  "difficulty": 0.83,
-  "minutes": 25
- },
- "top-racer": {
-  "difficulty": 0.35,
-  "minutes": 2
- },
- "loop-land": {
-  "difficulty": 0.3,
-  "minutes": 3
  }
 }

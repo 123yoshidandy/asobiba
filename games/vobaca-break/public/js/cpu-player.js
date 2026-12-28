@@ -1,0 +1,312 @@
+/**
+ * CPU の手を決める（DOM に依存しない）
+ * 使うのは、その席のビュー（自分の手札・両方のコートとドロップ・枚数）だけ。相手の手札や山札の並びは見ない
+ * 試合の乱数は使わず、迷いは、ビューから作った別の乱数を使う
+ *
+ * 強さ
+ * - やさしい：足りるかどうかを数えず、でたらめに選ぶ。スキルとイベントもほとんど使わない
+ * - ふつう：レシーブが足りる札の中から、次の攻撃がいちばん高くなる組を選ぶ。先は読まない
+ * - つよい：見えない札を配り直した試合を何通りも作り、候補の手から次のセットの終わりまで進めて、結果がいちばん良い手を選ぶ
+ * - ヒント：つよいと同じ
+ */
+
+import { CARDS, POINT, deckCards, nameOf } from './cards.js';
+import { applyMove, blockGroups, canEnter, cloneMatch, gutsOf, isSearchTarget, legalMoves, moveError, pointOf, topOf } from './match.js';
+import { createGameView } from './game-view.js';
+import { createRandom, hashSeed, shuffle } from './random.js';
+import { createNormalizeLevel } from './cpu-levels.js';
+
+export const PROFILES = { easy: { kind: 'easy' }, normal: { kind: 'normal' }, strong: { kind: 'strong' }, hint: { kind: 'strong' } };
+export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
+export const SEARCH = { candidates: 10, rollouts: 360 };   // つよい：読む候補の数と、試す試合の合計
+
+export const normalizeLevel = createNormalizeLevel();
+
+export function cpuActors(game) {
+    return game.actors().filter(seat => game.players[seat].isCPU);
+}
+
+const pick = (list, random) => list[Math.floor(random() * list.length)];
+const unique = (list) => [...new Set(list)];
+const best = (list, score) => {
+    let found = null;
+    let high = -Infinity;
+    for (const item of list) {
+        const value = score(item);
+        if (value > high) [found, high] = [item, value];
+    }
+    return found;
+};
+
+// ---- 札の見積もり ----
+
+// ほかの段に回したときの値打ち（出し惜しみに使う）
+const WORTH = CARDS.map(c => (c.event ? 2.5 : Math.max((POINT.receive[c.code] ?? 0) * 0.55, POINT.attack[c.code] * 0.8, POINT.toss[c.code] * 1.6) + (c.skill ? 0.6 : 0)));
+
+const countKind = (hand, kind) => hand.reduce((n, code) => n + (CARDS[code].kind === kind && CARDS[code].event ? 1 : 0), 0);
+
+// スキルとイベントを使ったときの、レシーブの上限
+function receivePower(m, code) {
+    const side = m.sides[m.turn];
+    const { skill } = CARDS[code];
+    let power = POINT.receive[code];
+    if (skill?.area === 'receive' && skill.plus && (skill.discard ? side.hand.length > 1 : side.court.receive.length >= skill.guts)) power += skill.plus;
+    power += countKind(side.hand, 'hands');
+    for (let i = countKind(side.hand, 'lookUp'); i > 0; i--) power += power + 1 <= 4 ? 2 : 1;
+    return power;
+}
+
+// 登場したあとのガッツは、今のエリアの枚数と同じ
+function boostOf(m, area, code) {
+    const { skill } = CARDS[code];
+    if (skill?.area !== area || !skill.plus || m.sides[m.turn].court[area].length < skill.guts) return 0;
+    return skill.plus + (skill.foeAttack ? 1.2 : 0);
+}
+const tossPower = (m, code) => POINT.toss[code] + boostOf(m, 'toss', code);
+const attackPower = (m, code) => POINT.attack[code] + boostOf(m, 'attack', code);
+
+// 手札（used を除く）から、トスとアタックのいちばん高い組。足りなければ、その分だけ低く見る
+function bestPlan(m, hand, receiver, toss = null) {
+    const names = unique(hand).filter(code => !CARDS[code].event);
+    let high = { value: -9, toss, attack: null };
+    for (const t of toss === null ? names : [toss]) {
+        if (toss === null && nameOf(t) === nameOf(receiver)) continue;
+        const setValue = tossPower(m, t) - (toss === null ? WORTH[t] * 0.12 : 0);
+        if (setValue - 6 > high.value) high = { value: setValue - 6, toss: t, attack: null };
+        for (const a of names) {
+            if (nameOf(a) === nameOf(t)) continue;
+            if (toss === null && a === t) continue;
+            const value = setValue + attackPower(m, a) - WORTH[a] * 0.12;
+            if (value > high.value) high = { value, toss: t, attack: a };
+        }
+    }
+    return high;
+}
+
+const without = (hand, code) => {
+    const rest = hand.slice();
+    rest.splice(rest.indexOf(code), 1);
+    return rest;
+};
+
+// ---- ふつうの打ち方（つよいの読みの中でも使う） ----
+
+function receiveScore(m, code) {
+    const hand = m.sides[m.turn].hand;
+    const need = m.op.value - POINT.receive[code];
+    return bestPlan(m, without(hand, code), code).value - Math.max(0, need) * 0.7 - WORTH[code] * 0.25;
+}
+
+const receivers = (m) => unique(m.sides[m.turn].hand).filter(code => POINT.receive[code] !== null && POINT.receive[code] !== undefined && receivePower(m, code) >= m.op.value);
+
+// ブロックの組が届くときの点。届かなければ −Infinity
+function blockScore(m, cards) {
+    const side = m.sides[m.turn];
+    const guts = side.court.block.length;
+    let sum = cards.reduce((n, code) => n + POINT.block[code], 0);
+    let bonus = 0;
+    if (cards.some(code => nameOf(code) === '黒尾 鉄朗')) sum += countKind(side.hand, 'hands');
+    const { skill } = CARDS[cards[0]];
+    if (guts >= 1 && skill?.kind === 'shut') bonus += 4;
+    if (guts >= 1 && skill?.kind === 'read' && m.op.value <= 4) bonus += 1.2;
+    const attacker = topOf(side.court.attack);
+    if (sum < m.op.value && attacker !== null && CARDS[attacker].skill?.kind === 'join' && gutsOf(side, 'attack') >= 2
+        && !cards.includes(attacker) && cards.length < m.now.blockLimit) sum += POINT.block[attacker];
+    if (sum < m.op.value) return -Infinity;
+    return bonus - cards.length * 1.6 - cards.reduce((n, code) => n + WORTH[code], 0) * 0.3;
+}
+
+function bestBlock(m) {
+    let found = null;
+    let high = -Infinity;
+    for (const cards of blockGroups(m)) {
+        const value = blockScore(m, cards);
+        if (value > high) [found, high] = [cards, value];
+    }
+    return { cards: found, value: high };
+}
+
+// 引き直し：同じ札の3枚目から先、余分なイベント、どの段でも弱い札を戻す
+function mulliganCards(hand) {
+    const back = [];
+    const seen = {};
+    let events = 0;
+    let setters = 0;
+    for (const code of hand) {
+        seen[code] = (seen[code] ?? 0) + 1;
+        if (CARDS[code].event) {
+            if (++events > 1) back.push(code);
+        } else if (POINT.toss[code] > 0 && ++setters <= 2 && seen[code] <= 2) continue;
+        else if (seen[code] > 2 || WORTH[code] < 2) back.push(code);
+    }
+    return back;
+}
+
+function enterMove(m) {
+    const side = m.sides[m.turn];
+    const list = unique(side.hand).filter(code => canEnter(m, code));
+    const enter = (code) => (code === null ? { type: 'lost' } : { type: 'enter', cards: [code] });
+    if (m.phase === 'serve') return enter(best(list, code => POINT.serve[code] - WORTH[code] * 0.5));
+    if (m.phase === 'block') {
+        const { cards } = bestBlock(m);
+        return cards ? { type: 'enter', cards } : enter(best(list, code => -WORTH[code]));
+    }
+    if (m.phase === 'receive') {
+        const able = receivers(m);
+        // 届かないセットは、いらない札を置いてガッツにしてから落とす（どのみち6枚まで引ける）
+        return enter(able.length ? best(able, code => receiveScore(m, code)) : best(list, code => -WORTH[code]));
+    }
+    if (m.phase === 'toss') {
+        const plan = bestPlan(m, side.hand, topOf(side.court.receive));
+        return enter(plan.toss ?? best(list, code => tossPower(m, code)));
+    }
+    return enter(best(list, code => attackPower(m, code) - WORTH[code] * 0.12));
+}
+
+const cheapest = (hand) => best(unique(hand), code => -WORTH[code]);
+
+function skillMove(m) {
+    const { hand } = m.sides[m.turn];
+    const { skill } = CARDS[m.queue[0]];
+    const use = (yes) => ({ type: 'skill', use: yes, card: yes && skill.discard ? cheapest(hand) : null });
+    if (skill.kind === 'join') return use(pointOf(m) < m.op.value);
+    // レシーブは、足りないときだけ（1枚引けるものは使う）
+    if (skill.area === 'receive' && skill.plus) return use(pointOf(m) < m.op.value);
+    return use(true);
+}
+
+function freeMove(m) {
+    const { hand } = m.sides[m.turn];
+    const events = unique(hand).filter(code => CARDS[code].event && CARDS[code].timing.includes(m.phase));
+    const short = ['receive', 'block'].includes(m.phase) && pointOf(m) < m.op.value;
+    const charas = hand.filter(code => !CARDS[code].event).length;
+    // レシーブとブロックのイベントは、足りないときか、キャラが足りないときに使う。ほかは引ける分だけ得なので使う
+    if (!events.length || (['receive', 'block'].includes(m.phase) && !short && charas >= 2)) return { type: 'next' };
+    return { type: 'event', card: events[0] };
+}
+
+function quickMove(m, random) {
+    switch (m.wait) {
+    case 'mulligan': return { type: 'mulligan', cards: mulliganCards(m.sides[m.turn].hand) };
+    case 'mode': {
+        const block = bestBlock(m);
+        const able = receivers(m).length > 0;
+        return { type: 'mode', mode: block.cards && (!able || block.value > -1.5 + random() * 2 - 1) ? 'block' : 'receive' };
+    }
+    case 'enter': return enterMove(m);
+    case 'skill': return skillMove(m);
+    case 'free': return freeMove(m);
+    default: {
+        const { deck } = m.sides[m.turn];
+        return { type: 'look', card: best(unique(deck.slice(0, m.look)).filter(isSearchTarget), code => WORTH[code]) };
+    }
+    }
+}
+
+function easyMove(m, random) {
+    const moves = legalMoves(m);
+    if (m.wait === 'enter') {
+        const enters = moves.filter(x => x.type === 'enter');
+        return enters.length ? pick(enters, random) : moves.at(-1);
+    }
+    if (['skill', 'free', 'look'].includes(m.wait)) return random() < 0.15 ? pick(moves, random) : moves.at(-1);
+    return pick(moves, random);
+}
+
+// ---- つよい ----
+
+// ビューから試合の状態を作る。見えない札（相手の手札・両方の山札とセットカード）は混ぜて配る
+function matchFromView(view, random) {
+    const sides = view.players.map((p) => {
+        const unseen = deckCards(p.deckKey);
+        const drop = (code) => unseen.splice(unseen.indexOf(code), 1);
+        [...Object.values(p.court), p.wing, p.drop, p.events].forEach(list => list.forEach(drop));
+        const mine = p.id === view.you;
+        if (mine) [...view.hand, ...view.look].forEach(drop);
+        shuffle(unseen, random);
+        const hand = mine ? view.hand.slice() : unseen.splice(0, p.handCount);
+        const sets = unseen.splice(0, p.setCount);
+        return {
+            deck: mine ? [...view.look, ...unseen] : unseen, hand, sets, drop: p.drop.slice(), events: p.events.slice(),
+            court: Object.fromEntries(Object.entries(p.court).map(([area, list]) => [area, list.slice()])), wing: p.wing.slice(), next: { ...p.next }
+        };
+    });
+    return {
+        sides, first: view.first, turn: view.turn, phase: view.phase, wait: view.wait, set: view.set, turns: view.turns,
+        op: view.op && { ...view.op }, mods: { ...view.mods }, now: { ...view.now }, shut: view.shut, queue: view.queue.slice(),
+        look: view.look.length, judge: view.judge, over: null
+    };
+}
+
+const gutsTotal = (side) => Object.values(side.court).reduce((n, list) => n + Math.min(4, Math.max(0, list.length - 1)), 0);
+
+// 次のセットの終わりまで進めて、残りのセットカードの差で比べる
+function playOut(m, seat, random) {
+    const until = m.set + 2;
+    for (let i = 0; i < 400 && !m.over && m.set < until; i++) applyMove(m, quickMove(m, random), { random });
+    if (m.over) return m.over.winner === seat ? 4 : -4;
+    const [me, foe] = [m.sides[seat], m.sides[1 - seat]];
+    return me.sets.length - foe.sets.length + (gutsTotal(me) - gutsTotal(foe)) * 0.03;
+}
+
+// 読む候補。多すぎる段（ブロックの組・レシーブ・トス・アタック）は、見込みのある順に絞る
+function candidates(m, random) {
+    const quick = quickMove(m, random);
+    const all = legalMoves(m).filter(x => x.type !== 'lost' || (m.wait === 'enter'));
+    if (all.length <= SEARCH.candidates) return all;
+    const score = (move) => {
+        if (move.type !== 'enter') return -50;
+        if (m.phase === 'block') return blockScore(m, move.cards);
+        if (m.phase === 'receive') return receivePower(m, move.cards[0]) >= m.op.value ? receiveScore(m, move.cards[0]) : -20 - WORTH[move.cards[0]];
+        if (m.phase === 'toss') return bestPlan(m, without(m.sides[m.turn].hand, move.cards[0]), null, move.cards[0]).value;
+        return attackPower(m, move.cards[0]);
+    };
+    const key = JSON.stringify(quick);
+    const ranked = all.map(move => ({ move, value: score(move) })).sort((a, b) => b.value - a.value).map(x => x.move);
+    return [quick, ...ranked.filter(move => JSON.stringify(move) !== key)].slice(0, SEARCH.candidates);
+}
+
+function searchMove(view, random) {
+    const base = matchFromView(view, random);
+    if (view.wait === 'mulligan') return quickMove(base, random);
+    const list = candidates(base, random).map(move => ({ move, sum: 0 }));
+    if (list.length === 1) return list[0].move;
+    const samples = Math.ceil(SEARCH.rollouts / list.length);
+    for (let i = 0; i < samples; i++) {
+        const dealt = matchFromView(view, random);
+        const seed = Math.floor(random() * 2 ** 32);
+        for (const item of list) {
+            const m = cloneMatch(dealt);
+            const own = createRandom(seed);
+            applyMove(m, item.move, { random: own });
+            item.sum += playOut(m, view.you, own);
+        }
+    }
+    return best(list, x => x.sum).move;
+}
+
+// ビューから手を決める。打てる番でなければ null
+export function decide(view, level = 'normal') {
+    const kind = PROFILES[level]?.kind ?? normalizeLevel(level);
+    if (view.you === null || view.you === undefined || !view.actors.includes(view.you)) return null;
+    const random = createRandom(hashSeed(JSON.stringify([view.you, view.set, view.turns, view.phase, view.wait, view.hand, view.logCount])));
+    if (kind === 'strong') return searchMove(view, random);
+    const m = matchFromView(view, random);
+    return kind === 'easy' ? easyMove(m, random) : quickMove(m, random);
+}
+
+// CPU が1手打つ。打てたら true
+export function runCpuStep(game, seat, profile = PROFILES.normal) {
+    if (seat === undefined || game.isOver() || !game.actors().includes(seat)) return false;
+    const command = decide(createGameView(game, seat), profile.kind);
+    if (command && game.applyCommand(seat, command)) return true;
+    const fallback = legalMoves(game.match).find(move => !moveError(game.match, move));
+    return fallback ? game.applyCommand(seat, fallback) : false;
+}
+
+// おすすめの手（選んだ強さには左右されない）。打てなければ null
+export function suggest(game, seat) {
+    if (game.isOver() || !game.actors().includes(seat)) return null;
+    return decide(createGameView(game, seat), 'hint');
+}
+
