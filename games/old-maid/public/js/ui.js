@@ -49,6 +49,23 @@ function saveSettings(settings) {
     } catch { /* 保存できない環境でも遊べるようにする */ }
 }
 
+// 重なった札の見える幅が 24px を割るときは、2段以上に分ける
+const MIN_STEP = 24;
+function splitFan(fan) {
+    if (!fan.clientWidth) return;
+    fan.querySelectorAll('.row-break').forEach(el => el.remove());
+    fan.classList.remove('rows');
+    const cards = [...fan.querySelectorAll('.card')];
+    fan.style.setProperty('--n', Math.max(1, cards.length));
+    if (!cards.length) return;
+    const perRow = Math.max(1, Math.floor((fan.clientWidth - cards[0].offsetWidth - 2) / MIN_STEP) + 1);
+    if (cards.length <= perRow) return;
+    const size = Math.ceil(cards.length / Math.ceil(cards.length / perRow));
+    fan.classList.add('rows');
+    fan.style.setProperty('--n', size);
+    for (let i = size; i < cards.length; i += size) cards[i].before(Object.assign(document.createElement('span'), { className: 'row-break' }));
+}
+
 export default class UI {
     constructor() {
         this.settings = loadSettings();
@@ -260,6 +277,7 @@ export default class UI {
             const card = event.target.closest('.card[data-i]');
             if (card) this.pickTarget(Number(card.dataset.i));
         });
+        window.addEventListener('resize', () => { splitFan($('#target-hand')); splitFan($('#hand')); });
         $('#hand').addEventListener('click', (event) => {
             const card = event.target.closest('.card[data-card]');
             if (card) this.tapOwn(card.dataset.card);
@@ -702,6 +720,7 @@ export default class UI {
                 }).join('');
             }
         }
+        splitFan(fan);
         const pair = d.lastPair;
         $('#pile').innerHTML = `<span class="pile-cards">${pair ? pair.map(c => cardHtml(c)).join('') : ''}</span>
             <span class="pile-label">捨て札 <b>${d.pairCount}</b>組</span>`;
@@ -729,11 +748,14 @@ export default class UI {
         const raised = this.view.you !== null && this.view.phase === 'play' ? this.raisedCard() : null;
         if (this.sel !== null && !hand.includes(this.sel)) this.sel = null;
         const fan = $('#hand');
+        const scrolled = fan.scrollTop; // 描き直しても、送った位置を保つ
         fan.style.setProperty('--n', hand.length);
         fan.innerHTML = hand.map(card => {
             const cls = [card === raised ? 'raised' : '', card === this.sel ? 'picked' : '', card === this.fresh ? 'fresh' : ''].join(' ');
             return cardHtml(card, { cls, attrs: 'role="button"' });
         }).join('');
+        splitFan(fan);
+        fan.scrollTop = scrolled;
     }
 
     // 終局の盤を見ている間の、操作の欄（観戦者には「もう一度」を出さない）
