@@ -13,7 +13,5 @@ describeResume({
     Controller,
     loadSaved: () => loadSavedGame(DATA),
     peekSaved: peekSavedGame,
-    definition: createDefinition(DATA),
-    // 記録は { seat, action } の形なので、中身の操作だけを送る
-    act: (controller, command) => controller.send(command.action)
+    definition: createDefinition(DATA)
 });

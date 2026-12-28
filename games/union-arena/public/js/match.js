@@ -55,8 +55,9 @@ export default class Match {
     static replay(saved, data) {
         const match = new Match(saved.players, saved.options, data);
         for (const entry of saved.commands) {
-            const known = Object.keys(entry).every((key) => key === 'seat' || key === 'action');
-            if (!known || !match.applyCommand(entry.seat, entry.action)) throw new Error('記録を再現できません');
+            // 初めの版の保存は、操作の欄が action だった
+            const { seat, command, action, ...unknown } = entry;
+            if (Object.keys(unknown).length || !match.applyCommand(seat, command ?? action)) throw new Error('記録を再現できません');
         }
         return match;
     }
@@ -70,7 +71,7 @@ export default class Match {
             return false;
         }
         this.lastError = null;
-        this.commands.push({ seat, action });
+        this.commands.push({ seat, command: action });
         const text = logText(before, seat, action);
         if (text) this.logs.push(`${this.players[seat].name}：${text}`);
         return true;

@@ -24,6 +24,16 @@ describe('オンライン対戦のゲームの定義', () => {
         expect(game.commands).toEqual([]);
     });
 
+    it('操作の欄が action だった初めの版の記録も、同じ局面に戻る', () => {
+        const game = create();
+        const seat = game.actor();
+        expect(game.applyCommand(seat, { type: 'answer', choice: 1, redraw: false })).toBe(true);
+        const saved = JSON.parse(JSON.stringify(definition.persist(game)));
+        expect(saved.commands).toEqual([{ seat, command: { type: 'answer', choice: 1, redraw: false } }]);
+        const old = { ...saved, commands: saved.commands.map((entry) => ({ seat: entry.seat, action: entry.command })) };
+        expect(definition.view(definition.restore(old), 0)).toEqual(definition.view(game, 0));
+    });
+
     it('設定の強さとデッキを読み替える', () => {
         const next = definition.settings.validate({ cpuLevel: 'hard', deck0: 'none' }, definition.settings.defaults());
         expect(next).toMatchObject({ cpuLevel: 'strong', deck0: 'test-a' });
