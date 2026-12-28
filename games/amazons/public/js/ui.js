@@ -644,7 +644,8 @@ class UI {
         }
         if (ending) {
             const result = twoPlayers || view.winner === view.you ? 'win' : 'lose';
-            setTimeout(() => music.play(result), 300 + (reduceMotion() ? 0 : SLIDE_MS + FLIGHT_MS + LAND_MS));
+            const controller = this.controller; // ホームに戻る・次を始めたあとは、結果の音を鳴らさない
+            setTimeout(() => { if (this.controller === controller) music.play(result); }, 300 + (reduceMotion() ? 0 : SLIDE_MS + FLIGHT_MS + LAND_MS));
             this.recordLocalResult(view);
         }
         if (move) {

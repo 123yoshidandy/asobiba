@@ -596,7 +596,8 @@ class UI {
         }
         if (ending) {
             const result = view.draw ? 'notify' : twoPlayers || view.winner === view.you ? 'win' : 'lose';
-            setTimeout(() => music.play(result), 350);
+            const controller = this.controller; // ホームに戻る・次を始めたあとは、結果の音を鳴らさない
+            setTimeout(() => { if (this.controller === controller) music.play(result); }, 350);
             this.recordLocalResult(view);
         }
         if (move && !reduceMotion()) {

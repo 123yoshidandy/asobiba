@@ -611,7 +611,8 @@ class UI {
         }
         if (ending) {
             const result = view.winner === null ? null : twoPlayers || view.winner === view.you ? 'win' : 'lose';
-            if (result) setTimeout(() => music.play(result), 350);
+            const controller = this.controller; // ホームに戻る・次を始めたあとは、結果の音を鳴らさない
+            if (result) setTimeout(() => { if (this.controller === controller) music.play(result); }, 350);
             this.recordLocalResult(view);
         }
         const pass = fresh.find(e => e.type === 'pass');

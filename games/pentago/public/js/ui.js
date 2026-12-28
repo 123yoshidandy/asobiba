@@ -652,7 +652,8 @@ class UI {
         }
         if (ending) {
             const result = view.draw ? 'draw' : twoPlayers || this.winnersOf(view).includes(view.you) ? 'win' : 'lose';
-            setTimeout(() => music.play(result === 'draw' ? 'notify' : result), 600 + (reduceMotion() ? 0 : TURN_MS));
+            const controller = this.controller; // ホームに戻る・次を始めたあとは、結果の音を鳴らさない
+            setTimeout(() => { if (this.controller === controller) music.play(result === 'draw' ? 'notify' : result); }, 600 + (reduceMotion() ? 0 : TURN_MS));
             this.recordLocalResult(view);
         }
         if (move) {
