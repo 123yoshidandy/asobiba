@@ -134,6 +134,22 @@ test('タイトル：主要な要素どうしの重なりは1回だけ数える�
     assert.deepEqual(evaluateTitle(t), []);
 });
 
+test('タイトル：自分が欄の外に隠れていて送れば押せるときは、重なりを数えない。覆われたままなら数える', () => {
+    const s = goodTitle();
+    s.elements.bgm[0].rect = rect(250, 10, 60, 44);
+    s.interactive[1].rect = s.elements.bgm[0].rect;
+    // 自分だけを隠す（相手は手前のまま）
+    const hidden = (covered) => {
+        const t = structuredClone(s);
+        const own = t.elements.bgm[0];
+        t.interactive.find((other) => other.index === own.index).top = false;
+        own.covered = covered;
+        return kinds(evaluateTitle(t));
+    };
+    assert.equal(hidden(null).includes('overlap'), false);
+    assert.equal(hidden('#modal').includes('overlap'), true);
+});
+
 test('タイトル：一覧へのリンクや BGM の切り替えが複数あれば、押せるものだけを判定する', () => {
     const hidden = el(5, rect(0, 0, 28, 28), { covered: '#modal' });
     const shown = el(6, rect(0, 100, 80, 44));

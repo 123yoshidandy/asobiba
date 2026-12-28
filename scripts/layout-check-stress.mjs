@@ -111,6 +111,23 @@ export function measureStress({ width, height }) {
         return result;
     };
 
+    // 送れる欄・切り取る欄の中で、今見えている部分の箱。全部が欄の外なら null。
+    // 欄の外に送られた要素の真ん中がすき間（親の欄）にあると top では除けないので、重なりはこの箱で比べる
+    const visibleRect = (el) => {
+        let { left, top, right, bottom } = el.getBoundingClientRect();
+        let position = getComputedStyle(el).position;
+        for (let n = el.parentElement; n && !page(n) && position !== 'fixed'; n = n.parentElement) {
+            const style = getComputedStyle(n);
+            // absolute の要素は、基準になる親より内側の欄では切り取られない
+            if (position === 'absolute' && style.position === 'static' && style.transform === 'none') continue;
+            position = style.position;
+            const box = n.getBoundingClientRect();
+            if (style.overflowX !== 'visible') { left = Math.max(left, box.left); right = Math.min(right, box.right); }
+            if (style.overflowY !== 'visible') { top = Math.max(top, box.top); bottom = Math.min(bottom, box.bottom); }
+        }
+        return right > left && bottom > top ? { x: left, y: top, width: right - left, height: bottom - top } : null;
+    };
+
     // ---- 押す要素（画面の中に出してから、真ん中が覆われていないかを見て、位置を戻す）
     const elements = [...scope.querySelectorAll('a[href], button, input:not([type="hidden"]), select, textarea, summary, [role="button"]')]
         .filter((el) => visible(el) && !el.disabled && getComputedStyle(el).pointerEvents !== 'none');
@@ -129,7 +146,7 @@ export function measureStress({ width, height }) {
         return {
             label: label(el),
             rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
-            reachable, top, covered: top ? null : after !== undefined ? after : label(hit),
+            shownRect: visibleRect(el), reachable, top, covered: top ? null : after !== undefined ? after : label(hit),
             related: elements.flatMap((other, i) => (other !== el && (other.contains(el) || el.contains(other)) ? [i] : []))
         };
     });

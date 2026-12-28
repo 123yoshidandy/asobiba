@@ -31,7 +31,9 @@ export function screenProblems(issues, page) {
         for (let b = a + 1; b < controls.length; b++) {
             const p = controls[a];
             const q = controls[b];
-            if (p.related.includes(b) || !p.top || !q.top || !overlaps(p.rect, q.rect)) continue;
+            // shownRect は欄に切り取られたあとの箱（null は今は見えていない）
+            const [r, s] = [p, q].map((c) => (c.shownRect === undefined ? c.rect : c.shownRect));
+            if (p.related.includes(b) || !p.top || !q.top || !r || !s || !overlaps(r, s)) continue;
             found.push(problem(2, `overlap:${p.label}/${q.label}`, `${p.label}と${q.label}が重なる`));
         }
     }

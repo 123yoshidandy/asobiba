@@ -82,6 +82,15 @@ function measureFake(options) {
     }
 }
 
+test('欄に切り取られて見えない部分は、重なりに数えない', () => {
+    const rect = { x: 0, y: 100, width: 50, height: 50 };
+    const control = (label, shownRect) => ({ label, rect, shownRect, reachable: true, top: true, covered: null, related: [] });
+    const page = (a) => ({ controls: [control('a', a), control('b', rect)], clipped: [], spilled: [], rects: [] });
+    assert.deepEqual(screenProblems([], page(null)), []);
+    assert.deepEqual(screenProblems([], page({ ...rect, height: 2 })), []);
+    assert.deepEqual(screenProblems([], page(rect)).map((x) => x.text), ['aとbが重なる']);
+});
+
 test('送れる欄の外の要素は、送ってから覆われているかを見る（位置は戻す）', () => {
     const scrolled = measureFake();
     assert.deepEqual(scrolled.problems, []);

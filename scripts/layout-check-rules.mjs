@@ -137,7 +137,9 @@ function elementIssues(phase, role, el, snapshot, seen = new Set()) {
     else if (el.covered) issues.push(issue(phase, 'covered', `${name}が ${el.covered} に覆われている`));
     if (el.rect.height < MIN_TAP - 0.5) issues.push(issue(phase, 'small', `${name}の高さが ${Math.round(el.rect.height)}px`));
     else if (el.rect.height < GOOD_TAP - 0.5) issues.push(issue(phase, 'tap-size', `${name}の高さが ${Math.round(el.rect.height)}px`));
-    for (const other of snapshot.interactive) {
+    // 自分が今は隠れていて、送れば押せる（送ったあとは何にも覆われない）ときは、重なりを数えない。覆われたままなら数える
+    const scrolledAway = !el.covered && snapshot.interactive.find((other) => other.index === el.index)?.top === false;
+    for (const other of scrolledAway ? [] : snapshot.interactive) {
         // ダイアログの裏に隠れた要素（真ん中が手前に出ていない）とは比べない
         if (other.index === el.index || el.related.includes(other.index) || other.top === false) continue;
         const pair = [el.index, other.index].sort((a, b) => a - b).join('-');
