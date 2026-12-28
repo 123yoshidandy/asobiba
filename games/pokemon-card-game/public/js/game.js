@@ -9,7 +9,7 @@
  */
 
 import { createRandom, shuffle } from './random.js';
-import { getCard, isBasicEnergy, isBasicPokemon, isPokemonEx, baseOfStage1, TYPE_NAMES } from './card-data.js';
+import { getCard, isBasicEnergy, isBasicPokemon, isPokemonEx, baseOfStage1, TYPE_NAMES, resolveCardId } from './card-data.js';
 import { validateDeck } from './deck-rules.js';
 
 export const PRIZE_COUNT = 6;
@@ -67,6 +67,7 @@ export default class Game {
         if (players.length !== 2) throw new Error('プレイヤーは2人です');
         if (decks) {
             if (decks.length !== 2) throw new Error('デッキが2つ必要です');
+            decks = decks.map(deck => deck?.map(resolveCardId) ?? deck);
             decks.forEach(deck => {
                 if (!deck.some(id => isBasicPokemon(getCard(id)))) throw new Error('デッキにたねポケモンがありません');
             });
@@ -147,7 +148,7 @@ export default class Game {
 
     // デッキを決める（両者がそろったら準備を始める）
     submitDeck(player, cards) {
-        this.decks[player.id] = [...cards];
+        this.decks[player.id] = cards.map(resolveCardId); // まとめられた版の番号（途中の対局の記録など）は、今の番号に読み替える
         this.log(`${player.name}はデッキを決めた`);
         if (this.decks.every(Boolean)) {
             this.phase = 'setup';
@@ -274,6 +275,7 @@ export default class Game {
     // ===== 手番の進行 =====
 
     startTurn(playerId) {
+        this.betweenTurns = false;
         this.phase = 'main';
         this.turn++;
         this.current = playerId;
@@ -285,7 +287,25 @@ export default class Game {
             this.endGame(this.opponentOf(player).id, 'deckout', `${player.name}は山札を引けなかった`);
             return;
         }
+        const [top] = player.deck;
         this.draw(player, 1);
+        this.offerTurnDrawAbility(player, top);
+    }
+
+    // 番のはじめに引いたカードの特性（ability.onTurnDraw。きんきゅうエントリー）。相手には、選んでいることしか見えない
+    offerTurnDrawAbility(player, inst) {
+        const card = this.cardOf(inst);
+        const ability = card.ability;
+        const room = () => player.hand.includes(inst) && player.bench.length < this.benchLimit(player);
+        if (!ability?.onTurnDraw || !room()) return;
+        this.runNext(() => room() && this.promptConfirm({
+            player, title: `特性「${ability.name}」を使いますか？`, card: inst.id, purpose: `ability-${card.id}`, cpuAnswer: () => true,
+            callback: yes => {
+                if (!yes || !room()) return;
+                this.log(`${card.name}の特性「${ability.name}」`);
+                this.withSource({ player, kind: 'ability', card }, () => ability.onTurnDraw(this, player, inst));
+            }
+        }));
     }
 
     // 番の終わり：ポケモンチェック → きぜつの確認 → 相手の番
@@ -319,6 +339,7 @@ export default class Game {
 
     // ポケモンチェック：どく・やけど・ねむり・マヒ（手番のプレイヤーから）
     pokemonCheckup() {
+        this.betweenTurns = true; // 次の番を始めるまでは、どちらの番でもない
         [this.current, 1 - this.current].forEach(playerId => {
             const pokemon = this.players[playerId].active;
             if (!pokemon) return;
@@ -335,13 +356,14 @@ export default class Game {
                 const burn = BURN_DAMAGE + this.hookSum('burnDamage', pokemon);
                 pokemon.damage += burn;
                 this.log(`${name}はやけどで${burn}ダメージ`);
-                if (this.flipCoin(null)) {
+                // コインは投げるが、特性（オーバーヒーター）があれば回復しない
+                if (this.flipCoin(null) && !this.hookAny('keepsBurn', pokemon)) {
                     pokemon.burned = false;
                     this.log(`${name}のやけどが治った`);
                 }
             }
             // ねむりで投げるコインが増えていたら（sleepCoins）、すべてオモテのときだけ回復する
-            if (pokemon.rotation === 'asleep' && Array.from({ length: pokemon.sleepCoins ?? 1 }, () => this.flipCoin(null)).every(Boolean)) {
+            if (pokemon.rotation === 'asleep' && Array.from({ length: Math.max(pokemon.sleepCoins ?? 1, this.hookAny('sleepCoins', pokemon) ?? 1) }, () => this.flipCoin(null)).every(Boolean)) {
                 pokemon.rotation = null;
                 this.log(`${name}は目を覚ました`);
             }
@@ -350,6 +372,7 @@ export default class Game {
                 this.log(`${name}のマヒが治った`);
             }
         });
+        this.hookAll('onCheckup');
         this.players.forEach(player => {
             player.effects = player.effects.filter(effect => effect.untilTurn > this.turn);
             this.inPlay(player).forEach(pokemon => {
@@ -369,6 +392,9 @@ export default class Game {
             if (this.hookAny('preventKnockout', pokemon, player, { byAttack: Boolean(this.resolvingAttack) })) return;
             knocked.push({ player, pokemon });
         }));
+        const prizeSteps = [];
+        // いまきぜつするポケモン。サイドをとる前に場を離れるものとして扱う（ロストブロックが、並び順で変わらないように）
+        this.leaving = new Set(knocked.map(({ pokemon }) => pokemon));
         knocked.forEach(({ player, pokemon }) => {
             const card = this.topCard(pokemon);
             this.log(`${player.name}の${card.name}はきぜつした`);
@@ -398,21 +424,26 @@ export default class Game {
             this.hookAll('onKnockout', pokemon, player, info);
             this.event('knockout', { player: player.id, pokemon: pokemon.id });
             // きぜつしたポケモンを、トラッシュせずにロストゾーンに置くスタジアム（ロストシティ。ポケモンでないカードはトラッシュ）
-            this.removeFromPlay(player, pokemon, { lostPokemon: Boolean(this.hookAny('lostOnKnockout', pokemon)) });
+            const lostPokemon = Boolean(this.hookAny('lostOnKnockout', pokemon));
+            // 相手のワザのダメージできぜつしたら、トラッシュせず手札にもどる特性（くちないさいぼう）
+            const toHand = !lostPokemon && info.byAttack && Boolean(card.ability?.returnsOnKnockout) && !this.abilitySuppressed(pokemon)
+                && pokemon.damageTakenLog?.turn === this.turn && !this.hookAny('blockReturnToHand', pokemon);
+            this.removeFromPlay(player, pokemon, { lostPokemon, toHand });
             const taker = this.opponentOf(player);
             const count = Math.min(prizes, taker.prizes.length);
             const taken = taker.prizes.splice(0, count);
-            taken.forEach(inst => { delete inst.faceUp; }); // 手札に加えたら、オモテのサイドではなくなる
             // 自分の番にとったサイドの枚数（「前の相手の番に、相手がとったサイドの枚数」に使う）
             // 相手の番にとったもの（相手のカースドボムなど）は数えない。上書きすると、前の番の記録が消える（#29）
             if (taker.id === this.current) {
                 taker.prizesTakenLog = { turn: this.turn, count: (taker.prizesTakenLog?.turn === this.turn ? taker.prizesTakenLog.count : 0) + count };
             }
-            taker.hand.push(...taken);
-            this.log(`${taker.name}はサイドを${count}枚取った（残り${taker.prizes.length}枚）`);
-            if (count > 0) this.event('prize', { player: taker.id, count });
-            this.log(`サイドから${taken.map(inst => this.cardName(inst)).join('と')}を手札に加えた`, { to: taker.id });
+            prizeSteps.push(...this.receivePrizes(taker, taken, () => {
+                this.log(`${taker.name}はサイドを${count}枚取った（残り${taker.prizes.length}枚）`);
+                if (count > 0) this.event('prize', { player: taker.id, count });
+            }));
         });
+
+        this.leaving = null;
 
         // きぜつがなくても、効果でポケモンが場からいなくなることがある（手札にもどす、など）
         if (this.checkWinner()) return;
@@ -422,7 +453,47 @@ export default class Game {
             .map(id => this.players[id])
             .filter(player => !player.active)
             .map(player => () => this.promptPromote(player));
-        this.runNext(...steps);
+        this.runNext(...prizeSteps, ...steps);
+    }
+
+    // とったサイド（prizes からは除いてある）を手札に加える。announce は、とったことの知らせ
+    // ロストブロックがあれば、手札ではなくロストゾーンに置く。手札に加える前に使える特性（ラッキーボーナス）の続きを返す
+    receivePrizes(taker, taken, announce) {
+        const faceDown = taken.filter(inst => !inst.faceUp);
+        taken.forEach(inst => { delete inst.faceUp; }); // 手札に加えたら、オモテのサイドではなくなる
+        if (taken.length && this.hookAny('prizesToLostZone', taker)) {
+            taker.lostZone.push(...taken);
+            announce();
+            this.log(`${taker.name}のとったサイドの${taken.map(inst => this.cardName(inst)).join('と')}は、ロストゾーンに置かれた`);
+            return [];
+        }
+        taker.hand.push(...taken);
+        announce();
+        this.log(`サイドから${taken.map(inst => this.cardName(inst)).join('と')}を手札に加えた`, { to: taker.id });
+        // 「自分の番に」なので、相手の番やポケモンチェックで取ったサイドでは使えない
+        if (taker.id !== this.current || this.betweenTurns) return [];
+        return faceDown.filter(inst => this.cardOf(inst).ability?.onPrizeTaken).map(inst => () => {
+            const card = this.cardOf(inst);
+            const room = () => taker.hand.includes(inst) && taker.bench.length < this.benchLimit(taker);
+            if (!room()) return;
+            this.promptConfirm({
+                player: taker, title: `特性「${card.ability.name}」を使いますか？`, card: inst.id, purpose: `ability-${card.id}`, cpuAnswer: () => true,
+                callback: yes => {
+                    if (!yes || !room()) return;
+                    this.log(`${card.name}の特性「${card.ability.name}」`);
+                    this.withSource({ player: taker, kind: 'ability', card }, () => card.ability.onPrizeTaken(this, taker, inst));
+                }
+            });
+        });
+    }
+
+    // 手札のカードを、そのままベンチに出す（特性で出すとき）
+    benchFromHand(player, inst) {
+        this.removeCard(player.hand, inst);
+        const pokemon = this.createPokemon(inst);
+        player.bench.push(pokemon);
+        this.log(`${player.name}は${this.cardName(inst)}をベンチに出した`);
+        this.announceBenched(player, pokemon);
     }
 
     // サイドを取り切った・相手の場にポケモンがいない、を確かめる。決着したら true
@@ -582,7 +653,7 @@ export default class Game {
     checkDeck(player, cards, format) {
         if (this.phase !== 'deck') return '今はデッキを決められません';
         if (this.decks[player.id]) return 'デッキはもう決めました';
-        return validateDeck(cards, format);
+        return validateDeck(Array.isArray(cards) ? cards.map(resolveCardId) : cards, format);
     }
 
     checkMain(player) {
@@ -667,7 +738,8 @@ export default class Game {
         }
         const blocked = this.hookAny('blockTrainer', player, card);
         if (blocked) return typeof blocked === 'string' ? blocked : `今は${card.name}を使えません`;
-        if (!card.canPlay(this, player)) return card.cannotPlayReason ?? `今は${card.name}を使えません`;
+        if (card.trainerType !== 'stadium' && card.trainerType !== 'tool' && this.onlySealedRecovery(player, card.text)) return 'トラッシュのカードを手札に加えられません';
+        if (!this.withSealSource({ player, kind: 'trainer', card, trainerType: card.trainerType }, () => card.canPlay(this, player))) return card.cannotPlayReason ?? `今は${card.name}を使えません`;
         return null;
     }
 
@@ -689,7 +761,8 @@ export default class Game {
         if (ability.oncePerTurnByName && this.turnState.abilityNamesUsed.includes(ability.name)) return `この番は、もう「${ability.name}」を使いました`;
         const blocked = this.hookAny('blockAbility', player, pokemon);
         if (blocked) return typeof blocked === 'string' ? blocked : '今は特性を使えません';
-        if (ability.canUse && !ability.canUse(this, player, pokemon)) return `今は${ability.name}を使えません`;
+        if (from !== 'tool' && this.onlySealedRecovery(player, this.topCard(pokemon).ability.text)) return 'トラッシュのカードを手札に加えられません';
+        if (ability.canUse && !this.withSealSource({ player, kind: 'ability', card: this.topCard(pokemon), pokemon }, () => ability.canUse(this, player, pokemon))) return `今は${ability.name}を使えません`;
         return null;
     }
 
@@ -714,7 +787,7 @@ export default class Game {
         const card = this.stadium && this.cardOf(this.stadium.inst);
         if (!card?.use) return '使えるスタジアムがありません';
         if (this.turnState.stadiumUsed) return 'スタジアムはこの番にもう使いました';
-        if (!card.canUse(this, player)) return `今は${card.name}を使えません`;
+        if (!this.withSealSource({ player, kind: 'stadium', card }, () => card.canUse(this, player))) return `今は${card.name}を使えません`;
         return null;
     }
 
@@ -819,16 +892,27 @@ export default class Game {
         this.runAttachFromHandEffects(player, target, inst);
     }
 
+    // 手札からつけるときにコインを投げ、ウラならトラッシュする特性（ぬるぬるルーム）。ついたままなら true
+    attachSurvives(player, pokemon, inst) {
+        if (!pokemon.energies.includes(inst) || !this.hookAny('attachNeedsCoin', player) || this.flipCoin(player)) return true;
+        this.removeCard(pokemon.energies, inst);
+        player.discard.push(inst);
+        this.log(`${this.cardName(inst)}は、つけたことにならず、トラッシュされた`);
+        return false;
+    }
+
     // 特殊エネルギーの「手札からつけたとき」と、ほかのカードの「エネルギーがついたとき」
     runAttachFromHandEffects(player, pokemon, inst) {
+        if (!this.attachSurvives(player, pokemon, inst)) return false;
         const card = this.cardOf(inst);
-        if (card.onAttach && !(!card.basic && this.specialEnergyNullified())) this.runNext(() => this.withSource({ player, kind: 'energy', card, pokemon }, () => card.onAttach(this, player, pokemon, inst)));
+        if (card.onAttach && !(!card.basic && this.specialEnergyNullified(pokemon))) this.runNext(() => this.withSource({ player, kind: 'energy', card, pokemon }, () => card.onAttach(this, player, pokemon, inst)));
         this.runNext(() => this.hookAll('onAttachEnergy', player, pokemon, inst));
+        return true;
     }
 
     // カードの効果で手札のエネルギーをつけたあと（版2までは、何も起きないまま）
     afterAttachFromHand(player, pokemon, inst) {
-        if (this.followsCardText) this.runAttachFromHandEffects(player, pokemon, inst);
+        return this.followsCardText ? this.runAttachFromHandEffects(player, pokemon, inst) : true;
     }
 
     playTrainer(player, uid, targetId) {
@@ -897,6 +981,9 @@ export default class Game {
         const inst = player.discard.find(item => item.uid === uid);
         const action = inst && this.discardActionOf(inst);
         if (!action) return 'トラッシュから使える効果がありません';
+        // このカード自身を手札に加える効果（ザクロ）が、相手の特性で止まっているとき
+        const text = this.cardOf(inst).text ?? this.cardOf(inst).ability?.text ?? '';
+        if (/(この「[^」]+」|このカード)を(自分の)?トラッシュから[^。]*手札に加える/.test(text) && this.hookAny('sealsToHand', player)) return 'トラッシュのカードを手札に加えられません';
         if (action.canUse && !action.canUse(this, player, inst)) return '今はその効果を使えません';
         return null;
     }
@@ -1177,8 +1264,11 @@ export default class Game {
     isEffectBlocked(pokemon, effectKind = 'other') {
         const source = this.effectSource;
         if (!source || !pokemon) return false;
+        if (source.kind === 'stadium' && this.stadiumIgnored(pokemon)) return true;
         const owner = this.ownerOf(pokemon);
         if (!owner || owner === source.player) return false;
+        // エネルギーがどれも守られていれば、エネルギーへの効果は受けない
+        if (effectKind === 'energy' && pokemon.energies.length && pokemon.energies.every(inst => this.energyKept(pokemon, inst, 'discard'))) return true;
         return Boolean(this.hookAny('preventEffectsFrom', source, pokemon, effectKind));
     }
 
@@ -1186,9 +1276,33 @@ export default class Game {
         return !this.isEffectBlocked(pokemon, effectKind);
     }
 
+    // 相手のグッズ・サポートの効果で、このエネルギーを to（'discard'・'hand'・'deck'）に動かせないか（ふてぶてしっぽ・みはりばん）
+    energyKept(pokemon, inst, to) {
+        const source = this.effectSource;
+        if (source?.kind !== 'trainer' || !['item', 'supporter'].includes(source.trainerType) || source.player === this.ownerOf(pokemon)) return false;
+        return Boolean(this.hookAny('keepsEnergy', pokemon, inst, to));
+    }
+
+    // 特性（しんげつ）で、このポケモンがスタジアムの効果を受けないか
+    stadiumIgnored(pokemon) {
+        // 特性がなくなっているかを調べる間は、false（守っているポケモン自身は、スタジアムで特性がなくならない）
+        if (!this.stadium || !pokemon || this.checkingStadiumImmunity) return false;
+        const owner = this.ownerOf(pokemon);
+        if (!owner) return false;
+        const inPlay = this.inPlay(owner);
+        const holders = inPlay.filter(holder => this.topCard(holder).ability?.ignoresStadium);
+        if (!holders.length || !inPlay.some(partner => holders.some(holder => this.topCard(holder).ability.ignoresStadium === this.topCard(partner).name))) return false;
+        this.checkingStadiumImmunity = true;
+        try {
+            return holders.some(holder => !this.abilitySuppressed(holder));
+        } finally {
+            this.checkingStadiumImmunity = false;
+        }
+    }
+
     // ポケモンについているエネルギーを1枚はがす（to：'discard'・'hand'・'deck'。持ち主の場所へ）。はがせたら true
     removeEnergy(pokemon, inst, to = 'discard') {
-        if (!pokemon.energies.includes(inst) || this.isEffectBlocked(pokemon, 'energy')) return false;
+        if (!pokemon.energies.includes(inst) || this.isEffectBlocked(pokemon, 'energy') || this.energyKept(pokemon, inst, to)) return false;
         if (to === 'hand' && this.hookAny('blockReturnToHand', pokemon)) return false;
         const owner = this.ownerOf(pokemon);
         this.removeCard(pokemon.energies, inst);
@@ -1248,7 +1362,33 @@ export default class Game {
 
     // トラッシュにあるかぎり、手札に加えられず、山札にもどせないカード（カードの lockedInDiscard）
     isDiscardLocked(inst) {
-        return Boolean(this.cardOf(inst).lockedInDiscard);
+        return Boolean(this.cardOf(inst).lockedInDiscard) || this.discardSealed(inst);
+    }
+
+    // いま動いている特性・トレーナーズの文が、トラッシュから手札・山札へ動かすもので、相手の特性が止めているか
+    //   ねんきんコロニー（手札に加えられない）・すなでかくす（トレーナーズを、グッズ・サポートで山札にもどせない）
+    discardSealed(inst) {
+        const source = this.effectSource;
+        if (!source || !['ability', 'trainer', 'stadium'].includes(source.kind)) return false;
+        const owner = source.player;
+        if (!owner.discard.includes(inst)) return false;
+        const text = (source.kind === 'ability' ? source.card?.ability?.text : source.card?.text) ?? '';
+        if (/トラッシュ(にある|から)[^。]*手札に/.test(text) && this.hookAny('sealsToHand', owner)) return true;
+        return source.kind === 'trainer' && ['item', 'supporter'].includes(source.trainerType) && this.cardOf(inst).kind === 'trainer'
+            && /トラッシュ(にある|から)[^。]*山札(の[上下])?にもど/.test(text) && Boolean(this.hookAny('sealsTrainersToDeck', owner));
+    }
+
+    // 効果がトラッシュから手札に加えることだけのカードで、相手の特性がそれを止めているか（使っても何も起きないので、使えない）
+    onlySealedRecovery(player, text) {
+        const effects = text.replace(/（[^）]*）/g, '').split('。').map(part => part.trim())
+            .filter(part => part && !/^自分の番に1回使える$|しなければ使えない$/.test(part));
+        return effects.length > 0 && effects.every(part => /^自分のトラッシュから.*手札に加える$/.test(part)) && Boolean(this.hookAny('sealsToHand', player));
+    }
+
+    // 使えるかの確かめ（canPlay・canUse）も、上の止める効果があるときは、出どころを決めて呼ぶ
+    withSealSource(source, fn) {
+        const sealed = this.hookAny('sealsToHand', source.player) || this.hookAny('sealsTrainersToDeck', source.player);
+        return sealed ? this.withSource(source, fn) : fn();
     }
 
     // ワザの効果を与えられるか（相手のポケモンに「ワザの効果を受けない」がかかっていないか。特性などのフック preventEffects も見る）
@@ -1271,6 +1411,11 @@ export default class Game {
     }
 
     heal(pokemon, amount) {
+        if (this.effectSource?.kind === 'stadium' && this.stadiumIgnored(pokemon)) return;
+        if (this.hookAny('blockHeal', pokemon)) {
+            if (pokemon.damage > 0) this.log(`${this.topCard(pokemon).name}のHPは回復しない`);
+            return;
+        }
         // スタジアムなどで、回復するHPが2倍になることがある（フック doubleHeal）
         const total = this.hookAny('doubleHeal', pokemon) ? amount * 2 : amount;
         const healed = Math.min(total, pokemon.damage);
@@ -1341,7 +1486,14 @@ export default class Game {
     clearConditionsOnStageChange(pokemon) {
         const keep = pokemon.rotation === 'confused' && this.hookAny('keepConfusionOnStageChange', pokemon);
         const confusionDamage = pokemon.confusionDamage;
+        // どくが回復しない特性（どくぶくろ）
+        const poisoned = pokemon.poisoned && this.hookAny('keepsPoison', pokemon);
+        const poisonDamage = pokemon.poisonDamage;
         this.clearConditions(pokemon);
+        if (poisoned) {
+            pokemon.poisoned = true;
+            pokemon.poisonDamage = poisonDamage;
+        }
         if (keep) {
             pokemon.rotation = 'confused';
             pokemon.confusionDamage = confusionDamage;
@@ -1710,10 +1862,21 @@ export default class Game {
     }
 
     discardHand(player) {
-        const count = player.hand.length;
-        player.discard.push(...player.hand);
+        const discarded = player.hand;
+        const count = discarded.length;
+        player.discard.push(...discarded);
         player.hand = [];
         this.log(`${player.name}は手札を${count}枚トラッシュした`);
+        discarded.forEach(inst => this.afterDiscardedFromHand(player, inst));
+    }
+
+    // 相手の番に、相手のワザ・特性・グッズ・サポートの効果で、手札からトラッシュされたときの特性（ability.onHandDiscarded）
+    afterDiscardedFromHand(player, inst) {
+        const source = this.effectSource;
+        const card = this.cardOf(inst);
+        if (!card.ability?.onHandDiscarded || !source || source.player === player || source.player.id !== this.current) return;
+        if (!['attack', 'ability', 'trainer'].includes(source.kind) || (source.kind === 'trainer' && !['item', 'supporter'].includes(source.trainerType))) return;
+        this.runNext(() => this.withSource({ player, kind: 'ability', card }, () => card.ability.onHandDiscarded(this, player, inst)));
     }
 
     putHandOnDeckBottom(player) {
@@ -1782,7 +1945,7 @@ export default class Game {
             });
             pokemon.energies.forEach(inst => {
                 const card = this.cardOf(inst);
-                if (wanted(card.hooks) && !(!card.basic && this.specialEnergyNullified())) sources.push({ kind: 'energy', hooks: card.hooks, player, pokemon, card, inst });
+                if (wanted(card.hooks) && !(!card.basic && this.specialEnergyNullified(pokemon))) sources.push({ kind: 'energy', hooks: card.hooks, player, pokemon, card, inst });
             });
         }));
         if (this.stadium) {
@@ -1796,14 +1959,21 @@ export default class Game {
         return sources;
     }
 
+    // スタジアムのフックが、スタジアムの効果を受けないポケモンに働くものか（ワザのダメージを足すのは、使うポケモン）
+    stadiumSkips(source, name, args) {
+        if (source.kind !== 'stadium') return false;
+        return this.stadiumIgnored(name === 'damageDealt' ? args[0].attacker : args.find(arg => arg?.cards && arg?.energies));
+    }
+
     // 数を足し合わせるフック（最大HP・にげるためのエネルギー・ダメージの増減など）
     hookSum(name, ...args) {
-        return this.passiveSources({ name }).reduce((sum, source) => sum + (source.hooks[name]?.(this, source, ...args) ?? 0), 0);
+        return this.passiveSources({ name }).filter(source => !this.stadiumSkips(source, name, args)).reduce((sum, source) => sum + (source.hooks[name]?.(this, source, ...args) ?? 0), 0);
     }
 
     // どれか1つでも値を返せば、その値（止める理由の文字列・true など）
     hookAny(name, ...args) {
         for (const source of this.passiveSources({ name })) {
+            if (this.stadiumSkips(source, name, args)) continue;
             const result = source.hooks[name]?.(this, source, ...args);
             if (result) return result;
         }
@@ -1814,6 +1984,7 @@ export default class Game {
     hookAll(name, ...args) {
         // 起きたことに応じて働く効果は、そのカード（特性・どうぐ・エネルギー・スタジアム・プレイヤーにかかる効果）を出どころとして動かす
         this.passiveSources({ name }).forEach(source => {
+            if (this.stadiumSkips(source, name, args)) return;
             this.withSource({ player: source.player, kind: source.kind, card: source.card, pokemon: source.pokemon }, () => source.hooks[name](this, source, ...args));
         });
     }
@@ -1973,21 +2144,21 @@ export default class Game {
                 }
                 for (const inst of holder.energies) {
                     const card = this.cardOf(inst);
-                    if (card.hooks?.suppressAbility && !(!card.basic && this.specialEnergyNullified()) && suppresses(card.hooks, { kind: 'energy', hooks: card.hooks, player, pokemon: holder, card, inst })) return true;
+                    if (card.hooks?.suppressAbility && !(!card.basic && this.specialEnergyNullified(holder)) && suppresses(card.hooks, { kind: 'energy', hooks: card.hooks, player, pokemon: holder, card, inst })) return true;
                 }
             }
             for (const effect of player.effects) {
                 if (effect.hooks?.suppressAbility && effect.untilTurn >= this.turn && suppresses(effect.hooks, { kind: 'effect', hooks: effect.hooks, player, pokemon: null, card: null, inst: null, effect })) return true;
             }
         }
-        if (!this.stadium) return false;
+        if (!this.stadium || this.checkingStadiumImmunity || this.stadiumIgnored(pokemon)) return false;
         const card = this.cardOf(this.stadium.inst);
         return Boolean(card.hooks?.suppressAbility) && suppresses(card.hooks, { kind: 'stadium', hooks: card.hooks, player: this.players[this.stadium.owner], pokemon: null, card, inst: this.stadium.inst });
     }
 
     // 特殊エネルギーの効果がなくなっているか（スタジアムのカードの nullifiesSpecialEnergy。シンオウ神殿）
-    specialEnergyNullified() {
-        return Boolean(this.stadium) && Boolean(this.cardOf(this.stadium.inst).nullifiesSpecialEnergy);
+    specialEnergyNullified(pokemon = null) {
+        return Boolean(this.stadium) && Boolean(this.cardOf(this.stadium.inst).nullifiesSpecialEnergy) && !this.stadiumIgnored(pokemon);
     }
 
     // どうぐの効果がなくなっているか（スタジアム：フック suppressTool / どうぐ：カードの jamsOpposingTools「ツールジャマー」）
@@ -2001,7 +2172,7 @@ export default class Game {
     }
 
     stadiumSuppressesTool(pokemon) {
-        if (!this.stadium) return false;
+        if (!this.stadium || this.stadiumIgnored(pokemon)) return false;
         const card = this.cardOf(this.stadium.inst);
         return Boolean(card.hooks?.suppressTool?.(this, { kind: 'stadium', player: this.players[this.stadium.owner], pokemon: null, card, inst: this.stadium.inst }, pokemon));
     }
@@ -2025,7 +2196,7 @@ export default class Game {
             const card = this.cardOf(inst);
             // 特性などで、基本エネルギーが2個ぶんになることがある（フック basicEnergyProvides。重ならない）
             if (card.basic) return this.hookAny('basicEnergyProvides', pokemon, inst, card) ?? [card.energyType];
-            return card.provides && !this.specialEnergyNullified() ? card.provides(this, pokemon, inst) : ['colorless'];
+            return card.provides && !this.specialEnergyNullified(pokemon) ? card.provides(this, pokemon, inst) : ['colorless'];
         });
     }
 
@@ -2134,11 +2305,12 @@ export default class Game {
     }
 
     // lostPokemon：ポケモンのカードは、トラッシュではなくロストゾーンに置く
-    removeFromPlay(player, pokemon, { lostPokemon = false } = {}) {
+    removeFromPlay(player, pokemon, { lostPokemon = false, toHand = false } = {}) {
         if (player.active === pokemon) player.active = null;
         else this.removeCard(player.bench, pokemon);
         this.resetForms(pokemon.cards);
-        (lostPokemon ? player.lostZone : player.discard).push(...pokemon.cards);
+        (lostPokemon ? player.lostZone : toHand ? player.hand : player.discard).push(...pokemon.cards);
+        if (toHand) this.log(`${player.name}は${pokemon.cards.map(inst => this.cardName(inst)).join('と')}を手札にもどした`);
         player.discard.push(...pokemon.energies, ...this.toolsOf(pokemon));
     }
 
@@ -2230,8 +2402,19 @@ export default class Game {
             this.log(`${this.cardName(item)}はトラッシュから動かせない`);
             return false;
         }
+        // ポケモンからエネルギーを動かすとき（守られていれば動かさない）
+        if (this.effectSource?.kind === 'trainer') {
+            const holder = this.players.flatMap(player => this.inPlay(player)).find(pokemon => pokemon.energies === from);
+            if (holder) {
+                const side = this.ownerOf(holder);
+                const zone = to === side.discard ? 'discard' : to === side.hand ? 'hand' : to === side.deck ? 'deck' : null;
+                if (zone && this.energyKept(holder, item, zone)) return false;
+            }
+        }
         this.removeCard(from, item);
         to.push(item);
+        const loser = this.players.find(player => player.hand === from && player.discard === to);
+        if (loser) this.afterDiscardedFromHand(loser, item);
         return true;
     }
 

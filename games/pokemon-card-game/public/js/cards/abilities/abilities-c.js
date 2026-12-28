@@ -152,11 +152,13 @@ function attachFromHand(game, player, pokemon, inst) {
     game.removeCard(player.hand, inst);
     pokemon.energies.push(inst);
     game.log(`${player.name}は${game.topCard(pokemon).name}に${game.cardName(inst)}をつけた`);
+    if (!game.attachSurvives(player, pokemon, inst)) return false;
     const card = game.cardOf(inst);
     // 版3から、特殊エネルギーの効果がなくなっている間は「つけたとき」も起きない
-    const nullified = game.followsCardText && !card.basic && game.specialEnergyNullified();
+    const nullified = game.followsCardText && !card.basic && game.specialEnergyNullified(pokemon);
     if (card.onAttach && !nullified) game.runNext(() => card.onAttach(game, player, pokemon, inst));
     game.runNext(() => game.hookAll('onAttachEnergy', player, pokemon, inst));
+    return true;
 }
 
 // CPU がエネルギーのつけ先を選ぶとき：バトルポケモンがいればそれ
@@ -676,8 +678,7 @@ export const ABILITY_EFFECTS = {
         type: 'activated',
         canUse: (game, player) => hasIn(game, player.hand, card => isBasicEnergy(card, 'grass')),
         use: (game, player, pokemon) => chooseFromHand(game, player, card => isBasicEnergy(card, 'grass'), 'つける「基本草エネルギー」を選ぶ', 'hand-energy', inst => {
-            attachFromHand(game, player, pokemon, inst);
-            game.draw(player, 1);
+            if (attachFromHand(game, player, pokemon, inst)) game.draw(player, 1);
         }),
         cpuWants: () => true
     },
@@ -981,10 +982,8 @@ export const ABILITY_EFFECTS = {
                 if (!game.flipCoin(source.player)) return;
                 const taken = source.player.prizes.splice(0, 1);
                 if (taken.length === 0) return;
-                source.player.hand.push(...taken);
                 game.recordPrizesTaken(source.player, taken.length);
-                game.log(`${source.player.name}はサイドを1枚多く取った（残り${source.player.prizes.length}枚）`);
-                game.log(`サイドから${names(game, taken)}を手札に加えた`, { to: source.player.id });
+                game.runNext(...game.receivePrizes(source.player, taken, () => game.log(`${source.player.name}はサイドを1枚多く取った（残り${source.player.prizes.length}枚）`)));
             }
         }
     },

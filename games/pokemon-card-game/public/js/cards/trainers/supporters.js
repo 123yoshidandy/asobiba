@@ -318,10 +318,8 @@ function drawBoth(game, player, mine, theirs) {
 function takePrize(game, player) {
     if (player.prizes.length === 0) return;
     const [inst] = player.prizes.splice(0, 1);
-    player.hand.push(inst);
     game.recordPrizesTaken(player, 1);
-    game.log(`${player.name}はサイドを1枚取った（残り${player.prizes.length}枚）`);
-    game.log(`サイドから${game.cardName(inst)}を手札に加えた`, { to: player.id });
+    game.runNext(...game.receivePrizes(player, [inst], () => game.log(`${player.name}はサイドを1枚取った（残り${player.prizes.length}枚）`)));
 }
 
 const clearSpecialConditions = (game, pokemon) => {

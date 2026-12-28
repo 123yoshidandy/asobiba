@@ -927,8 +927,7 @@ onceForm('自分の手札から「?基本(\\[[GRWLPFDM]\\])?エネルギー」?�
         pokemon: player.bench, title: 'エネルギーをつけるポケモンを選ぶ', purpose: 'attach-energy-target',
         done: ([pk]) => {
             game.attachFromOutside(pk, inst);
-            game.afterAttachFromHand(player, pk, inst);
-            game.draw(player, Number(m[2]));
+            if (game.afterAttachFromHand(player, pk, inst)) game.draw(player, Number(m[2]));
         }
     }), 1)));
 onceForm('自分の手札から「(.+)」を1枚選び、自分のポケモンにつける。', m => activated(

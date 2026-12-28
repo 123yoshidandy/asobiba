@@ -262,8 +262,7 @@ function attachFromHand(ctx, filter, where, then = () => {}) {
             const attach = target => {
                 game.removeCard(player.hand, inst);
                 game.attachFromOutside(target, inst);
-                game.afterAttachFromHand(player, target, inst);
-                then(target);
+                if (game.afterAttachFromHand(player, target, inst)) then(target);
             };
             if (targets.length === 1) {
                 attach(targets[0]);
@@ -2001,10 +2000,8 @@ export const ATTACK_OVERRIDES = {
             moveEnergiesOff(game, attacker, [...attacker.energies]);
             const taken = player.prizes.splice(0, 1);
             if (taken.length === 0) return;
-            player.hand.push(...taken);
             game.recordPrizesTaken(player, taken.length);
-            game.log(`${player.name}はサイドを1枚取った（残り${player.prizes.length}枚）`);
-            game.log(`サイドから${game.cardName(taken[0])}を手札に加えた`, { to: player.id });
+            game.runNext(...game.receivePrizes(player, taken, () => game.log(`${player.name}はサイドを1枚取った（残り${player.prizes.length}枚）`)));
         }
     },
     'バタフリー/りんぷんハリケーン': {

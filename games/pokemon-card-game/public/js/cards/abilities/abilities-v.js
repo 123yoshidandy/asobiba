@@ -478,8 +478,7 @@ export const ABILITY_EFFECTS = {
             const finish = (inst, target) => {
                 game.removeCard(player.hand, inst);
                 game.attachFromOutside(target, inst);
-                game.afterAttachFromHand(player, target, inst);
-                game.draw(player, 2);
+                if (game.afterAttachFromHand(player, target, inst)) game.draw(player, 2);
             };
             game.promptCards({
                 player,

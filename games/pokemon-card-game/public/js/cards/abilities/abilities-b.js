@@ -150,7 +150,7 @@ function attachFromHand(game, player, inst, target) {
     game.removeCard(player.hand, inst);
     target.energies.push(inst);
     game.log(`${game.topCard(target).name}に${game.cardName(inst)}をつけた`);
-    game.afterAttachFromHand(player, target, inst);
+    return game.afterAttachFromHand(player, target, inst);
 }
 
 // 手札から条件に合うエネルギーを1枚選び、targets の中から選んだポケモンにつける。つけた後 after(つけたポケモン)
@@ -168,8 +168,7 @@ function attachOneFromHand(game, player, { filter, targets, after = () => {} }) 
         cpuAnswer: () => [0],
         callback: ([inst]) => {
             const attach = target => {
-                attachFromHand(game, player, inst, target);
-                after(target);
+                if (attachFromHand(game, player, inst, target)) after(target);
             };
             if (list.length === 1) {
                 attach(list[0]);

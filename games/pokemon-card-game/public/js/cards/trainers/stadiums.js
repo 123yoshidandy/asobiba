@@ -39,18 +39,18 @@ function healAll(game, player, amount) {
 
 // 偉大な大樹で進化させられる、場のたねポケモン
 function treeBases(game, player) {
-    return game.inPlay(player).filter(pokemon => game.topCard(pokemon).stage === 0 && !game.checkCanEvolveNow(player, pokemon));
+    return game.inPlay(player).filter(pokemon => game.topCard(pokemon).stage === 0 && !game.stadiumIgnored(pokemon) && !game.checkCanEvolveNow(player, pokemon));
 }
 
 export const TRAINER_EFFECTS = {
     'なみのりビーチ': {
         // バトルポケモンより育っている[W]ポケモンがベンチにいれば、入れ替える
         cpuWantsUse: (game, player) => player.bench.some(pokemon => game.topCard(pokemon).type === 'water' && pokemon.energies.length > player.active.energies.length),
-        canUse: (game, player) => Boolean(player.active) && game.topCard(player.active).type === 'water'
-            && player.bench.some(pokemon => game.topCard(pokemon).type === 'water'),
+        canUse: (game, player) => Boolean(player.active) && game.topCard(player.active).type === 'water' && !game.stadiumIgnored(player.active)
+            && player.bench.some(pokemon => game.topCard(pokemon).type === 'water' && !game.stadiumIgnored(pokemon)),
         use: (game, player) => game.promptPokemon({
             player,
-            pokemon: player.bench.filter(pokemon => game.topCard(pokemon).type === 'water'),
+            pokemon: player.bench.filter(pokemon => game.topCard(pokemon).type === 'water' && !game.stadiumIgnored(pokemon)),
             min: 1,
             max: 1,
             title: 'バトル場の[W]ポケモンと入れ替える、ベンチの[W]ポケモンを選ぶ',

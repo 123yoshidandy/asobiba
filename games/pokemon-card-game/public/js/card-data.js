@@ -33,6 +33,7 @@ import { ABILITY_EFFECTS as ABILITIES_C } from './cards/abilities/abilities-c.js
 import { ABILITY_EFFECTS as ABILITIES_TAGS } from './cards/abilities/abilities-tags.js';
 import { ABILITY_EFFECTS as ABILITIES_MORE } from './cards/abilities/abilities-more.js';
 import { ABILITY_EFFECTS as ABILITIES_V } from './cards/abilities/abilities-v.js';
+import { ABILITY_EFFECTS as ABILITIES_LAST } from './cards/abilities/abilities-last.js';
 import { extraAbility } from './cards/abilities/abilities-extra.js';
 import { TEXT_ABILITIES } from './cards/abilities/abilities-text.js';
 import { TRAINER_EFFECTS as TRAINERS_BASE } from './cards/trainer-effects.js';
@@ -59,7 +60,7 @@ const ATTACK_OVERRIDES = { ...OVERRIDES_BASE, ...OVERRIDES_A, ...OVERRIDES_B, ..
 const ENERGY_EFFECTS = { ...ENERGIES_BASE, ...ENERGIES_EFG };
 const TRAINER_EFFECTS = { ...TRAINERS_BASE, ...SUPPORTERS, ...ITEMS, ...TOOLS, ...STADIUMS, ...EXTRAS, ...FOSSILS, ...EFG_ITEMS, ...EFG_TOOLS, ...EFG_STADIUMS, ...EFG_SUPPORTERS, ...EFG_STRIKE, ...EFG_LOST };
 // 特性は「カード名/特性名」か「特性名」で引く（同じ名前・同じ文の特性を持つカードは、特性名だけで書ける）
-const ABILITY_EFFECTS = { ...ABILITIES_BASE, ...ABILITIES_A, ...ABILITIES_B, ...ABILITIES_C, ...ABILITIES_TAGS, ...ABILITIES_MORE, ...ABILITIES_V };
+const ABILITY_EFFECTS = { ...ABILITIES_BASE, ...ABILITIES_A, ...ABILITIES_B, ...ABILITIES_C, ...ABILITIES_TAGS, ...ABILITIES_MORE, ...ABILITIES_V, ...ABILITIES_LAST };
 
 // カタログにはあるが、ルールをまだエンジンに入れていないポケモンの rule（今はない）
 // これらは supported: false になり、デッキ構築・デッキの判定から外れる。ルールを実装したら、その rule をここから外す

@@ -112,6 +112,15 @@ CPU がつけ先を選ぶときの目安は `cpuTarget: (game, player, pokemon) 
 | keepConfusionOnStageChange | pokemon | true | 進化・退化してもこんらんが回復しない（進化・退化の効果は game.clearConditionsOnStageChange で特殊状態を消す） |
 | onPokemonBenched | player, pokemon | なし | ポケモンをベンチに出した後（手札から・game.benchFromDeck・化石。効果でベンチに直接置くときは game.announceBenched を呼ぶ。版3までの対局では呼ばれないことがある） |
 | onPokemonToActive | player, pokemon | なし | ベンチからバトル場に出た後（入れ替え・きぜつの後に出す、のどちらも） |
+| sleepCoins | pokemon | 数 | ねむりで投げるコインの枚数（すべてオモテで回復） |
+| keepsBurn / keepsPoison | pokemon | true | ポケモンチェックでやけどが回復しない / 進化・退化でどくが回復しない |
+| onCheckup | なし | なし | ポケモンチェックのたび（特殊状態のあと） |
+| blockHeal | pokemon | true | HPが回復しない |
+| prizesToLostZone | taker | true | とったサイドを、手札ではなくロストゾーンに置く |
+| attachNeedsCoin | player | true | 手札からエネルギーをつけるときにコインを投げ、ウラならトラッシュする |
+| keepsTurnAfter | player, name | true | 番が終わるカードを使っても、番が終わらない（マスター） |
+| keepsEnergy | pokemon, inst, to | true | 相手のグッズ・サポートで、エネルギーを動かされない |
+| sealsToHand / sealsTrainersToDeck | player | true | その人の効果で、自分のトラッシュから手札に加えられない / トレーナーズを山札にもどせない |
 | extraTypes | pokemon | タイプの配列 | ポケモンのタイプを増やす（弱点・抵抗力の計算に使う。game.typesOf） |
 | weaknessOverride | pokemon | タイプか 'none' | 弱点のタイプを変える・なくす（game.weaknessOf） |
 | weaknessMultiplier | ctx, target | 倍率（3 など） | ワザのダメージで、弱点を計算するときの倍率を変える（ばつぐんグラス。なければ2） |
@@ -197,3 +206,5 @@ suppressAbility は特性にも書ける（ほかのポケモンの特性をな�
 - 決まった乱数（`flipCoin` / `game.random`）だけを使う。記録から同じ対戦を作り直せなくなるので、Math.random・Date は使わない
 - 効果の文と違う動きにしない。動かせない・確かめられないカードは書かない（書かなければ、デッキに入らないだけ）
 - 選べる数は、候補の数と `min`・`max` を合わせる（候補が足りないときは min を下げる）。候補がなければ選択を出さない
+
+本体が直接呼ぶ、特性の定義の項目（`abilities/abilities-last.js`）：`onTurnDraw`（番のはじめに引いた）・`onPrizeTaken`（ウラのサイドから取った）・`onHandDiscarded`（相手の番に相手の効果で手札から捨てられた）・`returnsOnKnockout`（きぜつで手札にもどる）・`ignoresStadium`（名前のポケモンがいれば、持ち主のポケモンはスタジアムの効果を受けない。`game.stadiumIgnored`）

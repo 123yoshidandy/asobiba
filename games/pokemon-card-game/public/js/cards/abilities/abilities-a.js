@@ -109,7 +109,8 @@ function attachEach(game, player, insts, filter, { purpose, fromHand = false, th
         const attach = target => {
             target.energies.push(inst);
             game.log(`${game.topCard(target).name}に${game.cardName(inst)}をつけた`);
-            if (fromHand) game.hookAll('onAttachEnergy', player, target, inst);
+            // 手札からつけるときにコインを投げる特性（ぬるぬるルーム）で、トラッシュされることがある
+            if (fromHand && game.attachSurvives(player, target, inst)) game.hookAll('onAttachEnergy', player, target, inst);
         };
         if (targets.length === 0) {
             (fromHand ? player.hand : player.discard).push(inst);

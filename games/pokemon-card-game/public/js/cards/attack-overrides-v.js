@@ -894,8 +894,7 @@ export const ATTACK_OVERRIDES = {
                     callback: ([target]) => {
                         game.removeCard(player.hand, inst);
                         game.attachFromOutside(target, inst);
-                        game.afterAttachFromHand(player, target, inst);
-                        game.heal(target, 120);
+                        if (game.afterAttachFromHand(player, target, inst)) game.heal(target, 120);
                     }
                 })
             });

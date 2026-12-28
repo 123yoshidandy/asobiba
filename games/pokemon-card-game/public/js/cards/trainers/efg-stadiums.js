@@ -279,5 +279,5 @@ function healable(game, player) {
 
 // 自分のベンチの [R] ポケモン
 function fireBench(game, player) {
-    return player.bench.filter(pokemon => game.typesOf(pokemon).includes('fire'));
+    return player.bench.filter(pokemon => game.typesOf(pokemon).includes('fire') && !game.stadiumIgnored(pokemon));
 }

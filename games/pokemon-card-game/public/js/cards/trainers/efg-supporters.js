@@ -845,7 +845,8 @@ export const TRAINER_EFFECTS = {
                     game.runNext(...steps);
                 }
             });
-            game.endTurnByEffect(player);
+            // ついかオーダーがあれば、番は終わらない
+            if (!game.hookAny('keepsTurnAfter', player, 'マスター')) game.endTurnByEffect(player);
         },
         cpuWants: () => false
     },

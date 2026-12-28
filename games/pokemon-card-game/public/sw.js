@@ -6,7 +6,7 @@ const PRECACHE = [
     './', 'index.html', 'manifest.webmanifest', 'favicon.svg', 'favicon.png', 'apple-touch-icon.png', 'icon-192.png',
     'icon-512.png', 'icon-maskable-512.png', 'css/style.css', 'js/announce.js', 'js/asobiba-logo.svg',
     'js/card-data.js', 'js/card-filter.js', 'js/cards/abilities/abilities-a.js', 'js/cards/abilities/abilities-b.js',
-    'js/cards/abilities/abilities-c.js', 'js/cards/abilities/abilities-more.js', 'js/cards/abilities/abilities-tags.js',
+    'js/cards/abilities/abilities-c.js', 'js/cards/abilities/abilities-last.js', 'js/cards/abilities/abilities-more.js', 'js/cards/abilities/abilities-tags.js',
     'js/cards/abilities/abilities-v.js', 'js/cards/ability-effects.js', 'js/cards/attack-effects.js',
     'js/cards/attack-overrides-a.js', 'js/cards/attack-overrides-b.js', 'js/cards/attack-overrides-c.js', 'js/cards/attack-overrides-v.js',
     'js/cards/abilities/abilities-extra.js', 'js/cards/abilities/abilities-text.js', 'js/cards/attack-extra.js', 'js/cards/attack-overrides.js', 'js/cards/catalog.js', 'js/cards/energy-effects.js', 'js/cards/energy-efg.js',
