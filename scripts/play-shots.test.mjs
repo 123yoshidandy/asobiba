@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, changedItems, newMarks, needsSecondPress, hintNote, simulationNote, sheetPages, cardProblems, screenSmallNote, parseSizes, revealKind, revealLabel, revealSummary, vobacaSave, unionSave, TURNING_SAVES } from './play-shots-rules.mjs';
+import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, changedItems, newMarks, needsSecondPress, hintNote, simulationNote, sheetPages, cardProblems, screenSmallNote, parseSizes, revealKind, revealLabel, revealSummary, vobacaSave, unionSave, TURNING_SAVES, tapProblems } from './play-shots-rules.mjs';
 import VobacaGame from '../games/vobaca-break/public/js/game.js';
 import { runCpuStep, PROFILES } from '../games/vobaca-break/public/js/cpu-player.js';
 import { CARDS } from '../games/vobaca-break/public/js/cards.js';
@@ -10,6 +10,11 @@ import { bpOf as unionBpOf } from '../games/union-arena/public/js/game.js';
 import { CARDS as UNION_CARDS, DECKS as UNION_DECKS } from '../games/union-arena/public/js/cards/index.js';
 
 const players = [{ isCPU: false }, { isCPU: true }];
+
+test('押す所は、幅か高さが 44px に足りないものを問題にする', () => {
+    assert.deepEqual(tapProblems([{ label: 'a', width: 46, height: 64 }, { label: 'b', width: 44, height: 44 }]), []);
+    assert.deepEqual(tapProblems([{ label: '場札 1', width: 40, height: 60 }]), ['押す所が 44px 未満：場札 1 40×60']);
+});
 const turns = (n) => Array.from({ length: n }, (_, i) => ({ playerId: i % 2 }));
 
 test('引数は、あるゲームの名前と --out・--site だけ', () => {

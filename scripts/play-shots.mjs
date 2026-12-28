@@ -19,7 +19,7 @@ import { gameConfig, resolveFile, startChrome, settle, call } from './layout-che
 import { SIZES } from './layout-check-rules.mjs';
 import { findSave, buildSave, titleSizes } from './end-check-rules.mjs';
 import { LEVELS, RESUME, FINAL, RESULT, NEXT_TEXT, STORAGE_EXPR, simulate, prepare, visibleExpr, clickExpr } from './end-check.mjs';
-import { RATIOS, SCREENS, parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, changedItems, newMarks, needsSecondPress, hintNote, simulationNote, SHEET, sheetPages, PORTAL, cardProblems, screenSmallNote, REVEAL_SELECTOR, REVEAL_SELECTORS, REVEAL_KINDS, REVEAL_LEVEL, revealKind, revealLabel, revealSummary } from './play-shots-rules.mjs';
+import { RATIOS, SCREENS, parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, changedItems, newMarks, needsSecondPress, hintNote, simulationNote, SHEET, sheetPages, PORTAL, cardProblems, screenSmallNote, REVEAL_SELECTOR, REVEAL_SELECTORS, REVEAL_KINDS, REVEAL_LEVEL, revealKind, revealLabel, revealSummary, tapProblems } from './play-shots-rules.mjs';
 import { measureSmallText, smallTextSummary, SMALL_TEXT_PX } from './layout-measure.mjs';
 import { listGames, publicDirOf } from './lib/games.mjs';
 import { startStaticServer } from './lib/static-server.mjs';
@@ -982,7 +982,7 @@ async function shootFirst(page, config, { add, shot, size }, game) {
 async function shootScreens(page, steps, { add, shot, size }) {
     await page.open('');
     await page.evaluate(call(settle, 4000));
-    for (const { scene, name, click, restart = false, wait = 5000, store = {}, hash = '', scroll = null, hold = null, expect = null, busy = null } of steps) {
+    for (const { scene, name, click, restart = false, wait = 5000, store = {}, hash = '', scroll = null, hold = null, expect = null, busy = null, run = null, tap = null } of steps) {
         page.renew(GAME_TIMEOUT + wait);   // 場面が増えても、あとの場面が時間切れにならないように、場面ごとに数え直す
         if (restart) {   // タイトルから開き直す（store があれば、先に保存へ入れる）
             for (const [key, value] of Object.entries(store)) await page.evaluate(`localStorage.setItem(${JSON.stringify(key)}, ${JSON.stringify(JSON.stringify(value))})`);
@@ -994,6 +994,7 @@ async function shootScreens(page, steps, { add, shot, size }) {
             await page.evaluate(call(holdTimers));
             await page.evaluate(call(watchReveal, hold));
         }
+        if (run) await page.evaluate(run);
         for (const selector of [click].flat()) {
             if (!await page.waitFor(() => page.evaluate(call(clickShown, selector)), wait)) return shot(scene, `${name}-missing`, `撮れない：${selector} が見えていない`);   // 原因を見分けられるよう、そのときの画面を残す
             await sleep(GUARD_MS);
@@ -1011,7 +1012,7 @@ async function shootScreens(page, steps, { add, shot, size }) {
             }
             await sleep(400);
         } else await page.evaluate(call(settle, 3000));
-        await shot(scene, name, '', { measure: size });
+        await shot(scene, name, '', { measure: size, found: tap ? tapProblems(await page.evaluate(call(measureTargets, tap))) : [] });
         if (hold) await page.evaluate('window.__shotRelease()');
     }
 }
@@ -1158,6 +1159,15 @@ function scrollToElement(selector, block) {
 // 見えていて、busy の文言（調べている途中など）が消えていれば true
 function expectShown(selector, busy) {
     return [...document.querySelectorAll(selector)].some((e) => e.getClientRects().length > 0 && !(busy && e.textContent.includes(busy)));
+}
+
+// 見えている押す所の大きさ
+function measureTargets(selector) {
+    return [...document.querySelectorAll(selector)].filter((el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden')
+        .map((el) => {
+            const { width, height } = el.getBoundingClientRect();
+            return { label: el.getAttribute('aria-label') || el.textContent.trim().slice(0, 12) || el.id, width, height };
+        });
 }
 
 // 見えている最初の要素を押す。なければ false

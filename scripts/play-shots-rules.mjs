@@ -191,7 +191,37 @@ const turningScenes = (game, jump = true) => [
     ...(jump ? [{ scene: '分かれ目の局面', name: 'turning-scene', click: '.tp-next', expect: '.tp:not([hidden]) .tp-text:not(:empty)', scroll: '.tp' }] : [])
 ];
 
+// speed の4人の画面。CPU との対戦を止めて場を作る（札は pointerdown で反応するので、式の中から押す）。赤の 30・31・32 は、数字が続く3枚
+// 味方の場札 31 は、台札の 30 と 32 のどちらにも出せる
+const SPEED_CHOOSE = `(() => {
+    const controller = window.__app.controller;
+    controller.pause();
+    controller.game.piles = [[30], [32]];
+    controller.game.players[2].tableau[0] = 31;
+    controller.listeners.onUpdate();
+    document.querySelector('#partner-tableau [data-slot="0"]').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true }));
+})()`;
+// 自分の組の最後の1枚を出して、終局にする
+const SPEED_FINISH = `(() => {
+    const controller = window.__app.controller;
+    controller.pause();
+    const game = controller.game;
+    for (const seat of [0, 2]) Object.assign(game.players[seat], { stock: [], tableau: [null, null, null, null] });
+    game.players[0].tableau[0] = 31;
+    game.piles = [[30], [32]];
+    game.applyCommand(0, { type: 'play', slot: 0, pile: 0, t: game.lastT });
+    controller.listeners.onUpdate();
+})()`;
+const SPEED_TARGETS = '#partner-tableau button, #my-tableau button, #center [data-pile]';
+
+// run は、押す前にページの中で動かす式。tap は、幅と高さが 44px 以上かを調べる押す所
 export const SCREENS = {
+    speed: [
+        { scene: '4人：タイトル', name: 'teams-title', click: '#players-select [data-teams="on"]' },
+        { scene: '4人：開始の数秒後', name: 'teams-play', click: '#start', expect: '#center [data-pile] .card:not(.under)', wait: 15000, tap: SPEED_TARGETS },
+        { scene: '4人：味方の札を選んだところ', name: 'teams-choose', run: SPEED_CHOOSE, click: [], expect: '#partner-tableau .slot.selected', tap: SPEED_TARGETS },
+        { scene: '4人：結果の窓', name: 'teams-result', run: SPEED_FINISH, click: [], expect: '#result-dialog[open]', wait: 10000, tap: '#result-dialog button' }
+    ],
     chess: [...tsumeScenes(), ...turningScenes('chess')],
     shogi: [...tsumeScenes(), ...turningScenes('shogi')],
     'union-arena': [
@@ -571,6 +601,16 @@ export function describeProblems({ scrollWidth, buttons, texts, outside = [], cu
     if (squashed.length > 0) problems.push(`帯のボタンがつぶれる：${list(squashed)}`);
     if (covered.length > 0) problems.push(`帯の文字がボタンに重なる：${parts(covered)}`);
     return problems;
+}
+
+export const TAP_SIZE = 44;
+
+// 押す所の大きさ（{ label, width, height }）から、TAP_SIZE に足りないものの問題の文。なければ空の並び
+export function tapProblems(targets) {
+    const small = targets.filter((t) => Math.min(t.width, t.height) < TAP_SIZE - 0.5);
+    if (small.length === 0) return [];
+    const names = small.slice(0, 5).map((t) => `${t.label} ${Math.round(t.width)}×${Math.round(t.height)}`);
+    return [`押す所が ${TAP_SIZE}px 未満：${names.join('、')}${small.length > 5 ? ` ほか${small.length - 5}件` : ''}`];
 }
 
 // 知らせの範囲（toast）が、盤（board。なければ null）に重なるか、画面の外に出ていれば、問題の文にする
