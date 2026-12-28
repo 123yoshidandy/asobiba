@@ -386,3 +386,13 @@ describe('ビュー', () => {
         expect(JSON.stringify(other)).not.toContain('"plotDeck":[');
     });
 });
+
+describe('嵐の行き先', () => {
+    it('番号でない座標は断る', () => {
+        const game = newGame(2, 1);
+        put(game, 1, -1, 'green');
+        freshTurn(game, 0, { pending: 'storm' });
+        expect(game.applyCommand(0, { type: 'storm', q: '1', r: '-1' })).toBe(false);
+        expect(game.applyCommand(0, { type: 'storm', q: 1, r: -1 })).toBe(true);
+    });
+});

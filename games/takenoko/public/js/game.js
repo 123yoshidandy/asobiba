@@ -329,7 +329,7 @@ export default class Game {
 
     storm(seat, { q, r }) {
         if (this.turnState.pending !== 'storm') return this.fail('今は嵐を使えません');
-        if (!this.isPlot(q, r)) return this.fail('パンダは区画にしか動かせません');
+        if (!Number.isInteger(q) || !Number.isInteger(r) || !this.isPlot(q, r)) return this.fail('パンダは区画にしか動かせません');
         const eaten = this.eat(seat, q, r);
         this.turnState.pending = null;
         this.record(seat, { type: 'storm', q, r }, `${this.players[seat].name}：嵐でパンダが動いた`, { type: 'storm', seat, to: [q, r], eaten });
