@@ -13,7 +13,7 @@
  *   - 引かせる見込み：始めるとき、あとの人が出せない確率（引いた人は、同じスートと数字を持っていないとわかる）
  *   - 出したあとの手札が、これから出される札にどれだけ合わせられるか（引かないですむか）
  *   - 残る札の点数（相手が上がりそうなときは、重く見る）
- * - easy（やさしい）：ほとんどでたらめに選び、15% だけふつうの決め方で選ぶ
+ * - easy（やさしい）：始めたばかりの人のように、出せる札のうち、いちばん弱い札を出す（強い札が手に残る）。4割は、出せる札から無作為
  */
 
 import { DECK, suitOf, rankOf, pointsOf, matches } from './game.js';
@@ -22,7 +22,7 @@ import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
-    easy: { sensible: 0.15 }, // 85% はでたらめ（random）、15% はふつう（normal）で選ぶ
+    easy: { low: true, randomRate: 0.4 }, // いちばん弱い札を出す。randomRate の割合は、出せる札から無作為
     normal: { model: false, blunder: 0.1 },
     strong: { model: true, blunder: 0 },
     random: { random: true } // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
@@ -34,8 +34,6 @@ export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つ�
 // 保存や部屋の設定に残った古い強さの名前も、今の3段階に読み替える（知らない名前はふつう）
 export const normalizeLevel = createNormalizeLevel();
 
-// やさしいは、1手ごとに「でたらめ」か「ふつう」かを引く
-const resolve = (profile, random) => (profile.sensible === undefined ? profile : random() < profile.sensible ? PROFILES.normal : PROFILES.random);
 
 // 今操作が必要な CPU の席
 export const cpuActors = (game) => game.actors().filter(seat => game.players[seat].isCPU);
@@ -74,7 +72,8 @@ const pointsOfAll = (cards) => cards.reduce((s, c) => s + pointsOf(c), 0);
 export function decidePlay(view, random, profile = PROFILES.normal) {
     const legal = view.legal;
     if (legal.length === 1) return legal[0];
-    profile = resolve(profile, random);
+    // やさしい：始めたばかりの人のように、弱い札から出す（強い札が手に残る）
+    if (profile.low) return random() < profile.randomRate ? legal[Math.floor(random() * legal.length)] : best(legal, c => -rankOf(c));
     if (profile.random || random() < profile.blunder) return legal[Math.floor(random() * legal.length)];
     return profile.model ? decideWithModel(view, random) : decideSimple(view);
 }

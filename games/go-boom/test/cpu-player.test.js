@@ -74,14 +74,14 @@ describe('CPU', () => {
         ['strong', 'hard', 'expert', 'master'].forEach(id => expect(normalizeLevel(id)).toBe('strong'));
     });
 
-    it('強さの順：つよいはふつうに勝ち越し、ふつうは、やさしいに勝ち越し、やさしいは、でたらめと同じくらい', () => {
+    it('強さの順：つよいはふつうに勝ち越し、ふつうは、やさしいに勝ち越し、やさしいは、でたらめより少し弱いくらい', () => {
         const s = runMatches({ games: 200, profiles: ['strong', 'normal'], target: 100 });
         expect(s.finished).toBe(200);
         expect(s.wins[0] / s.finished).toBeGreaterThan(0.6);
         const a = runMatches({ games: 200, profiles: ['normal', 'easy'], target: 100 });
         expect(a.finished).toBe(200);
-        expect(a.wins[0] / a.finished).toBeGreaterThan(0.58);
+        expect(a.wins[0] / a.finished).toBeGreaterThan(0.72);
         const b = runMatches({ games: 120, profiles: ['easy', 'random'], target: 100 });
-        expect(b.wins[0] / b.finished).toBeGreaterThan(0.35);
+        expect(b.wins[0] / b.finished).toBeGreaterThan(0.3);
     });
 });
