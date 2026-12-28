@@ -115,6 +115,7 @@ export default class UI extends Shell {
     }
 
     onEvent(event) {
+        if (event.type === 'wrong' || event.type === 'crash') this.lastMiss = { state: this.state, why: event.type === 'wrong' ? '違う駅に着いた' : '電車がぶつかった' };
         const map = rules.track(this.state.stage);
         const name = (node) => MARKS[map.stations.indexOf(node)].name;
         const mark = (at, text, color) => this.flash.push({ x: at[0], y: at[1] - 30, text, color, until: this.state.frame + rules.FPS });
@@ -184,7 +185,8 @@ export default class UI extends Shell {
         return {
             title: won ? (state.stage + 1 === rules.STAGES.length ? '全線クリア！' : 'クリア！') : '運休です',
             main: won ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : `${state.correct} 本`,
-            rows: [['点', `${state.score} 点`], ['正しく着いた', `${state.correct} 本`], ['違う駅', `${state.wrong} 回`], ['ぶつかり', `${state.crashed} 回`]]
+            rows: [['点', `${state.score} 点`], ['正しく着いた', `${state.correct} 本`], ['違う駅', `${state.wrong} 回`], ['ぶつかり', `${state.crashed} 回`],
+                ...(!won && this.lastMiss?.state === state ? [['終わったわけ', this.lastMiss.why]] : [])]
         };
     }
 

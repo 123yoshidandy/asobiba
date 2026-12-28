@@ -283,6 +283,8 @@ export default class UI {
             main = `${formatScore(result.score)} 点`;
             rows = [['消した列', `${result.lines} 列`], ['レベル', `${result.level}`], ...common];
         }
+        const why = { blockout: '出口がふさがれた', lockout: '出口の中で固まった', garbage: '下からの列で盤があふれた' }[result.reason];
+        if (why) rows.push(['終わったわけ', why]);
         music.play(result.mode === 'sprint' ? (result.cleared ? 'win' : 'lose') : (best ? 'win' : toppedOut ? 'lose' : 'notify'));
         $('result-title').textContent = title;
         $('result-mode').textContent = MODES[result.mode].label + this.variantSuffix(result);
