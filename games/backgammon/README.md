@@ -122,6 +122,8 @@ node scripts/cpu-match.mjs 100 normal,easy 5 on
 
 ## 開発
 
+つよい CPU の重み（`public/js/strong-weights.js`）は `scripts/train-strong.mjs` で作り直せる（自己対戦で学習して書き出す。使い方は先頭のコメント）。
+
 素の HTML / CSS / JavaScript（ES Modules）で、ビルドはない。
 
 ```bash

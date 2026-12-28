@@ -31,7 +31,7 @@ function load() {
 export const fitsNet = board => board.length === 2 && board.every(side => side.length === 26 && side.reduce((sum, n) => sum + n, 0) === CHECKERS);
 
 // 入力のうち、0でないもの（番号と値）。me・opp は、それぞれ自分の向きの駒の数（0 はベアオフ、25 はバー）
-function features(me, opp) {
+export function features(me, opp) {
     const list = [];
     const pip = [0, 0];
     const back = [0, 0];
