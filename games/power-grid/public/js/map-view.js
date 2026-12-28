@@ -35,6 +35,7 @@ export default class MapView {
         this.onPick = onPick;
         this.onView = onView;
         this.seen = new Set(); // 建てる番で、寄せて見せた候補
+        this.framed = null;    // 寄せたあと地図に触れるまでの候補（大きさが変わったら寄せ直す）
         this.svg = el('svg', { class: 'map-svg', role: 'img', 'aria-label': '地図' });
         this.layers = {};
         ['links', 'costs', 'cities', 'houses', 'marks'].forEach(name => {
@@ -146,12 +147,15 @@ export default class MapView {
 
     resize() {
         const rect = this.root.getBoundingClientRect();
+        const changed = Math.abs(rect.width - this.cw) > 1 || Math.abs(rect.height - this.ch) > 1;
         this.cw = rect.width;
         this.ch = rect.height;
+        if (this.framed && changed && this.focus(this.framed.pick, this.framed.seeds)) return;
         this.apply();
     }
 
     resetZoom() {
+        this.framed = null;
         const h = this.home;
         const base = Math.min(this.cw / this.bw, this.ch / this.bh);
         const fit = h && this.cw ? Math.min(this.cw / (h.x1 - h.x0), this.ch / (h.y1 - h.y0)) : base;
@@ -172,6 +176,7 @@ export default class MapView {
 
     // 倍率はそのままで、指定した都市の中ほどへ寄せる。指定がなければ、使う地域の中ほど
     lookAt(cities) {
+        this.framed = null;
         const list = cities.map(id => this.pos[id]).filter(Boolean);
         const h = this.home;
         if (list.length) {
@@ -221,6 +226,7 @@ export default class MapView {
         this.cx = found.x;
         this.cy = found.y;
         found.list.forEach(id => this.seen.add(id));
+        this.framed = { pick, seeds };
         this.apply();
         return true;
     }
@@ -262,6 +268,7 @@ export default class MapView {
     }
 
     zoomBy(factor, point = { x: this.cx, y: this.cy }) {
+        this.framed = null;
         const k = Math.min(MAX_ZOOM, Math.max(1, this.k * factor));
         const ratio = this.k / k;
         this.cx = point.x + (this.cx - point.x) * ratio;
@@ -315,6 +322,7 @@ export default class MapView {
     bindInput() {
         const svg = this.svg;
         svg.addEventListener('pointerdown', (event) => {
+            this.framed = null;
             try {
                 svg.setPointerCapture(event.pointerId);
             } catch { /* 捕まえられなくても、タップと移動は受け取れる */ }

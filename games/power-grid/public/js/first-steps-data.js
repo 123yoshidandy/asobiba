@@ -2,6 +2,18 @@
  * はじめの案内（js/first-steps.js）に渡す値：競り、燃料、都市の最初の5手
  */
 
+// 地図の外に出ている所は指さず、全体表示のボタンを指す（印は地図の動きに付いていく）
+const onMap = (selector, map) => (root) => {
+    const el = root.querySelector(selector);
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    const box = root.querySelector(map).getBoundingClientRect();
+    const x = r.left + r.width / 2;
+    const y = r.top + r.height / 2;
+    return x > box.left && x < box.right && y > box.top && y < box.bottom ? el : null;
+};
+const offMap = (selector, map) => (root) => (root.querySelector(selector) && !onMap(selector, map)(root) ? root.querySelector('#zoom-fit') : null);
+
 export default {
     game: 'power-grid',
     before: '#players',
@@ -32,7 +44,8 @@ export default {
             case 'build':
                 return [
                     ['#phase [data-act="build"]', '費用を確かめて「建てる」を押してください。'],
-                    [`#map [data-city="${c.city}"]`, '都市に家を建てて、送電先を増やします。光っている都市を押してください。']
+                    [onMap(`#map [data-city="${c.city}"]`, '#map'), '都市に家を建てて、送電先を増やします。光っている都市を押してください。'],
+                    [offMap(`#map [data-city="${c.city}"]`, '#map'), '建てる都市が地図の外にあります。全体表示のボタンを押してください。']
                 ];
             case 'done':
                 return [['#phase [data-act="done"]', '建て終わったら「終える」を押してください。']];

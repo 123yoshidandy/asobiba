@@ -163,9 +163,13 @@ export default class UI {
         this.seenCommands = this.controller.getView().commandCount;
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
+        // 自分の都市で開いたあとに、建てる番なら建て先へ寄せる
+        this.opening = true;
         this.render();
+        this.opening = false;
         this.map.resize();
         this.map.openAt(this.myCities(this.view));
+        this.frameBuild(this.view);
     }
 
     newGame() {
@@ -470,25 +474,31 @@ export default class UI {
         this.map.setMap(view.mapId, view.regions);
         const pick = view.phase === 'build' && this.myAct(view) ? this.buildPick(view) : {};
         this.map.render({ houses: view.houses, pick, selected: this.selectedCity });
-        // 自分が建てる番になったら、安い建て先がなるべく多く見える所へ寄せる（建て先がなければ、自分の都市）
-        const building = view.phase === 'build' && this.myAct(view);
-        if (building && !this.building) {
-            this.map.seen.clear();
-            if (!this.map.focus(pick)) this.map.lookAt(this.myCities(view));
-        }
-        this.building = building;
         this.renderStatus(view);
         this.renderOverlay(view);
         this.renderPlayers(view);
         this.renderMarket(view);
         this.renderPhase(view);
         this.renderMine(view);
+        if (!this.opening) this.frameBuild(view, moved);
         if ($('#log').open) this.renderLog();
         if (moved) this.animateMotion(before);
         // 結果の画面は、最後の手の動きが終わってから出す
         if (view.phase === 'end' && !this.resultTimer && !$('#result').open) {
             this.resultTimer = Motion.afterIdle(() => this.showResult(), RESULT_DELAY_MS);
         }
+    }
+
+    // 自分が建てる番になったら、安い建て先がなるべく多く見える所へ寄せる（建て先がなければ、自分の都市）
+    // 操作の欄で地図の高さが変わるので、ほかを描いたあとに測ってから寄せる
+    frameBuild(view, moved = false) {
+        const building = view.phase === 'build' && this.myAct(view);
+        if (building && !this.building) {
+            this.map.seen.clear();
+            this.map.resize();
+            if (!this.map.focus(this.buildPick(view))) this.map.lookAt(this.myCities(view));
+        } else if (!building || moved) this.map.framed = null;
+        this.building = building;
     }
 
     // 収入・段階・ほかの人の落札を知らせる
