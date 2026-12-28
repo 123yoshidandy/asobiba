@@ -3,9 +3,9 @@
  * CPU は自分の席のビュー（盤・手番・指せる手。隠す情報はない）だけを見て決める。乱数はゲームのものを使わず、ビューから作る
  *
  * 強さ（読みは engine.js。駒の数の差で評価し、深さと節の数で打ち切る。時間は使わない）
- * - やさしい：ほとんど、指せる手からの無作為（読まない）。2割だけ、1手読みで指す。1手で勝てるなら勝つ
+ * - やさしい：ほとんど、指せる手からの無作為（読まない）。1割だけ、1手読みで指す。1手で勝てるなら勝つ
  * - ふつう：1手読み（取りの続きは読む）。評価に迷いを足す
- * - つよい：深さ10まで深めながら読む（節は 12万まで）。迷いなし
+ * - つよい：深さ14まで深めながら読む（節は 20万まで）。迷いなし
  */
 
 import { createRandom } from './random.js';
@@ -16,7 +16,7 @@ import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export { CPU_LEVELS };
 export const LEVELS = {
-    easy: { depth: 1, noise: 40, sensible: 0.2 },
+    easy: { depth: 1, noise: 40, sensible: 0.1 },
     // slip：読みの良し悪しを使わず、負けが決まらない手から無作為に選ぶ割合
     normal: { depth: 1, noise: 60, slip: 0.5 },
     strong: { depth: 14, noise: 0, exact: false, nodeLimit: 200000 }
