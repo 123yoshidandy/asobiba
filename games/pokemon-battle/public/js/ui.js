@@ -72,6 +72,7 @@ function onlineAdapter(net) {
 const SETTINGS_KEY = 'pokemon-battle.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
 const AUTO_DELAY_MS = 450;
+const AUTO_RETRIES = 3; // オンラインで断られた自動の操作を、続けて送り直す回数
 const GUARD_MS = 450; // ボタンや行き先が替わった直後の、指やマウスの押し直しは無視する
 const reduceMotion = () => !Motion.enabled(); // 速さが「なし」（動きを減らす設定を含む）
 
@@ -167,6 +168,7 @@ export default class UI {
             onError: (message) => {
                 music.play('error');
                 this.toast(message);
+                this.retryAuto();
             },
             onExit: () => {
                 this.controller = null;
@@ -1575,6 +1577,7 @@ export default class UI {
         const prev = this.view;
         this.view = v;
         if (prev && (prev.logTotal !== v.logTotal || prev.current !== v.current)) {
+            this.autoFails = 0;
             this.sel = null;
             this.hint = null;
             this.land = null;
@@ -1647,6 +1650,12 @@ export default class UI {
             const i = this.view.sides[this.you].units.findIndex(u => !u.fainted && !u.acted);
             if (i >= 0) this.send({ type: 'auto', unit: i });
         }, AUTO_DELAY_MS);
+    }
+
+    // 自動の操作が断られると、次のビューが届かず予約されないので、ここで予約し直す（進めば数え直す）
+    retryAuto() {
+        this.autoFails = (this.autoFails ?? 0) + 1;
+        if (this.autoFails <= AUTO_RETRIES) this.scheduleAuto();
     }
 
     // 描く位置（動かしているポケモンは、選んだマス）
