@@ -351,7 +351,9 @@ button {
 .hcard.selected .money { transform: translateY(-2px); box-shadow: 0 0 0 2px #fff; }
 .reserve { flex: none; max-width: 36%; display: flex; flex-direction: column; gap: 2px; padding: 2px 4px; border-radius: 8px; background: var(--panel); }
 .rlabel { font-size: 11px; color: var(--muted); }
-.rtiles { display: flex; gap: 2px; overflow: hidden; }
+/* 予備が多いときは、横に送って選ぶ */
+.rtiles { display: flex; gap: 2px; overflow-x: auto; overflow-y: hidden; touch-action: pan-x; scrollbar-width: none; }
+.rtiles::-webkit-scrollbar { display: none; }
 .rtile { padding: 0; border: none; background: none; cursor: pointer; flex: none; }
 .rtile .tile { --size: 34px; }
 .rtile .tile .dots { display: none; }
@@ -507,6 +509,13 @@ dialog .buttons { display: flex; justify-content: center; gap: 12px; flex: none;
     .alhambra-area { grid-area: area; }
     .mine { grid-area: mine; align-self: start; }
     .actions { grid-area: actions; }
+}
+
+/* 低い横画面の、ダークのいる配置の番：ボタンが4つと札で左の列がいっぱいになるので、見込みの文を上の段に出す */
+@media (orientation: landscape) and (max-height: 520px) {
+    .actions:has([data-act="dirk"]) { flex-wrap: wrap; justify-content: center; height: auto; min-height: 46px; row-gap: 2px; }
+    .actions:has([data-act="dirk"]) .act-label { order: -1; flex: 0 0 100%; }
+    .actions:has([data-act="dirk"]) .btn.small { padding: 0 10px; }
 }
 
 /* 狭い低い横画面で4人以上：人の欄は、名前・点・枚数を縦に重ねて、点が隣に重ならないようにする */

@@ -594,9 +594,11 @@ export default class UI {
         }).join('');
         $('#hand').innerHTML = groups;
         const reserve = this.me.reserve;
+        const scrolled = $('#reserve .rtiles')?.scrollLeft ?? 0; // 描き直しても、送った位置を保つ
         $('#reserve').innerHTML = reserve.length
             ? `<span class="rlabel">予備</span><span class="rtiles">${reserve.map(t => `<button class="rtile ${this.sel?.kind === 'reserve' && this.sel.tile === t ? 'selected' : ''}" data-reserve="${t}">${tileHtml(t)}</button>`).join('')}</span>`
             : '<span class="rlabel muted">予備なし</span>';
+        if (scrolled) $('#reserve .rtiles')?.scrollTo?.(scrolled, 0);
     }
 
     renderActions() {
