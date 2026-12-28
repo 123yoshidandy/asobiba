@@ -995,7 +995,7 @@ export default class UI {
         const you = this.view.you;
         const youWon = winners.includes(you);
         let title = youWon ? (winners.length > 1 ? (winners.length === players.length ? '引き分け' : '同点で勝ち') : 'あなたの勝ち') : `${winners.map(id => players[id].name).join('と')}の勝ち`;
-        if (this.view.team && winners.length < players.length) title = youWon ? 'あなたのチームの勝ち' : '相手のチームの勝ち';
+        if (this.view.team && you !== null && winners.length < players.length) title = youWon ? 'あなたのチームの勝ち' : '相手のチームの勝ち';
         $('#result-title').textContent = title;
         this.showTeams($('#result-teams'), scores);
         const order = [...players.keys()].sort((a, b) => scores[b] - scores[a]);

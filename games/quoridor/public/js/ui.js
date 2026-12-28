@@ -785,7 +785,7 @@ class UI {
         const won = v.winner === v.seat;
         $('result-title').textContent = won ? 'あなたの勝ち' : `${this.nameOf(v.winner)}の勝ち`;
         const mine = v.players[v.seat];
-        $('result-detail').textContent = won ? `壁を${BOARDS[boardKey(v.options?.board)].walls[v.players.length] - mine.walls}枚使いました` : `あなたはゴールまで、あと${mine.dist}歩でした`;
+        $('result-detail').textContent = v.seat === null ? `${this.nameOf(v.winner)}が先にゴールに着きました` : won ? `壁を${BOARDS[boardKey(v.options?.board)].walls[v.players.length] - mine.walls}枚使いました` : `あなたはゴールまで、あと${mine.dist}歩でした`;
         $('result').showModal();
     }
 

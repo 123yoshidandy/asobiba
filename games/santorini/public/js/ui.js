@@ -748,6 +748,7 @@ class UI {
         const reason = v.result.reason;
         $('result-detail').textContent = reason === 'climb' ? '3段目に上りました'
             : reason === 'pan' ? '2段以上下りました（パン）'
+            : v.seat === null ? (v.teams ? '負けた側のチームが動けなくなりました' : 'ほかの人が動けなくなりました')
             : v.teams ? `${this.won(v) ? '相手' : 'あなたの'}チームが動けなくなりました`
             : won ? 'ほかの人が動けなくなりました' : v.players[v.seat].alive ? '' : 'あなたは動けなくなりました';
         $('result').showModal();

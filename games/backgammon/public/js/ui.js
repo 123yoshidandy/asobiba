@@ -781,8 +781,7 @@ class UI {
         $('result-detail').textContent = drawn ? '両方の元の駒が押さえられました（点は入りません）' : r.kind === 'mother' ? `${this.nameOf(loser)}の元の駒を押さえて ${r.points}点` : r.kind === 'timeout' ? `${this.nameOf(loser)}の時間切れ` : r.kind === 0
             ? `${this.nameOf(loser)}が降りました（${r.points}点）`
             : `${KIND_NAMES[r.kind]}${r.cube > 1 ? `・キューブ ${r.cube}` : ''}で ${r.points}点`;
-        const me = v.players[v.seat];
-        const rival = v.players[1 - v.seat];
+        const [me, rival] = v.seat === null ? v.players : [v.players[v.seat], v.players[1 - v.seat]]; // 観戦は席順
         $('result-score').innerHTML = multi ? `${escapeHtml(me.name)} <b>${me.score}</b> − <b>${rival.score}</b> ${escapeHtml(rival.name)}（${v.options.matchLength}点先取）` : '';
         $('result-score').hidden = !multi;
         $('result-next').hidden = matchOver;

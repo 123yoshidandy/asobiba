@@ -767,7 +767,7 @@ export default class UI {
         if (v.mode === 'solo') {
             $('#result-title').textContent = `いちばん低い色は ${final(v.sides[0])} 点`;
         } else {
-            const mySide = v.players[v.you].side;
+            const mySide = v.players[v.you]?.side ?? null; // 観戦は組なし
             const names = v.winners.map(i => this.sideName(v, i));
             $('#result-title').textContent = v.winners.length > 1 ? (v.winners.length === v.sides.length ? `${names.join('と')}の引き分け` : v.winners.includes(mySide) ? '同点で1位' : `${names.join('と')}の勝ち`)
                 : v.winners[0] === mySide ? (v.mode === 'team' ? 'あなたの組の勝ち' : 'あなたの勝ち') : `${names[0]}の勝ち`;

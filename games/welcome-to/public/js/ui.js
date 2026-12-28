@@ -779,7 +779,8 @@ export default class UI {
         this.recordLocalResult(view);
         const won = view.winners.includes(view.you);
         const solo = view.players.length === 1;
-        $('result-title').textContent = solo ? `${view.players[0].score.total}点` : view.winners.length > 1 && view.winners.length === view.players.length ? '引き分け' : won ? (view.winners.length > 1 ? '同点で1位' : 'あなたの勝ち！') : 'あなたの負け';
+        $('result-title').textContent = solo ? `${view.players[0].score.total}点` : view.winners.length > 1 && view.winners.length === view.players.length ? '引き分け' : won ? (view.winners.length > 1 ? '同点で1位' : 'あなたの勝ち！')
+            : view.you === null ? `${view.winners.map(seat => view.players[seat].name).join('と')}の勝ち` : 'あなたの負け';
         $('result-reason').textContent = [view.endReason, solo ? '' : tieText(view.players, view.winners)].filter(Boolean).join('。');
         const won1 = p => (view.winners.includes(p.id) ? 1 : 0);
         const ranked = [...view.players].sort((a, b) => b.score.total - a.score.total || won1(b) - won1(a));

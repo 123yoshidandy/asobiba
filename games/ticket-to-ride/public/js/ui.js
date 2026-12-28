@@ -708,7 +708,8 @@ export default class UI {
         const view = this.controller?.getView();
         if (!view || view.phase !== 'end') return;
         const won = view.winners.includes(view.you);
-        $('result-title').textContent = view.winners.length > 1 && view.winners.length === view.players.length ? '引き分け' : won ? (view.winners.length > 1 ? '同点で1位' : 'あなたの勝ち！') : 'あなたの負け';
+        $('result-title').textContent = view.winners.length > 1 && view.winners.length === view.players.length ? '引き分け' : won ? (view.winners.length > 1 ? '同点で1位' : 'あなたの勝ち！')
+            : view.you === null ? `${view.winners.map(seat => view.players[seat].name).join('と')}の勝ち` : 'あなたの負け';
         const ranked = [...view.players].sort((a, b) => b.score.total - a.score.total);
         $('result-table').innerHTML = ranked.map(p => {
             const s = p.score;

@@ -624,9 +624,9 @@ class UI {
         if (!v?.over || $('screen-game').hidden) return;
         const won = v.winner === v.seat;
         $('result-title').textContent = won ? 'あなたの勝ち' : `${this.nameOf(v.winner)}の勝ち`;
-        const me = v.players[v.seat];
-        const rival = v.players[1 - v.seat];
-        $('result-detail').textContent = `押し出した数　あなた ${me.captured}・${rival.name} ${rival.captured}`;
+        // 観戦（席なし）は、2人の名前で出す
+        const [me, rival] = v.seat === null ? v.players : [v.players[v.seat], v.players[1 - v.seat]];
+        $('result-detail').textContent = `押し出した数　${v.seat === null ? me.name : 'あなた'} ${me.captured}・${rival.name} ${rival.captured}`;
         $('result').showModal();
         this.showEndButtons(true);
     }

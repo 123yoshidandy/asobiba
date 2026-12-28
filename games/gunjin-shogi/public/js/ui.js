@@ -651,11 +651,11 @@ class UI {
         this.resultShown = true;
         const won = v.winner === v.you;
         const way = {
-            flag: won ? '相手の軍旗を取りました' : '軍旗を取られました',
-            stuck: won ? '相手に動かせる駒がなくなりました' : '動かせる駒がなくなりました',
+            flag: v.you === null ? '軍旗が取られました' : won ? '相手の軍旗を取りました' : '軍旗を取られました',
+            stuck: v.you === null ? '動かせる駒がなくなりました' : won ? '相手に動かせる駒がなくなりました' : '動かせる駒がなくなりました',
             limit: '600手で決着がつきませんでした'
         }[v.result];
-        $('#result-title').textContent = v.winner === null ? '引き分け' : (won ? 'あなたの勝ち' : '相手の勝ち');
+        $('#result-title').textContent = v.winner === null ? '引き分け' : v.you === null ? `${v.players[v.winner].name}の勝ち` : (won ? 'あなたの勝ち' : '相手の勝ち');
         $('#result-text').textContent = `${way}（${v.ply}手）。盤の駒の種類を明かしました`;
         $('#result').showModal();
     }

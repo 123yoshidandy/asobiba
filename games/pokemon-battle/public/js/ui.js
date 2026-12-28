@@ -1972,7 +1972,7 @@ export default class UI {
             info = `<p class="status">${escapeHtml(v.players[v.current].name)} のフェイズです。ポケモンを押すと詳しく見られます</p>`;
             if (this.controller.puzzle) actions = this.puzzleButtons();
         } else {
-            info = `<p class="status">${v.result.winner === null ? '引き分け' : v.result.winner === me ? 'あなたの勝ち' : 'あなたの負け'}</p>`;
+            info = `<p class="status">${v.result.winner === null ? '引き分け' : v.you === null ? `${escapeHtml(v.players[v.result.winner].name)}の勝ち` : v.result.winner === me ? 'あなたの勝ち' : 'あなたの負け'}</p>`;
         }
         const autoRunning = this.isMyTurn() && (this.autoOn || this.autoOnce) && !this.sel;
         if (autoRunning) actions = `<button type="button" class="act ghost" data-act="stop">${this.autoOn ? 'AUTO を切る' : 'おまかせをやめる'}</button>`;
@@ -2147,7 +2147,7 @@ export default class UI {
         if (this.controller?.puzzle) return this.openPuzzleResult();
         const r = v.result;
         const me = v.you ?? 0;
-        const title = r.winner === null ? '引き分け' : r.winner === me ? 'あなたの勝ち！' : 'あなたの負け';
+        const title = r.winner === null ? '引き分け' : v.you === null ? `${v.players[r.winner].name}の勝ち` : r.winner === me ? 'あなたの勝ち！' : 'あなたの負け';
         const row = (seat) => `<div class="res-row ${seat === me ? 'own' : 'foe'}"><b>${escapeHtml(v.players[seat].name)}</b><span>${v.sides[seat].units.map(u => `<span class="mini${u.fainted ? ' out' : ''}" style="${typeBg(u.types)}">${u.short}</span>`).join('')}</span><small>残り ${r.left[seat]} 体・HP ${hpShares(v)[seat]}</small></div>`;
         // ジムめぐり：今回の星と、次の相手への道
         const gym = this.controller?.isOnline ? null : this.controller?.gym;

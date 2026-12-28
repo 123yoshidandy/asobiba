@@ -734,7 +734,9 @@ export default class UI {
         if (!view || view.phase !== 'end') return;
         this.resultShown = true;
         $('#result-title').textContent = view.winner === null ? '引き分け' : view.winner === view.you ? 'あなたの勝ち' : `${view.players[view.winner]?.name ?? '相手'}の勝ち`;
-        const counts = `（${view.players[view.you].stones} 対 ${view.players[1 - view.you].stones}）`;
+        // 観戦は、勝った側の石の数を先に書く
+        const first = view.you ?? view.winner ?? 0;
+        const counts = `（${view.players[first].stones} 対 ${view.players[1 - first].stones}）`;
         $('#result-note').textContent = view.winReason === 'adjacent' ? `隣り合う3つの石（${adjacentStones(view).join('・')}番）を取りました`
             : view.winReason === 'count' ? `5つの石を取りました${counts}` : `これ以上進まないので、取った石の数で決めました${counts}`;
         if (!$('#result').open) $('#result').showModal();

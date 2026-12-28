@@ -701,7 +701,7 @@ export default class UI {
         const view = this.controller?.getView();
         if (!view || view.phase !== 'end') return;
         const won = view.winners.includes(view.you);
-        $('result-title').textContent = won ? 'あなたの勝ち！' : 'あなたの負け';
+        $('result-title').textContent = view.you === null ? '結果' : won ? 'あなたの勝ち！' : 'あなたの負け';
         $('result-sub').textContent = view.winnerSide ? `${SIDE_NAMES[view.winnerSide]}の勝ちです` : '勝った人はいません';
         $('result-table').innerHTML = view.players.map(p => `<tr class="${view.winners.includes(p.id) ? 'win' : ''}">
             <td>${roleBadge(p.role, { small: true })}${escapeHtml(p.name)}</td><td>${ROLE_NAMES[p.role]}</td><td>${CHARACTER_BY_ID[p.character].short}</td><td>${p.alive ? `${icon('i-heart')}${p.life}` : '脱落'}</td></tr>`).join('');

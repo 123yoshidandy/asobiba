@@ -732,7 +732,7 @@ export default class UI {
         const youWon = winners.includes(you);
         const solo = !!this.view.solo;
         const winnerNames = winners.map(seat => (seat === you ? 'あなた' : this.view.players[seat].name)).join('と');
-        $('#result-title').textContent = draw ? '引き分け' : solo ? `${winnerNames}の勝ち` : youWon ? 'あなたの組の勝ち' : '相手の組の勝ち';
+        $('#result-title').textContent = draw ? '引き分け' : solo ? `${winnerNames}の勝ち` : you === null ? `${winnerNames}の組の勝ち` : youWon ? 'あなたの組の勝ち' : '相手の組の勝ち';
         const mine = this.side(you);
         const order = this.sideOrder();
         if (solo) order.sort((a, b) => scores[b] - scores[a]);

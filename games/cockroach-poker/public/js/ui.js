@@ -538,7 +538,7 @@ export default class UI {
         const v = this.view;
         if (!v || v.loser === null) return;
         const loser = v.players[v.loser];
-        $('#result-title').textContent = v.loser === v.you ? 'あなたの負け' : `${loser.name}の負け　あなたの勝ち`;
+        $('#result-title').textContent = v.loser === v.you ? 'あなたの負け' : v.you === null ? `${loser.name}の負け` : `${loser.name}の負け　あなたの勝ち`;
         const set = KIND_ORDER.find(k => countOf(loser.table, k) >= v.limit);
         $('#result-reason').textContent = v.reason === 'set' && set
             ? `${v.loser === v.you ? (currentUser() || 'あなた') : loser.name}の前に${KINDS[set].name}が${v.limit}枚`

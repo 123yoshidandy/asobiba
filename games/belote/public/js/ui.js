@@ -759,7 +759,7 @@ export default class UI {
         const you = this.view.you;
         const youWon = winners.includes(you);
         const winTeam = teamOf(winners[0]);
-        $('#result-title').textContent = youWon ? '味方の勝ち' : '相手の勝ち';
+        $('#result-title').textContent = you === null ? `${winners.map(seat => this.view.players[seat].name).join('・')}の組の勝ち` : youWon ? '味方の勝ち' : '相手の勝ち';
         const order = [winTeam, 1 - winTeam];
         $('#result-list').innerHTML = order.map(team => `<li class="${team === winTeam ? 'winner' : ''} ${team === teamOf(you) ? 'mine' : ''}">
             <span class="r-name">${escapeHtml(this.teamName(team))}</span>

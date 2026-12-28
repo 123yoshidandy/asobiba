@@ -598,11 +598,11 @@ class UI {
         this.resultShown = true;
         const lost = v.you !== null && v.winner !== v.you;
         const way = {
-            stone: lost ? '石の道：あなたの師匠を取られた' : '石の道：相手の師匠を取った',
+            stone: v.you === null ? '石の道：師匠を取った' : lost ? '石の道：あなたの師匠を取られた' : '石の道：相手の師匠を取った',
             stream: lost ? '川の道：相手の師匠が、あなたの神殿の門に入った' : '川の道：師匠が相手の神殿の門に入った',
             repetition: '千日手：同じ局面が3回目', limit: '300手で決着がつかない'
         }[v.result];
-        $('#result-title').textContent = v.winner === null ? '引き分け' : (v.winner === v.you ? 'あなたの勝ち' : '相手の勝ち');
+        $('#result-title').textContent = v.winner === null ? '引き分け' : v.you === null ? `${v.players[v.winner].name}の勝ち` : (v.winner === v.you ? 'あなたの勝ち' : '相手の勝ち');
         $('#result-text').textContent = `${way}（${v.ply}手）`;
         $('#result').showModal();
     }

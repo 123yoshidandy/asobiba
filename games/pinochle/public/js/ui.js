@@ -803,7 +803,7 @@ export default class UI {
         if ($('#result').open || this.resultClosed) return;
         const you = this.view.you;
         const youWon = winners.includes(you);
-        $('#result-title').textContent = youWon ? 'あなたの勝ち' : '相手の勝ち';
+        $('#result-title').textContent = you === null ? `${winners.map(seat => this.view.players[seat].name).join('・')}の勝ち` : youWon ? 'あなたの勝ち' : '相手の勝ち';
         const order = [winners[0], 1 - winners[0]];
         $('#result-list').innerHTML = order.map(seat => `<li class="${seat === winners[0] ? 'winner' : ''} ${seat === you ? 'mine' : ''}">
             <span class="r-name">${escapeHtml(seat === you ? 'あなた' : this.view.players[seat].name)}</span>

@@ -806,7 +806,7 @@ class UI {
         $('#result-title').textContent = view.winner === null ? '引き分け' : view.winner === view.seat ? 'あなたの勝ち' : `${view.players[view.winner].name}の勝ち`;
         const reason = view.result.reason;
         $('#result-detail').textContent = reason === 'queen'
-            ? `${view.winner === view.seat ? '相手' : 'あなた'}の女王蜂が6方向ともふさがりました`
+            ? `${view.seat === null ? view.players[1 - view.winner].name : view.winner === view.seat ? '相手' : 'あなた'}の女王蜂が6方向ともふさがりました`
             : reason === 'both' ? '両方の女王蜂が同時にふさがりました' : '同じ局面が3回になりました';
         $('#result').showModal();
     }

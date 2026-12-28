@@ -687,7 +687,8 @@ export default class UI {
         this.shownResult = this.controller;
         this.record(view);
         const winTeam = view.winners.length ? teamOf(view.winners[0]) : null;
-        $('#result-title').textContent = winTeam === null ? '引き分け' : winTeam === teamOf(this.base) ? '味方の勝ち' : '相手の勝ち';
+        $('#result-title').textContent = winTeam === null ? '引き分け'
+            : view.you === null ? `${view.winners.map(seat => view.players[seat].name).join('・')}の組の勝ち` : winTeam === teamOf(this.base) ? '味方の勝ち' : '相手の勝ち';
         const last = view.lastHand;
         $('#result-summary').hidden = !last;
         $('#result-summary').innerHTML = last ? this.summaryHtml(last) : '';
