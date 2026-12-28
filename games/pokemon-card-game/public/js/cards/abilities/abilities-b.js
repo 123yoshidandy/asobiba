@@ -26,6 +26,8 @@
  */
 
 const isPokemonEx = card => card.rule === 'ex' || card.rule === 'mega';
+// 「ポケモンex・V」（ex と、V・VMAX・VSTAR。版2までの対局は ex だけ）
+const isExOrV = (game, card) => isPokemonEx(card) || (game.followsCardText && ['v', 'vmax', 'vstar', 'vunion'].includes(card.rule));
 const isBasicEnergy = type => card => card.kind === 'energy' && card.basic && (!type || card.energyType === type);
 const isSpecialEnergy = card => card.kind === 'energy' && !card.basic;
 
@@ -107,7 +109,7 @@ function boostOwnAttack(amount) {
 // 相手の場のポケモン（ワザを使ったポケモン）が「〜」なら、このポケモンはワザのダメージを受けない
 function preventFrom(test) {
     return {
-        preventDamage: (game, source, ctx, target) => target === source.pokemon && test(game.topCard(ctx.attacker))
+        preventDamage: (game, source, ctx, target) => target === source.pokemon && test(game.topCard(ctx.attacker), game)
     };
 }
 
@@ -148,6 +150,7 @@ function attachFromHand(game, player, inst, target) {
     game.removeCard(player.hand, inst);
     target.energies.push(inst);
     game.log(`${game.topCard(target).name}に${game.cardName(inst)}をつけた`);
+    game.afterAttachFromHand(player, target, inst);
 }
 
 // 手札から条件に合うエネルギーを1枚選び、targets の中から選んだポケモンにつける。つけた後 after(つけたポケモン)
@@ -417,7 +420,7 @@ export const ABILITY_EFFECTS = {
     // ===== ワザのダメージ・効果を受けない、減らす =====
 
     'しんぴのいしやど': { type: 'passive', hooks: preventFrom(isPokemonEx) },
-    'しんぴのまもり': { type: 'passive', hooks: preventFrom(isPokemonEx) },
+    'しんぴのまもり': { type: 'passive', hooks: preventFrom((card, game) => isExOrV(game, card)) },
     'テイルアーマー': { type: 'passive', hooks: preventFrom(card => card.stage === 0 && isPokemonEx(card)) },
     'すごいもぐる': {
         type: 'passive',
@@ -558,7 +561,7 @@ export const ABILITY_EFFECTS = {
         hooks: {
             blockAttack: (game, source, player, pokemon) => {
                 if (pokemon !== source.pokemon) return null;
-                const hasEx = game.inPlay(game.opponentOf(source.player)).some(pk => isPokemonEx(game.topCard(pk)));
+                const hasEx = game.inPlay(game.opponentOf(source.player)).some(pk => isExOrV(game, game.topCard(pk)));
                 return hasEx ? null : '相手の場に「ポケモンex・V」がいないので、ワザが使えません';
             }
         }

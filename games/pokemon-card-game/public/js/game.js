@@ -789,10 +789,19 @@ export default class Game {
         this.turnState.energyAttached = true;
         this.log(`${player.name}は${this.topCard(target).name}に${this.cardName(inst)}をつけた`);
         this.event('energy', { player: player.id, pokemon: target.id, energyType: this.cardOf(inst).energyType ?? null });
-        // 特殊エネルギーの「手札からつけたとき」と、ほかのカードの「エネルギーがついたとき」
+        this.runAttachFromHandEffects(player, target, inst);
+    }
+
+    // 特殊エネルギーの「手札からつけたとき」と、ほかのカードの「エネルギーがついたとき」
+    runAttachFromHandEffects(player, pokemon, inst) {
         const card = this.cardOf(inst);
-        if (card.onAttach && !(!card.basic && this.specialEnergyNullified())) this.runNext(() => this.withSource({ player, kind: 'energy', card, pokemon: target }, () => card.onAttach(this, player, target, inst)));
-        this.runNext(() => this.hookAll('onAttachEnergy', player, target, inst));
+        if (card.onAttach && !(!card.basic && this.specialEnergyNullified())) this.runNext(() => this.withSource({ player, kind: 'energy', card, pokemon }, () => card.onAttach(this, player, pokemon, inst)));
+        this.runNext(() => this.hookAll('onAttachEnergy', player, pokemon, inst));
+    }
+
+    // カードの効果で手札のエネルギーをつけたあと（版2までは、何も起きないまま）
+    afterAttachFromHand(player, pokemon, inst) {
+        if (this.followsCardText) this.runAttachFromHandEffects(player, pokemon, inst);
     }
 
     playTrainer(player, uid, targetId) {
@@ -1547,7 +1556,7 @@ export default class Game {
     }
 
     // エネルギーを1枚ずつ、条件に合う自分のポケモンにつける（つけ先が1匹だけなら自動）
-    attachAnyWay(player, energies, filter, purpose) {
+    attachAnyWay(player, energies, filter, purpose, { fromHand = false } = {}) {
         const steps = energies.map(inst => () => {
             const targets = this.inPlay(player).filter(filter);
             if (targets.length === 0) {
@@ -1557,6 +1566,7 @@ export default class Game {
             const attach = target => {
                 target.energies.push(inst);
                 this.log(`${this.topCard(target).name}に${this.cardName(inst)}をつけた`);
+                if (fromHand) this.afterAttachFromHand(player, target, inst);
             };
             if (targets.length === 1) {
                 attach(targets[0]);

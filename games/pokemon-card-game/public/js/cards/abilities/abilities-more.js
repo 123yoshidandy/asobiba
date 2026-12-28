@@ -55,6 +55,7 @@ export const ABILITY_EFFECTS = {
             const attach = target => {
                 game.removeCard(player.hand, energy);
                 game.attachFromOutside(target, energy);
+                game.afterAttachFromHand(player, target, energy);
             };
             if (targets.length === 1) {
                 attach(targets[0]);

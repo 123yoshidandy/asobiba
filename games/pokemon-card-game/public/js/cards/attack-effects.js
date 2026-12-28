@@ -394,8 +394,10 @@ rule(/^このポケモンについているエネルギーを(\d+)個選び、�
 rule(/^このポケモンについているエネルギーを(\d+)個選び、ベンチポケモンにつけ替える$/, m => after(ctx => {
     const { game, player, attacker } = ctx;
     if (player.bench.length === 0) return;
-    const steps = Array.from({ length: Math.min(Number(m[1]), attacker.energies.length) }, () => () => {
-        if (attacker.energies.length === 0) return;
+    const n = Math.min(Number(m[1]), attacker.energies.length);
+    const move = chosen => game.runNext(...chosen.map(energy => () => {
+        const inst = energy ?? attacker.energies[0];
+        if (!inst) return;
         game.promptPokemon({
             player,
             pokemon: player.bench,
@@ -403,10 +405,25 @@ rule(/^このポケモンについているエネルギーを(\d+)個選び、�
             max: 1,
             title: 'エネルギーをつけ替えるベンチポケモンを選ぶ',
             purpose: 'energy-switch-target',
-            callback: ([target]) => game.moveEnergy(attacker, target, attacker.energies[0])
+            callback: ([target]) => game.moveEnergy(attacker, target, inst)
         });
+    }));
+    // 版3から、つけ替えるエネルギーを選ぶ（版2までは、先につけたものから）
+    const choose = game.followsCardText && n < attacker.energies.length && new Set(attacker.energies.map(inst => inst.id)).size > 1;
+    if (!choose) {
+        move(Array.from({ length: n }, () => null));
+        return;
+    }
+    game.promptCards({
+        player,
+        cards: attacker.energies,
+        min: n,
+        max: n,
+        title: `つけ替えるエネルギーを${n}個選ぶ`,
+        purpose: 'discard-own-energy',
+        cpuAnswer: () => Array.from({ length: n }, (_, index) => index),
+        callback: move
     });
-    game.runNext(...steps);
 }));
 rule(/^このポケモンをベンチポケモンと入れ替える$/, () => after(ctx => ctx.game.promptSwitchOwnActive(ctx.player, 'switch')));
 rule(/^のぞむなら、このポケモンをベンチポケモンと入れ替える$/, () => after(ctx => ctx.game.promptSwitchOwnActive(ctx.player, 'switch', { optional: true })));
@@ -530,7 +547,7 @@ rule(/^相手のバトルポケモンをベンチポケモンと入れ替える$
         max: 1,
         title: 'バトル場に出すポケモンを選ぶ',
         purpose: 'forced-switch',
-        callback: ([target]) => game.switchActive(opponent, target)
+        callback: ([target]) => { ctx.switchedIn = target; game.switchActive(opponent, target); }
     });
 }));
 rule(/^相手のベンチポケモンを1匹選び、バトルポケモンと入れ替える$/, () => after(ctx => {
@@ -544,10 +561,14 @@ rule(/^相手のベンチポケモンを1匹選び、バトルポケモンと入
         max: 1,
         title: 'バトル場に呼び出す相手のポケモンを選ぶ',
         purpose: 'boss-target',
-        callback: ([target]) => game.switchActive(opponent, target)
+        callback: ([target]) => { ctx.switchedIn = target; game.switchActive(opponent, target); }
     });
 }));
-rule(/^新しく出てきたポケモンに(\d+)ダメージ$/, m => after(ctx => { if (ctx.opponent.active) ctx.game.dealAttackDamage(ctx, ctx.opponent.active, Number(m[1])); }));
+rule(/^新しく出てきたポケモンに(\d+)ダメージ$/, m => after(ctx => {
+    // 版3から、入れ替わらなかったときは、新しく出てきたポケモンがいない
+    if (ctx.game.followsCardText && !ctx.switchedIn) return;
+    if (ctx.opponent.active) ctx.game.dealAttackDamage(ctx, ctx.opponent.active, Number(m[1]));
+}));
 rule(/^相手の手札からオモテを見ないで(\d+)枚選び、トラッシュする$/, m => after(ctx => ctx.game.discardRandomFromHand(ctx.opponent, Number(m[1]))));
 rule(/^相手は相手自身の手札を(\d+)枚選び、トラッシュする$/, m => after(ctx => {
     const { game, opponent } = ctx;

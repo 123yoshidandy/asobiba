@@ -94,7 +94,7 @@ function attachFromHand(ctx, filter, max, title) {
         cpuAnswer: () => indicesUpTo(n),
         callback: selected => {
             selected.forEach(inst => game.removeCard(player.hand, inst));
-            game.attachAnyWay(player, selected, () => true, 'attach-energy-target');
+            game.attachAnyWay(player, selected, () => true, 'attach-energy-target', { fromHand: true });
         }
     });
 }
@@ -848,6 +848,7 @@ export const ATTACK_OVERRIDES = {
                     callback: ([target]) => {
                         game.removeCard(player.hand, inst);
                         game.attachFromOutside(target, inst);
+                        game.afterAttachFromHand(player, target, inst);
                         game.heal(target, 120);
                     }
                 })

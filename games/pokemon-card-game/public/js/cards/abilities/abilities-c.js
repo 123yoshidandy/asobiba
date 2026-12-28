@@ -150,7 +150,9 @@ function attachFromHand(game, player, pokemon, inst) {
     pokemon.energies.push(inst);
     game.log(`${player.name}は${game.topCard(pokemon).name}に${game.cardName(inst)}をつけた`);
     const card = game.cardOf(inst);
-    if (card.onAttach) game.runNext(() => card.onAttach(game, player, pokemon, inst));
+    // 版3から、特殊エネルギーの効果がなくなっている間は「つけたとき」も起きない
+    const nullified = game.followsCardText && !card.basic && game.specialEnergyNullified();
+    if (card.onAttach && !nullified) game.runNext(() => card.onAttach(game, player, pokemon, inst));
     game.runNext(() => game.hookAll('onAttachEnergy', player, pokemon, inst));
 }
 

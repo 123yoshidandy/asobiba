@@ -445,6 +445,7 @@ export const ABILITY_EFFECTS = {
             const finish = (inst, target) => {
                 game.removeCard(player.hand, inst);
                 game.attachFromOutside(target, inst);
+                game.afterAttachFromHand(player, target, inst);
                 game.draw(player, 2);
             };
             game.promptCards({
@@ -779,6 +780,30 @@ export const ABILITY_EFFECTS = {
             onKnockout: (game, source, pokemon, player, { byAttack }) => {
                 const card = game.topCard(pokemon);
                 if (player !== source.player || !byAttack || card.stage !== 0 || !isV(card) || game.current === player.id) return;
+                if (game.followsCardText) {
+                    // 版3から：使うかどうかと、どの基本エネルギーをつけ替えるかを選ぶ（きぜつしたポケモンのカードがトラッシュに行ったあとで）
+                    const basics = pokemon.energies.filter(item => game.cardOf(item).basic);
+                    if (basics.length === 0) return;
+                    game.runNext(() => {
+                        const candidates = basics.filter(item => player.discard.includes(item));
+                        if (candidates.length === 0 || game.inPlay(player).length === 0) return;
+                        game.promptCards({
+                            player,
+                            cards: candidates,
+                            min: 0,
+                            max: 1,
+                            title: 'ねがいのかけはし：つけ替える基本エネルギーを選ぶ（使わないなら選ばない）',
+                            purpose: 'knockout-energy',
+                            cpuAnswer: () => [0],
+                            callback: ([inst]) => {
+                                if (!inst) return;
+                                game.removeCard(player.discard, inst);
+                                pickPokemon(game, player, game.inPlay(player), `${game.cardName(inst)}をつけ替えるポケモンを選ぶ`, 'energy-switch-target', target => game.attachFromOutside(target, inst));
+                            }
+                        });
+                    });
+                    return;
+                }
                 const inst = pokemon.energies.find(item => game.cardOf(item).basic);
                 const targets = game.inPlay(player).filter(other => other !== pokemon);
                 if (!inst || targets.length === 0) return;

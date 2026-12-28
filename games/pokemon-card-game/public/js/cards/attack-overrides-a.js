@@ -1380,7 +1380,7 @@ export const ATTACK_OVERRIDES = {
                 cpuAnswer: () => indicesUpTo(energies.length),
                 callback: selected => {
                     selected.forEach(inst => game.removeCard(player.hand, inst));
-                    game.attachAnyWay(player, selected, () => true, 'attach-energy-target');
+                    game.attachAnyWay(player, selected, () => true, 'attach-energy-target', { fromHand: true });
                 }
             });
         }
@@ -1490,6 +1490,7 @@ export const ATTACK_OVERRIDES = {
                     selected.forEach(inst => {
                         game.removeCard(player.hand, inst);
                         game.attachFromOutside(attacker, inst);
+                        game.afterAttachFromHand(player, attacker, inst);
                     });
                     count();
                 }

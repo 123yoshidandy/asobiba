@@ -236,6 +236,7 @@ function attachFromHand(ctx, filter, where, then = () => {}) {
             const attach = target => {
                 game.removeCard(player.hand, inst);
                 game.attachFromOutside(target, inst);
+                game.afterAttachFromHand(player, target, inst);
                 then(target);
             };
             if (targets.length === 1) {
@@ -703,7 +704,11 @@ export const ATTACK_OVERRIDES = {
         after: ctx => attachFromHand(ctx, card => card.kind === 'energy', () => [ctx.attacker], () => ctx.game.heal(ctx.attacker, 60))
     },
     'シェイミ/ピンポイントダイブ': {
-        after: ctx => damageChosen(ctx, ctx.opponent.bench.filter(pokemon => isEx(ctx.game.topCard(pokemon))), 1, 60)
+        after: ctx => damageChosen(ctx, ctx.opponent.bench.filter(pokemon => {
+            // 「ポケモンex・V」は V もふくむ（版2までの対局は ex だけ）
+            const card = ctx.game.topCard(pokemon);
+            return isEx(card) || (ctx.game.followsCardText && ['v', 'vmax', 'vstar', 'vunion'].includes(card.rule));
+        }), 1, 60)
     },
     'クイタラン/なめやきファイヤー': {
         after: ctx => {
@@ -1842,7 +1847,7 @@ export const ATTACK_OVERRIDES = {
                 cpuAnswer: () => indicesUpTo(n),
                 callback: selected => {
                     selected.forEach(inst => game.removeCard(player.hand, inst));
-                    game.attachAnyWay(player, selected, () => true, 'attach-energy-target');
+                    game.attachAnyWay(player, selected, () => true, 'attach-energy-target', { fromHand: true });
                 }
             });
         }

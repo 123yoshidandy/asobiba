@@ -59,6 +59,53 @@ describe('カードの文どおりの動き', () => {
         expect(game.hasPlayerEffect(player, 'legacyEnergyUsed')).toBe(true);
     });
 
+    it('災いの雪山：カードの効果で手札からエネルギーをつけたときも、ダメカンがのる（版2の対局は前のまま）', () => {
+        [[RULES_VERSION, 20], [2, 0]].forEach(([rules, damage]) => {
+            const { game, me } = midGame(rules);
+            const player = arrange(game, me, { active: { id: C.pikachu }, hand: [ID('災いの雪山'), LIGHTNING], deck: FILLER });
+            game.applyCommand(me, { type: 'playTrainer', uid: player.hand[0].uid });
+            const inst = player.hand[0];
+            game.run(null, () => {
+                game.removeCard(player.hand, inst);
+                game.attachAnyWay(player, [inst], () => true, 'attach-energy-target', { fromHand: true });
+            });
+            expect(player.active.damage).toBe(damage);
+        });
+    });
+
+    it('入れ替える相手がいないときは、「新しく出てきたポケモン」へのダメージはない（版2の対局は前のまま）', () => {
+        [[RULES_VERSION, 0], [2, 30]].forEach(([rules, damage]) => {
+            const { game, me, opp } = midGame(rules);
+            const player = arrange(game, me, { active: { id: C.pikachu }, deck: FILLER });
+            const opponent = arrange(game, opp, { active: { id: C['mega-charizard-y-ex'] }, bench: [], deck: FILLER });
+            const effect = compileAttackText('相手のバトルポケモンをベンチポケモンと入れ替える。新しく出てきたポケモンに30ダメージ。');
+            const ctx = { game, player, opponent, attacker: player.active, defender: opponent.active, damage: 0 };
+            game.run(null, () => effect.after(ctx));
+            expect(opponent.active.damage).toBe(damage);
+        });
+    });
+
+    it('ねがいのかけはし：エネルギーは自動でつけ替えず、使うかを選べる（版2の対局は前のまま）', () => {
+        [[RULES_VERSION, true], [2, false]].forEach(([rules, stays]) => {
+            const { game, me, opp } = midGame(rules);
+            const attacker = arrange(game, me, { active: { id: C.pikachu }, deck: FILLER });
+            const player = arrange(game, opp, { active: { id: ID('ジラーチV'), energies: [LIGHTNING], damage: 999 }, bench: [C.pikachu], deck: FILLER });
+            game.currentAttack = { player: attacker };
+            game.resolvingAttack = true;
+            game.run(null, () => game.checkKnockouts());
+            expect(player.discard.some(inst => inst.id === LIGHTNING)).toBe(stays);
+        });
+    });
+
+    it('「ポケモンex・V」を相手にする特性は、V もふくむ（版2の対局は前のまま）', () => {
+        [[RULES_VERSION, false], [2, true]].forEach(([rules, blocked]) => {
+            const { game, me, opp } = midGame(rules);
+            const player = arrange(game, me, { active: { id: ID('ケッキングex') }, deck: FILLER });
+            arrange(game, opp, { active: { id: ID('ジラーチV') }, deck: FILLER });
+            expect(Boolean(game.hookAny('blockAttack', player, player.active))).toBe(blocked);
+        });
+    });
+
     it('まっちゃスピン：ワザの効果を受けないポケモンには、ダメカンをのせない', () => {
         const { game, me, opp } = midGame();
         const player = arrange(game, me, { active: resolveCardId('M5-006') });

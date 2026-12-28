@@ -91,7 +91,7 @@ CPU がつけ先を選ぶときの目安は `cpuTarget: (game, player, pokemon) 
 | allowEarlyEvolve | player, target, card | true | 最初の番や、出したばかりの番でも進化できる |
 | suppressAbility | pokemon | true | そのポケモンの特性がなくなる（下の注意を参照） |
 | suppressTool | pokemon | true | そのポケモンのどうぐの効果がなくなる（スタジアムだけが書ける） |
-| onAttachEnergy | player, pokemon, inst | なし | 手札からエネルギーをつけた後 |
+| onAttachEnergy | player, pokemon, inst | なし | 手札からエネルギーをつけた後（カードの効果でつけたときは game.afterAttachFromHand を呼ぶ） |
 | onTurnEnd | player（番を終える人） | なし | 番の終わり（ポケモンチェックの前） |
 | poisonDamage / burnDamage | pokemon | 足す数 | ポケモンチェックの、どく・やけどのダメージ |
 | doubleHeal | pokemon | true | 回復するHPが2倍になる |

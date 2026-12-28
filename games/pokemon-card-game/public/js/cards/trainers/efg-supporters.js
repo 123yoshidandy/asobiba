@@ -733,6 +733,7 @@ export const TRAINER_EFFECTS = {
                         then: target => selected.forEach(inst => {
                             game.removeCard(player.hand, inst);
                             game.attachFromOutside(target, inst);
+                            game.afterAttachFromHand(player, target, inst);
                         })
                     });
                 }
@@ -1220,6 +1221,7 @@ export const TRAINER_EFFECTS = {
                         if (!player.active) return;
                         game.removeCard(player.hand, inst);
                         game.attachFromOutside(player.active, inst);
+                        game.afterAttachFromHand(player, player.active, inst);
                     }
                 });
             };
