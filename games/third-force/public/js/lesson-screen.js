@@ -10,6 +10,10 @@ import { normalizeTactic } from './rules.js';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
+// 合格できなかったときの1文目。引き分けは、どちらの陣地も削り合った場合もある
+export const verdictText = (tally) => (tally.winner !== null ? '負け。'
+    : tally.ownRaids === 0 ? '引き分け。敵の陣地を削れていません。' : '引き分け。陣地の体力が同じでした。');
+
 /**
  * deps: { edit(tactic, lessonId), play(options), finish(tactic), leave(), sound(name) }
  *   finish は、作った戦術を保存して勝ち抜きへ進む。保存できなければ理由の文を返す
@@ -53,7 +57,7 @@ export function createLessonScreen({ edit, play, finish, leave, sound }) {
         const last = LESSONS.indexOf(lesson) === LESSONS.length - 1;
         const { lines } = summarize([tally], tactic);
         const reasons = won ? [lesson.why] : [
-            tally.winner === null ? '引き分け。敵の陣地を削れていません。' : '負け。',
+            verdictText(tally),
             // 陣地に届かなかったことがあれば、それを先に伝える
             lines.find((t) => t.includes('陣地を削れない') || t.includes('敵陣に着けなかった')) ?? lines[0] ?? '案内の「直す所」をもう一度確かめよう。'
         ];

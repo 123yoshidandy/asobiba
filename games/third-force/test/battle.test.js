@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createBattle, step, runBattle, hashBattle, advanceTo, summaryOf, ENGINE_VERSION } from '../public/js/battle.js';
-import { createMatch, applyCommand, replay, recordOf, battleFromRecord, endedByTime, resultTitle } from '../public/js/match.js';
+import { createMatch, applyCommand, replay, recordOf, battleFromRecord, endedByTime, resultTitle, timeNote } from '../public/js/match.js';
 import { BUILTIN } from '../public/js/cpu-tactics.js';
 import { emptyTactic, normalizeTactic, defaultArms } from '../public/js/rules.js';
 import { HEIGHT, MAX_TICKS, START_MONEY, ARMS } from '../public/js/arms.js';
@@ -218,5 +218,13 @@ describe('結果の見出し', () => {
         expect(resultTitle({ winner: 1 }, { watching: false, mySide: 0, names })).toBe('敗北');
         expect(resultTitle({ winner: 0 }, { watching: true, mySide: 0, names })).toBe('あおの勝ち');
         expect(resultTitle({ winner: null }, { watching: true, mySide: 0, names })).toBe('引き分け');
+    });
+});
+
+describe('時間切れの理由の文', () => {
+    it('引き分けのときは、多い方の勝ちと書かない', () => {
+        expect(timeNote({ time: MAX_TICKS, life: [900, 1000], winner: 1 })).toContain('体力の多い方の勝ち');
+        expect(timeNote({ time: MAX_TICKS, life: [900, 900], winner: null })).toContain('引き分け');
+        expect(timeNote({ time: 1200, life: [100, 0], winner: 0 })).toBe('');
     });
 });

@@ -45,6 +45,10 @@ export const recordOf = (match) => ({ engine: match.engine, seed: match.seed, ta
 // 打ち切りで決着したか（どちらの体力も残っている）。結果の画面で理由を添える
 export const endedByTime = (summary) => summary.time >= MAX_TICKS && summary.life.every((life) => life > 0);
 
+// 体力の行の頭に添える、打ち切りの理由
+export const timeNote = (summary) => (!endedByTime(summary) ? ''
+    : summary.winner === null ? '時間切れ（体力が同じで引き分け）　' : '時間切れ（体力の多い方の勝ち）　');
+
 // 記録から対戦を作る。記録の版の計算で流す。知らない版は作らない
 export function battleFromRecord(record) {
     if (!supportsEngine(record.engine)) throw new Error('この版では再現できない記録です');

@@ -5,7 +5,7 @@
  */
 
 import { createBattle, step, advanceTo, summaryOf, ENGINE_VERSION, supportsEngine } from './battle.js';
-import { battleFromRecord, endedByTime, resultTitle } from './match.js';
+import { battleFromRecord, resultTitle, timeNote } from './match.js';
 import { TICKS_PER_SECOND, MAX_TICKS } from './arms.js';
 import { emptyTactic, normalizeTactic } from './rules.js';
 import { lineText, firedText, actText } from './rules-text.js';
@@ -328,7 +328,7 @@ function showResult(s) {
     const watching = mode === 'watch' || mode === 'replay' || run.spectator;
     title.textContent = resultTitle(s, { watching, mySide, names });
     title.classList.toggle('win', s.winner === mySide && mode !== 'watch' && !run.spectator);
-    $('result-life').textContent = `${endedByTime(s) ? '時間切れ（体力の多い方の勝ち）　' : ''}${names[mySide]} ${Math.max(0, s.life[mySide])}　・　${names[1 - mySide]} ${Math.max(0, s.life[1 - mySide])}`;
+    $('result-life').textContent = `${timeNote(s)}${names[mySide]} ${Math.max(0, s.life[mySide])}　・　${names[1 - mySide]} ${Math.max(0, s.life[1 - mySide])}`;
     $('result-mark').textContent = run.markNote ?? '';
     $('result-mark').hidden = !run.markNote;
     const st = s.stats;

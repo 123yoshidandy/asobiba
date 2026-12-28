@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { LESSONS, LESSONS_KEY, passes, loadDone, markDone, nextLesson, lessonEntry } from '../public/js/lessons.js';
 import { normalizeTactic } from '../public/js/rules.js';
 import { lineText } from '../public/js/rules-text.js';
-import { createLessonScreen } from '../public/js/lesson-screen.js';
+import { createLessonScreen, verdictText } from '../public/js/lesson-screen.js';
 
 const data = new Map();
 globalThis.localStorage = {
@@ -77,5 +77,13 @@ describe('「最初に戻す」を確かめるかどうか', () => {
         const lesson = LESSONS[0];
         expect(screen.edited(lesson.id, structuredClone(lesson.start))).toBe(false);
         expect(screen.edited(lesson.id, structuredClone(lesson.solution))).toBe(true);
+    });
+});
+
+describe('合格できなかったときの文', () => {
+    it('引き分けは、敵の陣地を削れたかで言い分ける', () => {
+        expect(verdictText({ winner: 1, ownRaids: 0 })).toBe('負け。');
+        expect(verdictText({ winner: null, ownRaids: 0 })).toBe('引き分け。敵の陣地を削れていません。');
+        expect(verdictText({ winner: null, ownRaids: 2 })).toBe('引き分け。陣地の体力が同じでした。');
     });
 });
