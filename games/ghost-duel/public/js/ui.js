@@ -444,6 +444,8 @@ class UI {
     // 気をつけることの知らせ
     notice(view) {
         if (view.over || view.phase !== 'play' || view.you === null) return '';
+        // 出口に着いた良いおばけは、選ぶまでボタンが出ないので、知らせる
+        if (view.myTurn && view.moves.some(m => m.to < 0)) return '出口の良いおばけを選ぶと、外へ出せます';
         const foeExit = EXITS[1 - view.you].some(c => view.board[c] >= 0 && view.pieces[view.board[c]].seat !== view.you);
         if (foeExit) return '相手が、こちらの角の出口にいます';
         if (view.lost[1 - view.you].bad === GOODS - 1) return 'あと1体、悪いおばけを取ると負けです';
@@ -465,7 +467,8 @@ class UI {
         const setupGhosts = new Map();
         if (view.phase === 'setup') {
             [0, 1].forEach(seat => zoneOf(seat).forEach((c, i) => {
-                let type = null;
+                // 終局のあとの見返しでは、相手の正体も開く
+                let type = this.view.over ? this.view.pieces[seat * EACH + i]?.type ?? null : null;
                 if (seat === view.you) {
                     const good = view.setup ? view.setup.includes(i) : this.picks.has(i);
                     type = good ? GOOD : BAD;
@@ -546,8 +549,10 @@ class UI {
                 Motion.hold(SLIDE_MS + 120);
             }
             if (moved.captured !== null) {
-                const got = moved.seat === view.you ? '取りました' : '取られました';
-                this.toast(`${typeName(moved.capturedType)}を${got}`);
+                // 観戦している人には、だれが取ったかを言う
+                const got = view.you === null ? `${view.players[moved.seat].name}が${typeName(moved.capturedType)}を取りました`
+                    : `${typeName(moved.capturedType)}を${moved.seat === view.you ? '取りました' : '取られました'}`;
+                this.toast(got);
             }
         }
         const last = fresh.at(-1);
