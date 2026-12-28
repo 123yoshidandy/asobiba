@@ -325,7 +325,8 @@ dialog h2:focus-visible { outline: none; }
 .result-list li.mine .r-name { color: var(--accent); }
 .result-list li.winner { box-shadow: inset 0 0 0 2px var(--gold); }
 .r-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 800; }
-.r-rounds { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; color: var(--muted); font-size: 12.5px; }
+/* 回が増えても内訳を全部見せる（折り返す。長い名前のほうを縮める） */
+.r-rounds { flex: 1 1 0; min-width: 7em; overflow-wrap: anywhere; line-height: 1.4; text-align: right; color: var(--muted); font-size: 12.5px; }
 .r-score { min-width: 36px; text-align: right; font-size: 22px; }
 
 /* ラウンドの得点の内訳 */
