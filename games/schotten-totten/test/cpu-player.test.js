@@ -62,7 +62,8 @@ describe('CPU', () => {
         expect(easy.wins[0]).toBeGreaterThan(easy.wins[1] * 4);
         const strong = runMatches({ games: 200, a: 'strong', b: 'normal' });
         expect(strong.stuck).toBe(0);
-        expect(strong.wins[0]).toBeGreaterThan(strong.wins[1]);
+        // 測った勝率 約67% から、200局の誤差の幅（約±6.5）を引いた所
+        expect(strong.wins[0]).toBeGreaterThanOrEqual(122);
     });
 
     it('旧い強さの id を、やさしい・ふつう・つよいに読み替える', () => {
