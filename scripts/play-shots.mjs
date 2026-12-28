@@ -16,7 +16,7 @@ import { join, dirname, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { gameConfig, resolveFile, startChrome, settle, call } from './layout-check.mjs';
-import { SIZES } from './layout-check-rules.mjs';
+import { SIZES, findRect, START_WORDS } from './layout-check-rules.mjs';
 import { findSave, buildSave, titleSizes } from './end-check-rules.mjs';
 import { LEVELS, RESUME, FINAL, RESULT, NEXT_TEXT, STORAGE_EXPR, simulate, prepare, visibleExpr, clickExpr } from './end-check.mjs';
 import { RATIOS, SCREENS, parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, changedItems, newMarks, needsSecondPress, hintNote, simulationNote, SHEET, sheetPages, PORTAL, cardProblems, screenSmallNote, motionNote, motionProblems, REVEAL_SELECTOR, REVEAL_SELECTORS, REVEAL_KINDS, REVEAL_LEVEL, revealKind, revealLabel, revealSummary, tapProblems } from './play-shots-rules.mjs';
@@ -343,16 +343,6 @@ function readMarks() {
         const name = classes.split(/\s+/).filter((c) => word.test(c)).map((c) => `.${c}`).join('') || `#${el.id}`;
         return { name, key: `${el.tagName} ${el.id} ${classes} ${el.textContent.trim().slice(0, 20)}` };
     });
-}
-
-// 最初に見つかる、見えている要素の範囲。セレクタになければ、文言の合うボタン
-function findRect(selectors, text) {
-    const shown = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
-    const found = selectors.flatMap((s) => [...document.querySelectorAll(s)]).find(shown)
-        ?? [...document.querySelectorAll('button')].find((b) => shown(b) && new RegExp(text).test(b.textContent.trim()));
-    if (!found) return null;
-    const { left, right, top, bottom } = found.getBoundingClientRect();
-    return { left, right, top, bottom };
 }
 
 // くわしい設定を開く。なければ false
@@ -780,7 +770,7 @@ async function shootGame(chrome, baseUrl, game, out, viewport = null) {
             }
             await sleep(200);
         }
-        if (!await waitFor(() => evaluate(clickExpr(config.selectors.start, '開始|スタート|はじめる|始める')), 5000)) {
+        if (!await waitFor(() => evaluate(clickExpr(config.selectors.start, START_WORDS)), 5000)) {
             add('-', '撮れない：開始のボタンが見つからない');
             return rows;
         }
@@ -933,7 +923,7 @@ const ONLINE_BUTTON = `(document.querySelector('#online-button, [data-online-ent
 async function shootTitle(page, config, { add, shot, size }) {
     await page.open('');
     await page.evaluate(call(settle, 4000));
-    const start = () => page.evaluate(call(findRect, config.selectors.start, '開始|スタート|はじめる|始める'));
+    const start = () => page.evaluate(call(findRect, config.selectors.start, START_WORDS));
     const note = async () => (config.noStart ? '開始のボタンがないゲーム' : startNote(await start(), size));
     const closed = await note();
     const more = await page.evaluate(`Boolean(document.querySelector('details.more-settings'))`);
@@ -997,7 +987,7 @@ async function shootLobby(page, config, { add, shot, size }, wsUrl) {
 async function shootFirst(page, config, { add, shot, size }, game) {
     await page.open('');
     await page.evaluate(call(settle, 4000));
-    if (!await page.waitFor(() => page.evaluate(clickExpr(config.selectors.start, '開始|スタート|はじめる|始める')), 5000)) return add('はじめの案内', '撮れない：開始のボタンが見つからない');
+    if (!await page.waitFor(() => page.evaluate(clickExpr(config.selectors.start, START_WORDS)), 5000)) return add('はじめの案内', '撮れない：開始のボタンが見つからない');
     const guide = () => page.evaluate(call(measureGuide));
     const step = () => page.evaluate(`(() => { const r = JSON.parse(localStorage.getItem(${JSON.stringify(`${game}.firstSteps`)}) ?? 'null'); return r === 'done' ? 99 : r?.step ?? 0; })()`);
     const record = async (scene, name, extra) => {
@@ -1089,7 +1079,7 @@ async function shootReveal(page, config, { add, shot }, game) {
     await page.evaluate(call(settle, 4000));
     if (!await page.evaluate(`Boolean(document.querySelector(${JSON.stringify(selector)}))`)) return none(`撮らない：演出の要素（${selector}）がない`);
     for (const button of BEFORE_START[game] ?? []) await page.evaluate(`document.querySelector(${JSON.stringify(button)})?.click()`);
-    if (!await page.waitFor(() => page.evaluate(clickExpr(config.selectors.start, '開始|スタート|はじめる|始める')), 5000)) return none('撮れない：開始のボタンが見つからない');
+    if (!await page.waitFor(() => page.evaluate(clickExpr(config.selectors.start, START_WORDS)), 5000)) return none('撮れない：開始のボタンが見つからない');
     // 途中の局面から始める。作れなければ、始めたところから進める
     let note = '始めた所から';
     const save = await page.waitFor(async () => findSave(await page.evaluate(STORAGE_EXPR)), 6000);

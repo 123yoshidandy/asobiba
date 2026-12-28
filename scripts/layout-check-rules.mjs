@@ -31,6 +31,7 @@ export const KINDS = {
     'console-error': { level: 'fail', label: 'コンソールのエラー' },
     'request-failed': { level: 'fail', label: '読み込みの失敗' },
     missing: { level: 'fail', label: '要素がない' },
+    'start-below': { level: 'warn', label: '開いた直後に開始のボタンが画面の下にはみ出す（中）' },
     offscreen: { level: 'fail', label: '画面の外で届かない' },
     small: { level: 'fail', label: `高さ ${MIN_TAP}px 未満` },
     'tap-size': { level: 'warn', label: `高さ ${GOOD_TAP}px 未満` },
@@ -46,6 +47,35 @@ export const KINDS = {
 export const ROLE_LABELS = { portal: '一覧へのリンク', bgm: 'BGM の切り替え', start: '開始のボタン', help: '遊び方のボタン', resume: '「続きから」' };
 
 export const issue = (phase, kind, message) => ({ phase, kind, level: KINDS[kind]?.level ?? 'fail', message });
+
+// ---- タイトルの開始のボタン（play-shots.mjs と共通）
+
+// セレクタになければ、この文言のボタン
+export const START_WORDS = '開始|スタート|はじめる|始める';
+
+// ページの中で呼ぶ。最初に見つかる、見えている要素の範囲。セレクタになければ、文言の合うボタン
+export function findRect(selectors, text) {
+    const shown = (el) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+    const found = selectors.flatMap((s) => [...document.querySelectorAll(s)]).find(shown)
+        ?? [...document.querySelectorAll('button')].find((b) => shown(b) && new RegExp(text).test(b.textContent.trim()));
+    if (!found) return null;
+    const { left, right, top, bottom } = found.getBoundingClientRect();
+    return { left, right, top, bottom };
+}
+
+// タイトルの開始のボタン（rect。見つからなければ null）が、画面の中にあるかの備考
+export function startNote(rect, viewport) {
+    if (!rect) return '開始のボタンが見つからない';
+    const out = [['下', rect.bottom - viewport.height], ['上', -rect.top], ['右', rect.right - viewport.width], ['左', -rect.left]]
+        .filter(([, px]) => px > 1).map(([side, px]) => `${side}に ${Math.round(px)}px`);
+    return out.length > 0 ? `開始のボタンが画面の外（${out.join('、')}）` : '開始のボタンは画面の中';
+}
+
+// タイトルを開いた直後（くわしい設定は閉じたまま）に、開始のボタンの下端が画面の外なら指摘する。送れば届いても指摘する。見つからないのは missing が出す
+export function evaluateStart(rect, viewport) {
+    if (!rect || rect.bottom - viewport.height <= EDGE) return [];
+    return [issue('title', 'start-below', `開始のボタンが画面の下に ${Math.round(rect.bottom - viewport.height)}px（${viewport.width}×${viewport.height}）`)];
+}
 
 // 引数を読む。games が空なら全部
 export function parseArgs(argv) {
@@ -264,9 +294,9 @@ export function formatMarkdown(results, { full = false } = {}) {
         for (const [kind, n] of s.warnings) lines.push(`| ${KINDS[kind]?.label ?? kind}（${kind}） | ${n} |`);
         lines.push('');
     }
-    // 注意だけの組は件数が多い（押す場所の高さ）ので、表には NG と参考だけを出す。full ですべて出す
+    // 注意だけの組は件数が多い（押す場所の高さ）ので、表には NG と参考と、開始のボタンのはみ出しだけを出す。full ですべて出す
     const rows = [...results]
-        .filter((r) => full || r.status === 'fail' || r.status === 'info')
+        .filter((r) => full || r.status === 'fail' || r.status === 'info' || r.issues.some((item) => item.kind === 'start-below'))
         .sort((a, b) => (a.game < b.game ? -1 : a.game > b.game ? 1 : Object.keys(SIZES).indexOf(a.size) - Object.keys(SIZES).indexOf(b.size)));
     if (rows.length > 0) {
         lines.push('## ゲームごと', '', '| ゲーム | 大きさ | 結果 | 音（ON / OFF） | 理由 |', '|---|---|---|---|---|');

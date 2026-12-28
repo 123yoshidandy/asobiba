@@ -24,7 +24,7 @@ import { launchChrome } from '../packages/netplay-kit/tools/chrome.mjs';
 import { listGames, publicDirOf } from './lib/games.mjs';
 import { startStaticServer } from './lib/static-server.mjs';
 import {
-    SIZES, parseArgs, sizeNames, primaryOrientation, isInfoOnly, shardGames, evaluateTitle, evaluatePlay, evaluateAudio,
+    SIZES, parseArgs, sizeNames, primaryOrientation, isInfoOnly, shardGames, evaluateTitle, evaluateStart, findRect, START_WORDS, evaluatePlay, evaluateAudio,
     resultStatus, issue, formatMarkdown, summarize, KINDS
 } from './layout-check-rules.mjs';
 import { measurePage, measureTable, SMALL_TAP, measureSmallText, smallTextSummary, SMALL_TEXT_PX } from './layout-measure.mjs';
@@ -447,6 +447,7 @@ async function checkOne(chrome, baseUrl, config, sizeName, { out, timeout, infoO
         if (measure) measures.title = await evaluate(call(measurePage, SMALL_TAP));
         await noteSmallText();
         issues.push(...evaluateTitle(title, { roles: titleRoles, optional }));
+        if (size.mobile && !config.noStart) issues.push(...evaluateStart(await evaluate(call(findRect, config.selectors.start, START_WORDS)), size));
         issues.push(...takeErrors());
         if (issues.some((item) => item.level === 'fail')) await shoot('title');
 

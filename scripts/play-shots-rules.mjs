@@ -1,4 +1,6 @@
 // 対局の途中と終局の画面を撮る（scripts/play-shots.mjs）の、ブラウザを使わない部分。テストは scripts/play-shots.test.mjs
+
+export { startNote } from './layout-check-rules.mjs';
 import { seatOf } from './end-check-rules.mjs';
 import { createGame, advanceTo } from '../games/loop-land/public/js/game.js';
 
@@ -633,14 +635,6 @@ export function toastProblems({ toast, board }, viewport) {
         if (across > OVERLAP && down > OVERLAP) problems.push(`知らせが盤に重なる（縦 ${Math.round(down)}px）`);
     }
     return problems;
-}
-
-// タイトルの開始のボタン（rect。見つからなければ null）が、画面の中にあるかの備考
-export function startNote(rect, viewport) {
-    if (!rect) return '開始のボタンが見つからない';
-    const out = [['下', rect.bottom - viewport.height], ['上', -rect.top], ['右', rect.right - viewport.width], ['左', -rect.left]]
-        .filter(([, px]) => px > 1).map(([side, px]) => `${side}に ${Math.round(px)}px`);
-    return out.length > 0 ? `開始のボタンが画面の外（${out.join('、')}）` : '開始のボタンは画面の中';
 }
 
 export const SMALL_TEXT = 9;  // 画面上の字の大きさが、これ（px）未満なら小さい

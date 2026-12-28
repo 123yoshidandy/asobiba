@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     parseArgs, sizeNames, primaryOrientation, isInfoOnly, shardGames, intersection, overlaps, inViewport,
-    evaluateTitle, evaluatePlay, evaluateAudio, resultStatus, summarize, formatMarkdown, usable, issue
+    evaluateTitle, evaluatePlay, evaluateAudio, resultStatus, summarize, formatMarkdown, usable, issue, evaluateStart, startNote
 } from './layout-check-rules.mjs';
 
 const viewport = { width: 390, height: 664 };
@@ -230,4 +230,18 @@ test('extra は小さいスマホとタブレットだけ。all には入れず�
     assert.deepEqual(sizeNames('all', 'portrait'), ['portrait', 'landscape', 'desktop']);
     assert.equal(isInfoOnly('small', 'landscape'), true);
     assert.equal(isInfoOnly('tablet', undefined), false);
+});
+
+test('開いた直後の開始のボタン：下端が画面の外なら注意。表にも出す', () => {
+    const viewport = { width: 844, height: 390 };
+    const rect = { left: 100, right: 300, top: 370, bottom: 418 };
+    const issues = evaluateStart(rect, viewport);
+    assert.equal(issues[0].kind, 'start-below');
+    assert.equal(resultStatus(issues), 'warn');
+    assert.match(issues[0].message, /下に 28px/);
+    assert.equal(startNote(rect, viewport), '開始のボタンが画面の外（下に 28px）');
+    assert.deepEqual(evaluateStart({ ...rect, bottom: 390 }, viewport), []);
+    assert.deepEqual(evaluateStart(null, viewport), []);
+    const table = formatMarkdown([{ game: 'x', size: 'landscape', status: 'warn', issues, audio: null, smallTexts: [] }]);
+    assert.match(table, /\| x \| landscape \|/);
 });
