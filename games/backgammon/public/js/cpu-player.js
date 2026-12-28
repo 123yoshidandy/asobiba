@@ -6,7 +6,8 @@
  *   − ブロットが次の相手の目で打たれる見込み×打たれたときの損 − 積みすぎ − バーの駒
  * - 競走（すれ違ったあと）は、ピップ数の差とベアオフの数だけで見る
  * - ダブル：評価から勝つ見込みを見積もり、ふつうは 68% 以上（勝ちすぎの見込みなら、ギャモンを狙って続ける）で提案し、25% 以上なら受ける
- * - つよい：評価の揺れがなく、上位の手は、相手の次の目（21通り）への最善の応手まで読んでから選ぶ
+ * - つよい：通常のバックギャモンは、学習した評価で選ぶ（strong-net.js）。ほかの遊び方は、評価の揺れがなく、
+ *   上位の手は、相手の次の目（21通り）への最善の応手まで読んでから選ぶ。キューブの判断は、どの遊び方も同じ手作りの評価
  * - プラコトのふつうは、評価の揺れを大きくする（つよいとの差をつける）
  * - やさしい：通る手からでたらめに選ぶ。1割ほどだけ、ふつうの手を選ぶ。キューブもでたらめ
  */
@@ -14,11 +15,12 @@
 import { legalPlays, diceList, pipCount, hasContact, mirror, motherResult, pinKey, BAR, OFF, RESERVE } from './rules.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
+import { fitsNet, netSteps } from './strong-net.js';
 
 export const PROFILES = {
     easy: { random: true, sensible: 0.1 },
     normal: { risk: 1.4, noise: 1, plakotoNoise: 9, sloppy: 0, doubleAt: 0.68, takeAt: 0.25, cubeNoise: 0.02 },
-    strong: { risk: 1.4, noise: 0, sloppy: 0, doubleAt: 0.68, takeAt: 0.25, cubeNoise: 0, lookahead: 5 },
+    strong: { risk: 1.4, noise: 0, sloppy: 0, doubleAt: 0.68, takeAt: 0.25, cubeNoise: 0, lookahead: 5, net: true },
     random: { random: true } // 通る手からでたらめに選ぶ（強さを測る比較用。選べる強さには出さない）
 };
 
@@ -321,6 +323,9 @@ export function chooseCpuCommand(game, seat = game.actors()[0], profile = PROFIL
     const plays = game.legal().plays;
     if (!plays.length) return null;
     if (rnd) return { type: 'play', steps: plays[Math.floor(random() * plays.length)].steps };
+    if (profile.net && !game.options.nardi && fitsNet(s.board)) {
+        return { type: 'play', steps: netSteps(s.board, s.turn, s.dice, game.options.matchLength > 1) };
+    }
     const noisy = scorePlays(s.board, s.turn, s.dice, { ...profile, nardi: game.options.nardi })
         .map(x => ({ ...x, score: x.score + (random() - 0.5) * 2 * ((s.board.length > 2 ? profile.plakotoNoise : null) ?? profile.noise ?? 0) }))
         .sort((a, b) => b.score - a.score);

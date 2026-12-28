@@ -11,13 +11,14 @@ describe('CPU', () => {
         ];
         for (const s of settings) {
             for (const profiles of [['normal', 'easy'], ['easy', 'random'], ['normal', 'normal'], ['strong', 'normal']]) {
-                for (let seed = 1; seed <= 4; seed++) {
+                // つよいは1手が重いので、局数を減らす
+                for (let seed = 1; seed <= (profiles.includes('strong') ? 1 : 4); seed++) {
                     const { game, steps } = playMatch({ profiles, seed, ...s });
                     expect(game.isOver(), `${JSON.stringify(s)} ${profiles} ${seed} ${steps}`).toBe(true);
                 }
             }
         }
-    });
+    }, 60000);
 
     it('ゲームの乱数を使わない（CPU の手を記録から再現できる）', () => {
         const { game } = playMatch({ profiles: ['normal', 'easy'], seed: 8, matchLength: 3 });
@@ -36,9 +37,9 @@ describe('CPU', () => {
     it('やさしい < ふつう < つよい', () => {
         const a = runMatches({ games: 30, profiles: ['normal', 'easy'], matchLength: 1 });
         expect(a.wins[0]).toBeGreaterThan(a.wins[1] * 3);
-        const b = runMatches({ games: 80, profiles: ['strong', 'normal'], matchLength: 1 });
-        expect(b.wins[0]).toBeGreaterThan(b.wins[1]);
-    });
+        const b = runMatches({ games: 40, profiles: ['strong', 'normal'], matchLength: 1 });
+        expect(b.wins[0] / 40).toBeGreaterThan(0.6);
+    }, 60000);
 
     it('打てるブロットを打ち、自分のブロットは危うい場所に残さない', () => {
         const g = new Game([{ name: 'A', isCPU: true }, { name: 'B', isCPU: true }], { seed: 1, matchLength: 1 });
