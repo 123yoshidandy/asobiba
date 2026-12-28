@@ -61,7 +61,7 @@ export const TRAVELERS = {
     hirotada: { name: 'ヒロタダ', role: '僧', coins: 8, text: '寺で、自分の寄付に加えて、場のお金1文を寄付する（1点）' },
     kinko: { name: 'キンコ', role: '浪人', coins: 7, text: '食事が1文安い（1文の食事はただ）' },
     mitsukuni: { name: 'ミツクニ', role: '隠居', coins: 6, text: '温泉の札と称号の札1枚ごとに、1点多い' },
-    sasayakko: { name: 'ササヤッコ', role: '芸者', coins: 5, text: '店で2枚以上買うと、いちばん安い1枚がただ' },
+    sasayakko: { name: 'ササヤッコ', role: '芸者', coins: 5, text: '店で2枚以上買うと、いちばん安い1枚がただ（ただになる分のお金も持っていないと買えない）' },
     satsuki: { name: 'サツキ', role: '孤児', coins: 2, text: '宿場で、食事1枚がランダムにただで出る（断って買ってもよい）' },
     umegae: { name: 'ウメガエ', role: '大道芸人', coins: 5, text: '出会いのたびに、1点と1文を得る' },
     yoshiyasu: { name: 'ヨシヤス', role: '役人', coins: 9, text: '出会いで2枚引き、1枚を選ぶ（もう1枚は山の下へ）' },
