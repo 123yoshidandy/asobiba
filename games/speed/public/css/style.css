@@ -161,6 +161,7 @@ main { height: 100%; }
 .dialog-body:focus { outline: none; }
 .dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
 .dialog-head h2 { margin: 0; font-size: 19px; }
+.dialog-head .icon-button.close { width: 44px; height: 44px; }
 .dialog .buttons { margin-top: 14px; }
 .dialog .buttons button { height: 46px; font-size: 15px; }
 
