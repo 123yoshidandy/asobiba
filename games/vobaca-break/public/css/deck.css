@@ -13,13 +13,19 @@ dialog.deck-screen { width: 100%; max-width: 760px; height: 100%; height: 100dvh
 .dk-filters { display: grid; flex: none; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.4fr); gap: 4px; }
 .dk-filters select { min-width: 0; height: 40px; border: 1px solid var(--panel-line); border-radius: 8px; color: var(--text); background: var(--bg2); font: inherit; font-size: 13px; }
 .dk-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
-.dk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 10px 4px; padding: 3px 2px 8px; }
+.dk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap: 10px 4px; padding: 3px 3px 8px; }
+/* 狭い画面は4列に決めて幅で割る（縦のスクロールの棒の分もはみ出さない）。左右の余白を詰めて、札の下のボタンの幅を保つ */
+@media (max-width: 500px) {
+    .dk-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .dk-main { padding-left: calc(6px + env(safe-area-inset-left)); padding-right: calc(6px + env(safe-area-inset-right)); }
+}
 .dk-tile { position: relative; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .dk-tile .card { width: 100%; height: 92px; touch-action: pan-y; }
 .dk-tile.in .card { outline: 3px solid var(--accent); }
-.dk-num { position: absolute; z-index: 2; top: -6px; right: -3px; min-width: 24px; padding: 0 4px; border-radius: 10px; color: #2b1a08; background: var(--gold); font-size: 14px; font-weight: 800; text-align: center; pointer-events: none; }
+/* 枚数は、名前とポジションの行のすぐ下に出す */
+.dk-num { position: absolute; z-index: 2; top: 23px; right: 2px; line-height: 17px; min-width: 24px; padding: 0 4px; border-radius: 10px; color: #2b1a08; background: var(--gold); font-size: 14px; font-weight: 800; text-align: center; pointer-events: none; }
 .dk-num:empty { display: none; }
-.dk-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
+.dk-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; }
 .dk-tools button { height: 40px; padding: 0; border: none; border-radius: 7px; background: rgba(255, 255, 255, .14); font-size: 12px; font-weight: 800; cursor: pointer; }
 .dk-tools button:disabled { opacity: .35; }
 .dk-foot { display: flex; flex: none; justify-content: space-between; gap: 6px; padding-bottom: 4px; }

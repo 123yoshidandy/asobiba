@@ -109,7 +109,12 @@ b { font-weight: 800; }
 .actions { flex: none; display: flex; align-items: center; justify-content: center; gap: 8px; height: 50px; }
 .actions .btn { flex: 1 1 0; min-width: 0; max-width: 240px; padding: 0 6px; overflow: hidden; }
 .act-label { font-size: 14px; color: var(--muted); }
-.deck-select { min-width: 0; width: 200px; height: 40px; padding: 0 8px; border: 1px solid var(--panel-line); border-radius: 8px; color: var(--text); background: var(--bg2); font: inherit; font-size: 15px; font-weight: 800; }
+.deck-select { min-width: 0; width: 212px; height: 40px; padding: 0 8px; border: 1px solid var(--panel-line); border-radius: 8px; color: var(--text); background: var(--bg2); font: inherit; font-size: 15px; font-weight: 800; }
+/* 設定の3行は、見出しの列と選ぶ欄の列にそろえる */
+.setup .setup-rows { display: grid; grid-template-columns: max-content max-content; align-items: center; gap: 9px 10px; }
+.setup .setup-rows .row { display: contents; font-weight: 800; }
+.setup-rows .row-label { justify-self: end; }
+.setup-rows .segment { justify-self: start; }
 .ellipsis { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
 
