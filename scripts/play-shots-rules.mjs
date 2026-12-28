@@ -254,6 +254,8 @@ export function parseShotArgs(argv, games) {
             const unknown = scenes.filter((name) => !SCENES.includes(name));
             if (unknown.length > 0) throw new Error(`知らない場面です: ${unknown.join(' ')}（${SCENES.join('・')}）`);
             if (scenes.length > 0) options.scenes = scenes;   // 空の指定は、指定なしと同じ
+        } else if (arg === '--images') {
+            options.images = true;   // 外部の画像も読む（指定なしでは、外への通信を全部止める）
         } else if (arg === '--out' || arg === '--site') {
             const value = argv[++i];
             if (value === undefined) throw new Error(`${arg} の値がありません`);

@@ -7,6 +7,7 @@ const turns = (n) => Array.from({ length: n }, (_, i) => ({ playerId: i % 2 }));
 
 test('引数は、あるゲームの名前と --out・--site だけ', () => {
     assert.deepEqual(parseShotArgs(['games/go/', 'chess', 'go', '--out', 'x'], ['chess', 'go']), { games: ['go', 'chess'], out: 'x', site: null });
+    assert.equal(parseShotArgs(['go', '--images'], ['go']).images, true);
     assert.throws(() => parseShotArgs(['none'], ['go']), /ゲームがありません/);
     assert.throws(() => parseShotArgs([], ['go']), /1つ以上/);
     assert.throws(() => parseShotArgs(['--x'], ['go']), /知らない引数/);

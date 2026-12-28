@@ -4,6 +4,7 @@ name: Play Shots
 #   gh workflow run play-shots.yml -f games="hex go"    指定したゲームだけ
 #   gh workflow run play-shots.yml                       全ゲーム（8組に分けて並べる）
 #   gh workflow run play-shots.yml -f games="portal"     入口のページ（ゲームと並べて書ける。このときだけ _site/ を作る）
+#   gh workflow run play-shots.yml -f games="union-arena" -f images=true  外部の画像（公式のカードの絵）も読んで撮る
 #   gh workflow run play-shots.yml -f scenes="title help"  場面を指定（title・help・lobby・first・screens・play。play がなければ全ゲームは4組）
 on:
   workflow_dispatch:
@@ -16,6 +17,11 @@ on:
         description: 場面（title help lobby first screens play を空白かカンマ区切り。空なら途中と終局）
         required: false
         default: ''
+      images:
+        description: 外部の画像も読む（公式サイトのカードの絵を使うゲームの見た目を確かめるとき）
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -48,6 +54,7 @@ jobs:
           GROUP: ${{ matrix.group }}
           TOTAL: ${{ strategy.job-total }}
           SCENES: ${{ inputs.scenes }}
+          IMAGES: ${{ inputs.images }}
         run: |
           read -r -a games <<< "$(printf '%s' "$GAMES" | tr '\r\n\t' '   ')"
           if [ "${#games[@]}" -eq 0 ]; then
@@ -62,7 +69,9 @@ jobs:
           done
           site=()
           if [ -f _site/index.html ]; then site=(--site _site); fi   # 作っていなければ、games/ から直接配る
-          node scripts/play-shots.mjs "${games[@]}" "${site[@]}" --scenes "$SCENES" --out play-shots
+          images=()
+          if [ "$IMAGES" = true ]; then images=(--images); fi
+          node scripts/play-shots.mjs "${games[@]}" "${site[@]}" "${images[@]}" --scenes "$SCENES" --out play-shots
           cat play-shots/results.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

@@ -23,6 +23,18 @@ import { listGames, publicDirOf } from './lib/games.mjs';
 import { startStaticServer } from './lib/static-server.mjs';
 
 const gamesDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'games');
+// --images のとき：外部の画像（公式サイトのカードの絵など）は読むが、対戦・記録のサーバーへの通信は止めたままにする
+const OWN_SERVER = ['wss://*', 'https://*.amazonaws.com/*'];
+let externalImages = false;
+
+// 画面を撮る。--images のときは、画像の読み込みを最長8秒待つ
+async function captureScreen(chrome, sessionId) {
+    if (externalImages) {
+        const wait = 'Promise.race([Promise.all([...document.images].filter((i) => i.checkVisibility() && !i.complete).map((i) => i.decode().catch(() => {}))), new Promise((r) => setTimeout(r, 8000))]).then(() => new Promise((r) => setTimeout(r, 500)))';
+        await chrome.cdp('Runtime.evaluate', { expression: wait, awaitPromise: true }, sessionId);
+    }
+    return chrome.cdp('Page.captureScreenshot', { format: 'png' }, sessionId);
+}
 
 const SEED = 20260101;
 const GAME_TIMEOUT = 180000;  // 1本の上限
@@ -520,7 +532,7 @@ async function openPage(chrome, baseUrl, game, size) {
         });
         for (const [method, params] of [
             ['Page.enable', {}], ['Runtime.enable', {}], ['Network.enable', {}], ['Network.setCacheDisabled', { cacheDisabled: true }],
-            ['Network.setBlockedURLs', { urls: ['https://*', 'wss://*'] }],
+            ['Network.setBlockedURLs', { urls: externalImages ? OWN_SERVER : ['https://*', 'wss://*'] }],
             ['Emulation.setDeviceMetricsOverride', { width: size.width, height: size.height, deviceScaleFactor: size.mobile === false ? 1 : 2, mobile: size.mobile !== false }],
             ['Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] }],
             ['Emulation.setFocusEmulationEnabled', { enabled: true }],
@@ -556,7 +568,7 @@ async function shootGame(chrome, baseUrl, game, out) {
         const pairs = overlapPairs(rects);
         const shown = pairs.length > 0 ? await evaluate(call(visiblePairs, pairs, size)) : [];
         measured.texts = overlapTexts(rects, pairs.filter((_, i) => shown[i]));
-        const { data } = await chrome.cdp('Page.captureScreenshot', { format: 'png' }, sessionId);
+        const { data } = await captureScreen(chrome, sessionId);
         const image = `${game}-${name}.png`;
         writeFileSync(join(out, image), Buffer.from(data, 'base64'));
         add(scene, note, { image, problems: [...found, ...describeProblems(measured, size), ...takeErrors()] });
@@ -607,7 +619,7 @@ async function shootGame(chrome, baseUrl, game, out) {
             // 印や読み上げだけのときは、知らせが遅れて出る分を少し待つ
             return toast || (foundAt && Date.now() - foundAt >= 600);
         }, 5000);
-        const { data } = await chrome.cdp('Page.captureScreenshot', { format: 'png' }, sessionId);
+        const { data } = await captureScreen(chrome, sessionId);
         const image = `${game}-hint.png`;
         writeFileSync(join(out, image), Buffer.from(data, 'base64'));
         add(scene, hintNote({ toast: toast?.text, spoken, marks, twice }), { image, problems: [...(toast ? toastProblems(toast, size) : []), ...takeErrors()] });
@@ -1074,7 +1086,7 @@ ${shots.slice(sheet.start, sheet.end).map((r) => `<figure><figcaption>${escape(`
             await chrome.cdp('Page.navigate', { url: pathToFileURL(html).href }, sessionId);
             await sleep(500);
             await chrome.cdp('Runtime.evaluate', { expression: 'Promise.all([...document.images].map((i) => i.decode().catch(() => {})))', awaitPromise: true }, sessionId);
-            const { data } = await chrome.cdp('Page.captureScreenshot', { format: 'png' }, sessionId);
+            const { data } = await captureScreen(chrome, sessionId);
             writeFileSync(join(out, index === 0 ? 'sheet.png' : `sheet-${index + 1}.png`), Buffer.from(data, 'base64'));
         }
     } finally {
@@ -1085,6 +1097,7 @@ ${shots.slice(sheet.start, sheet.end).map((r) => `<figure><figcaption>${escape(`
 
 async function main() {
     const options = parseShotArgs(process.argv.slice(2), listGames(gamesDir));
+    externalImages = Boolean(options.images);
     const out = resolve(options.out ?? mkdtempSync(join(tmpdir(), 'asobiba-play-shots-')));
     mkdirSync(out, { recursive: true });
     const site = options.site ? resolve(options.site) : null;
