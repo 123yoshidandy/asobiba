@@ -574,7 +574,7 @@ export default class UI {
                 this.news = new Map();
                 attachOnlineExtras(controller, { onStamp: ({ seat, stamp }) => this.showStamp(seat, stamp) });
                 this.renderStampButtons();
-                $('stamp-button').classList.toggle('hidden', controller.isSpectator()); // 見ているだけの人には出さない
+                $('stamp-button').classList.toggle('hidden', controller.net.isSpectator()); // 見ているだけの人には出さない
                 $('stamps').classList.add('hidden');
                 this.showScreen('game');
                 this.renderGame();
