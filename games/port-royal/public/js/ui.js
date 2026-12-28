@@ -433,6 +433,7 @@ export default class UI {
         const mine = actor === v.you;
         if (v.phase === 'discover') return mine ? (v.drawn ? 'めくるか、止めるか' : 'めくる') : `${name(actor)}がめくっています`;
         if (v.phase === 'repel') return mine ? '撃退できます' : `${name(actor)}が撃退を考えています`;
+        if (mine && v.current === v.you && !v.takesLeft) return '遠征を果たすか、取り終える';
         if (mine) return v.current === v.you ? `港から取る（残り${v.takesLeft}枚）` : '1コインで1枚取れます';
         return `${name(actor)}が取っています`;
     }

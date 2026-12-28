@@ -77,12 +77,15 @@ export function takeShortage({ kind, coins, fee, cost = 0, income = 0 }) {
     return Math.max(0, kind === 'ship' ? fee - coins - income : cost + fee - coins);
 }
 
+// 決まりの版。2 から、最後の1枚を取った直後でも、手番の人は果たせる遠征を果たしてから取り終えられる
+export const RULES_VERSION = 2;
+
 export default class Game {
     static isPerson(id) {
         return CARDS[id].kind === 'person';
     }
 
-    // players: [{ name, isCPU, cpuLevel }]、options: { seed, startPlayer }
+    // players: [{ name, isCPU, cpuLevel }]、options: { seed, startPlayer, rules }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数は2〜5人です');
         const seed = (options.seed ?? createSeed()) >>> 0;
@@ -90,7 +93,7 @@ export default class Game {
         // 指定があっても乱数は同じ回数だけ使う（保存した options で再現したときに、並びがずれないように）
         const drawn = Math.floor(this.random() * players.length);
         this.cpuSalt = Math.floor(this.random() * 2 ** 32) >>> 0;
-        this.options = { seed, startPlayer: options.startPlayer ?? drawn };
+        this.options = { seed, startPlayer: options.startPlayer ?? drawn, rules: options.rules ?? RULES_VERSION };
         const n = players.length;
         this.players = players.map((p, id) => ({
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null,
@@ -268,6 +271,8 @@ export default class Game {
         this.log(`${p.name}：遠征（${CARDS[card].name}）を果たした`);
         this.gain(seat, CARDS[card].coins, { reason: '遠征' });
         this.checkTrigger(seat);
+        // 取り終えたあとに待っていたなら、果たせる遠征がなくなれば次の人へ
+        if (this.options.rules >= 2 && this.phase === 'trade' && this.takesLeft <= 0 && !this.canClaimAny(seat)) this.nextTaker();
         return true;
     }
 
@@ -309,6 +314,7 @@ export default class Game {
     canTake(seat, id) {
         const card = CARDS[id];
         if (!this.harbor.includes(id)) return false;
+        if (this.phase === 'trade' && seat === this.taker && this.takesLeft <= 0) return false;
         const p = this.players[seat];
         const fee = seat === this.current ? 0 : 1;
         const have = card.kind === 'ship' ? { income: this.shipIncome(p, id) } : { cost: hireCost(p, id) };
@@ -345,8 +351,18 @@ export default class Game {
         }
         if (seat !== this.current) this.pay(seat, 1, this.current);
         this.takesLeft -= 1;
-        if (this.takesLeft <= 0 || !this.harbor.length || !this.canTakeAny(seat)) this.nextTaker();
+        if (this.takesLeft <= 0 || !this.harbor.length || !this.canTakeAny(seat)) this.finishTake(seat);
         return true;
+    }
+
+    // 取り終えた人の次へ進む。手番の人に果たせる遠征があれば、果たすか「取り終える」まで待つ
+    finishTake(seat) {
+        if (this.options.rules >= 2 && seat === this.current && this.canClaimAny(seat)) return;
+        this.nextTaker();
+    }
+
+    canClaimAny(seat) {
+        return this.expeditions.some(id => expeditionPayment(this.players[seat], id));
     }
 
     pass(seat) {
@@ -459,7 +475,8 @@ export default class Game {
     }
 
     static replay(players, options, commands) {
-        const game = new Game(players, options);
+        // 版の記録がない保存は、版1の決まりで並べる
+        const game = new Game(players, { rules: 1, ...options });
         commands.forEach(({ playerId, command }, index) => {
             if (!game.applyCommand(playerId, command)) {
                 throw new Error(`操作 ${index} を再現できませんでした: ${game.lastError}`);
