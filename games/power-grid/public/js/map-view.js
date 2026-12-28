@@ -17,6 +17,7 @@ const MAX_ZOOM = 4;
 const TAP_PX = 22;
 const PICK_PX = 26;          // 都市の丸がこの直径（px）以上なら、その都市をそのまま選ぶ
 const DRAG_PX = 8;
+const HOME_SCALE = 0.92;   // 開いたときの倍率（画面の px / 地図の座標）。都市名と費用（11）が10px になる
 
 const el = (name, attrs = {}) => {
     const node = document.createElementNS(NS, name);
@@ -104,6 +105,7 @@ export default class MapView {
     render({ houses, pick = {}, selected = null }) {
         this.pick = pick;
         const { houses: layer, marks } = this.layers;
+        this.follow(houses);
         layer.replaceChildren();
         Object.entries(houses).forEach(([city, seats]) => {
             const p = this.pos[city];
@@ -151,6 +153,44 @@ export default class MapView {
         this.cx = h ? (h.x0 + h.x1) / 2 : this.bw / 2;
         this.cy = h ? (h.y0 + h.y1) / 2 : this.bh / 2;
         this.apply();
+    }
+
+    // 指定した都市の周りを、字が読める倍率で開く（全体は ⤢ のボタン）
+    openAt(cities) {
+        const base = Math.min(this.cw / this.bw, this.ch / this.bh);
+        if (!base) return;
+        this.resetZoom();
+        this.k = Math.min(MAX_ZOOM, Math.max(this.k, HOME_SCALE / base));
+        this.lookAt(cities);
+    }
+
+    // 倍率はそのままで、指定した都市の中ほどへ寄せる。指定がなければ、使う地域の中ほど
+    lookAt(cities) {
+        const list = cities.map(id => this.pos[id]).filter(Boolean);
+        const h = this.home;
+        if (list.length) {
+            this.cx = list.reduce((a, p) => a + p.x, 0) / list.length;
+            this.cy = list.reduce((a, p) => a + p.y, 0) / list.length;
+        } else if (h) {
+            this.cx = (h.x0 + h.x1) / 2;
+            this.cy = (h.y0 + h.y1) / 2;
+        }
+        this.apply();
+    }
+
+    // 家が画面の外に建ったら、そこへ寄せる
+    follow(houses) {
+        const now = new Set(Object.entries(houses).flatMap(([city, seats]) => seats.map(seat => `${city}:${seat}`)));
+        const prev = this.built;
+        this.built = now;
+        if (!prev || !this.cw || !this.bw) return;
+        const added = [...now].filter(key => !prev.has(key)).map(key => key.split(':')[0]);
+        const s = this.scale;
+        const outside = added.filter(id => {
+            const p = this.pos[id];
+            return p && (p.x < this.vx || p.x > this.vx + this.cw / s || p.y < this.vy || p.y > this.vy + this.ch / s);
+        });
+        if (outside.length) this.lookAt(outside);
     }
 
     zoomBy(factor, point = { x: this.cx, y: this.cy }) {

@@ -158,13 +158,14 @@ export default class UI {
         this.selectedCity = null;
         this.amountKey = null;
         this.buyKey = null;
+        this.building = false;
         this.showIncome = false;
         this.seenCommands = this.controller.getView().commandCount;
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
         this.render();
         this.map.resize();
-        this.map.resetZoom();
+        this.map.openAt(this.myCities(this.view));
     }
 
     newGame() {
@@ -459,6 +460,13 @@ export default class UI {
         this.map.setMap(view.mapId, view.regions);
         const pick = view.phase === 'build' && this.myAct(view) ? this.buildPick(view) : {};
         this.map.render({ houses: view.houses, pick, selected: this.selectedCity });
+        // 自分が建てる番になったら、自分の都市（まだなければ、いちばん安い建て先）へ寄せる
+        const building = view.phase === 'build' && this.myAct(view);
+        if (building && !this.building) {
+            const mine = this.myCities(view);
+            this.map.lookAt(mine.length ? mine : Object.keys(pick).sort((a, b) => pick[a] - pick[b]).slice(0, 1));
+        }
+        this.building = building;
         this.renderStatus(view);
         this.renderOverlay(view);
         this.renderPlayers(view);
@@ -516,6 +524,10 @@ export default class UI {
 
     name(view, seat) {
         return seat === view.you ? escapeHtml(currentUser() || 'あなた') : escapeHtml(view.players[seat].name);
+    }
+
+    myCities(view) {
+        return Object.keys(view.houses).filter(city => view.houses[city].includes(view.you));
     }
 
     renderStatus(view) {
