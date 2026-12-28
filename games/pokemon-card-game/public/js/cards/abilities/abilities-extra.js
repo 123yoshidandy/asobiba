@@ -213,7 +213,7 @@ form(/^このポケモンがバトル場にいるかぎり、自分のベンチ�
     prevent((game, source, ctx, target) => inActive(game, source.pokemon) && mine(game, source, target) && onBench(game, target)));
 form(/^このポケモンと相手のバトルポケモンについているエネルギーの数が同じなら、このポケモンは、相手のポケモンからワザのダメージを受けない。$/, () =>
     prevent((game, source, ctx, target) => target === source.pokemon
-        && game.opponentOf(source.player).active?.energies.length === target.energies.length));
+        && game.opponentOf(source.player).active && game.energyTotal(game.opponentOf(source.player).active) === game.energyTotal(target)));
 form(new RegExp(`^このポケモンがいるかぎり、${T}エネルギーがついている自分のたねポケモン全員は、相手の「ポケモンV」からワザのダメージを受けない。$`), m =>
     prevent((game, source, ctx, target) => mine(game, source, target) && top(game, target).stage === 0
         && hasEnergy(game, target, TYPES[m[1]]) && isV(top(game, ctx.attacker))));
@@ -317,7 +317,7 @@ form(/^相手のサイドの残り枚数が(\d+)枚以下なら、このポケ�
 form(/^このポケモンに特殊エネルギーがついているなら、このポケモンの最大HPは「\+(\d+)」される。$/, m => hp((game, source, pokemon) =>
     (pokemon === source.pokemon && pokemon.energies.some(inst => !game.cardOf(inst).basic) ? Number(m[1]) : 0)));
 form(/^このポケモンにエネルギーが(\d+)個以上ついているなら、このポケモンの最大HPは「\+(\d+)」される。$/, m => hp((game, source, pokemon) =>
-    (pokemon === source.pokemon && pokemon.energies.length >= Number(m[1]) ? Number(m[2]) : 0)));
+    (pokemon === source.pokemon && game.energyTotal(pokemon) >= Number(m[1]) ? Number(m[2]) : 0)));
 form(new RegExp(`^このポケモンがいるかぎり、自分の場の${T}ポケモン\\(「(.+)」をのぞく\\)全員の最大HPは、それぞれ「(\\d+)」大きくなる。この効果は、`), m =>
     hp((game, source, pokemon) => (mine(game, source, pokemon) && game.typesOf(pokemon).includes(TYPES[m[1]]) && top(game, pokemon).name !== m[2]
         && firstOfName(game, source) ? Number(m[3]) : 0)));

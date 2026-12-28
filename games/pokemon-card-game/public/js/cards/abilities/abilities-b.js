@@ -440,7 +440,7 @@ export const ABILITY_EFFECTS = {
         type: 'passive',
         hooks: {
             preventDamage: (game, source, ctx, target) => isBenched(game, source.pokemon)
-                && game.ownerOf(target) === source.player && Boolean(ctx.attacker) && ctx.attacker.energies.length <= 2
+                && game.ownerOf(target) === source.player && Boolean(ctx.attacker) && game.energyTotal(ctx.attacker) <= 2
         }
     },
     'てんねん': {

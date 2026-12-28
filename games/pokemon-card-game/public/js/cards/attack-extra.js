@@ -88,7 +88,7 @@ function dropEnergies(ctx, count, type, to, done = () => {}) {
     if (!game.inPlay(player).includes(attacker)) return;
     const candidates = type ? game.energiesOfType(attacker, type) : attacker.energies;
     const finish = selected => done(selected.filter(inst => game.removeEnergy(attacker, inst, to)));
-    if (type && needsUnitChoice(game, attacker, type)) {
+    if ((type || count >= 2) && needsUnitChoice(game, attacker, type)) {
         chooseEnergyUnits(game, attacker, { type, count, chooser: player, title: 'エネルギーを選ぶ', purpose: 'discard-own-energy', done: finish });
         return;
     }
@@ -121,7 +121,7 @@ const COUNTS = [
     [/^相手がすでにとったサイドの枚数$/, ctx => ctx.game.prizesTaken(ctx.opponent)],
     [/^前の相手の番に、相手がとったサイドの枚数$/, ctx => (ctx.opponent.prizesTakenLog?.turn === ctx.game.turn - 1 ? ctx.opponent.prizesTakenLog.count : 0)],
     [/^このポケモンにのっているダメカンの数$/, ctx => counters(ctx.attacker)],
-    [/^このポケモンについているエネルギーの数$/, ctx => ctx.attacker.energies.length]
+    [/^このポケモンについているエネルギーの数$/, ctx => ctx.game.energyTotal(ctx.attacker)]
 ];
 
 function countOf(phrase) {
@@ -230,14 +230,19 @@ rule(/^コインを(\d+)回投げ、オモテの数×(\d+)枚ぶん、相手の�
 function takeFromDefender(ctx, count, to, filter = () => true) {
     const { game, defender } = ctx;
     if (!canAffect(ctx, defender, 'energy')) return;
+    const finish = selected => {
+        const removed = selected.filter(inst => game.removeEnergy(defender, inst, to));
+        if (to === 'deck' && removed.length) game.shuffleDeck(ctx.opponent);
+    };
+    if (count >= 2 && needsUnitChoice(game, defender, null)) {
+        chooseEnergyUnits(game, defender, { type: null, count, chooser: ctx.player, title: '相手のエネルギーを選ぶ', purpose: 'discard-opponent-energy', done: finish });
+        return;
+    }
     const cards = defender.energies.filter(inst => filter(game.cardOf(inst)));
     const n = Math.min(count, cards.length);
     chooseCards(ctx, {
         cards, min: n, max: n, title: `相手のエネルギーを${n}個選ぶ`, purpose: 'discard-opponent-energy',
-        done: selected => {
-            const removed = selected.filter(inst => game.removeEnergy(defender, inst, to));
-            if (to === 'deck' && removed.length) game.shuffleDeck(ctx.opponent);
-        }
+        done: finish
     });
 }
 rule(new RegExp(`^相手のバトルポケモンについている${T}エネルギーを(\\d+)個選び、トラッシュする$`), m => after(ctx => {
@@ -652,7 +657,7 @@ rule(new RegExp(`^コインを(\\d+)回投げ、オモテの数ぶんまで、�
     if (heads) ctx.game.benchFromDeck(ctx.player, card => benchable(ctx, card) && card.type === TYPES[m[2]], heads, 'bench-basic');
 }));
 rule(/^このポケモンについているエネルギーの数ぶんまで、自分の山札から2進化ポケモン(?:\(|（)「(.+)」をのぞく(?:\)|）)を選び、ベンチに出す$/, m => after(ctx => {
-    const n = ctx.attacker.energies.length;
+    const n = ctx.game.energyTotal(ctx.attacker);
     if (n) ctx.game.benchFromDeck(ctx.player, card => benchable(ctx, card) && card.stage === 2 && card.name !== m[1], n, 'bench-basic');
 }));
 rule(new RegExp(`^自分の山札から(?:${T}タイプの|「(れんげき|いちげき)」の)たねポケモンを(\\d+)枚(?:まで)?選び、ベンチに出す$`), m => after(ctx => {
@@ -752,14 +757,14 @@ wholeText(/^(.+)なら、(\d+)ダメージ追加し、相手のバトルポケ�
 function optionalDiscard(count, extra) {
     return {
         before: ctx => {
-            if (!ctx.attacker.energies.length || (Number.isFinite(count) && ctx.attacker.energies.length < count)) return;
+            if (!ctx.attacker.energies.length || (Number.isFinite(count) && ctx.game.energyTotal(ctx.attacker) < count)) return;
             ctx.game.promptConfirm({
                 player: ctx.player, title: 'エネルギーをトラッシュして、ダメージを追加しますか？', purpose: 'attack-optional',
                 cpuAnswer: () => Boolean(ctx.defender) && hpLeft(ctx, ctx.defender) > ctx.damage && hpLeft(ctx, ctx.defender) <= ctx.damage + extra,
                 callback: yes => {
                     if (!yes) return;
                     ctx.damage += extra;
-                    dropEnergies(ctx, Math.min(count, ctx.attacker.energies.length), null, 'discard');
+                    dropEnergies(ctx, Math.min(count, ctx.game.energyTotal(ctx.attacker)), null, 'discard');
                 }
             });
         },

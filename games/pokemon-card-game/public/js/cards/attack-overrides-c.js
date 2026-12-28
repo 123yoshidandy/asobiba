@@ -8,6 +8,7 @@
 import { createRandom } from '../random.js';
 import { useAttackAsThis, avoidDead } from './attack-overrides-a.js';
 import { extraPrizesOnKnockout } from './attack-overrides-v.js';
+import { needsUnitChoice, chooseEnergyUnits } from './attack-effects.js';
 
 const FOREVER = 1e9;
 // 「ポケモンV」にふくまれるルール（card-data.js の V_RULES と同じ）
@@ -147,6 +148,18 @@ function dropOwn(ctx, filter, { min = 0, max = 99, to = 'discard', title }, done
     if (!game.ownerOf(attacker)) return;
     pickCards(ctx, attacker.energies.filter(filter), { min, max, title, purpose: 'discard-own-energy' },
         selected => done(selected.filter(inst => game.removeEnergy(attacker, inst, to))));
+}
+// このポケモンのエネルギーを count 個トラッシュする（版5からは、何個ぶんかで数える）
+function dropUnits(ctx, count, title, done) {
+    const { game, attacker, player } = ctx;
+    if (!game.ownerOf(attacker) || !needsUnitChoice(game, attacker, null)) {
+        dropOwn(ctx, () => true, { min: count, max: count, title }, done);
+        return;
+    }
+    chooseEnergyUnits(game, attacker, {
+        type: null, count, chooser: player, title, purpose: 'discard-own-energy',
+        done: selected => done(selected.filter(inst => game.removeEnergy(attacker, inst, 'discard')))
+    });
 }
 const ofType = (ctx, type) => inst => ctx.game.energiesOfType(ctx.attacker, type, [inst]).length > 0;
 
@@ -531,7 +544,7 @@ export const TEXT_ATTACKS = {
     '相手のバトルポケモンが持っているワザを1つ選ぶ。次の相手の番、このワザを受けたポケモンは、選ばれたワザが使えない。': lockAttack,
     // さじんふんしゃ
     'このポケモンについているエネルギーを2個選び、トラッシュする。その後、相手のバトルポケモンと、ついているすべてのカードを、相手の山札にもどして切る。': {
-        after: ctx => dropOwn(ctx, () => true, { min: 2, max: 2, title: 'トラッシュするエネルギーを2個選ぶ' },
+        after: ctx => dropUnits(ctx, 2, 'トラッシュするエネルギーを2個選ぶ',
             () => { if (ctx.defender && ctx.opponent.active === ctx.defender) removeAll(ctx, ctx.defender, 'deck'); })
     },
     // さるしばい
@@ -977,10 +990,15 @@ export const TEXT_ATTACKS = {
         after: ctx => {
             const { game, player, attacker } = ctx;
             if (player.bench.length === 0 || !game.ownerOf(attacker)) return;
-            pickCards(ctx, attacker.energies, { min: 2, max: 2, title: 'つけ替えるエネルギーを2個選ぶ', purpose: 'move-energy' }, selected => {
+            const move = selected => {
                 if (selected.length) pickPokemon(ctx, player.bench, { title: 'つけ替える先を選ぶ', purpose: 'energy-switch-target' },
                     ([target]) => selected.forEach(inst => game.moveEnergy(attacker, target, inst)));
-            });
+            };
+            if (needsUnitChoice(game, attacker, null)) {
+                chooseEnergyUnits(game, attacker, { type: null, count: 2, chooser: player, title: 'つけ替えるエネルギーを選ぶ', purpose: 'move-energy', done: move });
+                return;
+            }
+            pickCards(ctx, attacker.energies, { min: 2, max: 2, title: 'つけ替えるエネルギーを2個選ぶ', purpose: 'move-energy' }, move);
         }
     },
     // カラフルグラフィティ
@@ -1007,8 +1025,13 @@ export const TEXT_ATTACKS = {
         after: ctx => {
             const { game, player } = ctx;
             const entries = game.inPlay(player).flatMap(pokemon => pokemon.energies.map(inst => ({ pokemon, inst })));
-            pickCards(ctx, entries.map(entry => entry.inst), { min: 3, max: 3, title: 'トラッシュするエネルギーを3個選ぶ', purpose: 'discard-own-energy' },
-                selected => selected.forEach(inst => game.removeEnergy(entries.find(entry => entry.inst === inst).pokemon, inst, 'discard')));
+            const drop = selected => selected.forEach(inst => game.removeEnergy(entries.find(entry => entry.inst === inst).pokemon, inst, 'discard'));
+            const holders = game.inPlay(player).filter(pokemon => pokemon.energies.length > 0);
+            if (needsUnitChoice(game, holders, null)) {
+                chooseEnergyUnits(game, holders, { type: null, count: 3, chooser: player, title: 'トラッシュするエネルギーを選ぶ', purpose: 'discard-own-energy', done: drop });
+                return;
+            }
+            pickCards(ctx, entries.map(entry => entry.inst), { min: 3, max: 3, title: 'トラッシュするエネルギーを3個選ぶ', purpose: 'discard-own-energy' }, drop);
         }
     },
     // ガベージアタック
@@ -1096,9 +1119,9 @@ export const TEXT_ATTACKS = {
     // パラライズボール
     'のぞむなら、このポケモンについているエネルギーを2個トラッシュし、相手のバトルポケモンをマヒにする。': {
         after: ctx => {
-            if (ctx.attacker.energies.length < 2) return;
+            if (ctx.game.energyTotal(ctx.attacker) < 2) return;
             confirm(ctx, 'エネルギーを2個トラッシュして、相手をマヒにしますか？', 'optional-discard', () => false,
-                () => dropOwn(ctx, () => true, { min: 2, max: 2, title: 'トラッシュするエネルギーを2個選ぶ' }, () => {
+                () => dropUnits(ctx, 2, 'トラッシュするエネルギーを2個選ぶ', () => {
                     if (canAffect(ctx, ctx.defender, 'condition')) ctx.game.addCondition(ctx.defender, 'paralyzed');
                 }));
         }

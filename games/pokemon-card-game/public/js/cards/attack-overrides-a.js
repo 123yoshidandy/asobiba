@@ -277,7 +277,7 @@ function optionalEnergyBonus({ bonus, count = Infinity, type = null, to = 'disca
             const { game, player, attacker } = ctx;
             const candidates = type ? typedEnergies(game, attacker, type) : attacker.energies;
             const need = count === Infinity ? 1 : count;
-            const have = type && count !== Infinity ? energyAmount(game, attacker, type) : candidates.length;
+            const have = type && count !== Infinity ? energyAmount(game, attacker, type) : (type ? candidates.length : game.energyTotal(attacker));
             if (have < need) return;
             game.promptConfirm({
                 player,
@@ -294,7 +294,7 @@ function optionalEnergyBonus({ bonus, count = Infinity, type = null, to = 'disca
                         ctx.damage += bonus;
                     };
                     if (count === Infinity) finish([...candidates]);
-                    else if (type && count > 1 && needsUnitChoice(game, attacker, type)) chooseEnergyUnits(game, attacker, { type, count, chooser: player, title: 'エネルギーを選ぶ', purpose: 'discard-own-energy', done: finish });
+                    else if (count > 1 && needsUnitChoice(game, attacker, type)) chooseEnergyUnits(game, attacker, { type, count, chooser: player, title: 'エネルギーを選ぶ', purpose: 'discard-own-energy', done: finish });
                     else chooseEnergies(ctx, attacker, { filter: inst => candidates.includes(inst), min: count, max: count, title: `エネルギーを${count}個選ぶ`, callback: finish });
                 }
             });
@@ -916,7 +916,7 @@ export const ATTACK_OVERRIDES = {
     },
     'デデンネ/しっぽはつでん': {
         after: ctx => {
-            const count = ctx.game.inPlay(ctx.opponent).reduce((sum, pk) => sum + pk.energies.length, 0);
+            const count = ctx.game.inPlay(ctx.opponent).reduce((sum, pk) => sum + ctx.game.energyTotal(pk), 0);
             attachFromDiscard(ctx, { filter: card => isBasicEnergy(card), max: count, where: () => true, title: `つける基本エネルギーを${count}枚まで選ぶ` });
         }
     },
@@ -975,7 +975,7 @@ export const ATTACK_OVERRIDES = {
             });
         }
     },
-    'マフォクシー/エナジーストーム': timesDamage(30, ctx => [...ctx.game.inPlay(ctx.player), ...ctx.game.inPlay(ctx.opponent)].reduce((sum, pk) => sum + pk.energies.length, 0)),
+    'マフォクシー/エナジーストーム': timesDamage(30, ctx => [...ctx.game.inPlay(ctx.player), ...ctx.game.inPlay(ctx.opponent)].reduce((sum, pk) => sum + ctx.game.energyTotal(pk), 0)),
     'オクタン/すみふんしゃ': {
         after: ctx => {
             const { defender } = ctx;

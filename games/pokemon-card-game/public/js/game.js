@@ -2029,6 +2029,12 @@ export default class Game {
         });
     }
 
+    // ついているエネルギーの個数（版4までは札の枚数。版5からは、1枚で2個ぶんの札を2と数える）
+    energyTotal(pokemon) {
+        if (!pokemon) return 0;
+        return this.followsCardReview ? this.energyUnits(pokemon).length : pokemon.energies.length;
+    }
+
     // energies のうち、ついているポケモンで type のエネルギーとしてはたらくもの（版2までは、そのタイプの基本エネルギーだけ）
     energiesOfType(pokemon, type, energies = pokemon.energies) {
         if (!this.followsCardText) return energies.filter(inst => this.cardOf(inst).energyType === type);

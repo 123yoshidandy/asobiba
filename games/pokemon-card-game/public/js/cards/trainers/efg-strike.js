@@ -33,8 +33,8 @@ const SCROLL_SKY = {
     damageText: '10+',
     text: '相手のバトルポケモンについているエネルギーの数×50ダメージ追加。',
     supported: true,
-    before: ctx => { ctx.damage += (ctx.defender?.energies.length ?? 0) * 50; },
-    expected: ctx => ctx.damage + (ctx.game.opponentOf(ctx.player).active?.energies.length ?? 0) * 50
+    before: ctx => { ctx.damage += ctx.game.energyTotal(ctx.defender) * 50; },
+    expected: ctx => ctx.damage + ctx.game.energyTotal(ctx.game.opponentOf(ctx.player).active) * 50
 };
 
 const SCROLL_VORTEX = {

@@ -23,14 +23,15 @@ const bonus = amountOf => ({
     expected: ctx => ctx.damage + amountOf(ctx)
 });
 
-import { discardEnergies } from './attack-effects.js';
+import { discardEnergies, needsUnitChoice } from './attack-effects.js';
 
 export const ATTACK_OVERRIDES = {
     'メガリザードンYex/プロージョンY': {
         after: ctx => {
             const { game, opponent, attacker } = ctx;
             // 版5から：どの3個をトラッシュするか選ぶ
-            const choose = game.followsCardReview && attacker.energies.length > 3 && new Set(attacker.energies.map(inst => game.cardName(inst))).size > 1;
+            const choose = game.followsCardReview && (needsUnitChoice(game, attacker, null)
+                || (attacker.energies.length > 3 && new Set(attacker.energies.map(inst => game.cardName(inst))).size > 1));
             if (choose) discardEnergies(ctx, attacker, 3);
             else game.discardEnergyFrom(attacker, 3);
             const snipe = () => game.promptPokemon({

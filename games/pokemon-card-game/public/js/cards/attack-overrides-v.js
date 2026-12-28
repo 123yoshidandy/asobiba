@@ -6,6 +6,7 @@
  */
 
 import { useAttackAsThis, deadCopy, avoidDead } from './attack-overrides-a.js';
+import { needsUnitChoice, chooseEnergyUnits } from './attack-effects.js';
 
 const canAffect = (ctx, pokemon, kind = null) => Boolean(pokemon) && ctx.game.canAffectByAttack(ctx, pokemon) && (!kind || ctx.game.canAffect(pokemon, kind));
 const remainingHp = (game, pokemon) => game.maxHp(pokemon) - pokemon.damage;
@@ -154,6 +155,14 @@ function loseEnergies(ctx, pokemons, count) {
     const entries = pokemons.flatMap(pokemon => pokemon.energies.map(inst => ({ pokemon, inst })));
     const n = Math.min(count, entries.length);
     if (n === 0) return;
+    const lose = selected => selected.forEach(inst => {
+        const entry = entries.find(item => item.inst === inst);
+        if (game.removeEnergy(entry.pokemon, inst, 'lost')) game.log(`${game.cardName(inst)}をロストゾーンに置いた`);
+    });
+    if (needsUnitChoice(game, pokemons, null)) {
+        chooseEnergyUnits(game, pokemons, { type: null, count, chooser: player, title: 'ロストゾーンに置くエネルギーを選ぶ', purpose: 'discard-own-energy', done: lose });
+        return;
+    }
     game.promptCards({
         player,
         cards: entries.map(entry => entry.inst),
@@ -162,10 +171,7 @@ function loseEnergies(ctx, pokemons, count) {
         title: `ロストゾーンに置くエネルギーを${n}個選ぶ`,
         purpose: 'discard-own-energy',
         cpuAnswer: () => indicesUpTo(n),
-        callback: selected => selected.forEach(inst => {
-            const entry = entries.find(item => item.inst === inst);
-            if (game.removeEnergy(entry.pokemon, inst, 'lost')) game.log(`${game.cardName(inst)}をロストゾーンに置いた`);
-        })
+        callback: lose
     });
 }
 
@@ -502,8 +508,8 @@ export const ATTACK_OVERRIDES = {
     },
     'ハピナスV/ハッピーボンバー': {
         // このポケモンについているエネルギーの数×30ダメージ追加。のぞむなら、ダメージを与えたあとに、トラッシュからエネルギーを3枚まで選び、このポケモンにつける
-        before: ctx => { ctx.damage += ctx.attacker.energies.length * 30; },
-        expected: ctx => ctx.damage + ctx.attacker.energies.length * 30,
+        before: ctx => { ctx.damage += ctx.game.energyTotal(ctx.attacker) * 30; },
+        expected: ctx => ctx.damage + ctx.game.energyTotal(ctx.attacker) * 30,
         after: ctx => {
             const { game, player, attacker } = ctx;
             const energies = player.discard.filter(inst => game.cardOf(inst).kind === 'energy');

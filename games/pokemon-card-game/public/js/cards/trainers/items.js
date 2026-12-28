@@ -644,8 +644,8 @@ export const TRAINER_EFFECTS = {
 
     // ===== 回復 =====
     'ジャンボアイス': {
-        ...healActive(80, (game, player, active) => active.energies.length >= 3),
-        cpuWants: (game, player) => Boolean(player.active) && player.active.energies.length >= 3 && player.active.damage >= 50
+        ...healActive(80, (game, player, active) => game.energyTotal(active) >= 3),
+        cpuWants: (game, player) => Boolean(player.active) && game.energyTotal(player.active) >= 3 && player.active.damage >= 50
     },
     'おいしいおむすび': healActive((game, player) => 30 + 30 * player.discard.filter(inst => game.cardName(inst) === 'おいしいおむすび').length),
     '竜の秘薬': {

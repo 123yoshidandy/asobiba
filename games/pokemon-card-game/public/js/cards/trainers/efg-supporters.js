@@ -19,6 +19,7 @@ import {
     movableFromDiscard, searchToHand, searchGroupsToHand, discardToHand, discardGroupsToHand, discardGroupsToDeck,
     lookTopToHand, discardFromHand, pickPokemon, attachFromOutsideTo
 } from './efg-common.js';
+import { needsUnitChoice, chooseEnergyUpTo } from '../attack-effects.js';
 
 const SUPPORTER = 'supporter';
 
@@ -860,24 +861,34 @@ export const TRAINER_EFFECTS = {
                 max: 1,
                 title: 'エネルギーをはがすポケモンを選ぶ',
                 purpose: 'energy-switch-source',
-                callback: ([source]) => game.promptCards({
-                    player,
-                    cards: source.energies,
-                    min: 1,
-                    max: Math.min(2, source.energies.length),
-                    title: 'つけ替えるエネルギーを2個まで選ぶ',
-                    purpose: 'energy-switch-energy',
-                    cpuAnswer: cpuAll,
-                    callback: selected => game.promptPokemon({
+                callback: ([source]) => {
+                    const move = selected => {
+                        if (!selected.length) return;
+                        game.promptPokemon({
+                            player,
+                            pokemon: game.inPlay(player).filter(pokemon => pokemon !== source),
+                            min: 1,
+                            max: 1,
+                            title: 'エネルギーをつけるポケモンを選ぶ',
+                            purpose: 'energy-switch-target',
+                            callback: ([target]) => selected.forEach(inst => game.moveEnergy(source, target, inst))
+                        });
+                    };
+                    if (needsUnitChoice(game, source, null)) {
+                        chooseEnergyUpTo(game, source, { count: 2, chooser: player, title: 'つけ替えるエネルギーを選ぶ', purpose: 'energy-switch-energy', done: move });
+                        return;
+                    }
+                    game.promptCards({
                         player,
-                        pokemon: game.inPlay(player).filter(pokemon => pokemon !== source),
+                        cards: source.energies,
                         min: 1,
-                        max: 1,
-                        title: 'エネルギーをつけるポケモンを選ぶ',
-                        purpose: 'energy-switch-target',
-                        callback: ([target]) => selected.forEach(inst => game.moveEnergy(source, target, inst))
-                    })
-                }),
+                        max: Math.min(2, source.energies.length),
+                        title: 'つけ替えるエネルギーを2個まで選ぶ',
+                        purpose: 'energy-switch-energy',
+                        cpuAnswer: cpuAll,
+                        callback: move
+                    });
+                }
             });
         },
         cpuWants: () => false

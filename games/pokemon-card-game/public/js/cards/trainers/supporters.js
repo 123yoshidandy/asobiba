@@ -14,6 +14,7 @@
  */
 
 import { CATALOG } from '../catalog.js';
+import { needsUnitChoice, chooseEnergyUpTo } from '../attack-effects.js';
 
 // ===== カードの判定 =====
 
@@ -1150,6 +1151,14 @@ export const TRAINER_EFFECTS = {
             const owners = new Map();
             player.bench.forEach(pokemon => pokemon.energies.forEach(inst => owners.set(inst, pokemon)));
             const energies = [...owners.keys()];
+            const holders = player.bench.filter(pokemon => pokemon.energies.length > 0);
+            if (needsUnitChoice(game, holders, null)) {
+                chooseEnergyUpTo(game, holders, {
+                    count: 2, chooser: player, title: 'バトルポケモンにつけ替えるエネルギーを選ぶ', purpose: 'supporter-move-energy',
+                    done: selected => selected.forEach(inst => game.moveEnergy(owners.get(inst), player.active, inst))
+                });
+                return;
+            }
             game.promptCards({
                 player,
                 cards: energies,

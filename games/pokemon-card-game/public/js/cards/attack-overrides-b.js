@@ -21,7 +21,7 @@
  */
 
 import { deadCopy, endDeadCopy, avoidDead } from './attack-overrides-a.js';
-import { compileAttackText } from './attack-effects.js';
+import { compileAttackText, needsUnitChoice, chooseEnergyUnits } from './attack-effects.js';
 import { CATALOG } from './catalog.js';
 
 const FOREVER = 1e9;
@@ -105,6 +105,11 @@ function moveEnergiesOff(game, pokemon, insts, to = 'discard') {
 // ポケモンについているエネルギーを count 個選ぶ（候補がちょうどか、同じカードだけなら選ばせない）
 function pickEnergies(ctx, pokemon, count, done, { filter = () => true, chooser = ctx.player, title = 'エネルギーを選ぶ' } = {}) {
     const { game } = ctx;
+    // 「N個」は、版5からは何個ぶんかで数える（絞り込みのある呼び出しは、1個だけ）
+    if (count >= 2 && needsUnitChoice(game, pokemon, null)) {
+        chooseEnergyUnits(game, pokemon, { type: null, count, chooser, title, purpose: game.ownerOf(pokemon) === chooser ? 'discard-own-energy' : 'discard-opponent-energy', done });
+        return;
+    }
     const candidates = pokemon.energies.filter(filter);
     const n = Math.min(count, candidates.length);
     if (n === 0) {
@@ -1192,7 +1197,7 @@ export const ATTACK_OVERRIDES = {
     'オーガポン いどのめんex/げきりゅうポンプ': {
         after: ctx => {
             const { game, player, opponent, attacker } = ctx;
-            if (attacker.energies.length < 3) return;
+            if (game.energyTotal(attacker) < 3) return;
             game.promptConfirm({
                 player,
                 title: 'このポケモンのエネルギーを3個山札にもどして、相手のベンチポケモン1匹に120ダメージを与えますか？',
@@ -1470,7 +1475,7 @@ export const ATTACK_OVERRIDES = {
         .reduce((sum, pokemon) => sum + pokemon.energies.filter(inst => isSpecialEnergy(ctx.game.cardOf(inst))).length, 0), 40),
     'SV7-060/じんけいをくむ': rememberUse('SV7-060', 'じんけいをくむ'),
     'タイレーツ/いっせいこうげき': bonusIf(ctx => usedLastTurn(ctx, 'じんけいをくむ'), 90),
-    'マルノーム/パックンマウス': bonusIf(ctx => Boolean(ctx.defender) && ctx.attacker.energies.length > ctx.defender.energies.length, 160),
+    'マルノーム/パックンマウス': bonusIf(ctx => Boolean(ctx.defender) && ctx.game.energyTotal(ctx.attacker) > ctx.game.energyTotal(ctx.defender), 160),
     'オーロンゲ/ちょうはつクラッチ': {
         after: ctx => {
             const { game, opponent } = ctx;
@@ -1672,7 +1677,10 @@ export const ATTACK_OVERRIDES = {
             });
         }
     },
-    'パルキア/スペースクラッシュ': perCount(ctx => ctx.attacker.energies.filter(inst => ctx.game.cardOf(inst).basic).length, 40),
+    'パルキア/スペースクラッシュ': perCount(ctx => {
+        const basics = ctx.attacker.energies.filter(inst => ctx.game.cardOf(inst).basic);
+        return ctx.game.followsCardReview ? ctx.game.energyUnits(ctx.attacker, basics).length : basics.length;
+    }, 40),
     'バクガメス/こがしつくす': {
         after: ctx => {
             const { game, defender } = ctx;
@@ -1694,8 +1702,8 @@ export const ATTACK_OVERRIDES = {
         }
     },
     'ナッシー/たまなげアワー': {
-        before: ctx => { ctx.damage = flipCoins(ctx.game, ctx.attacker.energies.length + (ctx.defender?.energies.length ?? 0)) * 60; },
-        expected: ctx => (ctx.attacker.energies.length + (ctx.defender?.energies.length ?? 0)) * 30
+        before: ctx => { ctx.damage = flipCoins(ctx.game, ctx.game.energyTotal(ctx.attacker) + ctx.game.energyTotal(ctx.defender)) * 60; },
+        expected: ctx => (ctx.game.energyTotal(ctx.attacker) + ctx.game.energyTotal(ctx.defender)) * 30
     },
     'ベラカス/どんでんがえし': bonusIf(ctx => ctx.player.deck.length <= 3, 200),
     'チオンジェン/グリードハザード': {
@@ -1724,7 +1732,7 @@ export const ATTACK_OVERRIDES = {
     },
     'トドゼルガ/とうけつファング': {
         after: ctx => ctx.game.addPlayerEffect(ctx.opponent, 'freezeFang', ctx.game.turn + 1, {
-            hooks: { blockAttack: (g, source, who, pokemon) => (who === source.player && pokemon.energies.length <= 2 ? 'とうけつファングの効果で、エネルギーが2個以下のポケモンはワザが使えません' : null) }
+            hooks: { blockAttack: (g, source, who, pokemon) => (who === source.player && g.energyTotal(pokemon) <= 2 ? 'とうけつファングの効果で、エネルギーが2個以下のポケモンはワザが使えません' : null) }
         })
     },
     'ロトム/クラッシュパルス': {

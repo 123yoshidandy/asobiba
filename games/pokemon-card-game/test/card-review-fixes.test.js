@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { startedGame, arrange, answer, makeCard } from './helpers.js';
 import { CARDS } from '../public/js/card-data.js';
+import { runCpuStep } from '../public/js/cpu-player.js';
 
 // 版5：カードの文との照合で見つかった直し（文から読み替えるワザ）
 
@@ -74,5 +75,142 @@ describe('版5の直し', () => {
         const target = op.active;
         use();
         expect(game.hasEffect(target, 'cannotAttack')).toBe(true);
+    });
+});
+
+// 版5：エネルギーの「個」「数」は、札の枚数ではなく何個ぶんかで数える（ダブルターボエネルギーは1枚で2個）
+describe('版5の直し：エネルギーの個数', () => {
+    const double = byName('ダブルターボエネルギー');
+    const basics = (type, n) => Array(n).fill(energy(type));
+    const byAttack = name => usable.find(card => card.attacks?.some(attack => attack.name === name)).id;
+
+    function board(cardId, energies, { bench = [byName('カビゴン')], opponent = [], rules = 5, hand, damage } = {}) {
+        const game = startedGame(1);
+        game.rules = rules;
+        const me = game.players[game.current];
+        const op = game.players[1 - game.current];
+        game.turn += 4;
+        game.players.forEach(player => { player.turnsTaken = 3; });
+        arrange(game, me.id, { active: { id: cardId, energies, damage }, bench, hand });
+        arrange(game, op.id, { active: { id: byName('カビゴン'), energies: opponent }, bench: [byName('カビゴン')] });
+        const use = name => game.applyCommand(me.id, { type: 'attack', index: CARDS[cardId].attacks.findIndex(attack => attack.name === name) });
+        const play = () => game.applyCommand(me.id, { type: 'playTrainer', uid: me.hand[0].uid });
+        return { game, me, op, use, play, active: me.active, foe: op.active };
+    }
+    const ids = pokemon => pokemon.energies.map(inst => inst.id).sort();
+    const pickId = (game, id) => game.pendingPrompt.cards.find(inst => inst.id === id).uid;
+
+    it('数ぶんコインは、個数ぶん投げる', () => {
+        [[4, 2], [5, 3]].forEach(([rules, times]) => {
+            const { game, use } = board('SV3-003', [double, energy('grass')], { rules });
+            let flips = 0;
+            const flip = game.flipCoin.bind(game);
+            game.flipCoin = () => { flips++; return flip(); };
+            use('パワフルダンス');
+            expect(flips).toBe(times);
+        });
+    });
+
+    it('「N個トラッシュ」は、2個ぶんの札1枚で2個になる（版4までは札を2枚）', () => {
+        const old = board('S9-080', [double, ...basics('water', 3)], { rules: 4 });
+        old.use('スピニングバード');
+        expect(old.game.pendingPrompt.min).toBe(2);
+        const { game, use, active } = board('S9-080', [double, ...basics('water', 3)]);
+        use('スピニングバード');
+        answer(game, [pickId(game, double)]);
+        expect(ids(active)).toEqual(basics('water', 3));
+    });
+
+    it('相手のエネルギーを「2個」もどすときも、個数で数える', () => {
+        const { game, use, foe } = board('SV5M-059', basics('water', 3), { opponent: [double, ...basics('water', 2)] });
+        use('リバースウインド');
+        answer(game, true);
+        answer(game, [pickId(game, double)]);
+        expect(ids(foe)).toEqual(basics('water', 2));
+    });
+
+    it('「ダメージの数×」は個数で数える', () => {
+        const card = usable.find(item => item.attacks?.some(attack => /^このポケモンについているエネルギーの数×\d+ダメージ追加。$/.test(attack.text ?? '')));
+        const attack = card.attacks.find(item => /エネルギーの数×\d+ダメージ追加/.test(item.text ?? ''));
+        const [before, after] = [4, 5].map(rules => {
+            const { use, foe } = board(card.id, [double, ...basics('water', 3)], { rules });
+            use(attack.name);
+            return foe.damage;
+        });
+        expect(after).toBeGreaterThan(before);
+    });
+
+    it('「数ぶんまで」ベンチに出す数も、個数で数える', () => {
+        const { game, use } = board('S5R-038', [double]);
+        let asked = 0;
+        const original = game.benchFromDeck.bind(game);
+        game.benchFromDeck = (player, filter, max, ...rest) => { asked = max; return original(player, filter, max, ...rest); };
+        use('エボルコントロール');
+        expect(asked).toBe(2);
+    });
+
+    it('つけ替える「2個」は、2個ぶんの札1枚でよい', () => {
+        const { game, me, use, active } = board('SV4K-076', [double, ...basics('darkness', 2)]);
+        use('エネしゃりん');
+        answer(game, [pickId(game, double)]);
+        expect(ids(active)).toEqual(basics('darkness', 2));
+        expect(me.bench[0].energies.map(inst => inst.id)).toEqual([double]);
+    });
+
+    it('場のポケモンから「3個」選ぶときも、個数で数える', () => {
+        const { game, me, use } = board('SV4M-081', basics('lightning', 5), { bench: [{ id: byName('カビゴン'), energies: [double, energy('water')] }] });
+        use('ガイアパンク');
+        answer(game, [pickId(game, double)]);
+        answer(game, [pickId(game, energy('water'))]);
+        expect(me.bench[0].energies.length).toBe(0);
+    });
+
+    it('ロストゾーンに置く「2個」も、個数で数える', () => {
+        const { game, me, use, active } = board('S11-125', [double, energy('grass'), energy('psychic')]);
+        use('ロストインパクト');
+        answer(game, [pickId(game, double)]);
+        expect(active.energies.length).toBe(2);
+        expect(me.lostZone.map(inst => inst.id)).toEqual([double]);
+    });
+
+    it('「3個トラッシュ」して相手を選ぶワザも、個数で数える', () => {
+        const { game, use, active } = board('MC-766', [double, ...basics('fire', 2)]);
+        use('プロージョンY');
+        answer(game, [pickId(game, double)]); // 残りの1個は、同じ札なので自動
+        expect(ids(active)).toEqual([energy('fire')]);
+    });
+
+    it('のぞむなら「2個」トラッシュしてマヒ：2個ぶんの札1枚でよい', () => {
+        const { game, use, active } = board('SV2D-025', [...basics('lightning', 2), double]);
+        use('パラライズボール');
+        answer(game, true);
+        answer(game, [pickId(game, double)]);
+        expect(ids(active)).toEqual(basics('lightning', 2));
+    });
+
+    it('「3個以上ついている」も個数で見る', () => {
+        const card = byName('ジャンボアイス');
+        [[4, false], [5, true]].forEach(([rules, usableNow]) => {
+            const { play } = board(byName('カビゴン'), [double, energy('water')], { rules, hand: [card], damage: 90 });
+            expect(play()).toBe(usableNow);
+        });
+    });
+
+    it('「2個まで」つけ替える：2個ぶんの札を選んだら、それで終わり', () => {
+        const { game, me, play } = board(byName('カビゴン'), [], { bench: [{ id: byName('カビゴン'), energies: [energy('water'), double] }], hand: [byName('Nの筋書き')] });
+        play();
+        answer(game, [pickId(game, double)]);
+        expect(game.pendingPrompt).toBeNull();
+        expect(me.active.energies.map(inst => inst.id)).toEqual([double]);
+        expect(me.bench[0].energies.map(inst => inst.id)).toEqual([energy('water')]);
+    });
+
+    it('CPU の答えでも、個数ぶんだけがトラッシュされる', () => {
+        const { game, me, use, active } = board('S9-080', [double, energy('water'), energy('water'), energy('water')]);
+        me.isCPU = true;
+        use('スピニングバード');
+        for (let i = 0; i < 5 && game.pendingPrompt?.player === me; i++) runCpuStep(game);
+        expect(active.energies.length).toBe(2);
+        expect(game.energyTotal(active)).toBe(3);
     });
 });
