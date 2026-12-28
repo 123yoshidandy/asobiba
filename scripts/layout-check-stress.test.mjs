@@ -3,7 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseArgs } from './layout-check-rules.mjs';
-import { newProblems, boardProblems, rankGames, formatStress } from './layout-check-stress-rules.mjs';
+import { newProblems, boardProblems, rankGames, formatStress, screenProblems } from './layout-check-stress-rules.mjs';
+import { measureStress } from './layout-check-stress.mjs';
 
 const p = (key, weight = 1) => ({ key, weight, text: key });
 const viewport = { width: 390, height: 664 };
@@ -42,4 +43,50 @@ test('結果の表：重い順に、ゲームごとに1行', () => {
     const rows = formatStress(results).split('\n').filter((line) => /^\| [重中軽] \|/.test(line));
     assert.equal(rows.length, 2);
     assert.match(rows[0], /heavy/);
+});
+
+// 縦に送れる欄（0〜100px）の下に隠れたボタン（真ん中が y=140）だけを持つ、最小の画面。欄の外の点には overlay がある
+function fakeList({ scrollable = true, sticky = false } = {}) {
+    const rectOf = (top, height) => ({ x: 0, y: top, left: 0, top, width: 100, height, right: 100, bottom: top + height });
+    const node = (tagName, parentElement, more) => ({ tagName, id: '', classList: [], parentElement, contains(other) { return other === this; }, checkVisibility: () => true, ...more });
+    const style = { display: 'block', visibility: 'visible', opacity: '1', pointerEvents: 'auto', overflowX: 'visible', overflowY: 'visible' };
+    const body = node('BODY', null, { getBoundingClientRect: () => rectOf(0, 200), styles: style });
+    const list = node('DIV', body, {
+        styles: { ...style, overflowY: scrollable ? 'auto' : 'hidden' }, scrollTop: 0, scrollHeight: 200, clientHeight: 100, scrollWidth: 100, clientWidth: 100,
+        getBoundingClientRect: () => rectOf(0, 100), scrollTo({ top }) { this.scrollTop = Math.max(0, Math.min(100, top)); }
+    });
+    const button = node('BUTTON', list, { id: 'item', styles: style, disabled: false, getBoundingClientRect: () => rectOf(120 - list.scrollTop, 40) });
+    const overlay = node('DIV', body, { id: 'overlay', styles: style });
+    body.querySelectorAll = (selector) => (selector.startsWith('a[href]') ? [button] : []);
+    const document = {
+        body, documentElement: node('HTML', null, { styles: style }),
+        querySelectorAll: () => [],
+        createTreeWalker: () => ({ nextNode: () => null }),
+        elementFromPoint: (x, y) => (sticky || y > 100 ? overlay : button)
+    };
+    return { list, globals: { document, window: {}, NodeFilter: { SHOW_TEXT: 4 }, getComputedStyle: (el) => el.styles } };
+}
+
+function measureFake(options) {
+    const { list, globals } = fakeList(options);
+    const saved = Object.keys(globals).map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)]);
+    Object.assign(globalThis, globals);
+    try {
+        const page = measureStress({ width: 100, height: 200 });
+        return { list, problems: screenProblems([], page).map((x) => x.text) };
+    } finally {
+        for (const [key, descriptor] of saved) {
+            if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+            else delete globalThis[key];
+        }
+    }
+}
+
+test('送れる欄の外の要素は、送ってから覆われているかを見る（位置は戻す）', () => {
+    const scrolled = measureFake();
+    assert.deepEqual(scrolled.problems, []);
+    assert.equal(scrolled.list.scrollTop, 0);
+    // 送っても何かが上にある・送れない欄のときは、今までどおり見つける
+    assert.deepEqual(measureFake({ sticky: true }).problems, ['#itemが #overlay に覆われて押せない']);
+    assert.deepEqual(measureFake({ scrollable: false }).problems, ['#itemが #overlay に覆われて押せない']);
 });

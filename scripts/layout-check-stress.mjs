@@ -55,8 +55,8 @@ function scaleText(factor) {
     return true;
 }
 
-// 押す要素・字・盤を測る。モーダルの窓が開いていれば、その中だけを見る
-function measureStress({ width, height }) {
+// 押す要素・字・盤を測る。モーダルの窓が開いていれば、その中だけを見る（テストのために export する）
+export function measureStress({ width, height }) {
     const modal = [...document.querySelectorAll('dialog[open]')].filter((d) => d.matches(':modal')).at(-1);
     const scope = modal ?? document.body;
     const visible = (el) => {
@@ -85,6 +85,32 @@ function measureStress({ width, height }) {
         return false;
     };
 
+    // 送れる欄（縦・横）の外に真ん中がある要素は、欄を送って見える位置にしてから、真ん中にあるものを調べ、位置を戻す。
+    // 送る必要がない・送っても画面の外なら undefined（元の判定のままにする）。覆われていなければ null、覆われていれば相手の名前
+    const coveredAfterScroll = (el) => {
+        const moved = [];
+        const axes = [['x', 'left', 'right', 'scrollLeft', 'scrollWidth', 'clientWidth'], ['y', 'top', 'bottom', 'scrollTop', 'scrollHeight', 'clientHeight']];
+        for (let n = el.parentElement; n && !page(n); n = n.parentElement) {
+            for (const [axis, start, end, position, full, shown] of axes) {
+                if (!scrolls(n, axis) || n[full] <= n[shown] + 1) continue;
+                const rect = el.getBoundingClientRect();
+                const box = n.getBoundingClientRect();
+                const center = (rect[start] + rect[end]) / 2;
+                if (center >= box[start] && center <= box[end]) continue;
+                moved.push([n, start, n[position]]);
+                n.scrollTo({ [start]: n[position] + center - (box[start] + box[end]) / 2, behavior: 'instant' });
+            }
+        }
+        if (moved.length === 0) return undefined;
+        const rect = el.getBoundingClientRect();
+        const x = rect.left + rect.width / 2;
+        const y = rect.top + rect.height / 2;
+        const hit = x >= 0 && y >= 0 && x <= width && y <= height ? document.elementFromPoint(x, y) : null;
+        const result = !hit ? undefined : el.contains(hit) || hit.contains(el) ? null : label(hit);
+        for (const [n, start, value] of moved.reverse()) n.scrollTo({ [start]: value, behavior: 'instant' });
+        return result;
+    };
+
     // ---- 押す要素（画面の中に出してから、真ん中が覆われていないかを見て、位置を戻す）
     const elements = [...scope.querySelectorAll('a[href], button, input:not([type="hidden"]), select, textarea, summary, [role="button"]')]
         .filter((el) => visible(el) && !el.disabled && getComputedStyle(el).pointerEvents !== 'none');
@@ -98,10 +124,12 @@ function measureStress({ width, height }) {
         const y = rect.top + rect.height / 2;
         const hit = x >= 0 && y >= 0 && x <= width && y <= height ? document.elementFromPoint(x, y) : null;
         const top = !hit || el.contains(hit) || hit.contains(el);
+        // top は今の位置での判定（重なりを調べる相手を選ぶのに使う）。covered は、欄を送れば押せるなら付けない
+        const after = top ? undefined : coveredAfterScroll(el);
         return {
             label: label(el),
             rect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
-            reachable, top, covered: top ? null : label(hit),
+            reachable, top, covered: top ? null : after !== undefined ? after : label(hit),
             related: elements.flatMap((other, i) => (other !== el && (other.contains(el) || el.contains(other)) ? [i] : []))
         };
     });
