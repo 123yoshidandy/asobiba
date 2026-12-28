@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type from '../public/js/puzzles/water-sort/index.js';
-import { playedState, pourCount, solveTubes, isDone } from '../public/js/puzzles/water-sort/logic.js';
+import { playedState, pourCount, solveTubes, isDone, hasMove } from '../public/js/puzzles/water-sort/logic.js';
 
 describe('色水そろえのロジック', () => {
     const puzzle = { tubes: ['abab', 'baba', ''] };
@@ -37,5 +37,12 @@ describe('色水そろえのロジック', () => {
         expect(solveTubes(stuck.tubes).status).toBe('dead');
         expect(isDone(stuck.tubes)).toBe(false);
         expect(type.hint(stuck, { moves: '' })).toBeNull();
+    });
+});
+
+describe('移せる手があるか', () => {
+    it('どのびんにも移せないときは、手がない', () => {
+        expect(hasMove(['abab', 'baba'])).toBe(false);
+        expect(hasMove(['abab', 'baba', ''])).toBe(true);
     });
 });

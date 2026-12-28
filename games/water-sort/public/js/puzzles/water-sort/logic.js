@@ -43,6 +43,9 @@ export function pourCount(tubes, from, to) {
     return Math.min(topRun(a), CAPACITY - b.length);
 }
 
+// 移せる組が1つでもあるか
+export const hasMove = (tubes) => tubes.some((_, from) => tubes.some((__, to) => pourCount(tubes, from, to) > 0));
+
 function pour(tubes, from, to, n) {
     const next = tubes.slice();
     next[to] = tubes[to] + tubes[from].slice(-n);

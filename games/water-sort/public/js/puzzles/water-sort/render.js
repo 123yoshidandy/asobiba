@@ -5,7 +5,7 @@
  */
 
 import { injectStyle, el, svg, observeSize } from '../common/dom.js';
-import { CAPACITY, playedState, pourCount, topRun, hiddenCounts } from './logic.js';
+import { CAPACITY, playedState, pourCount, hasMove, topRun, hiddenCounts } from './logic.js';
 
 const CSS = `
 .water { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 100%; }
@@ -158,6 +158,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         });
         root.classList.toggle('solved', Boolean(decoration.solved));
         if (decoration.solved) count.textContent = `クリア！ 手数 ${now.count}`;
+        else if (!hasMove(now.tubes)) count.textContent = '移せません。「待った」で戻しましょう';
         else count.innerHTML = `手数 <b>${Number(now.count) || 0}</b>　最短 ${Number(puzzle.best) || '-'}`;
     }
 
