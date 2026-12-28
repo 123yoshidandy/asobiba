@@ -458,3 +458,9 @@ dialog h2:focus-visible { outline: none; }
     .actions { gap: 4px; }
     .actions .btn { flex: 1 1 0; min-width: 0; padding: 0 6px; }
 }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、選ぶボタンの字を1行に収める */
+@media (max-width: 340px) {
+    .row-label { min-width: 34px; }
+    .segment button { min-width: 0; padding: 0 7px; font-size: 14px; white-space: nowrap; }
+}

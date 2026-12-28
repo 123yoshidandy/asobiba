@@ -544,3 +544,14 @@ dialog h2:focus-visible { outline: none; }
 
 /* 字を大きくした端末では、席の枚数と点の行を折り返して、横にはみ出さないようにする */
 .s-line:has(.s-count) { flex-wrap: wrap; height: auto; min-height: 18px; }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、席の名前と点数が切れないように詰める */
+@media (max-width: 340px) {
+    .seat { padding: 4px 3px; }
+    .s-line { gap: 2px; }
+    .s-name { font-size: 11px; }
+    .s-count, .s-faces { gap: 2px; font-size: 11px; }
+    .s-count::before { width: 8px; height: 12px; }
+    .s-score { font-size: 10.5px; }
+    .seat .badge { padding: 0 2px; font-size: 10px; }
+}

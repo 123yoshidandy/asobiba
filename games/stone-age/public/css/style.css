@@ -523,3 +523,8 @@ dialog h2:focus-visible { outline: none; }
     .players .pl { grid-template-columns: 48px 30px minmax(0, 1fr); gap: 2px; overflow: hidden; }
     .pl .pl-stats { gap: 0; font-size: 10px; --s: 11px; }
 }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、上の帯の番の表示を2行に折り返す */
+@media (max-width: 340px) {
+    .status { flex-wrap: wrap; align-content: center; column-gap: 4px; line-height: 1.2; }
+}

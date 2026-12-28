@@ -285,3 +285,11 @@ dialog h2:focus-visible { outline: none; }
     .slots .slot { width: 46px; }
     .slot-row .btn { min-width: 0; padding: 0 10px; }
 }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、名前を上の段に出して、切れないようにする */
+@media (max-width: 340px) {
+    .player { flex-wrap: wrap; align-content: center; column-gap: 4px; height: 40px; padding: 0 5px; line-height: 1.2; }
+    .player .name { flex-basis: calc(100% - 24px); }
+    .player .state { font-size: 11px; }
+    .player .flags b { font-size: 13px; }
+}

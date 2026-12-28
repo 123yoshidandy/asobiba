@@ -365,3 +365,12 @@ dialog h2:focus-visible { outline: none; }
 @media (max-width: 340px) {
     .hand { margin-right: 16px; }
 }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、点とラウンドの表示が切れないようにボタンを詰め、タイトルの札と題名を離す */
+@media (max-width: 340px) {
+    .topbar { gap: 2px; }
+    .topbar .icon-btn { width: 28px; }
+    .scoreboard { column-gap: 5px; }
+    .scoreboard .goal { font-size: 10px; letter-spacing: -.02em; }
+    #screen-title .title-art { margin-bottom: 26px; }
+}

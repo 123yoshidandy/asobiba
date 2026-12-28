@@ -467,3 +467,11 @@ dialog h2:focus-visible { outline: none; }
 
 /* 字を大きくした端末では、得点と切り札の行を折り返す */
 .status, .score, .trump { flex-wrap: wrap; }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、選ぶボタンの字を1行に収め、タイトルの札と題名を離す */
+@media (max-width: 340px) {
+    .row-label { min-width: 34px; white-space: nowrap; }
+    .segment button { min-width: 0; padding: 0 7px; font-size: 14px; white-space: nowrap; }
+    #variant button { min-width: 0; padding: 0 6px; }
+    #screen-title .title-art { margin-bottom: 26px; }
+}
