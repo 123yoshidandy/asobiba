@@ -9,6 +9,11 @@
 import { injectStyle, el, svg, observeSize, cellAt } from '../common/dom.js';
 import { layout, combosOf, digitsOf } from './logic.js';
 
+// 横向きの低い画面では、盤を高さいっぱいに広げて、ボタンを盤の右に置く
+const SIDE_QUERY = '(orientation: landscape) and (max-height: 500px)';
+const SIDE_WIDTH = 220;
+const SIDE_GAP = 12;
+
 const CSS = `
 .kkr { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; width: 100%; height: 100%; }
 .kkr svg { display: block; touch-action: none; cursor: pointer; }
@@ -42,6 +47,10 @@ const CSS = `
 .kkr-pad .tool[aria-pressed="true"] { background: var(--accent); border-color: var(--accent-strong); color: #fff; }
 .kkr-pad.memo .digit { color: var(--accent-strong); font-size: 17px; }
 .kkr-pad button:active { background: var(--accent-soft); }
+.kkr.side { display: grid; grid-template-columns: auto ${SIDE_WIDTH}px; grid-auto-rows: auto; place-content: center; align-items: center; column-gap: ${SIDE_GAP}px; row-gap: 6px; }
+.kkr.side svg { grid-column: 1; grid-row: 1; }
+.kkr.side > :not(svg) { grid-column: 2; }
+.kkr.side .kkr-pad .row:first-child { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 `;
 
 const PAD_GAP = 10;
@@ -114,10 +123,13 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
 
     const stopObserving = observeSize(container, ({ width, height }) => {
         const padHeight = readOnly ? 0 : PAD_ROW * 2 + 6 + PAD_GAP;
-        const cell = Math.max(16, Math.floor(Math.min((width - 4) / w, (height - padHeight - 4) / h, 60)));
+        const side = !readOnly && !!globalThis.matchMedia?.(SIDE_QUERY).matches;
+        root.classList.toggle('side', side);
+        const boxWidth = side ? width - SIDE_WIDTH - SIDE_GAP : width;
+        const cell = Math.max(16, Math.floor(Math.min((boxWidth - 4) / w, (height - (side ? 0 : padHeight) - 4) / h, 60)));
         board.setAttribute('width', cell * w);
         board.setAttribute('height', cell * h);
-        pad.style.width = `${Math.min(width - 4, Math.max(cell * w, 300))}px`;
+        pad.style.width = `${side ? SIDE_WIDTH : Math.min(width - 4, Math.max(cell * w, 300))}px`;
     });
 
     const paint = () => {

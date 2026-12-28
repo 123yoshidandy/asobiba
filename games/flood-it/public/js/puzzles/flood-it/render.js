@@ -16,6 +16,11 @@ const OUT_TEXT = '手数切れ。「待った」か「最初から」で戻れ�
 // 色の並び（色覚にかかわらず分かるよう、色相と明るさを変えてある。番号も添える）
 export const PALETTE = ['#d9453a', '#f1c232', '#3fa34d', '#3a78d1', '#8a55b8', '#ee8fb4'];
 
+// 横向きの低い画面では、盤を高さいっぱいに広げて、色のボタンと手数を盤の右に置く
+const SIDE_QUERY = '(orientation: landscape) and (max-height: 500px)';
+const SIDE_WIDTH = 170;
+const SIDE_GAP = 12;
+
 const CSS = `
 .flood-it { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 100%; }
 .flood-it .area { flex: none; display: flex; align-items: center; justify-content: center; }
@@ -42,6 +47,10 @@ const CSS = `
 @media (prefers-reduced-motion: reduce) {
     .flood-it .cell { transition: none; }
 }
+.flood-it.side { display: grid; grid-template-columns: auto ${SIDE_WIDTH}px; place-content: center; align-items: center; column-gap: ${SIDE_GAP}px; row-gap: 8px; }
+.flood-it.side .area { grid-column: 1; grid-row: 1 / span 2; }
+.flood-it.side .palette { grid-column: 2; grid-row: 1; flex-wrap: wrap; align-self: end; }
+.flood-it.side .count { grid-column: 2; grid-row: 2; align-self: start; justify-self: center; }
 `;
 
 export function render(container, puzzle, initial, { onInput = () => {}, readOnly = false } = {}) {
@@ -96,8 +105,11 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
 
     const stopObserving = observeSize(container, ({ width: boxWidth, height: boxHeight }) => {
         // パレット（46px）・手数の表示（24px）・すきま（16px）を引いた残りに、正方形で収める
-        const room = boxHeight - (readOnly ? 44 : 86);
-        const side = Math.max(60, Math.floor(Math.min(readOnly ? boxWidth : boxWidth - 16, room, 560)));
+        const beside = !readOnly && !!globalThis.matchMedia?.(SIDE_QUERY).matches;
+        root.classList.toggle('side', beside);
+        const room = boxHeight - (beside ? 0 : readOnly ? 44 : 86);
+        const width = readOnly ? boxWidth : boxWidth - 16 - (beside ? SIDE_WIDTH + SIDE_GAP : 0);
+        const side = Math.max(60, Math.floor(Math.min(width, room, 560)));
         canvas.setAttribute('width', side);
         canvas.setAttribute('height', side);
     });

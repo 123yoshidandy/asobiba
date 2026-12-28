@@ -9,6 +9,11 @@ import { injectStyle, el, svg, observeSize, cellAt } from '../common/dom.js';
 import { geometry, filledGrid, cageIndex, errorReason, restText, cageLabel, cageKind, cageBroken } from './logic.js';
 import * as Motion from '../../motion/motion.js';
 
+// 横向きの低い画面では、盤を高さいっぱいに広げて、ボタンを盤の右に置く
+const SIDE_QUERY = '(orientation: landscape) and (max-height: 500px)';
+const SIDE_WIDTH = 220;
+const SIDE_GAP = 12;
+
 const CSS = `
 .kls { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 100%; }
 .kls svg { display: block; touch-action: none; cursor: pointer; }
@@ -48,6 +53,10 @@ const CSS = `
 .kls-pad .tool[aria-pressed="true"] { background: var(--accent); border-color: var(--accent-strong); color: #fff; }
 .kls-pad.memo .digit { color: var(--accent-strong); font-size: 17px; }
 .kls-pad button:active { background: var(--accent-soft); }
+.kls.side { display: grid; grid-template-columns: auto ${SIDE_WIDTH}px; grid-auto-rows: auto; place-content: center; align-items: center; column-gap: ${SIDE_GAP}px; row-gap: 6px; }
+.kls.side svg { grid-column: 1; grid-row: 1 / span 2; }
+.kls.side > :not(svg) { grid-column: 2; }
+.kls.side .kls-pad .row:first-child { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 `;
 
 const PAD_GAP = 6;
@@ -164,10 +173,13 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
 
     const stopObserving = observeSize(container, ({ width, height }) => {
         const extra = readOnly ? 0 : PAD_ROW * 2 + 6 + PAD_GAP * 2 + NOTE_HEIGHT;
-        const cell = Math.max(16, Math.floor(Math.min((width - 4) / size, (height - extra - 4) / size, 56)));
+        const side = !readOnly && !!globalThis.matchMedia?.(SIDE_QUERY).matches;
+        root.classList.toggle('side', side);
+        const boxWidth = side ? width - SIDE_WIDTH - SIDE_GAP : width;
+        const cell = Math.max(16, Math.floor(Math.min((boxWidth - 4) / size, (height - (side ? 0 : extra) - 4) / size, 56)));
         board.setAttribute('width', cell * size);
         board.setAttribute('height', cell * size);
-        pad.style.width = `${Math.min(width - 4, Math.max(cell * size, 300))}px`;
+        pad.style.width = `${side ? SIDE_WIDTH : Math.min(width - 4, Math.max(cell * size, 300))}px`;
         note.style.width = pad.style.width;
     });
 
