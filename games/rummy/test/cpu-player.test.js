@@ -119,7 +119,7 @@ describe('CPU', () => {
         expect(e.wins[0]).toBeGreaterThan(e.wins[1]);
         const s = runMatches({ games: 80, profiles: ['strong', 'normal'], rounds: 3 });
         expect(s.stuck).toBe(0);
-        expect(s.wins[0]).toBeGreaterThan(s.wins[1]);
+        expect(s.wins[0] / 80).toBeGreaterThan(0.55);
     });
 
     it('ビューから、ほかの人の手札と山札の中身は漏れない', () => {

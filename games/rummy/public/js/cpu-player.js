@@ -6,6 +6,7 @@
  * - easy（やさしい）：山札から引き、出来た組も半分ほどしか出さない。場の組に足さない。捨てるのは、組に入らない札から適当に（ときどき点の高い札）
  * - normal（ふつう）：出来た組は出し、足せる札は足す。捨て札は、組になる（足せる）ときだけ取る。捨てるのは、点が高くて、組になりにくい札。ときどき（15%）考えずに捨てる
  * - strong（つよい）：見えていない札（山札とほかの人の手札）から、捨てたあとに1枚引いたときの手札の点が最も少なくなる札を捨てる（1手先を読む）。
+ *   組の種になる札（同じ数字・同じマークの近い札）は残し、残りの札の待ち札が多い形にする。
  *   ほかの人が捨て札から取った札から、その人の組を読んで、組になりそうな札を捨てない。
  *   捨て札は、山札から引くより見込みがよいときに取る。
  *   出来た組は、場に出すとほかの人に札を足す先を与えるので、上がれるとき・ほかの人の手札が少ないとき・山札が少ないときまで手に持つ
@@ -21,7 +22,7 @@ import { createNormalizeLevel } from './cpu-levels.js';
 export const PROFILES = {
     easy: { name: 'easy', takeDiscard: 'meld', meldRate: 0.5, layoff: false, discard: 'random' },
     normal: { name: 'normal', takeDiscard: 'used', meldRate: 1, layoff: true, discard: 'link', blunder: 0.15 },
-    strong: { name: 'strong', takeDiscard: 'expect', meldRate: 1, hold: true, layoff: true, discard: 'reading' },
+    strong: { name: 'strong', takeDiscard: 'expect', meldRate: 1, hold: true, layoff: true, discard: 'reading', linkWeight: 5, outWeight: 1 },
     random: { name: 'random', random: true }    // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
 };
 
@@ -357,7 +358,9 @@ function pickDiscard(view, allowed, random, profile) {
             const expected = unseen.reduce((sum, c) => sum + quickAfter([...rest, c], view.table), 0) / Math.max(1, unseen.length);
             // ほかの人の手札が少ないときは、上がられる前に、点の高い札から減らす
             const closing = Math.min(...opponents(view).map(p => p.count)) <= 3;
-            value = -expected + (closing ? 1.2 : 0.2) * cardPoints(card) - 0.6 * danger(view, card);
+            // 組の種になる札は残し、残りの札どうしが組になれる待ち札の数が多い形にする（1枚先の点だけでは、2枚先の組が見えない）
+            value = -expected + (closing ? 1.2 : 0.2) * cardPoints(card) - 0.6 * danger(view, card)
+                - (profile.linkWeight ?? 0) * links(card, view.hand) + (profile.outWeight ?? 0) * outs(rest, view.table, gone);
         }
         return { card, value };
     });
