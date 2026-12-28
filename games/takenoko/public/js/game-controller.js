@@ -127,3 +127,14 @@ export default class LocalGameController {
         this.cancelCpu?.();
     }
 }
+
+// オンラインで操作が断られたあと、自動の「手番を終える」を予約し直してよいか（state は進み具合と回数を覚える入れ物）
+// つながっていない間は送り直さない（戻ると状態が届いて予約される）。進まないまま続けて断られたら、3回でやめる
+export function mayRetryAuto(state, ready, view) {
+    if (!ready) return false;
+    if (state.autoMark !== view.commandCount) {
+        state.autoMark = view.commandCount;
+        state.autoFails = 0;
+    }
+    return ++state.autoFails <= 3;
+}

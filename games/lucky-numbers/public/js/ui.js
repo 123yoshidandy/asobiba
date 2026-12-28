@@ -44,6 +44,8 @@ function saveSetup(setup) {
     }
 }
 
+const AUTO_RETRIES = 3; // オンラインで断られたあと、自動の操作を続けて予約し直す回数
+
 export default class UI {
     constructor() {
         this.controller = null; // 遊んでいるゲームのコントローラー
@@ -220,7 +222,24 @@ export default class UI {
     // 断られた操作は次のビューが届かないので、返事待ちの表示をここで戻す
     onOnlineError(message) {
         this.toast(message);
-        if (this.controller?.getView()) this.renderGame();
+        const view = this.controller?.getView();
+        if (!view) return;
+        this.renderGame();
+        // 描き直すと自動の操作が予約されるので、送り直せないときは取り消す
+        if (this.mayRetryAuto(view)) return;
+        clearTimeout(this.autoDrawTimer);
+        this.autoDrawTimer = null;
+    }
+
+    // つながっていない間は送り直さない（戻ると状態が届いて予約される）。進まないまま続けて断られたら、回数でやめる
+    mayRetryAuto(view) {
+        if (!this.controller.net?.isReady()) return false;
+        const mark = JSON.stringify([view.logs?.length, view.logs?.at(-1)]);
+        if (this.autoMark !== mark) {
+            this.autoMark = mark;
+            this.autoFails = 0;
+        }
+        return ++this.autoFails <= AUTO_RETRIES;
     }
 
     // ===== ゲーム画面 =====

@@ -3,7 +3,7 @@
  * 画面はビューだけを見て描く。操作はコントローラーの send() に送る
  */
 
-import LocalGameController, { CPU_STEP_DELAY_MS } from './game-controller.js';
+import LocalGameController, { CPU_STEP_DELAY_MS, mayRetryAuto } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
@@ -63,6 +63,9 @@ const online = new NetplayLobby({
         music.play('error');
         toast(message);
         update();
+        // 描き直すと自動の「手番を終える」が予約されるので、送り直せないときは取り消す
+        const view = app.controller?.getView();
+        if (view && !mayRetryAuto(app, app.controller.net?.isReady(), view)) clearTimeout(app.autoEnd);
     },
     onExit: () => {
         app.controller = null;

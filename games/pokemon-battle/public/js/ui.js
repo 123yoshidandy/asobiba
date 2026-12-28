@@ -1654,6 +1654,7 @@ export default class UI {
 
     // 自動の操作が断られると、次のビューが届かず予約されないので、ここで予約し直す（進めば数え直す）
     retryAuto() {
+        if (!this.controller?.net?.net?.isReady()) return; // つながっていない間は、戻って状態が届いたときに予約する
         this.autoFails = (this.autoFails ?? 0) + 1;
         if (this.autoFails <= AUTO_RETRIES) this.scheduleAuto();
     }

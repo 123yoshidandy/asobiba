@@ -6,11 +6,27 @@ vi.stubGlobal('window', { addEventListener() {} });
 vi.stubGlobal('MutationObserver', class { observe() {} });
 const { default: UI } = await import('../public/js/ui.js');
 
+const screen = (ready) => ({ controller: { net: { net: { isReady: () => ready } } }, scheduleAuto: vi.fn() });
+const refuse = (ui, times) => { for (let i = 0; i < times; i++) UI.prototype.retryAuto.call(ui); };
+
 describe('オンラインで自動の操作が断られたとき', () => {
-    it('次の操作を予約し直す。続けて断られたら、3回でやめる', () => {
-        let scheduled = 0;
-        const ui = { scheduleAuto: () => scheduled++ };
-        for (let i = 0; i < 5; i++) UI.prototype.retryAuto.call(ui);
-        expect(scheduled).toBe(3);
+    it('つながっていない間は、予約し直さない', () => {
+        const ui = screen(false);
+        refuse(ui, 3);
+        expect(ui.scheduleAuto).not.toHaveBeenCalled();
+    });
+
+    it('つながっているときは、3回まで予約し直す', () => {
+        const ui = screen(true);
+        refuse(ui, 5);
+        expect(ui.scheduleAuto).toHaveBeenCalledTimes(3);
+    });
+
+    it('対局が進んだら、数え直す', () => {
+        const ui = screen(true);
+        refuse(ui, 4);
+        ui.autoFails = 0; // 新しいビューで進んでいたら、update がこう戻す
+        refuse(ui, 1);
+        expect(ui.scheduleAuto).toHaveBeenCalledTimes(4);
     });
 });
