@@ -1,4 +1,4 @@
-// packages/cpu-level 1.2.0 からコピーしたファイル。ここでは直さず、packages/cpu-level で直してから同期する
+// packages/cpu-level 1.2.1 からコピーしたファイル。ここでは直さず、packages/cpu-level で直してから同期する
 /**
  * CPU の強さの id と、古い id の読み替え（normalizeLevel）。
  * 強さは easy / normal / strong の3つ。保存・部屋の設定・画面の選択から読んだ値は、normalizeLevel を通して3つのどれかにそろえる。
@@ -101,7 +101,7 @@ const isChosen = (button) => button.getAttribute('aria-checked') === 'true' || b
  * 読み上げは、ボタンの説明（aria-description）で1回だけ読ませ、見える行は読ませない。
  */
 export function mountLevelNote(root) {
-    if (!root || typeof MutationObserver === 'undefined') return;
+    if (typeof root?.closest !== 'function' || typeof MutationObserver === 'undefined') return;
     const screen = root.closest('.screen, section') ?? root.parentElement;
     const note = document.createElement('p');
     note.className = 'cpu-level-note';
