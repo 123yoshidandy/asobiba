@@ -46,7 +46,7 @@ describe('配る', () => {
         expect(snapshot(newGame(7))).not.toBe(snapshot(newGame(8)));
     });
 
-    it('人数が2人でなければ作れない。強さの旧い名前は読み替える', () => {
+    it('人数が2人か4人でなければ作れない。強さの旧い名前は読み替える', () => {
         expect(() => new Game([{ name: 'a' }], {})).toThrow();
         expect(normalizeLevel('hard')).toBe('strong');
         expect(normalizeLevel('practice')).toBe('easy');

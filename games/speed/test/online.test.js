@@ -30,7 +30,7 @@ describe('オンライン対戦（スピード）', () => {
         const server = createTestServer(definition);
         const [a, b] = await server.createRoom(['あお', 'みどり']);
         await a.send('setSettings', { settings: { level: 'strong', joker: 'on' } });
-        expect(b.last('lobby').settings).toEqual({ level: 'strong', joker: 'on' });
+        expect(b.last('lobby').settings).toEqual({ level: 'strong', joker: 'on', teams: 'off' });
         await a.send('start');
         const game = await roomOf(server, a);
         expect(game).toMatchObject({ level: 'strong', joker: true, mode: 'online' });

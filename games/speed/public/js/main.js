@@ -4,11 +4,12 @@
  * 時計：ローカルはコントローラーの now()、オンラインはサーバーの時刻から始まりの時刻を引いたもの
  *
  * 操作：場札を押す → 出せる台札が1つならそこへ出す。2つなら場札を選んだ状態にして、台札を押して出す
+ * 4人（2組）では、自分の場札の上に組の相手（味方）の場札を並べ、同じように押して出せる
  */
 
 import { say, follow, resetAnnounce } from './announce.js';
 import LocalGameController, { ReplayController } from './game-controller.js';
-import { fits, normalizeLevel, SLOTS, cardLabel } from './game.js';
+import { fits, normalizeLevel, teamOf, SLOTS, TEAM_PLAYERS, cardLabel } from './game.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { symbolsSvg, cardHtml, backHtml } from './art.js';
 import * as storage from './storage.js';
@@ -19,10 +20,12 @@ import { getServerUrl, GAME } from './online-config.js';
 import * as Motion from './motion/motion.js';
 import { preventZoom, registerServiceWorker } from './pwa.mjs';
 
-const CPU_NAME = 'CPU1';
 const humanName = () => currentUser() || 'あなた';
 const LEVELS = [{ value: 'easy', label: 'やさしい' }, { value: 'normal', label: 'ふつう' }, { value: 'strong', label: 'つよい' }];
 const JOKER_OPTIONS = [{ value: 'off', label: 'なし' }, { value: 'on', label: 'あり' }];
+const TEAM_OPTIONS = [{ value: 'off', label: '2人' }, { value: 'on', label: '4人（2組）' }];
+// 背の低い横向き（style.css の組の並びと同じ条件）
+const LANDSCAPE = '(orientation: landscape) and (max-height: 500px)';
 const RESULT_DELAY_MS = 900;
 const CLOCK_MS = 200;
 const TOAST_MS = 1500;
@@ -49,12 +52,12 @@ const app = {
     scene: 'title',
     controller: null,
     view: null,
-    selected: null,         // 選んでいる場札（どちらの台札にも出せるとき）
-    queued: null,           // 返事を待っている間に押された場札（返事が来たら出す）
+    selected: null,         // 選んでいる場札 { seat, slot, card }（どちらの台札にも出せるとき）
+    queued: null,           // 返事を待っている間に押された場札 { seat, slot }（返事が来たら出す）
     lastEventId: null,      // 演出と音を出したできごとの番号
     resultShown: false,
     cancelResult: null,     // 結果を出す待ちの取り消し（再戦などで古い対戦の結果が出ないようにする）
-    settings: (s => ({ ...s, level: normalizeLevel(s.level), joker: s.joker === 'on' ? 'on' : 'off' }))({ level: 'normal', joker: 'off', ...storage.load('settings', {}) }),
+    settings: (s => ({ ...s, level: normalizeLevel(s.level), joker: s.joker === 'on' ? 'on' : 'off', teams: s.teams === 'on' ? 'on' : 'off' }))({ level: 'normal', joker: 'off', teams: 'off', ...storage.load('settings', {}) }),
     clockTimer: null,
     pingTimer: null,
     toastTimer: null,
@@ -72,8 +75,11 @@ function formatTime(ms) {
 
 // 下に描く席（自分。観戦とリプレイでは席0）と、上に描く席
 const mySeat = view => view.viewer ?? 0;
-// 台札の並び：左が相手の側、右が自分の側（自分の山札は右、相手の山札は左に置く）
-const pileOrder = view => [1 - mySeat(view), mySeat(view)];
+// 台札の並び：左が相手の側、右が自分の側（自分の山札は右、相手の山札は左に置く）。台札の番号は組の番号
+const pileOrder = view => [1 - teamOf(mySeat(view)), teamOf(mySeat(view))];
+const isTeams = view => view.players.length === TEAM_PLAYERS;
+const partnerSeat = view => (mySeat(view) + 2) % TEAM_PLAYERS;
+const teamLeft = (view, team) => view.players.reduce((sum, p) => sum + (teamOf(p.seat) === team ? p.left : 0), 0);
 
 // ===== 画面の切り替え =====
 
@@ -92,7 +98,7 @@ function showScene(scene) {
 }
 
 function renderTitle() {
-    const { level, joker } = app.settings;
+    const { level, joker, teams } = app.settings;
     const mark = (selector, attr, value) => document.querySelectorAll(`${selector} button`).forEach(button => {
         const on = button.dataset[attr] === String(value);
         button.classList.toggle('on', on);
@@ -100,12 +106,14 @@ function renderTitle() {
     });
     mark('#level-select', 'level', level);
     mark('#joker-select', 'joker', joker);
+    mark('#players-select', 'teams', teams);
     $('#online-row').hidden = !online.available;
 }
 
 function newSetup() {
-    const { level, joker } = app.settings;
-    return { mode: 'cpu', players: [{ name: humanName(), isCPU: false }, { name: CPU_NAME, isCPU: true }], level, joker: joker === 'on' };
+    const { level, joker, teams } = app.settings;
+    const cpus = Array.from({ length: teams === 'on' ? TEAM_PLAYERS - 1 : 1 }, (_, i) => ({ name: `CPU${i + 1}`, isCPU: true }));
+    return { mode: 'cpu', players: [{ name: humanName(), isCPU: false }, ...cpus], level, joker: joker === 'on' };
 }
 
 function startGame(setup) {
@@ -154,10 +162,12 @@ const online = new NetplayLobby({
     game: GAME,
     serverUrl: getServerUrl(),
     minPlayers: 2,
-    maxPlayers: 2,
+    maxPlayers: 4,
+    protocol: 2,
     settings: [
         { key: 'level', label: 'CPU の強さ', options: LEVELS },
-        { key: 'joker', label: 'ジョーカー', options: JOKER_OPTIONS }
+        { key: 'joker', label: 'ジョーカー', options: JOKER_OPTIONS },
+        { key: 'teams', label: '人数', options: TEAM_OPTIONS }
     ],
     onStart: (controller) => beginGame(controller),
     onUpdate: () => update(),
@@ -170,6 +180,10 @@ const online = new NetplayLobby({
     }
 });
 app.online = online;
+// 部屋の人数は、人数の設定に合わせる（ロビーの表示と、CPU を足すボタン）
+for (const key of ['minPlayers', 'maxPlayers']) {
+    Object.defineProperty(online, key, { get: () => (online.controller?.lobby?.settings?.teams === 'on' ? TEAM_PLAYERS : 2), configurable: true });
+}
 
 // オンラインの対戦中は、めくり直しと CPU の手をサーバーに確かめさせるため ping を送る
 // めくり直す時刻（ビューにある）に合わせ、相手が CPU の間は短い間隔で送る
@@ -235,16 +249,17 @@ function update() {
 
     // 返事を待っている間に押された場札を、今の場で出し直す
     if (app.queued !== null && !app.controller.awaitingResponse) {
-        const slot = app.queued;
+        const { seat, slot } = app.queued;
         app.queued = null;
-        pressCard(slot);
+        pressCard(seat, slot);
     }
 }
 
 // 読み上げは、相手の手・めくり直し・手詰まりだけ（自分の手は読まない）
 function announceFresh(view, fresh) {
     for (const event of fresh) {
-        if (event.type === 'play' && event.seat !== mySeat(view)) say(`相手が${cardLabel(event.card)}を出した`);
+        const actor = event.by ?? event.seat;
+        if (event.type === 'play' && actor !== mySeat(view)) say(`${teamOf(actor) === teamOf(mySeat(view)) ? '味方' : '相手'}が${cardLabel(event.card)}を出した`);
         if (event.type === 'flip') say(`スピード！ 台札は${event.cards.map(cardLabel).join('と')}`);
     }
     follow('wait', view.phase === 'play' && view.stuck && view.flips > 0 ? 'どちらも出せません' : '');
@@ -258,41 +273,63 @@ function render(view, fresh = []) {
     fitCards();
     const replay = Boolean(app.controller?.isReplay);
     const me = view.players[mySeat(view)];
-    const opp = view.players[1 - mySeat(view)];
+    const teams = isTeams(view);
+    const myTeam = teamOf(me.seat);
+    const opps = view.players.filter(player => teamOf(player.seat) !== myTeam);
+    const partner = teams ? view.players[partnerSeat(view)] : null;
     const playing = canPlay(view);
     $('#speed').hidden = !replay;
     $('#replay-label').hidden = !replay;
     $('#result-button').hidden = view.phase !== 'end';
 
     // 選んでいる場札が、もうどちらにも出せなければ外す
-    if (app.selected !== null && (!playing || pilesFor(view, app.selected).length === 0)) app.selected = null;
+    const held = app.selected;
+    if (held !== null && (!playing || view.players[held.seat].tableau[held.slot] !== held.card || pilesFor(view, held.seat, held.slot).length === 0)) app.selected = null;
 
     const drawn = new Set(fresh.filter(event => event.type === 'play' && event.drawn).map(event => `${event.seat}-${event.slot}`));
     const landed = new Set(fresh.flatMap(event => (event.type === 'play' ? [event.pile] : event.type === 'flip' ? [0, 1] : [])));
     const enter = key => (drawn.has(key) && !reducedMotion() ? 'enter' : '');
     const landing = pile => (landed.has(pile) && !reducedMotion() ? 'landing' : '');
 
-    $('#opp-name').textContent = opp.name;
-    $('#opp-left').textContent = `残り ${opp.left}枚`;
+    $('#opp-name').textContent = teams ? '相手の組' : opps[0].name;
+    $('#opp-left').textContent = `残り ${teamLeft(view, 1 - myTeam)}枚`;
     $('#my-name').textContent = view.viewer === null ? me.name : 'あなた';
-    $('#my-left').textContent = `残り ${me.left}枚`;
+    $('#my-left').textContent = teams ? `残り ${me.left}枚（組で${teamLeft(view, myTeam)}枚）` : `残り ${me.left}枚`;
 
-    $('#opp-tableau').innerHTML = opp.tableau.map((card, slot) => `<div class="slot" data-seat="${opp.seat}" data-slot="${slot}">${card === null ? '' : cardHtml(card, enter(`${opp.seat}-${slot}`))}</div>`).join('');
+    const shown = player => player.tableau.map((card, slot) => `<div class="slot" data-seat="${player.seat}" data-slot="${slot}">${card === null ? '' : cardHtml(card, enter(`${player.seat}-${slot}`))}</div>`).join('');
+    const oppTableau = $('#opp-tableau');
+    oppTableau.classList.toggle('pairs', teams);
+    oppTableau.innerHTML = teams
+        ? opps.map(player => `<div class="group"><span class="group-name">${escapeHtml(player.name)}　${player.left}枚</span><div class="group-cards">${shown(player)}</div></div>`).join('')
+        : shown(opps[0]);
 
-    const targets = app.selected === null ? [] : pilesFor(view, app.selected);
-    const stock = (player, label) => `<div class="stock" data-stock="${player.seat}">
-        <div class="slot">${player.stockCount > 0 ? backHtml() : ''}</div><span class="stock-count">${label} ${player.stockCount}</span></div>`;
-    $('#center').innerHTML = stock(opp, '山札') + pileOrder(view).map(pile => {
+    const targets = app.selected === null ? [] : pilesFor(view, app.selected.seat, app.selected.slot);
+    // 山札は組ごとにまとめて1つ見せる
+    const stock = (team, label) => {
+        const count = view.players.reduce((sum, player) => sum + (teamOf(player.seat) === team ? player.stockCount : 0), 0);
+        return `<div class="stock" data-stock="${team}">
+        <div class="slot">${count > 0 ? backHtml() : ''}</div><span class="stock-count">${label} ${count}</span></div>`;
+    };
+    $('#center').innerHTML = stock(1 - myTeam, '山札') + pileOrder(view).map(pile => {
         const { top, count } = view.piles[pile];
         const classes = ['pile', targets.includes(pile) ? 'target' : ''].join(' ').trim();
         return `<button type="button" class="${classes}" data-pile="${pile}" aria-label="台札">
             <div class="slot">${count > 1 ? '<div class="card under"></div>' : ''}${top === null ? '' : cardHtml(top, landing(pile))}</div></button>`;
-    }).join('') + stock(me, '山札');
+    }).join('') + stock(myTeam, '山札');
 
-    $('#my-tableau').innerHTML = me.tableau.map((card, slot) => {
-        const classes = ['slot', app.selected === slot ? 'selected' : ''].join(' ').trim();
-        return `<button type="button" class="${classes}" data-seat="${me.seat}" data-slot="${slot}" ${card === null || !playing ? 'disabled' : ''} aria-label="場札 ${slot + 1}">${card === null ? '' : cardHtml(card, enter(`${me.seat}-${slot}`))}</button>`;
+    const buttons = (player, label) => player.tableau.map((card, slot) => {
+        const selected = app.selected?.seat === player.seat && app.selected.slot === slot;
+        const classes = ['slot', selected ? 'selected' : ''].join(' ').trim();
+        return `<button type="button" class="${classes}" data-seat="${player.seat}" data-slot="${slot}" ${card === null || !playing ? 'disabled' : ''} aria-label="${label} ${slot + 1}">${card === null ? '' : cardHtml(card, enter(`${player.seat}-${slot}`))}</button>`;
     }).join('');
+    $('#my-tableau').innerHTML = buttons(me, '場札');
+
+    $('#partner-side').hidden = !teams;
+    $('#partner-tableau').innerHTML = teams ? buttons(partner, '味方の場札') : '';
+    if (teams) {
+        $('#partner-name').textContent = `味方 ${partner.name}`;
+        $('#partner-left').textContent = `残り ${partner.left}枚`;
+    }
 
     // どちらも出せない間の知らせ（このあと「スピード！」でめくり直す）
     const wait = $('#wait');
@@ -304,14 +341,28 @@ function render(view, fresh = []) {
 // カードの大きさ：場札4枚が横に並び、相手の場札・台札・自分の場札が縦に収まる一番大きな幅
 function fitCards() {
     const screen = $('#screen-game');
+    screen.classList.toggle('teams', isTeams(app.view));
     const width = screen.clientWidth;
     const height = screen.clientHeight;
     if (width <= 0 || height <= 0) return;
-    const byWidth = (width - 16 - 3 * 8) / SLOTS;
+    const teams = isTeams(app.view);
+    const side = teams && window.matchMedia(LANDSCAPE).matches;
+    let byWidth = (width - 16 - 3 * 8) / SLOTS;
     // 縦：相手の場札 0.62・台札 1.1・自分の場札 1（どれもカードの縦横比 1.4）と、上の帯・名前の行・余白
-    const byHeight = (height - 190) / (1.4 * (0.62 + 1.1 + 1));
-    const cw = Math.max(44, Math.min(byWidth, byHeight, 104));
-    document.documentElement.style.setProperty('--cw', `${Math.floor(cw)}px`);
+    let byHeight = (height - 190) / (1.4 * (0.62 + 1.1 + 1));
+    // 組：味方の場札の段が増える。横向きは左に相手と台札、右に味方と自分を並べる
+    if (teams) byHeight = (height - 230) / (1.4 * (0.6 + 1.1 + 0.8 + 1));
+    if (side) {
+        byWidth = (width - 90) / 7.5;
+        byHeight = (height - 145) / 2.6;
+    }
+    const cw = Math.floor(Math.max(44, Math.min(byWidth, byHeight, 104)));
+    const style = document.documentElement.style;
+    style.setProperty('--cw', `${cw}px`);
+    // 組のときの、相手の8枚の幅と、味方の場札（押すので 46px 以上）の幅
+    const opponent = side ? Math.min(40, cw * 0.45) : Math.min(cw * 0.6, (width - 16 - 6 * 3 - 12) / 8);
+    style.setProperty('--ow', `${Math.floor(opponent)}px`);
+    style.setProperty('--pw', `${Math.floor(Math.max(46, cw * 0.8))}px`);
 }
 
 // ===== 演出 =====
@@ -324,9 +375,10 @@ function animate(events, view) {
         if (event.type === 'play') {
             fly($(`[data-seat="${event.seat}"][data-slot="${event.slot}"]`), $(`[data-pile="${event.pile}"] .slot`), cardHtml(event.card));
         } else if (event.type === 'flip') {
-            event.cards.forEach((card, seat) => {
-                const from = event.from[seat] === 'stock' ? $(`[data-stock="${seat}"] .slot`) : $(`[data-seat="${seat}"][data-slot="${event.from[seat]}"]`);
-                fly(from, $(`[data-pile="${seat}"] .slot`), cardHtml(card));
+            event.cards.forEach((card, team) => {
+                const seat = event.seats?.[team] ?? team;
+                const from = event.from[team] === 'stock' ? $(`[data-stock="${team}"] .slot`) : $(`[data-seat="${seat}"][data-slot="${event.from[team]}"]`);
+                fly(from, $(`[data-pile="${team}"] .slot`), cardHtml(card));
             });
         }
     }
@@ -359,9 +411,9 @@ function playSounds(events, view) {
     const me = view.viewer;
     if (events.some(event => event.type === 'end')) {
         const winners = view.result?.winners ?? [];
-        if (winners.length > 1 || me === null) music.play('notify');
-        else music.play(winners[0] === me ? 'win' : 'lose');
-    } else if (events.some(event => event.type === 'play' && event.seat === me)) {
+        if (winners.length === view.players.length || me === null) music.play('notify');
+        else music.play(winners.includes(me) ? 'win' : 'lose');
+    } else if (events.some(event => event.type === 'play' && (event.by ?? event.seat) === me)) {
         music.play('place');
     } else if (events.some(event => event.type === 'flip')) {
         music.play('draw');
@@ -410,14 +462,14 @@ function onGameError(message) {
 
 // ===== 入力 =====
 
-// 場札 slot を出せる台札（番号の一覧）
-function pilesFor(view, slot) {
-    const card = view.players[mySeat(view)].tableau[slot];
+// seat の場札 slot を出せる台札（番号の一覧）
+function pilesFor(view, seat, slot) {
+    const card = view.players[seat].tableau[slot];
     return [0, 1].filter(pile => fits(card, view.piles[pile].top));
 }
 
-function shake(slot) {
-    const el = $(`#my-tableau [data-slot="${slot}"]`);
+function shake(seat, slot) {
+    const el = $(`button[data-seat="${seat}"][data-slot="${slot}"]`);
     if (!el || reducedMotion()) return;
     el.classList.remove('shake');
     void el.offsetWidth;
@@ -425,24 +477,25 @@ function shake(slot) {
 }
 
 // 場札を押した：出せる台札が1つならそこへ出す。2つなら選んで、台札を押すのを待つ。出せなければ知らせる
-function pressCard(slot) {
+function pressCard(seat, slot) {
     const view = app.view;
-    if (!canPlay(view) || view.players[view.viewer].tableau[slot] === null) return;
+    if (!canPlay(view) || (view.players[seat]?.tableau[slot] ?? null) === null) return;
     // オンライン：前の操作の返事を待っている間に押されたら、返事が来てから出す
     if (app.controller.awaitingResponse) {
-        app.queued = slot;
+        app.queued = { seat, slot };
         return;
     }
-    const piles = pilesFor(view, slot);
+    const piles = pilesFor(view, seat, slot);
     if (piles.length === 0) {
         app.selected = null;
         music.play('error');
         render(view);
-        shake(slot);
+        shake(seat, slot);
         return;
     }
-    if (piles.length === 1) return sendPlay(slot, piles[0]);
-    app.selected = app.selected === slot ? null : slot;
+    if (piles.length === 1) return sendPlay(seat, slot, piles[0]);
+    const same = app.selected?.seat === seat && app.selected.slot === slot;
+    app.selected = same ? null : { seat, slot, card: view.players[seat].tableau[slot] };
     music.play(app.selected === null ? 'cancel' : 'select');
     render(view);
 }
@@ -451,13 +504,19 @@ function pressCard(slot) {
 function pressPile(pile) {
     const view = app.view;
     if (!canPlay(view) || app.selected === null || app.controller.awaitingResponse) return;
-    if (!pilesFor(view, app.selected).includes(pile)) return;
-    sendPlay(app.selected, pile);
+    const { seat, slot } = app.selected;
+    if (!pilesFor(view, seat, slot).includes(pile)) return;
+    sendPlay(seat, slot, pile);
 }
 
-function sendPlay(slot, pile) {
+// 組で遊ぶときは、どの札を見て出したかも添える（組の2人がどちらも出せるので、先に出されて次の札に替わることがある）
+function sendPlay(seat, slot, pile) {
     app.selected = null;
-    app.controller.send({ type: 'play', slot, pile, count: app.view.piles[pile].count });
+    const view = app.view;
+    const command = { type: 'play', slot, pile, count: view.piles[pile].count };
+    if (isTeams(view)) command.card = view.players[seat].tableau[slot];
+    if (seat !== view.viewer) command.owner = seat;
+    app.controller.send(command);
 }
 
 function showLog() {
@@ -520,16 +579,19 @@ function showResult() {
     if (!view?.result || app.scene !== 'game') return;
     hideToast();
     const { standings, winners, time, flips } = view.result;
+    const teams = isTeams(view);
     let title;
-    if (winners.length > 1) title = '引き分け';
-    else if (winners[0] === view.viewer) title = 'あなたの勝ち';
+    if (winners.length === view.players.length) title = '引き分け';
+    else if (winners.includes(view.viewer)) title = teams ? 'あなたの組の勝ち' : 'あなたの勝ち';
+    else if (teams) title = view.viewer === null ? `${winners.map(seat => view.players[seat].name).join('・')}の組の勝ち` : '相手の組の勝ち';
     else title = `${view.players[winners[0]].name}の勝ち`;
     if (app.controller?.isReplay) title = `リプレイ：${title}`;
     $('#result-title').textContent = title;
     $('#result-sub').textContent = `時間 ${formatTime(time)}　スピード！ ${flips}回`;
     $('#result-body').innerHTML = standings.map(entry => {
         const player = view.players[entry.seat];
-        return `<tr class="${entry.seat === view.viewer ? 'me' : ''}"><td>${escapeHtml(player.name)}</td><td>${entry.plays}</td><td class="total">${entry.left}枚</td></tr>`;
+        const side = teams && view.viewer !== null && entry.seat !== view.viewer && teamOf(entry.seat) === teamOf(view.viewer) ? '（味方）' : '';
+        return `<tr class="${entry.seat === view.viewer ? 'me' : ''}"><td>${escapeHtml(player.name)}${side}</td><td>${entry.plays}</td><td class="total">${entry.left}枚</td></tr>`;
     }).join('');
     $('#replay').hidden = Boolean(app.controller?.isOnline);
     $('#again').textContent = app.controller?.isOnline ? '再戦' : 'もう一度';
@@ -594,6 +656,7 @@ function init() {
 
     bindSegmented('#level-select', data => { app.settings.level = data.level; });
     bindSegmented('#joker-select', data => { app.settings.joker = data.joker; });
+    bindSegmented('#players-select', data => { app.settings.teams = data.teams; });
     $('#start').addEventListener('click', () => startGame(newSetup()));
     $('#online').addEventListener('click', () => online.open());
     $('#open-help-title').addEventListener('click', () => openDialog($('#help-dialog')));
@@ -609,12 +672,14 @@ function init() {
         goHome();
     });
     // 早さを競うので、離したとき（click）ではなく、押したとき（pointerdown）に出す
-    $('#my-tableau').addEventListener('pointerdown', event => {
-        const slot = event.target.closest('[data-slot]');
-        if (!slot) return;
-        event.preventDefault();
-        pressCard(Number(slot.dataset.slot));
-    });
+    for (const tableau of [$('#my-tableau'), $('#partner-tableau')]) {
+        tableau.addEventListener('pointerdown', event => {
+            const slot = event.target.closest('[data-slot]');
+            if (!slot) return;
+            event.preventDefault();
+            pressCard(Number(slot.dataset.seat), Number(slot.dataset.slot));
+        });
+    }
     $('#center').addEventListener('pointerdown', event => {
         const pile = event.target.closest('[data-pile]');
         if (!pile) return;

@@ -48,6 +48,12 @@
                         <button type="button" role="radio" data-joker="on">あり</button>
                     </div>
                 </div>
+                <div class="row"><span class="row-label">人数</span>
+                    <div id="players-select" class="segmented" role="radiogroup" aria-label="人数">
+                        <button type="button" role="radio" data-teams="off">2人</button>
+                        <button type="button" role="radio" data-teams="on">4人（2組）</button>
+                    </div>
+                </div>
                 <div class="buttons">
                     <button id="start" type="button" class="primary">ゲーム開始</button>
                 </div>
@@ -90,6 +96,12 @@
                 <div id="center" class="center"></div>
                 <div id="wait" class="wait" hidden></div>
                 <div id="banner" class="banner" hidden></div>
+            </div>
+
+            <!-- 味方（4人のときだけ）：場札は自分も押して出せる -->
+            <div id="partner-side" class="side partner" hidden>
+                <div class="who"><span id="partner-name" class="who-name"></span><span id="partner-left" class="who-left"></span></div>
+                <div id="partner-tableau" class="tableau" aria-label="味方の場札"></div>
             </div>
 
             <!-- 自分：場札（親指で押す）と、名前・残りの枚数 -->
@@ -148,6 +160,15 @@
                     <li>「スピード！」で2人が同時になくなったら、引き分けです</li>
                 </ul>
                 <div data-pic="win"></div>
+                <h3>4人（2組）</h3>
+                <ul>
+                    <li>2人ずつの組で遊びます。オンラインでは、部屋の1番目と3番目が赤の組、2番目と4番目が黒の組です</li>
+                    <li>組の色の26枚を2人で半分ずつ持ち、それぞれ場札4枚を並べます。台札2か所は4人で共有します</li>
+                    <li>自分の場札の上に、味方の場札が並びます。味方の場札も押して出せます（空いた場所には味方の山札から補います）。CPU は自分の場札だけを出します</li>
+                    <li>「スピード！」では、組ごとに、山札の多い方の人が1枚出します</li>
+                    <li>組の2人の札がすべてなくなった組の勝ちです</li>
+                    <li>CPU が3人になるので、CPU は2人のときよりゆっくり出します</li>
+                </ul>
                 <h3>ジョーカー</h3>
                 <p>設定で「あり」にすると、1人に1枚ずつ入ります。ジョーカーはどのカードの上にも出せ、ジョーカーの上にはどのカードも出せます。</p>
                 <div data-pic="joker"></div>

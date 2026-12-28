@@ -9,6 +9,9 @@
  * 乱数はゲームの乱数を使わず、「シード・席・出した枚数・カード・台札」から作った別の乱数で決める
  * （場が同じなら同じ時刻になり、局面だけから決まるので、記録の再現も、サーバーでの作り直しもずれない）
  * どの操作も人と同じ applyCommand を通るので、そのまま記録・再現できる
+ *
+ * 4人（2組）では、CPU は自分の場札だけを出す（組の相手の札は取らない）。3人の CPU が同時に動くので、考える間を TEAM_PACE 倍にする
+ * （相手の組の2人を合わせた速さが、2人で遊ぶときの CPU 1人分になる）
  */
 
 import { normalizeLevel } from './game.js';
@@ -21,6 +24,8 @@ export const CPU_LEVELS = {
     normal: { mean: 1500, spread: 500, min: 750, react: 0.65, miss: 0.14, extra: 1500 },
     strong: { mean: 950, spread: 300, min: 520, react: 0.6, miss: 0.04, extra: 900 }
 };
+
+export const TEAM_PACE = 2;
 
 // 2つの数を混ぜて 32 ビットにする
 function mix(a, b) {
@@ -47,13 +52,14 @@ export function cpuPlay(game, seat, level = game.level) {
     const player = game.players[seat];
     if (!player || game.isOver) return null;
     const speed = CPU_LEVELS[normalizeLevel(level)];
+    const pace = game.teams ? TEAM_PACE : 1;
     let best = null;
     for (const play of game.legalPlays(seat)) {
         const random = playRandom(game, seat, play);
-        const think = Math.max(speed.min, speed.mean + bell(random) * speed.spread);
+        const think = Math.max(speed.min, speed.mean + bell(random) * speed.spread) * pace;
         const possibleAt = Math.max(player.slotSince[play.slot], game.pileSince[play.pile]);
         let due = Math.max(player.actedAt + think, possibleAt + think * speed.react);
-        if (random() < speed.miss) due += speed.extra * (0.6 + 0.8 * random());
+        if (random() < speed.miss) due += speed.extra * pace * (0.6 + 0.8 * random());
         due = Math.max(Math.round(due), game.lastT);
         if (!best || due < best.due) best = { ...play, due };
     }
@@ -95,6 +101,9 @@ export function suggest(game, seat) {
     if (game.isOver || !game.players[seat]) return null;
     const [play] = game.legalPlays(seat);
     if (play) return { type: 'play', slot: play.slot, pile: play.pile };
+    const partner = game.partnerOf(seat);
+    const [help] = partner === null ? [] : game.legalPlays(partner);
+    if (help) return { type: 'play', slot: help.slot, pile: help.pile, owner: partner };
     if (game.stuck()) return { type: 'flip' };
     return null;
 }

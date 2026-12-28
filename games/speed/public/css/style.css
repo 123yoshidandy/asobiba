@@ -194,6 +194,24 @@ main { height: 100%; }
 .result-table tr.me td { background: rgba(255, 209, 102, .12); }
 .result-table .total { font-weight: 800; font-size: 17px; }
 
+/* ---------- 4人（2組）：相手の8枚を2組に分けて上に、味方の場札を自分の場札の上に ---------- */
+.tableau.small.pairs { --w: var(--ow); gap: 12px; }
+.group { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; }
+.group-name { max-width: calc(var(--w) * 4 + 9px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--muted); }
+.group-cards { display: flex; gap: 3px; }
+.side.partner { gap: 2px; }
+.side.partner .tableau { --w: var(--pw); padding: 4px 6px; border-radius: 12px; border: 1px dashed var(--line); background: var(--panel); }
+
+/* 背の低い横向き：左に相手と台札、右に味方と自分（main.js の LANDSCAPE と同じ条件） */
+@media (orientation: landscape) and (max-height: 500px) {
+    .game-screen.teams { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto 1fr; grid-template-areas: "top top" "opp partner" "center me"; justify-content: space-evenly; column-gap: 8px; }
+    .game-screen.teams .topbar { grid-area: top; }
+    .game-screen.teams .side.opp { grid-area: opp; }
+    .game-screen.teams .center-wrap { grid-area: center; align-self: center; }
+    .game-screen.teams .side.partner { grid-area: partner; }
+    .game-screen.teams .side.me { grid-area: me; align-self: end; }
+}
+
 /* 背の低い画面：タイトルの絵とロゴを縮めて、設定をスクロールなしで収める */
 @media (max-height: 600px) {
     .title-art { transform: scale(.8); margin: -10px 0; }

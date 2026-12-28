@@ -10,6 +10,10 @@
  * 先に山札と場札をなくした人の勝ち。めくり直しで2人が同時になくなったら引き分け
  * ジョーカーあり（設定）：1人に1枚ずつ足す。ジョーカーはどのカードにも出せ、ジョーカーの上にはどのカードも出せる
  *
+ * 4人（2組）：席 0・2 の赤の組と、席 1・3 の黒の組。組の色の札を2人で半分ずつ持つ（場札4枚と山札）。台札2か所は共有
+ * 自分の場札のほかに、組の相手の場札も出せる（command の owner。空いた場所には持ち主の山札から補う）
+ * 「スピード！」は、組ごとに、山札の多い方の人が1枚出す。組の2人の札がすべてなくなった組の勝ち
+ *
  * 早さを競うゲームなので、操作には時刻 t（対戦の始まりからのミリ秒）が付く。時刻は記録に入り、記録から同じ展開を再現できる
  * ロジックは時計を見ない。t は操作を送る側（ローカルの時計・サーバーの時計）が決める
  * 断る操作は状態を変えない（判定をすべて済ませてから変える）
@@ -20,6 +24,8 @@ import { createNormalizeLevel } from './cpu-levels.js';
 
 export const SLOTS = 4;                 // 場札の数
 export const PILES = 2;                 // 台札の数
+export const TEAM_PLAYERS = 4;          // 組で遊ぶときの人数
+export const teamOf = seat => seat % 2; // 席の組（2人のときは席と同じ）
 export const RANKS = 13;
 export const JOKER_BLACK = 52;
 export const JOKER_RED = 53;
@@ -51,18 +57,24 @@ export function fits(card, top) {
 }
 
 export default class Game {
-    // players: [{ name, isCPU }]（2人）、options: { seed, mode, level, joker }
+    // players: [{ name, isCPU }]（2人、または2組の4人）、options: { seed, mode, level, joker }
     constructor(players, { seed = 1, mode = 'cpu', level = 'normal', joker = false } = {}) {
-        if (!Array.isArray(players) || players.length !== 2) throw new Error('人数が正しくありません');
+        if (!Array.isArray(players) || (players.length !== 2 && players.length !== TEAM_PLAYERS)) throw new Error('人数が正しくありません');
         this.seed = seed >>> 0;
         this.mode = MODES.includes(mode) ? mode : 'cpu';
         this.level = normalizeLevel(level);
         this.joker = Boolean(joker);
         const random = createRandom(this.seed);
+        this.teams = players.length === TEAM_PLAYERS;
+        // 組の色の札を切る（裏の山札。末尾が一番上）。組で遊ぶときは、2人で半分ずつ分ける
+        const decks = [0, 1].map(team => {
+            const cards = Array.from({ length: 26 }, (_, i) => (team === 0 ? 26 : 0) + i);
+            if (this.joker) cards.push(team === 0 ? JOKER_RED : JOKER_BLACK);
+            return shuffle(cards, random);
+        });
         this.players = players.map((player, seat) => {
-            const cards = Array.from({ length: 26 }, (_, i) => (seat === 0 ? 26 : 0) + i);
-            if (this.joker) cards.push(seat === 0 ? JOKER_RED : JOKER_BLACK);
-            const stock = shuffle(cards, random);       // 裏の山札（末尾が一番上）
+            const deck = decks[teamOf(seat)];
+            const stock = this.teams ? deck.splice(0, Math.ceil(deck.length / (seat < 2 ? 2 : 1))) : deck;
             const tableau = Array.from({ length: SLOTS }, () => stock.pop());
             return {
                 seat,
@@ -117,7 +129,17 @@ export default class Game {
         return player.stock.length + player.tableau.filter(card => card !== null).length;
     }
 
-    // 席が今出せる手（{ slot, pile } の一覧）
+    // 組の相手の席（2人のときは null）
+    partnerOf(seat) {
+        return this.teams ? (seat + 2) % TEAM_PLAYERS : null;
+    }
+
+    // 組の残りの枚数（2人のときは、その人の残り）
+    teamLeft(team) {
+        return this.players.reduce((sum, player) => sum + (teamOf(player.seat) === team ? this.cardsLeft(player.seat) : 0), 0);
+    }
+
+    // 席が自分の場札から今出せる手（{ slot, pile } の一覧）。組の相手の場札は、partnerOf の席で調べる
     legalPlays(seat) {
         const player = this.players[seat];
         if (!player || this.isOver) return [];
@@ -133,7 +155,7 @@ export default class Game {
 
     // どちらも出せない（「スピード！」でめくり直す）
     stuck() {
-        return !this.isOver && this.legalPlays(0).length === 0 && this.legalPlays(1).length === 0;
+        return !this.isOver && this.players.every(player => this.legalPlays(player.seat).length === 0);
     }
 
     // めくり直す時刻（どちらも出せなければ少し待って、出せるのに誰も出さなければ長く待って）
@@ -145,7 +167,7 @@ export default class Game {
 
     // ===== 操作 =====
 
-    // command: { type: 'play', slot, pile, count?, t } / { type: 'flip', t }
+    // command: { type: 'play', slot, pile, owner?, card?, count?, t } / { type: 'flip', t }
     applyCommand(seat, command) {
         this.lastError = null;
         const player = Number.isInteger(seat) ? this.players[seat] : null;
@@ -157,18 +179,22 @@ export default class Game {
         const t = Math.max(Math.round(rawT), this.lastT);
 
         switch (command.type) {
-            case 'play': return this.play(player, command.slot, command.pile, command.count, t);
+            case 'play': return this.play(player, command, t);
             case 'flip': return this.flip(player, t);
             default: return this.fail('今はその操作はできません');
         }
     }
 
-    // 場札 slot を台札 pile に出す
+    // 場札 slot を台札 pile に出す。owner を付けると、組の相手の場札を出す
+    // card：出した人が見ていた場札のカード（組で遊ぶとき。組の相手が先に出して、次のカードに替わっていたら断る）
     // count：出した人が見ていた台札の枚数。見ていた台札から変わっていて（先に出された）出せなくなっていたら、「間に合いませんでした」で断る
-    play(player, slot, pile, count, t) {
+    play(player, { slot, pile, count, owner = player.seat, card: seen }, t) {
+        if (owner !== player.seat && owner !== this.partnerOf(player.seat)) return this.fail('今はその操作はできません');
+        const holder = this.players[owner];
         if (!Number.isInteger(slot) || slot < 0 || slot >= SLOTS) return this.fail('今はその操作はできません');
         if (!Number.isInteger(pile) || pile < 0 || pile >= PILES) return this.fail('今はその操作はできません');
-        const card = player.tableau[slot];
+        const card = holder.tableau[slot];
+        if (Number.isInteger(seen) && card !== seen) return this.fail('間に合いませんでした');
         if (card === null) return this.fail('そこにカードはありません');
         const stack = this.piles[pile];
         const top = stack.length ? stack[stack.length - 1] : null;
@@ -176,17 +202,19 @@ export default class Game {
             const late = Number.isInteger(count) && count !== stack.length;
             return this.fail(late ? '間に合いませんでした' : 'そのカードは出せません');
         }
-        this.record(player.seat, { type: 'play', slot, pile, t });
+        const other = owner !== player.seat;
+        this.record(player.seat, { type: 'play', slot, pile, ...(other ? { owner } : {}), t });
         stack.push(card);
         this.pileSince[pile] = t;
-        const drawn = player.stock.length > 0;
-        player.tableau[slot] = drawn ? player.stock.pop() : null;
-        player.slotSince[slot] = t;
+        const drawn = holder.stock.length > 0;
+        holder.tableau[slot] = drawn ? holder.stock.pop() : null;
+        holder.slotSince[slot] = t;
         player.actedAt = t;
-        player.plays += 1;
+        holder.plays += 1;
         this.changed(t);
-        this.log(`${player.name}：${cardLabel(card)} を ${cardLabel(top)} の上へ`);
-        this.emit({ type: 'play', seat: player.seat, slot, pile, card, drawn, t });
+        this.log(`${player.name}：${other ? `${holder.name}の ` : ''}${cardLabel(card)} を ${cardLabel(top)} の上へ`);
+        // seat は場札の持ち主。組の相手の札を出したときは、by に出した人
+        this.emit({ type: 'play', seat: holder.seat, ...(other ? { by: player.seat } : {}), slot, pile, card, drawn, t });
         this.checkEnd(t);
         return true;
     }
@@ -199,7 +227,10 @@ export default class Game {
         this.record(player.seat, { type: 'flip', t });
         const cards = [];
         const from = [];
-        for (const each of this.players) {
+        const seats = [];
+        for (const team of [0, 1]) {
+            const each = this.flipSource(team);
+            seats.push(each.seat);
             let card;
             if (each.stock.length > 0) {
                 card = each.stock.pop();
@@ -211,17 +242,26 @@ export default class Game {
                 each.slotSince[slot] = t;
                 from.push(slot);
             }
-            this.piles[each.seat].push(card);
-            this.pileSince[each.seat] = t;
-            each.actedAt = t;
+            this.piles[team].push(card);
+            this.pileSince[team] = t;
             cards.push(card);
         }
+        for (const each of this.players) each.actedAt = t;
         this.flips += 1;
         this.changed(t);
         this.log(`スピード！ ${cards.map(cardLabel).join(' と ')}`);
-        this.emit({ type: 'flip', cards, from, first: this.flips === 1, idle: !stuck, t });
+        this.emit({ type: 'flip', cards, from, first: this.flips === 1, idle: !stuck, ...(this.teams ? { seats } : {}), t });
         this.checkEnd(t);
         return true;
+    }
+
+    // 「スピード！」で組のカードを出す人：山札の多い方（どちらもなければ、場札の多い方）。同じなら、回ごとに交互
+    flipSource(team) {
+        if (!this.teams) return this.players[team];
+        const members = [this.players[team], this.players[team + 2]];
+        if (this.flips % 2) members.reverse();
+        const weight = player => player.stock.length * 100 + this.cardsLeft(player.seat);
+        return weight(members[1]) > weight(members[0]) ? members[1] : members[0];
     }
 
     // ===== 進行 =====
@@ -229,15 +269,17 @@ export default class Game {
     checkEnd(t) {
         if (this.isOver) return;
         const left = this.players.map(player => this.cardsLeft(player.seat));
-        if (left.every(count => count > 0)) return;
+        const teamLeft = [this.teamLeft(0), this.teamLeft(1)];
+        if (teamLeft.every(count => count > 0)) return;
         this.phase = 'end';
         this.endT = t;
-        const winners = this.players.filter(player => left[player.seat] === 0).map(player => player.seat);
+        const winners = this.players.filter(player => teamLeft[teamOf(player.seat)] === 0).map(player => player.seat);
         const standings = [...this.players]
-            .sort((a, b) => left[a.seat] - left[b.seat] || a.seat - b.seat)
-            .map(player => ({ seat: player.seat, left: left[player.seat], plays: player.plays, rank: left[player.seat] === 0 ? 1 : 2 }));
+            .sort((a, b) => teamLeft[teamOf(a.seat)] - teamLeft[teamOf(b.seat)] || teamOf(a.seat) - teamOf(b.seat) || a.seat - b.seat)
+            .map(player => ({ seat: player.seat, left: left[player.seat], plays: player.plays, rank: teamLeft[teamOf(player.seat)] === 0 ? 1 : 2 }));
         this.result = { time: t, flips: this.flips, standings, winners };
-        this.log(winners.length > 1 ? '同時になくなり、引き分け' : `${this.players[winners[0]].name} の勝ち`);
+        const names = winners.map(seat => this.players[seat].name).join('・');
+        this.log(winners.length === this.players.length ? '同時になくなり、引き分け' : `${names}${this.teams ? 'の組' : ' '}の勝ち`);
         this.emit({ type: 'end', t });
     }
 

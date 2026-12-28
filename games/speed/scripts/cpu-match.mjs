@@ -1,5 +1,5 @@
 // CPU どうしの対戦：強さの組ごとに多くのシードで戦わせ、勝率・残りの枚数・試合の長さを出す。止まる試合がないかも確かめる
-// 使い方: node scripts/cpu-match.mjs [--games 200] [--joker]
+// 使い方: node scripts/cpu-match.mjs [--games 200] [--joker] [--teams]（--teams は4人。組ごとに強さをそろえる）
 import Game from '../public/js/game.js';
 import { runUntil } from '../public/js/cpu-player.js';
 
@@ -7,6 +7,7 @@ const args = process.argv.slice(2);
 const option = (name, fallback) => (args.includes(name) ? Number(args[args.indexOf(name) + 1]) || fallback : fallback);
 const GAMES = option('--games', 200);
 const JOKER = args.includes('--joker');
+const SEATS = args.includes('--teams') ? 4 : 2;
 const PAIRS = [['easy', 'normal'], ['normal', 'strong'], ['easy', 'strong'], ['normal', 'normal']];
 const NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 const MAX_EVENTS = 5000;
@@ -23,8 +24,9 @@ for (const pair of PAIRS) {
         // 赤と黒（席）の有利をなくすため、半分は席を入れ替える
         const shift = i % 2;
         const levels = [pair[shift], pair[1 - shift]];
-        const game = new Game(levels.map((_, seat) => ({ name: `C${seat}`, isCPU: true })), { seed: 1000 + i, mode: 'cpu', joker: JOKER });
-        runUntil(game, Infinity, MAX_EVENTS, levels);
+        const players = Array.from({ length: SEATS }, (_, seat) => ({ name: `C${seat}`, isCPU: true }));
+        const game = new Game(players, { seed: 1000 + i, mode: 'cpu', joker: JOKER });
+        runUntil(game, Infinity, MAX_EVENTS, players.map((_, seat) => levels[seat % 2]));
         if (!game.isOver) {
             stalls++;
             console.log(`止まった試合：シード ${1000 + i}（${levels.join(' / ')}）`);
@@ -32,9 +34,9 @@ for (const pair of PAIRS) {
         }
         const side = (seat) => (seat + shift) % 2; // 席 → 組の何番目か
         const { winners } = game.result;
-        if (winners.length > 1) draws++;
-        else wins[side(winners[0])]++;
-        game.players.forEach((player, seat) => { left[side(seat)] += game.cardsLeft(seat); });
+        if (winners.length === SEATS) draws++;
+        else wins[side(winners[0] % 2)]++;
+        game.players.forEach((player, seat) => { left[side(seat % 2)] += game.cardsLeft(seat); });
         time += game.result.time;
         flips += game.flips;
     }
