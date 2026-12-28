@@ -1,4 +1,4 @@
-// packages/cpu-level 1.1.0 からコピーしたファイル。ここでは直さず、packages/cpu-level で直してから同期する
+// packages/cpu-level 1.2.0 からコピーしたファイル。ここでは直さず、packages/cpu-level で直してから同期する
 /**
  * CPU の強さの id と、古い id の読み替え（normalizeLevel）。
  * 強さは easy / normal / strong の3つ。保存・部屋の設定・画面の選択から読んだ値は、normalizeLevel を通して3つのどれかにそろえる。
@@ -80,4 +80,60 @@ export function createStallGuard(limit = STALL_LIMIT) {
             return count >= limit && last === game && at === game.commands.length;
         }
     };
+}
+
+// 選ぶ所の下に出す、強さの違いの1行（協力のゲームでも食い違わない言い方にする）
+export const CPU_LEVEL_NOTES = Object.freeze({
+    easy: 'はじめての人向け。よくまちがえます',
+    normal: '慣れた人向けの、ほどよい強さです',
+    strong: 'いちばんよく考えます。上級者向け'
+});
+
+export const levelNoteText = (level) => (Object.hasOwn(CPU_LEVEL_NOTES, level) ? `${CPU_LEVEL_LABELS[level]}：${CPU_LEVEL_NOTES[level]}` : '');
+
+const levelOf = (button) => button.dataset.level ?? button.dataset.value ?? button.value;
+const isChosen = (button) => button.getAttribute('aria-checked') === 'true' || button.getAttribute('aria-pressed') === 'true' || button.classList.contains('on');
+
+/**
+ * タイトルの「CPU の強さ」のボタン（data-level・data-value が easy・normal・strong）の下に、選んでいる強さの違いを1行で出す。
+ * root はボタンを含む要素（js が中身を作り直す入れ物でもよい）。選び直し・作り直し・欄の出し入れには自分で追いかける。
+ * 行を足すと開始のボタンが画面の外へ出る・飾りの絵がつぶれる画面では、出さない。
+ * 読み上げは、ボタンの説明（aria-description）で1回だけ読ませ、見える行は読ませない。
+ */
+export function mountLevelNote(root) {
+    if (!root || typeof MutationObserver === 'undefined') return;
+    const screen = root.closest('.screen, section') ?? root.parentElement;
+    const note = document.createElement('p');
+    note.className = 'cpu-level-note';
+    note.setAttribute('aria-hidden', 'true');
+    note.style.cssText = 'flex:none;grid-column:1 / -1;align-self:center;max-width:100%;margin:-2px 0 0;font-size:11px;line-height:14px;text-align:center;opacity:.8';
+    const start = () => screen.querySelector('#start, #start-button, #start-local, #start-cpu, #start-game-btn');
+    const artHeight = () => screen.querySelector('.title-art')?.offsetHeight ?? 0;
+    const startFits = () => {
+        const button = start();
+        return !button || button.getBoundingClientRect().bottom <= screen.getBoundingClientRect().bottom + 1;
+    };
+    const update = () => {
+        const buttons = [...root.querySelectorAll('button')].filter((b) => Object.hasOwn(CPU_LEVEL_NOTES, levelOf(b)));
+        for (const button of buttons) button.setAttribute('aria-description', CPU_LEVEL_NOTES[levelOf(button)]);
+        const chosen = buttons.find(isChosen);
+        note.style.display = 'none';
+        if (!chosen || !chosen.parentElement.getClientRects().length || getComputedStyle(chosen.parentElement).visibility === 'hidden') return;
+        // 横に並ぶ行（見出しと選ぶ所）の中なら、行の下に置く
+        let anchor = chosen.parentElement;
+        while (anchor.parentElement !== screen) {
+            const style = getComputedStyle(anchor.parentElement);
+            if (!style.display.includes('flex') || !style.flexDirection.startsWith('row')) break;
+            anchor = anchor.parentElement;
+        }
+        const text = levelNoteText(levelOf(chosen));
+        if (note.textContent !== text) note.textContent = text;
+        if (anchor.nextElementSibling !== note) anchor.after(note);
+        const before = { fits: startFits(), art: artHeight() };
+        note.style.display = '';
+        if ((before.fits && !startFits()) || artHeight() < before.art - 2) note.style.display = 'none';
+    };
+    new MutationObserver(update).observe(screen, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-checked', 'aria-pressed', 'class', 'hidden'] });
+    window.addEventListener('resize', update);
+    update();
 }
