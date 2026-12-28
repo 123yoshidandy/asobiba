@@ -48,7 +48,7 @@ export function normalizeStats(raw) {
 export function recordGame(stats, rounds, { won, credits: last = 0, bestPayout = 0, hints = 0, wild = false }) {
     const row = freeRow(stats, rounds, wild);
     row.played++;
-    row.bestPayout = Math.max(row.bestPayout, bestPayout);
+    if (hints === 0) row.bestPayout = Math.max(row.bestPayout, bestPayout); // 最高は、ヒントを使わない回だけ
     const updated = { bestCredits: false };
     if (!won) return updated;
     row.won++;

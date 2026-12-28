@@ -46,3 +46,12 @@ describe('記録', () => {
         expect(formatDelta(1000)).toBe('±0');
     });
 });
+
+describe('ヒントを使った回', () => {
+    it('1回の最高の配当も更新しない', () => {
+        const stats = emptyStats();
+        recordGame(stats, 50, { won: true, credits: 1200, bestPayout: 45, hints: 0 });
+        recordGame(stats, 50, { won: true, credits: 5000, bestPayout: 4000, hints: 1 });
+        expect(stats.free[50]).toEqual({ played: 2, won: 2, bestCredits: 1200, bestPayout: 45 });
+    });
+});
