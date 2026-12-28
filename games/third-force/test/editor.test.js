@@ -107,6 +107,15 @@ describe('戦術のエディタ', () => {
         expect(body().innerHTML).not.toContain('hint-undo');
     });
 
+    it('行の並びを変えたら、ヒントの印は別の行に残さない', () => {
+        const rule = (n) => ({ on: true, when: [{ k: 'chance', n }], act: { k: 'save' }, wait: 0 });
+        editor.applyHint({ tactic: { ...tactic(), rules: [rule(20), rule(30)] }, line: 0 });
+        expect(body().innerHTML).toContain('rule-row recommended');
+        body().click({ line: '0' });
+        sheet().click({ op: 'down' });
+        expect(body().innerHTML).not.toContain('recommended');
+    });
+
     it('編成の中身を変えるヒントは、編成のタブを開いて印を付ける', () => {
         const formed = normalizeTactic({ ...tactic(), formations: [[{ type: 'tank', y: 40 }], [{ type: 'tank', y: 60 }]] });
         editor.open(formed);

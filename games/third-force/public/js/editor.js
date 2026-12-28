@@ -300,11 +300,12 @@ export function createEditor({ onChange = () => {}, onSound = () => {}, foe = ()
         if (d.removeCond !== undefined) { line.when.splice(Number(d.removeCond), 1); afterEdit('cancel'); return; }
         if (d.op) {
             const i = lineIndex;
+            if (d.op !== 'toggle') recommended = -1; // 行の番号がずれるので、ヒントの印は外す
             if (d.op === 'up' && i > 0) { [draft.rules[i - 1], draft.rules[i]] = [draft.rules[i], draft.rules[i - 1]]; lineIndex--; }
             if (d.op === 'down' && i < draft.rules.length - 1) { [draft.rules[i + 1], draft.rules[i]] = [draft.rules[i], draft.rules[i + 1]]; lineIndex++; }
             if (d.op === 'toggle') line.on = !line.on;
             if (d.op === 'copy') { draft.rules.splice(i + 1, 0, structuredClone(line)); lineIndex++; }
-            if (d.op === 'delete') { draft.rules.splice(i, 1); recommended = -1; $('line-sheet').close(); afterEdit('cancel'); return; }
+            if (d.op === 'delete') { draft.rules.splice(i, 1); $('line-sheet').close(); afterEdit('cancel'); return; }
             afterEdit('place');
             return;
         }
@@ -366,6 +367,7 @@ export function createEditor({ onChange = () => {}, onSound = () => {}, foe = ()
             const catchAll = last?.on && last.when.every((c) => c.k === 'always');
             const at = catchAll ? draft.rules.length - 1 : draft.rules.length;
             draft.rules.splice(at, 0, { on: true, when: [{ k: 'always' }], act: ACT_DEFAULTS.spawn(), wait: 0 });
+            recommended = -1;
             changed();
             render();
             openLine(at);
