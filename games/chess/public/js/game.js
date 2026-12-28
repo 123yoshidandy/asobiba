@@ -112,6 +112,12 @@ export const GOALS = {
 };
 export const CHECKS_TO_WIN = 3;
 
+// 対局中の棋譜の行に出す決まりの名前。盤を見れば分かる遊び方（小さい盤・チェス960・ダック）と、ふつうは ''
+export function ruleTag({ goal = 'standard', variant = 'standard' } = {}) {
+    if (goal !== 'standard') return GOALS[goal].label;
+    return ['horde', 'marseillais', 'racing', 'progressive'].includes(variant) ? VARIANTS[variant].label : '';
+}
+
 // 一緒に選べない組み合わせなら、その理由（選べるなら ''）
 export function ruleConflict({ goal = 'standard', fog = false, drops = false, handicap = null, variant = 'standard' } = {}) {
     if (variant === 'horde' && (goal !== 'standard' || fog || drops || (handicap && handicap !== 'none'))) {

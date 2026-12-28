@@ -10,7 +10,7 @@
 
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel, decide, suggest, commandOf } from './cpu-player.js';
-import Game, { REASONS, CLOCK_PRESETS, VARIANTS, GOALS, CHECKS_TO_WIN, ruleConflict } from './game.js';
+import Game, { REASONS, CLOCK_PRESETS, VARIANTS, GOALS, CHECKS_TO_WIN, ruleConflict, ruleTag } from './game.js';
 import { createGameView, attacksFrom, previewBoard, duckSquares } from './game-view.js';
 import { createReview, replayViews, paintReviewButtons, reviewStepOf } from './review-kit.js';
 import { CHESS960_COUNT, HANDICAPS, chess960Rank, isHillSquare, sqOf } from './rules.js';
@@ -375,7 +375,7 @@ export default class UI {
         window.addEventListener('pagehide', () => this.recordFinished());
         const pick = (selector, key) => $(selector).addEventListener('click', (event) => {
             const button = event.target.closest('button[data-value]');
-            if (!button) return;
+            if (!button || this.explainBlocked(button)) return;
             this.settings[key] = button.dataset.value;
             saveSettings(this.settings);
             this.renderSetup();
@@ -404,7 +404,7 @@ export default class UI {
         $('#handoff').addEventListener('cancel', event => event.preventDefault());
         $('#handicap').addEventListener('click', (event) => {
             const step = Number(event.target.closest('button[data-step]')?.dataset.step ?? 0);
-            if (!step) return;
+            if (!step || this.explainBlocked(event.target.closest('button'))) return;
             const i = Math.max(0, Math.min(HANDICAP_IDS.length - 1, HANDICAP_IDS.indexOf(this.settings.handicap) + step));
             this.settings.handicap = HANDICAP_IDS[i];
             saveSettings(this.settings);
@@ -628,6 +628,13 @@ export default class UI {
 
     // ---- タイトル・遊び方 ----
 
+    // 今の選びと一緒にできないボタンを押したら、理由を出して true を返す
+    explainBlocked(button) {
+        if (button.getAttribute('aria-disabled') !== 'true') return false;
+        this.toast(button.dataset.reason, 3500);
+        return true;
+    }
+
     renderSetup() {
         const { mode, level, color, clock, variant, handicap, giver, twoGiver, goal, fog, drops } = this.settings;
         if (!$('#clock').children.length) {
@@ -650,28 +657,26 @@ export default class UI {
         mark('#goal', goal);
         mark('#fog', fog);
         mark('#drops', drops);
-        // 今の選びと一緒にできないものは押せなくして、理由を下に出す
-        const reasons = new Set();
+        // 今の選びと一緒にできないものは薄くする。理由は、そのボタンを押すと出す（並べると長くて読めない）
+        let blocked = false;
         const rules = rulesOf(this.settings);
-        const block = (selector, patch) => document.querySelectorAll(`${selector} button`).forEach(button => {
-            const conflict = ruleConflict({ ...rules, ...patch(button.dataset.value) });
-            button.disabled = !!conflict;
-            if (conflict) reasons.add(conflict);
-        });
+        const mute = (button, reason) => {
+            button.setAttribute('aria-disabled', String(!!reason));
+            button.dataset.reason = reason;
+            if (reason) blocked = true;
+        };
+        const block = (selector, patch) => document.querySelectorAll(`${selector} button`).forEach(button => mute(button, ruleConflict({ ...rules, ...patch(button.dataset.value) })));
         block('#variant', value => ({ variant: value }));
         block('#goal', value => ({ goal: value }));
         block('#fog', value => ({ fog: value === 'on' }));
         block('#drops', value => ({ drops: value === 'on' }));
-        const noHandicap = ruleConflict({ ...rules, handicap: 'knight' });
-        if (noHandicap && (goal === 'anti' || variant === 'horde' || variant === 'racing') && handicap === 'none') {
-            $('#handicap [data-step="1"]').disabled = true;
-            reasons.add(noHandicap);
-        }
+        const noHandicap = handicap === 'none' && (goal === 'anti' || variant === 'horde' || variant === 'racing');
+        mute($('#handicap [data-step="1"]'), noHandicap ? ruleConflict({ ...rules, handicap: 'knight' }) : '');
         const notes = [VARIANTS[variant].desc];
         if (GOALS[goal].desc) notes.push(GOALS[goal].desc);
         if (fog === 'on') notes.push('霧：駒が届くマスだけ見え、王を取ったら勝ち');
         if (drops === 'on') notes.push('持ち駒：取った駒は、自分の番に空いた升へ打てる');
-        notes.push(...reasons);
+        if (blocked) notes.push('薄い項目は一緒に選べません（押すと理由が出ます）');
         $('#variant-desc').textContent = notes.join('。');
         document.querySelectorAll('.cpu-only').forEach(el => el.classList.toggle('off', mode !== 'cpu'));
     }
@@ -1024,6 +1029,9 @@ export default class UI {
     }
 
     renderMoves(view, review) {
+        const tag = ruleTag(view);
+        $('#rule-tag').hidden = !tag;
+        $('#rule-tag').textContent = tag;
         const el = $('#moves');
         if (this.pendingDuck && !review?.reviewing) {
             el.innerHTML = '<span class="moves-empty">アヒルの升を選ぶ（動かした駒で指し直し）</span>';

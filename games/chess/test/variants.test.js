@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import Game from '../public/js/game.js';
+import Game, { ruleTag } from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
 import { runCpuStep } from '../public/js/cpu-player.js';
 import { revealedFrames } from '../public/js/reveal.js';
@@ -166,4 +166,14 @@ describe('負けたほうが勝ち', () => {
         autoplay(new Game(players([true, true]), { goal: 'anti' }));
         autoplay(new Game(players([true, true], 'easy'), { goal: 'anti', variant: 'chess960', startPos: 3 }));
     }, 60000);
+});
+
+describe('対局中の決まりの名前', () => {
+    it('盤を見て分からない決まりだけ、名前を返す', () => {
+        expect(ruleTag({ goal: 'anti' })).toBe('負けが勝ち');
+        expect(ruleTag({ goal: 'atomic', variant: 'chess960' })).toBe('爆発');
+        expect(ruleTag({ variant: 'marseillais' })).toBe('2手指し');
+        expect(ruleTag({ variant: 'duck' })).toBe('');
+        expect(ruleTag(createGameView(newGame(), 0))).toBe('');
+    });
 });
