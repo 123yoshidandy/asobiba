@@ -77,6 +77,9 @@ concurrency:
   cancel-in-progress: false
 
 env:
+  # GitHub からの取り寄せが止まったら、60秒であきらめる（checkout が自分でやり直す。止まったまま時間切れになったことがある）
+  GIT_HTTP_LOW_SPEED_LIMIT: '1000'
+  GIT_HTTP_LOW_SPEED_TIME: '60'
   # ロール web-games-cfn-deploy と、成果物の置き場所 web-games-online/ は、netplay-kit の template/github-deploy.yaml で作る
   GAME: web-games
 

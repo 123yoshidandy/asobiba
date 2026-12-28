@@ -20,6 +20,11 @@ concurrency:
   group: end-check-${{ github.ref }}
   cancel-in-progress: true
 
+# GitHub からの取り寄せが止まったら、60秒であきらめる（checkout が自分でやり直す。止まったまま時間切れになったことがある）
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: '1000'
+  GIT_HTTP_LOW_SPEED_TIME: '60'
+
 jobs:
   check:
     runs-on: ubuntu-latest
