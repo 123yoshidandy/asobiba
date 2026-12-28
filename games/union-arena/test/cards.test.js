@@ -21,9 +21,9 @@ describe('カードの表とデッキ', () => {
     it('表の札は、どれもデッキに入っている', () => {
         expect(new Set(DECKS.flatMap(deck => deck.cards)).size).toBe(Object.keys(CARDS).length);
     });
-    it('絵は公式サイトへのリンクで、番号と合っている', () => {
+    it('公式のカードページの URL が、番号と合っている', () => {
         for (const [id, card] of Object.entries(CARDS)) {
-            expect(card.img).toBe(`https://www.unionarena-tcg.com/jp/images/cardlist/card/${id.replace('/', '_')}.png?v9`);
+            expect(card.page).toBe(`https://www.unionarena-tcg.com/jp/cardlist/detail_iframe.php?card_no=${id}`);
         }
     });
 });

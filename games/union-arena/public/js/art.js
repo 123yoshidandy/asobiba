@@ -1,5 +1,4 @@
-// 札の見た目（HTML と CSS）と、札の説明、題の絵（SVG）
-// 札の絵は公式サイトの画像を直接表示し、このサイトには保存しない。読めないときは文字と図形だけの札にする
+// 札の見た目（HTML と CSS）と、札の説明、題の絵（SVG）。どれも文字と図形だけで自作したもの
 // 効果の説明は、カードのデータの部品（手順）から、このファイルの言い方で組み立てる
 
 export const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -99,35 +98,18 @@ export function cardStats(info) {
 
 export const cardLabel = (info) => [info.name, cardStats(info), ...cardLines(info)].join('。');
 
-// 読めなかった絵。描き直すたびに読み直さないよう覚えておく（ページを開き直すと、また試す）
-const broken = new Set();
-export function watchImages(root = document) {
-    root.addEventListener('error', (event) => {
-        const img = event.target;
-        if (!img.classList?.contains('k-img')) return;
-        broken.add(img.getAttribute('src'));
-        img.closest('.card')?.classList.remove('with-img');
-        img.remove();
-    }, true);
-}
-const hasImage = (info) => Boolean(info.img) && !broken.has(info.img);
-
-// 絵だけを大きく出す（読めなければ空）
-export const largeImage = (info) => (hasImage(info) ? `<span class="card large with-img"><img class="k-img" src="${escapeHtml(info.img)}" alt="${escapeHtml(info.name)}" decoding="async" referrerpolicy="no-referrer"></span>` : '');
-
 // 場と手札の札。bp は常時の効果まで入れた今の BP（なければ、もとの値とこの番の増減）。card があれば、レスト・BP の増減・重なりを出す
 export function cardHtml(info, { card = null, bp, cls = '', attrs = '', tag = 'span' } = {}) {
     const type = tag === 'button' ? 'type="button"' : 'role="img"';
     const now = bp ?? (info.bp ?? 0) + (card?.boost ?? 0);
-    const image = hasImage(info) ? `<img class="k-img" src="${escapeHtml(info.img)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" draggable="false">` : '';
     const main = info.type === 'character'
         ? `<b class="k-bp ${now === info.bp ? '' : 'mod'}">${now}</b>`
         : `<b class="k-kind">${TYPE_NAMES[info.type]}</b>`;
     const under = card?.under?.length ? '<i class="k-raid">重</i>' : '';
     const rest = card?.rested ? '<i class="k-rest">レスト</i>' : '';
-    const classes = ['card', `c-${info.color ?? 'none'}`, info.type, image ? 'with-img' : '', card?.rested ? 'rested' : '', cls].filter(Boolean).join(' ');
+    const classes = ['card', `c-${info.color ?? 'none'}`, info.type, card?.rested ? 'rested' : '', cls].filter(Boolean).join(' ');
     return `<${tag} ${type} class="${classes}" ${attrs} aria-label="${escapeHtml(info.name)} ${escapeHtml(cardStats(info))}${card?.rested ? ' レスト' : ''}">
-        ${image}<span class="k-name">${escapeHtml(info.name)}</span>${main}
+        <span class="k-name">${escapeHtml(info.name)}</span>${main}
         <span class="k-foot"><span>要${info.need ?? 0}${info.energy ? ` 発${info.energy}` : ''}</span><i class="k-trigger">${triggerMark(info.trigger)}</i></span>${under}${rest}</${tag}>`;
 }
 

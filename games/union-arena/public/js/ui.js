@@ -2,7 +2,7 @@
 // 画面はビューだけを見て描く。操作は controller.send() に送る
 import * as Board from './board.js';
 import { CARDS, DECKS } from './cards/index.js';
-import { cardHtml, cardLines, cardStats, escapeHtml, largeImage, titleArt, watchImages } from './art.js';
+import { cardHtml, cardLines, cardStats, escapeHtml, titleArt } from './art.js';
 import { LEVELS, normalizeLevel } from './cpu-player.js';
 import { music } from './music.js';
 import { TITLE } from './title.js';
@@ -57,7 +57,6 @@ export default class UI {
             }
         });
         this.bindStatic();
-        watchImages();
         document.title = TITLE;
         $('#title').textContent = TITLE;
         $('#title-art').innerHTML = titleArt();
@@ -271,7 +270,8 @@ export default class UI {
     showCard(id) {
         const data = CARDS[id];
         $('#card-title').textContent = data.name;
-        $('#card-face').innerHTML = largeImage(data) || cardHtml(data);
+        $('#card-face').innerHTML = cardHtml(data);
+        $('#card-page').href = data.page;
         $('#card-stats').textContent = cardStats(data);
         $('#card-lines').innerHTML = cardLines(data).map((line) => `<li>${escapeHtml(line)}</li>`).join('') || '<li class="muted">効果なし</li>';
         $('#card-dialog').showModal();

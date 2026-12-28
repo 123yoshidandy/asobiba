@@ -6,7 +6,7 @@
 | --- | --- |
 | `type`・`name`・`work`・`color` | 種類（`character`・`field`・`event`）・名前・作品の区分（1つのデッキは1区分だけ）・色 |
 | `need`・`ap`・`bp`・`energy`・`traits` | 必要エナジー・消費 AP・BP・発生エナジー・特徴 |
-| `img` | 絵の URL（公式サイトの画像。リポジトリには置かない。読めなければ文字の札になる） |
+| `page` | 公式のカードページの URL（札の説明の窓から開く） |
 | `trigger` | `get`・`draw`・`active`・`raid`・`special`・`final`・`colorGreen` |
 | `keywords` | `impact`・`impactPlus`・`impactNull`・`damage`・`sniper`・`attacks`・`blocks`・`step` |
 | `raid` | `{ name }` か `{ trait }`（重ねる相手） |

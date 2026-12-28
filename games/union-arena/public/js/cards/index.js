@@ -1,9 +1,9 @@
 /**
  * カードの表とデッキ（項目は README.md）。画面とサーバーで同じファイルを使う
  * 数値と効果は公式のカードページで確かめた（出典は README.md）。効果の説明の文は、部品から画面が組み立てる
- * 絵は公式サイトの画像へのリンクで、このリポジトリには置かない
  */
-const IMAGES = 'https://www.unionarena-tcg.com/jp/images/cardlist/card/';
+// 公式のカードページ（公式サイトは、ほかのサイトでの画像の表示を止めているので、絵はここで見てもらう）
+const PAGES = 'https://www.unionarena-tcg.com/jp/cardlist/detail_iframe.php?card_no=';
 
 /** 1作品分の表を作る。rows は [末尾, 枚数, 定義] の並び */
 function build(prefix, work, color, rows) {
@@ -11,7 +11,7 @@ function build(prefix, work, color, rows) {
     const list = [];
     for (const [no, count, card] of rows) {
         const id = `${prefix}-${no}`;
-        cards[id] = { work, color, ap: 1, img: `${IMAGES}${id.replace('/', '_')}.png?v9`, ...card };
+        cards[id] = { work, color, ap: 1, page: PAGES + id, ...card };
         for (let i = 0; i < count; i++) list.push(id);
     }
     return { cards, list };
