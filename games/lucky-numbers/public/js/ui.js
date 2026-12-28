@@ -53,6 +53,7 @@ export default class UI {
         this.previousGardens = new Map(); // 前に描いた庭（新しく置かれたタイルを見分ける）
         this.lastView = null;              // 前に描いたビュー（動いたタイルを見分ける）
         this.resultFolded = false;         // 結果の枠を畳んで、庭を見ている
+        this.pending = null;               // 下見中の操作 { key, state }。同じ所をもう一度押すと決まる
         // 動きの速さ：CSS の動きの長さに倍率を掛け、「なし」なら動かさない
         const applyScale = () => document.documentElement.style.setProperty('--motion-scale', String(Motion.speedScale()));
         applyScale();
@@ -226,6 +227,9 @@ export default class UI {
         const holdingNumber = view.holding?.number ?? null;
         const canAct = this.isMyTurn(view);
 
+        // 局面が変わったら（自分の番でなくなったら）、下見はやめる
+        if (this.pending && (!canAct || this.pending.state !== this.stateKey(view))) this.pending = null;
+
         this.renderLog(view);
 
         // 山札と持っているタイル
@@ -244,6 +248,7 @@ export default class UI {
             );
         }
         $('discard-button').classList.toggle('hidden', !(canAct && view.holding?.from === 'pool'));
+        $('discard-button').classList.toggle('preview', this.pending?.key === 'discard');
 
         // 場
         const table = $('table-tiles');
@@ -252,9 +257,9 @@ export default class UI {
         view.table.forEach((number, index) => {
             table.append(cloverTile(number, {
                 tag: 'button',
-                className: canTake ? 'takeable' : '',
+                className: [canTake && 'takeable', this.pending?.key === `take:${index}` && 'preview'].filter(Boolean).join(' '),
                 disabled: !canTake,
-                onClick: () => this.controller.send({ type: 'take', index })
+                onClick: () => this.tapMove(`take:${index}`, { type: 'take', index }, `もう一度押すと、${number} を取ります`)
             }));
         });
 
@@ -277,6 +282,25 @@ export default class UI {
         this.lastView = view;
         this.scheduleAutoDraw(view);
         this.markHint(view);
+    }
+
+    // 下見した局面を見分ける（番の人・持っているタイル・場・山札）
+    stateKey(view) {
+        return [view.currentPlayerId, view.holding?.number ?? '', view.table.join(','), view.poolCount].join('|');
+    }
+
+    // 取り消せない操作は、1回目で下見し、同じ所をもう一度押すと送る（別の所を押すと、下見が移る）
+    tapMove(key, command, message) {
+        const view = this.controller?.getView();
+        if (!view || !this.isMyTurn(view)) return;
+        if (this.pending?.key === key && this.pending.state === this.stateKey(view)) {
+            this.pending = null;
+            this.controller.send(command);
+            return;
+        }
+        this.pending = { key, state: this.stateKey(view), message };
+        music.play('select');
+        this.renderGame();
     }
 
     // ===== ヒント（手元の対戦だけ。オンラインでは出さない） =====
@@ -385,6 +409,7 @@ export default class UI {
         this.lastView = null;
         this.lastLogKey = undefined;
         this.resultFolded = false;
+        this.pending = null;
         clearTimeout(this.autoDrawTimer);
         this.autoDrawTimer = null;
     }
@@ -415,10 +440,15 @@ export default class UI {
                 const classes = ['cell'];
                 if (placeable) classes.push('placeable');
                 if (number !== null && previous && previous[row][col] !== number) classes.push('pop');
+                const key = `place:${row}:${col}`;
+                const previewing = placeable && this.pending?.key === key;
+                if (previewing) classes.push('preview');
                 const options = {
                     tag: placeable ? 'button' : 'div',
                     className: classes.join(' '),
-                    onClick: placeable ? () => this.controller.send({ type: 'place', row, col }) : undefined
+                    onClick: placeable ? () => this.tapMove(key, { type: 'place', row, col }, number === null
+                        ? `もう一度押すと、${placingNumber} を置きます`
+                        : `もう一度押すと、${number} を ${placingNumber} に入れ替えます`) : undefined
                 };
                 let cell;
                 if (number !== null) {
@@ -432,6 +462,7 @@ export default class UI {
                 }
                 // タイルの動きで、マスの位置を探すための目印
                 Object.assign(cell.dataset, { player: player.id, row, col });
+                if (previewing && number === null) cell.dataset.preview = placingNumber;
                 grid.append(cell);
             });
         });
@@ -515,6 +546,7 @@ export default class UI {
         if (this.controller?.lobby?.spectator) return `観戦中。${view.current.name}の番`;
         if (!view.me || view.current !== view.me) return null;
         if (!this.isMyTurn(view)) return '送信中…';
+        if (this.pending) return this.pending.message;
         if (!view.holding) return this.canOnlyDraw(view) ? 'あなたの番！ 山札から引きます' : 'あなたの番！ 山札を引くか、場から取ろう';
         return view.holding.from === 'pool' ? 'クローバーを庭に埋めるか、場に出そう' : 'クローバーを庭に埋めよう';
     }
@@ -561,7 +593,7 @@ export default class UI {
         });
         music.onChange(settings => this.renderSoundToggles(settings));
         this.renderSoundToggles();
-        $('discard-button').addEventListener('click', () => this.controller?.send({ type: 'discard' }));
+        $('discard-button').addEventListener('click', () => this.tapMove('discard', { type: 'discard' }, 'もう一度押すと、場に出して番を終えます'));
 
         // 遊び方（上部の「？」と開始画面のボタン）。外側をタップしても閉じる
         const help = $('help-dialog');

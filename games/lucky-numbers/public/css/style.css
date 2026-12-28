@@ -1379,3 +1379,8 @@ button.link {
 /* 押す範囲を、見た目を変えずに広げる */
 .level-row .segmented button { position: relative; }
 .level-row .segmented button::after { content: ''; position: absolute; inset: -6px 0; }
+
+/* 下見中（もう一度押すと決まる）。空いたマスには、置く数字をうすく出す */
+.preview { outline: 3px dashed #fff; outline-offset: 2px; }
+.cell.empty.preview { display: flex; align-items: center; justify-content: center; }
+.cell.empty.preview::after { content: attr(data-preview); font-weight: 700; font-size: 1.3rem; color: #fff; opacity: .85; }
