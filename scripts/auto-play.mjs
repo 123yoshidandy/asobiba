@@ -75,14 +75,27 @@ export function randomSettings(definition, random) {
     return definition.settings.forStart ? definition.settings.forStart(settings) : settings;
 }
 
+// 種で決めた人数で始められない設定（2人用の盤に3人など）なら、始められる人数に替える。サーバーの部屋と同じく、定義の canStart に聞く
+export function startableCount(definition, wanted, settings) {
+    const min = definition.minPlayers ?? 2;
+    const max = Math.max(min, definition.maxPlayers ?? min);
+    const blocked = (count) => {
+        if (count > (definition.maxPlayersFor?.(settings ?? {}) ?? max)) return true;
+        const players = Array.from({ length: count }, (_, id) => ({ id, name: `CPU${id + 1}`, isCPU: true }));
+        return Boolean(definition.canStart?.({ players, settings }));
+    };
+    return [wanted, ...Array.from({ length: max - min + 1 }, (_, i) => min + i)].find((count) => !blocked(count)) ?? wanted;
+}
+
 // 1局打つ。{ status: 'ok'・'partial'・'skip'・'fail', … }
 // count・settings を省くと、種から決める
 export function playOnce(definition, { seed, seconds, count: fixedCount, settings: fixedSettings, maxSteps = MAX_STEPS }) {
     const random = createSeededRandom(seed);
     const pick = createSeededRandom(seed ^ 0x9e3779b9); // 確かめの場所を選ぶ乱数（対局の乱数と混ぜない）
     const min = definition.minPlayers ?? 2;
-    const count = fixedCount ?? min + Math.floor(random() * (Math.min(definition.maxPlayers ?? min, 6) - min + 1));
+    const wanted = fixedCount ?? min + Math.floor(random() * (Math.min(definition.maxPlayers ?? min, 6) - min + 1));
     const settings = fixedSettings ?? randomSettings(definition, random);
+    const count = fixedCount ?? startableCount(definition, wanted, settings);
     const players = Array.from({ length: count }, (_, id) => ({ id, name: `CPU${id + 1}`, isCPU: true }));
     const info = { count, settings, steps: 0, slowest: 0 };
     if (!definition.cpu?.step) return { ...info, status: 'skip', reason: 'CPU の定義がない' };

@@ -2,7 +2,7 @@
 // 使い方: node --test scripts/auto-play.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseArgs, playOnce, randomSettings, seedOf } from './auto-play.mjs';
+import { parseArgs, playOnce, randomSettings, seedOf, startableCount } from './auto-play.mjs';
 
 test('引数：種は省くと日付になる', () => {
     assert.equal(parseArgs([], new Date('2026-12-25T03:00:00Z')).seed, 20261225);
@@ -34,6 +34,14 @@ const sample = (extra = {}, goal = 5) => ({
     isOver: (game) => game.n >= goal,
     cpu: { needsStep: () => true, step: (game) => { game.n++; }, progress: (game) => game.n },
     ...extra
+});
+
+test('人数：始められない人数なら、始められる人数に替える', () => {
+    const quads = sample({ maxPlayers: 4, canStart: ({ players }) => ([2, 4].includes(players.length) ? null : '2人か4人') });
+    assert.deepEqual([2, 3, 4].map((n) => startableCount(quads, n, {})), [2, 2, 4]);
+    const byBoard = sample({ maxPlayers: 4, maxPlayersFor: (settings) => (settings.xl ? 4 : 2) });
+    assert.deepEqual([startableCount(byBoard, 4, {}), startableCount(byBoard, 4, { xl: true })], [2, 4]);
+    assert.equal(startableCount(sample({ maxPlayers: 4 }), 3, undefined), 3);
 });
 
 test('終わりまで進む対局は成功。止まる・例外・保存のずれは失敗にする', () => {
