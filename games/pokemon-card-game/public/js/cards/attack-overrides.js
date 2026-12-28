@@ -23,12 +23,17 @@ const bonus = amountOf => ({
     expected: ctx => ctx.damage + amountOf(ctx)
 });
 
+import { discardEnergies } from './attack-effects.js';
+
 export const ATTACK_OVERRIDES = {
     'メガリザードンYex/プロージョンY': {
         after: ctx => {
             const { game, opponent, attacker } = ctx;
-            game.discardEnergyFrom(attacker, 3);
-            game.promptPokemon({
+            // 版5から：どの3個をトラッシュするか選ぶ
+            const choose = game.followsCardReview && attacker.energies.length > 3 && new Set(attacker.energies.map(inst => game.cardName(inst))).size > 1;
+            if (choose) discardEnergies(ctx, attacker, 3);
+            else game.discardEnergyFrom(attacker, 3);
+            const snipe = () => game.promptPokemon({
                 player: ctx.player,
                 pokemon: game.inPlay(opponent),
                 min: 1,
@@ -38,6 +43,8 @@ export const ATTACK_OVERRIDES = {
                 amount: 280,
                 callback: ([target]) => game.dealAttackDamage(ctx, target, 280)
             });
+            if (choose) game.runNext(snipe);
+            else snipe();
         },
         expected: () => 280
     },

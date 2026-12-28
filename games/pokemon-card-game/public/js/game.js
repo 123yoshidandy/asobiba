@@ -540,7 +540,9 @@ export default class Game {
     needsStateCheck() {
         return this.players.some(player => player.bench.length > this.benchLimit(player)
             || this.inPlay(player).some(pokemon => pokemon.damage >= this.maxHp(pokemon)
-                || pokemon.energies.some(inst => this.misplacedEnergy(pokemon, inst))));
+                || pokemon.energies.some(inst => this.misplacedEnergy(pokemon, inst))
+                // 版5から：特性がなくなって、2枚目のどうぐをつけられなくなったときも、すぐに確かめる
+                || (this.followsCardReview && this.hasExtraTools(pokemon))));
     }
 
     misplacedEnergy(pokemon, inst) {
@@ -1376,12 +1378,48 @@ export default class Game {
         return pokemon.evolvedFrom?.turn === this.turn && pokemon.evolvedFrom.name === name;
     }
 
-    // 基本エネルギーを1個つけ替える（タイプが混ざっていても、最初の1個）
+    // 基本エネルギーを1個つけ替える。タイプが混ざっていたら、選ぶ（版4までは、最初の1個）
     moveBasicEnergy(source, target) {
-        const inst = source.energies.find(energy => isBasicEnergy(this.cardOf(energy)));
-        if (!inst || this.isEffectBlocked(source, 'energy')) return;
-        this.moveCard(source.energies, target.energies, inst);
-        this.log(`${this.cardName(inst)}を${this.topCard(source).name}から${this.topCard(target).name}につけ替えた`);
+        const basics = source.energies.filter(energy => isBasicEnergy(this.cardOf(energy)));
+        if (!basics.length || this.isEffectBlocked(source, 'energy')) return;
+        const move = inst => {
+            this.moveCard(source.energies, target.energies, inst);
+            this.log(`${this.cardName(inst)}を${this.topCard(source).name}から${this.topCard(target).name}につけ替えた`);
+        };
+        if (!this.followsCardReview || new Set(basics.map(inst => this.cardOf(inst).energyType)).size === 1) {
+            move(basics[0]);
+            return;
+        }
+        // CPU は、つけ替える先のワザに必要なタイプを選ぶ
+        const wanted = this.topCard(target).attacks.flatMap(attack => attack.cost);
+        this.promptCards({
+            player: this.ownerOf(source), cards: basics, min: 1, max: 1, title: 'つけ替える基本エネルギーを選ぶ', purpose: 'move-energy',
+            cpuAnswer: () => [Math.max(0, basics.findIndex(inst => wanted.includes(this.cardOf(inst).energyType)))],
+            callback: ([inst]) => move(inst)
+        });
+    }
+
+    // insts を targets に1枚ずつつける（from は取り出す場所。なければ null）。つけ終わったら then
+    //   足りないときは、つける先を選ぶ（版4までは、targets の前から）
+    attachOneEach(player, insts, targets, from, then = () => {}) {
+        const attach = (pokemon, inst) => {
+            if (from) this.removeCard(from, inst);
+            this.attachFromOutside(pokemon, inst);
+        };
+        if (!this.followsCardReview || insts.length >= targets.length) {
+            targets.slice(0, insts.length).forEach((pokemon, index) => attach(pokemon, insts[index]));
+            then();
+            return;
+        }
+        const used = new Set();
+        this.runNext(...insts.map(inst => () => {
+            const rest = targets.filter(pokemon => !used.has(pokemon));
+            const give = pokemon => {
+                used.add(pokemon);
+                attach(pokemon, inst);
+            };
+            this.promptPokemon({ player, pokemon: rest, min: 1, max: 1, title: 'エネルギーをつけるポケモンを選ぶ', purpose: 'attach-energy-target', energy: inst, callback: ([pokemon]) => give(pokemon) });
+        }), then);
     }
 
     // カードの効果で自分の番を終える（ミアレシティ）。効果の手順が終わってから、番の終わりの処理に進む
@@ -1799,16 +1837,33 @@ export default class Game {
                 if (this.removeEnergy(pokemon, inst, 'discard')) this.log(`${this.topCard(pokemon).name}の${this.cardName(inst)}をトラッシュした`);
             }
         }));
+        const choices = [];
         this.players.forEach(player => this.inPlay(player).forEach(pokemon => {
-            const tools = this.toolsOf(pokemon);
-            if (tools.length > 1 && tools.length > this.toolLimit(pokemon)) {
-                const limit = this.toolLimit(pokemon);
-                tools.slice(limit).forEach(inst => {
+            if (!this.hasExtraTools(pokemon)) return;
+            const keep = kept => {
+                const tools = this.toolsOf(pokemon);
+                tools.filter(inst => !kept.includes(inst)).forEach(inst => {
                     player.discard.push(inst);
                     this.log(`${this.topCard(pokemon).name}の${this.cardName(inst)}をトラッシュした`);
                 });
-                this.setTools(pokemon, tools.slice(0, limit));
+                this.setTools(pokemon, tools.filter(inst => kept.includes(inst)));
+            };
+            const tools = this.toolsOf(pokemon);
+            const limit = this.toolLimit(pokemon);
+            // 版5から：残すどうぐは、持ち主が選ぶ（版4までは、先についていたもの）
+            if (!this.followsCardReview || new Set(tools.map(inst => this.cardName(inst))).size === 1) {
+                keep(tools.slice(0, limit));
+                return;
             }
+            choices.push(() => {
+                if (!this.inPlay(player).includes(pokemon) || !this.hasExtraTools(pokemon)) return;
+                this.promptCards({
+                    player, cards: this.toolsOf(pokemon), min: this.toolLimit(pokemon), max: this.toolLimit(pokemon),
+                    title: `${this.topCard(pokemon).name}に残すどうぐを選ぶ`, purpose: 'keep-tool',
+                    cpuAnswer: (g, prompt) => Array.from({ length: prompt.max }, (_, index) => index),
+                    callback: keep
+                });
+            });
         }));
         // ベンチが多すぎるなら、持ち主がトラッシュするポケモンを選ぶ（スタジアムの持ち主から）
         const order = this.stadium ? [this.stadium.owner, 1 - this.stadium.owner] : [this.current, 1 - this.current];
@@ -1830,7 +1885,13 @@ export default class Game {
                 })
             });
         });
-        this.runNext(...steps);
+        this.runNext(...choices, ...steps);
+    }
+
+    // つけられる数より多く、どうぐがついている
+    hasExtraTools(pokemon) {
+        const count = this.toolsOf(pokemon).length;
+        return count > 1 && count > this.toolLimit(pokemon);
     }
 
     // 配列を集めるフック（ポケモンのタイプを増やす、など）

@@ -154,7 +154,7 @@ function pickGroups(game, player, { from, groups, purpose, onDone }) {
         game.promptCards({
             player,
             cards: candidates,
-            min: 0,
+            min: Math.min(group.min ?? 0, max),
             max,
             title: group.title,
             purpose,
@@ -196,7 +196,7 @@ function attachFromDeck(game, player, groups, targetFilter, purpose) {
 }
 
 // トラッシュから基本エネルギーを max 枚まで選び、条件に合うポケモンにつける
-function attachFromDiscard(game, player, energyFilter, max, targetFilter, title, purpose, preferred = null) {
+function attachFromDiscard(game, player, energyFilter, max, targetFilter, title, purpose, preferred = null, min = 0) {
     const candidates = cardsIn(game, player.discard, energyFilter);
     // CPU は preferred に合うものを先に選ぶ
     if (preferred) candidates.sort((a, b) => Number(preferred(game.cardOf(b))) - Number(preferred(game.cardOf(a))));
@@ -204,7 +204,7 @@ function attachFromDiscard(game, player, energyFilter, max, targetFilter, title,
     game.promptCards({
         player,
         cards: candidates,
-        min: 0,
+        min: Math.min(min, candidates.length),
         max: Math.min(max, candidates.length),
         title,
         purpose,
@@ -728,7 +728,8 @@ export const ABILITY_EFFECTS = {
         canUse: (game, player) => hasIn(game, player.hand, card => isBasicEnergy(card, 'lightning'))
             && hasInPlay(game, player, card => card.name.startsWith('ナンジャモの')),
         use: (game, player) => attachFromHand(game, player,
-            [{ filter: card => isBasicEnergy(card, 'lightning'), max: 1, title: 'つける基本雷エネルギーを選ぶ' }],
+            // 版5から：1枚は必ず選ぶ
+            [{ filter: card => isBasicEnergy(card, 'lightning'), min: game.followsCardReview ? 1 : 0, max: 1, title: 'つける基本雷エネルギーを選ぶ' }],
             pokemon => game.topCard(pokemon).name.startsWith('ナンジャモの'), 'electric-streamer'),
         cpuWants: (game, player) => game.inPlay(player).some(pokemon => game.topCard(pokemon).name.startsWith('ナンジャモの') && !canAttackWith(game, pokemon))
     },
@@ -801,7 +802,7 @@ export const ABILITY_EFFECTS = {
             const lightning = card => isBasicEnergy(card, 'lightning');
             attachFromDiscard(game, player, filter, 1, target => player.bench.includes(target),
                 anyBasicDynamo(game, pokemon) ? 'ベンチポケモンにつける基本エネルギーを選ぶ' : 'ベンチポケモンにつける基本雷エネルギーを選ぶ', 'electric-dynamo',
-                anyBasicDynamo(game, pokemon) ? lightning : null);
+                anyBasicDynamo(game, pokemon) ? lightning : null, game.followsCardReview ? 1 : 0);
         }
     },
     'ごうきんビルド': {

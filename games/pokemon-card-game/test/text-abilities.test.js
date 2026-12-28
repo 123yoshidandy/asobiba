@@ -63,10 +63,11 @@ describe('文の全体で引く特性', () => {
         game.current = op.id;
         game.checkKnockouts();
         game.processEffects();
+        answer(game, [game.pendingPrompt.pokemon[0]]); // 先に、次のバトルポケモンを出す
         answer(game, true);
         expect(game.pendingPrompt.cards.length).toBe(1);
         answer(game, [game.pendingPrompt.cards[0].uid]);
-        expect(me.bench[0].energies.length).toBe(1);
+        expect(me.active.energies.length).toBe(1);
     });
 
     it('カードを入れ替える：バトルスイッチは、ついているものを引きつぐ', () => {

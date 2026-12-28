@@ -47,6 +47,8 @@ describe('ベンチの数・どうぐ2枚・サイドのオモテ など', () =>
         expect(player.active.tool2).toBeTruthy();
         player.active.effects.push({ kind: 'abilityLock', untilTurn: game.turn });
         game.checkKnockouts();
+        game.processEffects();
+        answer(game, [player.active.tool.uid]); // 残すどうぐを選ぶ
         expect(player.active.tool2).toBeNull();
     });
 

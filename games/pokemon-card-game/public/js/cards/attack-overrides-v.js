@@ -5,7 +5,7 @@
  * ワザで特性を持つもの（エンシェントスター・スターサイファー）は、grants に特性を書く（使うと pokemon.gained に覚え、場をはなれるまで働く）
  */
 
-import { useAttackAsThis } from './attack-overrides-a.js';
+import { useAttackAsThis, deadCopy, avoidDead } from './attack-overrides-a.js';
 
 const canAffect = (ctx, pokemon, kind = null) => Boolean(pokemon) && ctx.game.canAffectByAttack(ctx, pokemon) && (!kind || ctx.game.canAffect(pokemon, kind));
 const remainingHp = (game, pokemon) => game.maxHp(pokemon) - pokemon.damage;
@@ -190,7 +190,8 @@ function pickOpponentBench(ctx, title, then) {
 // cards のワザから1つ選び、このワザとして使う。使えないワザ（同じワザ・使う条件を満たさないもの・使い終わったVSTARパワー）は出さない
 const borrowable = (ctx, cards) => cards.flatMap(card => card.attacks
     .filter(attack => attack.supported && attack.name !== ctx.attack.name && !(attack.vstarPower && ctx.player.vstarUsed)
-        && (!attack.canUse || attack.canUse(ctx.game, ctx.player, ctx.attacker)))
+        // 版5からは、条件を満たさないワザも選べる（選んでも何も起きない）
+        && (ctx.game.followsCardReview || !attack.canUse || attack.canUse(ctx.game, ctx.player, ctx.attacker)))
     .map(attack => ({ label: `${card.name}：${attack.name}（${attack.damageText || 0}）`, attack })));
 
 function borrowAttack(cardsOf, title) {
@@ -203,6 +204,7 @@ function borrowAttack(cardsOf, title) {
                 options: list.map(entry => entry.label),
                 title,
                 purpose: 'copy-attack',
+                ...avoidDead(ctx, list.map(entry => entry.attack)),
                 cpuAnswer: () => [list.reduce((best, entry, index) => (entry.attack.damage > list[best].attack.damage ? index : best), 0)],
                 callback: ([index]) => {
                     if (list[index].attack.vstarPower) ctx.player.vstarUsed = true;
@@ -211,7 +213,7 @@ function borrowAttack(cardsOf, title) {
             });
         },
         after: ctx => ctx.copied?.after?.(ctx),
-        expected: ctx => Math.max(0, ...borrowable(ctx, cardsOf(ctx)).map(entry => entry.attack.damage))
+        expected: ctx => Math.max(0, ...borrowable(ctx, cardsOf(ctx)).filter(entry => !deadCopy(ctx, entry.attack)).map(entry => entry.attack.damage))
     };
 }
 

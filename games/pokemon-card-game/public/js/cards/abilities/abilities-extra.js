@@ -490,7 +490,18 @@ const whenAttached = (when, effect) => passive({
 });
 form(/^自分の番に、自分の手札からエネルギーをこのポケモンにつけるたび、1回使える。相手のバトルポケモンをこんらんにする。$/, () => whenAttached(
     (game, source, player, pokemon) => player === source.player && pokemon === source.pokemon && player.id === game.current,
-    (game, source, player) => conditionsOn(game, game.opponentOf(player).active, 'こんらん')));
+    (game, source, player) => {
+        const use = () => conditionsOn(game, game.opponentOf(player).active, 'こんらん');
+        // 版5から：使うかどうかを選ぶ
+        if (!game.followsCardReview) {
+            use();
+            return;
+        }
+        game.runNext(() => game.promptConfirm({
+            player, title: '相手のバトルポケモンをこんらんにしますか？', purpose: 'ability-optional', cpuAnswer: () => true,
+            callback: yes => { if (yes) use(); }
+        }));
+    }));
 form(/^自分の番に、このポケモンがベンチにいるなら、自分の手札からエネルギーをこのポケモンにつけるたび、1回使える。このポケモンをバトルポケモンと入れ替える。$/, () => whenAttached(
     (game, source, player, pokemon) => player === source.player && pokemon === source.pokemon && player.id === game.current && onBench(game, pokemon),
     (game, source, player, pokemon) => game.promptConfirm({
@@ -743,7 +754,7 @@ form(/^このポケモンがバトル場にいるなら、自分の番に1回使
     (game, player) => {
         const targets = player.bench.filter(pk => named(top(game, pk).name, m[1]));
         search(game, player, card => isBasicEnergy(card, TYPES[m[2]]), targets.length, 'つけるエネルギーを選ぶ', 'search-energy',
-            found => found.forEach((inst, index) => game.attachFromOutside(targets[index], inst)), { energyTargets: targets, energyEach: true });
+            found => game.attachOneEach(player, found, targets, null), { energyTargets: targets, energyEach: true });
     }));
 onceForm('自分の山札からサポートを1枚選び、相手に見せて、手札に加える。そして山札を切る。', () => activated(
     (game, player) => player.deck.length > 0, (game, player) => searchToHand(game, player, isSupporter, 1, '手札に加えるサポートを選ぶ')));
@@ -857,8 +868,7 @@ anyForm(`自分の手札から${T}エネルギーを1枚選び、自分の場に
 });
 anyForm(`自分のベンチポケモンについている(${T})?エネルギーを1個選び、バトルポケモンにつけ替える。`, m => {
     const type = m[2] && TYPES[m[2]];
-    const pairs = (game, player) => player.bench.flatMap(pk => pk.energies
-        .filter(inst => !type || game.cardOf(inst).energyType === type).map(inst => ({ pk, inst })));
+    const pairs = (game, player) => player.bench.flatMap(pk => (type ? energiesFor(game, pk, type) : pk.energies).map(inst => ({ pk, inst })));
     return activated(
         (game, player) => Boolean(player.active) && pairs(game, player).length > 0,
         (game, player) => {
@@ -875,10 +885,14 @@ anyForm(`自分のベンチポケモンについている(${T})?エネルギー�
                 && top(game, player.active).attacks.some(a => !game.canPayCost(player.active, game.attackCost(player.active, a)))
         });
 });
-const moveOwnEnergy = filter => activated(
-    (game, player) => game.inPlay(player).length > 1 && game.inPlay(player).some(pk => pk.energies.some(inst => filter(game.cardOf(inst)))),
+// タイプのエネルギー。版5からは、そのタイプになる特殊エネルギーもふくむ
+const energiesFor = (game, pokemon, type) => (game.followsCardReview ? game.energiesOfType(pokemon, type)
+    : pokemon.energies.filter(inst => game.cardOf(inst).energyType === type));
+
+const moveOwnEnergy = pick => activated(
+    (game, player) => game.inPlay(player).length > 1 && game.inPlay(player).some(pk => pick(game, pk).length > 0),
     (game, player) => {
-        const list = game.inPlay(player).flatMap(pk => pk.energies.filter(inst => filter(game.cardOf(inst))).map(inst => ({ pk, inst })));
+        const list = game.inPlay(player).flatMap(pk => pick(game, pk).map(inst => ({ pk, inst })));
         chooseCards(game, player, {
             cards: list.map(item => item.inst), min: 1, max: 1, title: 'つけ替えるエネルギーを選ぶ', purpose: 'move-energy',
             done: ([inst]) => {
@@ -890,8 +904,8 @@ const moveOwnEnergy = filter => activated(
             }
         });
     }, { unlimited: true, cpuWants: () => false });
-anyForm(`自分の場のポケモンについている${T}エネルギーを1個選び、自分の別のポケモンにつけ替える。`, m => moveOwnEnergy(card => card.energyType === TYPES[m[1]]));
-anyForm('自分の場のポケモンについている特殊エネルギーを1個選び、自分の別のポケモンにつけ替える。', () => moveOwnEnergy(card => !card.basic));
+anyForm(`自分の場のポケモンについている${T}エネルギーを1個選び、自分の別のポケモンにつけ替える。`, m => moveOwnEnergy((game, pk) => energiesFor(game, pk, TYPES[m[1]])));
+anyForm('自分の場のポケモンについている特殊エネルギーを1個選び、自分の別のポケモンにつけ替える。', () => moveOwnEnergy((game, pk) => pk.energies.filter(inst => !game.cardOf(inst).basic)));
 anyForm('自分のトラッシュから「?基本(\\[[GRWLPFDM]\\])?エネルギー」?を1枚選び、自分の(\\[[GRWLPFDM]\\])?(?:ポケモン)につける。その後、つけたポケモンにダメカンを(\\d+)個のせる。\\(きぜつするポケモンに、この特性は使えない。\\)', m => {
     const energy = card => isBasicEnergy(card, m[1] && TYPES[m[1]]);
     const targets = (game, player) => game.inPlay(player).filter(pk => hpLeft(game, pk) > Number(m[3]) * 10
@@ -932,10 +946,12 @@ onceForm('コインを1回投げオモテなら、自分のトラッシュから
             done: ([inst]) => game.removeEnergy(pokemon, inst, 'discard')
         });
     }, { cpuWants: (game, player) => hasCard(game, player.discard, card => isBasicEnergy(card)) }));
+// 版5から：ダメカンのないポケモンも選べる（ウラで、ダメカンをのせる）
+const coinHealTargets = (game, player) => game.inPlay(player).filter(pk => game.followsCardReview || pk.damage > 0);
 form(new RegExp(`${ONCE}自分のポケモンを1匹選び、コインを1回投げる。オモテなら、そのポケモンのHPを「(\\d+)」回復する。ウラなら、そのポケモンにダメカンを(\\d+)個のせる。$`), m => activated(
-    (game, player) => game.inPlay(player).some(pk => pk.damage > 0),
+    (game, player) => coinHealTargets(game, player).length > 0,
     (game, player) => choosePokemon(game, player, {
-        pokemon: game.inPlay(player).filter(pk => pk.damage > 0), title: 'ポケモンを選ぶ', purpose: 'heal-target',
+        pokemon: coinHealTargets(game, player), title: 'ポケモンを選ぶ', purpose: 'heal-target',
         done: ([pk]) => {
             if (game.flipCoin()) game.heal(pk, Number(m[1]));
             else {

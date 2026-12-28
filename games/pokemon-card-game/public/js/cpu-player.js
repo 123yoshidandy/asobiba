@@ -1236,6 +1236,12 @@ const DISCARD_PURPOSES = new Set(['ultra-ball-discard', 'ability-discard', 'supp
 const SEARCH_PURPOSES = new Set(['search-card', 'search-pokemon', 'search-evolution']);
 
 function answerPrompt(game, prompt) {
+    const answer = chooseAnswer(game, prompt);
+    // 「やさしい」のほかは、写しても何も起きないワザ（prompt.dead）を選ばない
+    return !easyAnswers && prompt.dead?.includes(answer?.[0]) ? [prompt.instead] : answer;
+}
+
+function chooseAnswer(game, prompt) {
     const player = prompt.player;
     const opponent = game.opponentOf(player);
     const indices = (items, score, count) => items

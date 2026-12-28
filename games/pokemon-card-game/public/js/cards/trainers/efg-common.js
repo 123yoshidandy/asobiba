@@ -153,7 +153,7 @@ export function searchToHand(game, player, filter, max, title, purpose = 'search
 }
 
 /**
- * 候補を条件ごとに順に選ばせ、最後に onDone(選んだカード) を呼ぶ（それぞれ0枚から選べる）
+ * 候補を条件ごとに順に選ばせ、最後に onDone(選んだカード) を呼ぶ（それぞれ0枚から選べる。min があれば、その枚数は必ず）
  *   groups：[{ filter(card), max, title }]
  *   選んだカードは置き場に残したまま渡す（onDone で動かす）
  */
@@ -174,7 +174,7 @@ export function pickGroups(game, player, { from, groups, purpose, onDone, cpuAns
         game.promptCards({
             player,
             cards: candidates,
-            min: 0,
+            min: Math.min(group.min ?? 0, max),
             max,
             title: group.title,
             purpose,
@@ -231,8 +231,8 @@ export function discardGroupsToDeck(game, player, groups) {
 }
 
 // トラッシュから条件に合うカードを max 枚まで選び、手札に加える
-export function discardToHand(game, player, filter, max, title) {
-    discardGroupsToHand(game, player, [{ filter, max, title }]);
+export function discardToHand(game, player, filter, max, title, min = 0) {
+    discardGroupsToHand(game, player, [{ filter, max, min, title }]);
 }
 
 /**

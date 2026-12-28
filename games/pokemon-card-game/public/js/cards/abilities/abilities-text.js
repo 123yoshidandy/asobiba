@@ -66,6 +66,15 @@ function takeOver(game, source, pokemon, type, max) {
     const player = source.player;
     const energies = game.energiesOfType(pokemon, type);
     if (energies.length === 0 || source.pokemon === pokemon || source.pokemon.damage >= game.maxHp(source.pokemon)) return;
+    // きぜつのときに働くものが2つあっても、順に聞く
+    game.runNext(() => {
+        if (!game.inPlay(player).includes(source.pokemon) || !energies.some(inst => player.discard.includes(inst))) return;
+        askTakeOver(game, source, energies, max);
+    });
+}
+
+function askTakeOver(game, source, energies, max) {
+    const player = source.player;
     game.promptConfirm({
         player, title: `${game.topCard(source.pokemon).name}の特性で、エネルギーをつけ替えますか？`, purpose: 'ability-take-over',
         cpuAnswer: () => true,
@@ -115,7 +124,9 @@ export const TEXT_ABILITIES = {
                 const attacks = source.player.discard.map(inst => game.cardOf(inst))
                     .filter(card => isBasic(card) && !card.rule)
                     .flatMap(card => card.attacks.filter(attack => attack.supported && !attack.copiesAttack));
-                return [...new Map(attacks.map(attack => [attack.name, attack])).values()];
+                // 名前が同じでも、中身が違えば別のワザ
+                const key = attack => JSON.stringify([attack.name, attack.cost, attack.damageText, attack.damage, attack.text]);
+                return [...new Map(attacks.map(attack => [key(attack), attack])).values()];
             }
         }
     },
@@ -222,7 +233,9 @@ export const TEXT_ABILITIES = {
         type: 'passive',
         hooks: {
             burnDamage: (game, source, pokemon) => {
-                const first = game.inPlay(source.player).find(own => game.topCard(own).ability?.name === game.topCard(source.pokemon).ability.name);
+                // 2匹いても重ならない。特性がなくなっているものは数えない
+                const first = game.inPlay(source.player).find(own => game.topCard(own).ability?.name === game.topCard(source.pokemon).ability.name
+                    && !game.abilitySuppressed(own));
                 return first === source.pokemon && game.opponentOf(source.player).active === pokemon ? 20 : 0;
             }
         }
@@ -235,9 +248,12 @@ export const TEXT_ABILITIES = {
         hooks: {
             onKnockout: (game, source, pokemon, player, { byAttack }) => {
                 if (!byAttack || pokemon !== source.pokemon || player.active !== pokemon || game.opponentOf(player).hand.length === 0) return;
-                game.promptConfirm({
-                    player, title: '相手の手札を1枚トラッシュしますか？', purpose: 'ability-sand-gang', cpuAnswer: () => true,
-                    callback: yes => { if (yes) game.discardRandomFromHand(game.opponentOf(player), 1); }
+                game.runNext(() => {
+                    if (game.opponentOf(player).hand.length === 0) return;
+                    game.promptConfirm({
+                        player, title: '相手の手札を1枚トラッシュしますか？', purpose: 'ability-sand-gang', cpuAnswer: () => true,
+                        callback: yes => { if (yes) game.discardRandomFromHand(game.opponentOf(player), 1); }
+                    });
                 });
             }
         }

@@ -625,7 +625,7 @@ export const TRAINER_EFFECTS = {
         canPlay: (game, player) => canDraw(game, player),
         play: (game, player) => {
             game.draw(player, 2);
-            discardToHand(game, player, card => isBasicEnergy(card), 1, '手札に加える基本エネルギーを選ぶ');
+            discardToHand(game, player, card => isBasicEnergy(card), 1, '手札に加える基本エネルギーを選ぶ', game.followsCardReview ? 1 : 0);
         },
         cpuWants: (game, player) => handSize(player) <= 4 && player.deck.length > 6
     },

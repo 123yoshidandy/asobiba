@@ -188,9 +188,30 @@ function discardAtNextTurnEnd(ctx) {
 // type のエネルギーの個数（版3までは、カードの枚数）
 const energyAmount = (game, pokemon, type) => (game.followsCardDetails ? game.countEnergyOfType(pokemon, type) : typedEnergies(game, pokemon, type).length);
 
+// 写して使うワザの「使えない」条件（canUse）。どのワザも選べるが、満たしていなければ、何も起きずに終わる（版5から）
+//   ロストマイン・エンジェライトは、公式の Q&A から。条件は、使っている側（ctx.player・ctx.attacker）で見る
+export const deadCopy = (ctx, attack) => ctx.game.followsCardReview && Boolean(attack.canUse) && !attack.canUse(ctx.game, ctx.player, ctx.attacker);
+export function endDeadCopy(ctx, attack) {
+    ctx.game.log(`「${attack.name}」を使う条件を満たしていないので、何も起きない`);
+    ctx.damage = 0;
+    ctx.failed = true;
+}
+// 写すワザの選択に添える、CPU 向けの印（dead：何も起きないもの、instead：代わりに選ぶもの）。全部が何も起きないなら付けない
+export function avoidDead(ctx, attacks) {
+    const dead = attacks.map((attack, index) => (deadCopy(ctx, attack) ? index : -1)).filter(index => index >= 0);
+    if (!dead.length || dead.length === attacks.length) return {};
+    const instead = attacks.map((_, index) => index).filter(index => !dead.includes(index))
+        .reduce((best, index) => (attacks[index].damage > attacks[best].damage ? index : best));
+    return { dead, instead };
+}
+
 // ほかのワザを、このワザとして使う（そのワザのダメージと効果。エネルギーはいらない）
 export function useAttackAsThis(ctx, attack) {
     ctx.game.log(`「${attack.name}」として使う`);
+    if (deadCopy(ctx, attack)) {
+        endDeadCopy(ctx, attack);
+        return;
+    }
     ctx.copied = attack;
     ctx.attack = attack;
     ctx.damage = attack.damage;
@@ -209,6 +230,7 @@ function chooseAttack(ctx, list, { optional, title }) {
         options,
         title,
         purpose: 'copy-attack',
+        ...avoidDead(ctx, list.map(entry => entry.attack)),
         cpuAnswer: () => [list.reduce((best, entry, index) => (entry.attack.damage > list[best].attack.damage ? index : best), 0)],
         callback: ([index]) => { if (index < list.length) useAttackAsThis(ctx, list[index].attack); }
     });
@@ -718,11 +740,7 @@ export const ATTACK_OVERRIDES = {
             const { game, player } = ctx;
             const energies = player.deck.filter(inst => isBasicEnergy(game.cardOf(inst), 'psychic'));
             const bench = [...player.bench];
-            bench.slice(0, energies.length).forEach((pk, index) => {
-                game.removeCard(player.deck, energies[index]);
-                game.attachFromOutside(pk, energies[index]);
-            });
-            game.shuffleDeck(player);
+            game.attachOneEach(player, energies.slice(0, bench.length), bench, player.deck, () => game.shuffleDeck(player));
         }
     },
     'ソウブレイズ/れんごくざん': discardFromHandOrFail({ count: 4, filter: card => isBasicEnergy(card), title: 'トラッシュする基本エネルギーを4枚選ぶ' }),

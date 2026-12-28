@@ -5,7 +5,7 @@
  * プレイヤーにかかる効果のフックで働かせる（lasting）
  */
 
-import { useAttackAsThis } from './attack-overrides-a.js';
+import { useAttackAsThis, avoidDead } from './attack-overrides-a.js';
 import { extraPrizesOnKnockout } from './attack-overrides-v.js';
 
 const FOREVER = 1e9;
@@ -61,8 +61,8 @@ function pickPokemon(ctx, list, { count = 1, title, purpose = 'snipe-target', pl
 }
 
 // 選択肢から1つ
-function pickOption(ctx, options, { title, purpose = 'choose-option', player = ctx.player, cpu = () => 0 }, done) {
-    ctx.game.promptChoose({ player, options, min: 1, max: 1, title, purpose, cpuAnswer: () => [cpu()], callback: ([index]) => done(index) });
+function pickOption(ctx, options, { title, purpose = 'choose-option', player = ctx.player, cpu = () => 0, ...extra }, done) {
+    ctx.game.promptChoose({ ...extra, player, options, min: 1, max: 1, title, purpose, cpuAnswer: () => [cpu()], callback: ([index]) => done(index) });
 }
 
 const confirm = (ctx, title, purpose, cpu, done) => ctx.game.promptConfirm({
@@ -317,6 +317,8 @@ function copyAttack(candidates, { chooser = ctx => ctx.player, coin = false } = 
                 title: 'このワザとして使うワザを選ぶ',
                 purpose: 'copy-attack',
                 player,
+                // 自分が選ぶときだけ（相手が選ぶときは、何も起きないワザを選ぶのは相手の得）
+                ...(player === ctx.player ? avoidDead(ctx, list) : {}),
                 // 相手が選ぶときは、いちばん弱いもの。自分が選ぶときは、いちばん強いもの
                 cpu: () => list.reduce((best, attack, index) => ((player === ctx.player ? attack.damage > list[best].damage : attack.damage < list[best].damage) ? index : best), 0)
             }, index => useAttackAsThis(ctx, list[index]));

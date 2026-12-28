@@ -55,6 +55,7 @@
   - V・VMAX・VSTAR は、すべて動きます。TCGdex にない収録商品の V（グレイシアV・デオキシスV・ルカリオV・ダークライV。VSTAR などの進化元）は、公式のカード検索から書き写しています（`tools/data/official-cards.json`）
   - 番をもう1回始める（スタークロノス）ときは、「次の相手の番」まで残る効果を、相手の番が来るまで残します
   - 文だけでは決まらず、こう決めている動き：ブラッキー「だましうち」とザシアン「バトルレギオン」は、受ける側の特性・どうぐによる軽減や「受けない」は働きます。デルビル「むれのれんけい」でエネルギーが足りないときは、ベンチの前から順につけます。ベロベルト「ベロリンチョイス」は、相手の手札が2枚以下なら山札をトラッシュします
+  - ほかのワザを写して使うワザは、どのワザも選べます。選んだワザの「使えない」条件（ロストマイン・エンジェライトなど）を使う側が満たしていなければ、ダメージも効果もなく番が終わります。公式の[ルールの Q&A](https://www.pokemon-card.com/rules/faq/search.php?freeword=%E3%83%AD%E3%82%B9%E3%83%88%E3%83%9E%E3%82%A4%E3%83%B3)の、ヤドキングで「ロストマイン」を選んだとき・ミュウex で「エンジェライト」を選んだときの裁定にもとづきます（ゲノムハックでの「ロストマイン」は名指しの裁定がなく、この2つから決めています）。エネルギーの条件は見ません
 （`node tools/card-coverage.mjs` で数が、`node tools/list-unsupported.mjs` でまだ動かないカードがわかります）。
 
 - **ポケモンV・VMAX・VSTAR・かがやく**（E〜G のカード。カタログの `rule` が `v`・`vmax`・`vstar`・`radiant`）：きぜつすると、相手はサイドを V・VSTAR は2枚・VMAX は3枚・かがやくは1枚とります（`Game.prizeValue`）。VMAX・VSTAR は、同じ名前の V から進化します（stage 1）。かがやくは、デッキに1枚まで（`deck-rules.js` の `MAX_RADIANT`）。VSTARパワーは、ワザ・特性の文に「対戦中、自分はVSTARパワーを1回しか使えない」とあるもの（`vstarPower` の印を `card-data.js` が付ける）で、使うと `player.vstarUsed` が立ち、`checkAttack`・`checkAbility` が2回目を止めます。V・VMAX・VSTAR・かがやくは、すべて動きます（`node tools/card-coverage.mjs` で数えられます）。`UNIMPLEMENTED_RULES` から外し、ワザは `attack-effects.js` の一般則（「ポケモンV」の条件・数え方・対象）と `attack-overrides-v.js`、特性は `abilities/abilities-v.js` に書いています

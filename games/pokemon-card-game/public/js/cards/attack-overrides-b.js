@@ -20,6 +20,7 @@
  * 相方のワザ（じんけいをくむ・じゅうまんガス・ひっさつまえば）も、文の読み替えを包んでここに書く
  */
 
+import { deadCopy, endDeadCopy, avoidDead } from './attack-overrides-a.js';
 import { compileAttackText } from './attack-effects.js';
 import { CATALOG } from './catalog.js';
 
@@ -338,6 +339,10 @@ function copiedExpected(ctx, attacks) {
 function useAsThisAttack(ctx, attack) {
     const { game } = ctx;
     game.log(`「${attack.name}」として使う`);
+    if (deadCopy(ctx, attack)) {
+        endDeadCopy(ctx, attack);
+        return;
+    }
     ctx.attack = attack;
     ctx.damage = attack.damage;
     ctx.copiedAttack = attack;
@@ -357,6 +362,7 @@ function chooseAttackToCopy(ctx, candidates, title) {
         options: attacks.map(attack => attack.name),
         title,
         purpose: 'copy-attack',
+        ...avoidDead(ctx, attacks),
         cpuAnswer: () => [bestIndex(attacks, attack => (attack.copiesAttack ? -1 : copiedExpected(ctx, [attack])))],
         callback: ([index]) => useAsThisAttack(ctx, attacks[index])
     });
@@ -771,12 +777,8 @@ export const ATTACK_OVERRIDES = {
     'バンバドロ/マッドストック': {
         after: ctx => {
             const { game, player } = ctx;
-            player.bench.forEach(pokemon => {
-                const inst = player.discard.find(card => isBasicEnergy(game.cardOf(card), 'fighting'));
-                if (!inst) return;
-                game.removeCard(player.discard, inst);
-                game.attachFromOutside(pokemon, inst);
-            });
+            const energies = player.discard.filter(inst => isBasicEnergy(game.cardOf(inst), 'fighting')).slice(0, player.bench.length);
+            game.attachOneEach(player, energies, [...player.bench], player.discard);
         }
     },
     'チラーミィ/おそうじ': {

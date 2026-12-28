@@ -297,7 +297,7 @@ export const TRAINER_EFFECTS = {
         cannotPlayReason: '2枚同時にしか使えません',
         play: (game, player, inst) => {
             discardPartners(game, player, inst, 1);
-            discardToHand(game, player, card => isPokemon(card) || card.trainerType === 'supporter', 1, '手札に加えるポケモンかサポートを選ぶ');
+            discardToHand(game, player, card => isPokemon(card) || card.trainerType === 'supporter', 1, '手札に加えるポケモンかサポートを選ぶ', game.followsCardReview ? 1 : 0);
         },
         cpuWants: () => true
     },
