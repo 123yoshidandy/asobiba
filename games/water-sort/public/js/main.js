@@ -1,4 +1,4 @@
-// packages/puzzle-kit 0.12.7 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
+// packages/puzzle-kit 0.12.8 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する
 /**
  * パズルのゲームの画面（タイトル・遊ぶ画面・結果・遊び方・記録・オンライン）。種類と名前はゲームの js/game.js から読む
  * 1人用の遊びは session.js の applyCommand に操作を通し、時間は止めていた間を数えない時計（clock）で付ける
@@ -1437,17 +1437,19 @@ function showCoopResult() {
     updateActions();
     const total = view.solvedAt[view.solvedAt.length - 1];
     const hints = view.players.reduce((sum, p) => sum + p.hints, 0);
-    // 勝ち負けはないので、遊んだ回数だけ数える
-    const stats = loadStats();
-    recordOnline(stats, null, `${play.matchId}:${view.startAt}`);
-    saveStats(stats);
+    const watching = !view.players[view.seat];
+    // 勝ち負けはないので、遊んだ回数だけ数える（観戦の人の端末の記録は変えない）
+    if (!watching) {
+        const stats = loadStats();
+        recordOnline(stats, null, `${play.matchId}:${view.startAt}`);
+        saveStats(stats);
+    }
     music.play('win');
     $('result-title').textContent = '全員でクリア';
     $('result-summary').innerHTML = `合計 <strong>${formatTime(total)}</strong><br>ヒント ${hints}回`;
     const times = view.solvedAt.map((at, i) => `<li><span>${i + 1}問め</span><span class="time">${formatTime(at - (i ? view.solvedAt[i - 1] : 0))}</span></li>`);
     const members = view.players.map((player, seat) => `<li class="${seat === view.seat ? 'me' : ''}"><span><b class="coop-no seat-${seat + 1}">${seat + 1}</b> ${escape(coopName(view, seat))}</span><span class="time">ヒント${player.hints}</span></li>`);
     $('log').innerHTML = [...times, ...members].join('');
-    const watching = !view.players[view.seat];
     $('again').textContent = 'もう一度';
     $('again').hidden = watching;
     renderShare(null);
