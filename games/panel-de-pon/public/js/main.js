@@ -25,6 +25,15 @@ const applyMotionScale = () => document.documentElement.style.setProperty('--mot
 applyMotionScale();
 Motion.onSpeedChange(applyMotionScale);
 
+// 保存を断る設定の端末では、localStorage を参照するだけで例外になる（控えなしで遊べるようにする）
+const resumeStore = (() => {
+    try {
+        return globalThis.localStorage ?? null;
+    } catch {
+        return null;
+    }
+})();
+
 // タブ復帰時などに1回の描画で進めるフレーム数の上限
 const MAX_FRAMES_PER_TICK = 5;
 const COUNTDOWN_FRAMES = 180; // 対戦開始前のカウントダウン（3秒）
@@ -375,7 +384,7 @@ async function connectAnd(action) {
 
 // 部屋を出てタイトルへ戻る
 function leaveOnline() {
-    clearResume(localStorage);
+    clearResume(resumeStore);
     // 一覧を見ただけで部屋に入っていなければ、接続を閉じるだけにする（退出を送ると「部屋に入っていません」が返る）
     if (net?.isInRoom() || net?.session) net.leave();
     else net?.close();
@@ -471,7 +480,7 @@ function receiveLobby(received) {
     connectionLost = false;
     if (shouldResendLose(pendingLose, lobby)) sendLose();
     else if (lobby.status !== 'playing') pendingLose = null;
-    if (lobby.status !== 'playing') clearResume(localStorage);
+    if (lobby.status !== 'playing') clearResume(resumeStore);
     updateNetNotice();
     if (scene === 'online' && !resumeVersus()) showRoom();
     else if (scene === 'versus-end' || scene === 'versus') {
@@ -555,7 +564,7 @@ function resumeMatch() {
 
 // 自分の盤面を控える。lost はゲームオーバーになって結果を待っている印
 function saveVersus(lost = false) {
-    saveResume(localStorage, resumeMatch(), serializeGame(), lost);
+    saveResume(resumeStore, resumeMatch(), serializeGame(), lost);
 }
 
 // 読み込み直して戻った対戦を、控えた盤面から続ける。控えがない・壊れている・別の対戦なら false
@@ -563,7 +572,7 @@ function resumeVersus() {
     if (scene !== 'online' || lobby?.status !== 'playing' || lobby.matchId !== resumedMatchId) return false;
     if (lastState?.matchId !== resumedMatchId || lastState.view.loser !== null) return false;
     const { seed, ids } = lastState.view;
-    const saved = loadResume(localStorage, { room: net.session?.roomCode, matchId: resumedMatchId, seed, playerId: ids[mySeat()] });
+    const saved = loadResume(resumeStore, { room: net.session?.roomCode, matchId: resumedMatchId, seed, playerId: ids[mySeat()] });
     if (!saved || !restoreGame(saved.state)) return false;
     matchId = resumedMatchId;
     resumedMatchId = null;
@@ -675,7 +684,7 @@ function receiveResult(loser) {
     resultTitle = loser === null ? '中止' : loser === mySeat() ? 'LOSE' : 'WIN';
     if (resultTitle === 'WIN') playResult('WIN');
     pendingLose = null;
-    clearResume(localStorage);
+    clearResume(resumeStore);
     updateResult();
     updateNetNotice();
 }
@@ -726,7 +735,7 @@ function backToRoom() {
 }
 
 function enterRoom() {
-    clearResume(localStorage);
+    clearResume(resumeStore);
     setFieldVisible(false);
     setVersusVisible(false);
     stopBgm();
