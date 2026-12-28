@@ -244,12 +244,13 @@ function explode(state, emit) {
     emit({ type: 'blast', broken: broken.size });
 }
 
-function kill(state, p, emit) {
+// by：何で倒れたか（'blast'：爆風、'wall'：狭まる壁）
+function kill(state, p, emit, by = 'blast') {
     if (!p.alive) return;
     p.alive = false;
     p.to = null;
     p.t = 0;
-    emit({ type: 'down', seat: state.players.indexOf(p) });
+    emit({ type: 'down', seat: state.players.indexOf(p), by });
 }
 
 // 次に壁になるマスと、その時刻（刻み）。ないときは null
@@ -268,7 +269,7 @@ function shrink(state, emit) {
         if (!p.alive) continue;
         if (posCell(p) === c) {
             p.cell = c;
-            kill(state, p, emit);
+            kill(state, p, emit, 'wall');
         } else if (p.to === c) {
             p.to = null;
             p.t = 0;

@@ -179,8 +179,10 @@ export default class UI extends Shell {
                 const name = event.seat === this.seat ? 'あなた' : this.state.players[event.seat].name;
                 music.play('error', { volume: 0.5 });
                 vibrate(event.seat === this.seat ? MISS : HIT);
-                this.addLog(`${name}が倒れた`);
-                this.toast(`${name}が倒れた`);
+                const how = { blast: '爆風に当たった', wall: '壁に挟まれた' }[event.by] ?? '倒れた';
+                if (event.seat === this.seat) this.down = { state: this.state, how };
+                this.addLog(`${name}が${how}`);
+                this.toast(`${name}が${how}`);
                 break;
             }
             case 'shrink':
@@ -306,7 +308,7 @@ export default class UI extends Shell {
         const won = state.winner === 0;
         return {
             title: won ? 'あなたの勝ち！' : state.winner === -1 ? '引き分け' : 'やられました',
-            main: won ? '最後まで残った！' : '',
+            main: won ? '最後まで残った！' : this.down?.state === state ? this.down.how : '',
             rows: [['時間', `${Math.floor(state.frame / rules.FPS)} 秒`], ['倒れた CPU', `${state.players.slice(1).filter(p => !p.alive).length} / ${rules.foesOf(state)}`]]
         };
     }
