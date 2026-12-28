@@ -12,7 +12,7 @@ import { currentUser, recordResult, outcomeFromWinners } from './netplay/user-st
 import { getServerUrl } from './online-config.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { renderHelpPictures } from './help-pictures.js';
-import { symbolsSvg, animalIcon, coinIcon, signed } from './art.js';
+import { symbolsSvg, animalIcon, coinIcon, signed, newsOf } from './art.js';
 import { reducedMotion } from './animator.js';
 import * as Motion from './motion/motion.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
@@ -346,6 +346,8 @@ export default class UI {
     // イベントを display に当てて描く。次までの間（ミリ秒）を返す
     step(event) {
         this.playSound(event);
+        const news = newsOf(event, this.view.you, this.view.players);
+        if (news) this.toast(news);
         const next = { ...structuredClone(event.state), you: this.view.you, history: this.display.history, summary: null };
         this.picked = null;
         this.trapMode = false;
@@ -452,6 +454,7 @@ export default class UI {
             trap: `${command.space}マス目に +1 の板を置く`
         }[command.type];
         this.hint = { at: this.controller.game.commands.length, command };
+        if (command.type === 'trap') this.side = command.side; // 勧めた向きで置けるようにする
         this.markHint();
         this.toast(`おすすめ：${text}`);
     }
@@ -514,8 +517,10 @@ export default class UI {
         const cell = (space) => {
             const trap = d.traps[space];
             const picked = this.picked?.type === 'trap' && this.picked.space === space;
-            const mark = trap ? `<span class="trap ${trap.side < 0 ? 'minus' : ''} ${trap.owner === this.view.you ? 'own' : ''}" title="${escapeHtml(d.players[trap.owner].name)}の板">${trap.side > 0 ? '+1' : '−1'}</span>`
-                : picked ? `<span class="trap own ${this.side < 0 ? 'minus' : ''}">${this.side > 0 ? '+1' : '−1'}</span>` : `<span class="space-no">${space}</span>`;
+            // 選んでいるマスは、置く向きを先に見せる（自分の板の向きを変えるときも）
+            const mark = picked ? `<span class="trap own ${this.side < 0 ? 'minus' : ''}">${this.side > 0 ? '+1' : '−1'}</span>`
+                : trap ? `<span class="trap ${trap.side < 0 ? 'minus' : ''} ${trap.owner === this.view.you ? 'own' : ''}" title="${escapeHtml(d.players[trap.owner].name)}の板">${trap.side > 0 ? '+1' : '−1'}</span>`
+                : `<span class="space-no">${space}</span>`;
             return `<div class="space ${spaces.includes(space) ? 'open' : ''} ${picked ? 'picked' : ''}" data-space="${space}">
                 <div class="stack">${d.track[space].map(a => animalIcon(a)).join('')}</div>${mark}</div>`;
         };

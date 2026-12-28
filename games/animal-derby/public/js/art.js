@@ -24,3 +24,12 @@ export const animalIcon = (animal, { cls = '', label = true } = {}) =>
 export const coinIcon = () => '<svg class="coin" viewBox="0 0 24 24" aria-hidden="true"><use href="#coin"/></svg>';
 
 export const signed = (n) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
+
+// ほかの人の手などで、盤を見ただけでは分からない出来事の知らせ（なければ null）
+export function newsOf(event, you, players) {
+    if (event.type === 'final' && event.seat !== you) return `${players[event.seat].name}が全体の${event.kind === 'win' ? '1位' : '最下位'}に賭けました`;
+    if (event.type === 'roll' && event.trap) {
+        return `${ANIMAL_NAMES[event.animal]}が${players[event.trap.owner].name}の板（${event.trap.side > 0 ? '+1' : '−1'}）を踏みました`;
+    }
+    return null;
+}

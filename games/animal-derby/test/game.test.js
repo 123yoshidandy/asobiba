@@ -3,6 +3,7 @@ import Game, { ANIMALS, TRACK, moveAnimal, ranking, emptyTrack } from '../public
 import { createGameView } from '../public/js/game-view.js';
 import { legalCommands } from '../public/js/cpu-player.js';
 import { players, makeGame, setTrack, snapshot } from './helpers.js';
+import { newsOf } from '../public/js/art.js';
 
 const act = (game, command) => expect(game.applyCommand(game.turn, command), game.lastError).toBe(true);
 
@@ -120,5 +121,15 @@ describe('ビュー', () => {
         expect(JSON.stringify(createGameView(a, other))).toBe(JSON.stringify(createGameView(b, other)));
         expect(createGameView(a, first).myFinals).toEqual([{ animal: 0, kind: 'win' }]);
         expect(JSON.stringify(createGameView(a, other))).not.toContain('seed');
+    });
+});
+
+describe('知らせ', () => {
+    const players = [{ name: 'あなた' }, { name: 'CPU1' }];
+    it('ほかの人の最後の賭けと、踏まれた板を知らせる（頭は伏せる）', () => {
+        expect(newsOf({ type: 'final', seat: 1, kind: 'lose' }, 0, players)).toBe('CPU1が全体の最下位に賭けました');
+        expect(newsOf({ type: 'final', seat: 0, kind: 'win' }, 0, players)).toBeNull();
+        expect(newsOf({ type: 'roll', animal: 0, trap: { owner: 1, side: -1 } }, 0, players)).toBe('うさぎがCPU1の板（−1）を踏みました');
+        expect(newsOf({ type: 'roll', animal: 0, trap: null }, 0, players)).toBeNull();
     });
 });
