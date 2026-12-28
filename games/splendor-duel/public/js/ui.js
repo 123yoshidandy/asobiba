@@ -58,6 +58,9 @@ function saveSettings(settings) {
     saveJson(SETTINGS_KEY, settings);
 }
 
+const PASS_RETRIES = 3; // オンラインで断られた自動の操作を、続けて送り直す回数
+const PASS_RETRY_MS = 2000; // 送り直すまでに空ける時間
+
 export default class UI {
     constructor() {
         this.settings = loadSettings();
@@ -73,6 +76,7 @@ export default class UI {
         this.resultTimer = null;
         $('#symbols').innerHTML = symbolsSvg();
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
+        document.addEventListener('visibilitychange', () => this.resumePass());
         this.online = new NetplayLobby({
             title: '宝石の煌き デュエル',
             game: 'splendor-duel',
@@ -83,10 +87,7 @@ export default class UI {
             settings: [cpuLevelSetting()],
             onStart: (controller) => this.beginGame(controller),
             onUpdate: () => this.render(),
-            onError: (message) => {
-                music.play('error');
-                this.toast(message);
-            },
+            onError: (message) => this.onOnlineError(message),
             onExit: () => {
                 this.controller = null;
                 this.showTitle();
@@ -465,6 +466,32 @@ export default class UI {
             id: `${GAME}-${controller.game.options.seed}`,
             outcome: outcomeFromWinners(view.winners, view.you, view.players.length)
         });
+    }
+
+    onOnlineError(message) {
+        music.play('error');
+        this.toast(message);
+        this.retryPass();
+    }
+
+    // 自動で送ったパスが断られると次のビューが届かないので、少し置いて描き直し、予約し直す（パスは画面にボタンがない）
+    // つながっていない間は何もしない（戻ると状態が届いて予約される）。進まないまま続けて断られたら、回数でやめる
+    retryPass() {
+        if (!this.view || !this.controller?.net?.isReady()) return;
+        if (this.passMark !== this.view.logCount) {
+            this.passMark = this.view.logCount;
+            this.passFails = 0;
+        }
+        if (++this.passFails > PASS_RETRIES) return;
+        clearTimeout(this.retryTimer);
+        this.retryTimer = setTimeout(() => { if (this.controller) this.render(); }, PASS_RETRY_MS);
+    }
+
+    // やめたあとも、画面に戻ったら予約し直す
+    resumePass() {
+        if (document.hidden || !this.view || !this.controller?.isOnline) return;
+        this.passFails = 0;
+        this.render();
     }
 
     render() {
