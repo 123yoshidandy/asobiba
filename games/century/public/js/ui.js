@@ -69,6 +69,7 @@ export function payFor(caravan, count, chosen = []) {
 
 export default class UI {
     constructor() {
+        globalThis.window?.addEventListener('resize', () => this.refit());
         this.settings = loadSettings();
         this.controller = null;
         this.view = null;
@@ -623,6 +624,12 @@ export default class UI {
         const hand = $('#hand');
         hand.innerHTML = cards.join('');
         this.fitHand(cards.length);
+    }
+
+    // 画面の向きや大きさが変わったら、手札の大きさを測り直す
+    refit() {
+        const count = $('#hand')?.children.length;
+        if (count) this.fitHand(count);
     }
 
     // 手札がすべて入る、いちばん大きいカードの大きさ（何段かに折り返す）

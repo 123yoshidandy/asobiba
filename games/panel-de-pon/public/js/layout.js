@@ -12,14 +12,20 @@ const MENU_TOP = 8; // ボタンの上の余白（px。ステータスバーの�
 
 let mode = 'solo'; // 'solo' | 'versus'
 
+// 画面の大きさ。向きを戻した直後は、前の向きの位置に残った盤がはみ出して window.innerWidth が広がるので、文書の側の大きさを使う
+export function viewportSize(doc = document, win = window) {
+    const root = doc.documentElement;
+    return { width: root.clientWidth || win.innerWidth, height: root.clientHeight || win.innerHeight };
+}
+
 // 画面サイズに合わせてブロックサイズを決め、フィールドを配置する。
 // nextMode を渡すと配置の種類を切り替える（省略すると前回と同じ。画面サイズが変わったとき用）
 export function doLayout(nextMode = mode) {
     mode = nextMode;
-    const w = window.innerWidth;
+    const { width: w, height: viewportHeight } = viewportSize();
     // ホーム画面から開くと、画面がステータスバーとホームバーの下まで広がる。その分は使わない
     const inset = safeAreaInsets();
-    const h = window.innerHeight - inset.top - inset.bottom;
+    const h = viewportHeight - inset.top - inset.bottom;
     const versus = mode === 'versus';
 
     // 縦横それぞれの制約から収まる最大サイズを求める（対戦では相手のフィールドの分も横幅に入れる）
