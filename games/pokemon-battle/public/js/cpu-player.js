@@ -14,7 +14,7 @@
 import { createRandom, shuffle } from './random.js';
 import { SPECIES, TEAM_SIZE, MOVE_SLOTS, MOVES, EFFECTS, DEFAULT_RULES, DEFAULT_RULES2, speciesOf } from './data.js';
 import { accuracy, ROLL_MIN } from './damage.js';
-import { strike, accuracyOf, pickItems } from './traits.js';
+import { strike, accuracyOf, pickItems, effectChance } from './traits.js';
 import {
     reachable, attackOptions, distanceField, enemiesOf, unitsOf, dist, key, tieKey,
     verOf, terrainAt, rangeOf, movOf, expectedOf, isAttack, isSelfMove, selfUsable, immuneTo
@@ -103,8 +103,8 @@ function statusValue(t, status) {
 function effectValue(u, t, moveId) {
     const e = EFFECTS[moveId];
     if (!e?.chance) return 0;
-    const p = e.chance / 100;
-    if (e.status) return t.status || immuneTo(t.types, e.status) || (t.item === 'lum' && !t.itemUsed) ? 0 : p * statusValue(t, e.status) * (u.ability === 'serenegrace' ? 2 : 1);
+    const p = effectChance(u, e.chance) / 100; // てんのめぐみの2倍は、ここで入る
+    if (e.status) return t.status || immuneTo(t.types, e.status) || (t.item === 'lum' && !t.itemUsed) ? 0 : p * statusValue(t, e.status);
     return p * 12;
 }
 
