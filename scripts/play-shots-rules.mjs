@@ -10,10 +10,23 @@ export const SCENES = ['title', 'help', 'lobby', 'first', 'screens', 'play', 're
 export const REVEAL_SELECTOR = '#reveal';
 export const REVEAL_SELECTORS = {};
 export const REVEAL_KINDS = { own: '自分の札', 'foe:event': '相手のイベント', 'foe:skill': '相手のスキル' };
+// 続きから打つ CPU の強さ。保存を作るときの強さ（やさしい）のままだと、相手がイベントやスキルをほとんど使わない
+export const REVEAL_LEVEL = 'strong';
+
+const revealType = (classes) => ['event', 'skill'].find((name) => classes.split(/\s+/).includes(name));
+
+// 数えるための名前（own・foe:event・foe:skill・foe:ほか）
+export const revealLabel = ({ classes = '', text = '' }) => (text.startsWith('あなた') ? 'own' : `foe:${revealType(classes) ?? 'ほか'}`);
+
+// 撮れなかったときの備考：打った手の数、見えた演出の回数、終わった理由
+export function revealSummary({ moves, seen, reason }) {
+    const counts = Object.entries(seen).map(([name, n]) => `${name} ${n}回`).join('、') || 'なし';
+    return `打った手 ${moves}、見えた演出：${counts}、終わった理由：${reason}`;
+}
 
 // 出た演出（{ classes: 中の最初の要素の class, text: 中の文 }）の種類。撮らない種類と、撮り終えた種類は null
 export function revealKind({ classes = '', text = '' }, taken = []) {
-    const type = ['event', 'skill'].find((name) => classes.split(/\s+/).includes(name));
+    const type = revealType(classes);
     const kind = text.startsWith('あなた') ? 'own' : type ? `foe:${type}` : null;
     return kind && !taken.includes(kind) ? kind : null;
 }

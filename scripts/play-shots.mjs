@@ -19,7 +19,7 @@ import { gameConfig, resolveFile, startChrome, settle, call } from './layout-che
 import { SIZES } from './layout-check-rules.mjs';
 import { findSave, buildSave, titleSizes } from './end-check-rules.mjs';
 import { LEVELS, RESUME, FINAL, RESULT, NEXT_TEXT, STORAGE_EXPR, simulate, prepare, visibleExpr, clickExpr } from './end-check.mjs';
-import { RATIOS, SCREENS, parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, newMarks, needsSecondPress, hintNote, simulationNote, SHEET, sheetPages, PORTAL, cardProblems, screenSmallNote, REVEAL_SELECTOR, REVEAL_SELECTORS, REVEAL_KINDS, revealKind } from './play-shots-rules.mjs';
+import { RATIOS, SCREENS, parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, newMarks, needsSecondPress, hintNote, simulationNote, SHEET, sheetPages, PORTAL, cardProblems, screenSmallNote, REVEAL_SELECTOR, REVEAL_SELECTORS, REVEAL_KINDS, REVEAL_LEVEL, revealKind, revealLabel, revealSummary } from './play-shots-rules.mjs';
 import { measureSmallText, smallTextSummary, SMALL_TEXT_PX } from './layout-measure.mjs';
 import { listGames, publicDirOf } from './lib/games.mjs';
 import { startStaticServer } from './lib/static-server.mjs';
@@ -1019,7 +1019,7 @@ async function shootReveal(page, config, { add, shot }, game) {
             const plan = chooseStop(commands, save.data.players, 0.3);
             if (plan.reason) break;
             await page.open('__blank__');
-            await page.evaluate(`localStorage.setItem(${JSON.stringify(save.key)}, ${JSON.stringify(JSON.stringify(buildSave(save.data, commands, plan, level)))})`);
+            await page.evaluate(`localStorage.setItem(${JSON.stringify(save.key)}, ${JSON.stringify(JSON.stringify(buildSave(save.data, commands, plan, REVEAL_LEVEL)))})`);
             await page.open('');
             if (!await page.waitFor(() => page.evaluate(clickExpr(RESUME, '続きから')), 5000)) return none('撮れない：「続きから」のボタンが出ない');
             note = `${plan.cut} 手目から`;
@@ -1029,15 +1029,25 @@ async function shootReveal(page, config, { add, shot }, game) {
     await page.evaluate(call(watchReveal, selector));
     if (externalImages) await sleep(3000);   // 公式の絵の読み込みを待つ
     const taken = [];
-    const end = Date.now() + GAME_TIMEOUT / 2;
+    const counts = {};
+    let moves = 0;
+    let reason = '時間切れ';
+    page.renew(GAME_TIMEOUT * 2);   // 対局を進める時間（下の end）と、撮る時間
+    const end = Date.now() + GAME_TIMEOUT;
     while (taken.length < Object.keys(REVEAL_KINDS).length && Date.now() < end) {
         const seen = await page.evaluate('window.__shotReveal ?? null');
         if (!seen) {
-            if (await page.evaluate("window.__app?.view?.phase === 'end'")) break;   // 終局したら、もう出ない
-            if (!await page.evaluate(call(playHint, selector))) await sleep(200);
-            else await sleep(100);
+            if (await page.evaluate("window.__app?.view?.phase === 'end'")) {   // 終局したら、もう出ない
+                reason = '終局';
+                break;
+            }
+            if (await page.evaluate(call(playHint, selector))) {
+                moves++;
+                await sleep(100);
+            } else await sleep(200);
             continue;
         }
+        counts[revealLabel(seen)] = (counts[revealLabel(seen)] ?? 0) + 1;
         const kind = revealKind(seen, taken);
         if (kind) {
             await sleep(400);   // 出し始めの動きが終わるのを待つ（タイマーは止めてある）
@@ -1047,7 +1057,7 @@ async function shootReveal(page, config, { add, shot }, game) {
         await page.evaluate('window.__shotRelease()');
     }
     const missed = Object.keys(REVEAL_KINDS).filter((kind) => !taken.includes(kind));
-    if (missed.length > 0) add('演出', `撮れなかった種類：${missed.map((kind) => REVEAL_KINDS[kind]).join('・')}`, { problems: page.takeErrors() });
+    if (missed.length > 0) add('演出', `撮れなかった種類：${missed.map((kind) => REVEAL_KINDS[kind]).join('・')}（${revealSummary({ moves, seen: counts, reason })}）`, { problems: page.takeErrors() });
 }
 
 async function shootScenes(chrome, baseUrl, game, out, scenes, lobbyServer, viewport = null) {

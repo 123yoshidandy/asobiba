@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, newMarks, needsSecondPress, hintNote, simulationNote, sheetPages, cardProblems, screenSmallNote, parseSizes, revealKind } from './play-shots-rules.mjs';
+import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, newMarks, needsSecondPress, hintNote, simulationNote, sheetPages, cardProblems, screenSmallNote, parseSizes, revealKind, revealLabel, revealSummary } from './play-shots-rules.mjs';
 
 const players = [{ isCPU: false }, { isCPU: true }];
 const turns = (n) => Array.from({ length: n }, (_, i) => ({ playerId: i % 2 }));
@@ -195,4 +195,10 @@ test('演出の種類は、自分の札と、相手のイベントとスキル�
     assert.equal(revealKind({ classes: 'rv-panel nekoma skill', text: 'CPU スキル' }), 'foe:skill');
     assert.equal(revealKind({ classes: 'rv-panel nekoma enter', text: 'CPU キャラ' }), null);
     assert.equal(revealKind({ classes: 'rv-panel karasuno skill', text: 'あなた スキル' }, ['own']), null);
+});
+
+test('撮れなかった演出の備考に、手数と回数と理由を出す', () => {
+    assert.equal(revealLabel({ classes: 'rv-panel x enter', text: 'CPU' }), 'foe:ほか');
+    assert.equal(revealSummary({ moves: 3, seen: { own: 2 }, reason: '終局' }), '打った手 3、見えた演出：own 2回、終わった理由：終局');
+    assert.ok(revealSummary({ moves: 0, seen: {}, reason: '時間切れ' }).includes('なし'));
 });
