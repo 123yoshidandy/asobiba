@@ -349,3 +349,14 @@ dialog h2:focus-visible { outline: none; }
     .mine { height: 48px; }
     .plant { height: 44px; }
 }
+
+/* 拡大した縦画面では、人の欄と操作の欄も詰めて、地図を広げる */
+@media (orientation: portrait) and (max-width: 340px) {
+    .pl { height: 30px; padding: 0 4px; }
+    .pl-top, .pl-bottom { height: 14px; line-height: 14px; }
+    .market { height: 46px; }
+    .mine { height: 42px; }
+    .mine .plant { height: 40px; }
+    .phase { height: auto; min-height: 80px; gap: 2px; padding: 2px 6px; }
+    .phase .hint { font-size: 12px; line-height: 1.25; }
+}
