@@ -578,3 +578,8 @@ dialog h2 { margin: 0; font-size: 18px; color: var(--brass); outline: none; disp
     .topbar:has(> #home) { flex-wrap: wrap; justify-content: flex-end; gap: 2px; height: auto; }
     .topbar:has(> #home) > .icon-btn { flex: none; width: 32px; min-width: 32px; }
 }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、下の欄を低くして、地図の高さを残す */
+@media (max-width: 340px) and (orientation: portrait) {
+    :root { --panel-h: 182px; --panel-h-choose: 240px; }
+}
