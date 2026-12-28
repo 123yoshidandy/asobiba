@@ -1,4 +1,4 @@
-/* packages/puzzle-kit 0.12.5 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する */
+/* packages/puzzle-kit 0.12.6 からコピーしたファイル。ここでは直さず、packages/puzzle-kit で直してから同期する */
 /* パズルのゲームの共通の見た目（puzzle-kit）：紙と墨のような落ち着いた色。種類の画面も、ここの変数を使う
    ゲームごとの色は css/theme.css で :root の変数を上書きする */
 :root {
@@ -70,7 +70,8 @@ a.link { display: inline-flex; align-items: center; }
 .tool { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--panel); color: var(--ink-soft); font-weight: 700; }
 .tool[aria-pressed="true"] { background: var(--accent); border-color: var(--accent-strong); color: #fff; }
 
-.segmented { display: flex; gap: 0; border: 1.5px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--panel); }
+/* 字を大きくした端末では、切らずに折り返す（角は、段が増えても字が欠けない丸み） */
+.segmented { display: flex; flex-wrap: wrap; gap: 0; border: 1.5px solid var(--line); border-radius: 22px; overflow: hidden; background: var(--panel); }
 .segmented button { flex: 1; min-height: 36px; padding: 0 8px; border: none; background: transparent; color: var(--ink-soft); font-size: 14px; white-space: nowrap; }
 .segmented button + button { border-left: 1px solid var(--line); }
 .segmented button[aria-checked="true"] { background: var(--accent); color: #fff; font-weight: 700; }
