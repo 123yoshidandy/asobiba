@@ -748,7 +748,7 @@ export default class UI {
             : `金は${event.goldGoal + 1}番目のゴールでした`;
         if (gameOver) {
             const youWon = view.winners.includes(view.you);
-            $('#result-title').textContent = youWon ? (view.winners.length > 1 ? '引き分け' : 'あなたの勝ち') : `${view.winners.map(id => view.players[id].name).join('と')}の勝ち`;
+            $('#result-title').textContent = youWon ? (view.winners.length > 1 ? (view.winners.length === view.players.length ? '引き分け' : '同点で1位') : 'あなたの勝ち') : `${view.winners.map(id => view.players[id].name).join('と')}の勝ち`;
             $('#result-sub').textContent = `第3ラウンドは${title}。${where}`;
             $('#result-table').innerHTML = `<thead><tr><th></th><th>役割</th><th>金塊</th><th>合計</th></tr></thead><tbody>${this.resultTable(event)}</tbody>`;
             if (!$('#result').open) $('#result').showModal();
