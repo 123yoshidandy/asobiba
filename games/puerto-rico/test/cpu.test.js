@@ -40,9 +40,9 @@ describe('CPU', () => {
         const a = winRates(['normal', 'easy', 'easy'], 45, 1000);
         expect(a.normal).toBeGreaterThan(0.8);
         expect(a.easy).toBeLessThan(0.1);
-        const b = winRates(['strong', 'normal', 'normal'], 90, 1000);
-        expect(b.strong).toBeGreaterThan(0.4);
-        expect(b.strong).toBeGreaterThan(b.normal * 1.4);
+        const b = winRates(['strong', 'normal', 'normal'], 30, 1000);
+        expect(b.strong).toBeGreaterThan(0.6);
+        expect(b.strong).toBeGreaterThan(b.normal * 2);
     });
 
     it('normalizeLevel：旧い id を読み替える', () => {
@@ -66,6 +66,21 @@ describe('CPU', () => {
         const game = newGame(3);
         const view = createGameView(game, game.decision.seat);
         expect(JSON.stringify(chooseCommand(view, LEVELS.normal))).toBe(JSON.stringify(chooseCommand(structuredClone(view), LEVELS.normal)));
+    });
+
+    it('つよいは、農園の山の並びとゲームの乱数を見ない（変えても同じ手）', () => {
+        for (const seed of [1, 2, 3, 4]) {
+            const a = new Game(cpus(3), { seed });
+            const b = new Game(cpus(3), { seed });
+            b.deck.reverse();
+            b.random = () => 0.123;
+            for (let steps = 0; !a.isOver() && steps < 12; steps++) {
+                runCpuStep(a, () => 'strong');
+                runCpuStep(b, () => 'strong');
+                expect(b.commands.at(-1)).toEqual(a.commands.at(-1));
+                if (a.commands.some(c => c.command.type === 'settle' || c.command.type === 'hacienda')) break;
+            }
+        }
     });
 
     it('入植者は、生産の組（農園と建物）を先に埋める', () => {

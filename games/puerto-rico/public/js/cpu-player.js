@@ -1,18 +1,20 @@
 /**
  * CPU：自分のビュー（全員の島・都市・品・お金、自分の判断の材料）だけを見て選ぶ
  * 役割は「自分の得 − ほかの人の得 ＋ 役割に乗ったお金」で選ぶ。入植者は、生産の組（農園と建物）・紫の建物・石切り場の順に価値の高いところへ
+ * つよい（strong）は、役割・建物・積み込みを選ぶとき、候補ごとに局面の写しを最後まで試し打ちして選ぶ。写しの農園の山は、見えている札を除いた残りを混ぜ直して作る（本当の並びと、ゲームの乱数は使わない）
  * ゆらぎ（noise）で強さを変える。random は合法な手から無作為に選ぶ（測定用）。やさしい（easy）は、1手ごとに85% は random と同じに選び、残りの15% だけふつうの判断をする
  */
 
 import { GOODS, GOOD_PRICE, buildingOf, BUILDINGS } from './data.js';
 import { createGameView } from './game-view.js';
-import { createRandom, hashSeed } from './random.js';
+import { createRandom, hashSeed, shuffle } from './random.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export const LEVELS = {
     easy: { noise: 0.6, others: 0.7, randomRate: 0.85 },
     normal: { noise: 0.6, others: 0.7 },
-    strong: { noise: 0, others: 0.7 },
+    // search：試し打ちする判断の種類。samples：山の混ぜ方を変えて繰り返す回数。win：試し打ちで勝ったときの加点
+    strong: { noise: 0, others: 0.7, search: ['role', 'build', 'ship'], samples: 2, win: 10 },
     random: { random: true }
 };
 
@@ -224,6 +226,75 @@ function randomCommand(view, random) {
     }
 }
 
+// ---------- つよい：試し打ち ----------
+
+// 試し打ちの中の全員の打ち方（ふつうと同じ）
+const ROLLOUT = { noise: 0.6, others: 0.7 };
+
+// 試し打ち用の写し。見えない情報（山と捨て札の分かれ方・並び・このあとの乱数）は、渡した乱数で作り直す
+function imagine(game, random) {
+    const copy = Object.create(Object.getPrototypeOf(game));
+    for (const key of Object.keys(game)) {
+        if (!['random', 'commands', 'events', 'options', 'deck', 'discards'].includes(key)) copy[key] = structuredClone(game[key]);
+    }
+    // 山と捨て札を合わせた中身は、見えている札を除けば分かる。並びをそろえてから混ぜる
+    const unseen = shuffle([...game.deck, ...game.discards].sort(), random);
+    copy.deck = unseen.slice(0, game.deck.length);
+    copy.discards = unseen.slice(game.deck.length);
+    copy.options = {};
+    copy.random = random;
+    copy.commands = [];
+    copy.events = [];
+    return copy;
+}
+
+function playOut(game) {
+    for (let steps = 0; !game.isOver() && steps < 2000; steps++) {
+        const seat = game.decision.seat;
+        game.events.length = 0;
+        game.commands.length = 0;
+        if (!game.applyCommand(seat, chooseCommand(createGameView(game, seat), ROLLOUT))) break;
+    }
+}
+
+// 試し打ちの結果の良さ：ほかの人の最高点との差に、勝ちの加点を足す
+function outcome(game, seat, win) {
+    if (!game.isOver()) return 0;
+    const totals = game.scores.map(s => s.total);
+    const rival = Math.max(...totals.filter((_, i) => i !== seat));
+    return totals[seat] - rival + (game.winners.includes(seat) ? win / game.winners.length : 0);
+}
+
+function candidates(view, d) {
+    switch (d.kind) {
+        case 'role': return view.roles.filter(r => r.taken === null).map(r => ({ type: 'role', role: r.id }));
+        case 'build': return [...view.options.buildable.map(building => ({ type: 'build', building })), { type: 'build', building: null }];
+        case 'ship': return [...d.options.map(o => ({ type: 'ship', good: o.good, ship: o.ship })), ...(d.mustShip ? [] : [{ type: 'ship', pass: true }])];
+        default: return [];
+    }
+}
+
+// その席の手を選ぶ。試し打ちをしない強さは、ビューだけで決める
+function decide(game, seat, cfg) {
+    const view = createGameView(game, seat);
+    const base = chooseCommand(view, cfg);
+    if (!cfg.search?.includes(view.decision.kind)) return base;
+    const list = candidates(view, view.decision);
+    if (list.length < 2) return base;
+    const same = JSON.stringify(base);
+    const seed = hashSeed(`${seat}|${view.round}|${view.phase}|${view.eventSeq}`);
+    const totals = list.map(c => (JSON.stringify(c) === same ? 0.5 * cfg.samples : 0));
+    for (let k = 0; k < cfg.samples; k++) {
+        list.forEach((command, i) => {
+            const copy = imagine(game, createRandom(seed + k * 7919));
+            if (!copy.applyCommand(seat, command)) { totals[i] = -Infinity; return; }
+            playOut(copy);
+            totals[i] += outcome(copy, seat, cfg.win);
+        });
+    }
+    return list[totals.indexOf(Math.max(...totals))];
+}
+
 export const isCpuToAct = game => !game.isOver() && !!game.decision && game.players[game.decision.seat].isCPU;
 
 // 決める番が CPU なら、1 手打つ。打てたら true
@@ -232,7 +303,7 @@ export function runCpuStep(game, levelOf = () => 'normal') {
     const seat = game.decision.seat;
     const view = createGameView(game, seat);
     const level = levelOf(seat);
-    const command = chooseCommand(view, LEVELS[Object.hasOwn(LEVELS, level) ? level : normalizeLevel(level)]);
+    const command = decide(game, seat, LEVELS[Object.hasOwn(LEVELS, level) ? level : normalizeLevel(level)]);
     if (command && game.applyCommand(seat, command)) return true;
     // 想定外の断りでも止めない：無作為な合法手を何度か試す
     for (let i = 0; i < 20; i++) {
@@ -242,9 +313,9 @@ export function runCpuStep(game, levelOf = () => 'normal') {
     return false;
 }
 
-// ヒント：人の番に、CPU（いちばん強い設定）が選ぶ手を返す。CPU と同じく、その席から見える情報だけで決める
+// ヒント：人の番に、CPU（いちばん強い設定）が選ぶ手を返す。CPU と同じく、その席から分かる情報だけで決める
 // 状態は変えず、ゲームの乱数も使わないので、記録の再現に影響しない
 export function suggest(game, seat) {
     if (!(!game.isOver() && game.decision?.seat === seat)) return null;
-    return chooseCommand(createGameView(game, seat), LEVELS.strong);
+    return decide(game, seat, LEVELS.strong);
 }
