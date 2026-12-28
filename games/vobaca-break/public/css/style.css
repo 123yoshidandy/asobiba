@@ -144,6 +144,10 @@ button.cell { cursor: pointer; border-left-color: #cfd9ee; }
 .cell.nekoma { border-left-color: #ef6b6b; }
 .cell.inarizaki { border-left-color: #d4668a; }
 .cell.seijoh { border-left-color: #3fc9bd; }
+.cell > .k-motif { position: absolute; top: 14px; right: 2px; width: 30px; height: 22px; color: var(--sc); opacity: .6; pointer-events: none; }
+.cell:where(:has(> .k-motif)) { position: relative; }
+.cell:where(:has(> .k-motif)) > :where(:not(.k-motif, .art)) { position: relative; z-index: 1; }
+.cell:where(:not(:has(> .art.ready))):is(.karasuno, .nekoma, .inarizaki, .seijoh) { background-image: linear-gradient(155deg, color-mix(in srgb, var(--sc) 45%, transparent), transparent 65%); }
 .cell.empty { background: rgba(0, 0, 0, .2); border-left-width: 1px; }
 .cell.active { border-color: var(--accent); background: rgba(255, 171, 69, .25); }
 .c-label { font-size: 11px; line-height: 1.15; color: var(--muted); white-space: nowrap; }
@@ -167,10 +171,31 @@ button.cell { cursor: pointer; border-left-color: #cfd9ee; }
 .card.nekoma { border-top-color: #d64545; }
 .card.inarizaki { border-top-color: #7b2342; }
 .card.seijoh { border-top-color: #179d93; }
-.k-school { align-self: center; font-size: 12px; font-weight: 800; opacity: .7; white-space: nowrap; }
-.card.event { background: #dfe9ff; }
+/* 名前と数のあいだ：学校の略称の札と、自作の図柄。空いた高さで、縦に並べる・横に並べる・図柄を省く を切り替える */
+.k-mid { display: block; flex: 1 1 0; min-height: 0; container: mid / size; }
+.k-fill { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; height: 100%; }
+.k-school { flex: none; padding: 0 4px; border-radius: 4px; color: #fff; background: var(--sd); font-size: 11px; line-height: 13px; font-weight: 800; white-space: nowrap; }
+.k-motif { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.k-fill > .k-motif { flex: 1 1 0; min-height: 0; width: 100%; color: var(--sd); opacity: .8; }
+@container mid (max-height: 31px) {
+    .k-fill { flex-direction: row; gap: 3px; }
+    .k-fill > .k-motif { flex: none; width: 22px; height: min(100%, 18px); }
+}
+@container mid (max-height: 14px) {
+    .k-fill > .k-motif { display: none; }
+    .k-school { line-height: 11px; }
+}
+.karasuno { --sc: #ff9a3c; --sd: #20242e; }
+.nekoma { --sc: #d64545; --sd: #a82e2e; }
+.inarizaki { --sc: #9a3358; --sd: #5a1830; }
+.seijoh, .seijoh2 { --sc: #179d93; --sd: #0f615c; }
+.card.event { background-color: #dfe9ff; }
+/* 絵のない札の地：学校の色の濃淡と斜めの帯（数の欄は地の色のまま） */
+.card:where(:not(.dim):not(:has(> .art.ready))) { background-image: linear-gradient(155deg, color-mix(in srgb, var(--sc) 30%, transparent) 0 28%, transparent 28% 34%, color-mix(in srgb, var(--sc) 20%, transparent) 34% 56%, transparent 56%); }
 button.card { cursor: pointer; }
-.card.dim { color: #4d5362; background: #b9b6ae; }
+.card.dim { color: #4d5362; background-color: #b9b6ae; }
+.card.dim .k-school { background: #4d5362; }
+.card.dim .k-motif { color: #4d5362; opacity: .45; }
 .card.picked { outline: 3px solid var(--accent); outline-offset: 1px; }
 .k-name { padding-right: 30px; font-size: 14px; font-weight: 800; }
 .card.event .k-name { padding-right: 0; }
@@ -230,6 +255,7 @@ button.card { cursor: pointer; }
 /* ---- カードの絵（公式サイトの画像。読めた絵の要素にだけ ready が付く） ----
    :where で詳しさを変えずに、絵のある札・枠だけに当てる（絵のない札は文字の札のまま） */
 .art, .d-art, .p-stats { display: none; }
+.card > .art.ready ~ .k-mid, .cell > .art.ready ~ .k-motif { display: none; }
 .art.ready { display: block; aspect-ratio: 142 / 198; background-repeat: no-repeat; background-size: var(--as); background-position: var(--ax) var(--ay); pointer-events: none; }
 .art.ready.karasuno { background-image: var(--art-karasuno); }
 .art.ready.nekoma { background-image: var(--art-nekoma); }

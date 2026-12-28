@@ -23,7 +23,7 @@ const HAIBA = CARDS.find(c => c.skill?.kind === 'join');
 const THOUGHT = CARDS.find(c => c.kind === 'thought');
 const KUROO = '黒尾 鉄朗';
 
-const noEffect = () => ({ attackDown: 0, blockLimit: MAX_BLOCKERS, tossDown: 0, tax: 0, rally: 0 });
+const noEffect = () => ({ attackDown: 0, blockLimit: MAX_BLOCKERS, tossDown: 0, tax: 0, rally: 0, centerDown: 0, muted: false, noMB: false });
 const SEIJOH = '青葉城西';
 export const areasOf = (skill) => [].concat(skill.area);
 const noMods = () => ({ serve: 0, block: 0, receive: 0, toss: 0, attack: 0 });
@@ -106,6 +106,7 @@ function payGuts(side, area, count, school = null) {
 export const canEnter = (m, code) => {
     if (code === undefined || POINT[m.phase]?.[code] === null || POINT[m.phase]?.[code] === undefined) return false;
     const { court } = m.sides[m.turn];
+    if (m.phase === 'attack' && m.now.noMB && CARDS[code].position === 'MB') return false;
     if (m.phase === 'toss') return nameOf(code) !== nameOf(topOf(court.receive));
     if (m.phase === 'attack') return nameOf(code) !== nameOf(topOf(court.toss));
     return true;
@@ -124,7 +125,10 @@ const EVENT_CONDITIONS = {
     captain: (m) => m.sides[m.turn].deck.length > 0 || charaIs(m, 'receive', SEIJOH),
     recover: (m) => recoverable(m.sides[m.turn]).length > 0,
     thought: (m) => nameOfTop(m, m.phase) === '及川 徹',
-    strong: (m) => m.sides[m.turn].deck.length > 0 || charaIs(m, 'receive', SEIJOH)
+    strong: (m) => m.sides[m.turn].deck.length > 0 || charaIs(m, 'receive', SEIJOH),
+    manager: (m) => m.phase === 'receive' || ['attack', 'toss'].some(area => charaIs(m, area, '烏野')),
+    forward: (m) => charaIs(m, 'receive', '烏野'),
+    run: (m) => nameOfTop(m, 'toss') === '孤爪 研磨'
 };
 // ドロップにある青葉城西のキャラ
 const recoverable = (side) => [...new Set(side.drop.filter(code => !CARDS[code].event && schoolOf(code, SEIJOH)))];
@@ -133,8 +137,13 @@ const nameOfTop = (m, area) => {
     return code === null ? null : nameOf(code);
 };
 
+// コートにいるキャラ（各エリアのいちばん上と、サイドブロッカー）
+const onCourt = (side) => [...Object.values(side.court).filter(pile => pile.length).map(topOf), ...side.wing];
+
+// 手札から使うイベントと、手札のキャラのスキル（レシーブの段で、レシーブキャラの学校が合うとき）
 export function canPlayEvent(m, code) {
     const card = CARDS[code];
+    if (card.skill?.kind === 'hand') return m.phase === 'receive' && charaIs(m, 'receive', card.skill.handSchool);
     if (card.event !== true || !card.timing.includes(m.phase) || m.sealed.includes(card.name)) return false;
     return EVENT_CONDITIONS[card.kind]?.(m) ?? true;
 }
@@ -154,7 +163,11 @@ export const isSearchTarget = (code) => SEARCH_NAMES.includes(nameOf(code));
 export function skillUsable(m, code) {
     const side = m.sides[m.turn];
     const { skill } = CARDS[code];
+    if (skill.kind === 'hand') return false;   // 登場ではなく、手札から使う
     if (skill.needToss && nameOfTop(m, 'toss') !== skill.needToss) return false;
+    const toss = topOf(side.court.toss);
+    if (skill.needTossSchool && (toss === null || !schoolOf(toss, skill.needTossSchool) || CARDS[toss].position !== skill.needTossPosition)) return false;
+    if (skill.handMax !== undefined && side.hand.length > skill.handMax) return false;
     if (skill.opMax !== undefined && !(m.op && m.op.value <= skill.opMax)) return false;
     if (skill.opMin !== undefined && !(m.op && m.op.value >= skill.opMin)) return false;
     if (skill.discardSchool) return skillCards(m, code).length > 0;
@@ -236,6 +249,7 @@ export function applyMove(m, move, { random = null, say = () => {} } = {}) {
     case 'choose': return doChoose(m, move.pick, say);
     case 'event':
         take(side.hand, move.card);
+        if (!CARDS[move.card].event) return useHandSkill(m, move.card, say);
         side.events.push(move.card);
         return playEvent(m, move.card, say);
     case 'look': {
@@ -298,10 +312,12 @@ function doEnter(m, cards, say) {
     side.court[m.phase].push(cards[0]);
     if (m.phase === 'block') side.wing = cards.slice(1);
     if (m.phase === 'attack') m.mods.attack -= m.now.attackDown;
+    if (m.phase === 'block') m.mods.block -= m.now.centerDown;
     if (m.phase === 'toss') m.mods.toss -= m.now.tossDown;
     if (m.phase === 'receive' && schoolOf(cards[0], SEIJOH)) m.mods.receive += m.now.rally;
     say('enter', { seat: m.turn, area: m.phase, cards });
     m.queue = cards.filter(code => CARDS[code].skill && areasOf(CARDS[code].skill).includes(m.phase) && CARDS[code].skill.kind !== 'join');
+    if (m.now.muted && ['receive', 'toss'].includes(m.phase)) m.queue = [];
     if (m.phase === 'block' && topOf(side.court.attack) === HAIBA.code) m.queue.push(HAIBA.code);
     advance(m, say);
 }
@@ -324,6 +340,14 @@ function skipBlock(m, skill, say) {
     startReceive(m, say);
 }
 
+// 手札のキャラをドロップして使う（イベントエリアには置かない）
+function useHandSkill(m, code, say) {
+    m.sides[m.turn].drop.push(code);
+    m.mods.receive += CARDS[code].skill.handPlus;
+    say('skill', { seat: m.turn, card: code, discarded: code, bottomed: false, placed: null });
+    advance(m, say);
+}
+
 // 別の段へ進んだら true
 function useSkill(m, code, chosen, say, random) {
     const side = m.sides[m.turn];
@@ -342,9 +366,9 @@ function useSkill(m, code, chosen, say, random) {
     } else if (skill.guts) paid = payGuts(side, area, skill.guts, skill.paidSchool);
     if (skill.draw || skill.kind === 'read') draw(side, 1);
     if (skill.kind === 'refill') draw(side, skill.upTo - side.hand.length);
-    if (skill.drawIfAll && [...Object.values(side.court).filter(pile => pile.length).map(topOf), ...side.wing].every(c => schoolOf(c, skill.drawIfAll))) draw(side, 1);
+    if (skill.drawIfAll && onCourt(side).every(c => schoolOf(c, skill.drawIfAll))) draw(side, 1);
     const allPaid = !skill.paidSchool || paid.every(c => schoolOf(c, skill.paidSchool));
-    if (skill.plus && allPaid) {
+    if (skill.plus && allPaid && (!skill.plusIf || onCourt(side).some(c => nameOf(c) === skill.plusIf))) {
         const behind = skill.behind && side.sets.length < m.sides[1 - m.turn].sets.length ? skill.behind : 0;
         m.mods[area] += skill.plus + behind;
     }
@@ -370,11 +394,27 @@ function useSkill(m, code, chosen, say, random) {
         draw(foe, HAND_SIZE);
         say('refresh', { seat: 1 - m.turn });
     }
+    const { next } = m.sides[1 - m.turn];
+    if (skill.foeBlockLimit) next.blockLimit = Math.min(next.blockLimit, skill.foeBlockLimit);
+    if (skill.kind === 'center') next.centerDown += skill.centerDown;
+    if (skill.kind === 'mute') next.muted = true;
+    if (skill.kind === 'scout' && side.deck.length) scout(m, say);
     if (skill.kind === 'skip') {
         skipBlock(m, skill, say);
         return true;
     }
     return false;
+}
+
+// 山札の上を1枚公開して下へ。烏野なら、次の相手のトスを下げる
+function scout(m, say) {
+    const side = m.sides[m.turn];
+    const code = side.deck.shift();
+    side.deck.push(code);
+    const hit = schoolOf(code, '烏野');
+    if (hit) m.sides[1 - m.turn].next.tossDown += 2;
+    // サーブの直後にターンが移るので、m.shown ではなく出来事（game.js の plays）で見せる
+    say('scout', { seat: m.turn, card: code, hit });
 }
 
 function ask(m, kind, card, options) {
@@ -444,12 +484,17 @@ function cheer(m) {
     if (charaIs(m, 'receive', SEIJOH)) m.mods.receive += m.sides[m.turn].hand.length <= 3 ? 2 : 1;
 }
 
+// イベントエリアに、その段で使える札が5枚以上あるか
+const stocked = (side, timings) => side.events.filter(c => CARDS[c].timing?.some(t => timings.includes(t))).length >= 5;
+
 function playEvent(m, code, say) {
     const side = m.sides[m.turn];
     say('event', { seat: m.turn, card: code });
     const { kind, name } = CARDS[code];
     // 「決める」はアタックのときだけ引き、「主将悲しい」は引かずに公開する
-    if (!['captain', 'recover', 'strong'].includes(kind) && (kind !== 'surely' || m.phase === 'attack')) draw(side, 1);
+    // 「決める」はアタック、「清水」はレシーブのときだけ引く。「前のめり」は西谷のとき（下で引く）
+    const drawsIn = { surely: 'attack', manager: 'receive' }[kind];
+    if (!['captain', 'recover', 'strong', 'forward'].includes(kind) && (!drawsIn || m.phase === drawsIn)) draw(side, 1);
     if (kind === 'recover') return ask(m, 'recover', code, recoverable(side));
     if (kind === 'strong') {
         if (side.deck.length) return ask(m, 'draw', code, [true, false]);
@@ -457,6 +502,24 @@ function playEvent(m, code, say) {
     } else if (kind === 'thought') {
         if (m.phase === 'toss') m.mods.toss += 1;
         m.sides[1 - m.turn].next.tax += 1;
+    } else if (kind === 'manager') {
+        const area = (m.phase === 'receive' ? ['receive'] : ['attack', 'toss']).find(a => charaIs(m, a, '烏野'));
+        if (area) m.mods[area] += 1;
+    } else if (kind === 'forward') {
+        m.mods.receive += 2;
+        m.sealed.push(name);
+        if (nameOfTop(m, 'receive') === '西谷 夕') draw(side, 1);
+    } else if (kind === 'coach') m.mods.attack += 1 + (stocked(side, ['draw', 'receive']) ? 2 : 0);
+    else if (kind === 'neko') m.mods.receive += 1 + (stocked(side, ['toss', 'attack']) ? 2 : 0);
+    else if (kind === 'connect') {
+        if (charaIs(m, 'receive', '音駒')) {
+            // +1か、5以上を7にするか。高いほうで困ることはないので、聞かない
+            const value = pointOf(m, 'receive');
+            m.mods.receive += value >= 5 && value + 1 < 7 ? 7 - value : 1;
+        }
+    } else if (kind === 'run') {
+        m.mods.toss += 1;
+        m.sides[1 - m.turn].next.noMB = true;
     } else if (kind === 'finalist') {
         if (charaIs(m, 'receive', '稲荷崎')) m.mods.receive += 1;
         if (gutsOf(side, 'receive') >= PAY_GUTS) return ask(m, 'pay', code, [true, false]);

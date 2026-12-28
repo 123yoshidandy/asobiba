@@ -61,7 +61,7 @@ export default class Game {
         this.commands = [];
         this.logs = [];
         this.logDropped = 0;
-        this.plays = [];       // 画面で大きく見せる出来事（登場・イベント・スキル。だれが見てもよいものだけ）
+        this.plays = [];       // 画面で大きく見せる出来事（登場・イベント・スキル・公開。だれが見てもよいものだけ）
         this.playCount = 0;
         this.lastError = null;
         if (!this.pending.length) return this.startMatch();
@@ -157,6 +157,7 @@ export default class Game {
             mode: () => `${name}：${data.mode === 'block' ? 'ブロック' : 'レシーブ'}を選んだ`,
             enter: () => `${name}：${AREA_NAMES[data.area]}に${data.cards.map(shortOf).join('・')}`,
             skill: () => `${name}：${shortOf(data.card)}のスキル${data.discarded === null ? '' : `（${shortOf(data.discarded)}をドロップ）`}${data.bottomed ? '（手札1枚を山札の下へ）' : ''}${data.placed === null ? '' : `（「${nameOf(data.placed)}」をイベントエリアへ）`}`,
+            scout: () => `${name}：「${nameOf(data.card)}」を公開して山札の下へ${data.hit ? '（次の相手のトス−2）' : ''}`,
             skip: () => `${name}：${data.value ? `ワンタッチ${data.value}。` : ''}ブロックを終えてドローへ`,
             refresh: () => `${name}：手札を山札に戻して混ぜ、6枚引いた`,
             recover: () => `${name}：ドロップから${shortOf(data.card)}を手札に加えた`,
@@ -177,6 +178,8 @@ export default class Game {
         };
         this.log(lines[kind]());
         if (['enter', 'event', 'skill'].includes(kind)) this.addPlay(kind, data);
+        // 山口の公開は、直前のスキルの出来事を置き換える（1回の操作で増える出来事を増やさない）
+        if (kind === 'scout') Object.assign(this.plays.at(-1), { kind: 'reveal', source: this.plays.at(-1).cards[0], cards: [data.card], hit: data.hit });
         if (kind === 'lose' && data.left === null) this.log(`${this.players[1 - data.seat].name}の勝ち`);
     }
 

@@ -15,8 +15,8 @@ const MAX_QUEUE = 2; // 順番待ちの上限（超えたら古いものから�
 
 // 出す時間（ミリ秒）。相手のイベントとスキルは、読めるように長くする
 const DURATIONS = {
-    own: { enter: 900, event: 1600, skill: 1200 },
-    foe: { enter: 1600, event: 3200, skill: 2800 }
+    own: { enter: 900, event: 1600, skill: 1200, reveal: 2000 },
+    foe: { enter: 1600, event: 3200, skill: 2800, reveal: 2800 }
 };
 
 /**
@@ -35,8 +35,18 @@ export const revealMs = (play, you) => DURATIONS[play.seat === you ? 'own' : 'fo
 
 const KIND_NAMES = { enter: 'キャラ', event: 'イベント', skill: 'スキル' };
 
+// スキル（山口）で山札の上を公開した出来事。cards は公開した札
+function scoutHtml({ cards: [card], hit }, who) {
+    const { team } = CARDS[card];
+    return `<div class="rv-panel ${team} shown">
+        <p class="rv-head"><b class="ellipsis">${who}</b><span class="team ${team}">${DECKS[team]?.short ?? ''}</span><span>山札の上を公開</span></p>
+        <div class="rv-arts"><span class="rv-art">${cardHtml(card)}${artHtml(card)}</span></div>
+        <p class="rv-name">${nameOf(card)}</p><p class="rv-text">${hit ? '烏野なので、次の相手の番は相手のトスキャラが登場するたびトス−2' : '烏野ではないので効果なし'}（札は山札の下へ）</p></div>`;
+}
+
 // who：出した人の名前（HTML にしてよい形）
 export function revealHtml(play, who) {
+    if (play.kind === 'reveal') return scoutHtml(play, who);
     const { kind, area, cards } = play;
     const where = kind === 'enter' ? `${AREA_NAMES[area]}に登場` : `${AREA_NAMES[area]}で${kind === 'event' ? '使用' : '発動'}`;
     const arts = cards.map(code => `<span class="rv-art">${cardHtml(code)}${artHtml(code)}</span>`).join('');

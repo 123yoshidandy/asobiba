@@ -6,7 +6,7 @@
 
 import { AREAS, AREA_LETTERS, AREA_NAMES, CARDS, POINT, isEvent, nameOf, shortOf, skillTextOf } from './cards.js';
 import { MAX_BLOCKERS, PAY_GUTS, isSearchTarget, topOf } from './match.js';
-import { cardHtml, titleArt } from './art.js';
+import { cardHtml, motifHtml, titleArt } from './art.js';
 import { artHtml } from './card-art.js';
 
 export { titleArt };
@@ -28,12 +28,16 @@ const blockLimit = (view) => Math.min(MAX_BLOCKERS, view.now.blockLimit);
 export function canEnterView(view, code) {
     if ((POINT[view.phase]?.[code] ?? null) === null) return false;
     const { court } = view.players[view.turn];
+    if (view.phase === 'attack' && view.now.noMB && CARDS[code].position === 'MB') return false;
     if (view.phase === 'toss') return nameOf(code) !== nameOf(topOf(court.receive));
     if (view.phase === 'attack') return nameOf(code) !== nameOf(topOf(court.toss));
     return true;
 }
 // 使えるイベントは、条件つきのものがあるので、ビューの playable で見る
 const canPlay = (view, code) => (view.playable ? view.playable.includes(code) : isEvent(code) && CARDS[code].timing.includes(view.phase));
+
+// 手札から使うキャラのスキル（操作はイベントと同じで、言い方だけ変える）
+const isHandSkill = (code) => code !== undefined && CARDS[code].skill?.kind === 'hand';
 
 // スキルの費用に選べる手札（札を選ばないスキルは null）
 const costCards = (view) => view.skillCards ?? (CARDS[view.queue[0]].skill.discard ? view.hand : null);
@@ -81,7 +85,7 @@ function cellHtml(view, p, area) {
     const shown = names.length > 1 ? initials.join('・') : shortOf(names[0]);
     return `<button type="button" class="cell ${CARDS[names[0]].team} ${active ? 'active' : ''}" data-tap="pile" data-seat="${p.id}" data-area="${area}"
         aria-label="${label}：${names.map(shortOf).join('・')}、ガッツ${guts}枚">
-        ${artHtml(names[0])}<span class="c-label">${label}</span><b class="c-name ellipsis ${names.length > 1 ? 'multi' : ''}">${shown}</b>
+        ${artHtml(names[0])}${motifHtml(names[0])}<span class="c-label">${label}</span><b class="c-name ellipsis ${names.length > 1 ? 'multi' : ''}">${shown}</b>
         <span class="c-foot"><span class="c-point ${mod ? 'mod' : ''}">${sumOf(p, area) + mod}</span><span class="c-guts">${guts ? `G${guts}` : ''}</span></span></button>`;
 }
 
@@ -109,7 +113,7 @@ function netHtml(view) {
         const toss = sumOf(p, 'toss') + mods.toss;
         now = entered ? `攻撃 ${toss}＋${sumOf(p, 'attack') + mods.attack}＝${toss + sumOf(p, 'attack') + mods.attack}` : `トス ${toss}`;
     }
-    const notes = [view.now.attackDown ? `アタック−${view.now.attackDown}` : '', view.now.tossDown ? `トス−${view.now.tossDown}` : '', phase === 'start' && view.now.blockLimit < MAX_BLOCKERS ? `ブロック${view.now.blockLimit}人まで` : '', view.shut ? `ドシャット${view.shut}` : '', view.now.tax && phase !== 'end' ? '手札が増えると捨てる' : ''].filter(Boolean);
+    const notes = [view.now.attackDown ? `アタック−${view.now.attackDown}` : '', view.now.tossDown ? `トス−${view.now.tossDown}` : '', phase === 'start' && view.now.blockLimit < MAX_BLOCKERS ? `ブロック${view.now.blockLimit}人まで` : '', view.shut ? `ドシャット${view.shut}` : '', view.now.tax && phase !== 'end' ? '手札が増えると捨てる' : '', view.now.noMB && phase !== 'end' ? 'MBはアタックに出せない' : '', view.now.muted && phase !== 'end' ? 'レシーブ・トスのスキル不可' : '', view.now.centerDown && phase !== 'end' ? `センターブロック−${view.now.centerDown}` : ''].filter(Boolean);
     return `<div class="net">${main}${now ? `<span class="sum">${now}</span>` : ''}${notes.map(n => `<span class="net-note">${n}</span>`).join('')}${!main && !now && !notes.length ? '<span class="net-line">ネット</span>' : ''}</div>`;
 }
 
@@ -168,7 +172,7 @@ export function renderActions(ctx) {
     }
     case 'free': {
         const ok = cards.length === 1 && canPlay(view, cards[0]);
-        return `${button('イベントを使う', ok ? attr({ type: 'event', card: cards[0] }) : 'disabled', `primary${rec(hint?.type === 'event')}`)}${button('次へ', attr({ type: 'next' }), `secondary${rec(hint?.type === 'next')}`)}`;
+        return `${button(isHandSkill(cards[0]) ? 'スキルを使う' : 'イベントを使う', ok ? attr({ type: 'event', card: cards[0] }) : 'disabled', `primary${rec(hint?.type === 'event')}`)}${button('次へ', attr({ type: 'next' }), `secondary${rec(hint?.type === 'next')}`)}`;
     }
     case 'choose': return chooseActions(ctx);
     default: {
@@ -292,7 +296,7 @@ export function message(ctx) {
     if (!can) return waiting(ctx);
     if (view.wait === 'mulligan') return '引き直す札を選びます（1度だけ。何枚でも）';
     if (view.wait === 'mode') return 'レシーブで受けるか、ブロックで返すか';
-    if (view.wait === 'free') return '使うイベントを選ぶか、次へ進みます';
+    if (view.wait === 'free') return `使う${view.playable?.some(isHandSkill) ? 'イベントやスキルの札' : 'イベント'}を選ぶか、次へ進みます`;
     if (view.wait === 'look') return '灰羽か犬岡を1枚まで手札に加えます';
     if (view.phase === 'block') return `ブロックするキャラを${blockLimit(view)}人まで選びます（最初がセンター）`;
     return STEP_TEXT[view.phase] ?? '';
@@ -307,7 +311,7 @@ export function hintText(command, view) {
     case 'lost': return 'このセットはロスト';
     case 'skill': return command.use ? `スキルを使う${command.card === null ? '' : `（${shortOf(command.card)}${costOf(view.queue[0]).done}）`}` : 'スキルを使わない';
     case 'choose': return chooseText(command.pick, view.choice.kind);
-    case 'event': return `イベント「${shortOf(command.card)}」`;
+    case 'event': return isHandSkill(command.card) ? `${shortOf(command.card)}のスキルを使う` : `イベント「${shortOf(command.card)}」`;
     case 'look': return command.card === null ? '加えない' : `${shortOf(command.card)}を加える`;
     default: return '次へ';
     }

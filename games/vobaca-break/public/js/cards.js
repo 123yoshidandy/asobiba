@@ -1,7 +1,7 @@
 /**
- * カードの表。スターターデッキ「烏野高校」（HV-D01）・「音駒高校」（HV-D02）・「稲荷崎高校」（HV-D03）・「青葉城西高校」（HV-D04）の50種と、青葉城西のブースターの単品14種
+ * カードの表。スターターデッキ「烏野高校」（HV-D01）・「音駒高校」（HV-D02）・「稲荷崎高校」（HV-D03）・「青葉城西高校」（HV-D04）の50種と、青葉城西・烏野・音駒のブースターの単品40種
  * 数値・枚数・スキルは、公式の収録カードの画像で確かめた（出典は README）。スキルの文は、意味を変えずに言い換えた
- * 札は表の番号（0〜63）で持つ。同じ番号の札どうしは区別しない
+ * 札は表の番号（0〜89）で持つ。同じ番号の札どうしは区別しない
  *
  * points：サーブ・ブロック・レシーブ・トス・アタックの順。null は「－」（そのエリアに登場できない）
  * skill：{ area, guts（払う枚数）か discard（手札をドロップする枚数）, kind, text }。area のエリアに登場したときに使える
@@ -95,6 +95,39 @@ const SEIJOH_BOOSTER = [
     event('HV-P01-088', 0, 'お前達は 強いよ', '強いよ', ['receive'], 'strong', '1枚まで引き、自分の青葉城西のキャラ1人のレシーブ+1。手札が3枚以下なら、さらに+1')
 ];
 
+// 烏野と音駒のブースターの単品。同じく、既製デッキには入らない
+const KARASUNO_BOOSTER = [
+    chara('HV-P01-003', 0, '日向 翔陽', '日向', 1, 'MB', [1, 2, 2, 0, 2], { area: 'attack', guts: 0, kind: 'boost', plus: 2, needToss: '影山 飛雄', handMax: 3, foeBlockLimit: 2, text: 'アタックに登場したとき、手札が3枚以下でトスキャラが影山なら、このキャラのアタック+2。次の相手の番は、相手のブロックが2人まで' }),
+    chara('HV-P01-007', 0, '影山 飛雄', '影山', 1, 'S', [2, 2, 1, 2, 2]),
+    chara('HV-P01-008', 0, '月島 蛍', '月島', 1, 'MB', [1, 2, 2, 0, 2], { area: 'block', guts: 2, kind: 'shut', op: 6, plus: 2, plusIf: '山口 忠', text: 'ブロックに登場したとき、2ガッツを払える。山口がコートにいればこのキャラのブロック+2。このターン、ブロック成功で「ドシャット6」' }),
+    chara('HV-P01-009', 0, '月島 蛍', '月島', 1, 'MB', [2, 3, 3, 0, 3]),
+    chara('HV-P01-010', 0, '山口 忠', '山口', 1, 'MB', [2, 2, 0, 0, 3], { area: 'serve', kind: 'scout', forced: true, text: 'サーブに登場したとき、山札の上を1枚公開する（必ず）。烏野なら、次の相手の番は相手のトスキャラが登場するたびトス−2。公開した札は山札の下へ' }),
+    chara('HV-P01-011', 0, '西谷 夕', '西谷', 2, 'Li', [null, null, 6, 0, 0]),
+    chara('HV-P01-012', 0, '田中 龍之介', '田中', 2, 'WS', [5, 2, 2, 0, 3]),
+    chara('HV-P01-013', 0, '縁下 力', '縁下', 2, 'WS', [1, 0, 2, 0, 0], { area: 'receive', kind: 'hand', handPlus: 2, handSchool: '烏野', text: 'レシーブの段で、手札からこの札をドロップすると、自分の烏野のキャラ1人のレシーブ+2' }),
+    chara('HV-P01-014', 0, '澤村 大地', '澤村', 3, 'WS', [1, 3, 5, 0, 0]),
+    chara('HV-P01-015', 0, '菅原 孝支', '菅原', 3, 'S', [1, 0, 2, 1, 2], { area: 'toss', guts: 2, kind: 'boost', plus: 1, draw: 1, text: 'トスに登場したとき、2ガッツを払えば、1枚引き、このキャラのトス+1' }),
+    chara('HV-P01-016', 0, '東峰 旭', '東峰', 3, 'WS', [3, 0, 1, 0, 3], { area: 'attack', guts: 4, kind: 'boost', plus: 2, needTossSchool: '烏野', needTossPosition: 'S', text: 'アタックに登場したとき、トスキャラが烏野のSなら、4ガッツを払える。このキャラのアタック+2' }),
+    event('HV-P01-074', 0, '烏養 一繋', '烏養', ['attack'], 'coach', '1枚引き、自分のキャラ1人のアタック+1。自分のイベントエリアに、ドローかレシーブで使える札が合わせて5枚以上あれば、さらに+2'),
+    event('HV-P01-075', 0, '清水 潔子', '清水', ['receive', 'attack'], 'manager', '自分の烏野のキャラ1人の数1つ+1。レシーブなら1枚引く'),
+    event('HV-P01-077', 0, '前のめりで行くぜ', '前のめり', ['receive'], 'forward', '自分の烏野のレシーブキャラのレシーブ+2。西谷なら1枚引く。このターン、この名前のイベントはもう使えない')
+];
+
+const NEKOMA_BOOSTER = [
+    chara('HV-P01-022', 0, '黒尾 鉄朗', '黒尾', 3, 'MB', [1, 1, 5, 0, 3]),
+    chara('HV-P01-024', 0, '夜久 衛輔', '夜久', 3, 'Li', [null, null, 6, 0, 0]),
+    chara('HV-P01-025', 0, '灰羽 リエーフ', '灰羽', 1, 'MB', [1, 3, 1, 0, 2], { area: 'attack', guts: 2, kind: 'center', centerDown: 3, text: 'アタックに登場したとき、2ガッツを払える。次の相手の番は、相手のセンターブロッカーが登場するたびブロック−3（孤爪のスキルで出たときのアタック+2は、その札がまだない）' }),
+    chara('HV-P01-026', 0, '灰羽 リエーフ', '灰羽', 1, 'MB', [2, 3, 3, 0, 3]),
+    chara('HV-P01-027', 0, '海 信行', '海', 3, 'WS', [1, 0, 4, 1, 3]),
+    chara('HV-P01-029', 0, '福永 招平', '福永', 2, 'WS', [1, 1, 5, 1, 0]),
+    chara('HV-P01-030', 0, '犬岡 走', '犬岡', 1, 'WS', [1, 3, 5, 0, 0]),
+    chara('HV-P01-031', 0, '芝山 優生', '芝山', 1, 'Li', [null, null, 4, 0, 0], { area: 'receive', kind: 'hand', handPlus: 2, handSchool: '音駒', text: 'レシーブの段で、手札からこの札をドロップすると、自分の音駒のキャラ1人のレシーブ+2' }),
+    chara('HV-P01-032', 0, '手白 球彦', '手白', 1, 'S', [3, 1, 1, 1, 0], { area: 'serve', kind: 'mute', forced: true, text: 'サーブに登場したとき、次の相手の番は、相手のレシーブキャラとトスキャラのスキルが使えない（必ず発動）' }),
+    event('HV-P01-080', 0, '猫又 育史', '猫又', ['receive'], 'neko', '1枚引き、キャラ1人のレシーブ+1。自分のイベントエリアに、トスかアタックで使える札が合わせて5枚以上あれば、さらに+2'),
+    event('HV-P01-082', 0, 'これが"繋ぐ"ということだ', '繋ぐ', ['receive'], 'connect', '1枚引き、音駒のキャラのレシーブ+1。そのレシーブが5以上なら、代わりに7にできる'),
+    event('HV-P01-084', 0, '"助走"は 翔陽の翼だね', '助走', ['toss'], 'run', 'トスキャラが孤爪のときだけ使える。1枚引き、トス+1。次の相手の番、相手は手札からMBをアタックに登場させられない')
+];
+
 export const DECKS = {
     karasuno: { name: '烏野高校', short: '烏野', from: 0, size: KARASUNO.length },
     nekoma: { name: '音駒高校', short: '音駒', from: KARASUNO.length, size: NEKOMA.length },
@@ -106,7 +139,8 @@ export const DECK_KEYS = Object.keys(DECKS);
 // team は既製デッキと絵のキー。school は効果が見る所属（team とは別に持つ）
 const set = (list, team, school) => list.map(c => ({ ...c, team, school: c.school ?? [school] }));
 export const CARDS = [...set(KARASUNO, 'karasuno', '烏野'), ...set(NEKOMA, 'nekoma', '音駒'), ...set(INARIZAKI, 'inarizaki', '稲荷崎'), ...set(SEIJOH, 'seijoh', '青葉城西'),
-    ...set(SEIJOH_BOOSTER, 'seijoh', '青葉城西')]
+    ...set(SEIJOH_BOOSTER, 'seijoh', '青葉城西'),
+    ...set(KARASUNO_BOOSTER, 'karasuno', '烏野'), ...set(NEKOMA_BOOSTER, 'nekoma', '音駒')]
     .map((c, code) => ({ ...c, code }));
 
 export const codeOf = (no) => CARDS.findIndex(c => c.no === no);

@@ -3,7 +3,7 @@ import { CARDS, DECKS, DECK_KEYS, codeOf, schoolOf } from '../public/js/cards.js
 import { applyMove, blockGroups, canPlayEvent, moveError, skillCards } from '../public/js/match.js';
 import { createGameView } from '../public/js/game-view.js';
 import Game from '../public/js/game.js';
-import { K, players, makeGame, ready } from './helpers.js';
+import { K, N, players, makeGame, ready } from './helpers.js';
 
 const no = (set, n) => codeOf(`HV-D0${set}-${String(n).padStart(3, '0')}`);
 const S = (n) => no(3, n);   // 稲荷崎
@@ -196,7 +196,7 @@ describe('稲荷崎と青葉城西の札', () => {
 describe('青葉城西のブースター', () => {
     it('組むための札で、既製デッキには入らない', () => {
         expect(DECKS.seijoh.size).toBe(13);
-        expect(CARDS.filter(c => /^HV-P/.test(c.no))).toHaveLength(14);
+        expect(CARDS.filter(c => /^HV-P/.test(c.no) && c.team === 'seijoh')).toHaveLength(14);
         expect(schoolOf(P('P03-006'), '疑似ユース')).toBe(true);
     });
 
@@ -280,5 +280,108 @@ describe('青葉城西のブースター', () => {
         play(kept, P('P01-088'));
         choose(kept, false);
         expect(kept.judge.dp).toBe(CARDS[J(3)].points[2] + 2);
+    });
+});
+
+describe('烏野と音駒のブースター', () => {
+    const attack = (code, toss, more = {}) => at('attack', { hand: [code, ...(more.hand ?? [])], court: { toss: [toss], attack: more.guts ?? [] } });
+
+    it('26枚あり、既製デッキには入らない', () => {
+        expect(CARDS.filter(c => /^HV-P01-/.test(c.no) && c.team !== 'seijoh')).toHaveLength(26);
+        expect(DECKS.karasuno.size).toBe(12);
+        expect(DECKS.nekoma.size).toBe(12);
+    });
+
+    it('日向は、手札3枚以下で影山のトスなら+2して、相手のブロックを2人にする', () => {
+        const m = attack(P('P01-003'), P('P01-007'));
+        use(enter(m, P('P01-003')));
+        expect(m.now.blockLimit).toBe(2);
+        const many = attack(P('P01-003'), P('P01-007'), { hand: [K(1), K(1), K(1), K(1)] });
+        expect(enter(many, P('P01-003')).wait).not.toBe('skill');
+    });
+
+    it('東峰は、トスが烏野のSのときだけ使える', () => {
+        const guts = [K(1), K(1), K(1), K(1)];
+        expect(enter(attack(P('P01-016'), P('P01-007'), { guts }), P('P01-016')).wait).toBe('skill');
+        expect(enter(attack(P('P01-016'), K(8), { guts }), P('P01-016')).wait).not.toBe('skill');
+    });
+
+    it('月島は、山口がいればブロック+2して、ドシャット6', () => {
+        said.length = 0;
+        const m = at('block', { hand: [P('P01-008')], op: 3, court: { block: [K(1), K(1)], serve: [P('P01-010')] } });
+        use(enter(m, P('P01-008')));
+        expect(said.find(x => x.kind === 'judge').dp).toBe(4);
+        expect(said.find(x => x.kind === 'shut').value).toBe(6);
+    });
+
+    it('山口は、公開した札が烏野なら、相手の次のトスを下げる', () => {
+        const m = enter(at('serve', { hand: [P('P01-010')], deck: [K(1), K(2)] }), P('P01-010'));
+        expect(m.now.tossDown).toBe(2);
+        expect(m.sides[0].deck.at(-1)).toBe(K(1));
+        const game = makeGame(1);
+        game.match = at('serve', { hand: [P('P01-010')], deck: [K(1), K(2)] });
+        expect(game.applyCommand(0, { type: 'enter', cards: [P('P01-010')] })).toBe(true);
+        expect(createGameView(game, 1).plays.at(-1)).toMatchObject({ kind: 'reveal', source: P('P01-010'), cards: [K(1)], hit: true });
+        expect(game.plays).toHaveLength(2);
+        const other = enter(at('serve', { hand: [P('P01-010')], deck: [J(3), K(2)] }), P('P01-010'));
+        expect(other.now.tossDown).toBe(0);
+    });
+
+    it('手白は、相手の次のレシーブとトスのスキルを使えなくする', () => {
+        const m = enter(at('serve', { hand: [P('P01-032')] }), P('P01-032'));
+        expect(m.now.muted).toBe(true);
+        const muted = at('toss', { hand: [K(9)], court: { receive: [K(1)], toss: [K(2), K(2), K(2)] } });
+        muted.now.muted = true;
+        expect(enter(muted, K(9)).wait).not.toBe('skill');
+    });
+
+    it('縁下と芝山は、レシーブの段で手札からドロップして+2する', () => {
+        const m = at('receive', { hand: [P('P01-013')], wait: 'free', op: 9, court: { receive: [K(8)] } });
+        play(m, P('P01-013'));
+        expect(m.judge.dp).toBe(CARDS[K(8)].points[2] + 2);
+        expect(canPlayEvent(at('receive', { hand: [P('P01-031')], court: { receive: [K(8)] } }), P('P01-031'))).toBe(false);
+    });
+
+    it('灰羽は、相手の次のセンターブロックを3下げる', () => {
+        const m = at('attack', { hand: [P('P01-025')], court: { toss: [K(2)], attack: [K(1), K(1)] } });
+        use(enter(m, P('P01-025')));
+        expect(m.now.centerDown).toBe(3);
+    });
+
+    it('助走は、相手の次のアタックにMBを出せなくする', () => {
+        const m = at('toss', { hand: [P('P01-084')], wait: 'free', court: { toss: [N(1)] } });
+        play(m, P('P01-084'));
+        expect(m.sides[1].next.noMB).toBe(true);
+        const barred = attack(P('P01-009'), K(2));
+        barred.now.noMB = true;
+        expect(moveError(barred, { type: 'enter', cards: [P('P01-009')] })).not.toBeNull();
+    });
+
+    it.each([
+        ['清水', 'P01-075', K(9), 1],
+        ['前のめり', 'P01-077', K(9), 2],
+        ['猫又', 'P01-080', K(9), 1]
+    ])('レシーブのイベント：%s', (label, id, receiver, bonus) => {
+        const m = at('receive', { hand: [P(id)], wait: 'free', op: 9, court: { receive: [receiver] } });
+        play(m, P(id));
+        expect(m.judge.dp).toBe(CARDS[receiver].points[2] + bonus);
+    });
+
+    it('繋ぐは、レシーブ5なら7にし、ほかは+1', () => {
+        const value = (receiver) => {
+            const m = at('receive', { hand: [P('P01-082')], wait: 'free', op: 9, court: { receive: [receiver] } });
+            return play(m, P('P01-082')).judge.dp;
+        };
+        expect(value(P('P01-030'))).toBe(7);   // 犬岡：レシーブ5
+        expect(value(P('P01-031'))).toBe(5);   // 芝山：レシーブ4
+        expect(value(P('P01-024'))).toBe(7);   // 夜久：レシーブ6
+    });
+
+    it('烏養は、使える札が5枚たまっていれば、アタックがさらに+2', () => {
+        const value = (events) => {
+            const m = at('attack', { hand: [P('P01-074')], wait: 'free', court: { toss: [K(2)], attack: [K(1)] }, events });
+            return play(m, P('P01-074')).op.value;
+        };
+        expect(value(Array(5).fill(J(13))) - value([])).toBe(2);
     });
 });

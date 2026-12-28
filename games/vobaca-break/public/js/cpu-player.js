@@ -48,6 +48,7 @@ const countKind = (hand, kind) => hand.reduce((n, code) => n + (CARDS[code].kind
 
 const opEnough = (m, skill) => skill.opMin === undefined || (m.op?.value ?? 0) >= skill.opMin;
 // 自分が登場したあとに、費用にする札が残るか
+const barred = (m, code) => m.now.noMB && CARDS[code].position === 'MB';
 const canDrop = (side, skill) => side.hand.filter(c => !skill.discardSchool || schoolOf(c, skill.discardSchool)).length > 1;
 
 // スキルとイベントを使ったときの、レシーブの上限
@@ -55,7 +56,14 @@ function receivePower(m, code) {
     const side = m.sides[m.turn];
     const { skill } = CARDS[code];
     let power = POINT.receive[code];
-    if (skill?.area === 'receive' && skill.plus && opEnough(m, skill) && (skill.discard ? canDrop(side, skill) : side.court.receive.length >= skill.guts)) power += skill.plus;
+    if (skill?.area === 'receive' && skill.plus && !m.now.muted && opEnough(m, skill) && (skill.discard ? canDrop(side, skill) : side.court.receive.length >= skill.guts)) power += skill.plus;
+    // 手札のキャラのスキル（登場する札とは別の札）と、ブースターのイベント
+    for (const other of without(side.hand, code)) {
+        const extra = CARDS[other].skill;
+        if (extra?.kind === 'hand' && schoolOf(code, extra.handSchool)) power += extra.handPlus;
+    }
+    power += countKind(side.hand, 'neko') + countKind(side.hand, 'connect');
+    if (schoolOf(code, '烏野')) power += countKind(side.hand, 'manager') + Math.min(1, countKind(side.hand, 'forward')) * 2;
     if (schoolOf(code, '青葉城西')) power += m.now.rally + countKind(side.hand, 'strong') * (side.hand.length <= 4 ? 2 : 1);
     if (schoolOf(code, '稲荷崎')) power += countKind(side.hand, 'finalist');
     if (schoolOf(code, '青葉城西')) power += countKind(side.hand, 'captain');
@@ -72,9 +80,12 @@ function boostOf(m, area, code, toss = null) {
     if (skill.needToss && (toss === null || nameOf(toss) !== skill.needToss)) return 0;
     if (skill.paidSchool && side.court[area].filter(c => schoolOf(c, skill.paidSchool)).length < skill.guts) return 0;
     if (skill.bottom && side.hand.length < 2) return 0;
+    if (m.now.muted && area === 'toss') return 0;
+    if (skill.handMax !== undefined && side.hand.length - 1 > skill.handMax) return 0;
+    if (skill.needTossSchool && (toss === null || !schoolOf(toss, skill.needTossSchool) || CARDS[toss].position !== skill.needTossPosition)) return 0;
     if (!opEnough(m, skill) || (skill.discardSchool && !canDrop(side, skill))) return 0;
     const behind = skill.behind && side.sets.length < m.sides[1 - m.turn].sets.length ? skill.behind : 0;
-    return skill.plus + behind + (skill.foeAttack ? 1.2 : 0);
+    return skill.plus + behind + (skill.foeAttack || skill.foeBlockLimit ? 1.2 : 0);
 }
 const tossPower = (m, code) => POINT.toss[code] + boostOf(m, 'toss', code);
 const attackPower = (m, code, toss = topOf(m.sides[m.turn].court.toss)) => POINT.attack[code] + boostOf(m, 'attack', code, toss);
@@ -82,7 +93,7 @@ const attackPower = (m, code, toss = topOf(m.sides[m.turn].court.toss)) => POINT
 // 手札（used を除く）から、トスとアタックのいちばん高い組。足りなければ、その分だけ低く見る
 function bestPlan(m, hand, receiver, toss = null) {
     const names = unique(hand).filter(code => !CARDS[code].event);
-    const attackers = names.filter(code => POINT.attack[code] !== null);
+    const attackers = names.filter(code => POINT.attack[code] !== null && !barred(m, code));
     let high = { value: -9, toss, attack: null };
     for (const t of toss === null ? names.filter(code => POINT.toss[code] !== null) : [toss]) {
         if (toss === null && nameOf(t) === nameOf(receiver)) continue;
@@ -118,12 +129,13 @@ const receivers = (m) => unique(m.sides[m.turn].hand).filter(code => POINT.recei
 function blockScore(m, cards) {
     const side = m.sides[m.turn];
     const guts = side.court.block.length;
-    let sum = cards.reduce((n, code) => n + POINT.block[code], 0);
+    let sum = cards.reduce((n, code) => n + POINT.block[code], 0) - m.now.centerDown;
     let bonus = 0;
     if (cards.some(code => nameOf(code) === '黒尾 鉄朗')) sum += countKind(side.hand, 'hands');
     const { skill } = CARDS[cards[0]];
+    if (skill?.plusIf && guts >= skill.guts && [...Object.values(side.court).map(topOf), ...cards].some(c => c !== null && nameOf(c) === skill.plusIf)) sum += skill.plus;
     // ドシャット：条件つきの強制スキルはガッツが要らず、相手のオフェンスが低いときだけ働く
-    if (skill?.kind === 'shut' && (skill.opMax === undefined ? guts >= 1 : m.op.value <= skill.opMax)) bonus += 4;
+    if (skill?.kind === 'shut' && (skill.opMax === undefined ? guts >= skill.guts : m.op.value <= skill.opMax)) bonus += 4;
     if (guts >= 1 && skill?.kind === 'read' && m.op.value <= 4) bonus += 1.2;
     const attacker = topOf(side.court.attack);
     if (sum < m.op.value && attacker !== null && CARDS[attacker].skill?.kind === 'join' && gutsOf(side, 'attack') >= 2
@@ -204,8 +216,9 @@ function skillMove(m) {
 
 function freeMove(m) {
     const { hand } = m.sides[m.turn];
-    const events = unique(hand).filter(code => canPlayEvent(m, code));
     const short = ['receive', 'block'].includes(m.phase) && pointOf(m) < m.op.value;
+    // 手札のキャラは、足りないときだけ使う
+    const events = unique(hand).filter(code => canPlayEvent(m, code) && (short || CARDS[code].event));
     const charas = hand.filter(code => !CARDS[code].event).length;
     // レシーブとブロックのイベントは、足りないときか、キャラが足りないときに使う。ほかは引ける分だけ得なので使う
     if (!events.length || (['receive', 'block'].includes(m.phase) && !short && charas >= 2)) return { type: 'next' };

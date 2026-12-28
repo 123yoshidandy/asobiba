@@ -8,6 +8,21 @@ import { artHtml } from './card-art.js';
 
 const pointText = (value) => (value === null ? '－' : String(value));
 
+// 絵のない札の図柄（自作の簡単な形。色は学校の色を引き継ぐ）。ポジションごとと、イベント
+const BALL = (x, y, r) => `<circle cx="${x}" cy="${y}" r="${r}"/><path d="M${x - r} ${y}q${r} ${-r * 0.7} ${r * 2} 0M${x} ${y - r}q${r * 0.7} ${r} 0 ${r * 2}"/>`;
+const MOTIFS = {
+    S: `${BALL(16, 7, 5.5)}<path d="M9 23v-6l-3-5M9 17l3-4M23 23v-6l3-5M23 17l-3-4"/>`,   // 両手で上げる
+    WS: `${BALL(22, 14, 7)}<path d="M2 3l10 5M2 11l9 3M9 2l8 3"/>`,   // 打ち込んだ球
+    MB: `<path d="M2 14h28M2 19h28M2 14v9M9 14v9M16 14v9M23 14v9M30 14v9M9 11V4q2-3 4 0v7M19 11V4q2-3 4 0v7"/>`,   // ネットと2本の手
+    Li: `${BALL(16, 6, 5)}<path d="M3 13l13 8 13-8"/>`,   // そろえた腕で受ける
+    event: `<circle cx="12" cy="14" r="8"/><path d="M12 6h17v7h-9M12 11v3h3M5 4L3 2M12 3V1"/>`   // 笛
+};
+export const motifHtml = (code) => {
+    const c = CARDS[code];
+    const shape = c.event ? MOTIFS.event : MOTIFS[c.position] ?? BALL(16, 12, 9);
+    return `<svg class="k-motif" viewBox="0 0 32 24" aria-hidden="true" focusable="false">${shape}</svg>`;
+};
+
 // 読み上げ用：名前と、段ごとの数
 export function cardLabel(code) {
     const c = CARDS[code];
@@ -20,9 +35,11 @@ export function cardLabel(code) {
 export function cardHtml(code, { cls = '', attrs = '', tag = 'span', focus = '', order = '' } = {}) {
     const c = CARDS[code];
     const type = tag === 'button' ? 'type="button"' : 'role="img"';
+    // 名前と数のあいだ。絵のある札では出さない
+    const mid = `<span class="k-mid"><span class="k-fill">${motifHtml(code)}<span class="k-school">${DECKS[c.team]?.short ?? ''}</span></span></span>`;
     const body = c.event
-        ? `<span class="k-name ellipsis">${c.short}</span><span class="k-school">${DECKS[c.team]?.short ?? ''}</span><span class="k-event">イベント</span><span class="k-timing">${c.timing.map(t => AREA_NAMES[t]).join('・')}</span>`
-        : `<span class="k-name ellipsis">${c.short}</span><span class="k-pos">${c.position}${c.skill ? '<i class="k-skill">★</i>' : ''}</span><span class="k-school">${DECKS[c.team]?.short ?? ''}</span>
+        ? `<span class="k-name ellipsis">${c.short}</span>${mid}<span class="k-event">イベント</span><span class="k-timing">${c.timing.map(t => AREA_NAMES[t]).join('・')}</span>`
+        : `<span class="k-name ellipsis">${c.short}</span><span class="k-pos">${c.position}${c.skill ? '<i class="k-skill">★</i>' : ''}</span>${mid}
             <span class="k-points">${AREAS.map((area, i) => `<span class="${area === focus ? 'on' : ''}"><i>${AREA_LETTERS[area]}</i><b>${pointText(c.points[i])}</b></span>`).join('')}</span>`;
     return `<${tag} ${type} class="card ${c.team} ${c.event ? 'event' : ''} ${cls}" ${attrs} aria-label="${cardLabel(code)}">${artHtml(code)}${order ? `<em class="k-order">${order}</em>` : ''}${body}</${tag}>`;
 }
