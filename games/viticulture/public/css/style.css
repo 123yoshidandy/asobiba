@@ -597,3 +597,6 @@ button.recommended { box-shadow: 0 0 0 2px #7fe8ff, 0 0 12px rgba(127, 232, 255,
     #screen-title > .setup { grid-column: 2; grid-row: 1 / -1; align-self: start; width: 100%; max-width: none; margin: 0; gap: 4px; }
     #app:has(> #screen-title:not([hidden])) { max-width: 844px; }
 }
+
+/* 建物が多くて1段に入らないときは、2段目に出す */
+.me .structs { height: auto; min-height: 16px; }

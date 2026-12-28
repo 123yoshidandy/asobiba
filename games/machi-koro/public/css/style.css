@@ -602,3 +602,9 @@ dialog h2:focus-visible { outline: none; }
 /* 相手の手：欄の高さは変えずに、自分の番より後の行を重ねて出す */
 .status .last.since { display: flex; flex-direction: column; justify-content: center; font-size: 12px; line-height: 15px; }
 .status .last.since > span { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* 幅の狭い画面でも、施設の15種類が2段に全部入るように、札を少し細くする */
+@media (max-width: 389px) {
+    .chips { column-gap: 3px; }
+    .chips .chip { width: 37px; }
+}
