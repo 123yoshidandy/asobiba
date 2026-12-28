@@ -160,6 +160,8 @@ button {
 .die i.on { background: #2b2f36; }
 .die:first-child:nth-last-child(1) i.on:nth-child(5) { background: #d0392e; }
 .btn .die { width: 20px; height: 20px; padding: 2px; box-shadow: none; }
+/* 狭い画面でも、さいころと「2個」を1行に収める */
+.btn[data-act^="roll"] { padding-left: 6px; padding-right: 6px; white-space: nowrap; }
 
 /* ---- カード（市場の施設） ---- */
 
