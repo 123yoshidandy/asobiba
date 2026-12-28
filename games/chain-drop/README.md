@@ -42,3 +42,4 @@
 - `render.js`・`ui.js`・`gesture.js`：描画・画面・指の操作
 - 途中の保存（`chain-drop.save`）は、対局の状態（記録つき）をそのまま持つ
 - テスト：`npm test -w games/chain-drop`。強さの確認：`node scripts/cpu-match.mjs 20 strong normal`
+- 数え方：強さA の席は1つで、同じシードを席を入れ替えて打つ（CI の強さの確認も、同じ `runMatches` を使う）。

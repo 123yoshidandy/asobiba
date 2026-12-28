@@ -23,3 +23,5 @@
 ## 開発
 
 `npm test -w games/sun-forest`、強さは `node scripts/cpu-match.mjs 40 strong normal`。
+
+数え方：強さA の席は1つで、同じシードを席を入れ替えて打つ（CI の強さの確認も、同じ `runMatches` を使う）。

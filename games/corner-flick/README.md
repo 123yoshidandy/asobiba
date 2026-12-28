@@ -25,3 +25,5 @@
 ## 開発
 
 `npm test -w games/corner-flick`、強さは `node scripts/cpu-match.mjs 4 strong normal`。物理（`physics.js`）は四則と平方根だけを使い、サーバーと端末で同じ結果になる。
+
+数え方：強さA の席は1つで、同じシードを席を入れ替えて打つ（CI の強さの確認も、同じ `runMatches` を使う）。
