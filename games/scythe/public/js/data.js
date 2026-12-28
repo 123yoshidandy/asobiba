@@ -67,7 +67,7 @@ export const MECH_ABILITIES = {
     township: { name: '町', text: '指導者とメックにとって、自分が支配する村と工場が隣り合う' },
     peoplesArmy: { name: '人民軍', text: '戦闘の領地に自分の労働者がいれば、カードを1枚多く使える' },
     submerge: { name: '潜水', text: '指導者とメックが湖に出入りでき、湖から別の湖へ移れる' },
-    camaraderie: { name: '友愛', text: '戦闘に勝って労働者を退かせても、人気が下がらない' },
+    camaraderie: { name: '友愛', text: '相手の労働者を退かせても（戦闘のあとも、労働者だけの領地に入ったときも）、人気が下がらない' },
     wayfare: { name: '旅路', text: '指導者とメックが、どこからでも空いた本拠地と自分の本拠地へ移れる' },
     scout: { name: '偵察', text: '戦闘の前に、相手の戦闘カードを1枚奪う' },
     underpass: { name: '地下道', text: '指導者とメックにとって、自分が支配する山とトンネルが隣り合う' },
