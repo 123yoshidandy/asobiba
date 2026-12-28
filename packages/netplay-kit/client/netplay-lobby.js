@@ -40,6 +40,7 @@ const RAISE_INTERVAL_MS = 500; // 出ている知らせが、ゲームの窓の�
 const SLOW_SEND_MS = 1200;        // 対戦中の操作の返事がこれだけ来なければ「送信中…」を出す
 const SLOW_BUTTON_MS = 500;       // ロビーのボタンの返事を待つ「送信中…」を出すまで
 const PEER_AWAY_DELAY_MS = 3000;  // 相手の切断がこれだけ続いたら知らせる（一瞬の切り替わりでは出さない）
+const LEFT_NOTICE_MS = 5000;      // ほかの人が部屋を出た知らせを出している時間
 const OFFLINE_SEND_TEXT = 'サーバーとの接続が切れています。つなぎ直しています…';
 
 // 対戦中に抜けた席の扱い（lobby.leaveEffect）ごとの、退出の確認の文と、切断した席を外すボタンの文字。前の版のサーバー（項目がない）は CPU の引き継ぎ
@@ -665,6 +666,9 @@ export class NetplayLobby {
         this.takeoverBusy = null;         // CPU に替えるよう頼んで、返事を待っている切断
         this.takeoverTimer = null;
         this.forfeitShown = null;  // 退出で決着した窓を出した対戦（matchId。閉じたあとに出し直さない）
+        this.presence = null;      // 対戦中の、部屋を出た席 { matchId, left }（入った直後・つなぎ直した直後は null）
+        this.leftNotice = '';      // 「〇〇さんが部屋を出ました」（出している間だけ）
+        this.leftTimer = null;
         this.openedSettings = new Set();  // 開いている「複数を選ぶ」設定（ロビーが描き直されても開いたままにする）
         this.sending = new Set();    // 返事を待っているロビーの操作（同じ操作を重ねて送らない）
         this.sendingTimers = [];
@@ -838,13 +842,17 @@ export class NetplayLobby {
         controller.net.on('roomLost', lost);
         controller.net.on('connection', (connected) => {
             if (!current()) return;
-            if (!connected) this.settleLobby();
+            if (!connected) {
+                this.settleLobby();
+                this.presence = null; // 切れている間に出た人は、今出たようには知らせない
+            }
             // つながっても、部屋に戻る（joined）までは出したままにする
             this.showOffline((!connected || controller.net.awaitingRejoin) && this.active);
             this.updateTakeover();
         });
         controller.net.on('joined', () => {
             if (!current()) return;
+            this.presence = null;
             this.showOffline(false);
             this.updateTakeover();
         });
@@ -898,6 +906,8 @@ export class NetplayLobby {
         controller?.net?.dispose?.(); // 捨てる接続が、裏でつなぎ直し続けないように（部屋を出る手続きの最中なら、その終わりまで閉じない）
         this.matchId = null;
         this.forfeitShown = null;
+        this.presence = null;
+        this.clearLeftNotice();
         this.lastState = null;
         this.away = null;
         this.hideBack();
@@ -930,6 +940,7 @@ export class NetplayLobby {
         this.callbacks.onLobby(lobby);
         if (this.mode === 'closed') return;
         if (lobby.status !== 'playing') this.hideBack();
+        this.noticeLeft(lobby);
         this.updateTakeover(lobby);
         if (lobby.status === 'lobby') {
             if (this.mode === 'playing') this.matchId = null;
@@ -941,6 +952,37 @@ export class NetplayLobby {
         this.onState();
         this.updateForfeit();
         this.updateEnded();
+    }
+
+    // 対戦中に、ほかの人が部屋を出たら知らせる（切断したまま CPU に替えた席も同じ）。比べる前の状態がないとき（対戦の始め・つなぎ直した直後）は
+    // 覚えるだけ。部屋の画面を出している間と、対戦が終わったとき（終局・退出で決着）は出さない
+    noticeLeft(lobby) {
+        const before = this.presence;
+        if (lobby.status !== 'playing') {
+            this.presence = null;
+            this.clearLeftNotice();
+            return;
+        }
+        const left = (lobby.players ?? []).filter(player => player.left);
+        this.presence = { matchId: lobby.matchId, left: new Set(left.map(player => player.seat)) };
+        if (this.mode !== 'playing' || before?.matchId !== lobby.matchId) return;
+        const gone = left.filter(player => !player.isCPU && player.seat !== lobby.seat && !before.left.has(player.seat));
+        if (gone.length === 0) return;
+        const names = `${gone[0].name}さん${gone.length > 1 ? `ほか${gone.length - 1}人` : ''}`;
+        // 抜けた席を CPU が引き継ぐゲーム（leaveTexts の「CPUに替える」と同じ扱い）は、続きがあることも伝える
+        this.leftNotice = leaveTexts(lobby).takeover === LEAVE_TEXTS.cpu.takeover
+            ? `${names}が部屋を出たので、CPU が続けます`
+            : `${names}が部屋を出ました`;
+        clearTimeout(this.leftTimer);
+        this.leftTimer = setTimeout(() => {
+            this.leftNotice = '';
+            this.updateStatus();
+        }, LEFT_NOTICE_MS);
+    }
+
+    clearLeftNotice() {
+        clearTimeout(this.leftTimer);
+        this.leftNotice = '';
     }
 
     // 対戦の状態が届いた：新しい対戦なら onStart、続きなら onUpdate
@@ -1256,7 +1298,7 @@ export class NetplayLobby {
         this.offline.hidden = true;
         this.offline.textContent = '接続が切れました。つなぎ直しています…';
         this.offline.setAttribute('role', 'status');
-        this.status = document.createElement('div'); // 対戦中の「送信中…」「〇〇さんの接続が切れています」
+        this.status = document.createElement('div'); // 対戦中の「送信中…」「〇〇さんが部屋を出ました」「〇〇さんの接続が切れています」
         this.status.className = 'netplay-status';
         this.status.setAttribute('role', 'status');
         this.status.hidden = true;
@@ -1448,7 +1490,7 @@ export class NetplayLobby {
         this.slowSend = false;
     }
 
-    // 盤面を見ている間の知らせ：自分の操作の返事が遅い・相手の接続が切れている
+    // 盤面を見ている間の知らせ：自分の操作の返事が遅い・ほかの人が部屋を出た・相手の接続が切れている
     // （自分が切れているときと、「CPUに替える」の通知を出しているときは、そちらに任せる）
     updateStatus() {
         clearTimeout(this.statusTimer);
@@ -1459,6 +1501,7 @@ export class NetplayLobby {
         let text = '';
         if (controller && this.mode === 'playing' && this.offline.hidden) {
             if (this.slowSend && controller.awaitingResponse) text = '送信中…';
+            else if (this.leftNotice) text = this.leftNotice;
             else if (lobby?.status === 'playing' && this.takeover.hidden) {
                 const now = controller.net.serverNow();
                 const away = (lobby.players ?? []).filter(player => !player.isCPU && !player.left && !player.connected

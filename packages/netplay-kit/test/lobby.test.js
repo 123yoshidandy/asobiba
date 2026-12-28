@@ -1299,3 +1299,47 @@ describe('部屋を失ったときの理由と、観戦中の札（1.43.0）', (
         expect(lobby.watching.hidden).toBe(true);
     });
 });
+
+describe('対戦中に、ほかの人が部屋を出た知らせ（1.44.0）', () => {
+    let dom;
+    let lobby;
+    afterEach(() => {
+        lobby?.close();
+        dom?.restore();
+        dom = null;
+    });
+    const players = (left = false) => [{ seat: 0, name: 'あお', connected: true }, { seat: 1, name: 'みどり', connected: !left, left }, { seat: 2, name: 'きいろ', connected: true }];
+    const playing = (extra = {}) => ({ status: 'playing', matchId: 1, seat: 0, hostSeat: 0, leaveEffect: 'cpu', players: players(), spectators: [], ...extra });
+    const setup = () => {
+        dom = installFakeDom();
+        lobby = new NetplayLobby({ serverUrl: 'ws://localhost:1', game: 'race' });
+        lobby.mount();
+        const net = { isOpen: () => true, serverNow: () => 0, close() {} };
+        lobby.controller = { view: {}, net, settle() {} };
+        lobby.matchId = 1;
+        lobby.mode = 'playing';
+        return (room) => {
+            lobby.controller.lobby = room;
+            lobby.onLobby(room);
+        };
+    };
+
+    it('「いる」から「出た」に変わったら、名前を出す', () => {
+        const receive = setup();
+        receive(playing());
+        receive(playing({ players: players(true) }));
+        expect(lobby.status.hidden).toBe(false);
+        expect(lobby.status.textContent).toBe('みどりさんが部屋を出たので、CPU が続けます');
+    });
+
+    it('つなぎ直した直後の最初の状態では、前から出ていた人を知らせない。終局と同時も知らせない', () => {
+        const receive = setup();
+        receive(playing());
+        lobby.presence = null; // つなぎ直した（joined）
+        receive(playing({ players: players(true) }));
+        expect(lobby.status.hidden).toBe(true);
+        receive(playing());
+        receive(playing({ status: 'ended', players: players(true) }));
+        expect(lobby.status.hidden).toBe(true);
+    });
+});
