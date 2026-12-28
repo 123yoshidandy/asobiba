@@ -263,3 +263,10 @@ dialog h2:focus-visible { outline: none; }
 #result .buttons .btn { flex: 1 1 0; min-width: 0; padding-left: 4px; padding-right: 4px; white-space: nowrap; }
 .end-actions { display: flex; flex: none; grid-column: 1 / -1; justify-content: center; align-items: center; gap: 10px; margin: 0 auto; }
 .end-actions .btn { flex: none; width: auto; margin: 0; white-space: nowrap; }
+
+/* 幅の狭い画面：手順の字が隠れないように、番と手順を2段にする */
+@media (max-width: 374px) {
+    .bar { gap: 4px; height: auto; min-height: 34px; }
+    .status { flex-wrap: wrap; align-content: center; column-gap: 4px; line-height: 1.15; }
+    .status .phase { font-size: 11px; }
+}

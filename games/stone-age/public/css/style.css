@@ -518,6 +518,11 @@ dialog h2:focus-visible { outline: none; }
 .cards-btn { position: relative; }
 .cards-btn::after { content: ''; position: absolute; inset: -7px 0; }
 
+/* 幅の狭い画面：番の字が切れないように、入らない分は2段目に回す */
+@media (max-width: 374px) {
+    .status { flex-wrap: wrap; align-content: center; column-gap: 4px; line-height: 1.2; }
+}
+
 /* ごく狭い画面（拡大して幅が 300px ほど）では、相手の欄の字と間を詰める */
 @media (max-width: 340px) {
     .players .pl { grid-template-columns: 48px 30px minmax(0, 1fr); gap: 2px; overflow: hidden; }

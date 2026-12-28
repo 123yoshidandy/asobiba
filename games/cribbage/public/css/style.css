@@ -555,3 +555,8 @@ dialog h2:focus-visible { outline: none; }
 /* 押す範囲を、見た目を変えずに広げる */
 .topbar .icon-btn { position: relative; }
 .topbar .icon-btn::after { content: ''; position: absolute; inset: 0 -1.5px; }
+
+/* 幅の狭い画面：2けたのハンド数でも、目標点が切れないようにする */
+@media (max-width: 374px) {
+    .round-info { font-size: 12.5px; }
+}

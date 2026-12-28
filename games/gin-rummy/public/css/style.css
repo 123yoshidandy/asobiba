@@ -535,3 +535,8 @@ dialog h2:focus-visible { outline: none; }
 .more-settings { display: flex; flex-direction: column; align-items: center; gap: inherit; max-width: 100%; }
 .more-settings summary { padding: 4px 12px; color: var(--muted); font-size: 14px; font-weight: 800; line-height: 20px; text-align: center; cursor: pointer; }
 .more-body { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+
+/* 幅の狭い画面：目標点や上限が切れないように、2行にする */
+@media (max-width: 374px) {
+    .round-info { padding: 2px 4px; font-size: 12px; line-height: 1.25; text-align: center; white-space: normal; }
+}

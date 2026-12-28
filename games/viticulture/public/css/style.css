@@ -542,6 +542,11 @@ button.recommended { box-shadow: 0 0 0 2px #7fe8ff, 0 0 12px rgba(127, 232, 255,
 }
 
 /* ごく狭い画面（拡大して幅が 300px ほど）では、下の欄を詰めて、行動の欄を広げる */
+/* 幅の狭い画面：番の字が隠れないように、入らない分は2段目に回す */
+@media (max-width: 374px) {
+    .status { flex-wrap: wrap; align-content: center; column-gap: 5px; line-height: 1.2; }
+}
+
 @media (max-width: 340px) {
     .players { height: 40px; }
     .field { height: 40px; }
