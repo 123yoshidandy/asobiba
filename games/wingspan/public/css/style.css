@@ -513,3 +513,9 @@ button.recommended, .card.recommended { box-shadow: 0 0 0 2px #7fe8ff, 0 0 12px 
     #round-info > small { display: block; margin-left: 0; }
     .card-name, .slot-name { -webkit-line-clamp: 4; }
 }
+
+/* 字を大きくして相手の欄に3行が入らないときは、直前の行動の行を省く（盤は縮めない。欄を押すと相手の盤が見られる） */
+.opp { container-type: size; font-size: 12px; grid-template-rows: auto auto minmax(0, 1fr); }
+@container (max-height: 2.7em) {
+    .opp-last { display: none; }
+}
