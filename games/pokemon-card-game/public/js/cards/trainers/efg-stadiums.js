@@ -10,7 +10,7 @@
  *   災いの荒野・災いの雪山：文の「たねポケモン（ポケモンをのぞく）」はタイプの記号が抜けていて、どのタイプか確かめられない（危ない廃墟と同じ）
  *
  * 割り切り
- *   嵐の山脈・ボウルタウンなど、山札からベンチに出す効果は、たねポケモンだけを出せる（ベンチに出せるのはたねポケモンだけなので）
+ *   嵐の山脈は game.canBePutOnBench で選ぶ（版3まではたねポケモンだけ。版4からは進化ポケモンも出せる）。ボウルタウンは文のとおりたねポケモンだけ
  */
 
 import {
@@ -155,8 +155,8 @@ export const TRAINER_EFFECTS = {
     },
     '嵐の山脈': {
         // 自分の山札から [L] または [N] タイプのポケモンを1枚選び、ベンチに出してよい
-        canUse: (game, player) => player.bench.length < game.benchLimit(player) && deckHas(game, player, card => isBasicPokemon(card) && ['lightning', 'dragon'].includes(card.type)),
-        use: (game, player) => game.benchFromDeck(player, card => isBasicPokemon(card) && ['lightning', 'dragon'].includes(card.type), 1, 'bench-basic'),
+        canUse: (game, player) => player.bench.length < game.benchLimit(player) && deckHas(game, player, card => game.canBePutOnBench(card) && ['lightning', 'dragon'].includes(card.type)),
+        use: (game, player) => game.benchFromDeck(player, card => game.canBePutOnBench(card) && ['lightning', 'dragon'].includes(card.type), 1, 'bench-basic'),
         cpuWants: (game, player) => countDiff(game, player, card => ['lightning', 'dragon'].includes(card.type)) >= 0,
         cpuWantsUse: (game, player) => player.bench.length < 4
     },

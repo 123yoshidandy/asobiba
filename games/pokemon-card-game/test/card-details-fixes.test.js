@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { RULES_VERSION } from '../public/js/game.js';
-import { chooseEnergyUnits } from '../public/js/cards/attack-effects.js';
+import { chooseEnergyUnits, compileAttackText } from '../public/js/cards/attack-effects.js';
 import { ATTACK_OVERRIDES as A } from '../public/js/cards/attack-overrides-a.js';
 import { ATTACK_OVERRIDES as B } from '../public/js/cards/attack-overrides-b.js';
 import { ATTACK_OVERRIDES as V } from '../public/js/cards/attack-overrides-v.js';
@@ -41,6 +41,22 @@ describe('細かい文どおりの動き（版4。版3の対局は前のまま�
                 if (index === 0) player.discard = player.deck.splice(0, 1);
                 game.run(null, () => effect.after(context(game, me, opp)));
                 if (game.pendingPrompt) answer(game, [WATER_STAGE1]);
+                expect(player.bench.length).toBe(count);
+            });
+        });
+    });
+
+    it('共通の読み替え・ロトコールなどで出す効果も、進化ポケモンを出せる', () => {
+        const attack = text => compileAttackText(text);
+        [
+            [attack('自分の山札から「ランプラー」を3枚まで選び、ベンチに出す。そして山札を切る。'), 'M5-035'],
+            [attack('自分の山札から「イッカネズミ（『ポケモンex』をふくむ）」を2枚まで選び、ベンチに出す。そして山札を切る。'), 'SV4M-084']
+        ].forEach(([effect, id]) => {
+            both(1, 0).forEach(([rules, count]) => {
+                const { game, me, opp } = midGame(rules);
+                const player = arrange(game, me, { active: { id: C.pikachu }, bench: [], deck: [id] });
+                game.run(null, () => effect.after(context(game, me, opp)));
+                if (game.pendingPrompt) answer(game, count ? [id] : []);
                 expect(player.bench.length).toBe(count);
             });
         });

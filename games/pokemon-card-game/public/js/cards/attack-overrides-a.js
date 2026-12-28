@@ -13,7 +13,7 @@
  *   - ロケット団のミミッキュ/ほうせきごっこ（SV10-042）：「テラスタル」のポケモンかどうかが、カードのデータにない（card-data.js で tera はいつも false）
  *
  * 解釈したところ
- *   - 山札から「ポケモン」を「ベンチに出す」ワザ（トリックポータル・おとどけチャレンジ）は、attack-effects.js の読み替えと同じく、たねポケモンだけを出す
+ *   - 山札から「ポケモン」を「ベンチに出す」ワザ（トリックポータル・おとどけチャレンジなど）は、game.canBePutOnBench で選ぶ（版3まではたねポケモンだけ。版4からは進化ポケモンも出せる）
  *   - メガリザードンXex/インフェルノX は、M2-116 の文から [R] が抜けている。M2a-223 の文で [R] と確かめられるので、名前で引いて、どちらも炎エネルギーにする
  */
 
@@ -815,7 +815,7 @@ export const ATTACK_OVERRIDES = {
         }
     },
     'ロトム/ロトコール': {
-        after: ctx => ctx.game.benchFromDeck(ctx.player, card => isBasicPokemon(card) && card.name.includes('ロトム'), ctx.game.benchLimit(ctx.player), 'bench-basic')
+        after: ctx => ctx.game.benchFromDeck(ctx.player, card => ctx.game.canBePutOnBench(card) && card.name.includes('ロトム'), ctx.game.benchLimit(ctx.player), 'bench-basic')
     },
     'セキタンザン/タールキャノン': {
         before: ctx => {

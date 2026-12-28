@@ -579,7 +579,7 @@ export const ABILITY_EFFECTS = {
             onDamaged: (game, source, ctx, target) => {
                 if (target !== source.pokemon || !isActive(game, target)) return;
                 const player = source.player;
-                game.runNext(() => game.benchFromDeck(player, card => isBasicPokemon(card) && card.name.includes('ドガース'), 2, 'bench-basic'));
+                game.runNext(() => game.benchFromDeck(player, card => game.canBePutOnBench(card) && card.name.includes('ドガース'), 2, 'bench-basic'));
             }
         }
     },
@@ -705,7 +705,7 @@ export const ABILITY_EFFECTS = {
     'からぬけ': {
         type: 'onEvolve',
         canUse: (game, player) => player.deck.length > 0 && player.bench.length < game.benchLimit(player),
-        use: (game, player) => game.benchFromDeck(player, card => isBasicPokemon(card) && card.name === 'ヌケニン', 1, 'bench-basic')
+        use: (game, player) => game.benchFromDeck(player, card => game.canBePutOnBench(card) && card.name === 'ヌケニン', 1, 'bench-basic')
     },
     'きんきゅうしんか': {
         type: 'activated',

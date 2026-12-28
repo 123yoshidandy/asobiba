@@ -721,7 +721,12 @@ rule(/^そして山札を切る$/, noop);
 rule(/^自分の山札から(.+?)を(\d+)枚(まで)?選び、ベンチに出す$/, m => {
     const filter = searchFilter(m[1]);
     if (!filter) return null;
-    return after(ctx => ctx.game.benchFromDeck(ctx.player, card => card.kind === 'pokemon' && card.stage === 0 && filter(card), Number(m[2]), 'bench-basic'));
+    // 「〜（『ポケモンex』をふくむ）」は、版4から、同じ名前の ex も出せる
+    const withEx = m[1].match(/^「(.+?)[(（]『ポケモンex』をふくむ[)）]」$/);
+    return after(ctx => {
+        const named = withEx && ctx.game.followsCardDetails ? card => [withEx[1], `${withEx[1]}ex`].includes(card.name) : filter;
+        ctx.game.benchFromDeck(ctx.player, card => ctx.game.canBePutOnBench(card) && named(card), Number(m[2]), 'bench-basic');
+    });
 });
 rule(/^(のぞむなら、)?自分の山札から(.+?)を(\d+)枚(まで)?選び、(相手に見せて、)?手札に加える$/, m => {
     const filter = searchFilter(m[2]);
