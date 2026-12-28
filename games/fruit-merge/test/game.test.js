@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { FRUITS, H, LINE, TOP, TOP_BONUS, W, applyCommand, createGame, fruitAt, landingY, radiusOf, restore, step } from '../public/js/game.js';
 import { autoPlay, setFruits, settle } from './helpers.js';
@@ -97,5 +99,13 @@ describe('途中の保存', () => {
 
     it('壊れた保存は読まない', () => {
         for (const raw of [null, {}, { v: 1 }, { ...createGame(1), fruits: [{ level: 99 }] }]) expect(restore(raw)).toBeNull();
+    });
+});
+
+describe('結果の窓', () => {
+    it('閉じさせない（閉じると「もう一度」に戻れない）', () => {
+        const read = (file) => fs.readFileSync(path.join(import.meta.dirname, '..', 'public', file), 'utf8');
+        expect(read('index.html')).toContain('<dialog id="result" closedby="none"');
+        expect(read('js/ui.js')).toContain("$('result').addEventListener('cancel'");
     });
 });

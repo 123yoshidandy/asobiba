@@ -174,7 +174,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     padding: 0;
     border: 1px solid var(--panel-line);
     border-radius: 12px;
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 800;
     line-height: 1.1;
     color: var(--text);
@@ -258,7 +258,7 @@ dialog h2:focus-visible { outline: none; }
 .toast.show { opacity: 1; }
 
 @media (max-width: 400px) {
-    .counts { font-size: 11.5px; }
+    .counts { font-size: 12px; }
     .info { overflow: hidden; }
     .score { font-size: 20px; }
 }

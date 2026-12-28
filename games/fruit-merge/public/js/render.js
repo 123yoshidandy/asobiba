@@ -156,7 +156,7 @@ export function drawFruit(ctx, level, x, y, r, angle = 0) {
 }
 
 function drawStrip(ctx, game) {
-    text(ctx, 'つぎ', 6, 22, { size: 13, color: COLORS.muted, align: 'left' });
+    text(ctx, 'つぎ', 6, 22, { size: 16, color: COLORS.muted, align: 'left' });
     const next = fruitAt(game.seed, game.n + 1);
     drawFruit(ctx, next, 60, 24, Math.min(17, FRUITS[next].r * 0.85 + 2));
     // 育つ順（できた所までは、はっきり）

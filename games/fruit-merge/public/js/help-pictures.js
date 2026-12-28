@@ -66,7 +66,7 @@ const SCENES = {
             FRUITS.forEach((fruit, level) => {
                 const r = 9 + level * 2.9;
                 drawFruit(ctx, level, spots[level][0], spots[level][1], r);
-                text(ctx, String(level + 1), spots[level][0], spots[level][1] + r * 0.2, { size: 11 });
+                text(ctx, String(level + 1), spots[level][0], spots[level][1] + r * 0.2, { size: 12 });
             });
         }
     },
