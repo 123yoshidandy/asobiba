@@ -15,8 +15,8 @@
     --good: #84d69c;
     --bad: #ff8a7a;
     --board: #e8d9b5;
-    /* 盤（タブを含めて約 280px）の残りを選択肢と手札に使う。高さは画面の大きさだけで決まり、状態では変わらない */
-    --panel-h: max(216px, calc(100dvh - 362px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+    /* 選択肢と手札の欄は 320px まで（選択肢は欄の中で送る）。それより高い画面の分は盤に使う。高さは画面の大きさだけで決まり、状態では変わらない */
+    --panel-h: clamp(216px, calc(100dvh - 362px - env(safe-area-inset-top) - env(safe-area-inset-bottom)), 320px);
     --font: 'Zen Kaku Gothic New', 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', sans-serif;
 }
 
