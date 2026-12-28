@@ -33,6 +33,17 @@ function loadSettings(key = SETTINGS_KEY) {
     return settings;
 }
 
+// 自分の前の手より後の相手の手（多くても max 行）。自分の名前が出る行は、ほかの行に押し出されないようにする
+function sinceMine(logs, me, max) {
+    const mineAt = me ? logs.findLastIndex(text => ['が', 'は', '：'].some(mark => text.startsWith(me + mark))) : -1;
+    return logs.slice(mineAt + 1)
+        .map((text, i) => ({ text, i, about: !!me && text.includes(me) }))
+        .sort((a, b) => b.about - a.about || b.i - a.i)
+        .slice(0, Math.max(1, max))
+        .sort((a, b) => a.i - b.i)
+        .map(line => line.text);
+}
+
 export default class UI {
     constructor() {
         this.settings = loadSettings();
@@ -304,9 +315,17 @@ export default class UI {
         $('#mode-info').textContent = view.phase === 'end' ? '終了'
             : Board.info(view).replace(/・$/, '') || (ctx.can ? 'あなたの番' : `${turnName}の番`); // 幅が狭いので、番は下の案内に任せる
         $('#table').innerHTML = Board.renderTable(ctx);
-        const last = this.logLines.at(-1) ?? '';
+        const max = Math.min(3, view.players.length - 1);
+        const me = view.players[view.you]?.name;
+        const since = sinceMine(this.logLines, me, max);
+        const lines = since.length ? since : this.logLines.slice(-1);
+        // 1行しか出せない画面では、自分の名前が出る行（なければ新しい行）を出す
+        const about = lines.findLastIndex(line => me && line.includes(me));
+        const key = about < 0 ? lines.length - 1 : about;
+        const last = lines.map((line, i) => `<div class="last${i === key ? '' : ' older'}">${escapeHtml(line)}</div>`).join('') || '<div class="last"></div>';
         const text = ctx.hint ? `<div class="advice">おすすめ：<b>${escapeHtml(Board.hintText(ctx.hint, view))}</b></div>` : `<div>${Board.message(ctx)}</div>`;
-        $('#message').innerHTML = `<div class="last">${escapeHtml(last)}</div>${text}`;
+        $('#message').style.setProperty('--since', Math.max(1, max));
+        $('#message').innerHTML = `${last}${text}`;
         let actions;
         if (view.phase === 'end') {
             actions = view.you === null ? '<span class="act-label">終わりました</span>'

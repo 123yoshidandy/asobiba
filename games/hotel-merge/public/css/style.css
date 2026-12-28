@@ -281,3 +281,10 @@ dialog h2:focus-visible { outline: none; }
 #result .buttons .btn { flex: 1 1 0; min-width: 0; padding-left: 4px; padding-right: 4px; white-space: nowrap; }
 .end-actions { display: flex; flex: none; grid-column: 1 / -1; justify-content: center; align-items: center; gap: 10px; margin: 0 auto; }
 .end-actions .btn { flex: none; width: auto; margin: 0; white-space: nowrap; }
+
+/* 相手の手：縦に余裕がある画面では、自分の番より後の行を人数に合わせて3行まで出す。狭い画面と横向きは1行 */
+.message .last.older { display: none; }
+@media (orientation: portrait) and (min-height: 740px) {
+    .message { height: calc(40px + (var(--since, 1) - 1) * 16px); }
+    .message .last.older { display: block; }
+}
