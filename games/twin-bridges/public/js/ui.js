@@ -84,7 +84,7 @@ export default class UI extends BaseUI {
     draw() {
         const v = this.view;
         const winner = v.over ? v.players[v.winners[0]] : null;
-        $('bridges').innerHTML = boardSvg(v.size, v.owner, { last: v.last, path: v.path, pathColor: winner?.color ?? 0, hint: this.hint, playable: this.myTurn, pending: this.myTurn ? this.pending : null, pendingColor: v.players[v.current].color });
+        $('bridges').innerHTML = boardSvg(v.size, v.owner, { last: v.last, path: v.path, pathColor: winner?.color ?? 0, hint: this.hint, playable: this.myTurn, pending: this.myTurn ? this.pending : null, pendingColor: v.players[v.current]?.color ?? 0 });
         $('scoreboard').innerHTML = v.players.map(p => `<div class="who${!v.over && v.current === p.id ? ' active' : ''}" style="--c:${COLORS[p.color]}">
             <span class="nm"><i>${p.color === 0 ? '●' : '■'}</i>${escapeHtml(this.nameOf(p.id))}</span><span>${p.color === 0 ? '上下' : '左右'}</span></div>`).join('');
         let text = v.over ? this.resultTitle() : `${this.nameOf(v.current)}の番です`;
