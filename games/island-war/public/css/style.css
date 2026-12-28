@@ -260,3 +260,13 @@ dialog h2:focus-visible { outline: none; }
 .pic-die.none { opacity: .4; }
 .pic-vs { width: 1.2em; text-align: center; font-weight: 800; }
 .pic-result { width: 8em; font-size: 12px; }
+
+/* 横向き：左に盤、右に知らせと操作を並べる */
+@media (orientation: landscape) and (max-height: 500px) {
+    #screen-game:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; }
+    .topbar { grid-area: 1 / 1 / 2 / -1; }
+    .table { grid-area: 2 / 1 / 4 / 2; }
+    .message { grid-area: 2 / 2; height: auto; min-height: 0; }
+    .actions { grid-area: 3 / 2; }
+    .table .map { min-height: 0; }
+}

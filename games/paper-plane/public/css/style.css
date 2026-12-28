@@ -146,3 +146,9 @@ dialog h2:focus-visible { outline: none; }
 @media (orientation: landscape) and (max-height: 500px) {
     .race-hud { width: 130px; align-self: flex-start; padding-top: 8px; }
 }
+
+/* 横向き：盤が前の大きさのまま残っても欄を押し出さないようにし、操作のボタンは右端の幅に収める */
+@media (orientation: landscape) and (max-height: 520px) {
+    .field { min-width: 0; overflow: hidden; }
+    .controls { width: 220px; margin: 0; padding: 4px 8px; }
+}

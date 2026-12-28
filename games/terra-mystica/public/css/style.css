@@ -556,3 +556,16 @@ dialog h2:focus-visible { outline: none; }
 /* 押す範囲を、見た目を変えずに広げる */
 .topbar .icon-btn { position: relative; }
 .topbar .icon-btn::after { content: ''; position: absolute; inset: 0 -1.5px; }
+
+/* 横向き：左に地図、右に相手・番・自分・行動を並べる */
+@media (orientation: landscape) and (max-height: 520px) {
+    #app { max-width: 844px; }
+    #screen-game:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto auto auto auto minmax(0, 1fr); column-gap: 8px; max-width: none; }
+    #screen-game > .topbar { grid-area: 1 / 1 / 2 / -1; }
+    #screen-game > .fs-card { grid-area: 2 / 1 / 3 / -1; }
+    .board { grid-area: 3 / 1 / -1 / 2; }
+    .players { grid-area: 3 / 2; }
+    .status { grid-area: 4 / 2; }
+    .me { grid-area: 5 / 2; }
+    .actions { grid-area: 6 / 2; }
+}

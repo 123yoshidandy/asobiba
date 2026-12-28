@@ -261,3 +261,12 @@ dialog h2:focus-visible { outline: none; }
 .pic-panel { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; max-width: 100%; }
 .pic-cap { flex: 1 1 100%; font-size: 13px; line-height: 1.7; }
 .pic .cell { width: 84px; min-height: 56px; cursor: default; }
+
+/* 横向き：左に25枚の言葉、右に番・知らせ・操作を並べる（行がはみ出して上の欄に重ならないように） */
+@media (orientation: landscape) and (max-height: 500px) {
+    .play { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; align-content: stretch; }
+    .status { grid-area: 1 / 2; }
+    .table { grid-area: 1 / 1 / 4 / 2; width: auto; align-self: center; grid-auto-rows: calc((100dvh - 80px) / 5); }
+    .message { grid-area: 2 / 2; }
+    .actions { grid-area: 3 / 2; height: auto; }
+}

@@ -154,3 +154,11 @@ dialog h2:focus-visible { outline: none; }
 /* オンラインの残り時間と全員の結果（出ていないときは場所を取らない） */
 .race-hud { flex: none; width: 100%; padding: 0 8px 4px; --sr-accent: var(--accent); }
 .race-hud:not(:has(.solo-race-hud:not([hidden]))) { display: none; }
+
+/* 横向き：見本を左、影の選択肢を右に並べて、大きく出す */
+@media (orientation: landscape) and (max-height: 520px) {
+    .field { flex-direction: row; align-items: center; justify-content: center; gap: 24px; }
+    .sample-art { width: min(60cqh, 30cqw, 190px); height: min(60cqh, 30cqw, 190px); }
+    .choice { width: min(18cqw, 40cqh, 150px); }
+    .choices[data-count="4"] .choice { width: min(24cqw, 40cqh, 160px); }
+}

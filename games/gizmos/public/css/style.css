@@ -812,3 +812,15 @@ dialog h2:focus-visible { outline: none; }
 
 /* 薄い文字を読めるようにする */
 .sph.empty { opacity: .45; }
+
+/* 横向き：左に研究の場とエネルギー、右に自分の欄を並べる */
+@media (orientation: landscape) and (max-height: 520px) {
+    #app { max-width: 844px; }
+    #screen-game:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto; column-gap: 8px; }
+    .topbar { grid-area: 1 / 1 / 2 / -1; }
+    .display { grid-area: 2 / 1 / 4 / 2; }
+    .energy-row { grid-area: 4 / 1; }
+    .me { grid-area: 2 / 2; height: auto; min-height: 0; overflow-y: auto; touch-action: pan-y; }
+    .ticker { grid-area: 3 / 2; }
+    .actions { grid-area: 4 / 2; }
+}

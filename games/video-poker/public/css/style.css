@@ -378,3 +378,16 @@ dialog h2:focus-visible { outline: none; }
 #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { order: -1; box-sizing: border-box; flex: 0 0 auto; align-self: center; justify-self: center; grid-column: 1 / -1; width: 328px; max-width: 100%; min-height: 44px; }
 #screen-title :has(> :is(#resume, #resume-button, #continue):is(.primary, .btn-primary):not([hidden], .hidden)) > :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn, #start-round) { flex: 1 1 auto; align-self: auto; justify-self: stretch; grid-column: auto; width: auto; }
 @media (max-height: 500px) { #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { width: 200px; } }
+
+/* 横向き：左に配当表、右に手札と賭けの操作を並べる */
+@media (orientation: landscape) and (max-height: 520px) {
+    #app { max-width: 844px; }
+    #screen-game:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto auto auto; }
+    .topbar { grid-area: 1 / 1 / 2 / -1; }
+    .race-hud { grid-area: 2 / 1 / 3 / -1; }
+    .paytable { grid-area: 3 / 1 / -1 / 2; align-self: center; }
+    .board { grid-area: 3 / 2; }
+    .message { grid-area: 4 / 2; }
+    .betbar { grid-area: 5 / 2; }
+    .actions { grid-area: 6 / 2; }
+}

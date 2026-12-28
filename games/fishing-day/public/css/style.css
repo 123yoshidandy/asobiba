@@ -171,3 +171,10 @@ dialog h2:focus-visible { outline: none; }
     .controls { width: 45%; height: 100%; justify-content: center; }
     .big { height: 70px; } .hook { height: 110px; } .spot { min-height: 46px; } .catch-art { height: 70px; }
 }
+
+/* 横向き：池の絵が前の大きさのまま残っても、欄がはみ出さないようにする */
+@media (orientation: landscape) and (max-height: 520px) {
+    .field { min-width: 0; overflow: hidden; }
+    .scene-box { flex: 1 1 0; min-width: 0; overflow: hidden; }
+    .controls { flex: none; }
+}

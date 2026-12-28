@@ -441,3 +441,8 @@ dialog h2:focus-visible { outline: none; }
     .topbar:has(> #home) > .mode-info { flex: 1 1 0; min-width: 80px; margin: 0; padding-left: 2px; padding-right: 2px; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
     .topbar:has(> #home) > .mode-info > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 }
+
+/* 横向き：相手の欄を右に移し、輪の場を画面の高さいっぱいに使う（札が重なって押せなくならないように） */
+@media (orientation: landscape) and (max-height: 500px) {
+    #screen-game:not([hidden]) { grid-template-rows: 36px auto auto minmax(0, 1fr) auto; grid-template-areas: "top top" "stage seats" "stage me" "stage hand" "stage actions"; }
+}

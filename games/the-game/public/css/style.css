@@ -561,3 +561,14 @@ dialog.sheet::backdrop { background: rgba(4, 6, 16, 0.7); }
     #topbar > .deck-info { flex: 1 1 0; min-width: 80px; margin: 0; padding-left: 2px; padding-right: 2px; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
     #topbar > .deck-info > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 }
+
+/* 横向き：左に相手と4つの山、右に手札と操作を並べる */
+@media (orientation: landscape) and (max-height: 520px) {
+    #app { max-width: 844px; }
+    #play { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; align-content: stretch; column-gap: 12px; }
+    .team { grid-area: 1 / 1; }
+    .piles { grid-area: 2 / 1 / 4 / 2; align-self: center; }
+    .status { grid-area: 1 / 2; align-self: center; }
+    .hand { grid-area: 2 / 2; align-self: center; }
+    .actions { grid-area: 3 / 2; }
+}

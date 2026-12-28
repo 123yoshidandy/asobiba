@@ -543,3 +543,15 @@ button.recommended { box-shadow: 0 0 0 2px #7fe8ff, 0 0 12px rgba(127, 232, 255,
     .cellar { grid-auto-rows: 10px; }
     .actions { height: 44px; }
 }
+
+/* 横向き：はじめての案内が出ていても、行がずれて欄どうしが重ならないようにする */
+@media (orientation: landscape) and (max-height: 520px) {
+    #screen-game:not([hidden]) { grid-template-rows: auto auto auto auto minmax(0, 1fr) auto; }
+    #screen-game > .bar { grid-row: 1; }
+    #screen-game > .fs-card { grid-area: 2 / 1 / 3 / -1; }
+    #players { grid-row: 3; }
+    #ticker { grid-row: 4; }
+    #board { grid-row: 5 / 7; }
+    #me { grid-row: 5; }
+    #actions { grid-row: 6; }
+}

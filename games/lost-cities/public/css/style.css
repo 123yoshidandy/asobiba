@@ -377,3 +377,8 @@ dialog h2:focus-visible { outline: none; }
     .topbar:has(> #home) > .round-info { flex: 1 1 0; min-width: 80px; margin: 0; padding-left: 2px; padding-right: 2px; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
     .topbar:has(> #home) > .round-info > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 }
+
+/* 横向き：高さが足りず、飾りの絵が下のボタンに重なるので、出さない */
+@media (orientation: landscape) and (max-height: 520px) {
+    .title-art { display: none; }
+}

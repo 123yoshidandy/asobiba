@@ -457,3 +457,18 @@ dialog h2:focus-visible { outline: none; }
     #screen-game:not([hidden]) { touch-action: pan-y; }
     #screen-game .hand { min-height: 90px; overflow-y: auto; align-content: flex-start; touch-action: pan-y; }
 }
+
+/* 横向き：左に相手と場の札、右に自分の欄と手札を並べる */
+@media (orientation: landscape) and (max-height: 520px) {
+    #app { max-width: 760px; }
+    #screen-game:not([hidden]) { width: auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto auto auto minmax(0, 1fr) auto; column-gap: 10px; row-gap: 3px; }
+    .topbar { grid-area: 1 / 1 / 2 / -1; }
+    .players { grid-area: 2 / 1; }
+    .board-label:has(#point-deck) { grid-area: 3 / 1; }
+    .point-row { grid-area: 4 / 1; }
+    .board-label:has(#merchant-deck) { grid-area: 5 / 1; }
+    .market { grid-area: 6 / 1 / 8 / 2; align-self: start; }
+    .mine { grid-area: 2 / 2; }
+    .hand { grid-area: 3 / 2 / 7 / 3; }
+    .actions { grid-area: 7 / 2; }
+}
