@@ -92,7 +92,7 @@ describe('CPU', () => {
         expect(s.wins[0] / s.finished).toBeGreaterThan(0.27);
         const a = runMatches({ games: 120, profiles: ['normal', 'easy', 'easy', 'easy'] });
         expect(a.finished).toBe(120);
-        expect(a.wins[0] / a.finished).toBeGreaterThan(0.3);
+        expect(a.wins[0] / a.finished).toBeGreaterThan(0.35);
         const b = runMatches({ games: 300, profiles: ['easy', 'normal', 'strong', 'easy'] });
         expect(b.wins[2]).toBeGreaterThan(b.wins[1]);
         expect(b.wins[1]).toBeGreaterThan(b.wins[0]);

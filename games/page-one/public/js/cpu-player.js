@@ -7,8 +7,8 @@
  *     高い札から出すのは、場を取って親を続けるためと、残った手札の点を減らすため
  *   - 親でないとき：出せる札のうち、ジョーカー以外の一番高い札。場を取って、次の親になる
  *   - ジョーカーは、ほかに出せる札がないときと、手札が2枚以下のときに出す（持ったまま残ると15点なので）
- * - 宣言：残りが1枚か0枚になるときに、「ページワン」「ストップ」を宣言する。忘れることがある（やさしい 約4割・ふつう 25%・つよい 0%）
- * - easy（やさしい）は、ほとんどでたらめに選び、15% だけふつうの決め方で選ぶ
+ * - 宣言：残りが1枚か0枚になるときに、「ページワン」「ストップ」を宣言する。忘れることがある（やさしい 53%・ふつう 25%・つよい 0%）
+ * - easy（やさしい）は、始めたばかりの人のように、ジョーカーをすぐ使い、弱い札から出す（場が取れず、点の大きい札が残る）。宣言もよく忘れる
  * - normal（ふつう）は、上の決め方のうち、親のときのスートの選び方を「手札が多いスート」だけにし、ときどきの誤り（2割）を混ぜる
  * - strong（つよい）は、誤りがなく、スートを数えて選ぶ（ヒントにも使う）
  */
@@ -19,7 +19,7 @@ import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
-    easy: { sensible: 0.15 }, // 85% はでたらめ（random）、15% はふつう（normal）で選ぶ
+    easy: { poor: true, forget: 0.53 }, // ジョーカーをすぐ使い、弱い札から出す
     normal: { count: false, blunder: 0.2, forget: 0.25 },
     strong: { count: true, blunder: 0, forget: 0 },
     random: { random: true, forget: 0.4 } // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
@@ -30,9 +30,6 @@ export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つ�
 
 // 保存や部屋の設定に残った古い強さの名前も、今の3段階に読み替える（知らない名前はふつう）
 export const normalizeLevel = createNormalizeLevel();
-
-// やさしいは、1手ごとに「でたらめ」か「ふつう」かを引く
-const resolve = (profile, random) => (profile.sensible === undefined ? profile : random() < profile.sensible ? PROFILES.normal : PROFILES.random);
 
 // 今操作が必要な CPU の席
 export const cpuActors = (game) => game.actors().filter(seat => game.players[seat].isCPU);
@@ -48,11 +45,10 @@ export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
     const view = createGameView(game, seat, { since: game.logTotal, events: false });
     if (view.mustDraw) return { type: 'draw' };
     const random = cpuRandom(game, seat);
-    const resolved = resolve(profile, random);
-    const card = decidePlay(view, random, resolved);
+    const card = decidePlay(view, random, profile);
     // 残りが1枚か0枚になるときは宣言する。忘れることがある
     const remain = view.hand.length - 1;
-    const declare = remain <= 1 && random() >= resolved.forget;
+    const declare = remain <= 1 && random() >= profile.forget;
     return { type: 'play', card, declare };
 }
 
@@ -83,6 +79,8 @@ function unseenCount(view, suit) {
 export function decidePlay(view, random, profile = PROFILES.normal) {
     const legal = view.legal;
     if (legal.length === 1) return legal[0];
+    // やさしい：ジョーカーがあればすぐ出す。なければ、一番弱い札
+    if (profile.poor) return legal.some(isJoker) ? 'JK' : legal.reduce((a, b) => (rankOf(b) < rankOf(a) ? b : a));
     if (profile.random || random() < profile.blunder) return legal[Math.floor(random() * legal.length)];
     const hasJoker = legal.some(isJoker);
     const normal = legal.filter(c => !isJoker(c));
