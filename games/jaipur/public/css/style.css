@@ -89,7 +89,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     bottom: 0;
     padding: 3cqw 0 4cqw;
     background: rgba(0, 0, 0, .28);
-    font-size: 21cqw;
+    font-size: max(21cqw, 10px);
     font-weight: 800;
     line-height: 1;
     text-align: center;

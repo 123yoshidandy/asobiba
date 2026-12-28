@@ -164,10 +164,10 @@ button {
 .cost {
     display: grid;
     place-items: center;
-    width: 27cqw;
-    height: 27cqw;
+    width: max(27cqw, 12px);
+    height: max(27cqw, 12px);
     border-radius: 50%;
-    font-size: 18cqw;
+    font-size: max(18cqw, 10px);
     font-weight: 800;
     line-height: 1;
     color: #fff;
@@ -501,7 +501,7 @@ button {
 .me-reserved { display: flex; gap: 4px; }
 .me-reserved .card, .me-reserved .slot-empty { --card-w: 40px; --card-h: 56px; width: 40px; height: 56px; }
 /* 小さいカードは、コストの丸を大きくして読みやすく */
-.me-reserved .card .cost { width: 32cqw; height: 32cqw; font-size: 23cqw; }
+.me-reserved .card .cost { width: max(36cqw, 12px); height: max(36cqw, 12px); font-size: max(25cqw, 10px); }
 .me-reserved .card .costs { gap: 2cqw; left: 4cqw; bottom: 4cqw; }
 .me-reserved .card .card-art { display: none; }
 .me-reserved .card.selected { transform: translateY(-58%) scale(1.9); transform-origin: 50% 100%; z-index: 5; }
@@ -528,6 +528,7 @@ button {
 .chip-btn { padding: 0; border: none; background: none; cursor: pointer; }
 .act-card .card, .act-card .card-back { --card-w: 30px; --card-h: 42px; width: 30px; height: 42px; }
 .act-card .card .costs, .act-card .card .card-art { display: none; }
+.act-card .card .pts { font-size: 10px; }
 .act-card .card-back .roman { font-size: 12px; }
 
 /* ---- ダイアログ ---- */

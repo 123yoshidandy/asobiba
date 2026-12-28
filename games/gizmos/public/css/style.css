@@ -93,7 +93,9 @@ button {
 .sph-black { --base: #1e2026; --light: #6b707c; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3), inset 0 -2px 0 rgba(0, 0, 0, .3), 0 1px 2px rgba(0, 0, 0, .4); }
 .sph-any { background: conic-gradient(var(--c-red) 0 25%, var(--c-yellow) 0 50%, var(--c-blue) 0 75%, var(--c-black) 0); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .5), 0 1px 2px rgba(0, 0, 0, .4); }
 .sph-random { --base: #6d7a80; --light: #c9d3d6; }
-.sph .q { font-size: calc(var(--d, 26px) * .6); font-weight: 800; line-height: 1; color: #fff; }
+.sph .q { font-size: max(calc(var(--d, 26px) * .6), 10px); font-weight: 800; line-height: 1; color: #fff; }
+/* 記号の中の「?」が読めるように、ランダムの小さい玉だけ少し大きくする */
+.sph-random.dot { --d: max(var(--dot, 12px), 11px); }
 .sph .num {
     position: absolute;
     right: -5px;
@@ -154,7 +156,7 @@ button {
 .card-yellow .card-top { color: #4a3300; }
 .card-any .card-top { background: var(--c-black); border-bottom: 4cqw solid transparent; border-image: conic-gradient(var(--c-red) 0 25%, var(--c-yellow) 0 50%, var(--c-blue) 0 75%, #8b8f99 0) 1; }
 .card-top .type { --ico: 19cqw; }
-.card-top .roman { font-family: 'Righteous', var(--font); font-size: 13cqw; opacity: .85; }
+.card-top .roman { font-family: 'Righteous', var(--font); font-size: max(13cqw, 10px); opacity: .85; }
 .card-top .pts {
     margin-left: auto;
     font-size: 21cqw;
@@ -182,10 +184,10 @@ button {
 .picto .trig, .picto .eff, .picto .conv, .picto .upg, .picto .plus, .picto .dots { display: inline-flex; align-items: center; gap: 1cqw; }
 .picto .trig { padding: 1.5cqw 2cqw; border-radius: 4cqw; background: rgba(29, 42, 48, .1); }
 .picto .dots { gap: .5cqw; }
-.picto b { font-size: 13cqw; }
-.picto .times { font-size: 12cqw; }
-.picto .lv { font-family: 'Righteous', var(--font); font-size: 13cqw; }
-.picto .free { padding: 0 1.5cqw; border-radius: 3cqw; color: #fff; background: var(--teal); font-size: 11cqw; }
+.picto b { font-size: max(13cqw, 10px); }
+.picto .times { font-size: max(12cqw, 10px); }
+.picto .lv { font-family: 'Righteous', var(--font); font-size: max(13cqw, 10px); }
+.picto .free { padding: 0 1.5cqw; border-radius: 3cqw; color: #fff; background: var(--teal); font-size: max(11cqw, 10px); }
 .picto .minus { color: #b23a2e; }
 .picto .vp .ico, .picto .score .ico { color: #c48a12; }
 .picto .sub { --ico: 13cqw; margin-left: -2cqw; }
@@ -197,7 +199,7 @@ button {
 .cost { position: absolute; left: 4cqw; bottom: 4cqw; display: flex; }
 .cost .sph { --d: 22cqw; }
 .cost .sph .mark { display: none; }
-.cost .sph .num { position: static; min-width: 0; height: auto; padding: 0; background: none; box-shadow: none; font-size: 15cqw; line-height: 1; color: inherit; }
+.cost .sph .num { position: static; min-width: 0; height: auto; padding: 0; background: none; box-shadow: none; font-size: max(15cqw, 10px); line-height: 1; color: inherit; }
 .cost .sph-yellow .num { color: #4a3300; }
 .cost .sph-any .num { color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000; }
 
@@ -526,9 +528,9 @@ button {
 .card.mini .card-top { height: 30cqw; }
 .card.mini .card-top .roman { display: none; }
 .card.mini .card-top .type { --ico: 22cqw; }
-.card.mini .card-top .pts { font-size: 24cqw; }
+.card.mini .card-top .pts { font-size: max(24cqw, 10px); }
 .card.mini .cost .sph { --d: 26cqw; }
-.card.mini .cost .num { font-size: 18cqw; }
+.card.mini .cost .num { font-size: max(18cqw, 10px); }
 .me-archive .card.selected { transform: translateY(-40%) scale(1.8); transform-origin: 50% 100%; z-index: 5; }
 /* 保管の枠が増えても欄からはみ出さないように札を縮め、5枠以上は欄の中で横に送る（子は見出しの絵＋枠） */
 .me-energy { flex: none; }
