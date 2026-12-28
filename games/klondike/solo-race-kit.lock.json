@@ -1,9 +1,9 @@
 {
-  "version": "0.3.3",
+  "version": "0.3.4",
   "dir": "public/js/solo-race",
   "files": {
-    "public/js/solo-race/solo-race.js": "97593f4b7bad3e9073c2f533474812f7d6e8ea5c9dad06b936245330599a803a",
-    "public/js/solo-race/solo-race-definition.js": "f627c00e07c26c93084fcdbf79e8c7b2a073d5db55ef6988e0f857d9861e4970",
-    "public/js/solo-race/solo-race-screen.js": "3a6f079ccc521d3b573cbd0085ae748dc0388266a5b53646144fdfbb0b1e2e86"
+    "public/js/solo-race/solo-race.js": "c055f632fe5f43fb1761a24f91ee81492621ec8d97fcc5c54ea9be1b3ead09ec",
+    "public/js/solo-race/solo-race-definition.js": "3e810eb9683a851181ff83b45bcae4de66078281e1806a845ee5e1658e8c2c7d",
+    "public/js/solo-race/solo-race-screen.js": "fb36edfe41d13697e3ffad126c24efea77f2fcbc7e2ef4f50a1a379ddc48d3f0"
   }
 }
