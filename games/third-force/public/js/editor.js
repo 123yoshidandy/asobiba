@@ -219,7 +219,7 @@ export function createEditor({ onChange = () => {}, onSound = () => {}, foe = ()
         }).join('');
         return `${blocks || '<p class="empty">編成はまだありません</p>'}
             <button type="button" id="add-formation" class="secondary add-row"${draft.formations.length >= MAX_FORMATIONS ? ' disabled' : ''}>編成を足す</button>
-            <p class="note">高さは 0（上端）〜 ${HEIGHT}（下端）。出撃ルールの行動「編成」で、全員を一度に出します（費用は全員分）。消せるのは最後の編成だけです。</p>`;
+            <p class="note">高さは 0（上端）〜 ${HEIGHT}（下端）。出撃ルールの行動「編成」で、全員を一度に出します（全員分のお金がそろってから出し、出られない兵器の分は引かれません）。消せるのは最後の編成だけです。</p>`;
     }
 
     function render() {

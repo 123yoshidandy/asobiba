@@ -39,8 +39,8 @@ const SCENES = {
 
     // 出撃ルール：上から見て、条件の合った最初の1行だけが動く
     rules: () => `<div class="pic pic-stack">${panel(
-        row(1, [{ k: 'threat', cls: 'air', dist: 60, unless: [] }], { k: 'spawn', unit: 'missile', at: 'target' }, 'miss', '✕') +
-        row(2, [{ k: 'count', who: 'own', cls: 'infantry', op: 'lt', n: 2 }], { k: 'spawn', unit: 'infantry', at: 'middle' }, 'hit', '動く') +
+        row(1, [{ k: 'threat', cls: 'air', dist: 50, unless: [] }], { k: 'spawn', unit: 'missile', at: 'target' }, 'miss', '✕') +
+        row(2, [{ k: 'count', who: 'own', cls: 'infantry', op: 'le', n: 1 }], { k: 'spawn', unit: 'infantry', at: 'middle' }, 'hit', '動く') +
         row(3, [], { k: 'spawn', unit: 'tank', at: 'weakest' }, 'skip'), ' pic-col')}${caption([
         '判断のたびに上から見て、<b>条件の合った最初の1行</b>だけが動く（3行目は見ない）'
     ])}</div>`,
