@@ -377,6 +377,12 @@ input {
     margin-top: 6px;
 }
 
+/* 高さが 800px ほどの横画面でも、タイトルが数px はみ出さないようにする */
+@media (orientation: landscape) and (min-height: 600px) and (max-height: 820px) {
+    .title-side { gap: 4px; }
+    .title-side .panel { padding: 7px 12px; }
+}
+
 /* ===== ゲーム画面（横画面：左に盤面、右に操作） ===== */
 
 #screen-game {
@@ -552,13 +558,13 @@ input {
 }
 
 .harbor text {
-    font-size: 12px;
+    font-size: 17px;
     font-weight: 800;
     fill: var(--ink);
 }
 
 .harbor text.small {
-    font-size: 11px;
+    font-size: 17px;
 }
 
 .robber path {

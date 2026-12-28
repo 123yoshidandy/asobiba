@@ -278,7 +278,7 @@ export const vertexPips = (board, vertexId) => geometryOf(board).vertices[vertex
     .reduce((sum, hexId) => sum + pips(board.hexes[hexId].number), 0);
 
 // 数字の札。出やすい数字ほど大きく描く（2・12 が一番小さく、6・8 が一番大きい）
-const TOKEN_FONT_SIZES = [0, 13, 15, 18, 21, 24]; // 出やすさ（36回に出る回数）ごとの文字の大きさ
+const TOKEN_FONT_SIZES = [0, 17, 18, 20, 22, 24]; // 出やすさ（36回に出る回数）ごとの文字の大きさ
 
 export function numberToken(x, y, number, rolled = false) {
     // いちばん出やすい 6 と 8 は、大きさに加えて赤い字にする
@@ -306,14 +306,14 @@ function renderHarbor({ edge: edgeId, type }, board) {
         const p = at(geometry.vertices[v]);
         group.append(svg('line', { class: 'pier', x1: p.x, y1: p.y, x2: px, y2: py }));
     });
-    group.append(svg('circle', { class: 'harbor-badge', cx: px, cy: py, r: 17 }));
+    group.append(svg('circle', { class: 'harbor-badge', cx: px, cy: py, r: 18 }));
     if (type === 'any') {
-        const text = svg('text', { x: px, y: py + 5, 'text-anchor': 'middle' });
+        const text = svg('text', { x: px, y: py + 6, 'text-anchor': 'middle' });
         text.textContent = '3:1';
         group.append(text);
     } else {
-        group.append(svg('use', { href: `#sym-${type}`, x: px - 10, y: py - 15, width: 20, height: 20 }));
-        const text = svg('text', { class: 'small', x: px, y: py + 13, 'text-anchor': 'middle' });
+        group.append(svg('use', { href: `#sym-${type}`, x: px - 8.5, y: py - 16, width: 17, height: 17 }));
+        const text = svg('text', { class: 'small', x: px, y: py + 14, 'text-anchor': 'middle' });
         text.textContent = '2:1';
         group.append(text);
     }
