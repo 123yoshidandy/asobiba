@@ -2109,7 +2109,8 @@ export default class UI {
         this.render();
         if (c.type === 'act') {
             const u = v.sides[this.you].units[c.unit];
-            const text = c.move === null ? `${u.name}を動かして待機` : c.target === null ? `${u.name}の${MOVES[u.moves[c.move]].name}` : `${u.name}の${MOVES[u.moves[c.move]].name}で${v.sides[1 - this.you].units[c.target].name}を攻撃`;
+            const stays = c.to.x === u.x && c.to.y === u.y; // 今の場所が勧めのとき
+            const text = c.move === null ? (stays ? `${u.name}はその場で待機` : `${u.name}を動かして待機`) : c.target === null ? `${u.name}の${MOVES[u.moves[c.move]].name}` : `${u.name}の${MOVES[u.moves[c.move]].name}で${v.sides[1 - this.you].units[c.target].name}を攻撃`;
             this.toast(`おすすめ：${text}`);
         } else {
             this.toast('おすすめ：フェイズを終える');
