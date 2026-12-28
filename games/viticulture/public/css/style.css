@@ -493,7 +493,7 @@ button.recommended { box-shadow: 0 0 0 2px #7fe8ff, 0 0 12px rgba(127, 232, 255,
 
 /* 横向き：知らせは盤に重ねず、右の列の上のほうに出す */
 @media (orientation: landscape) and (max-height: 520px) {
-    .toast { left: calc(50% + 150px); top: calc(46px + env(safe-area-inset-top)); bottom: auto; max-width: 250px; }
+    .toast { z-index: 950; left: calc(50% + 150px); top: calc(46px + env(safe-area-inset-top)); bottom: auto; max-width: 250px; }
 }
 
 /* title-bar（タイトル画面の上部バー。全ゲーム共通の書き方） */

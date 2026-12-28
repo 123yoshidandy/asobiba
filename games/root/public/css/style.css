@@ -431,7 +431,7 @@ dialog h2:focus-visible { outline: none; }
 
 /* 横向き：知らせは盤に重ねない（右の列の上） */
 @media (orientation: landscape) and (max-height: 520px) {
-    .toast { left: calc(50% + min(100vw, 720px) * 0.2917); top: calc(64px + env(safe-area-inset-top)); bottom: auto; max-width: calc(min(100vw, 720px) / 2.4 - 8px); }
+    .toast { z-index: 950; left: calc(50% + min(100vw, 720px) * 0.2917); top: calc(64px + env(safe-area-inset-top)); bottom: auto; max-width: calc(min(100vw, 720px) / 2.4 - 8px); }
 }
 
 /* title-bar（タイトル画面の上部バー。全ゲーム共通の書き方） */
