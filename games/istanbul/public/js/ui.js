@@ -649,6 +649,8 @@ export default class UI {
         box.innerHTML = hint + buttons.map((b, i) => `<button class="pbtn ${b.cls ?? ''}" data-i="${i}" ${b.disabled ? 'disabled' : ''}>${b.label}</button>`).join('');
         this.promptActions = buttons.map(b => b.onClick);
         this.promptCommands = buttons.map(b => b.command ?? null);
+        // 窓を開くボタンは操作が決まっていないので、どのおすすめに当たるかを match で持つ
+        this.promptMatches = buttons.map(b => b.match ?? null);
     }
 
     // ヒントが指す場面（手を打つと変わる）
@@ -657,7 +659,7 @@ export default class UI {
         return JSON.stringify([v.round, v.turn, v.step, v.logCount]);
     }
 
-    // おすすめの手を光らせる（行き先の場所か、案内の欄のボタン）
+    // おすすめの手を光らせる（行き先の場所・案内の欄のボタン・自分の欄のカードやタイル）
     showHint() {
         if (!this.myTurn()) return;
         const command = this.controller?.isOnline ? null : this.controller?.suggest();
@@ -666,6 +668,26 @@ export default class UI {
         this.hint = { at: this.hintKey(), command };
         if (command.type === 'move') this.moveCard = command.card ?? null;
         this.render();
+        // 窓の中で選ぶ中身や、使うカードは、言葉でも出す。光らせる先がない手も言葉で出す
+        const words = this.hintWords(command) || (document.querySelector('.suggested') ? '' : '今の操作の欄を見てください');
+        if (words) this.toast(`おすすめ：${words}`, 3500);
+    }
+
+    hintWords(c) {
+        if (c.type === 'bonus') {
+            const detail = c.good ? `（${GOOD_NAMES[c.good]}）` : c.from !== undefined ? `（${PLACES[c.from].name}の助手を戻す）` : '';
+            return `カード「${BONUS_CARDS[c.card].name}」を使う${detail}`;
+        }
+        if (c.type === 'yellow') return `黄色のタイルで、${PLACES[c.from].name}の助手を戻す`;
+        if (c.type === 'governor' && c.pay === 'card') return `手札の「${BONUS_CARDS[this.me().cards[c.index]].name}」と交換する`;
+        if (c.type === 'smuggler' && c.use) return `${GOOD_NAMES[c.good]}をもらって、${c.pay === 'lira' ? '2リラ' : GOOD_NAMES[c.pay]}を払う`;
+        if (c.bet !== undefined) return `${c.bet}に賭ける`;
+        if (c.extra) return `2リラで${GOOD_NAMES[c.extra]}を足す`;
+        if (c.sell) {
+            const list = GOODS.filter(g => c.sell[g]).map(g => `${GOOD_NAMES[g]}${c.sell[g]}個`).join('・');
+            return `${list}を売る${c.card ? '（「何でも売る」のカードを使う）' : ''}`;
+        }
+        return '';
     }
 
     markHint() {
@@ -674,15 +696,17 @@ export default class UI {
             return;
         }
         const c = this.hint.command;
+        const mark = (selector) => $(selector)?.classList.add('suggested');
         if ((c.type === 'move' || (c.type === 'act' && c.to !== undefined)) && this.boardTargets().has(c.to)) {
-            $(`#board [data-place="${c.to}"]`)?.classList.add('suggested');
+            mark(`#board [data-place="${c.to}"]`);
             return;
         }
-        // 同じ操作のボタン。なければ（品物を選ぶシートなど）、同じ種類の操作のボタン
-        const same = (a, b) => canonical(a) === canonical(b);
-        let index = this.promptCommands.findIndex(x => x && same(x, c));
-        if (index < 0) index = this.promptCommands.findIndex((x, i) => x?.type === c.type || (c.type === 'act' && !x && this.promptActions[i]));
-        if (index >= 0) $(`#prompt-buttons [data-i="${index}"]`)?.classList.add('suggested');
+        // 窓を開くボタンか、同じ操作のボタン
+        let index = this.promptMatches.findIndex(match => match?.(c));
+        if (index < 0) index = this.promptCommands.findIndex(x => x && canonical(x) === canonical(c));
+        if (index >= 0) mark(`#prompt-buttons [data-i="${index}"]`);
+        else if (c.type === 'bonus') mark(`#me .hand-card[data-index="${this.me().cards.indexOf(c.card)}"]`);
+        else if (c.type === 'yellow') mark('#me .tile-chip[data-tile="yellow"]');
     }
 
     // 終局して結果の窓を閉じたあと（盤を見る）は、操作の欄に「結果」と「もう一度」を出す。出したら true
@@ -829,7 +853,7 @@ export default class UI {
             case 2: case 3: case 4: {
                 const good = PLACES[place].good;
                 const buttons = [{ label: `${GOOD_NAMES[good]}を積む`, cls: 'primary', command: { type: 'act' }, onClick: () => act() }];
-                if (me.tiles.includes('green') && me.lira >= 2) buttons.push({ label: '積む＋2リラで1つ', onClick: () => this.openExtraSheet(good) });
+                if (me.tiles.includes('green') && me.lira >= 2) buttons.push({ label: '積む＋2リラで1つ', match: c => c.extra !== undefined, onClick: () => this.openExtraSheet(good) });
                 buttons.push(skip);
                 this.setPrompt(`${head}${GOOD_NAMES[good]}を${cap}つまで積みます（今${me.goods[good]}）`, buttons);
                 return;
@@ -844,8 +868,8 @@ export default class UI {
                 { label: '全員戻す', cls: 'primary', disabled: me.assistants.length === 0, command: { type: 'act' }, onClick: () => act() }, skip]);
                 return;
             case 8: this.setPrompt(`${head}サイコロを振って宝石、そのあと品物を1つ`, [{ label: 'サイコロを振る', cls: 'primary', command: { type: 'act' }, onClick: () => act() }, skip]); return;
-            case 9: this.setPrompt(`${head}数を決めてサイコロを振ります`, [{ label: '賭ける', cls: 'primary', onClick: () => this.openTeaSheet() }, skip]); return;
-            case 10: case 11: this.setPrompt(`${head}需要の品物を売ります`, [{ label: '売る', cls: 'primary', onClick: () => this.openMarketSheet(place) }, skip]); return;
+            case 9: this.setPrompt(`${head}数を決めてサイコロを振ります`, [{ label: '賭ける', cls: 'primary', match: c => c.bet !== undefined, onClick: () => this.openTeaSheet() }, skip]); return;
+            case 10: case 11: this.setPrompt(`${head}需要の品物を売ります`, [{ label: '売る', cls: 'primary', match: c => c.sell !== undefined, onClick: () => this.openMarketSheet(place) }, skip]); return;
             case 12: this.setPrompt(`${head}家族を送る場所を、盤から選んでください`, [skip]); return;
             case 13: {
                 const need = view.sultanNeed;
@@ -894,12 +918,12 @@ export default class UI {
             const none = view.deckCount + view.discardCount === 0;
             this.setPrompt('総督：カードを1枚もらえます（2リラか手札1枚を払う）', [
                 { label: '2リラ払う', cls: 'primary', disabled: none || me.lira < 2, command: { type: 'governor', use: true, pay: 'lira' }, onClick: () => this.send({ type: 'governor', use: true, pay: 'lira' }) },
-                { label: '手札と交換', disabled: none || me.cards.length === 0, onClick: () => this.openGovernorSheet() },
+                { label: '手札と交換', match: c => c.type === 'governor' && c.pay === 'card', disabled: none || me.cards.length === 0, onClick: () => this.openGovernorSheet() },
                 { label: 'もらわない', command: { type: 'governor', use: false }, onClick: () => this.send({ type: 'governor', use: false }) }
             ]);
         } else {
             this.setPrompt('密輸人：好きな品物を1つもらえます（2リラか品物1つを払う）', [
-                { label: 'もらう', cls: 'primary', onClick: () => this.openSmugglerSheet() },
+                { label: 'もらう', cls: 'primary', match: c => c.type === 'smuggler' && c.use, onClick: () => this.openSmugglerSheet() },
                 { label: 'もらわない', command: { type: 'smuggler', use: false }, onClick: () => this.send({ type: 'smuggler', use: false }) }
             ]);
         }
