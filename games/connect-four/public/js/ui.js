@@ -779,8 +779,8 @@ class UI {
         if (ending) {
             this.countResult(view);
             const result = view.winner === null ? 'notify' : twoPlayers || view.winner === view.you ? 'win' : 'lose';
-            const controller = this.controller; // ホームに戻る・次を始めたあとは、結果の音を鳴らさない
-            setTimeout(() => { if (this.controller === controller) music.play(result); }, wait + 350);
+            const controller = this.controller; // ホームに戻る・次を始める・待ったのあとは、結果の音を鳴らさない
+            setTimeout(() => { if (this.controller === controller && this.view?.over) music.play(result); }, wait + 350);
             this.recordLocalResult(view);
         }
         // 2人で1台：コマが落ちる間は、次の押しを受けない
