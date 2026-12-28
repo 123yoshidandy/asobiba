@@ -98,7 +98,7 @@ export default class BoardView {
         // 番号と印
         const badge = el('g', { class: 'badge', transform: `translate(${-R * 0.72},${-R * 0.72})` });
         badge.append(el('circle', { r: 17, fill: SUIT_COLORS[c.suit] }));
-        badge.append(el('text', { class: 'badge-num', y: 6 }, String(m.id + 1)));
+        badge.append(el('text', { class: 'badge-num', y: 10 }, String(m.id + 1)));
         g.append(badge);
         // 建物の枠（遺跡も枠を1つ使う）
         const slots = [];
@@ -119,12 +119,12 @@ export default class BoardView {
             if (s.kind === 'empty') g.append(el('rect', { x, y, width: size, height: size, rx: 5, class: 'slot' }));
             else if (s.kind === 'ruin') {
                 g.append(el('rect', { x, y, width: size, height: size, rx: 5, class: 'ruin' }));
-                g.append(el('text', { x: x + size / 2, y: y + 21, class: 'slot-text ruin-text' }, '遺'));
+                g.append(el('text', { x: x + size / 2, y: y + 25, class: 'slot-text ruin-text' }, '遺'));
             } else {
                 const color = FACTION_COLORS[s.b.faction];
                 const wrap = el('g', { 'data-mk': `b-${m.id}-${s.b.faction}-${s.b.kind}-${seen[`${s.b.faction}-${s.b.kind}`]}` });
                 wrap.append(el('rect', { x, y, width: size, height: size, rx: 5, class: 'building', fill: color }));
-                wrap.append(el('text', { x: x + size / 2, y: y + 21, class: 'slot-text' }, s.b.kind === 'base' ? suitIcon(s.b.suit) : BUILDING_MARK[s.b.kind]));
+                wrap.append(el('text', { x: x + size / 2, y: y + 25, class: 'slot-text' }, s.b.kind === 'base' ? suitIcon(s.b.suit) : BUILDING_MARK[s.b.kind]));
                 g.append(wrap);
             }
         });
@@ -137,7 +137,7 @@ export default class BoardView {
             const y = -28;
             const wrap = el('g', { 'data-mk': `w-${m.id}-${f}`, 'data-mg': `w-${f}`, 'data-mv': n });
             wrap.append(el('rect', { x, y, width: pw, height: 30, rx: 15, class: 'warrior', fill: FACTION_COLORS[f] }));
-            wrap.append(el('text', { x: x + pw / 2, y: y + 22, class: 'warrior-num' }, String(n)));
+            wrap.append(el('text', { x: x + pw / 2, y: y + 25, class: 'warrior-num' }, String(n)));
             g.append(wrap);
         });
         // トークン（木材・本拠・同調者）。空き地の下の縁に並べる
@@ -146,15 +146,18 @@ export default class BoardView {
         if (m.tokens.some(t => t.kind === 'keep')) tokens.push({ cls: 'keep', label: '本' });
         if (m.tokens.some(t => t.kind === 'sympathy')) tokens.push({ cls: 'sympathy', label: '同' });
         if (wood > 0) tokens.push({ cls: 'wood', label: wood > 1 ? `木${wood}` : '木' });
-        const tw = 34;
-        const tTotal = tokens.length * tw + (tokens.length - 1) * 4;
+        // 「木3」のように2字の札は、幅を広げる
+        const widths = tokens.map(t => t.label.length > 1 ? 50 : 32);
+        const tTotal = widths.reduce((sum, w) => sum + w, 0) + Math.max(0, tokens.length - 1) * 4;
+        let x = -tTotal / 2;
         tokens.forEach((t, i) => {
-            const x = -tTotal / 2 + i * (tw + 4);
+            const tw = widths[i];
             const y = R - 14;
             const wrap = el('g', { 'data-mk': `t-${m.id}-${t.cls}`, 'data-mg': `t-${t.cls}`, 'data-mv': t.cls === 'wood' ? wood : 1 });
-            wrap.append(el('rect', { x, y, width: tw, height: 24, rx: 12, class: `token ${t.cls}` }));
-            wrap.append(el('text', { x: x + tw / 2, y: y + 17, class: 'token-text' }, t.label));
+            wrap.append(el('rect', { x, y, width: tw, height: 30, rx: 15, class: `token ${t.cls}` }));
+            wrap.append(el('text', { x: x + tw / 2, y: y + 25, class: 'token-text' }, t.label));
             g.append(wrap);
+            x += tw + 4;
         });
         return g;
     }
