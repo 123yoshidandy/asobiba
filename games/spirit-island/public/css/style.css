@@ -236,8 +236,8 @@ button {
 .map-svg .ocean { stroke: none; }
 .map-svg .board-letter { font: 800 22px 'Cinzel', serif; fill: rgba(255, 255, 255, .45); text-anchor: middle; dominant-baseline: middle; }
 .land polygon { stroke: #173326; stroke-width: 2.4; stroke-linejoin: round; transition: filter .2s; }
-.land .land-name { font-size: 12px; font-weight: 800; fill: rgba(20, 30, 20, .75); text-anchor: middle; }
-.land .cnt { font-size: 12px; font-weight: 800; fill: #fff; stroke: #1a1a1a; stroke-width: 2.6px; paint-order: stroke; }
+.land .land-name { font-size: max(12px, var(--map-font, 12px)); font-weight: 800; fill: rgba(20, 30, 20, .75); text-anchor: middle; }
+.land .cnt { font-size: max(12px, var(--map-font, 12px)); text-anchor: middle; font-weight: 800; fill: #fff; stroke: #1a1a1a; stroke-width: 2.6px; paint-order: stroke; }
 .land.dim polygon { filter: brightness(.55) saturate(.6); }
 .land.pick { cursor: pointer; }
 .land.pick polygon { stroke: var(--gold); stroke-width: 4; animation: glow 1.4s ease-in-out infinite; }

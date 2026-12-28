@@ -100,7 +100,7 @@ export function mapSvg(view, { picks = null, recommended = null, selected = null
             const inRow = Math.min(perRow, list.length - row * perRow);
             const x = cx + (i % perRow - (inRow - 1) / 2) * (size + 6) - size / 2;
             const y = cy + 6 + (row - (rows - 1) / 2) * (size + 2) - size / 2;
-            const label = n > 1 || sym === 'F' ? `<text class="cnt" x="${x + size + 1}" y="${y + size - 1}">${n}</text>` : '';
+            const label = n > 1 || sym === 'F' ? `<text class="cnt" x="${x + size - 1}" y="${y + size + 1}">${n}</text>` : '';
             // 描き直しの前後で見分けられるように包む（piece-motion.js）。存在は精霊ごと（色）に別の駒として動かす
             const group = sym === 'P' || sym === 'S' ? `pres${color}` : sym;
             return `<g data-mk="${L.id}-${group}" data-mg="${group}" data-mv="${n}"><use href="#sym-${sym}" x="${x}" y="${y}" width="${size}" height="${size}"${color ? ` style="color:${color}"` : ''}/>${label}</g>`;
@@ -110,6 +110,15 @@ export function mapSvg(view, { picks = null, recommended = null, selected = null
             + `<text class="land-name" x="${cx - 8}" y="${cy - 16}">${BOARD_LETTERS[L.board]}${L.num}</text>${marks}${items}</g>`);
     });
     return `<svg class="map-svg" viewBox="-4 -4 ${width + 8} ${height + 8}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="島の地図"><defs>${SYMBOLS}</defs>${parts.join('')}</svg>`;
+}
+
+// 地図を縮めて出しても、土地の名前と数が 10px 前後より小さくならないようにする（地図の座標に直した大きさを持たせる）
+export function fitMapText(root) {
+    const svg = root.querySelector('svg');
+    const box = svg?.viewBox?.baseVal;
+    if (!box?.width || !svg.clientWidth) return;
+    const scale = Math.min(svg.clientWidth / box.width, svg.clientHeight / box.height);
+    root.style.setProperty('--map-font', `${Math.min(21, 10.2 / scale).toFixed(1)}px`);
 }
 
 // タイトル画面の絵：島1枚と、駒をいくつか

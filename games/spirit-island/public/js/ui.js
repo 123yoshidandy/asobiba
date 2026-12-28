@@ -10,7 +10,7 @@ import {
     SPIRITS, SPIRIT_KEYS, CARD, INNATE, ELEMENTS, ELEMENT_NAMES, ELEMENT_SHORT, TERRAINS, LEVELS, INVADER_CARD, INVADER_NAMES,
     BOARD_LETTERS, CONDITIONS, FEAR_CARD, growthPartText, invaderCardName
 } from './data.js';
-import { mapSvg, titleArtSvg, TERRAIN_COLORS } from './map.js';
+import { mapSvg, fitMapText, titleArtSvg, TERRAIN_COLORS } from './map.js';
 import { HELP_HTML } from './help.js';
 import { music } from './music.js';
 import * as Motion from './motion/motion.js';
@@ -278,6 +278,8 @@ export default class UI {
         $('hint').addEventListener('click', () => this.showHint());
         $('track').addEventListener('click', () => this.openInvaders());
         $('status').addEventListener('click', () => this.openInvaders());
+        // 画面の向きや欄の高さが変わったら、地図の字の大きさを測り直す
+        if (typeof ResizeObserver === 'function') new ResizeObserver(() => fitMapText($('map'))).observe($('map'));
         $('map').addEventListener('click', event => {
             const g = event.target.closest('[data-land]');
             if (g && !this.guarded(event)) this.tapLand(Number(g.dataset.land));
@@ -481,6 +483,7 @@ export default class UI {
         const recommended = hintLand?.command?.land ?? null;
         const recommendedDest = this.pick?.dest && hintLand?.command?.dest !== undefined ? hintLand.command.dest : null;
         $('map').innerHTML = mapSvg(v, { picks, recommended: recommendedDest ?? recommended, selected: this.pick?.land ?? this.placing, news: this.report?.lands ?? null });
+        fitMapText($('map'));
         this.renderTabs(v, seat);
         this.renderSpiritBar(v, sp);
         this.renderActions(v, sp);
