@@ -7,7 +7,7 @@
  *   - 先にほかの人の札しかない場所は、後に回す（出すと、ほかの人を助けるだけ）
  *   - 端の札（先に何もない）は、いつ出しても損がない
  *   - ジョーカーは、残ると上がれないので、手札が少なくなったら急いで手放す
- * - easy（やさしい）は、ほとんどでたらめに選び（出せるのにパスもする）、15% だけふつうの決め方で選ぶ
+ * - easy（やさしい）は、始めたばかりの人のように、自分の札が先に続かない所から出して、ほかの人の道を開けてしまう。2割はでたらめ
  * - normal（ふつう）は、手早い決め方に揺れと、ときどきの誤りを混ぜる。出せる札があればパスしない
  * - strong（つよい）は、先を読む（ヒントにも使う）：見えていない札を、ほかの人に仮に配り直し、
  *   できる手（出す・ジョーカー・パス）ごとに、手早い決め方で最後まで打ってみて、順位の見込みがいちばんよい手を選ぶ
@@ -20,7 +20,7 @@ import { createRandom, shuffle } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
-    easy: { sensible: 0.15 }, // 85% はでたらめ（random）、15% はふつう（normal）で選ぶ
+    easy: { poor: 0.2 },      // 値打ちのいちばん低い手を選ぶ。値は、でたらめに選ぶ割合
     normal: { noise: 3, blunder: 0.12 },
     strong: { deals: 24 },    // 仮に配り直す回数（手ごとに、この回数だけ最後まで打つ）
     random: { random: true }  // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
@@ -31,9 +31,6 @@ export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つ�
 
 // 保存や部屋の設定に残った古い強さの名前も、今の3段階に読み替える（知らない名前はふつう）
 export const normalizeLevel = createNormalizeLevel({ aliases: { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy' } });
-
-// やさしいは、1手ごとに「でたらめ」か「ふつう」かを引く
-const resolve = (profile, random) => (profile.sensible === undefined ? profile : random() < profile.sensible ? PROFILES.normal : PROFILES.random);
 
 // 今操作が必要な CPU の席
 export const cpuActors = (game) => game.actors().filter(seat => game.players[seat].isCPU);
@@ -199,12 +196,30 @@ function lookAhead(view, random, deals) {
     return candidates[best];
 }
 
+// へたな手：値打ちがいちばん低い手（出せば、ほかの人を助ける手）
+function poorMove(table, hand, tunnel, moves, random) {
+    const placed = new Set(table);
+    let best = null;
+    let bestValue = Infinity;
+    for (const move of moves) {
+        const value = slotValue(placed, hand, tunnel, move.slot) + random() * 0.5;
+        if (value < bestValue) {
+            best = move;
+            bestValue = value;
+        }
+    }
+    return best.command;
+}
+
 // ビューから手を決める（その席から見える情報だけ）
 export function decide(view, random, profile = PROFILES.normal) {
     const { legal, hand } = view;
     const moves = movesOf(legal);
     if (moves.length === 0) return PASS;
-    profile = resolve(profile, random);
+    if (profile.poor) {
+        if (random() < profile.poor) return moves[Math.floor(random() * moves.length)].command;
+        return poorMove(view.table, hand, view.rules.tunnel, moves, random);
+    }
     if (profile.random) {
         // でたらめ：出せるのに、ときどきパスもする
         if (legal.pass && random() < 0.2) return PASS;
