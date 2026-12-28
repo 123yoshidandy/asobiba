@@ -1,4 +1,4 @@
-// packages/cpu-level 1.2.1 からコピーしたファイル。ここでは直さず、packages/cpu-level で直してから同期する
+// packages/cpu-level 1.2.2 からコピーしたファイル。ここでは直さず、packages/cpu-level で直してから同期する
 /**
  * CPU の強さの id と、古い id の読み替え（normalizeLevel）。
  * 強さは easy / normal / strong の3つ。保存・部屋の設定・画面の選択から読んだ値は、normalizeLevel を通して3つのどれかにそろえる。
@@ -51,7 +51,7 @@ export function createNormalizeLevel({ aliases = STANDARD_ALIASES, extraIds = []
 
 // CPU の手番が進まないまま、この回数続いたら、次を予約しない
 export const STALL_LIMIT = 3;
-export const STALL_MESSAGE = 'CPU が進めなくなりました。「ホームに戻る」を押して、始め直してください';
+export const STALL_MESSAGE = 'CPU が進めなくなりました。「ホーム」を押して、始め直してください';
 
 /**
  * CPU が同じ局面で進まないのを数える。局面は「game の物」と「記録の長さ」で見分けるので、
