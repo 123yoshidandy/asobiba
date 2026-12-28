@@ -94,6 +94,15 @@ export const SCREENS = {
         { scene: '1分たった盤（続きから）', name: 'middle', click: '#resume', restart: true, store: { get 'loop-land.save'() { return loopLandMiddle(); } } },
         { scene: '3分勝負を選んだタイトル', name: 'timed', click: '[data-mode="timed"]', restart: true }
     ],
+    'vobaca-break': [
+        { scene: 'デッキの一覧（空）', name: 'deck-list', click: '#deck-button' },
+        { scene: 'デッキを組む', name: 'deck-edit', click: '[data-act="preset"]' },
+        { scene: '枚数が多いとき', name: 'deck-over', click: '[data-act="add"]' },
+        { scene: '札の説明', name: 'deck-info', click: '[data-act="info"]' },
+        { scene: '内訳', name: 'deck-breakdown', click: ['[data-act="over-close"]', '[data-act="breakdown"]'] },
+        { scene: 'デッキの一覧（1つ）', name: 'deck-list-one', click: ['[data-act="over-close"]', '.dk-foot [data-act="back"]'] },
+        { scene: '組んだあとのタイトル', name: 'deck-title', click: '[data-act="close"]' }
+    ],
     'pokemon-battle': [
         { scene: 'ジムめぐりの一覧', name: 'gym', click: '#open-gym' },
         { scene: 'ジムめぐり：相手の紹介', name: 'gym-foe', click: '[data-gym]' },
