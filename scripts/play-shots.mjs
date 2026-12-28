@@ -971,7 +971,7 @@ async function shootFirst(page, config, { add, shot, size }, game) {
 async function shootScreens(page, steps, { add, shot, size }) {
     await page.open('');
     await page.evaluate(call(settle, 4000));
-    for (const { scene, name, click, restart = false, wait = 5000, store = {}, hash = '', scroll = null } of steps) {
+    for (const { scene, name, click, restart = false, wait = 5000, store = {}, hash = '', scroll = null, hold = null } of steps) {
         page.renew(GAME_TIMEOUT + wait);   // 場面が増えても、あとの場面が時間切れにならないように、場面ごとに数え直す
         if (restart) {   // タイトルから開き直す（store があれば、先に保存へ入れる）
             for (const [key, value] of Object.entries(store)) await page.evaluate(`localStorage.setItem(${JSON.stringify(key)}, ${JSON.stringify(JSON.stringify(value))})`);
@@ -979,13 +979,24 @@ async function shootScreens(page, steps, { add, shot, size }) {
             await page.evaluate(call(settle, 4000));
         }
         if (hash) await page.evaluate(`location.hash = ${JSON.stringify(hash)}`);   // 共有リンクを開いたところから始める
+        if (hold) {   // 押す前に入れる。演出が出たら、タイマーを止める
+            await page.evaluate(call(holdTimers));
+            await page.evaluate(call(watchReveal, hold));
+        }
         for (const selector of [click].flat()) {
             if (!await page.waitFor(() => page.evaluate(call(clickShown, selector)), wait)) return shot(scene, `${name}-missing`, `撮れない：${selector} が見えていない`);   // 原因を見分けられるよう、そのときの画面を残す
             await sleep(GUARD_MS);
         }
         if (scroll) await page.evaluate(call(scrollToElement, scroll, 'center'));
-        await page.evaluate(call(settle, 3000));
+        if (hold) {   // タイマーを止めている間は settle が終わらないので、出始めの動きだけ待つ
+            if (!await page.waitFor(() => page.evaluate('Boolean(window.__shotReveal)'), wait)) {
+                await shot(scene, `${name}-missing`, `撮れない：${hold} に演出が出ない`);
+                continue;
+            }
+            await sleep(400);
+        } else await page.evaluate(call(settle, 3000));
         await shot(scene, name, '', { measure: size });
+        if (hold) await page.evaluate('window.__shotRelease()');
     }
 }
 

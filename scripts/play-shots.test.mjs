@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, newMarks, needsSecondPress, hintNote, simulationNote, sheetPages, cardProblems, screenSmallNote, parseSizes, revealKind, revealLabel, revealSummary, vobacaSave } from './play-shots-rules.mjs';
 import VobacaGame from '../games/vobaca-break/public/js/game.js';
+import { runCpuStep, PROFILES } from '../games/vobaca-break/public/js/cpu-player.js';
+import { CARDS } from '../games/vobaca-break/public/js/cards.js';
 
 const players = [{ isCPU: false }, { isCPU: true }];
 const turns = (n) => Array.from({ length: n }, (_, i) => ({ playerId: i % 2 }));
@@ -207,11 +209,26 @@ test('撮れなかった演出の備考に、手数と回数と理由を出す',
 test('バボカの撮影用の保存は、狙った場面で止まる', () => {
     const stops = {
         board: ['enter'], boardRev: ['enter'], cost: ['skill'], recall: ['choose', 'recall'], bottom: ['choose', 'bottom'],
-        option: ['choose', 'option'], pay: ['choose', 'pay'], reveal: ['choose', 'reveal']
+        option: ['choose', 'option'], pay: ['choose', 'pay'], reveal: ['choose', 'reveal'],
+        recover: ['choose', 'recover'], draw: ['choose', 'draw'], drop: ['choose', 'drop'], tax: ['enter'], mixed: ['enter']
     };
     for (const [name, [wait, kind]] of Object.entries(stops)) {
         const { players: seats, options, commands } = vobacaSave(name);
         const { match } = VobacaGame.replay(seats, options, commands);
         assert.deepEqual([match.turn, match.wait, match.choice?.kind], [0, wait, kind], name);
     }
+});
+
+test('バボカの単品の場面：帯は手札が増えると捨てる番、大きい表示は相手がこれから単品を出す', () => {
+    const replay = (name) => {
+        const { players: seats, options, commands } = vobacaSave(name);
+        return VobacaGame.replay(seats, options, commands);
+    };
+    assert.ok(replay('tax').match.now.tax > 0);
+    const game = replay('boosterPlay');
+    const seen = game.plays.at(-1)?.seq ?? 0;
+    runCpuStep(game, 1, PROFILES.easy);
+    const play = game.plays.at(-1);
+    assert.equal(play.seq, seen + 1);
+    assert.ok(play.cards.some((code) => CARDS[code].no.startsWith('HV-P')));
 });

@@ -50,7 +50,15 @@ export function parseSizes(value) {
 
 // バボカの、決まった場面で止まる対局（席0が人）。[自分のデッキ, 相手のデッキ, seed, 操作の列]。操作は [席, 種類, …中身]
 // seed と操作の記録から毎回同じ局面になる。ルールを変えて再現できなくなったら、作り直す（テストで分かる）
-const VOBACA_FIELDS = {'mulligan': ['cards'], 'mode': ['mode'], 'enter': ['cards'], 'skill': ['use', 'card'], 'event': ['card'], 'choose': ['pick']};
+const VOBACA_FIELDS = {'mulligan': ['cards'], 'mode': ['mode'], 'enter': ['cards'], 'skill': ['use', 'card'], 'event': ['card'], 'choose': ['pick'], 'next': []};
+// 青葉城西の単品14種を2枚ずつと、絵のある札を混ぜた自作デッキ（40枚）
+const VOBACA_BOOSTER_DECK = {
+    name: '単品入り',
+    cards: Object.fromEntries([
+        ...['01-034', '01-036', '01-037', '01-038', '01-039', '01-042', '02-058', '03-006', '03-008', '03-058', '03-059', '01-086', '01-087', '01-088'].map(no => [`HV-P${no}`, 2]),
+        ...['001', '002', '003'].map(no => [`HV-D04-${no}`, 4])
+    ])
+};
 const VOBACA_SAVES = {
     recall: ['inarizaki', 'seijoh', 1077, [[1,'mulligan',[38]], [0,'mulligan',[]], [1,'enter',[40]], [0,'enter',[34]], [0,'enter',[28]], [0,'event',36], [0,'enter',[32]], [1,'mode','block'], [1,'enter',[42,46,37]], [0,'enter',[30]], [0,'enter',[26]], [0,'enter',[30]], [1,'mode','receive'], [1,'enter',[44]], [1,'enter',[45]], [1,'enter',[43]], [0,'mode','receive'], [0,'enter',[32]], [0,'enter',[24]], [0,'skill',true,null]]],
     option: ['inarizaki', 'seijoh', 8, [[0,'mulligan',[36]], [1,'mulligan',[]], [0,'enter',[26]], [0,'skill',true,35]]],
@@ -59,14 +67,20 @@ const VOBACA_SAVES = {
     cost: ['inarizaki', 'seijoh', 77, [[0,'mulligan',[36]], [1,'mulligan',[49]], [0,'enter',[26]]]],
     board: ['inarizaki', 'seijoh', 1228, [[1,'mulligan',[38]], [0,'mulligan',[]], [1,'enter',[40]], [0,'enter',[29]], [0,'enter',[27]], [0,'enter',[25]], [0,'skill',true,24], [1,'mode','receive'], [1,'enter',[37]], [0,'enter',[31]], [1,'enter',[40]], [1,'enter',[45]], [1,'enter',[40]], [0,'mode','receive']]],
     boardRev: ['seijoh', 'inarizaki', 111, [[1,'mulligan',[35,36]], [0,'mulligan',[38]], [1,'enter',[31]], [0,'enter',[40]], [0,'enter',[39]], [0,'enter',[40]], [0,'event',48], [1,'mode','receive'], [1,'enter',[26]], [0,'enter',[39]], [1,'enter',[34]], [1,'enter',[29]], [1,'enter',[32]], [0,'mode','receive']]],
-    bottom: ['inarizaki', 'seijoh', 1077, [[1,'mulligan',[38]], [0,'mulligan',[]], [1,'enter',[40]], [0,'enter',[34]], [0,'enter',[28]], [0,'event',36], [0,'enter',[32]], [1,'mode','block'], [1,'enter',[42,46,37]], [0,'enter',[30]], [0,'enter',[26]], [0,'enter',[30]], [1,'mode','receive'], [1,'enter',[44]], [1,'enter',[45]], [1,'enter',[43]], [0,'mode','receive'], [0,'enter',[32]], [0,'enter',[24]], [0,'skill',true,null], [0,'choose',36]]]
+    bottom: ['inarizaki', 'seijoh', 1077, [[1,'mulligan',[38]], [0,'mulligan',[]], [1,'enter',[40]], [0,'enter',[34]], [0,'enter',[28]], [0,'event',36], [0,'enter',[32]], [1,'mode','block'], [1,'enter',[42,46,37]], [0,'enter',[30]], [0,'enter',[26]], [0,'enter',[30]], [1,'mode','receive'], [1,'enter',[44]], [1,'enter',[45]], [1,'enter',[43]], [0,'mode','receive'], [0,'enter',[32]], [0,'enter',[24]], [0,'skill',true,null], [0,'choose',36]]],
+    recover: ['custom', 'custom', 1187, [[0,'mulligan',[]], [1,'mulligan',[]], [0,'enter',[58]], [1,'enter',[38]], [1,'enter',[53]], [1,'enter',[58]], [0,'mode','block'], [0,'enter',[52,39,58]], [1,'enter',[55]], [1,'enter',[50]], [1,'next'], [1,'enter',[53]], [0,'mode','receive'], [0,'event',61]]],
+    draw: ['custom', 'custom', 30, [[1,'mulligan',[]], [0,'mulligan',[]], [1,'enter',[55]], [0,'enter',[55]], [0,'event',63]]],
+    drop: ['custom', 'custom', 1214, [[0,'mulligan',[38]], [1,'mulligan',[63]], [0,'enter',[39]], [1,'enter',[50]], [1,'event',63], [1,'choose',true], [0,'enter',[37]], [1,'enter',[56]], [1,'enter',[39]], [1,'enter',[51]], [0,'mode','receive'], [0,'enter',[58]], [0,'enter',[37]], [0,'enter',[60]], [1,'mode','receive'], [1,'enter',[38]], [0,'enter',[50]], [0,'skill',true,null], [1,'enter',[54]], [1,'enter',[39]], [1,'event',62], [1,'enter',[55]], [0,'mode','receive'], [0,'event',61], [0,'choose',39]]],
+    tax: ['custom', 'custom', 42, [[1,'mulligan',[]], [0,'mulligan',[]], [1,'enter',[50]], [1,'event',62]]],
+    mixed: ['custom', 'custom', 2, [[1,'mulligan',[63,38]], [0,'mulligan',[38]], [1,'enter',[38]]]],
+    boosterPlay: ['custom', 'custom', 2, [[1,'mulligan',[63,38]], [0,'mulligan',[38]]]]
 };
 
 export function vobacaSave(name) {
     const [deckA, deckB, seed, moves] = VOBACA_SAVES[name];
     return {
         players: [{ name: 'あなた', isCPU: false }, { name: 'CPU', isCPU: true }],
-        options: { seed, deckA, deckB },
+        options: { seed, deckA, deckB, ...(deckA === 'custom' ? { customA: VOBACA_BOOSTER_DECK } : {}), ...(deckB === 'custom' ? { customB: VOBACA_BOOSTER_DECK } : {}) },
         commands: moves.map(([playerId, type, ...values]) => ({ playerId, command: { type, ...Object.fromEntries(VOBACA_FIELDS[type].map((key, i) => [key, values[i]])) } })),
         level: 'easy'
     };
@@ -155,6 +169,14 @@ export const SCREENS = {
         vobacaScene('選ぶ：どちらかの効果', 'choose-option', 'option'),
         vobacaScene('選ぶ：ガッツを払うか', 'choose-pay', 'pay'),
         vobacaScene('選ぶ：公開するか', 'choose-reveal', 'reveal'),
+        vobacaScene('選ぶ：ドロップから手札に加える', 'choose-recover', 'recover', ['#table .hand [data-tap="look"]']),
+        vobacaScene('選ぶ：1枚引くか', 'choose-draw', 'draw'),
+        vobacaScene('選ぶ：手札をドロップ', 'choose-drop', 'drop', ['#table .hand [data-tap="card"]:not(.dim)']),
+        vobacaScene('盤：手札が増えると捨てる帯', 'board-tax', 'tax'),
+        vobacaScene('手札：絵のない単品と絵のある札', 'hand-mixed', 'mixed'),
+        // hold は、出た演出（#reveal）を消さずに撮る。名前が reveal- で始まると、絵を待たずに撮る
+        vobacaScene('相手が単品を出した大きい表示', 'reveal-booster', 'boosterPlay', [], { hold: '#reveal', wait: 20000 }),
+        { scene: 'デッキを組む：青葉城西の単品', name: 'deck-booster', restart: true, click: ['#deck-button', '[data-act="preset"][data-key="seijoh"]'], scroll: '.dk-tile[data-no="HV-P01-034"]' },
         vobacaHelp('遊び方の札の一覧：稲荷崎', 'help-inarizaki', 3),
         vobacaHelp('遊び方の札の一覧：青葉城西', 'help-seijoh', 4)
     ],
