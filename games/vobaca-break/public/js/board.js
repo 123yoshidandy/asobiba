@@ -4,9 +4,10 @@
  * sel：{ picks: [手札の位置…]（ブロックは先頭がセンター）, look: 見ている札の位置, giveUp: ロストの確かめ中 }
  */
 
-import { AREAS, AREA_NAMES, CARDS, DECKS, POINT, isEvent, nameOf, shortOf, skillTextOf } from './cards.js';
+import { AREAS, AREA_LETTERS, AREA_NAMES, CARDS, DECKS, POINT, isEvent, nameOf, shortOf, skillTextOf } from './cards.js';
 import { MAX_BLOCKERS, isSearchTarget, topOf } from './match.js';
 import { cardHtml, titleArt } from './art.js';
+import { artHtml } from './card-art.js';
 
 export { titleArt };
 export const resultNote = 'セットカードがないままロストすると負けです';
@@ -57,7 +58,7 @@ function cellHtml(view, p, area) {
     const shown = names.length > 1 ? names.map(code => shortOf(code)[0]).join('・') : shortOf(names[0]);
     return `<button type="button" class="cell ${p.deckKey} ${active ? 'active' : ''}" data-tap="pile" data-seat="${p.id}" data-area="${area}"
         aria-label="${label}：${names.map(shortOf).join('・')}、ガッツ${guts}枚">
-        <span class="c-label">${label}</span><b class="c-name ellipsis ${names.length > 1 ? 'multi' : ''}">${shown}</b>
+        ${artHtml(names[0])}<span class="c-label">${label}</span><b class="c-name ellipsis ${names.length > 1 ? 'multi' : ''}">${shown}</b>
         <span class="c-foot"><span class="c-point ${mod ? 'mod' : ''}">${sumOf(p, area) + mod}</span><span class="c-guts">${guts ? `G${guts}` : ''}</span></span></button>`;
 }
 
@@ -191,14 +192,17 @@ const STEP_TEXT = {
     attack: 'アタックするキャラを選びます（トスと同じ名前は不可）'
 };
 
+// 説明の左の小さい絵。押すと大きく見られる（絵が読めたときだけ出る）
+const thumb = (code) => `<button type="button" class="d-art" data-tap="zoom" data-code="${code}" aria-label="${shortOf(code)}のカードを大きく見る">${artHtml(code)}</button>`;
+
 // 選んでいる札の説明（あれば、履歴の行の代わりに出す）
 export function detail(ctx) {
     const { view, can, sel } = ctx;
     if (sel.giveUp) return 'このセットを落とし、セットカード1枚を手札に加えます。両者は6枚になるまで引き、次は相手のサーブです';
     const code = view.wait === 'look' && can ? view.look[sel.look] : pickedCards(ctx).at(-1);
-    if (can && view.wait === 'skill' && (code === undefined || CARDS[view.queue[0]].skill.discard)) return `<b>${shortOf(view.queue[0])}のスキル</b>：${skillTextOf(view.queue[0])}`;
+    if (can && view.wait === 'skill' && (code === undefined || CARDS[view.queue[0]].skill.discard)) return `${thumb(view.queue[0])}<b>${shortOf(view.queue[0])}のスキル</b>：${skillTextOf(view.queue[0])}`;
     if (code === undefined) return '';
-    return `<b>${nameOf(code)}</b>${skillTextOf(code) ? `：${skillTextOf(code)}` : '：スキルなし'}`;
+    return `${thumb(code)}<b>${nameOf(code)}</b>${skillTextOf(code) ? `：${skillTextOf(code)}` : '：スキルなし'}`;
 }
 
 export function message(ctx) {
@@ -227,10 +231,20 @@ export function hintText(command, view) {
     }
 }
 
+// 札の一覧の1行。絵が読めたときは、札の代わりにカード全体を出し、名前と数は文字で添える
+export function listItem(code, note = '', options = {}, cls = '') {
+    const c = CARDS[code];
+    const stats = c.event ? `${c.timing.map(t => AREA_NAMES[t]).join('・')}で使うイベント`
+        : AREAS.map((area, i) => `${AREA_LETTERS[area]}${c.points[i] ?? '－'}`).join(' ');
+    return `<li class="${cls}"><span class="p-card">${cardHtml(code, options)}${artHtml(code)}</span><span class="p-text">${note}<span class="p-stats">${c.short} ${stats}</span>${skillTextOf(code) || 'スキルなし'}</span></li>`;
+}
+
+export const zoomDialog = (code) => ({ title: nameOf(code), html: listItem(code, '', {}, 'zoom') });
+
 // 重なっている札の中身（だれでも見てよい）
 export function pileDialog(view, seat, area, who) {
     const p = view.players[seat];
-    const line = (code, note = '') => `<li><span class="p-card">${cardHtml(code, { focus: area })}</span><span class="p-text">${note ? `<b>${note}</b>` : ''}${skillTextOf(code) || 'スキルなし'}</span></li>`;
+    const line = (code, note = '') => listItem(code, `${note ? `<b>${note}</b>` : ''}`, { focus: area });
     if (area === 'drop') {
         const cards = [...p.drop, ...p.events].sort((a, b) => a - b);
         return { title: `${who(seat)}の使い終わった札`, html: cards.map(code => line(code)).join('') || '<li class="muted">まだありません</li>' };

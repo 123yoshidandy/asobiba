@@ -1,8 +1,10 @@
 /**
- * 札の絵（HTML と CSS）と、題の絵（SVG）。どれも文字と図形だけで自作したもの
+ * 札の絵（HTML と CSS）と、題の絵（SVG）。どれも文字と図形で自作したもの
+ * カードの絵が読めたときは、札の下地に公式の画像を重ねる（card-art.js）
  */
 
 import { AREAS, AREA_LETTERS, AREA_NAMES, CARDS } from './cards.js';
+import { artHtml } from './card-art.js';
 
 const pointText = (value) => (value === null ? '－' : String(value));
 
@@ -21,7 +23,7 @@ export function cardHtml(code, { cls = '', attrs = '', tag = 'span', focus = '',
         ? `<span class="k-name ellipsis">${c.short}</span><span class="k-event">イベント</span><span class="k-timing">${c.timing.map(t => AREA_NAMES[t]).join('・')}</span>`
         : `<span class="k-name ellipsis">${c.short}</span><span class="k-pos">${c.position}${c.skill ? '<i class="k-skill">★</i>' : ''}</span>
             <span class="k-points">${AREAS.map((area, i) => `<span class="${area === focus ? 'on' : ''}"><i>${AREA_LETTERS[area]}</i><b>${pointText(c.points[i])}</b></span>`).join('')}</span>`;
-    return `<${tag} ${type} class="card ${c.team} ${c.event ? 'event' : ''} ${cls}" ${attrs} aria-label="${cardLabel(code)}">${order ? `<em class="k-order">${order}</em>` : ''}${body}</${tag}>`;
+    return `<${tag} ${type} class="card ${c.team} ${c.event ? 'event' : ''} ${cls}" ${attrs} aria-label="${cardLabel(code)}">${artHtml(code)}${order ? `<em class="k-order">${order}</em>` : ''}${body}</${tag}>`;
 }
 
 export const ball = (size = 40) => `<svg viewBox="0 0 64 64" width="${size}" height="${size}" aria-hidden="true"><circle cx="32" cy="32" r="28" fill="#fff6dc" stroke="#22304f" stroke-width="3"/><g fill="none" stroke="#22304f" stroke-width="3" stroke-linecap="round"><path d="M32 32C24 20 24 11 28 4.5M32 32c-2-10 2-20 13-24M32 32c14 1 22 7 26 14M32 32c10-4 20-1 28 3M32 32C22 41 12 44 6 42M32 32c-5 10-4 20 4 27.5"/></g></svg>`;

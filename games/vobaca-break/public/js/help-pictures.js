@@ -3,8 +3,9 @@
  * カードの一覧（data-deck）も、同じ表から作る
  */
 
-import { CARDS, DECKS, POINT, codeOf, skillTextOf } from './cards.js';
+import { CARDS, DECKS, POINT, codeOf } from './cards.js';
 import { cardHtml } from './art.js';
+import { listItem } from './board.js';
 
 const [hinata, kageyama, sawamura, sugawara, azumane] = ['001', '002', '008', '009', '010'].map(n => codeOf(`HV-D01-${n}`));
 const [kuroo, inuoka] = ['002', '008'].map(n => codeOf(`HV-D02-${n}`));
@@ -26,6 +27,6 @@ export function renderHelpPictures(root = document) {
     });
     root.querySelectorAll('[data-deck]').forEach(el => {
         const { from, size } = DECKS[el.dataset.deck];
-        el.innerHTML = `<ul class="pile-list">${CARDS.slice(from, from + size).map(c => `<li><span class="p-card">${cardHtml(c.code)}</span><span class="p-text"><b>${c.name}</b>（${c.count}枚）${skillTextOf(c.code) || 'スキルなし'}</span></li>`).join('')}</ul>`;
+        el.innerHTML = `<ul class="pile-list">${CARDS.slice(from, from + size).map(c => listItem(c.code, `<b>${c.name}</b>（${c.count}枚）`)).join('')}</ul>`;
     });
 }

@@ -6,6 +6,7 @@
 import { MIN_PLAYERS, MAX_PLAYERS, OPTIONS } from './game.js';
 import { LEVELS, normalizeLevel } from './cpu-player.js';
 import * as Board from './board.js';
+import { loadArt } from './card-art.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult, outcomeFromWinners, currentUser } from './netplay/user-stats.js';
@@ -59,6 +60,7 @@ export default class UI {
         this.bindStatic();
         $('#title-art').innerHTML = Board.titleArt();
         renderHelpPictures($('#help'));
+        loadArt();
     }
 
     onError(message) {
@@ -193,6 +195,7 @@ export default class UI {
             if (el.dataset.end === 'result') return $('#result').showModal();
             if (el.dataset.end === 'again') return $('#again').click();
             if (el.dataset.cmd) return this.send(JSON.parse(el.dataset.cmd));
+            if (el.dataset.tap === 'zoom') return this.showCards(Board.zoomDialog(Number(el.dataset.code)));
             if (el.dataset.tap === 'pile') return this.showPile(Number(el.dataset.seat), el.dataset.area);
             // 自分で選び直したら、おすすめの表示は消す（案内が見えるように）
             this.hint = null;
@@ -202,6 +205,7 @@ export default class UI {
         };
         $('#table').addEventListener('click', tap);
         $('#actions').addEventListener('click', tap);
+        $('#message').addEventListener('click', tap);
         document.addEventListener('contextmenu', event => {
             if (!event.target.closest('input, textarea')) event.preventDefault();
         });
@@ -340,7 +344,10 @@ export default class UI {
 
     // コートの札（下のガッツも）と、使い終わった札の中身
     showPile(seat, area) {
-        const { title, html } = Board.pileDialog(this.view, seat, area, (id) => (id === this.view.you ? 'あなた' : this.view.players[id].name));
+        this.showCards(Board.pileDialog(this.view, seat, area, (id) => (id === this.view.you ? 'あなた' : this.view.players[id].name)));
+    }
+
+    showCards({ title, html }) {
         $('#pile-title').textContent = title;
         $('#pile-list').innerHTML = html;
         $('#pile-dialog').showModal();
