@@ -294,3 +294,14 @@ dialog h2:focus-visible { outline: none; }
     .mine-top { gap: 4px; }
     .mine-top .btn { min-width: 0; padding: 0 8px; }
 }
+
+/* ごく狭い画面（拡大して幅が 300px ほど）では、下の段と上の帯の間を詰めて、「番を終える」まで横に収める */
+@media (max-width: 340px) {
+    .bar { gap: 3px; }
+    .bar .icon-btn { width: 30px; }
+    .mine-top { gap: 4px; }
+    .mine-top .hand { min-width: 0; padding-right: 4px; gap: 3px; font-size: 12px; }
+    .progress { gap: 2px; }
+    .progress i { width: 9px; height: 9px; }
+    .mine-top .btn { min-width: 0; padding: 0 8px; font-size: 13px; }
+}
