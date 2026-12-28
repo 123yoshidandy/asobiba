@@ -147,4 +147,15 @@ describe('CPU のカードの使いどころ', () => {
             expect(wantsCard(game, name), name).toBe(false);
         }
     });
+
+    it('夜のアカデミー：山札がなければ使うが、長引いた対局では使わない', () => {
+        for (const [turn, uses] of [[9, true], [61, false]]) {
+            const game = midGame({ active: cobalion, hand: [energy('fire')], deck: [] });
+            game.turn = turn;
+            game.turnState.energyAttached = true;
+            game.stadium = { inst: makeCard(game, id('夜のアカデミー')), owner: 0 };
+            for (let guard = 0; game.current === 0 && game.phase === 'main' && guard < 10; guard++) runCpuStep(game);
+            expect(game.commands.some(command => command.type === 'useStadium'), `${turn}番目`).toBe(uses);
+        }
+    });
 });

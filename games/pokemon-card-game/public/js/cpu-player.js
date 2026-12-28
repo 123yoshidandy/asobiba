@@ -55,6 +55,22 @@ const EASY_ABILITIES = 3; // やさしい：同じ特性を1つの番に使う�
 let tuning = DEFAULT_TUNING;
 let easyAnswers = false; // 「やさしい」で打っている間は true（選択への答え方を、ふつうより弱いままにする）
 
+// 山札を増やせる、繰り返し使える効果。どちらも攻撃できない対局でこれを使い続けると、山札が切れずに終わらないので、
+// 番の数がこれを超えた長い対局では、CPU はどの強さでも使わない（ふつうの対局は、ほとんどが45番までに終わる）
+const STALL_TURN = 60;
+const RECYCLING = new Set(['夜のアカデミー', 'にげあしドロー', 'きえさるつばさ', 'テレポーター', 'どたばたジャンプ', 'すあなにかくす',
+    'アップテンポ', 'おおきなはね', 'さかまくかいりゅう', 'ねじれたみらい']);
+function cpuLegalActions(game, playerId) {
+    const legal = game.getLegalActions(playerId);
+    if (game.turn <= STALL_TURN) return legal;
+    const player = game.players[playerId];
+    return {
+        ...legal,
+        stadium: legal.stadium && !RECYCLING.has(game.cardOf(game.stadium.inst).name),
+        abilities: legal.abilities.filter(id => !RECYCLING.has(game.topCard(game.inPlay(player).find(pokemon => pokemon.id === id)).ability?.name))
+    };
+}
+
 let simDepth = 0; // 写しの中で判断しているときは 1 以上（写しの中では、選択への答えを先読みしない）
 let budget = 0;
 let simBudget = SIM_BUDGET;
@@ -163,7 +179,7 @@ function chooseEasyCommand(game, playerId) {
     if (game.phase !== 'main' || game.current !== playerId) return null;
     if (random() < EASY_USUAL) return chooseCpuCommand(game, playerId);
     const player = game.players[playerId];
-    const legal = game.getLegalActions(playerId);
+    const legal = cpuLegalActions(game, playerId);
     if (random() >= EASY_FINISH) {
         const moves = [];
         for (const [uid, targets] of Object.entries(legal.hand)) {
@@ -215,7 +231,7 @@ function chooseByRollout(game, me) {
 // 比べる候補：先頭はいつもの手。同じカード・同じ相手は1つ。ワザ・番を終える → 手札 → 特性 → にげる の順に、上限まで
 function rolloutCandidates(game, me, usual) {
     const player = game.players[me];
-    const legal = game.getLegalActions(me);
+    const legal = cpuLegalActions(game, me);
     const list = [usual];
     const seen = new Set([JSON.stringify(usual)]);
     const add = (command, name = JSON.stringify(command)) => {
@@ -414,7 +430,7 @@ function cachedPlan(game, me, name, extraKey, compute) {
 // 番の締めくくり：ワザを使う（エネルギーを1枚つけてから使う）か、番を終えるかの、一番よいもの
 function bestFinish(state, me, { attach = true } = {}) {
     const player = state.players[me];
-    const legal = state.getLegalActions(me);
+    const legal = cpuLegalActions(state, me);
     let best = { value: trial(state, me, [{ type: 'endTurn' }]), command: { type: 'endTurn' } };
     attackCommands(legal).forEach(command => {
         const value = trial(state, me, [command]) + 1;
@@ -529,7 +545,7 @@ function conditionValue(game, pokemon) {
 // ===== 手番の操作 =====
 
 function chooseMainAction(game, player) {
-    const legal = game.getLegalActions(player.id);
+    const legal = cpuLegalActions(game, player.id);
     rootHandUids = new Set(player.hand.map(inst => inst.uid));
     anchor = { game, index: game.commands.length, state: cloneGame(game, 1) };
     const instOf = uid => player.hand.find(inst => inst.uid === uid);
