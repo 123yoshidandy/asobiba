@@ -38,11 +38,29 @@ const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const clampCount = (value) => Math.min(MAX_PLAYERS, Math.max(MIN_PLAYERS, Math.round(Number(value)) || 4));
 
-// 輪の場所ごとの位置（上から時計回り）。--cx・--sy は楕円の上の位置、--rot は札の向き
-const SLOT_STYLES = Array.from({ length: RING_SIZE }, (_, i) => {
-    const angle = -Math.PI / 2 + (i * 2 * Math.PI) / RING_SIZE;
-    return `--cx:${Math.cos(angle).toFixed(4)};--sy:${Math.sin(angle).toFixed(4)};--rot:${((angle * 180) / Math.PI + 90).toFixed(2)}deg`;
-});
+// 横半径 a・縦半径 b の楕円を、周の長さで count 等分する角度（上から時計回り）。
+// 等しい角度で並べると、横長の楕円では左右の端の間隔が詰まる
+function ringAngles(a, b, count) {
+    const steps = count * 40;
+    const at = (k) => -Math.PI / 2 + (k * 2 * Math.PI) / steps;
+    const lengths = [0];
+    for (let k = 0; k < steps; k++) {
+        const mid = at(k + 0.5);
+        lengths.push(lengths[k] + Math.hypot(a * Math.sin(mid), b * Math.cos(mid)));
+    }
+    let k = 0;
+    return Array.from({ length: count }, (_, i) => {
+        const goal = (lengths[steps] * i) / count;
+        while (lengths[k + 1] < goal) k++;
+        return at(k + (goal - lengths[k]) / (lengths[k + 1] - lengths[k]));
+    });
+}
+
+// 輪の場所ごとの位置。--cx・--sy は楕円の上の位置、--rot は札の向き
+const slotStyle = (angle) => ({ '--cx': Math.cos(angle).toFixed(4), '--sy': Math.sin(angle).toFixed(4), '--rot': `${((angle * 180) / Math.PI + 90).toFixed(2)}deg` });
+// 場の大きさを測る前は、円として並べる
+let slotStyles = ringAngles(1, 1, RING_SIZE).map(slotStyle);
+const styleText = (style) => Object.entries(style).map(([name, value]) => `${name}:${value}`).join(';');
 
 function loadSettings(key = SETTINGS_KEY) {
     try {
@@ -288,6 +306,7 @@ export default class UI {
             if (slot) this.choose({ kind: 'slot', slot: Number(slot.dataset.slot) });
         });
         window.addEventListener('resize', () => splitFan($('#hand')));
+        if (window.ResizeObserver) new ResizeObserver(() => this.placeRing()).observe($('#ring'));
         $('#hand').addEventListener('click', (event) => {
             const card = event.target.closest('.card[data-card]');
             if (card) this.choose({ kind: 'card', card: card.dataset.card });
@@ -586,7 +605,7 @@ export default class UI {
         if (!d) return;
         const playable = this.canAct();
         const slots = d.ring.map((on, i) => (on
-            ? backHtml({ cls: `slot ${playable && this.pick?.kind === 'slot' && this.pick.slot === i ? 'picked' : ''}`, attrs: `data-slot="${i}" style="${SLOT_STYLES[i]}" ${playable ? `role="button" aria-label="輪の${i + 1}番目"` : 'aria-hidden="true"'}` })
+            ? backHtml({ cls: `slot ${playable && this.pick?.kind === 'slot' && this.pick.slot === i ? 'picked' : ''}`, attrs: `data-slot="${i}" style="${styleText(slotStyles[i])}" ${playable ? `role="button" aria-label="輪の${i + 1}番目"` : 'aria-hidden="true"'}` })
             : '')).join('');
         const shown = d.table.slice(-4);
         const taking = this.taking;
@@ -600,7 +619,23 @@ export default class UI {
             }).join('');
         $('#ring').className = `ring ${playable ? 'playable' : ''}`;
         $('#ring').innerHTML = `${slots}<div class="center${taking ? ' taking' : ''}"><span class="pile-cards">${pile}</span><span class="pile-label">場 <b>${d.table.length}</b>枚</span>${taking ? `<p class="take-note" role="status">${escapeHtml(taking)}</p>` : ''}</div>`;
+        this.placeRing();
         this.markHint();
+    }
+
+    // 輪の場の大きさに合わせて、札を周に沿って同じ間隔に置き直す（楕円の半径は css/style.css の .slot と同じ式）
+    placeRing() {
+        const ring = $('#ring');
+        const slot = ring.querySelector?.('.slot');
+        if (!slot) return;
+        const inset = slot.offsetHeight * 0.62;
+        const a = ring.clientWidth / 2 - inset;
+        const b = ring.clientHeight / 2 - inset;
+        if (!(a > 0 && b > 0)) return;
+        slotStyles = ringAngles(a, b, RING_SIZE).map(slotStyle);
+        ring.querySelectorAll('.slot').forEach(el => {
+            for (const [name, value] of Object.entries(slotStyles[el.dataset.slot])) el.style.setProperty(name, value);
+        });
     }
 
     renderMe() {
