@@ -23,7 +23,7 @@ describe('強さ', () => {
         const normal = runMatches({ games, profiles: ['normal', 'easy'], rounds: 20 });
         expect(strong.stuck + normal.stuck).toBe(0);
         expect(strong.wins[0] / strong.finished).toBeGreaterThan(0.56);
-        expect(normal.wins[0] / normal.finished).toBeGreaterThan(0.56);
+        expect(normal.wins[0] / normal.finished).toBeGreaterThan(0.72);
         expect(mean(strong.chips[0])).toBeGreaterThan(mean(strong.chips[1]) + 8);
         expect(mean(normal.chips[0])).toBeGreaterThan(mean(normal.chips[1]) + 8);
     }, 60000);

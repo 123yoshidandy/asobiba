@@ -11,7 +11,8 @@
  * - 直した見込みで、「私の札が、見えている残りの人の札より強い確率」を出して、ポットオッズと比べる
  *
  * 強さ
- * - やさしい：動きの記録を使わず、最初の見込みだけで動く。3割ほどはでたらめに動く
+ * - やさしい：始めたばかりの人のような打ち方。動きの記録を見ず、決して降りない。相手の札が強くて分が悪いときほど、
+ *   半分は強気に大きく上げる（強いはずのときは、上げない）
  * - ふつう：動きの記録を、半分の重みで使う。コール・フォールド・レイズを、ポットオッズと比べて選ぶ。ブラフと罠はしない
  * - つよい：動きの記録を全部使う。強いと読んだときは大きく賭けて稼ぎ、ときどきブラフも打つ。自分が降りられる安い賭けには付き合う
  * - ヒント：つよいと同じ読み方で、ブラフだけを抜いた、いちばん堅い手（選んだ強さには左右されない）
@@ -22,7 +23,8 @@ import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
-    easy: { kind: 'simple', evidence: 0, mistake: 0.3 },
+    // lowAt：勝つ見込みがこれより低いと、bluff の割合で、ポットの size 倍を上げる
+    easy: { kind: 'poor', evidence: 0, lowAt: 0.4, bluff: 0.5, size: 2 },
     normal: {
         kind: 'odds', evidence: 0.3, noise: 0.1, margin: 0.04, valueEdge: 0.72, raiseEdge: 0.85, betFreq: 0.7, raiseFreq: 0.55, bluff: 0, trap: 0
     },
@@ -200,20 +202,14 @@ function analyze(game, seat, profile, random) {
     return { obs, post, equity: noisy, lim: game.limits(seat), pot: game.potTotal() };
 }
 
-// やさしい：動きの記録を見ず、最初の見込みだけ
-function decideSimple(game, seat, profile, random) {
+// やさしい：降りない。分が悪いときに限って、強気に大きく上げる
+function decidePoor(game, seat, profile, random) {
     const a = analyze(game, seat, profile, random);
     const { lim, equity, post } = a;
-    const result = (command, note) => ({ command, equity, post, note });
-    if (random() < profile.mistake) {
-        const roll = random();
-        if (roll < 0.35) return result(giveUp(lim), 'でたらめ');
-        if (roll < 0.8) return result(passive(lim), 'でたらめ');
-        return result(raiseCommand(lim, game.currentBet + Math.max(lim.minTo - game.currentBet, a.pot * 0.5)), 'でたらめ');
-    }
-    if (equity >= 0.75 && random() < 0.8) return result(raiseCommand(lim, game.currentBet + a.pot * 0.6), '強そう');
-    if (equity >= 0.4 || lim.toCall === 0) return result(passive(lim), 'まあまあ');
-    return result(giveUp(lim), '弱そう');
+    const command = equity < profile.lowAt && random() < profile.bluff
+        ? raiseCommand(lim, game.currentBet + Math.max(lim.minTo - game.currentBet, a.pot * profile.size))
+        : passive(lim);
+    return { command, equity, post, note: '' };
 }
 
 // ふつう・つよい：読んだ札の見込みと、ポットオッズ
@@ -264,7 +260,7 @@ function decideRandom(game, seat, profile, random) {
 
 function decide(game, seat, profile, random) {
     if (profile.kind === 'random') return decideRandom(game, seat, profile, random);
-    if (profile.kind === 'simple') return decideSimple(game, seat, profile, random);
+    if (profile.kind === 'poor') return decidePoor(game, seat, profile, random);
     return decideOdds(game, seat, profile, random);
 }
 
