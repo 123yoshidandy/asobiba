@@ -82,3 +82,14 @@ describe('出撃に使えるお金', () => {
         expect(costOf(manual.inputs)).toBe(ARMS.tank.cost + ARMS.infantry.cost);
     });
 });
+
+describe('出口がふさがって出せなかった出撃', () => {
+    it('お金は減らず、知らせるための控えが残る', () => {
+        const manual = { help: false, inputs: [{ t: 0, type: 'infantry', y: 50 }, { t: 2, type: 'infantry', y: 50 }] };
+        const battle = make(manual);
+        advanceTo(battle, 3);
+        expect(battle.sides[0].stats.spawned).toBe(1);
+        expect(battle.sides[0].money).toBe(1000 - ARMS.infantry.cost + 50);
+        expect(battle.dropped).toEqual([{ t: 2, type: 'infantry' }]);
+    });
+});

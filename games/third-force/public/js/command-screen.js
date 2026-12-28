@@ -83,6 +83,11 @@ export function createCommandScreen({ start, settings, save, myTactic, options, 
     function update() {
         const current = run();
         if (current?.mode !== 'command') return;
+        const dropped = current.battle.dropped ?? [];
+        if (dropped.length > (current.toldDropped ?? 0)) {
+            current.toldDropped = dropped.length;
+            say(`${ARMS[dropped.at(-1).type].name}は、出口が味方でふさがって出せなかった`, true);
+        }
         const money = spendable(current.battle, current.record.manual);
         for (const button of $('command-units').children) {
             const poor = ARMS[button.dataset.type].cost > money;
@@ -98,6 +103,7 @@ export function createCommandScreen({ start, settings, save, myTactic, options, 
         if (!commanding) return;
         for (const b of $('command-speed').children) b.setAttribute('aria-checked', String(Number(b.dataset.speed) === current.speed));
         say(current.paused ? '一時停止中。▶ で再開' : GUIDE);
+        current.toldDropped = current.battle.dropped?.length ?? 0; // 続きからで早送りした分は、知らせない
         update();
     }
 

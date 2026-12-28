@@ -36,6 +36,10 @@ export function createCommandBattle({ seed, tactics, manual, engine }) {
             const { t, type, y } = inputs[next++];
             if (t !== time) continue;
             spawns.push([y, type]);
+            // 頼んだあとに味方が出口へ下がってくると出せない（お金は減らない）。画面で知らせるために控えるだけ
+            const near = (ay) => Math.abs(ay - y) <= OVERLAP;
+            if (mine.arms.some((a) => a.x <= OVERLAP && near(a.y))) (battle.dropped ??= []).push({ t, type });
+            // 手伝いの出撃に回すお金は、出せなかったときも引いて数える（変えると、前の記録の再生が変わる）
             if (money >= ARMS[type].cost) money -= ARMS[type].cost;
         }
         if (manual.help) {
