@@ -41,6 +41,9 @@ export function runMatches({ games, a, b, tactics = false, seedBase = 1 }) {
         const winnerIsA = (game.winner === 0) !== swap;
         result.wins[winnerIsA ? 0 : 1]++;
     }
+    // scripts/cpu-strength.mjs が読む形
+    result.winsA = result.wins[0];
+    result.winsB = result.wins[1];
     return result;
 }
 

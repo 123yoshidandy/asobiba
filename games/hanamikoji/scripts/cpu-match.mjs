@@ -24,7 +24,7 @@ export function playMatch({ profiles, seed }) {
 
 // A と B を、席を入れ替えながら対戦させる。wins は [A, B]
 export function runMatches({ games, a, b, seedBase = 1 }) {
-    const result = { finished: 0, stuck: 0, rounds: [], wins: [0, 0], reasons: { points: 0, geishas: 0 } };
+    const result = { finished: 0, stuck: 0, rounds: [], wins: [0, 0], draws: 0, reasons: { points: 0, geishas: 0 } };
     for (let i = 0; i < games; i++) {
         const swap = i % 2 === 1;
         const game = playMatch({ profiles: swap ? [b, a] : [a, b], seed: seedBase + i });
@@ -38,6 +38,9 @@ export function runMatches({ games, a, b, seedBase = 1 }) {
         const winnerIsA = (game.winner === 0) !== swap;
         result.wins[winnerIsA ? 0 : 1]++;
     }
+    // scripts/cpu-strength.mjs が読む形
+    result.winsA = result.wins[0];
+    result.winsB = result.wins[1];
     return result;
 }
 

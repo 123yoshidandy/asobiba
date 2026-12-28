@@ -39,8 +39,9 @@ export function playMatch({ count, profile, seed, profiles }) {
     return { game, guesses };
 }
 
+// wins は、渡した強さの並び（席を回す前の位置）ごとの勝ち数。引き分けの分け方を含め、scripts/cpu-strength.mjs が読む形
 export function runMatches({ games, count, profile = 'normal', profiles = null, seedBase = 1 }) {
-    const result = { finished: 0, stuck: 0, rounds: 0, diggers: 0, saboteurs: 0, turns: [], right: 0, total: 0, midRight: 0, midTotal: 0, wins: {}, gold: {}, seats: {} };
+    const result = { finished: 0, stuck: 0, rounds: 0, diggers: 0, saboteurs: 0, turns: [], right: 0, total: 0, midRight: 0, midTotal: 0, wins: Array(count).fill(0), draws: 0, byLevel: {}, gold: {}, seats: {} };
     for (let i = 0; i < games; i++) {
         // 席ごとの強さは、試合ごとに1席ずつずらす（席の順による有利・不利をならす）
         const seated = profiles ? profiles.map((_, s) => profiles[(s + i) % count]) : null;
@@ -50,11 +51,14 @@ export function runMatches({ games, count, profile = 'normal', profiles = null, 
             continue;
         }
         result.finished++;
+        if (!game.winners.length) result.draws++;
         game.players.forEach((p, s) => {
             const name = seated ? seated[s] : profile;
             result.seats[name] = (result.seats[name] ?? 0) + 1;
             result.gold[name] = (result.gold[name] ?? 0) + p.gold;
-            if (game.winners.includes(s)) result.wins[name] = (result.wins[name] ?? 0) + 1 / game.winners.length;
+            if (!game.winners.includes(s)) return;
+            result.wins[(s + i) % count] += 1 / game.winners.length;
+            result.byLevel[name] = (result.byLevel[name] ?? 0) + 1 / game.winners.length;
         });
         game.history.forEach(h => {
             result.rounds++;
@@ -88,7 +92,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     if (profiles) {
         Object.keys(r.seats).forEach(name => {
             const seats = r.seats[name] / Math.max(1, r.finished);
-            const share = (r.wins[name] ?? 0) / Math.max(1, r.finished);
+            const share = (r.byLevel[name] ?? 0) / Math.max(1, r.finished);
             console.log(`${name}（${seats}席）：勝ちの取り分 ${(share * 100).toFixed(1)}%（公平な取り分 ${(seats / count * 100).toFixed(1)}%）・1席あたりの金 平均 ${(r.gold[name] / r.seats[name]).toFixed(2)}`);
         });
     }

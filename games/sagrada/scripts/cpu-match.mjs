@@ -22,10 +22,11 @@ export function playMatch({ levels, seed, soloTools }) {
 }
 
 // 強さごとに、勝ち（同点の勝ちは等分）・点の合計・席の数を数える
+// wins は、渡した強さの並び（席を回す前の位置）ごとの勝ち数。引き分けの分け方を含め、scripts/cpu-strength.mjs が読む形
 export function runMatches({ games, levels, seedBase = 1, soloTools }) {
     const kinds = [...new Set(levels)];
-    const result = { finished: 0, stuck: 0, wins: {}, scores: {}, seats: {} };
-    kinds.forEach(k => { result.wins[k] = 0; result.scores[k] = 0; result.seats[k] = 0; });
+    const result = { finished: 0, stuck: 0, wins: levels.map(() => 0), draws: 0, byLevel: {}, scores: {}, seats: {} };
+    kinds.forEach(k => { result.byLevel[k] = 0; result.scores[k] = 0; result.seats[k] = 0; });
     for (let i = 0; i < games; i++) {
         const rotated = levels.map((_, s) => levels[(s + i) % levels.length]);
         const game = playMatch({ levels: rotated, seed: seedBase + i, soloTools });
@@ -34,7 +35,11 @@ export function runMatches({ games, levels, seedBase = 1, soloTools }) {
             continue;
         }
         result.finished++;
-        game.winners.forEach(id => { result.wins[rotated[id]] += 1 / game.winners.length; });
+        if (!game.winners.length) result.draws++;
+        game.winners.forEach(id => {
+            result.wins[(id + i) % levels.length] += 1 / game.winners.length;
+            result.byLevel[rotated[id]] += 1 / game.winners.length;
+        });
         game.players.forEach((p, id) => {
             result.scores[rotated[id]] += p.result.total;
             result.seats[rotated[id]] += 1;
@@ -52,8 +57,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const r = runMatches({ games, levels, soloTools: Number(process.argv[5] ?? 3) });
     console.log(`${games}試合（${count}人：${levels.join(' / ')}）${Date.now() - started}ms`);
     console.log(`終わった ${r.finished}・進まなくなった ${r.stuck}`);
-    Object.keys(r.wins).forEach(level => {
+    Object.keys(r.byLevel).forEach(level => {
         const per = levels.filter(l => l === level).length;
-        console.log(`${level}（${per}席）：1席あたりの勝率 ${(r.wins[level] / per / Math.max(1, r.finished) * 100).toFixed(1)}%・平均 ${(r.scores[level] / Math.max(1, r.seats[level])).toFixed(1)}点`);
+        console.log(`${level}（${per}席）：1席あたりの勝率 ${(r.byLevel[level] / per / Math.max(1, r.finished) * 100).toFixed(1)}%・平均 ${(r.scores[level] / Math.max(1, r.seats[level])).toFixed(1)}点`);
     });
 }

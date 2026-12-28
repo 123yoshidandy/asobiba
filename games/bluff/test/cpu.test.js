@@ -43,14 +43,14 @@ describe('CPU', () => {
 
     it('やさしい < ふつう < つよい（2人・4人。席を回して勝率を比べる）', () => {
         const two = runMatches({ games: 100, levels: ['normal', 'easy'], seedBase: 7 });
-        expect(two.wins.normal / two.finished).toBeGreaterThan(0.9);
+        expect(two.byLevel.normal / two.finished).toBeGreaterThan(0.9);
         const four = runMatches({ games: 80, levels: ['normal', 'easy', 'easy', 'easy'], seedBase: 7 });
-        expect(four.wins.normal / four.finished).toBeGreaterThan(0.9);
+        expect(four.byLevel.normal / four.finished).toBeGreaterThan(0.9);
         const strongTwo = runMatches({ games: 300, levels: ['strong', 'normal'], seedBase: 77 });
-        expect(strongTwo.wins.strong / strongTwo.finished).toBeGreaterThan(0.6);
+        expect(strongTwo.byLevel.strong / strongTwo.finished).toBeGreaterThan(0.6);
         // 3人：公平なら 33%
         const strongThree = runMatches({ games: 300, levels: ['strong', 'normal', 'normal'], seedBase: 77 });
-        expect(strongThree.wins.strong / strongThree.finished).toBeGreaterThan(0.42);
+        expect(strongThree.byLevel.strong / strongThree.finished).toBeGreaterThan(0.42);
     });
 
     it('CPU の手は、そのままゲームに受け付けられる', () => {

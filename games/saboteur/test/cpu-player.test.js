@@ -107,7 +107,7 @@ describe('CPU の強さ', () => {
         const share = (level) => {
             const r = runMatches({ games: 40, count: 3, profiles: [level, 'normal', 'normal'] });
             expect(r.finished).toBe(40);
-            return (r.wins[level] ?? 0) / r.finished;
+            return (r.byLevel[level] ?? 0) / r.finished;
         };
         expect(share('easy')).toBeLessThan(0.3);
         expect(share('strong')).toBeGreaterThan(0.4);

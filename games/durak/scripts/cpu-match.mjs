@@ -38,6 +38,8 @@ export function runMatches({ games, profiles, transfer = 'off', seedBase = 1 }) 
         if (game.loser === null) result.draws++;
         else result.losses[(game.loser + shift) % count]++;
     }
+    // 負けが決まるゲームは、負けなかった人で1局の1勝を分ける。wins は、渡した強さの並びごと（scripts/cpu-strength.mjs が読む形）
+    result.wins = result.losses.map(lost => (result.finished - result.draws - lost) / (result.losses.length - 1));
     return result;
 }
 

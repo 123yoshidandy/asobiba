@@ -78,6 +78,6 @@ describe('CPU', () => {
     it('ふつう < つよい（2人戦、席を入れ替えて、決まったシード）', () => {
         const r = runMatches({ games: 40, profiles: ['strong', 'normal'], seedBase: 1 });
         expect(r.finished).toBe(40);
-        expect(r.wins.strong).toBeGreaterThanOrEqual(26);
+        expect(r.byLevel.strong).toBeGreaterThanOrEqual(26);
     }, 120000);
 });

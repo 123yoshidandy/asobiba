@@ -32,7 +32,7 @@ export function playMatch({ levels, seed, first = 0, rules = 1 }) {
 }
 
 // a と b の強さで games 試合。a の勝ち・負け・引き分けと、KO・判定の数、進まなくなった数
-export function runMatches({ a, b, games, seedBase = 1, rules = 1 }) {
+export function runMatches({ a, b, games, seedBase = 1, rules = RULES_VERSION }) {
     const r = { wins: 0, losses: 0, draws: 0, ko: 0, time: 0, stuck: 0, rounds: 0 };
     for (let n = 0; n < games; n++) {
         const aSeat = n % 2;
@@ -49,6 +49,9 @@ export function runMatches({ a, b, games, seedBase = 1, rules = 1 }) {
         r[game.result.reason]++;
         r.rounds += game.round;
     }
+    // scripts/cpu-strength.mjs が読む形
+    r.winsA = r.wins;
+    r.winsB = r.losses;
     return r;
 }
 

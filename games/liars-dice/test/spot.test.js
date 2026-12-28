@@ -68,6 +68,6 @@ describe('ぴったり', () => {
         }
         const r = runMatches({ games: 200, profiles: ['strong', 'normal'], spot: true });
         expect(r.stuck).toBe(0);
-        expect(r.wins.strong).toBeGreaterThan(r.wins.normal);
+        expect(r.byLevel.strong).toBeGreaterThan(r.byLevel.normal);
     }, 60000);
 });

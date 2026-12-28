@@ -45,6 +45,8 @@ export function runMatches({ games, profiles, target = 1000, seedBase = 1 }) {
             });
         }
     }
+    // 4席ぶんの強さ（チームは1つおき）で呼ばれたときは、チームの勝ちを2人で分ける（scripts/cpu-strength.mjs が読む形）
+    if (profiles.length === 4) result.wins = profiles.map((_, seat) => result.wins[seat % 2] / 2);
     return result;
 }
 

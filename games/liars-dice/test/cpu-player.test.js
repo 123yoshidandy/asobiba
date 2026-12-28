@@ -120,9 +120,9 @@ describe('CPU 同士', () => {
 
     it('やさしい < ふつう < つよい：4人戦の1席あたりの勝率がこの順になる（固定シード）', () => {
         const a = runMatches({ games: 300, profiles: ['normal', 'easy', 'easy', 'easy'] });
-        expect(a.wins.normal / a.seats.normal).toBeGreaterThan(a.wins.easy / a.seats.easy * 1.5);
+        expect(a.byLevel.normal / a.seats.normal).toBeGreaterThan(a.byLevel.easy / a.seats.easy * 1.5);
         const b = runMatches({ games: 600, profiles: ['strong', 'normal', 'normal', 'normal'] });
-        expect(b.wins.strong / b.seats.strong).toBeGreaterThan(b.wins.normal / b.seats.normal * 1.5);
+        expect(b.byLevel.strong / b.seats.strong).toBeGreaterThan(b.byLevel.normal / b.seats.normal * 1.5);
     });
 
     it('旧い強さの id を、やさしい・ふつう・つよいに読み替える', () => {

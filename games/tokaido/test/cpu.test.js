@@ -17,18 +17,18 @@ describe('CPU', () => {
 
     it('ふつうは、やさしいに勝ち越す（2人・3人）', () => {
         const two = runMatches({ games: 100, levels: ['normal', 'easy'], seedBase: 7 });
-        expect(two.wins.normal / two.finished).toBeGreaterThan(0.65);
+        expect(two.byLevel.normal / two.finished).toBeGreaterThan(0.65);
         const three = runMatches({ games: 90, levels: ['normal', 'easy', 'easy'], seedBase: 7 });
-        expect(three.wins.normal / three.finished).toBeGreaterThan(0.45);
+        expect(three.byLevel.normal / three.finished).toBeGreaterThan(0.45);
     });
 
     it('やさしい < ふつう < つよい（3人戦の1席あたりの勝率。決まったシード）', () => {
         const r = runMatches({ games: 600, levels: ['easy', 'normal', 'strong'], seedBase: 31 });
         expect(r.stuck).toBe(0);
-        expect(r.wins.easy).toBeLessThan(r.wins.normal);
-        expect(r.wins.normal).toBeLessThan(r.wins.strong);
+        expect(r.byLevel.easy).toBeLessThan(r.byLevel.normal);
+        expect(r.byLevel.normal).toBeLessThan(r.byLevel.strong);
         const top = runMatches({ games: 600, levels: ['normal', 'strong', 'normal'], seedBase: 31 });
-        expect(top.wins.strong / top.seats.strong).toBeGreaterThan(top.wins.normal / top.seats.normal);
+        expect(top.byLevel.strong / top.seats.strong).toBeGreaterThan(top.byLevel.normal / top.seats.normal);
     });
 
     it('旧い強さの名前を3つに読み替える', () => {

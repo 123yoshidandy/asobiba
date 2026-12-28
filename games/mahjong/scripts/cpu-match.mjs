@@ -25,7 +25,7 @@ export function playMatch({ seed, length = 'east', levels, sanma = false }) {
 
 // levels を渡すと、試合ごとに席を1つずつずらして打たせ、強さの並びの何番目かごとに順位の合計を数える（result.rankSum）
 export function runMatches({ games, length = 'east', seedBase = 1, levels }) {
-    const result = { finished: 0, stuck: [], hands: 0, wins: 0, tsumo: 0, ron: 0, draws: {}, yaku: {}, steps: 0, riichi: 0, calls: 0, rankSum: [0, 0, 0, 0], firsts: [0, 0, 0, 0] };
+    const result = { finished: 0, stuck: [], hands: 0, agari: 0, tsumo: 0, ron: 0, draws: {}, yaku: {}, steps: 0, riichi: 0, calls: 0, rankSum: [0, 0, 0, 0], firsts: [0, 0, 0, 0] };
     for (let i = 0; i < games; i++) {
         const shift = i % 4;
         const seated = levels?.map((_, s) => levels[(s + shift) % 4]);
@@ -40,7 +40,7 @@ export function runMatches({ games, length = 'east', seedBase = 1, levels }) {
             result.hands++;
             if (h.type === 'win') {
                 h.wins.forEach(w => {
-                    result.wins++;
+                    result.agari++;
                     result[w.tsumo ? 'tsumo' : 'ron']++;
                     if (w.riichi) result.riichi++;
                     if (w.melds.some(m => m.type !== 'ankan')) result.calls++;
@@ -57,6 +57,8 @@ export function runMatches({ games, length = 'east', seedBase = 1, levels }) {
         const total = game.players.reduce((s, p) => s + p.score, 0);
         if (total !== 100000) throw new Error(`点数の合計が合いません（シード ${seedBase + i}: ${total}）`);
     }
+    // wins は、強さの並びごとの1位の数（scripts/cpu-strength.mjs が読む形）
+    result.wins = [...result.firsts];
     return result;
 }
 
@@ -70,7 +72,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.log(`${games}対局（${length === 'south' ? '半荘戦' : '東風戦'}）${Date.now() - started}ms`);
     console.log(`終わった ${r.finished}・進まなくなった ${r.stuck.length}${r.stuck.length ? `（シード ${r.stuck.join(', ')}）` : ''}`);
     if (levels) levels.forEach((level, i) => console.log(`${i + 1}番目（${level}）の平均順位 ${(r.rankSum[i] / Math.max(1, r.finished)).toFixed(2)}・1位 ${(100 * r.firsts[i] / Math.max(1, r.finished)).toFixed(1)}%`));
-    console.log(`局 ${r.hands}（1対局あたり ${(r.hands / Math.max(1, r.finished)).toFixed(1)}）・和了 ${r.wins}（ツモ ${r.tsumo}・ロン ${r.ron}・立直 ${r.riichi}・鳴き ${r.calls}）`);
+    console.log(`局 ${r.hands}（1対局あたり ${(r.hands / Math.max(1, r.finished)).toFixed(1)}）・和了 ${r.agari}（ツモ ${r.tsumo}・ロン ${r.ron}・立直 ${r.riichi}・鳴き ${r.calls}）`);
     console.log(`流局 ${JSON.stringify(r.draws)}`);
     const yaku = Object.entries(r.yaku).sort((a, b) => b[1] - a[1]).map(([name, n]) => `${name} ${n}`).join('・');
     console.log(`役 ${yaku}`);

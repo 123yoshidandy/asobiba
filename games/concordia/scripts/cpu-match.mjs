@@ -23,11 +23,12 @@ export function playMatch({ profiles, seed }) {
     return game;
 }
 
+// wins は、渡した強さの並び（席を回す前の位置）ごとの勝ち数。引き分けの分け方を含め、scripts/cpu-strength.mjs が読む形
 export function runMatches({ games, profiles, seedBase = 1 }) {
     const count = profiles.length;
-    const wins = Object.fromEntries(profiles.map(p => [p, 0]));
+    const byLevel = Object.fromEntries(profiles.map(p => [p, 0]));
     const seats = Array(count).fill(0);
-    const result = { finished: 0, stuck: 0, turns: [], scores: [], houses: [], byConcordia: { houses: 0, market: 0 }, wins, seats, points: Object.fromEntries(profiles.map(p => [p, []])) };
+    const result = { finished: 0, stuck: 0, turns: [], scores: [], houses: [], byConcordia: { houses: 0, market: 0 }, wins: Array(count).fill(0), draws: 0, byLevel, seats, points: Object.fromEntries(profiles.map(p => [p, []])) };
     for (let i = 0; i < games; i++) {
         // 強さの並びを試合ごとにずらす
         const shift = i % count;
@@ -44,7 +45,8 @@ export function runMatches({ games, profiles, seedBase = 1 }) {
         if (game.housesLeft(game.concordiaBy) === 0) result.byConcordia.houses++;
         else result.byConcordia.market++;
         const winner = game.winners[0];
-        wins[order[winner]] += 1 / profiles.filter(p => p === order[winner]).length;
+        byLevel[order[winner]] += 1 / profiles.filter(p => p === order[winner]).length;
+        game.winners.forEach(id => { result.wins[(id + shift) % count] += 1 / game.winners.length; });
         seats[winner]++;
         game.results.forEach(r => result.points[order[r.id]].push(r.total));
     }
@@ -63,6 +65,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.log(`終わった ${r.finished}・進まなくなった ${r.stuck}`);
     console.log(`手番の周回 平均 ${avg(r.turns)}・勝者の点 平均 ${avg(r.scores)}・家の数 平均 ${avg(r.houses)}`);
     console.log(`終わり方 15軒目 ${r.byConcordia.houses}・市場の最後 ${r.byConcordia.market}`);
-    [...new Set(profiles)].forEach(p => console.log(`${p}：勝率 ${(r.wins[p] / Math.max(1, r.finished) * 100).toFixed(1)}%・平均点 ${avg(r.points[p])}`));
+    [...new Set(profiles)].forEach(p => console.log(`${p}：勝率 ${(r.byLevel[p] / Math.max(1, r.finished) * 100).toFixed(1)}%・平均点 ${avg(r.points[p])}`));
     console.log(`席ごとの勝ち ${r.seats.join(' / ')}`);
 }

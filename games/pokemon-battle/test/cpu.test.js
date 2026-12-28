@@ -13,8 +13,8 @@ describe('CPU の強さ', () => {
     });
 
     it('やさしい < ふつう < つよい（シード付きの勝ち越しで比べる。止まる試合はない）', () => {
-        const a = runMatches({ a: 'normal', b: 'easy', games: 16, seedBase: 100 });
-        const b = runMatches({ a: 'strong', b: 'normal', games: 16, seedBase: 200 });
+        const a = runMatches({ a: 'normal', b: 'easy', games: 16, seedBase: 100, rules: 1 });
+        const b = runMatches({ a: 'strong', b: 'normal', games: 16, seedBase: 200, rules: 1 });
         expect(a.stuck + b.stuck).toBe(0);
         expect(a.wins).toBeGreaterThan(a.losses * 2);
         expect(b.wins).toBeGreaterThan(b.losses);

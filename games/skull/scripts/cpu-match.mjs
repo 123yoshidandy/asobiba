@@ -21,9 +21,10 @@ export function playMatch({ profiles, seed }) {
     return game;
 }
 
+// wins は、渡した強さの並び（席を回す前の位置）ごとの勝ち数。引き分けの分け方を含め、scripts/cpu-strength.mjs が読む形
 export function runMatches({ games, profiles, seedBase = 1 }) {
     const names = [...new Set(profiles)];
-    const result = { wins: Object.fromEntries(names.map(n => [n, 0])), seats: Object.fromEntries(names.map(n => [n, 0])), stuck: 0, rounds: [], tries: Object.fromEntries(names.map(n => [n, { made: 0, ok: 0 }])) };
+    const result = { finished: 0, wins: profiles.map(() => 0), byLevel: Object.fromEntries(names.map(n => [n, 0])), seats: Object.fromEntries(names.map(n => [n, 0])), stuck: 0, rounds: [], tries: Object.fromEntries(names.map(n => [n, { made: 0, ok: 0 }])) };
     for (let i = 0; i < games; i++) {
         const shift = i % profiles.length;
         const seated = profiles.map((_, s) => profiles[(s + shift) % profiles.length]);
@@ -33,7 +34,9 @@ export function runMatches({ games, profiles, seedBase = 1 }) {
             result.stuck++;
             continue;
         }
-        result.wins[seated[game.winner]]++;
+        result.finished++;
+        result.wins[(game.winner + shift) % profiles.length]++;
+        result.byLevel[seated[game.winner]]++;
         result.rounds.push(game.round);
         for (const e of game.events) {
             if (e.type === 'reveal') result.tries[seated[e.seat]].made++;
@@ -51,10 +54,10 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const r = runMatches({ games, profiles });
     const avg = (list) => (list.reduce((s, v) => s + v, 0) / Math.max(1, list.length)).toFixed(1);
     console.log(`${games}試合（${profiles.join(' / ')}）${Math.round((Date.now() - started) / 1000)}秒・進まなくなった ${r.stuck}・ラウンドの数 平均 ${avg(r.rounds)}`);
-    for (const name of Object.keys(r.wins)) {
+    for (const name of Object.keys(r.byLevel)) {
         // 1席あたりの勝率（同じ強さが何席あるかでならす）
-        const perSeat = r.wins[name] / Math.max(1, r.seats[name]) * 100;
+        const perSeat = r.byLevel[name] / Math.max(1, r.seats[name]) * 100;
         const t = r.tries[name];
-        console.log(`${name}：勝ち ${r.wins[name]}（1席あたり ${perSeat.toFixed(1)}%）・挑戦の成功 ${t.ok}/${t.made}`);
+        console.log(`${name}：勝ち ${r.byLevel[name]}（1席あたり ${perSeat.toFixed(1)}%）・挑戦の成功 ${t.ok}/${t.made}`);
     }
 }

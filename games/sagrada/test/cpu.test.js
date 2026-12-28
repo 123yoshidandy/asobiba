@@ -18,11 +18,11 @@ describe('CPU', () => {
 
     it('やさしい < ふつう < つよい：ふつうはやさしいに大きく勝ち越し、つよいはふつうにはっきり勝つ（2人・3人）', () => {
         const two = runMatches({ games: 80, levels: ['normal', 'easy'], seedBase: 7 });
-        expect(two.wins.normal / two.finished).toBeGreaterThan(0.7);
+        expect(two.byLevel.normal / two.finished).toBeGreaterThan(0.7);
         const three = runMatches({ games: 60, levels: ['normal', 'easy', 'easy'], seedBase: 7 });
-        expect(three.wins.normal / three.finished).toBeGreaterThan(0.5);
+        expect(three.byLevel.normal / three.finished).toBeGreaterThan(0.5);
         const strong = runMatches({ games: 200, levels: ['strong', 'normal'], seedBase: 400 });
-        expect(strong.wins.strong / strong.finished).toBeGreaterThan(0.6);
+        expect(strong.byLevel.strong / strong.finished).toBeGreaterThan(0.6);
         expect(strong.scores.strong / strong.seats.strong).toBeGreaterThan(strong.scores.normal / strong.seats.normal + 2);
     });
 
