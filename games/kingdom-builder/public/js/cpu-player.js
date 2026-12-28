@@ -1,7 +1,7 @@
 /**
  * CPU の手の決め方。ビューだけを見て決める（ほかの人の手札や山の並びは見ない）
  * - やさしい：85% は、通る手（建てるマス・場所タイル・終わる）からでたらめに選ぶ。15% だけふつうの手
- * - つよい：ふつうの評価で、必須の3軒を、1軒ずつでなく3軒まとめて先読みして選ぶ（残りの2軒は、そのつどいちばん良いマスに置くとして比べる）
+ * - つよい：自由に置ける地形や次に引く地形まで読む（strong.js）
  * - ふつう：1手ごとに、置いたあとの自分の得点（王のカード3枚と城）と、持っている場所タイルの値打ちを比べて、いちばん良い手を選ぶ
  *           必須の3軒を建ててから、得になる場所タイルを使う
  * 判断にゲームの乱数は使わない（記録の再現がずれるため）。揺らぎが要るときは、ビューから作った別の乱数を使う
@@ -11,9 +11,9 @@ import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
 import { LOCATIONS } from './boards.js';
 import { NEIGHBORS } from './hex.js';
-import { MANDATORY } from './game.js';
 import { buildTargets, tileTargets, moveSources, usableTiles, scorePlayer, sectorCounts } from './rules.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
+import { chooseStrong } from './strong.js';
 
 export { CPU_LEVELS };
 
@@ -131,38 +131,12 @@ function bestTileUse(work, seat, type) {
         .map(cell => ({ command: { type: 'tile', tile: type, from, cell }, value: evalPlacement(work, seat, from, cell) }))));
 }
 
-// つよい：必須の建築で、cell を最初に置いたあと、残りも1軒ずついちばん良いマスに置いたときの評価
-// （work は使い捨ての写し。置いて取れる場所タイルも持ち物に入れる）
-function rolloutValue(work, seat, cell, remaining) {
-    const held = work.players[seat].tiles;
-    work.players[seat].tiles = [...held, ...gainedTiles(work, seat, cell, held)];
-    work.owner[cell] = seat;
-    for (let i = 1; i < remaining; i++) {
-        const best = bestOf(buildTargets(work, seat).map(c => ({ cell: c, value: evalPlacement(work, seat, -1, c) })));
-        if (!best) break;
-        const tiles = work.players[seat].tiles;
-        work.players[seat].tiles = [...tiles, ...gainedTiles(work, seat, best.cell, tiles)];
-        work.owner[best.cell] = seat;
-    }
-    return evaluate(work, seat, work.players[seat].tiles);
-}
-
-const STRONG_FIRST = 30; // つよい：先読みする最初のマスの数（ふつうの評価の上位）
-
-function chooseNormal(view, strong = false) {
+function chooseNormal(view) {
     const seat = view.you;
     const work = { ...view, owner: [...view.owner] };
     if (!view.mandatoryDone) {
         const scored = buildTargets(work, seat).map(cell => ({ cell, value: evalPlacement(work, seat, -1, cell) })).sort((a, b) => b.value - a.value);
-        const remaining = Math.min(MANDATORY - view.built, view.players[seat].supply);
-        if (!strong || remaining < 2 || scored.length < 2) return { type: 'build', cell: scored[0].cell };
-        let best = null;
-        for (const { cell } of scored.slice(0, STRONG_FIRST)) {
-            const copy = { ...view, owner: [...view.owner], players: view.players.map(p => ({ ...p, tiles: [...p.tiles] })) };
-            const total = rolloutValue(copy, seat, cell, remaining);
-            if (!best || total > best.total) best = { cell, total };
-        }
-        return { type: 'build', cell: best.cell };
+        return { type: 'build', cell: scored[0].cell };
     }
     const now = evaluate(work, seat, view.players[seat].tiles);
     const uses = usableTiles(work, seat).map(type => bestTileUse(work, seat, type)).filter(Boolean);
@@ -178,7 +152,8 @@ function chooseNormal(view, strong = false) {
 export function chooseCommand(view, level = 'normal') {
     if (view.phase !== 'play' || view.active !== view.you) return null;
     level = normalizeLevel(level);
-    return level === 'easy' ? chooseEasy(view) : chooseNormal(view, level === 'strong');
+    if (level === 'strong') return chooseStrong(view);
+    return level === 'easy' ? chooseEasy(view) : chooseNormal(view);
 }
 
 // いちばん単純な手（決めた手が通らなかったときの逃げ道）

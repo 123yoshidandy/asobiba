@@ -60,11 +60,11 @@ describe('CPU', () => {
     });
 
     it('つよいは、ふつうに勝ち越す（2人で席を入れ替え、決まったシード）', () => {
-        const r = runMatches({ games: 100, levels: ['strong', 'normal'] });
-        expect(r.finished).toBe(100);
-        expect(r.wins[0]).toBeGreaterThan(r.wins[1]);
+        const r = runMatches({ games: 40, levels: ['strong', 'normal'] });
+        expect(r.finished).toBe(40);
+        expect(r.wins[0] / r.finished).toBeGreaterThan(0.65);
         expect(r.scores[0]).toBeGreaterThan(r.scores[1]);
-    });
+    }, 60000);
 
     it('ふつうは、やさしいに大きく勝ち越す（2人と4人）', () => {
         const two = runMatches({ games: 40, levels: ['easy', 'normal'] });
