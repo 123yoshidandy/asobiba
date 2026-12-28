@@ -800,8 +800,12 @@ button.primary {
 /* 魔女娘の災いカード */
 .bane-badge {
     position: absolute;
-    top: 3px;
+    top: 19px; /* 値段と残り枚数の下。絵に重ねる */
     left: 50%;
+    max-width: calc(100% - 4px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     transform: translateX(-50%);
     line-height: 15px;
     padding: 0 3px;
@@ -814,10 +818,6 @@ button.primary {
 
 /* 特性（略奪）は、その山のタイルに名前を出す。名前が長いので、はみ出さないように縮める */
 .bane-badge.trait-badge {
-    max-width: calc(100% - 6px);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
     background: #2a7f86;
 }
 
