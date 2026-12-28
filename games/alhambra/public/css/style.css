@@ -290,9 +290,11 @@ button {
 .mcard.empty { width: 34px; height: 46px; border: 1px dashed var(--panel-line); }
 
 /* 自分のアルハンブラ。マスの大きさは、残りの高さと幅の両方から決める */
-.alhambra-area { position: relative; flex: 1; min-height: 0; container-type: size; display: grid; place-items: center; }
+/* 上の角には記録と見込みのボタンを置く。盤の上に 36px は必ず空けて、町が広がっても押す所が重ならないようにする（余りがあるときは真ん中） */
+.alhambra-area { position: relative; flex: 1; min-height: 0; container-type: size; display: grid; grid-template-rows: minmax(36px, 1fr) auto minmax(0, 1fr); justify-items: center; }
 .alhambra {
-    --cell: min(calc(100cqw / var(--cols)), calc(100cqh / var(--rows)), 56px);
+    --cell: min(calc(100cqw / var(--cols)), calc((100cqh - 36px) / var(--rows)), 56px);
+    grid-row: 2;
     display: grid;
     grid-template-columns: repeat(var(--cols), var(--cell));
     grid-template-rows: repeat(var(--rows), var(--cell));
