@@ -520,6 +520,7 @@ async function openPage(chrome, baseUrl, game, size) {
     try {
         const { targetId } = await chrome.cdp('Target.createTarget', { url: 'about:blank', browserContextId });
         ({ sessionId: page.sessionId } = await chrome.cdp('Target.attachToTarget', { targetId, flatten: true }));
+        const images = new Map();   // 読んでいる画像（--images のとき）
         chrome.listeners.set(page.sessionId, (method, params) => {
             if (method === 'Runtime.exceptionThrown') {
                 const d = params.exceptionDetails;
@@ -528,6 +529,12 @@ async function openPage(chrome, baseUrl, game, size) {
                 errors.push(`console.error：${params.args.map((a) => a.value ?? a.description ?? '').join(' ').split('\n')[0]}`);
             } else if (method === 'Page.loadEventFired') {
                 loaded = true;
+            } else if (externalImages && method === 'Network.requestWillBeSent' && params.type === 'Image') {
+                images.set(params.requestId, params.request.url);
+            } else if (externalImages && method === 'Network.responseReceived' && images.has(params.requestId) && params.response.status >= 400) {
+                errors.push(`画像が読めない（${new URL(params.response.url).host}）：HTTP ${params.response.status}`);
+            } else if (externalImages && method === 'Network.loadingFailed' && images.has(params.requestId) && !params.canceled) {
+                errors.push(`画像が読めない（${new URL(images.get(params.requestId)).host}）：${params.blockedReason ?? params.errorText}`);
             }
         });
         for (const [method, params] of [
