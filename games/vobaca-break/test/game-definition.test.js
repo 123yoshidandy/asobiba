@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import definition from '../server/src/game-definition.js';
 
 const create = () => definition.create({
-    players: [{ name: 'A' }, { name: 'B' }, { name: 'C' }], settings: definition.settings.defaults(), random: () => 0.3
+    players: [{ name: 'A' }, { name: 'B' }], settings: definition.settings.defaults(), random: () => 0.3
 });
 
 describe('オンライン対戦のゲームの定義', () => {
