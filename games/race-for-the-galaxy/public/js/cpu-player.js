@@ -1,6 +1,7 @@
 /**
  * CPU：自分のビュー（自分の手札・全員の場札・自分の判断と費用の材料）だけを見て選ぶ
  * カードの値打ち（勝利点・力・6 コストの開発の得点の見込み）で、行動・残すカード・開発・入植・消費を決める
+ * つよいは、自己対戦の結果から求めたカードごとの値打ちも足す（learned）
  * ゆらぎ（noise）で強さを変える。random は合法な手から無作為に選ぶ
  * やさしい（easy）は、ほぼ random で、1割だけふつうの手を選ぶ
  */
@@ -9,11 +10,12 @@ import { cardOf, keyOf, TRADE_VALUE } from './cards.js';
 import { createGameView } from './game-view.js';
 import { createRandom, hashSeed } from './random.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
+import { CARD_STRENGTH } from './strong-cards.js';
 
 export const LEVELS = {
     easy: { random: true, sensible: 0.1 },
     normal: { noise: 0.8, actionNoise: 1, plan: 1 },
-    strong: { noise: 0, actionNoise: 0, plan: 1, tune: { trade: 1, e1: 0.5, dev: -0.3, settle: 0.3 } }, // 交易・1枚ずつ探索を重く、開発を控えめに（ふつうとの対戦で調整）
+    strong: { noise: 0, actionNoise: 0, plan: 1, tune: { trade: 1, e1: 0.5, dev: -0.3, settle: 0.3 }, learned: 3 }, // 交易・1枚ずつ探索を重く、開発を控えめに。カードごとの値打ち（strong-cards.js）も足す
     random: { random: true }
 };
 
@@ -35,7 +37,7 @@ const pick = (list, random) => list[Math.floor(random() * list.length)];
 export function cardValue(id, view) {
     const c = cardOf(id);
     const me = view.players[view.seat];
-    let v = c.vp;
+    let v = c.vp + (view.learned ?? 0) * (CARD_STRENGTH[keyOf(id)] ?? 0);
     for (const p of c.powers ?? []) {
         if (p.phase === 4 && p.code.some(x => x.startsWith('CONSUME'))) v += 0.6 * (p.value ?? 1) * (p.times ?? 1);
         else if (p.phase === 5 && p.code.includes('PRODUCE')) v += 1.2;
@@ -179,6 +181,7 @@ export function chooseCommand(view, cfg = LEVELS.normal, random = viewRandom(vie
         if (!(cfg.sensible && random() < cfg.sensible)) return randomCommand(view, random);
         cfg = LEVELS.normal;
     }
+    view = { ...view, learned: cfg.learned ?? 0 };
     const noisy = id => keepValue(id, view) + (random() - 0.5) * cfg.noise * 2;
     switch (d.kind) {
         case 'startDiscard':

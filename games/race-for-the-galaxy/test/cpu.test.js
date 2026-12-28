@@ -72,7 +72,7 @@ describe('CPU', () => {
             return wins / n;
         };
         expect(rate('normal', 'easy', 30, 100)).toBeGreaterThan(0.8);
-        expect(rate('strong', 'normal', 120, 1000)).toBeGreaterThan(0.5);
+        expect(rate('strong', 'normal', 120, 1000)).toBeGreaterThan(0.65);
     });
 
     it('ふつうは無作為に選ぶ相手に大きく勝ち越す', () => {
