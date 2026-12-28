@@ -9,7 +9,7 @@ const cpus = (levels) => levels.map((level, i) => ({ name: `C${i}`, isCPU: true,
 describe('CPU の強さ', () => {
     it('強さの順：やさしい < ふつう < つよい（2人戦）', () => {
         const a = runMatches({ games: 100, levels: ['normal', 'easy'] });
-        expect(a.wins[0] / a.finished).toBeGreaterThan(0.65);
+        expect(a.wins[0] / a.finished).toBeGreaterThan(0.8);
         // つよいがふつうに勝つ割合。ふつう同士なら5割
         const b = runMatches({ games: 200, levels: ['strong', 'normal'] });
         expect(b.wins[0] / b.finished).toBeGreaterThan(0.58);
@@ -77,7 +77,7 @@ describe('CPU', () => {
     it('ふつうは、やさしいより強い（2人で60試合）', () => {
         const r = runMatches({ games: 60, levels: ['easy', 'normal'] });
         expect(r.stuck).toBe(0);
-        expect(r.wins[1]).toBeGreaterThan(r.wins[0] * 2);
+        expect(r.wins[1]).toBeGreaterThan(r.wins[0] * 5);
         expect(r.scores[1]).toBeGreaterThan(r.scores[0]);
     });
 });

@@ -6,7 +6,7 @@
  * - 試した後に出る決めごとは、簡単な決め方（greedy）で答えて先へ進めてから点数を付ける
  *
  * 強さ
- * - easy（やさしい）：1手ごとに85% は打てる手（置く場所・選ぶもの）からでたらめに選び、残りの15% だけふつうの判断をする
+ * - easy（やさしい）：始めたばかりの人のように、その場でもらえる点に飛びつき、資源は軽く見る（ロードの目標・クエストに足りない資源・建物の先の値打ちは考えない）。5人戦では、ほとんど無作為に選ぶ
  * - normal（ふつう）：ロードの目標に合うクエストを重く見て、建物とプロットの先の値打ちも数える
  * - strong（つよい）：ふつうと同じ見方で、手元の陰謀カードの値打ちを軽く見る（1.6 → 0.3。使わずに抱えるより、クエストと建物に手を回す）
  */
@@ -26,7 +26,6 @@ export const normalizeLevel = createNormalizeLevel();
 export const TUNING = { normal: [0.2, 1, 4], strong: [0.2, 1, 4] };
 // 評価の重み { capacity: 1手あたりの集められる量, building: 建物1つ・残り1回あたりの点, intrigue: 陰謀1枚の点 }
 export const WEIGHTS = { normal: { capacity: 2.4, building: 0.9, intrigue: 1.6 }, strong: { capacity: 2.4, building: 0.9, intrigue: 0.3 } };
-const EASY_RANDOM_RATE = 0.85;
 
 export function isCpuTurn(game) {
     const [seat] = game.actors();
@@ -94,18 +93,36 @@ export function chooseCommand(game, seat, level) {
     let list = candidates(game, seat);
     if (list.length <= 1) return list[0] ?? null;
     const salt = hashSalt(game, seat);
-    if (level === 'easy') {
-        // やさしい：ほとんどはでたらめに選ぶ（置く場所も、クエストの達成も、見送りも）
-        const rand = createRandom(salt ^ 0x5bd1e995);
-        if (rand() < EASY_RANDOM_RATE) return list[Math.floor(rand() * list.length)];
-    }
     // 達成できるなら必ず達成する（そろった資源を持ち越す得はほとんどない）
     if (head?.type === 'complete') list = list.filter(c => c.quest !== null);
     if (list.length <= 1) return list[0] ?? null;
+    if (level === 'easy') return immediateChoice(game, seat, list, salt);
     let best = null;
     let bestScore = -Infinity;
     for (const command of list) {
         const score = simulate(game, seat, command, level, salt);
+        if (score > bestScore) {
+            bestScore = score;
+            best = command;
+        }
+    }
+    return best;
+}
+
+// やさしいの手：打った直後の点が多いもの。資源は軽く見る。同じくらいなら、その時々で変える
+const EASY_RESOURCE_RATE = 0.3;
+// 5人戦では、点に飛びつく打ち方でもあまり弱くならないので、この割合で打てる手から無作為に選ぶ
+const EASY_RANDOM_RATE_FIVE = 0.85;
+function immediateChoice(game, seat, list, salt) {
+    const random = createRandom(salt ^ 0x5bd1e995);
+    if (game.players.length >= 5 && random() < EASY_RANDOM_RATE_FIVE) return list[Math.floor(random() * list.length)];
+    let best = list[0];
+    let bestScore = -Infinity;
+    for (const command of list) {
+        const sim = after(game, seat, command, 'easy', salt);
+        if (!sim) continue;
+        const p = sim.players[seat];
+        const score = p.vp + RESOURCES.reduce((sum, r) => sum + p.res[r] * UNIT[r], 0) * EASY_RESOURCE_RATE + random() * 0.5;
         if (score > bestScore) {
             bestScore = score;
             best = command;
@@ -132,15 +149,21 @@ function hashSalt(game, seat) {
 }
 
 function simulate(game, seat, command, level, salt) {
+    const sim = after(game, seat, command, level, salt);
+    return sim ? evaluate(sim, seat, level) : -Infinity;
+}
+
+// その手を打ったあとの、ゲームの写し（打てなければ null）
+function after(game, seat, command, level, salt) {
     const sim = game.clone();
     // 見えない山札を混ぜ直す（どの手を試すときも同じ並びにして、公平に比べる）
     sim.rngState = salt;
     sim.shuffle(sim.questDeck);
     sim.shuffle(sim.intrigueDeck);
     sim.shuffle(sim.buildingDeck);
-    if (!sim.applyCommand(seat, command)) return -Infinity;
+    if (!sim.applyCommand(seat, command)) return null;
     settle(sim, level);
-    return evaluate(sim, seat, level);
+    return sim;
 }
 
 // 決めごとを簡単な決め方で答えて、だれかが置く番まで進める
