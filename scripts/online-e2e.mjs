@@ -184,6 +184,8 @@ export async function runE2E({ game, moves: requestedMoves = 6, shots = null, fi
 
     const check = createChecklist();
     const consoleErrors = [];
+    // vobaca-break は、2人が持ち込みのデッキを選んでから打つ（online-e2e-vobaca.mjs）
+    const extra = game === 'vobaca-break' ? (await import('./online-e2e-vobaca.mjs')).createExtra({ definition, check, shotDir }) : null;
     let chrome;
     const server = encodeURIComponent(`ws://localhost:${wsPort}`);
     const click = (page, selector) => page.eval(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return false; el.click(); return true; })()`);
@@ -207,6 +209,7 @@ export async function runE2E({ game, moves: requestedMoves = 6, shots = null, fi
         chrome = await launchChrome({ port: chromePort, args: NO_THROTTLE });
         const a = await openPage(`http://localhost:${webPort}/?server=${server}`, 'A');
         const b = await openPage(`http://127.0.0.1:${webPort}/?server=${server}`, 'B');
+        await extra?.prepare(a, `http://localhost:${webPort}/?server=${server}`, READY);
 
         // A：タイトルの「オンラインで遊ぶ」→ 名前 → 部屋を作る
         check.ok('A: タイトルにオンラインの入口のボタンが見える', await a.eval(`(() => { const b = ${onlineButton}; return Boolean(b && !b.hidden && b.offsetParent !== null); })()`));
@@ -263,11 +266,14 @@ export async function runE2E({ game, moves: requestedMoves = 6, shots = null, fi
             }
             await a.waitFor(`window.__app.online.controller.lobby.players.length === ${count + 1}`);
         }
+        await extra?.lobby(a, roomNow);
         await click(a, '.netplay-lobby [data-act=start]');
         for (const [page, label] of [[a, 'A'], [b, 'B']]) {
             await page.waitFor(`window.__app.online.mode === 'playing' && !!window.__app.online.controller.view && document.querySelector('.netplay-lobby').hidden`);
             check.ok(`${label}: 開始すると盤面に切り替わる`, true);
         }
+
+        await extra?.started(pages, roomNow);
 
         // 手番の席のページから打つ。部屋の版が進み、両方のページに届くまで待つ
         // 部屋のキーは今は部屋番号だけ（移行前は ゲーム#部屋番号）。どちらでも探せるようにする
@@ -314,9 +320,11 @@ export async function runE2E({ game, moves: requestedMoves = 6, shots = null, fi
             }
             await a.waitFor(`window.__app.online.controller.net.lastVersion >= ${version}`);
             await b.waitFor(`window.__app.online.controller.net.lastVersion >= ${version}`);
+            extra?.moved(room, command);
             played++;
             spent.push(Date.now() - sentAt);
         }
+        extra?.report();
         if (profile) {
             const { profile: result } = await b.cdp('Profiler.stop');
             console.log('B のページで時間のかかった関数（自分の処理だけ、ミリ秒）');
