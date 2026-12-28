@@ -1547,12 +1547,15 @@ export default class UI {
 
     send(command) {
         const ok = this.controller?.send(this.you, command) ?? false;
-        if (ok) {
-            const v = this.controller.getView();
-            const hitKo = v.events.some(e => e.type === 'attack' && e.fainted);
-            if (!v.result) music.play(hitKo ? 'capture' : command.type === 'team' ? 'select' : 'place');
-        }
+        // オンラインは、この時点のビューがまだ前のもの。行動の音は、届いたときに鳴らす（playUpdateSound）
+        if (ok && command.type === 'team') music.play('select');
+        else if (ok && !this.controller.isOnline) this.playActionSound(this.controller.getView());
         return ok;
+    }
+
+    // 自分の行動の音。相手をたおしたら、別の音
+    playActionSound(v) {
+        if (!v.result) music.play(v.events.some(e => e.type === 'attack' && e.fainted) ? 'capture' : 'place');
     }
 
     update() {
@@ -1620,7 +1623,8 @@ export default class UI {
             return;
         }
         const mine = prev.current === v.you && prev.phase === 'battle';
-        if (this.isMyTurn() && !mine) music.play('turn');
+        if (this.controller.isOnline && mine && prev.logTotal !== v.logTotal) this.playActionSound(v);
+        else if (this.isMyTurn() && !mine) music.play('turn');
         else if (prev.logTotal !== v.logTotal && !mine) music.play('notify');
     }
 
