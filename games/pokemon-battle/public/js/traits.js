@@ -34,7 +34,7 @@ export const ABILITIES = {
     protean: { name: 'へんげんじざい', text: 'どの技も、タイプ一致（1.5倍）になる' },
     speedy: { name: 'かそく', text: '移動力が1多い' },
     serenegrace: { name: 'てんのめぐみ', text: '技の追加効果が起きる確率が2倍' },
-    moldbreaker: { name: 'かたやぶり', text: '相手の特性（守り・いかくなど）を無視して攻撃する。当てた後に起きる特性（さめはだ・シンクロ）は起きる' }
+    moldbreaker: { name: 'かたやぶり', text: '相手の特性（いかく・がんじょうなど、身を守るもの）を無視して攻撃する。当てた後に起きる特性（さめはだ・シンクロ）は起きる' }
 };
 
 export const ABILITY_OF = {

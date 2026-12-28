@@ -26,7 +26,7 @@ const gym = (id, rank, name, title, quote, theme, level, map, turns, keep, rules
 });
 
 export const GYMS = [
-    gym('g1', 'ジム1', 'ワカバ', 'くさの番人', '根っこは、あせらない。', 'くさタイプの集まり。ほのお・ひこう・こおりがよく効く。', 'normal', 'くさはら', 7, 4, STANDARD, [
+    gym('g1', 'ジム1', 'ワカバ', 'くさの番人', '根っこは、あせらない。', 'フシギバナとジュカインがいる。くさの2匹には、ほのお・ひこう・こおりがよく効く。', 'normal', 'くさはら', 7, 4, STANDARD, [
         ['venusaur', 'energyball sludgebomb earthpower synthesis'],
         ['sceptile', 'energyball leafblade dragonpulse toxic'],
         ['pikachu', 'thunderbolt wildcharge irontail thunderwave'],
@@ -42,7 +42,7 @@ export const GYMS = [
         ['garchomp', 'dragonclaw earthquake firefang protect'],
         ['gengar', 'shadowball sludgebomb focusblast willowisp']
     ]),
-    gym('g3', 'ジム3', 'イワオ', 'いわ山の石工', '崖の上は、わしの庭だ。', 'かたい体で高台に立つ。みず・くさで攻めるとよい。', 'normal', 'いわば', 8, 4, STANDARD, [
+    gym('g3', 'ジム3', 'イワオ', 'いわ山の石工', '崖の上は、わしの庭だ。', 'かたい体で高台に立つ。いわのポケモンは、みず・くさで攻めるとよい。', 'normal', 'いわば', 8, 4, STANDARD, [
         ['golem', 'earthquake rockslide stoneedge irondefense'],
         ['tyranitar', 'stoneedge crunch rockslide dragondance'],
         ['machamp', 'crosschop rockslide brickbreak bulkup'],
@@ -98,7 +98,7 @@ export const GYMS = [
         ['blastoise', 'surf icebeam darkpulse protect'],
         ['lapras', 'surf icebeam thunder toxic']
     ]),
-    gym('e2', '四天王2', 'リュウゲン', '竜の長老', '竜の前では、みな等しい。', '竜を先頭にした大型の6体。こおり・フェアリー・ドラゴンが効く相手が多い。', 'strong', 'いわば', 12, 3, STANDARD, [
+    gym('e2', '四天王2', 'リュウゲン', '竜の長老', '竜の前では、みな等しい。', '竜を先頭にした大型の6体。こおりが効く相手が多く、竜にはフェアリー・ドラゴンも効く。', 'strong', 'いわば', 12, 3, STANDARD, [
         ['dragonite', 'dragonclaw earthquake thunderpunch dragondance'],
         ['garchomp', 'dragonclaw earthquake stoneedge swordsdance'],
         ['snorlax', 'bodyslam earthquake crunch curse'],
