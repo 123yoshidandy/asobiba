@@ -262,21 +262,19 @@ class UIView {
     }
 
     // サプライカードのHTML生成
-    // タイルに収まらないカード名は、収まる大きさまで文字を小さくする
-    // それでも読めないほど小さくなるなら、タイルの小さな絵を消して名前の幅を空ける
+    // タイルに収まらないカード名は、10px まで文字を小さくする
+    // それでも収まらないなら、タイルの小さな絵を消して、10px で2行にする（全部の名前は、タイルの長押しの説明で見られる）
     fitSupplyTitles() {
-        const fit = (title, minFontSize) => {
+        const MIN_TITLE_PX = 10;
+        this.elements.supplyPiles.querySelectorAll('.card-title').forEach(title => {
+            const tile = title.closest('.supply-tile');
+            tile.classList.remove('no-art', 'wrap-name');
             title.style.fontSize = '';
-            if (title.scrollWidth <= title.clientWidth) return true;
+            if (title.scrollWidth <= title.clientWidth) return;
             const fontSize = parseFloat(getComputedStyle(title).fontSize);
             const fitted = Math.floor(fontSize * title.clientWidth / title.scrollWidth * 10) / 10;
-            title.style.fontSize = `${Math.max(minFontSize, fitted)}px`;
-            return fitted >= minFontSize;
-        };
-        this.elements.supplyPiles.querySelectorAll('.card-title').forEach(title => {
-            if (fit(title, 8)) return;
-            title.closest('.supply-tile').classList.add('no-art');
-            fit(title, 7);
+            title.style.fontSize = `${Math.max(MIN_TITLE_PX, fitted)}px`;
+            if (fitted < MIN_TITLE_PX) tile.classList.add('no-art', 'wrap-name');
         });
     }
 

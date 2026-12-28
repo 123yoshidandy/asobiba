@@ -558,6 +558,16 @@ button.primary {
     display: none;
 }
 
+.supply-tile.wrap-name .card-title {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    white-space: normal;
+    line-height: 1.1;
+    word-break: break-all;
+}
+
 .supply-tile .card-count {
     position: absolute;
     top: 3px;
