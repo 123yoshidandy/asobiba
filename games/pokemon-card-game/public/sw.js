@@ -9,7 +9,7 @@ const PRECACHE = [
     'js/cards/abilities/abilities-c.js', 'js/cards/abilities/abilities-more.js', 'js/cards/abilities/abilities-tags.js',
     'js/cards/abilities/abilities-v.js', 'js/cards/ability-effects.js', 'js/cards/attack-effects.js',
     'js/cards/attack-overrides-a.js', 'js/cards/attack-overrides-b.js', 'js/cards/attack-overrides-v.js',
-    'js/cards/attack-extra.js', 'js/cards/attack-overrides.js', 'js/cards/catalog.js', 'js/cards/energy-effects.js', 'js/cards/energy-efg.js',
+    'js/cards/abilities/abilities-extra.js', 'js/cards/attack-extra.js', 'js/cards/attack-overrides.js', 'js/cards/catalog.js', 'js/cards/energy-effects.js', 'js/cards/energy-efg.js',
     'js/cards/official-art.js', 'js/cards/strike-tags.js', 'js/cards/text.js', 'js/cards/trainer-effects.js',
     'js/cards/trainers/efg-common.js', 'js/cards/trainers/efg-items.js', 'js/cards/trainers/efg-lost.js',
     'js/cards/trainers/efg-stadiums.js', 'js/cards/trainers/efg-strike.js', 'js/cards/trainers/efg-supporters.js',

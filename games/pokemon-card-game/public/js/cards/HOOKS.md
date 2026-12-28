@@ -9,6 +9,7 @@
 | ワザ | `attack-effects.js`（文を読み替える） / `attack-overrides.js` | 「カード名/ワザ名」 |
 | ワザ（追加分） | `attack-extra.js`（上の読み替えに失敗したワザだけに使う） | 文の形 |
 | 特性 | `abilities/abilities-*.js` | 「カード名/特性名」か「特性名」（同じ名前・同じ文なら特性名だけでよい） |
+| 特性（追加分） | `abilities/abilities-extra.js`（名前で引けなかった特性だけに使う） | 文の形 |
 | サポート・グッズ・どうぐ・スタジアム | `trainers/*.js`（前からあるものは `trainer-effects.js`） | カード名 |
 | 特殊エネルギー | `energy-effects.js` | カード名 |
 
