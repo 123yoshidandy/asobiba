@@ -13,7 +13,7 @@ export const ESTABLISHMENTS = {
     forest: { name: '森林', color: 'blue', cost: 3, rolls: [5], gain: 1, mark: 'gear', count: 6, text: '誰の番でも、銀行から1コイン' },
     stadium: { name: 'スタジアム', color: 'purple', cost: 6, rolls: [6], gain: 2, mark: 'major', count: 4, text: '自分の番に、ほかの全員から2コインずつ' },
     tv: { name: 'テレビ局', color: 'purple', cost: 7, rolls: [6], gain: 5, mark: 'major', count: 4, text: '自分の番に、選んだ1人から5コイン' },
-    business: { name: 'ビジネスセンター', color: 'purple', cost: 8, rolls: [6], gain: 0, mark: 'major', count: 4, text: '自分の番に、紫以外の施設1つを、ほかの人の施設1つと交換できる' },
+    business: { name: 'ビジネスセンター', color: 'purple', cost: 8, rolls: [6], gain: 0, mark: 'major', count: 4, text: '自分の番に、紫以外の施設を1つずつ、ほかの人と交換できる' },
     cheese: { name: 'チーズ工場', color: 'green', cost: 5, rolls: [7], gain: 3, mark: 'factory', per: 'cow', count: 6, text: '自分の番に、自分の牧場1つにつき銀行から3コイン' },
     furniture: { name: '家具工場', color: 'green', cost: 3, rolls: [8], gain: 3, mark: 'factory', per: 'gear', count: 6, text: '自分の番に、自分の森林と鉱山1つにつき銀行から3コイン' },
     mine: { name: '鉱山', color: 'blue', cost: 6, rolls: [9], gain: 5, mark: 'gear', count: 6, text: '誰の番でも、銀行から5コイン' },
