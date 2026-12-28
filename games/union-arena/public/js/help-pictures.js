@@ -17,7 +17,7 @@ const SCENES = {
 const deckList = (deck) => {
     const counts = new Map();
     for (const id of deck.cards) counts.set(id, (counts.get(id) ?? 0) + 1);
-    return `<details><summary>${escapeHtml(deck.name)}（${deck.cards.length}枚）</summary><ul class="pile-list">${[...counts].map(([id, count]) => {
+    return `<details><summary>${escapeHtml(deck.name)}<span class="deck-count">（${deck.cards.length}枚）</span></summary><ul class="pile-list">${[...counts].map(([id, count]) => {
         const data = CARDS[id];
         return `<li><span class="art-slot" data-art-slot="${escapeHtml(id)}">${cardHtml(data)}</span><span class="p-text"><b>${escapeHtml(data.name)}</b> ×${count}<br>${escapeHtml(id)}・${escapeHtml(cardStats(data))}<br>${escapeHtml(cardLines(data).join('／') || '効果なし')}</span></li>`;
     }).join('')}</ul></details>`;

@@ -37,28 +37,30 @@ const signed = (n) => (n < 0 ? `−${-n}` : `+${n}`);
 const upTo = (step) => (step.upTo ? '1体まで' : '1体');
 const gainText = (step) => [
     step.bp ? `BP${signed(step.bp)}` : '',
-    step.unblockableBelow ? `BP${step.unblockableBelow}以下のキャラにブロックされない` : '',
+    step.unblockableBelow ? `「BP${step.unblockableBelow}以下のキャラにブロックされない」` : '',
     step.impactPlus ? `インパクト+${step.impactPlus}（なければインパクト${step.impactPlus}）` : '',
     ...keywordList(step.keywords).map(([name]) => name)
 ].filter(Boolean).join('・');
-const limitText = ({ maxBp }) => ({ allyMax: '自分のキャラの最大 BP 以下の', otherAllyMax: '自分のほかのキャラの最大 BP 以下の' }[maxBp] ?? (maxBp === undefined ? '' : `BP${maxBp}以下の`));
+// 退場・手札に戻す相手。「相手の」が条件の持ち主と続けて読まれないように、対象と条件を分ける
+const limitText = ({ maxBp }) => ({ allyMax: 'BP が自分のキャラの最大 BP 以下の', otherAllyMax: 'BP が自分のほかのキャラの最大 BP 以下の' }[maxBp] ?? (maxBp === undefined ? '' : `BP が${maxBp}以下の`));
+const foeFront = (step) => `相手のフロントで、${limitText(step)}キャラを${upTo(step)}`;
 
 const STEP_TEXTS = {
     draw: (step) => `${step.n ?? 1}枚引く`,
     boost(step) {
         if (step.same) return `同じキャラに、この番は ${gainText(step)}`;
         const who = `${step.side === 'foe' ? '相手' : '自分'}の${step.area === 'front' ? 'フロントの' : ''}${step.other ? 'ほかの' : ''}${step.minBp ? `BP${step.minBp}以上の` : ''}キャラ${upTo(step)}`;
-        return `${who}に、この番は ${gainText(step)}`;
+        return step.unblockableBelow ? `${who}に、この番は${gainText(step)}を付ける` : `${who}に、この番は ${gainText(step)}`;
     },
     boostAll: (step) => `今いる自分の${step.trait ? `「${step.trait}」の` : ''}キャラ全部に、この番は ${gainText(step)}`,
     gain: (step) => `この番は ${gainText(step)} を得る`,
-    retire: (step) => `相手のフロントの${limitText(step)}キャラ${upTo(step)}を退場させる`,
-    bounce: (step) => `相手のフロントの${limitText(step)}キャラ${upTo(step)}を手札に戻す${step.orRetireIf ? `（自分の場に「${step.orRetireIf.ally}」がいれば、代わりに退場させる）` : ''}`,
+    retire: (step) => `${foeFront(step)}退場させる`,
+    bounce: (step) => `${foeFront(step)}手札に戻す${step.orRetireIf ? `（自分の場に「${step.orRetireIf.ally}」がいれば、代わりに退場させる）` : ''}`,
     returnAlly: (step) => `必要エナジー${step.maxNeed}以下の自分のほかのキャラ1体を手札に戻す${step.elseSelf ? '（いなければ、この札を戻す）' : ''}`,
     readyAp: (step) => `自分の AP を${step.n}枚まで使える状態に戻す`,
     look(step) {
         const what = step.take.trait ? `「${step.take.trait}」の札` : `${TYPE_NAMES[step.take.type] ?? ''}の札`;
-        return `山札の上から${step.n}枚を見て、${what}を${step.take.upTo}枚まで公開して手札に加え、残りは山札の下へ${step.drawIfName ? `。「${step.drawIfName}」なら1枚引く` : ''}${step.discardIfTaken ? `。加えたら、手札${step.discardIfTaken}枚を場外へ` : ''}`;
+        return `山札の上から${step.n}枚を見て、${what}を${step.take.upTo}枚まで公開して手札に加え、残りは山札の下へ${step.drawIfName ? `。手札に加えたのが「${step.drawIfName}」なら1枚引く` : ''}${step.discardIfTaken ? `。加えたら、手札${step.discardIfTaken}枚を場外へ` : ''}`;
     },
     peek: () => '山札の一番上を見て、上か下に置く',
     recover: (step) => `場外から${COLOR_NAMES[step.color] ?? ''}の${TYPE_NAMES[step.type] ?? '札'}を${step.upTo}枚まで手札に加える`,

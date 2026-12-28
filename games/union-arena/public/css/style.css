@@ -212,6 +212,10 @@ button.card { cursor: pointer; }
     .hand .has-art .k-name { font-size: 10.5px; }
 }
 
+/* 遊び方の一覧の見出し：折れるときは名前の切れ目で。枚数は分けない */
+[data-decks] summary { padding: 8px 0; line-height: 1.35; }
+.deck-count { white-space: nowrap; }
+
 /* 遊び方の一覧の絵 */
 .art-slot { display: block; flex: none; }
 .pile-list .card.has-art { width: 72px; height: 101px; padding: 0; border-top-width: 3px; }
