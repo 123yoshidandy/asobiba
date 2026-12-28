@@ -97,7 +97,11 @@ function strongScore(view, command, p) {
 export function decide(view, level, random) {
     const list = options(view);
     const anyOf = (items) => items[Math.floor(random() * items.length)];
-    if (level === 'easy') return anyOf(list);
+    if (level === 'easy') {
+        // でたらめに打つ。指し方が分からない初心者らしく、探偵と番犬は、ほかに出せる札があれば出さない
+        const rest = view.pending ? list : list.filter(c => !['detective', 'dog'].includes(view.hand[c.index]));
+        return anyOf(rest.length ? rest : list);
+    }
     const p = belief(view);
     if (view.pending) {
         if (level !== 'strong') return anyOf(list);
