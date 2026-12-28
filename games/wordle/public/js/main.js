@@ -873,8 +873,17 @@ function setupTitle() {
 const online = setupOnline({
     onView: applyOnlineView,
     onExit: exitOnline,
+    onFail: unlockPending,
     showMessage
 });
+
+// 送った答えが受け付けられなかったとき、もう一度送れるようにする
+function unlockPending() {
+    if (!state.online?.waiting) return;
+    state.online.waiting = false;
+    document.querySelector('.row.pending')?.classList.remove('pending');
+    updateCurrentRowFocus();
+}
 
 // 自分の答えを送る。公開されるまで、その行は入力できない
 function submitOnline(word) {

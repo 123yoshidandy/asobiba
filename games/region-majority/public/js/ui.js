@@ -216,6 +216,8 @@ export default class UI extends BaseUI {
     // ---- 描く ----
 
     render(fresh) {
+        // 返事がないまま時間切れで届き直したとき（新しい出来事がない）も解く
+        if (!this.controller?.awaitingResponse) this.sent = false;
         if (fresh.length) {
             this.sent = false;
             this.draft = null;

@@ -145,7 +145,8 @@ export default class UI extends BaseUI {
 
     render(fresh) {
         this.queue.push(...fresh.filter(e => e.type === 'shot'));
-        if (fresh.length) this.sent = false;
+        // 返事がないまま時間切れで届き直したとき（新しい出来事がない）も解く
+        if (fresh.length || !this.controller?.awaitingResponse) this.sent = false;
         if (this.queue.length > 4) this.queue = this.queue.slice(-4);
         this.next();
         this.renderStatus();

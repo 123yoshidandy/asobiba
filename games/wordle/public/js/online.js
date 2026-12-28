@@ -24,7 +24,7 @@ export function resultMessage(view, seat) {
     return `${names.join('・')}さんの勝ち！ 正解は ${view.secret}`;
 }
 
-export function setupOnline({ onView, onExit, showMessage }) {
+export function setupOnline({ onView, onExit, onFail, showMessage }) {
     const el = (id) => document.getElementById(id);
     const modal = el('online-modal');
     let net = null;
@@ -63,7 +63,11 @@ export function setupOnline({ onView, onExit, showMessage }) {
             render();
         });
 
-        net.on('error', ({ message }) => showMessage(message));
+        net.on('error', ({ message, code }) => {
+            showMessage(message);
+            // この2つは盤面が届かないので、待ちをここで解く
+            if (code === 'busy' || code === 'internal') onFail?.();
+        });
         net.on('left', reset);
         net.on('connection', (connected) => {
             if (!connected && net.session) showMessage('再接続しています');

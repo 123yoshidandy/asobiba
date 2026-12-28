@@ -240,6 +240,8 @@ class UIController {
             onError: (message) => {
                 // 答えた選択が受け付けられなかったときは、次に届く状態で選択を出し直す
                 this.shownPromptId = null;
+                // 混み合いなどで状態が届かずに断られると、返事待ちのままになるので、ここでも解く
+                this.eventHandler.clearPendingActions();
                 this.showToast(message);
             },
             onExit: () => {
