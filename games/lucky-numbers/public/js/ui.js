@@ -209,12 +209,18 @@ export default class UI {
             },
             onUpdate: show,
             onPending: show, // 操作を送ってから返事が届くまで「送信中…」にする
-            onError: (message) => this.toast(message),
+            onError: (message) => this.onOnlineError(message),
             onExit: () => {
                 this.controller = null;
                 this.showSetup();
             }
         });
+    }
+
+    // 断られた操作は次のビューが届かないので、返事待ちの表示をここで戻す
+    onOnlineError(message) {
+        this.toast(message);
+        if (this.controller?.getView()) this.renderGame();
     }
 
     // ===== ゲーム画面 =====

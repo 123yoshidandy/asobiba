@@ -585,7 +585,7 @@ export default class UI {
                 const net = this.online.controller?.net;
                 if (net) net.cpuStepDelayMs = cpuStepDelayFor(lobby.settings);
             },
-            onError: (message) => this.toast(message),
+            onError: (message) => this.onOnlineError(message),
             onExit: () => {
                 this.controller = null;
                 this.lastView = null;
@@ -594,6 +594,12 @@ export default class UI {
                 this.showSetup();
             }
         });
+    }
+
+    // 断られた操作は次のビューが届かないので、返事待ちの表示をここで戻す
+    onOnlineError(message) {
+        this.toast(message);
+        if (this.controller?.getView()) this.renderGame();
     }
 
     renderStampButtons() {
