@@ -537,21 +537,21 @@ function renderActions() {
     const d = view.decision;
     const who = d ? nameOf(d.seat) : '';
     const doing = d ? { roll: 'ダイスを振っています', buy: 'カードを選んでいます', yield: '東京を明け渡すか考えています', wings: '翼を使うか考えています', psychicProbe: '念力探査を使うか考えています', opportunist: 'カードを買うか考えています', mimic: 'ものまねを選んでいます', metamorph: '変態を使うか考えています', healingRay: '癒しの光線を使っています' }[d.kind] : '';
-    const rapid = me.alive && me.cards.some(id => keyOf(id) === 'rapidHealing') && me.energy >= 2 && me.health < me.maxHealth ? '<button class="chip" data-act="rapidHeal">急速回復（2⚡で+1体力）</button>' : '';
+    const rapid = me.alive && me.cards.some(id => keyOf(id) === 'rapidHealing') && me.energy >= 2 && me.health < me.maxHealth ? '<button class="chip" data-act="rapidHeal">急速回復（2⚡で体力回復）</button>' : '';
     el.innerHTML = `<div class="hint">${escapeHtml(who)}が${doing}</div>${rapid}`;
 }
 
 function renderMyCards() {
     const me = view.players[view.seat];
     const rapid = mine() && me.alive && me.cards.some(id => keyOf(id) === 'rapidHealing') && me.energy >= 2 && me.health < me.maxHealth;
-    $('my-cards').innerHTML = (rapid ? '<button class="chip" data-act="rapidHeal">急速回復（2⚡で+1体力）</button>' : '')
+    $('my-cards').innerHTML = (rapid ? '<button class="chip" data-act="rapidHeal">急速回復（2⚡で体力回復）</button>' : '')
         + (me.cards.length ? me.cards.map(id => `<button class="card-chip ${cardOf(id).kind}" data-mycard="${id}">${cardOf(id).name}${keyOf(id) === 'smokeCloud' ? `（煙${me.smoke}）` : keyOf(id) === 'batteryMonster' ? `（${me.battery}⚡）` : keyOf(id) === 'mimic' && me.mimic ? `→${cardOf(me.mimic.card).name}` : ''}</button>`).join('') : '<span class="muted">カードなし</span>');
 }
 
 // ---------- 判断のダイアログ ----------
 
 // 癒しの光線で、その相手に配れる上限（減っている体力と、払えるエネルギーまで。game.js の validate と同じ）
-const rayLimit = seat => Math.max(0, Math.min(view.players[seat].maxHealth - view.players[seat].health, view.players[seat].energy));
+const rayLimit = seat => Math.max(0, Math.min(view.players[seat].maxHealth - view.players[seat].health, Math.ceil(view.players[seat].energy / 2)));
 
 // 自分が窓で答える判断があるか
 const needsAnswer = () => {

@@ -185,7 +185,7 @@ export function chooseCommand(view, cfg = LEVELS.normal, random = viewRandom(vie
                 let left = d.hearts;
                 d.targets.forEach(t => {
                     const p = view.players[t];
-                    const k = Math.min(left, p.maxHealth - p.health, p.energy);
+                    const k = Math.min(left, p.maxHealth - p.health, Math.ceil(p.energy / 2));
                     if (k > 0) { give[t] = k; left -= k; }
                 });
             }

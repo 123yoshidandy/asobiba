@@ -24,12 +24,17 @@ const EVENT_KEEP = 200;
 // ものまねで写せないカード（カードの上に載せる数を持つもの。写したときの扱いが決まっていないため）
 export const NOT_MIMICABLE = ['mimic', 'smokeCloud', 'batteryMonster'];
 
+// 規則の版（版のない記録は 1）。2：癒しの光線の支払い・捨てたカードの煙と電池・「もっと大きく」を失ったときの体力・
+// 狂乱と時間停止の重なり・急速回復と再生の重なり・ものまねで選び直した巨大な脳を、カードの文に合わせた
+export const RULES_VERSION = 2;
+
 export default class Game {
     // players: [{ name, isCPU }] / options: { seed, cpuLevel }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は ${MIN_PLAYERS}〜${MAX_PLAYERS} 人です`);
         const seed = (options.seed ?? createSeed()) >>> 0;
-        this.options = { ...options, seed };
+        this.options = { ...options, seed, rules: options.rules ?? RULES_VERSION };
+        this.owed = [];
         this.random = createRandom(seed);
         const monsters = shuffle([...MONSTERS], this.random).slice(0, players.length);
         this.players = players.map((p, id) => ({
@@ -56,7 +61,7 @@ export default class Game {
     }
 
     static replay(players, options, commands) {
-        const game = new Game(players, options);
+        const game = new Game(players, { ...options, rules: options.rules ?? 1 });
         commands.forEach(({ seat, command }, i) => {
             if (!game.applyCommand(seat, command)) throw new Error(`記録の ${i} 番目の操作を再現できません：${game.lastError}`);
         });
@@ -97,6 +102,12 @@ export default class Game {
 
     maxHealth(seat) {
         return MAX_HEALTH + 2 * this.count(seat, 'evenBigger');
+    }
+
+    // 「もっと大きく」を失ったら、体力は新しい上限まで下がる
+    clampHealth() {
+        if (this.options.rules < 2) return;
+        this.players.forEach(p => { p.health = Math.min(p.health, this.maxHealth(p.id)); });
     }
 
     alive() {
@@ -186,11 +197,16 @@ export default class Game {
         // 急速回復：体力が 0 になるなら、エネルギーで回復して防ぐ（持ち主に得なので自動で使う）
         while (p.health <= 0 && this.has(seat, 'rapidHealing') && p.energy >= 2) {
             p.energy -= 2;
-            p.health += 1;
+            p.health += this.rapidAmount(seat);
             this.addEvent({ type: 'rapidHeal', seat });
         }
         if (p.health <= 0) this.knockOut(seat);
         return amount;
+    }
+
+    // 急速回復の 1 回で戻る体力（再生があれば、さらに 1）
+    rapidAmount(seat) {
+        return 1 + (this.options.rules >= 2 ? this.count(seat, 'regeneration') : 0);
     }
 
     knockOut(seat) {
@@ -208,7 +224,9 @@ export default class Game {
             p.health = MAX_HEALTH;
             p.poison = 0;
             p.shrink = 0;
+            if (this.options.rules >= 2) { p.smoke = 0; p.battery = 0; }
             this.leaveTokyo(seat);
+            this.clampHealth();
             this.addEvent({ type: 'reborn', seat });
             return;
         }
@@ -216,6 +234,7 @@ export default class Game {
         this.discardPile.push(...p.cards.splice(0));
         p.mimic = null;
         this.leaveTokyo(seat);
+        this.clampHealth();
         // 生き残りが 4 体以下になったら、東京湾は使わない
         if (!this.bayInUse() && this.tokyo.bay !== null) {
             const s = this.tokyo.bay;
@@ -624,6 +643,10 @@ export default class Game {
         this.discardPile.push(id);
         if (p.mimic && p.mimic.card === id) p.mimic = null;
         this.players.forEach(o => { if (o.mimic && o.mimic.card === id) o.mimic = null; });
+        // 載せていた煙・エネルギーも、カードと一緒になくなる
+        if (this.options.rules >= 2 && key === 'smokeCloud') p.smoke = 0;
+        if (this.options.rules >= 2 && key === 'batteryMonster') p.battery = 0;
+        this.clampHealth();
         this.addEvent({ type: 'discardCard', seat, card: id });
     }
 
@@ -656,8 +679,20 @@ export default class Game {
     nextTurn() {
         const seat = this.current;
         const p = this.players[seat];
-        // 狂乱・時間停止：もう 1 回手番（時間停止はダイスが 1 つ減る）
-        if (p.alive && (this.turn.frenzy || this.turn.freezeTime)) {
+        // 狂乱・時間停止：もう 1 回手番（時間停止はダイスが 1 つ減る）。重なったら、それぞれ 1 回ずつ（狂乱が先）
+        if (this.options.rules >= 2) {
+            if (p.alive) {
+                if (this.turn.freezeTime) this.owed.push({ reason: 'freezeTime', lessDice: this.turn.lessDice + 1 });
+                if (this.turn.frenzy) this.owed.unshift({ reason: 'frenzy', lessDice: 0 });
+                const extra = this.owed.shift();
+                if (extra) {
+                    this.addEvent({ type: 'extraTurn', seat, reason: extra.reason });
+                    this.startTurn({ lessDice: extra.lessDice });
+                    return;
+                }
+            }
+            this.owed = [];
+        } else if (p.alive && (this.turn.frenzy || this.turn.freezeTime)) {
             const lessDice = this.turn.freezeTime && !this.turn.frenzy ? this.turn.lessDice + 1 : 0;
             this.addEvent({ type: 'extraTurn', seat, reason: this.turn.frenzy ? 'frenzy' : 'freezeTime' });
             this.startTurn({ lessDice });
@@ -737,7 +772,8 @@ export default class Game {
                     const t = Number(s);
                     if (!d.targets.includes(t) || !Number.isInteger(k) || k < 0) return '分け方が正しくありません';
                     if (k > this.maxHealth(t) - this.players[t].health) return '回復しすぎです';
-                    if (k > this.players[t].energy) return '相手のエネルギーが足りません';
+                    // 相手は 1 体力につき 2 エネルギー（最後の 1 つなら 1 エネルギー）
+                    if (k > (this.options.rules >= 2 ? Math.ceil(this.players[t].energy / 2) : this.players[t].energy)) return '相手のエネルギーが足りません';
                     total += k;
                 }
                 return total <= d.hearts ? null : 'ハートが足りません';
@@ -777,7 +813,7 @@ export default class Game {
         const step = this.steps[0];
         if (command.type === 'rapidHeal') {
             p.energy -= 2;
-            p.health += 1;
+            p.health = Math.min(this.maxHealth(seat), p.health + this.rapidAmount(seat));
             this.addEvent({ type: 'rapidHeal', seat });
             return;
         }
@@ -842,6 +878,7 @@ export default class Game {
                     p.energy -= cost;
                     owner.energy += cost;
                     owner.cards.splice(owner.cards.indexOf(command.card), 1);
+                    this.clampHealth();
                     if (owner.mimic) owner.mimic = keyOf(command.card) === 'mimic' ? null : owner.mimic;
                     this.players.forEach(o => { if (o.mimic?.card === command.card) o.mimic = null; });
                     // 載せていたもの（煙・電池）は、持ち主と一緒に移らない
@@ -923,6 +960,11 @@ export default class Game {
                         p.energy -= 1;
                         p.mimic = { ...command.target };
                         this.addEvent({ type: 'mimic', seat, target: p.mimic });
+                        if (this.options.rules >= 2) {
+                            // 振る前なので、振り直しの回数を数え直す
+                            this.turn.rerollsLeft = 2 + this.count(seat, 'giantBrain');
+                            this.clampHealth();
+                        }
                     }
                 } else {
                     p.mimic = command.target ? { ...command.target } : null;

@@ -324,3 +324,53 @@ describe('使い捨てのカード', () => {
         expect(f.decision.kind).toBe('roll');
     });
 });
+
+describe('カードの文どおりの重なりと後始末', () => {
+    it('癒しの光線：3 エネルギーの相手は、2 体力まで回復でき、3 エネルギーを払う', () => {
+        const g = gameAt(3, 0, { setup: g2 => { g2.tokyo.city = 0; give(g2, 0, 'healingRay'); g2.players[1].health = 4; g2.players[1].energy = 3; } });
+        resolveWith(g, ['heart', 'heart', 'heart', '1', '2', '3']);
+        expect(g.applyCommand(0, { type: 'healingRay', give: { 1: 3 } })).toBe(false);
+        expect(g.applyCommand(0, { type: 'healingRay', give: { 1: 2 } })).toBe(true);
+        expect(g.players[1].energy).toBe(0);
+    });
+
+    it('煙幕を捨てると、載せていた煙もなくなる', () => {
+        const g = gameAt(3, 0, { setup: g2 => { g2.tokyo.city = 1; give(g2, 0, 'metamorph', 'smokeCloud'); g2.players[0].smoke = 3; } });
+        resolveWith(g, NOTHING);
+        answerAll(g, { metamorph: () => ({ type: 'metamorph', cards: ['smokeCloud'] }) });
+        expect(g.players[0].smoke).toBe(0);
+    });
+
+    it('もっと大きくを捨てると、体力は 10 まで下がる', () => {
+        const g = gameAt(3, 0, { setup: g2 => { g2.tokyo.city = 1; give(g2, 0, 'metamorph', 'evenBigger'); g2.players[0].health = 12; } });
+        resolveWith(g, NOTHING);
+        answerAll(g, { metamorph: () => ({ type: 'metamorph', cards: ['evenBigger'] }) });
+        expect(g.players[0].health).toBe(10);
+    });
+
+    it('狂乱と時間停止が重なったら、追加の手番は 2 回', () => {
+        const g = gameAt(3, 0, { setup: g2 => { g2.tokyo.city = 1; give(g2, 0, 'freezeTime'); g2.players[0].energy = 7; g2.market[0] = 'frenzy'; } });
+        resolveWith(g, ['1', '1', '1', '2', '3', 'energy']);
+        expect(g.applyCommand(0, { type: 'buy', card: 'frenzy' })).toBe(true);
+        expect(g.applyCommand(0, { type: 'endBuy' })).toBe(true);
+        expect([g.current, g.dice.length]).toEqual([0, 6]);
+        resolveWith(g, NOTHING);
+        expect(g.applyCommand(0, { type: 'endBuy' })).toBe(true);
+        expect([g.current, g.dice.length]).toEqual([0, 5]);
+    });
+
+    it('急速回復にも、再生の +1 が付く', () => {
+        const g = gameAt(3, 0, { setup: g2 => { give(g2, 0, 'rapidHealing', 'regeneration'); g2.players[0].health = 5; g2.players[0].energy = 2; } });
+        expect(g.applyCommand(0, { type: 'rapidHeal' })).toBe(true);
+        expect(g.players[0].health).toBe(7);
+    });
+
+    it('ものまねを巨大な脳に選び直したら、その番から振り直しが増える', () => {
+        const g = gameAt(3, 0, { setup: g2 => { give(g2, 0, 'mimic'); give(g2, 1, 'giantBrain'); g2.players[0].energy = 1; } });
+        g.decision = null;
+        g.startTurn({ fresh: true });
+        g.run();
+        expect(g.applyCommand(0, { type: 'mimic', target: { seat: 1, card: 'giantBrain' } })).toBe(true);
+        expect(g.turn.rerollsLeft).toBe(3);
+    });
+});
