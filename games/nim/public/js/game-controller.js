@@ -39,7 +39,7 @@ class LocalGameController {
             : new Game(setup.players, setup.options);
         this.humanSeat = this.game.players.findIndex(p => !p.isCPU);
         this.cpuWait = null;
-        this.recorded = this.game.isOver();
+        this.recorded = setup.recorded === true || this.game.isOver();
         this.save();
     }
 
@@ -136,7 +136,8 @@ class LocalGameController {
     }
 
     save() {
-        saveSlot.save(this.game, { level: this.level });
+        // 記録したあとに待ったで戻した対局は、印も残す（読み込み直して打ち直しても、数え直さない）
+        saveSlot.save(this.game, { level: this.level, ...(this.recorded && !this.game.isOver() && { recorded: true }) });
         if (this.game.isOver() && !this.recorded) {
             this.recorded = true;
             const { rule, piles, layout, limit } = this.game.options;
