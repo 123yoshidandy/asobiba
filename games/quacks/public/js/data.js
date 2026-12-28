@@ -36,7 +36,7 @@ export const INGREDIENTS = {
     R: { name: 'ベニテングダケ', short: '赤', costs: { 1: 6, 2: 10, 4: 16 }, effect: '鍋のカボチャが1〜2つなら1マス、3つ以上なら2マス余分に進みます' },
     Y: { name: 'マンドラゴラ', short: '黄', costs: { 1: 8, 2: 12, 4: 18 }, from: 2, effect: 'すぐ前が白なら、その白を袋に戻せます' },
     P: { name: 'ゴースト', short: '紫', costs: { 1: 9 }, from: 3, effect: '鍋の数で：1つは1点、2つは1点とルビー、3つ以上は2点としずく1マス' },
-    K: { name: 'ドクロガ', short: '黒', costs: { 1: 10 }, effect: '両どなりと数を比べ、片方より多ければしずく1マス、両方より多ければルビーも' }
+    K: { name: 'ドクロガ', short: '黒', costs: { 1: 10 }, effect: '両どなりと数を比べ、片方より多ければしずく1マス、両方より多ければルビーも（2人なら、相手と同じ数でもしずく1マス、多ければルビーも）' }
 };
 export const COLORS = Object.keys(INGREDIENTS);
 export const BUYABLE = ['O', 'K', 'G', 'R', 'B', 'Y', 'P'];
