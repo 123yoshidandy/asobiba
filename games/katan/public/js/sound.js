@@ -37,7 +37,8 @@ export function unlockSound() {
     if (!isSoundOn()) return;
     try {
         context ??= new (window.AudioContext || window.webkitAudioContext)();
-        if (context.state === 'suspended') context.resume();
+        // iPhone は、画面のロックや着信のあと interrupted になることもある。running でなければ再開する
+        if (context.state !== 'running') context.resume()?.catch?.(() => {});
     } catch {
         context = null;
     }
