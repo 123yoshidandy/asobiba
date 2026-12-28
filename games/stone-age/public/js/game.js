@@ -304,7 +304,7 @@ export default class Game {
 
     check_resolve(seat, { place }) {
         if (this.phase !== 'action' || this.pending) return '今はその操作はできません';
-        if (typeof place !== 'string' || !this.placed[seat][place]) return 'そこには置いていません';
+        if (typeof place !== 'string' || !Object.hasOwn(this.placed[seat], place)) return 'そこには置いていません';
         return {
             recorded: { type: 'resolve', place },
             run: () => {

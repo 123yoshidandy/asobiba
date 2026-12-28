@@ -535,3 +535,13 @@ describe('終わり', () => {
         expect(tie.winners).toEqual([0, 1]);
     });
 });
+
+describe('解決する場所', () => {
+    it('置いていない名前は断る', () => {
+        const game = newGame(2);
+        game.phase = 'action';
+        game.placed[0] = { forest: 1 };
+        expect(game.applyCommand(0, resolve('__proto__'))).toBe(false);
+        expect(game.applyCommand(0, resolve('constructor'))).toBe(false);
+    });
+});
