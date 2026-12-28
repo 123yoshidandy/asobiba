@@ -24,6 +24,7 @@ import { EXTRA_RULES, extraWholeText } from './cards/attack-extra.js';
 import { ATTACK_OVERRIDES as OVERRIDES_BASE } from './cards/attack-overrides.js';
 import { ATTACK_OVERRIDES as OVERRIDES_A } from './cards/attack-overrides-a.js';
 import { ATTACK_OVERRIDES as OVERRIDES_B } from './cards/attack-overrides-b.js';
+import { TEXT_ATTACKS } from './cards/attack-overrides-c.js';
 import { ATTACK_OVERRIDES as OVERRIDES_V } from './cards/attack-overrides-v.js';
 import { ABILITY_EFFECTS as ABILITIES_BASE } from './cards/ability-effects.js';
 import { ABILITY_EFFECTS as ABILITIES_A } from './cards/abilities/abilities-a.js';
@@ -112,7 +113,8 @@ function buildAttack(card, attack) {
     const vstarPower = isVstarPowerText(attack.text);
     if (!attack.text) return { ...attack, supported: true };
     // 追加分の読み替え（attack-extra.js）は、元の読み替えに失敗したワザだけに使う
-    const compiled = compileAttackText(attack.text) ?? extraWholeText(attack.text) ?? compileAttackText(attack.text, EXTRA_RULES);
+    const compiled = compileAttackText(attack.text) ?? extraWholeText(attack.text) ?? compileAttackText(attack.text, EXTRA_RULES)
+        ?? TEXT_ATTACKS[attack.text.replace(/\s/g, '')];
     return compiled ? { ...attack, ...compiled, vstarPower, supported: true } : { ...attack, vstarPower, supported: false };
 }
 
