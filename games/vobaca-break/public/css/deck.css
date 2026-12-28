@@ -45,8 +45,8 @@ dialog.deck-screen { width: 100%; max-width: 760px; height: 100%; height: 100dvh
 .dk-text { text-align: left; line-height: 1.6; }
 .dk-big { display: flex; justify-content: center; }
 .dk-big > .card { width: 96px; height: 96px; }
-.art-on .dk-big > .card { display: none; }
-.art-on .dk-big > .art { width: min(180px, 30dvh); max-width: 60%; border-radius: 8px; }
+:root .dk-big:where(:has(> .art.ready)) > .card { display: none; }
+:root .dk-big > .art.ready { width: min(180px, 30dvh); max-width: 60%; border-radius: 8px; }
 /* 低い画面でも、枚数を変えるボタンと閉じるボタンは見える所に残す */
 .dk-panel > .dk-new { position: sticky; bottom: -12px; margin: 0 -12px -12px; padding: 8px 12px 12px; background: var(--bg2); }
 /* 札の中の小さい字も12px以上にする */

@@ -1,9 +1,10 @@
 /**
  * 遊び方の図：画面と同じ札（art.js）で、小さな場面を描く。数は、カードの表から計算する
- * カードの一覧（data-deck）も、同じ表から作る
+ * 用意されたデッキの札の一覧（data-decks）も、同じ表から作る
  */
 
-import { CARDS, DECKS, POINT, codeOf } from './cards.js';
+import { CARDS, DECKS, DECK_KEYS, POINT, codeOf } from './cards.js';
+import { presetCards } from './deck-rules.js';
 import { cardHtml } from './art.js';
 import { listItem } from './board.js';
 
@@ -25,8 +26,12 @@ export function renderHelpPictures(root = document) {
         el.classList.add('pic');
         el.innerHTML = SCENES[el.dataset.pic]();
     });
-    root.querySelectorAll('[data-deck]').forEach(el => {
-        const { from, size } = DECKS[el.dataset.deck];
-        el.innerHTML = `<ul class="pile-list">${CARDS.slice(from, from + size).map(c => listItem(c.code, `<b>${c.name}</b>（${c.count}枚）`)).join('')}</ul>`;
+    // デッキは増えるので、学校ごとに閉じておき、開いて見る
+    root.querySelectorAll('[data-decks]').forEach(el => {
+        el.innerHTML = DECK_KEYS.map(key => {
+            const rows = Object.entries(presetCards(key)).map(([no, count]) => [codeOf(no), count]).sort((a, b) => a[0] - b[0])
+                .map(([code, count]) => listItem(code, `<b>${CARDS[code].name}</b>（${count}枚）`)).join('');
+            return `<details class="deck-list"><summary>${DECKS[key].name}</summary><ul class="pile-list">${rows}</ul></details>`;
+        }).join('');
     });
 }

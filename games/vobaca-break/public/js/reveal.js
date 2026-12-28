@@ -4,7 +4,7 @@
  * 出している間は Motion に数えさせて、CPU の次の手を待たせる（操作は止めない）
  */
 
-import { AREA_NAMES, CARDS, POINT, nameOf, skillTextOf } from './cards.js';
+import { AREA_NAMES, CARDS, DECKS, POINT, nameOf, skillTextOf } from './cards.js';
 import { cardHtml } from './art.js';
 import { artHtml } from './card-art.js';
 import * as Motion from './motion/motion.js';
@@ -43,7 +43,7 @@ export function revealHtml(play, who) {
     const names = cards.map(code => (kind === 'enter' ? `${nameOf(code)} <em>${POINT[area][code]}</em>` : nameOf(code))).join('・');
     const text = kind === 'enter' ? '' : skillTextOf(cards[0]);
     return `<div class="rv-panel ${CARDS[cards[0]].team} ${kind}">
-        <p class="rv-head"><b class="ellipsis">${who}</b><span>${KIND_NAMES[kind]}・${where}</span></p>
+        <p class="rv-head"><b class="ellipsis">${who}</b><span class="team ${CARDS[cards[0]].team}">${DECKS[CARDS[cards[0]].team]?.short ?? ''}</span><span>${KIND_NAMES[kind]}・${where}</span></p>
         <div class="rv-arts ${cards.length > 1 ? 'many' : ''}">${arts}</div>
         <p class="rv-name">${names}</p>${text ? `<p class="rv-text">${text}</p>` : ''}</div>`;
 }

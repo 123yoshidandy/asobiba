@@ -3,7 +3,7 @@
  * カードの絵が読めたときは、札の下地に公式の画像を重ねる（card-art.js）
  */
 
-import { AREAS, AREA_LETTERS, AREA_NAMES, CARDS } from './cards.js';
+import { AREAS, AREA_LETTERS, AREA_NAMES, CARDS, DECKS } from './cards.js';
 import { artHtml } from './card-art.js';
 
 const pointText = (value) => (value === null ? '－' : String(value));
@@ -11,8 +11,9 @@ const pointText = (value) => (value === null ? '－' : String(value));
 // 読み上げ用：名前と、段ごとの数
 export function cardLabel(code) {
     const c = CARDS[code];
-    if (c.event) return `イベント ${c.name}（${c.timing.map(t => AREA_NAMES[t]).join('・')}で使う）`;
-    return `${c.name} ${AREAS.map((area, i) => `${AREA_NAMES[area]}${pointText(c.points[i])}`).join('、')}${c.skill ? '、スキルあり' : ''}`;
+    const school = DECKS[c.team]?.short ?? '';
+    if (c.event) return `イベント ${c.name}（${c.timing.map(t => AREA_NAMES[t]).join('・')}で使う）${school}`;
+    return `${c.name} ${school} ${AREAS.map((area, i) => `${AREA_NAMES[area]}${pointText(c.points[i])}`).join('、')}${c.skill ? '、スキルあり' : ''}`;
 }
 
 // focus：今の段。その段の数を目立たせる
@@ -20,8 +21,8 @@ export function cardHtml(code, { cls = '', attrs = '', tag = 'span', focus = '',
     const c = CARDS[code];
     const type = tag === 'button' ? 'type="button"' : 'role="img"';
     const body = c.event
-        ? `<span class="k-name ellipsis">${c.short}</span><span class="k-event">イベント</span><span class="k-timing">${c.timing.map(t => AREA_NAMES[t]).join('・')}</span>`
-        : `<span class="k-name ellipsis">${c.short}</span><span class="k-pos">${c.position}${c.skill ? '<i class="k-skill">★</i>' : ''}</span>
+        ? `<span class="k-name ellipsis">${c.short}</span><span class="k-school">${DECKS[c.team]?.short ?? ''}</span><span class="k-event">イベント</span><span class="k-timing">${c.timing.map(t => AREA_NAMES[t]).join('・')}</span>`
+        : `<span class="k-name ellipsis">${c.short}</span><span class="k-pos">${c.position}${c.skill ? '<i class="k-skill">★</i>' : ''}</span><span class="k-school">${DECKS[c.team]?.short ?? ''}</span>
             <span class="k-points">${AREAS.map((area, i) => `<span class="${area === focus ? 'on' : ''}"><i>${AREA_LETTERS[area]}</i><b>${pointText(c.points[i])}</b></span>`).join('')}</span>`;
     return `<${tag} ${type} class="card ${c.team} ${c.event ? 'event' : ''} ${cls}" ${attrs} aria-label="${cardLabel(code)}">${artHtml(code)}${order ? `<em class="k-order">${order}</em>` : ''}${body}</${tag}>`;
 }
