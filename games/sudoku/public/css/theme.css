@@ -18,3 +18,10 @@
 .row:has(#variant) .row-label { display: none; }
 #variant { flex-wrap: wrap; border-radius: 16px; }
 #variant button { flex: 1 0 16%; padding: 0; font-size: 12px; }
+
+/* 背の低い横向きのタイトル：飾りを隠し、間を詰めて、開始のボタンまで1画面に収める */
+@media (orientation: landscape) and (max-height: 500px) {
+    #screen-title .title-art { display: none; }
+    #screen-title { gap: 8px; }
+    #screen-title .panel { gap: 8px; padding: 10px 14px; }
+}
