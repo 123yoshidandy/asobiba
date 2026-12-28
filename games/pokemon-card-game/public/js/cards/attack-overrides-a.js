@@ -17,7 +17,7 @@
  *   - メガリザードンXex/インフェルノX は、M2-116 の文から [R] が抜けている。M2a-223 の文で [R] と確かめられるので、名前で引いて、どちらも炎エネルギーにする
  */
 
-import { chooseEnergyUnits, needsUnitChoice } from './attack-effects.js';
+import { chooseEnergyUnits, needsUnitChoice, cpuSmart, cpuShouldRetire } from './attack-effects.js';
 
 // 相手のポケモンに、ワザの効果を与えられるか（「ワザの効果を受けない」と、相手の効果を受けない特性・スタジアムなど）
 //   kind は game.canAffect の effectKind（'counters' 'switch' 'energy' 'devolve' 'moveCounters' 'other' など）。自分のポケモンなら、いつも true
@@ -1818,7 +1818,7 @@ export const ATTACK_OVERRIDES = {
                 player,
                 title: 'このポケモンを手札にもどしますか？（ポケモン以外のカードはトラッシュ）',
                 purpose: 'optional-return',
-                cpuAnswer: () => false,
+                cpuAnswer: () => cpuSmart(game, player) && cpuShouldRetire(game, player, attacker),
                 callback: yes => {
                     if (!yes || !game.inPlay(player).includes(attacker)) return;
                     if (game.hookAny('blockReturnToHand', attacker)) {

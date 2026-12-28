@@ -96,8 +96,72 @@ export const needsUnitChoice = (game, pokemon, type) => (type
     ? game.followsCardDetails && game.energiesOfType(pokemon, type).some(inst => game.energyUnitsOfType(pokemon, [type], [inst]) > 1)
     : game.followsCardReview && [pokemon].flat().some(pk => pk.energies.some(inst => game.energyUnits(pk, [inst]).length > 1)));
 
+// ===== CPU の使いどころ（見えているもの：場・自分の手札・トラッシュ。山札は、入っているカードの種類だけで、並びは見ない） =====
+
+// 使いどころを考える CPU か（「やさしい」は、これまでどおり）
+export const cpuSmart = (game, player) => game.level !== 'easy';
+
+// 今のエネルギーより extra 個少なくても払えるワザがあるか（extra：これからつけられる数）
+export const cpuReady = (game, pokemon, extra = 0) => Boolean(pokemon) && game.attacksOf(pokemon).some(attack => {
+    const cost = game.attackCost(pokemon, attack);
+    return game.canPayCost(pokemon, cost.slice(0, Math.max(0, cost.length - extra)));
+});
+
+// 払えるワザのうち、いちばん大きいダメージ（ダメージのないワザは 1。払えるワザがなければ 0）
+export const cpuBestDamage = (game, pokemon) => game.attacksOf(pokemon).reduce((best, attack) => (
+    game.canPayCost(pokemon, game.attackCost(pokemon, attack)) ? Math.max(best, attack.damage || 1) : best), 0);
+
+// sources（エネルギーをはがす元の組。組ごとに別に考える）から2個までを target に移して、ワザがよくなる移し方
+export function cpuEnergyMove(game, target, sources) {
+    if (!target) return null;
+    const now = cpuBestDamage(game, target);
+    let best = null;
+    sources.forEach(group => {
+        const entries = group.flatMap(pokemon => pokemon.energies.map(inst => ({ pokemon, inst, units: game.energyTotal({ ...pokemon, energies: [inst] }) })));
+        entries.forEach((first, i) => {
+            [[first], ...entries.slice(i + 1).filter(second => first.units + second.units <= 2).map(second => [first, second])].forEach(chosen => {
+                const gain = cpuBestDamage(game, { ...target, energies: [...target.energies, ...chosen.map(entry => entry.inst)] }) - now;
+                if (gain <= 0 || (best && (gain < best.gain || (gain === best.gain && chosen.length >= best.insts.length)))) return;
+                best = { gain, source: chosen[0].pokemon, insts: chosen.map(entry => entry.inst) };
+            });
+        });
+    });
+    return best;
+}
+
+// 次の相手の番に、バトルポケモンが受けそうなダメージ（相手のエネルギーは1つ増えるとして見る）
+export function cpuThreat(game, player) {
+    const enemy = game.opponentOf(player).active;
+    const mine = player.active;
+    if (!enemy || !mine) return 0;
+    const types = game.typesOf(enemy);
+    const weakness = game.weaknessOf(mine);
+    const resistance = game.topCard(mine).resistance;
+    return game.attacksOf(enemy).reduce((best, attack) => {
+        const cost = game.attackCost(enemy, attack);
+        if (!attack.damage || !game.canPayCost(enemy, cost.slice(0, Math.max(0, cost.length - 1)))) return best;
+        const damage = attack.damage * (types.includes(weakness) ? 2 : 1) - (types.includes(resistance) ? 30 : 0);
+        return Math.max(best, damage);
+    }, 0);
+}
+
+// ダメージを amount 減らせば、バトルポケモンがきぜつせずにすむ見込みか
+export function cpuGuardSaves(game, player, amount) {
+    if (!player.active) return false;
+    const rest = game.maxHp(player.active) - player.active.damage;
+    const threat = cpuThreat(game, player);
+    return threat >= rest && threat - amount < rest;
+}
+
+// ダメージが半分以上たまっていて、代わりに出すポケモンがいる（手札や山札にもどせば、サイドを取られずにすむ）
+export const cpuShouldRetire = (game, player, pokemon) => pokemon.damage * 2 >= game.maxHp(pokemon)
+    && game.inPlay(player).some(other => other !== pokemon && cpuReady(game, other, 1));
+
+// トラッシュにあってこそ使えるカードか
+export const cpuUsableFromDiscard = card => Boolean(card.fromDiscard ?? card.ability?.fromDiscard);
+
 // 「count 個まで」：count 個ぶんを超えないように1つずつ選ぶ（やめてもよい。最初の1つは、count 個より多いぶんの札でもよい）
-export function chooseEnergyUpTo(game, pokemon, { count, chooser, title, purpose, done }) {
+export function chooseEnergyUpTo(game, pokemon, { count, chooser, title, purpose, done, cpu = () => 0 }) {
     const list = [pokemon].flat();
     const units = inst => game.energyUnits(list.find(pk => pk.energies.includes(inst)) ?? list[0], [inst]).length;
     const chosen = [];
@@ -115,7 +179,8 @@ export function chooseEnergyUpTo(game, pokemon, { count, chooser, title, purpose
             max: 1,
             title: `${title}（あと${rest}個まで）`,
             purpose,
-            cpuAnswer: () => [0],
+            // cpu は、選ぶ札の番号（-1 なら、ここでやめる）
+            cpuAnswer: () => (cpu(cards) < 0 ? [] : [cpu(cards)]),
             callback: ([inst]) => {
                 if (!inst) {
                     done(chosen);
@@ -1026,7 +1091,7 @@ rule(/^(のぞむなら、)?このポケモンと、ついているすべての�
         shuffleIntoDeck(game, attacker);
         return;
     }
-    game.promptConfirm({ player, title: 'このポケモンを山札にもどしますか？', purpose: 'optional-return', cpuAnswer: () => false, callback: yes => { if (yes) shuffleIntoDeck(game, attacker); } });
+    game.promptConfirm({ player, title: 'このポケモンを山札にもどしますか？', purpose: 'optional-return', cpuAnswer: () => cpuSmart(game, player) && cpuShouldRetire(game, player, attacker), callback: yes => { if (yes) shuffleIntoDeck(game, attacker); } });
 }));
 rule(/^相手のベンチポケモンを(\d+)匹選び、そのポケモンと、ついているすべてのカードを、山札にもどして切る$/, m => after(ctx => {
     const { game, player, opponent } = ctx;

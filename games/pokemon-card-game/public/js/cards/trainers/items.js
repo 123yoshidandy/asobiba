@@ -12,6 +12,7 @@
  */
 
 import { shuffle } from '../../random.js';
+import { cpuSmart, cpuBestDamage } from '../attack-effects.js';
 
 const isBasicEnergy = (card, type) => card.kind === 'energy' && card.basic && (!type || card.energyType === type);
 const isSpecialEnergy = card => card.kind === 'energy' && !card.basic;
@@ -629,6 +630,13 @@ export const TRAINER_EFFECTS = {
                 max,
                 title: '相手のベンチに出すたねポケモンを選ぶ',
                 purpose: 'festival-flute',
+                // CPU は、今のワザできぜつさせられるポケモンを1匹だけ出す（ボスの指令で呼び出すため）
+                ...(cpuSmart(game, player) ? { cpuAnswer: (g, prompt) => {
+                    const reach = cpuBestDamage(g, player.active);
+                    const index = prompt.cards.map((inst, i) => i).filter(i => g.cardOf(prompt.cards[i]).hp <= reach)
+                        .sort((a, b) => (g.cardOf(prompt.cards[b]).rule ? 1 : 0) - (g.cardOf(prompt.cards[a]).rule ? 1 : 0))[0];
+                    return index === undefined ? [] : [index];
+                } } : {}),
                 callback: selected => {
                     selected.forEach(inst => {
                         game.removeCard(opponent.deck, inst);
@@ -639,7 +647,13 @@ export const TRAINER_EFFECTS = {
                 }
             });
         },
-        cpuWants: () => false
+        cpuWants: (game, player) => {
+            const opponent = game.opponentOf(player);
+            // ボスの指令を、この番に使えて、呼び出したポケモンを攻撃できるときだけ
+            return cpuSmart(game, player) && game.turn > 1 && !game.turnState.supporterPlayed
+                && player.hand.some(inst => game.cardName(inst) === 'ボスの指令')
+                && opponent.bench.length < game.benchLimit(opponent) && cpuBestDamage(game, player.active) >= 60;
+        }
     },
 
     // ===== 回復 =====

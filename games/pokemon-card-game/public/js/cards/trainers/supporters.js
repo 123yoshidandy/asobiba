@@ -14,7 +14,7 @@
  */
 
 import { CATALOG } from '../catalog.js';
-import { needsUnitChoice, chooseEnergyUpTo } from '../attack-effects.js';
+import { needsUnitChoice, chooseEnergyUpTo, cpuSmart, cpuEnergyMove } from '../attack-effects.js';
 
 // ===== カードの判定 =====
 
@@ -1150,9 +1150,12 @@ export const TRAINER_EFFECTS = {
             player.bench.forEach(pokemon => pokemon.energies.forEach(inst => owners.set(inst, pokemon)));
             const energies = [...owners.keys()];
             const holders = player.bench.filter(pokemon => pokemon.energies.length > 0);
+            // CPU は、バトルポケモンのワザがよくなる札を移す
+            const plan = cpuSmart(game, player) ? cpuEnergyMove(game, player.active, [holders]) : null;
             if (needsUnitChoice(game, holders, null)) {
                 chooseEnergyUpTo(game, holders, {
                     count: 2, chooser: player, title: 'バトルポケモンにつけ替えるエネルギーを選ぶ', purpose: 'supporter-move-energy',
+                    ...(plan ? { cpu: cards => cards.findIndex(inst => plan.insts.includes(inst)) } : {}),
                     done: selected => selected.forEach(inst => game.moveEnergy(owners.get(inst), player.active, inst))
                 });
                 return;
@@ -1164,11 +1167,13 @@ export const TRAINER_EFFECTS = {
                 max: Math.min(2, energies.length),
                 title: 'バトルポケモンにつけ替えるエネルギーを2個まで選ぶ',
                 purpose: 'supporter-move-energy',
-                cpuAnswer: cpuFirst,
+                cpuAnswer: plan ? () => plan.insts.map(inst => energies.indexOf(inst)).sort((a, b) => a - b) : cpuFirst,
                 callback: selected => selected.forEach(inst => game.moveEnergy(owners.get(inst), player.active, inst))
             });
         },
-        cpuWants: (game, player) => !canAttackNow(game, player) && player.bench.some(pokemon => pokemon.energies.length > 0)
+        cpuWants: (game, player) => (cpuSmart(game, player)
+            ? Boolean(cpuEnergyMove(game, player.active, [player.bench]))
+            : !canAttackNow(game, player) && player.bench.some(pokemon => pokemon.energies.length > 0))
     },
 
     // ===== 回復 =====

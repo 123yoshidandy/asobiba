@@ -19,7 +19,7 @@ import {
     movableFromDiscard, searchToHand, searchGroupsToHand, discardToHand, discardGroupsToHand, discardGroupsToDeck,
     lookTopToHand, discardFromHand, pickPokemon, attachFromOutsideTo
 } from './efg-common.js';
-import { needsUnitChoice, chooseEnergyUpTo } from '../attack-effects.js';
+import { needsUnitChoice, chooseEnergyUpTo, cpuSmart, cpuEnergyMove, cpuUsableFromDiscard } from '../attack-effects.js';
 
 const SUPPORTER = 'supporter';
 
@@ -489,12 +489,15 @@ export const TRAINER_EFFECTS = {
             max: 2,
             title: 'トラッシュするカードを2枚まで選ぶ',
             purpose: 'trash-from-deck',
+            // CPU は、トラッシュにあってこそ使えるカードだけを落とす
+            ...(cpuSmart(game, player) ? { cpuAnswer: (g, prompt) => prompt.cards.map((inst, index) => index)
+                .filter(index => cpuUsableFromDiscard(g.cardOf(prompt.cards[index]))).slice(0, prompt.max) } : {}),
             onSelected: found => {
                 found.forEach(inst => player.discard.push(inst));
                 if (found.length) game.log(`${player.name}は山札から${names(game, found)}をトラッシュした`);
             }
         }),
-        cpuWants: () => false
+        cpuWants: (game, player) => cpuSmart(game, player) && player.deck.some(inst => cpuUsableFromDiscard(game.cardOf(inst)))
     },
     'レホール': {
         // 自分の山札を上から5枚見て、その中からカードを好きなだけ選び、トラッシュする。残りのカードは好きな順番に入れ替えて、山札の上にもどす
@@ -526,7 +529,8 @@ export const TRAINER_EFFECTS = {
                 max: top.length,
                 title: 'トラッシュするカードを好きなだけ選ぶ（トラッシュしないなら選ばない）',
                 purpose: 'trash-from-deck',
-                cpuAnswer: () => [],
+                // CPU は、見えた札のうち、トラッシュにあってこそ使えるカードだけを落とす
+                cpuAnswer: () => (cpuSmart(game, player) ? top.map((inst, index) => index).filter(index => cpuUsableFromDiscard(game.cardOf(top[index]))) : []),
                 callback: selected => {
                     selected.forEach(inst => game.moveCard(player.deck, player.discard, inst));
                     if (selected.length) game.log(`${player.name}は山札から${names(game, selected)}をトラッシュした`);
@@ -534,7 +538,7 @@ export const TRAINER_EFFECTS = {
                 }
             });
         },
-        cpuWants: () => false
+        cpuWants: (game, player) => cpuSmart(game, player) && player.deck.some(inst => cpuUsableFromDiscard(game.cardOf(inst)))
     },
     '野盗三姉妹': {
         // 相手の山札を上から5枚見て、その中からグッズを好きなだけ選び、トラッシュする。残りのカードは山札にもどして切る
@@ -855,9 +859,12 @@ export const TRAINER_EFFECTS = {
         canPlay: (game, player) => game.inPlay(player).length >= 2 && game.inPlay(player).some(pokemon => pokemon.energies.length > 0),
         play: (game, player) => {
             const sources = game.inPlay(player).filter(pokemon => pokemon.energies.length > 0);
+            // CPU は、バトルポケモンのワザがよくなる元と札を選んで、バトルポケモンに移す
+            const plan = cpuSmart(game, player) ? cpuEnergyMove(game, player.active, sources.filter(pokemon => pokemon !== player.active).map(pokemon => [pokemon])) : null;
             game.promptPokemon({
                 player,
                 pokemon: sources,
+                ...(plan ? { cpuAnswer: () => [sources.indexOf(plan.source)] } : {}),
                 min: 1,
                 max: 1,
                 title: 'エネルギーをはがすポケモンを選ぶ',
@@ -866,6 +873,7 @@ export const TRAINER_EFFECTS = {
                     const move = selected => {
                         if (!selected.length) return;
                         game.promptPokemon({
+                            ...(plan ? { cpuAnswer: (g, prompt) => [Math.max(0, prompt.pokemon.indexOf(player.active))] } : {}),
                             player,
                             pokemon: game.inPlay(player).filter(pokemon => pokemon !== source),
                             min: 1,
@@ -876,7 +884,7 @@ export const TRAINER_EFFECTS = {
                         });
                     };
                     if (needsUnitChoice(game, source, null)) {
-                        chooseEnergyUpTo(game, source, { count: 2, chooser: player, title: 'つけ替えるエネルギーを選ぶ', purpose: 'energy-switch-energy', done: move });
+                        chooseEnergyUpTo(game, source, { count: 2, chooser: player, title: 'つけ替えるエネルギーを選ぶ', purpose: 'energy-switch-energy', done: move, ...(plan ? { cpu: cards => cards.findIndex(inst => plan.insts.includes(inst)) } : {}) });
                         return;
                     }
                     game.promptCards({
@@ -886,13 +894,14 @@ export const TRAINER_EFFECTS = {
                         max: Math.min(2, source.energies.length),
                         title: 'つけ替えるエネルギーを2個まで選ぶ',
                         purpose: 'energy-switch-energy',
-                        cpuAnswer: cpuAll,
+                        cpuAnswer: plan && plan.source === source ? () => plan.insts.map(inst => source.energies.indexOf(inst)).sort((a, b) => a - b) : cpuAll,
                         callback: move
                     });
                 }
             });
         },
-        cpuWants: () => false
+        cpuWants: (game, player) => cpuSmart(game, player)
+            && Boolean(cpuEnergyMove(game, player.active, player.bench.map(pokemon => [pokemon])))
     },
 
     // ===== 回復・ダメカン =====

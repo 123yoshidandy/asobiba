@@ -2,6 +2,7 @@
  * ほかの引き方で見つからない特性の効果（特性の文の全体で引く。空白はのぞく）。書き方は cards/HOOKS.md
  */
 
+import { cpuSmart, cpuBestDamage } from '../attack-effects.js';
 const range = n => Array.from({ length: n }, (_, index) => index);
 const isPokemon = card => card.kind === 'pokemon';
 const isBasic = card => isPokemon(card) && card.stage === 0;
@@ -396,7 +397,11 @@ export const TEXT_ABILITIES = {
     '自分の番に1回使える。自分の手札から「ギルガルド」を1枚選び、このカードと入れ替える（ついているカード・ダメカン・特殊状態・効果などは、すべて引きつぐ）。このカードは、手札にもどす。': {
         type: 'activated',
         canUse: (game, player) => player.hand.some(inst => game.cardName(inst) === 'ギルガルド'),
-        cpuWants: () => false,
+        // 手札の最初の「ギルガルド」に替えたほうが、今のエネルギーで強いワザを使えるとき
+        cpuWants: (game, player, pokemon) => {
+            const next = player.hand.find(inst => game.cardName(inst) === 'ギルガルド');
+            return cpuSmart(game, player) && Boolean(next) && cpuBestDamage(game, { ...pokemon, cards: [...pokemon.cards.slice(0, -1), next] }) > cpuBestDamage(game, pokemon);
+        },
         use: (game, player, pokemon) => pickCards(game, player, player.hand.filter(inst => game.cardName(inst) === 'ギルガルド'), { min: 1, title: '入れ替える「ギルガルド」を選ぶ' }, ([inst]) => {
             if (!inst) return;
             const old = pokemon.cards.pop();

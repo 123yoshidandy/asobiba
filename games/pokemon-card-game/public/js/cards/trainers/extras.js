@@ -2,7 +2,7 @@
  * トレーナーズの効果（プレイヤーにかかる効果のフックや、使ったカードの行き先などを使うもの）。書き方は cards/HOOKS.md
  */
 
-import { compileAttackText } from '../attack-effects.js';
+import { compileAttackText, cpuSmart, cpuGuardSaves } from '../attack-effects.js';
 
 const isPokemonEx = card => card.rule === 'ex' || card.rule === 'mega';
 // 「ポケモンex・V」（ex と、V・VMAX・VSTAR。版2までの対局は ex だけ）
@@ -116,7 +116,7 @@ export const TRAINER_EFFECTS = {
                 damageTaken: (g, source, ctx, target) => (g.ownerOf(target) === source.player && ctx.player !== source.player ? -30 : 0)
             }
         }),
-        cpuWants: () => false
+        cpuWants: (game, player) => cpuSmart(game, player) && Boolean(player.active) && game.typesOf(player.active).includes('metal') && cpuGuardSaves(game, player, 30)
     },
     'アンフェアスタンプ': {
         // 「前の相手の番に、自分のポケモンがきぜつしていなければ使えない」（きぜつの理由は問わない）
@@ -166,7 +166,7 @@ export const TRAINER_EFFECTS = {
                 damageTaken: (g, source, ctx, target) => (g.ownerOf(target) === source.player && ctx.player !== source.player ? -30 : 0)
             }
         }),
-        cpuWants: () => false
+        cpuWants: (game, player) => cpuSmart(game, player) && cpuGuardSaves(game, player, 30)
     },
     'ホミカの演奏': {
         // 次の相手の番、相手のどくのポケモンはにげられない（新しくどくにしたポケモンもふくむ）

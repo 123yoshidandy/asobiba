@@ -6,6 +6,7 @@
  * fromDiscard は、このカードがトラッシュにあるときに使う特性（ふっかつのほのお）
  */
 
+import { cpuSmart, cpuShouldRetire } from '../attack-effects.js';
 const isActive = (game, pokemon) => game.ownerOf(pokemon)?.active === pokemon;
 const isV = card => ['v', 'vmax', 'vstar', 'vunion'].includes(card.rule);
 
@@ -563,7 +564,7 @@ export const ABILITY_EFFECTS = {
             game.shuffleDeck(player);
             game.log(`${player.name}は${game.topCard(pokemon).name}と、ついているすべてのカードを山札にもどして切った`);
         },
-        cpuWants: () => false
+        cpuWants: (game, player, pokemon) => cpuSmart(game, player) && cpuShouldRetire(game, player, pokemon)
     },
     'じゃえんのつばさ': {
         // 自分のトラッシュから[悪]エネルギーを1枚選び、このポケモンにつける。この番、すでに別の「じゃえんのつばさ」を使っていたなら、使えない

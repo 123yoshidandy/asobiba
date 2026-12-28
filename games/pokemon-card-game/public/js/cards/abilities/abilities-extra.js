@@ -17,6 +17,7 @@
  */
 
 import { normalizeText } from '../text.js';
+import { cpuSmart, cpuReady, cpuGuardSaves } from '../attack-effects.js';
 
 const TYPES = {
     草: 'grass', 炎: 'fire', 水: 'water', 雷: 'lightning', 超: 'psychic', 闘: 'fighting', 悪: 'darkness', 鋼: 'metal',
@@ -1025,7 +1026,11 @@ form(/^このポケモンがベンチにいるなら、自分の番に1回使え
         game.removeFromPlay(player, pokemon);
     }, { cpuWants: () => false }));
 onceForm('自分のバトルポケモンをベンチポケモンと入れ替える。', () => activated(
-    (game, player) => player.bench.length > 0, (game, player) => game.promptSwitchOwnActive(player, 'switch'), { cpuWants: () => false }));
+    (game, player) => player.bench.length > 0, (game, player) => game.promptSwitchOwnActive(player, 'switch'), {
+        // バトルポケモンがワザを使えない・きぜつしそうで、ベンチにワザを使えるポケモンがいるとき
+        cpuWants: (game, player) => cpuSmart(game, player) && player.bench.some(pokemon => cpuReady(game, pokemon))
+            && (!cpuReady(game, player.active) || cpuGuardSaves(game, player, Infinity))
+    }));
 onceForm('このポケモンにダメカンを(\\d+)個のせる。その後、自分の山札を(\\d+)枚引く。', m => activated(
     (game, player, pokemon) => player.deck.length > 0 && hpLeft(game, pokemon) > Number(m[1]) * 10,
     (game, player, pokemon) => {

@@ -25,6 +25,7 @@
  *   ダイバーキャッチ：使うかどうかは聞かずに、いつも手札にもどす（損にならないため）
  */
 
+import { cpuSmart } from '../attack-effects.js';
 const isPokemonEx = card => card.rule === 'ex' || card.rule === 'mega';
 // 「ポケモンex・V」（ex と、V・VMAX・VSTAR。版2までの対局は ex だけ）
 const isExOrV = (game, card) => isPokemonEx(card) || (game.followsCardText && ['v', 'vmax', 'vstar', 'vunion'].includes(card.rule));
@@ -715,6 +716,8 @@ export const ABILITY_EFFECTS = {
         },
         // ベンチにいて、手札が少ないとき（場のポケモンが減るので、ほかにポケモンがいるときだけ）
         cpuWants: (game, player, pokemon) => pokemon !== player.active && player.hand.length <= 4 && player.deck.length > 6
+            // ついているエネルギーやどうぐも山札にもどるので、何もついていないときだけ
+            && (!cpuSmart(game, player) || (pokemon.energies.length === 0 && game.toolsOf(pokemon).length === 0))
     },
     'とりひき': {
         type: 'activated',

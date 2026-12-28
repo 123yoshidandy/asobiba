@@ -8,7 +8,7 @@
 import { createRandom } from '../random.js';
 import { useAttackAsThis, avoidDead } from './attack-overrides-a.js';
 import { extraPrizesOnKnockout } from './attack-overrides-v.js';
-import { needsUnitChoice, chooseEnergyUnits } from './attack-effects.js';
+import { needsUnitChoice, chooseEnergyUnits, cpuSmart } from './attack-effects.js';
 
 const FOREVER = 1e9;
 // 「ポケモンV」にふくまれるルール（card-data.js の V_RULES と同じ）
@@ -1120,7 +1120,10 @@ export const TEXT_ATTACKS = {
     'のぞむなら、このポケモンについているエネルギーを2個トラッシュし、相手のバトルポケモンをマヒにする。': {
         after: ctx => {
             if (ctx.game.energyTotal(ctx.attacker) < 2) return;
-            confirm(ctx, 'エネルギーを2個トラッシュして、相手をマヒにしますか？', 'optional-discard', () => false,
+            // CPU は、相手がきぜつせず、次の番にエネルギーを1つつければ、また使えるときだけ
+            const keeps = () => cpuSmart(ctx.game, ctx.player) && Boolean(ctx.defender) && ctx.game.maxHp(ctx.defender) > ctx.defender.damage
+                && ctx.game.energyTotal(ctx.attacker) - 2 >= ctx.attack.cost.length - 1;
+            confirm(ctx, 'エネルギーを2個トラッシュして、相手をマヒにしますか？', 'optional-discard', keeps,
                 () => dropUnits(ctx, 2, 'トラッシュするエネルギーを2個選ぶ', () => {
                     if (canAffect(ctx, ctx.defender, 'condition')) ctx.game.addCondition(ctx.defender, 'paralyzed');
                 }));
