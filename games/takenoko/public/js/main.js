@@ -59,8 +59,9 @@ const online = new NetplayLobby({
     settings: [cpuLevelSetting()],
     onStart: (controller) => beginGame(controller),
     onUpdate: () => update(),
-    onError: () => {
+    onError: (message) => {
         music.play('error');
+        toast(message);
         update();
     },
     onExit: () => {
