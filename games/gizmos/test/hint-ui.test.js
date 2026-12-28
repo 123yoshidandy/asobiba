@@ -1,0 +1,31 @@
+import { describe, it, expect, vi, beforeAll } from 'vitest';
+
+let marked = [];
+const el = () => ({ hidden: false, disabled: false });
+let UI;
+beforeAll(async () => {
+    vi.stubGlobal('MutationObserver', class { observe() {} });
+    vi.stubGlobal('window', { addEventListener: () => {} });
+    vi.stubGlobal('document', {
+        getElementById: () => null, querySelector: el, addEventListener: () => {}, documentElement: { classList: { add() {}, toggle() {} } },
+        querySelectorAll: (selector) => (selector === '.recommended' ? [] : [{ classList: { add: () => marked.push(selector) } }])
+    });
+    UI = (await import('../public/js/ui.js')).default;
+});
+
+// おすすめの手を画面に出したとき、光った所
+function spots(command, chainTarget = null) {
+    const ui = Object.create(UI.prototype);
+    Object.assign(ui, { controller: { isOnline: false, game: { commands: [] } }, hint: { at: 0, command }, chainTarget, myTurn: () => true });
+    marked = [];
+    ui.markHint();
+    return marked;
+}
+
+describe('ヒントの印', () => {
+    it('連鎖のおすすめは、ギズモ・相手のエネルギー・決めるボタンが光る', () => {
+        expect(spots({ type: 'use', gizmo: 5 })).toEqual(['#actions [data-act="chain"][data-gizmo="5"]']);
+        expect(spots({ type: 'use', gizmo: 5, slot: 2 })).toEqual(['#actions [data-act="chain"][data-gizmo="5"]', '[data-pick="2"]']);
+        expect(spots({ type: 'use', gizmo: 5, level: 1 }, { kind: 'deck', level: 1 })).toEqual(['#actions [data-act="confirm"]']);
+    });
+});

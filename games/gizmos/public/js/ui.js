@@ -553,7 +553,16 @@ export default class UI {
                 this.payIndex = Math.max(0, index);
             }
         } else this.selection = null;
+        // 連鎖は、使うギズモと相手を選んだ形にして、決めるボタンか相手を光らせる
+        if (command.type === 'use') {
+            const { gizmo, card, level } = command;
+            this.chainGizmo = gizmo;
+            this.chainTarget = card !== undefined ? { kind: 'card', card, source: this.me.archive.includes(card) ? 'archive' : 'display' }
+                : level !== undefined ? { kind: 'deck', level } : null;
+        }
         this.render();
+        // パスのボタンはないので、言葉で出す
+        if (command.type === 'pass') this.toast('今はおすすめの手がありません');
     }
 
     // おすすめの操作のボタンに .recommended を付ける。盤面が進んだら消す
@@ -566,7 +575,12 @@ export default class UI {
             this.hint = null;
             return;
         }
-        document.querySelectorAll(`#actions [data-act="${hint.command.type}"]`).forEach(el => el.classList.add('recommended'));
+        const mark = (selector) => document.querySelectorAll(selector).forEach(el => el.classList.add('recommended'));
+        const c = hint.command;
+        if (c.type !== 'use') return mark(`#actions [data-act="${c.type}"]`);
+        if (this.chainTarget) return mark('#actions [data-act="confirm"]');
+        mark(`#actions [data-act="chain"][data-gizmo="${c.gizmo}"]`);
+        if (c.slot !== undefined) mark(`[data-pick="${c.slot}"]`);
     }
 
     afterRender() {
