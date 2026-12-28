@@ -2,7 +2,7 @@
  * はじめの案内（js/first-steps.js）に渡す値：準備と、最初の行動の4手
  */
 
-const HABITAT = { forest: '森（餌を取る）', grassland: '草原（卵を産む）', wetland: '湿地（カードを引く）' };
+const HABITAT = { forest: '森林（餌を取る）', grassland: '草原（卵を産む）', wetland: '湿地（カードを引く）' };
 
 export default {
     game: 'wingspan',

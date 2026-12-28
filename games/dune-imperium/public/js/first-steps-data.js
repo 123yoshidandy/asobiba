@@ -28,7 +28,7 @@ export default {
                     ['#actions [data-act="market"]', '説得の分だけカードを買えます。「買う」を押してください。']
                 ];
             case 'done':
-                return ['#market', '#actions'].map(area => [`${area} [data-act="done"]`, '買い物が済んだら「終える」を押してください。']);
+                return [['#market [data-act="done"]', '買い物が済んだら「買い終える」を押してください。'], ['#actions [data-act="done"]', '買い物が済んだら「終える」を押してください。']];
             case 'pass':
                 return [['#actions [data-act="pass"]', '戦いで使うカードがなければ、「パス」を押してください。']];
             default:

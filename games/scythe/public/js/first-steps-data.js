@@ -46,7 +46,7 @@ export default {
                     [offMap(`#board .hl[data-hex="${c.hexes?.[0]}"]`, '#board'), '光っている領地は画面の外です。全体表示のボタンを押してください。']
                 ];
             case 'trade':
-                return [[PRIMARY, '資源をもらいます。「資源をもらう」を押してください。'], ['#choices', '交易です。資源を2つ選ぶか、下の「人気」を押してください。']];
+                return [[PRIMARY, '資源をもらいます。「資源をもらう」を押してください。'], ['#choices', '交易です。資源を2つ選ぶか、下の「人気+」のボタンを押してください。']];
             case 'bolster':
                 return [[actionButton(c.choice === 'power' ? '力+' : 'カード+'), '支持で戦いに備えます。光っているボタンを押してください。']];
             case 'gain':
