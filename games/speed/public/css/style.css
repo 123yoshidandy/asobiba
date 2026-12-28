@@ -258,3 +258,8 @@ main { height: 100%; }
 
 /* 読み上げだけに使う欄 */
 .sr-only { position: fixed; left: 0; top: 0; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* 名前が長いときは名前のほうを縮めて、残りの枚数は必ず見せる */
+.group-name { display: flex; gap: 1em; justify-content: center; }
+.group-name .gn { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.group-name b { flex: none; font-weight: inherit; }

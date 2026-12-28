@@ -373,7 +373,7 @@ export default class UI {
         if (!v) return;
         $('#round-info').textContent = `第${v.round}局\n${v.target}点で勝ち`;
         const mine = teamOf(this.bottomSeat());
-        $('#scores').innerHTML = [mine, 1 - mine].map((team) => `<span class="score">${escapeHtml(this.teamName(team))}<b>${v.scores[team]}</b></span>`).join('');
+        $('#scores').innerHTML = [mine, 1 - mine].map((team) => `<span class="score"><span class="tn">${escapeHtml(this.teamName(team))}</span><b>${v.scores[team]}</b></span>`).join('');
         const bottom = this.bottomSeat();
         $('#board').innerHTML = ['bottom', 'right', 'top', 'left'].map((place, i) => this.seatHtml((bottom + i) % PLAYERS, place)).join('');
         $('#status').innerHTML = this.status();

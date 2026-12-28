@@ -343,3 +343,8 @@ dialog h2:focus-visible { outline: none; }
     .title-art, .subtitle { display: none; }
     .logo { font-size: 28px; }
 }
+
+/* 組の名前が長いときは名前のほうを縮めて、点は必ず見せる */
+.scores .score { flex: 0 1 auto; }
+.score .tn { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.score b { flex: none; }

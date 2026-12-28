@@ -300,7 +300,7 @@ function render(view, fresh = []) {
     const oppTableau = $('#opp-tableau');
     oppTableau.classList.toggle('pairs', teams);
     oppTableau.innerHTML = teams
-        ? opps.map(player => `<div class="group"><span class="group-name">${escapeHtml(player.name)}　${player.left}枚</span><div class="group-cards">${shown(player)}</div></div>`).join('')
+        ? opps.map(player => `<div class="group"><span class="group-name"><span class="gn">${escapeHtml(player.name)}</span><b>${player.left}枚</b></span><div class="group-cards">${shown(player)}</div></div>`).join('')
         : shown(opps[0]);
 
     const targets = app.selected === null ? [] : pilesFor(view, app.selected.seat, app.selected.slot);
