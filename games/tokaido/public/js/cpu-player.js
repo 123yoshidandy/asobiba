@@ -6,7 +6,7 @@
  * ふつう：止まれるマスごとに「止まったら点がどれだけ増えそうか」を見積もり、飛ばすマスの数だけ割り引いて、一番よいマスへ進む
  *   お金は、残りの宿場の食事に要る分を残すように重みを変える。景色は完成と称号の見込み、店は土産の組の伸び、
  *   寺は残りのお金に余裕があるだけ寄付する。2人のときの中立の旅人は、相手にとって一番よいマスをふさぐ
- * つよい：ふつうの見積もりから、迷いをなくす（旅人の選び方も同じ）
+ * つよい：ふつうの見積もりから迷いをなくし、重み（お金・飛ばすマス・マスの種類）を変える（旅人の選び方は同じ）
  * やさしい：進むマス・土産・寄付・食事などを、ほとんど無作為に選ぶ（約15%だけ、ふつうと同じ手）
  */
 
@@ -26,8 +26,12 @@ const EASY_SENSIBLE = 0.15;
 // 旅人の好み（ふつう）。旅人をランダムに配った「ふつう」どうしの3人戦 900 試合の、旅人ごとの勝率（%）
 const TRAVELER_RANK = { chuubei: 45, satsuki: 42, kinko: 41, umegae: 38, zenemon: 34, mitsukuni: 31, sasayakko: 27, hiroshige: 26, hirotada: 26, yoshiyasu: 24 };
 // つよいが、マスの種類ごとに足す点（ふつうとの対戦で測って決めた：海の景色は取りすぎない、畑・温泉・寺の寄付は見合う分だけ）
-const STRONG_BONUS = { sea: -1.5, farm: 1.5, spring: 1.5, temple: -1 };
-const SKIP_COST = { normal: 1.1, easy: 0.6, strong: 1.1 };
+// （店は控えめに、出会いは多めに）
+const STRONG_BONUS = { sea: -1.5, farm: 1.5, spring: 1.5, temple: -1, village: -1, encounter: 0.7 };
+// 飛ばすマス1つぶんの割り引き
+const SKIP_COST = { normal: 1.1, strong: 1.38 };
+// お金の重みにかける値
+const COIN_SCALE = { normal: 1, strong: 1.15 };
 
 const cpuRandom = (game, seat) => createRandom((game.cpuSalt ^ Math.imul(game.commands.length + 1, 0x9E3779B1) ^ Math.imul(seat + 1, 0x85EBCA6B)) >>> 0);
 
@@ -37,9 +41,9 @@ const innsAhead = (pos) => INN_POSITIONS.filter(i => i > pos).length;
 // 1文の重み：残りの食事に要る分（1回2文）より少なければ重く見る
 export function coinValue(p, pos) {
     const reserve = innsAhead(pos) * 2;
-    if (p.coins < reserve) return 1.4;
-    if (p.coins < reserve + 3) return 0.9;
-    return 0.6;
+    if (p.coins < reserve) return 1.4 * coinScale;
+    if (p.coins < reserve + 3) return 0.9 * coinScale;
+    return 0.6 * coinScale;
 }
 
 // 土産1枚の見込み（どの種類が来るかは分からないので、種類ごとの増え方の平均と、値段の平均）
@@ -61,8 +65,9 @@ function panoramaValue(view, p, kind) {
     return v + 0.3;
 }
 
-// つよいだけに足す、マスの種類ごとの上乗せ（chooseMove が決める）
+// つよいだけに足す、マスの種類ごとの上乗せ（進むマスを選ぶときに使う）と、お金の重み。手を選ぶたびに決め直す
 let bonus = {};
+let coinScale = 1;
 // p がそのマスに止まったら増えそうな点
 export function spaceValue(view, p, pos, from) {
     const type = BOARD[pos].type;
@@ -113,6 +118,8 @@ export function chooseCommand(game, seat, level = game.players[seat].cpuLevel ??
     const rand = cpuRandom(game, seat);
     // やさしい：約15%だけ、ふつうと同じ手。ほかは、できる手から無作為に選ぶ
     if (level === 'easy' && rand() < EASY_SENSIBLE) level = 'normal';
+    bonus = {};
+    coinScale = COIN_SCALE[level] ?? 1;
     const me = view.players[seat];
     if (view.phase === 'choose') {
         const offers = me.offers;

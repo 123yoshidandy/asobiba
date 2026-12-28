@@ -31,6 +31,12 @@ describe('CPU', () => {
         expect(top.byLevel.strong / top.seats.strong).toBeGreaterThan(top.byLevel.normal / top.seats.normal);
     });
 
+    it('つよいは、ふつうに2人戦で大きく勝ち越す', () => {
+        // 8000試合で 80%。200試合の誤差の幅（約6%）を引いた所を下限にする
+        const r = runMatches({ games: 200, levels: ['strong', 'normal'], seedBase: 57 });
+        expect(r.byLevel.strong / r.finished).toBeGreaterThan(0.72);
+    });
+
     it('旧い強さの名前を3つに読み替える', () => {
         expect(['easy', 'practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy', 'easy']);
         expect(['strong', 'hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong', 'strong']);
