@@ -121,3 +121,13 @@ describe('CPU の判断', () => {
         expect(chooseCommand(viewOf(game, 0), 'normal')).toEqual({ type: 'decline' });
     });
 });
+
+describe('3人・4人のつよい', () => {
+    for (const [count, least] of [[3, 0.68], [4, 0.55]]) {
+        it(`${count}人：つよい1人は、人数ごとの重みで、ふつうに大きく勝ち越す`, () => {
+            const r = runMatches({ games: 300, levels: ['strong', ...Array(count - 1).fill('normal')] });
+            expect(r.stuck).toBe(0);
+            expect(r.wins[0] / r.finished).toBeGreaterThan(least);
+        });
+    }
+});

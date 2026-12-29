@@ -8,6 +8,7 @@
  * - なければ、食べさせる分の食料が足りないときは狩り場、足りていれば資源の場所に残りを置く
  * - 行動は、道具作り → 畑 → 小屋 → 道具のカード → サイコロの場所 → 建物 → 文明カードの順に使う
  * つよい：ふつうの見積もりに加えて、畑と小屋（人を増やす）を高く見て早く取り、1人で使う場所を低い見込みでも先に押さえる（TUNING）
+ *         3人・4人では、人数ごとの重み（STRONG_BY_PLAYERS）を重ね、ほかの人が取れるとうれしいカードや建物・村の場所は、先に取る
  * やさしい：置く場所と人数、行動の順を、ほとんど無作為に選ぶ（約15%だけ見積もる）。道具はあるだけ使い、食料の備えも甘い
  */
 
@@ -40,6 +41,16 @@ export const TUNING = {
     normal: { agri: 1.0, hut: 1, threshold: 2.5, buildPay: 0.55, needMul: 0.75, needCap: 1.5, civBonus: 0 },
     strong: { agri: 2.2, hut: 2.2, threshold: 1.2, buildPay: 0.4, needMul: 1.5, needCap: 3.5, civBonus: 1 }
 };
+
+// 3人・4人のつよいの重み（TUNING.strong に重ねる）。「つよい1人・ほかはふつう」の対戦で、人数ごとに合わせた
+// deny：ほかの人にとっての値打ちを足す割合／points：建物の点の重み／civPay：文明カードに置くときに払う資源の重み／top：文明カードの上半分の重み
+// tool：道具の値打ちの倍率／hutCost：小屋に置くときに引く値
+const STRONG_BY_PLAYERS = {
+    3: { deny: 0.6, buildPay: 0.6, points: 0.549, civPay: 1.2, agri: 1.796, top: 1.25 },
+    4: { deny: 0.6, hut: 1.517, buildPay: 0.6, tool: 1.5, points: 0.741, hutCost: 3.5, agri: 1.796, civPay: 1 }
+};
+
+const tuningOf = (level, players) => (level === 'strong' ? { ...TUNING.strong, ...STRONG_BY_PLAYERS[players] } : TUNING.normal);
 
 // ---- 迷い（ゲームの乱数を使わない） ----
 
@@ -131,7 +142,7 @@ function makeContext(view, level) {
     const mults = multiplierCounts(p.cards);
     // ふつうは20ラウンドもかからない。長引いたら、払えるカードと建物は必ず取って終わらせる
     const hurry = view.round > 30;
-    return { view, seat, p, level, rounds, mults, easy: level === 'easy', strong: level === 'strong', tune: TUNING[level === 'strong' ? 'strong' : 'normal'], hurry };
+    return { view, seat, p, level, rounds, mults, easy: level === 'easy', strong: level === 'strong', tune: tuningOf(level, view.players.length), hurry };
 }
 
 // 食料の価値：この先の食べさせる分に足りないうちは高い
@@ -150,7 +161,7 @@ function unitValue(ctx, resource, n = 1) {
 const toolValue = (ctx) => {
     const { p } = ctx;
     if (p.tools.length >= MAX_TOOL_TILES && Math.min(...p.tools) >= MAX_TOOL_VALUE) return 0;
-    return ctx.rounds * 0.8 + ctx.mults.toolmaker;
+    return (ctx.rounds * 0.8 + ctx.mults.toolmaker) * (ctx.tune.tool ?? 1);
 };
 const agriValue = (ctx) => (ctx.p.agri >= MAX_AGRI ? 0 : ctx.rounds * ctx.tune.agri + ctx.mults.farmer);
 const hutValue = (ctx) => (ctx.p.people >= MAX_PEOPLE ? 0 : (Math.max(0, ctx.rounds - 1) * 1.6 - ctx.rounds * 0.6) * ctx.tune.hut + ctx.mults.shaman);
@@ -188,7 +199,7 @@ function topValue(ctx, card) {
     }
 }
 
-export const cardValue = (ctx, card) => topValue(ctx, card) + bottomValue(ctx, card);
+export const cardValue = (ctx, card) => topValue(ctx, card) * (ctx.tune.top ?? 1) + bottomValue(ctx, card);
 
 // 安い順（たくさん持っている資源から）に n 個を払う（reserve の分は、なるべく残す）
 function cheapestPay(res, n, reserve = {}) {
@@ -249,7 +260,7 @@ function buildingValue(ctx, building, res = ctx.p.res) {
     const pay = bestBuildingPay(building, res);
     if (!pay) return null;
     const points = buildingPoints(building, pay);
-    return points - payValue(pay, res) * ctx.tune.buildPay + ctx.mults.builder + 1;
+    return points * (ctx.tune.points ?? 1) - payValue(pay, res) * ctx.tune.buildPay + ctx.mults.builder + 1;
 }
 
 // ---- 置く ----
@@ -267,8 +278,9 @@ function choosePlacement(ctx) {
     const singles = [];
     legal.forEach(({ place, count }) => {
         if (GATHER[place] || p.available - count < huntNeed) return;
-        const value = singleValue(ctx, place);
+        let value = singleValue(ctx, place);
         if (value === null) return;
+        if (ctx.tune.deny) value += ctx.tune.deny * denyValue(ctx, place);
         const k = singles.length;
         singles.push({ place, count, value: value + (easy ? (noise(view, seat, k) - 0.5) * 12 : 0) });
     });
@@ -314,6 +326,18 @@ function choosePlacement(ctx) {
     return first ? { type: 'place', place: first.place, count: can(first.place, first.count) ? first.count : 1 } : null;
 }
 
+// ほかの人がこの場所を取るとしたら、その人にとっての値打ち（いちばん大きいもの）。公開されている情報だけで見積もる
+function denyValue(ctx, place) {
+    const { view, seat } = ctx;
+    let top = 0;
+    view.players.forEach((p, other) => {
+        if (other === seat || p.available < (place === 'hut' ? 2 : 1)) return;
+        const value = singleValue({ ...ctx, seat: other, p, mults: multiplierCounts(p.cards) }, place);
+        if (value !== null && value > top) top = value;
+    });
+    return top;
+}
+
 // 食料が足りなくなりそうなとき、狩り場に置く人数（足りていれば0）
 function huntCount(p) {
     const need = (p.people - p.agri) * 1.4 - p.food;
@@ -348,7 +372,7 @@ function singleValue(ctx, place) {
     if (place === 'toolmaker') return toolValue(ctx) || null;
     if (place === 'hut') {
         const v = hutValue(ctx);
-        return v > 0 ? v - 1.5 : null;  // 2人を使う分を引く
+        return v > 0 ? v - (ctx.tune.hutCost ?? 1.5) : null;  // 2人を使う分を引く
     }
     // ほかに置いた文明カード・建物の支払いの分は、もう使ったものとして見る
     const committed = committedCost(ctx);
@@ -360,7 +384,7 @@ function singleValue(ctx, place) {
         if (spare < cost) return null;
         const card = CIV_CARDS[view.civSlots[slot]];
         const pay = cheapestPay(res, Math.min(cost, resourceCount(res))) ?? { wood: cost, clay: 0, stone: 0, gold: 0 };
-        return cardValue(ctx, card) - payValue(pay, res) * 0.8;
+        return cardValue(ctx, card) - payValue(pay, res) * (ctx.tune.civPay ?? 0.8);
     }
     const stack = view.stacks[Number(place.slice(3))];
     const value = buildingValue(ctx, BUILDINGS[stack.top], res);
