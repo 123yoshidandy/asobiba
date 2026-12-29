@@ -6,19 +6,22 @@
  * 強さ
  * - やさしい：打てる手からでたらめに選ぶ
  * - ふつう：今引き取る数の合計がいちばん小さい札を出す
- * - つよい：色の多数を含めた点の増え方、次の番の逃げ道、次の人に残る列、手に残す札を考える
- * - ヒント：つよいと同じ
+ * - つよい：見えていない札を配り直し、出せる札（最後は加える2枚の組）ごとに終わりまで試し打ちして選ぶ（search.js）
+ * - ヒント：試し打ちをせず、色の多数を含めた点の増え方、次の番の逃げ道、次の人に残る列、手に残す札を考える
  */
 
 import { DECK, colorOf, valueOf, takenBy, scoresOf } from './game.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
+import { createGameView } from './game-view.js';
+import { choose as searchCards } from './search.js';
 
 export const PROFILES = {
     easy: { kind: 'easy' },
     normal: { kind: 'normal' },
-    strong: { kind: 'strong' },
-    hint: { kind: 'strong' }
+    // search：試し打ちの回数の合計・最初に全部の候補に使う割合・残す候補の数・打ち方の揺れと1枚の重さ・勝ちと点差の混ぜ方・手の点を足す重み
+    strong: { kind: 'strong', search: { rollouts: 2000, first: 0.4, keepers: 3, noise: 1, card: 1, win: 10, lead: 0.7, prior: 0 } },
+    hint: { kind: 'strong' } // ヒントの決め方（試し打ちをしない）
 };
 
 export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
@@ -51,16 +54,28 @@ function bestKeep(piles, seat, hand) {
     return best;
 }
 
-function decideStrong(game, seat) {
+// 配り直しの試し打ちで選ぶ。values は候補ごとの点の見積もり（小さいほどよい）で、重み prior を付けて足す
+function searchChoose(game, seat, search, candidates, values) {
+    const view = createGameView(game, seat, { since: game.logTotal });
+    const random = cpuRandom(game, seat);
+    return candidates[searchCards(view, candidates, values.map(v => -search.prior * v), random, search)];
+}
+
+function decideStrong(game, seat, search) {
     const piles = game.players.map(p => p.taken);
     const hand = game.players[seat].hand;
-    if (game.phase === 'keep') return { type: 'keep', cards: bestKeep(piles, seat, hand).cards };
+    if (game.phase === 'keep') {
+        if (!search) return { type: 'keep', cards: bestKeep(piles, seat, hand).cards };
+        const all = pairs(hand);
+        return { type: 'keep', cards: searchChoose(game, seat, search, all, all.map(cards => standing(piles, seat, [...piles[seat], ...cards]))) };
+    }
     const seen = new Set([...game.line, ...piles.flat(), ...hand]);
     const unseen = DECK.filter(c => !seen.has(c));
     const base = standing(piles, seat, piles[seat]);
     // 終わりに近いほど、引き取った札の色の多数が確かになる
     const late = game.finalLeft !== null || game.deck.length < game.players.length * 3;
     let best = null;
+    const values = [];
     for (const card of hand) {
         const taken = takenBy(game.line, card);
         const pile = [...piles[seat], ...taken];
@@ -81,8 +96,10 @@ function decideStrong(game, seat) {
             // 手に残る大きい数は、安全な枚数が多く、小さい数は最後に加えやすい
             value += rest.reduce((sum, c) => sum + (valueOf(c) >= 3 && valueOf(c) <= 6 ? 0.25 : 0), 0);
         }
+        values.push(value);
         if (!best || value < best.value) best = { card, value };
     }
+    if (search && hand.length > 1) return { type: 'play', card: searchChoose(game, seat, search, [...hand], values) };
     return { type: 'play', card: best.card };
 }
 
@@ -109,7 +126,7 @@ function decideEasy(game, seat, random) {
 
 function choose(game, seat, profile) {
     if (game.isOver() || !game.actors().includes(seat)) return null;
-    if (profile.kind === 'strong') return decideStrong(game, seat);
+    if (profile.kind === 'strong') return decideStrong(game, seat, profile.search);
     const random = cpuRandom(game, seat);
     return profile.kind === 'normal' ? decideNormal(game, seat, random) : decideEasy(game, seat, random);
 }

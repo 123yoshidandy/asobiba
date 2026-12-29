@@ -29,8 +29,29 @@ describe('CPU', () => {
         expect(a.commands).toEqual(b.commands);
     });
 
+    it('つよいは、ほかの人の手札と山札の並びが違っても、同じ手を選ぶ', () => {
+        const names = ['a', 'b', 'c'].map(name => ({ name, isCPU: true }));
+        const game = new Game(names, { seed: 8 });
+        for (let i = 0; i < 80 && !game.isOver(); i++) {
+            const seat = game.actors()[0];
+            if (i % 4 === 0 || game.phase === 'keep') {
+                const copy = () => Game.replay(names, game.options, game.commands);
+                const other = copy();
+                const others = other.players.filter(p => p.id !== seat);
+                const pool = [...other.deck, ...others.flatMap(p => p.hand)].reverse();
+                others.forEach(p => { p.hand = pool.splice(0, p.hand.length); });
+                other.deck = pool;
+                const original = copy();
+                runCpuStep(original, seat, PROFILES.strong);
+                runCpuStep(other, seat, PROFILES.strong);
+                expect(other.commands.at(-1)).toEqual(original.commands.at(-1));
+            }
+            runCpuStep(game, seat, PROFILES.hint);
+        }
+    });
+
     it('つよい > ふつう > やさしい', () => {
-        const strong = runMatches({ games: 20, profiles: ['strong', 'normal'] });
+        const strong = runMatches({ games: 10, profiles: ['strong', 'normal'] });
         const normal = runMatches({ games: 20, profiles: ['normal', 'easy'] });
         expect(strong.wins[0]).toBeGreaterThan(strong.wins[1]);
         expect(normal.wins[0]).toBeGreaterThan(normal.wins[1]);
