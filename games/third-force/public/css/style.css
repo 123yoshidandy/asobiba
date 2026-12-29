@@ -239,6 +239,8 @@ a.link { display: inline-flex; align-items: center; min-height: 44px; color: var
 .result-stats { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 6px; }
 .result-stats th, .result-stats td { padding: 3px 4px; text-align: center; border-bottom: 1px solid var(--line); }
 .result-stats th { color: var(--muted); font-weight: 400; }
+/* 戦術の名前は16字まで。空白のない半角の名前でも、窓の幅で折り返す */
+.result-stats th, .dialog-title { overflow-wrap: anywhere; }
 .result-counts { margin: 0 0 12px; padding-left: 1.6em; font-size: 13px; display: flex; flex-direction: column; gap: 3px; }
 .result-counts li span { color: var(--accent); font-weight: 700; margin-left: 6px; white-space: nowrap; }
 .result-counts li.off { opacity: .5; }
@@ -510,6 +512,8 @@ button.streak-game { border: 1px solid var(--line); background: rgba(255, 255, 2
 .league-ranks .info { flex: 1; min-width: 0; }
 .league-ranks .info b, .league-ranks .info span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .league-ranks .info span { color: var(--muted); font-size: 12px; }
+/* 苦手の行は、長い名前でも後ろの勝敗が切れないように折り返す */
+.league-ranks .info span:last-child { white-space: normal; overflow-wrap: anywhere; }
 .league-ranks button.small { flex: none; }
 .league-scroll { overflow-x: auto; touch-action: pan-x pan-y; margin-bottom: 14px; }
 .league-table { border-collapse: separate; border-spacing: 2px; font-size: 12px; }
