@@ -7,6 +7,7 @@
  *         部隊が足りなくなったら、届く見込みが一番高い領域にサイコロで賭ける（外れても失うものはない）
  * - 衰退：この番に取れそうな領域が少なく、持っている領域が多いとき。最後のラウンドでは衰退しない
  * 強さ：やさしい（通る手からほぼ無作為に。1手ごとに15%だけ、ふつうの手）・ふつう・つよい（ふつうの重みを測って変えたもの）
+ * つよいは、3〜5人では人数ごとの重み（STRONG_BY_PLAYERS）を重ねる
  */
 
 import { createRandom } from './random.js';
@@ -27,7 +28,7 @@ const EASY_SENSIBLE = 0.15; // やさしい：この確率でだけ、ふつう�
 // costWeight：征服に要る部隊の重み／bonus：種族・特殊能力の強さの目安の重み／tokenWeight：組の部隊の数の重み（既定1）／declineMine：衰退を考え始める領域の数
 // declineEst：衰退する目安（この番に取れそうな領域の数がこれ以下。既定1）／enemy：2人戦で、相手の領域を取る値打ちの倍率（既定1。3人以上は enemyMany）
 // coinWeight：組に乗ったコイン−払うコインの重み（既定1）／raceAdjust・powerAdjust：種族・特殊能力の強さの目安への足し引き
-// region：領域の値打ちの重み（REGION_WEIGHTS を上書き）。つよいの値は、ふつうとの2人戦を繰り返して決めた
+// region：領域の値打ちの重み（REGION_WEIGHTS を上書き。exposed は、隣にいる衰退していない相手の領域1つごとに引く値）。つよいの値は、ふつうとの2人戦を繰り返して決めた
 export const PROFILES = {
     easy: { level: 'easy', jitter: 1.2, stopEarly: 0.12, costWeight: 0.35, bonus: 1, declineMine: 3 },
     normal: { level: 'normal', jitter: 0.05, stopEarly: 0, costWeight: 0.45, bonus: 1, declineMine: 3 },
@@ -38,6 +39,18 @@ export const PROFILES = {
         region: { enemy: 0.6, leader: 0.7, adjacent: -0.05 }
     }
 };
+
+// 3人以上のつよいの重み（PROFILES.strong に重ねる）。「つよい1人・ほかはふつう」の対戦で、人数ごとに合わせた
+const STRONG_BY_PLAYERS = {
+    3: { costWeight: 0.81, bonus: 2.222, declineEst: 1, region: { enemy: 0.375 } },
+    4: { enemyMany: 0.391, tokenWeight: 2.4, declineEst: 1, region: { exposed: 0.125 } },
+    5: { enemyMany: 0.391, declineEst: 1, region: { exposed: 0.25 } }
+};
+
+function byPlayers(profile, players) {
+    const extra = profile === PROFILES.strong ? STRONG_BY_PLAYERS[players] : null;
+    return extra ? { ...profile, ...extra, region: { ...profile.region, ...extra.region } } : profile;
+}
 
 const RACE_BONUS = {
     amazons: 3, dwarves: 0.5, elves: 1, ghouls: 1, giants: 1, halflings: 1.5, humans: 1, orcs: 1,
@@ -99,6 +112,13 @@ function regionValue(game, race, id, profile, enemy = 1) {
     if (info.terrain === 'mountain') v += 0.3;
     if (isWater(info.terrain)) v += 0.2;
     v += weights.adjacent * info.adj.filter(a => game.regions[a].race === race).length;
+    // 取ったあとに狙われやすい領域は、低く見る
+    if (weights.exposed) {
+        v -= weights.exposed * info.adj.filter(a => {
+            const near = seatOf(game, a);
+            return near >= 0 && near !== seat && !game.bands[game.regions[a].race].declined;
+        }).length;
+    }
     return v;
 }
 
@@ -248,6 +268,7 @@ export function chooseCommand(game, seat = game.current, profile = profileOf(gam
         if (random() >= EASY_SENSIBLE) return randomCommand(game, seat, random);
         profile = PROFILES.normal;
     }
+    profile = byPlayers(profile, game.players.length);
     switch (game.stage) {
         case 'pick': return pickCombo(game, seat, profile, random);
         case 'conquer': return conquerStep(game, seat, profile, random);

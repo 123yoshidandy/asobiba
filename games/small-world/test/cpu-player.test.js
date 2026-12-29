@@ -87,3 +87,19 @@ describe('断る操作', () => {
         }
     });
 });
+
+describe('3人以上のつよい', () => {
+    for (const count of [3, 4, 5]) {
+        it(`${count}人：つよい1人は、ふつうに勝ち越す（決まったシード。席を回す）`, () => {
+            const games = count * 100;
+            let wins = 0;
+            for (let i = 0; i < games; i++) {
+                const me = i % count;
+                const profiles = Array.from({ length: count }, (_, s) => (s === me ? 'strong' : 'normal'));
+                const game = playMatch({ profiles, seed: 1 + Math.floor(i / count) });
+                if (game.winners.includes(me)) wins += 1 / game.winners.length;
+            }
+            expect(wins / games).toBeGreaterThan(1 / count);
+        });
+    }
+});
