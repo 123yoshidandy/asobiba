@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
-import { runCpuStep, cpuActors, PROFILES } from '../public/js/cpu-player.js';
+import { runCpuStep, cpuActors, chooseCpuCommand, PROFILES } from '../public/js/cpu-player.js';
 
 const players = (n) => Array.from({ length: n }, (_, i) => ({ name: `P${i}`, isCPU: true }));
 const playAll = (game, level) => {
@@ -67,5 +67,27 @@ describe('重ねて出す・手札の交換', () => {
         const game = new Game(players(2), { seed: 1 });
         expect(game.options.stack).toBeUndefined();
         expect(game.publicState().swap).toBeUndefined();
+    });
+});
+
+describe('重ね・交換があるときの、つよいの読み', () => {
+    it('ほかの人の手札の中身と山札の並びで、手が変わらず、出せる手を選ぶ', () => {
+        for (const options of [{ stack: true }, { swap: true }, { stack: true, swap: true }]) {
+            const game = new Game([0, 1, 2].map(i => ({ name: `c${i}`, isCPU: true })), { seed: 6, rounds: 1, ...options });
+            for (let i = 0; i < 8 && !game.isOver(); i++) {
+                const seat = game.turn;
+                const before = chooseCpuCommand(game, seat, PROFILES.strong);
+                const others = game.players.filter(p => p.id !== seat);
+                const kept = others.map(p => p.hand);
+                const pile = game.drawPile;
+                const pool = [...pile, ...others.flatMap(p => p.hand)].reverse();
+                others.forEach(p => { p.hand = pool.splice(0, p.hand.length); });
+                game.drawPile = pool;
+                expect(chooseCpuCommand(game, seat, PROFILES.strong)).toEqual(before);
+                others.forEach((p, k) => { p.hand = kept[k]; });
+                game.drawPile = pile;
+                expect(game.applyCommand(seat, before)).toBe(true);
+            }
+        }
     });
 });

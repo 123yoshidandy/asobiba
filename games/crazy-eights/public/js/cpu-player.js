@@ -7,7 +7,8 @@
  * - つよい：見えない札を何度も配り直し、候補の手（出せる札・8のスート・山札から引く・パス）ごとに
  *   局の終わりまで打って、勝ちの見込みがいちばん高い手を選ぶ（search.js）。引いたことから分かる持っていないスート（lacks）は守って配る。
  *   手札が1枚なら、そのまま出す
- *   「重ねて出す」「手札の交換」を使うときは、読みを使わず、出したあとの手札を点数で比べる（WEIGHTS）：
+ *   「重ねて出す」「手札の交換」を使うときも、重ね方・交換の相手ごとに読む。ただし4人で「重ねて出す」だけのときと、ヒントは、
+ *   読まずに、出したあとの手札を点数で比べる（WEIGHTS）：
  *   次の自分の番に出せる見込み、8の温存、次の人が出せなくなりやすいスート、3局戦では点の大きい札を早く出す
  * - ふつう：8のほかに出せる札があれば、8は出さない。8を出すときは、手札に最も多いスートにする。あとは、出せる札から選ぶ
  *   （半分は、出したあとに同じスートが手札に多く残る札）
@@ -17,7 +18,7 @@
  * 手札の交換：つよいは、交換で減る枚数で決め、相手は手札の少ない人。ふつうは、手札が増える交換を避ける
  *
  * 出せる札があるときの「引く」は、つよいの読みだけが選ぶ。ふつう・やさしいは、出せる札がないときだけ引く
- * ヒントは、つよいの決め方で選ぶ（選んだ強さに左右されない）
+ * ヒントは、選んだ強さに左右されない（ふつうの決まりでは、つよいと同じ読み）
  */
 
 import { SUITS, RANKS, DECK, EXCHANGE, ROTATE, rankOf, suitOf, isWild, isPlayable, pointsOf } from './game.js';
@@ -29,7 +30,9 @@ import { evaluate } from './search.js';
 export const PROFILES = {
     easy: { kind: 'easy', randomRate: 0.3 }, // 8 はすぐ出し、弱い札から出す。randomRate の割合は、出せる札から無作為
     normal: { kind: 'normal' },
-    strong: { kind: 'strong' },
+    // wide：重ねて出す・手札の交換を使うときも、読んで選ぶ
+    strong: { kind: 'strong', wide: true },
+    hint: { kind: 'strong' }, // ヒントの決め方（重ね・交換があるときは、手札の点数で比べる。選べる強さではない）
     random: { kind: 'random' } // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
 };
 
@@ -208,8 +211,24 @@ function decideSearch(view, legal, random) {
     return moves[values.indexOf(Math.max(...values))];
 }
 
-function decideStrong(view, legal, random) {
+// 重ねて出す・手札の交換があるときの読み：重ね方・スート・交換の相手ごとに比べる
+function decideWide(view, legal, random) {
+    const moves = legal.flatMap(card => combos(view, card).flatMap(cards => {
+        const suits = isWild(cards.at(-1)) ? SUITS : [null];
+        const exchange = view.swap && rankOf(card) === EXCHANGE && view.hand.length > cards.length;
+        return suits.flatMap(suit => (exchange ? others(view) : [null]).map(target => ({ ...playOf(view, cards, suit, target), suit })));
+    }));
+    if (view.drew) moves.push({ type: 'pass' });
+    else if (view.drawCount > 0) moves.push({ type: 'draw' });
+    if (moves.length === 1) return moves[0];
+    const values = evaluate(view, moves, random);
+    return moves[values.indexOf(Math.max(...values))];
+}
+
+function decideStrong(view, legal, random, profile) {
     if (!view.swap && !view.stack) return decideSearch(view, legal, random);
+    // 4人で「重ねて出す」だけのときは、読んでも差が出なかったので、手札の点数で比べる
+    if (profile.wide && (view.swap || view.players.length <= 3)) return decideWide(view, legal, random);
     const unseen = unseenCards(view);
     let best = null;
     legal.forEach(card => {
@@ -288,7 +307,7 @@ export function decide(view, random, profile = PROFILES.normal) {
     const legal = view.hand.filter(card => isPlayable(card, view.discards.at(-1), view.suit));
     if (legal.length === 0) return { type: view.drew ? 'pass' : 'draw' };
     if (profile.kind === 'easy') return decideEasy(view, legal, random, profile);
-    if (profile.kind === 'strong') return decideStrong(view, legal, random);
+    if (profile.kind === 'strong') return decideStrong(view, legal, random, profile);
     if (profile.kind === 'normal') return decideNormal(view, legal, random);
     return decideRandom(view, legal, random);
 }
@@ -316,9 +335,9 @@ export function runCpuStep(game, seat, profile = PROFILES.normal) {
     return game.applyCommand(seat, { type: 'draw' }) || game.applyCommand(seat, { type: 'pass' });
 }
 
-// ヒント：自分の番に、CPU（つよいの決め方）が選ぶ手を返す。その席から見えることだけで決める
+// ヒント：自分の番に、おすすめの手を返す。その席から見えることだけで決める
 // 状態は変えず、ゲームの乱数も使わないので、記録の再現に影響しない
 export function suggest(game, seat) {
     if (game.isOver() || !game.actors().includes(seat)) return null;
-    return chooseCpuCommand(game, seat, PROFILES.strong);
+    return chooseCpuCommand(game, seat, PROFILES.hint);
 }

@@ -3,12 +3,14 @@
  * 候補の手ごとに、局の終わりまで打って比べる。本当の手札や山札の順は使わない。回数で打ち切る
  */
 
-import { SUITS, RANKS, pointsOf } from './game.js';
+import { SUITS, RANKS, EXCHANGE, ROTATE, pointsOf } from './game.js';
 
 // worlds：配り直す回数。scale：局の途中で、点の差を勝ちの見込みに直す幅。care・pts：読みの中の打ち方の揺れと、点の大きい札を先に出す重み
 export const SEARCH = { worlds: 600, scale: 40, care: 1.5, pts: 0.05 };
 
 const WILD_RANK = RANKS.indexOf('8');
+const EXCHANGE_RANK = RANKS.indexOf(EXCHANGE);
+const ROTATE_RANK = RANKS.indexOf(ROTATE);
 const toId = (card) => SUITS.indexOf(card[1]) * 13 + RANKS.indexOf(card[0]);
 const POINTS = Array.from({ length: 52 }, (_, c) => pointsOf(RANKS[c % 13] + SUITS[(c / 13) | 0]));
 const suitId = (c) => (c / 13) | 0;
@@ -43,17 +45,55 @@ function policy(hand, top, suit, random) {
     return best >= 0 ? best : wild;
 }
 
-function play(s, index, declared, random) {
-    const hand = s.hands[s.turn];
-    const card = hand[index];
-    hand[index] = hand[hand.length - 1];
+const take = (hand, i) => {
+    const card = hand[i];
+    hand[i] = hand[hand.length - 1];
     hand.pop();
+    return card;
+};
+
+// 手札がいちばん少ない相手
+const fewest = (s) => {
+    let best = -1;
+    for (let p = 0; p < s.hands.length; p++) if (p !== s.turn && (best < 0 || s.hands[p].length < s.hands[best].length)) best = p;
+    return best;
+};
+
+// 同じ数字の札を重ねる。一番上は、残る手札に多いスートの札。戻り値は、場の一番上になる札
+function stackRest(hand, card) {
+    const group = [];
+    for (let i = hand.length - 1; i >= 0; i--) if (hand[i] % 13 === card % 13) group.push(take(hand, i));
+    if (!group.length) return card;
+    const n = [0, 0, 0, 0];
+    for (const c of hand) n[suitId(c)]++;
+    return group.reduce((best, c) => (n[suitId(c)] > n[suitId(best)] ? c : best));
+}
+
+// move（人が選ぶ出し方）があれば、そのとおりに出す。なければ、読みの中の打ち方で重ねる
+function play(s, index, declared, random, move = null) {
+    const hand = s.hands[s.turn];
+    let card = take(hand, index);
     s.buried.push(s.top);
+    if (move?.more) {
+        for (const id of move.more) { s.buried.push(card); card = take(hand, hand.indexOf(id)); }
+    } else if (!move && s.stack && card % 13 !== WILD_RANK) {
+        const top = stackRest(hand, card);
+        if (top !== card) s.buried.push(card);
+        card = top;
+    }
     s.top = card;
     s.suit = card % 13 === WILD_RANK ? (declared ?? bestSuitOf(hand, random)) : suitId(card);
     s.drew = false;
-    if (hand.length === 0) s.winner = s.turn;
-    else s.turn = (s.turn + 1) % s.hands.length;
+    if (hand.length === 0) { s.winner = s.turn; return; }
+    if (s.swap && card % 13 === EXCHANGE_RANK) {
+        const target = move?.target ?? fewest(s);
+        s.hands[s.turn] = s.hands[target];
+        s.hands[target] = hand;
+    } else if (s.swap && card % 13 === ROTATE_RANK) {
+        const count = s.hands.length;
+        s.hands = s.hands.map((_, p) => s.hands[(p + count - 1) % count]);
+    }
+    s.turn = (s.turn + 1) % s.hands.length;
 }
 
 function pass(s) {
@@ -140,10 +180,10 @@ export function evaluate(view, moves, random) {
         }
         const seedState = Math.floor(random() * 4294967296) >>> 0;
         moves.forEach((move, m) => {
-            const s = { hands: hands.map(h => [...h]), pile: [...pool], buried: [...buried], top, suit: SUITS.indexOf(view.suit), turn: view.you, drew: view.drew, winner: null };
+            const s = { hands: hands.map(h => [...h]), pile: [...pool], buried: [...buried], top, suit: SUITS.indexOf(view.suit), turn: view.you, drew: view.drew, winner: null, stack: view.stack, swap: view.swap };
             let x = seedState || 1;
             const rng = () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; };
-            if (move.type === 'play') play(s, s.hands[view.you].indexOf(toId(move.card)), move.suit === null ? null : SUITS.indexOf(move.suit), rng);
+            if (move.type === 'play') play(s, s.hands[view.you].indexOf(toId(move.card)), move.suit === null ? null : SUITS.indexOf(move.suit), rng, { more: move.more?.map(toId), target: move.target });
             else if (move.type === 'pass') pass(s);
             else if (draw(s, rng)) { if (!playable(s.hands[s.turn].at(-1), s.top, s.suit)) pass(s); } else pass(s);
             rollout(s, rng);
