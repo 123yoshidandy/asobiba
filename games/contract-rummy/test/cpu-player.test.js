@@ -28,6 +28,14 @@ describe('CPU', () => {
         expect(duel('normal', 'easy', 20)).toBeGreaterThan(15);
     });
 
+    it('つよいは、2〜4人の試合を最後まで打てる', () => {
+        for (const count of [2, 3, 4]) {
+            const game = new Game(players(count), { seed: count, rounds: 4 });
+            for (let i = 0; i < 20000 && !game.isOver(); i++) expect(runCpuStep(game, game.actor(), PROFILES.strong)).toBe(true);
+            expect(game.isOver()).toBe(true);
+        }
+    });
+
     it('見えない札を混ぜ直しても、手は変わらない', () => {
         const game = new Game(players(3), { seed: 9 });
         const rng = createRandom(5);

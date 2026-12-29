@@ -1,5 +1,10 @@
 /**
  * CPU とヒント。その席から見えるもの（自分の手札・場の組・捨て札・ほかの人の枚数と、捨て札から取った札）だけで考える
+ * - やさしい：出せる組や足せる札を見落とし、でたらめに捨てることがある。買わない
+ * - ふつう：課題にいちばん近い形を残して捨てる
+ * - つよい：そろう札の残り枚数と失点の危険も見て選び、必要なときに買う。課題を出したあとは、次の人が取りそうな札を避けて捨てる。
+ *   2人のときは、課題を出す前も避ける（3人・4人では、避けずに自分の手を優先するほうが勝てた）
+ * - ヒントは、人数によらず、課題を出す前も避ける
  * 迷いの乱数は、シード・手数・席から作る（ゲームの乱数は使わない）
  */
 
@@ -10,7 +15,8 @@ import { SUITS, RANK_CHARS, isJoker, rankOf, cardPoints, jokerCount, layoffEnds,
 
 export const LEVELS = Object.fromEntries(CPU_LEVELS.map(id => [id, CPU_LEVEL_LABELS[id]]));
 export const normalizeLevel = createNormalizeLevel();
-export const PROFILES = { easy: { id: 'easy' }, normal: { id: 'normal' }, strong: { id: 'strong' } };
+// ownFirst：3人以上で、課題を出す前の捨て札は、次の人を気にせず自分の手を優先する。hint はヒントの決め方（選べる強さではない）
+export const PROFILES = { easy: { id: 'easy' }, normal: { id: 'normal' }, strong: { id: 'strong', ownFirst: true }, hint: { id: 'strong' } };
 
 const rngFor = (game, seat) => createRandom((game.options.seed ^ (game.commands.length * 2654435761) ^ ((seat + 1) * 40503)) >>> 0);
 
@@ -87,22 +93,23 @@ function feeds(game, seat, card) {
 const unique = (cards) => [...new Map(cards.map(c => [isJoker(c) ? c : c.slice(0, 2), c])).values()];
 const byPoints = (cards) => [...cards].sort((a, b) => cardPoints(b) - cardPoints(a) || (a < b ? -1 : 1));
 
-function bestDiscard(game, seat, hand, level) {
+function bestDiscard(game, seat, hand, level, ownFirst) {
     const naturals = unique(hand.filter(c => !isJoker(c)));
     if (naturals.length === 0) return { card: hand[0], value: 0, miss: 9 };
     const unseen = unseenCounts(game, seat);
+    const guard = level === 'strong' && !(ownFirst && game.players.length > 2);
     let best = null;
     for (const card of naturals) {
         const rest = [...hand];
         rest.splice(rest.indexOf(card), 1);
         const { value, miss } = handValue(game, seat, rest, level === 'strong', unseen);
-        const score = value - (level === 'strong' && feeds(game, seat, card) ? 15 : 0) + cardPoints(card) * 0.1;
+        const score = value - (guard && feeds(game, seat, card) ? 15 : 0) + cardPoints(card) * 0.1;
         if (!best || score > best.score) best = { card, value, miss, score };
     }
     return best;
 }
 
-function drawChoice(game, seat, level, rng) {
+function drawChoice(game, seat, level, rng, ownFirst) {
     const stock = { type: 'draw', from: 'stock' };
     const top = game.discard.at(-1);
     if (top === undefined) return stock;
@@ -112,7 +119,7 @@ function drawChoice(game, seat, level, rng) {
     if (level === 'easy') return isJoker(top) || (links(top, player.hand) >= 6 && rng() < 0.35) ? take : stock;
     if (isJoker(top)) return take;
     const before = analyze(player.hand, game.round);
-    const after = bestDiscard(game, seat, [...player.hand, top], level);
+    const after = bestDiscard(game, seat, [...player.hand, top], level, ownFirst);
     if (after.card.slice(0, 2) === top.slice(0, 2)) return stock;
     if (after.miss < before.miss) return take;
     if (level === 'strong' && after.miss === before.miss) {
@@ -135,7 +142,7 @@ function buyChoice(game, seat, level) {
     return after === 0 || (!danger && after <= 1) ? { type: 'buy' } : pass;
 }
 
-function playChoice(game, seat, level, rng) {
+function playChoice(game, seat, level, rng, ownFirst) {
     const player = game.players[seat];
     const hand = player.hand;
     // やさしいは、出せる組や足せる札を、ときどき見落とす
@@ -169,15 +176,16 @@ function playChoice(game, seat, level, rng) {
         if (rng() < 0.45) return { type: 'discard', card: naturals[Math.floor(rng() * naturals.length)] };
         return { type: 'discard', card: [...naturals].sort((a, b) => links(a, hand) - links(b, hand))[0] };
     }
-    return { type: 'discard', card: bestDiscard(game, seat, hand, level).card };
+    return { type: 'discard', card: bestDiscard(game, seat, hand, level, ownFirst).card };
 }
 
 export function chooseCommand(game, seat, profile) {
     const level = profile?.id ?? 'normal';
     const rng = rngFor(game, seat);
     if (game.phase === 'buy') return buyChoice(game, seat, level);
-    if (game.phase === 'draw') return drawChoice(game, seat, level, rng);
-    return playChoice(game, seat, level, rng);
+    const ownFirst = !!profile?.ownFirst;
+    if (game.phase === 'draw') return drawChoice(game, seat, level, rng, ownFirst);
+    return playChoice(game, seat, level, rng, ownFirst);
 }
 
 // CPU を1操作すすめる。断られたら、必ず通る操作にする
@@ -190,5 +198,5 @@ export function runCpuStep(game, seat, profile) {
 
 export function suggest(game, seat) {
     if (game.actor() !== seat) return null;
-    return chooseCommand(game, seat, PROFILES.strong);
+    return chooseCommand(game, seat, PROFILES.hint);
 }
