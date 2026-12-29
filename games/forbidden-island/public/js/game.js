@@ -266,7 +266,8 @@ export default class Game {
         });
         const error = this.commandError(playerId, recorded);
         if (error) return this.fail(error);
-        this.commands.push({ playerId, command: structuredClone(recorded) });
+        // 読みの写し（simClone）は記録を使わないので、写しも作らない
+        if (!this.sim) this.commands.push({ playerId, command: structuredClone(recorded) });
         this.execute(playerId, recorded);
         return true;
     }

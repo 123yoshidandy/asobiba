@@ -134,7 +134,7 @@ export function wantedSpecial(game, seats) {
             if (k < 0) continue;
             const temples = TEMPLES[k].filter(t => game.alive(t));
             if (!temples.length || temples.includes(p.tile)) continue;
-            const dist = distances(game, p.id);
+            const dist = distanceTable(game, p.id);
             const near = Math.min(...temples.map(t => dist[t]));
             if (near >= 3) {
                 const to = temples.sort((a, b) => game.tiles[a] - game.tiles[b] || a - b)[0];
@@ -173,7 +173,7 @@ export function importance(g, t) {
         return g.tiles[other] === SUNK ? W.lastTemple : g.tiles[other] === FLOODED ? W.pairFlooded : W.temple;
     }
     // 発着場や、まだの宝の神殿のとなりは、そこへ行く道になる
-    const near = g.neighborTiles(t).some(o => g.alive(o) && (o === FOOLS || (TILES[o].treasure !== null && !g.captured[TILES[o].treasure])));
+    const near = layoutOf(g).orth[t].some(o => g.alive(o) && (o === FOOLS || (TILES[o].treasure !== null && !g.captured[TILES[o].treasure])));
     return near ? W.access : W.plain;
 }
 
@@ -197,25 +197,81 @@ export function riseChance(g, draws) {
     return 1 - noRise;
 }
 
-// 駒の役割で、各場所まで何アクションかかるか（パイロットは飛べるので1まで）
-export function distances(g, seat) {
+// ---- 距離 ----
+
+// 対局ごとの表（島の配置 cellOf は対局の間は変わらない）：となりの場所と、調べ終えた距離
+const layouts = new WeakMap();
+const DIST_LIMIT = 4000;   // 覚える距離の表の数。超えたら作り直す
+
+function layoutOf(g) {
+    let layout = layouts.get(g.cellOf);
+    if (!layout) {
+        const ids = Array.from({ length: TILE_COUNT }, (_, t) => t);
+        layout = { orth: ids.map(t => g.neighborTiles(t)), all: ids.map(t => g.neighborTiles(t, true)), dists: new Map() };
+        layouts.set(g.cellOf, layout);
+    }
+    return layout;
+}
+
+// ダイバーが from から1アクションで行ける場所（game.diveTargets と同じ集まり。並びは問わない）
+function dives(g, orth, from) {
+    const seen = new Uint8Array(TILE_COUNT);
+    const queue = [from];
+    const targets = [];
+    seen[from] = 1;
+    for (let i = 0; i < queue.length; i++) {
+        for (const t of orth[queue[i]]) {
+            if (seen[t]) continue;
+            seen[t] = 1;
+            if (g.tiles[t] !== SUNK) targets.push(t);
+            if (g.tiles[t] !== DRY) queue.push(t);
+        }
+    }
+    return targets;
+}
+
+// 駒が from から歩いて（泳いで）1アクションで行ける場所
+function steps(g, layout, role, from) {
+    if (role === 'diver') return dives(g, layout.orth, from);
+    return (role === 'explorer' ? layout.all : layout.orth)[from].filter(t => g.tiles[t] !== SUNK);
+}
+
+// 距離の表（写さずに返すので、書き換えない）。同じ役割・場所・島の状態なら、前の計算を使う
+function distanceTable(g, seat) {
     const p = g.players[seat];
+    const layout = layoutOf(g);
+    // 沈んだ場所で決まる。ダイバーは浸水した場所も抜けるので、乾いているかどうかも要る
+    let sunk = 0;
+    let wet = 0;
+    for (let t = 0; t < TILE_COUNT; t++) {
+        if (g.tiles[t] === SUNK) sunk |= 1 << t;
+        else if (g.tiles[t] !== DRY) wet |= 1 << t;
+    }
+    const key = `${p.role}:${p.tile}:${sunk}:${p.role === 'diver' ? wet : 0}`;
+    const known = layout.dists.get(key);
+    if (known) return known;
     const dist = Array(TILE_COUNT).fill(Infinity);
     dist[p.tile] = 0;
     const queue = [p.tile];
-    while (queue.length) {
-        const at = queue.shift();
-        const next = p.role === 'diver' ? g.diveTargets(at) : g.neighborTiles(at, p.role === 'explorer').filter(t => g.alive(t));
-        for (const t of next) {
+    for (let i = 0; i < queue.length; i++) {
+        const at = queue[i];
+        for (const t of steps(g, layout, p.role, at)) {
             if (dist[t] !== Infinity) continue;
             dist[t] = dist[at] + 1;
             queue.push(t);
         }
     }
     if (p.role === 'pilot') {
-        for (let t = 0; t < TILE_COUNT; t++) if (t !== p.tile && g.alive(t)) dist[t] = Math.min(dist[t], 1);
+        for (let t = 0; t < TILE_COUNT; t++) if (t !== p.tile && g.tiles[t] !== SUNK) dist[t] = Math.min(dist[t], 1);
     }
+    if (layout.dists.size >= DIST_LIMIT) layout.dists.clear();
+    layout.dists.set(key, dist);
     return dist;
+}
+
+// 駒の役割で、各場所まで何アクションかかるか（パイロットは飛べるので1まで）
+export function distances(g, seat) {
+    return distanceTable(g, seat).slice();
 }
 
 export function evaluate(g) {
@@ -223,7 +279,7 @@ export function evaluate(g) {
     let s = 0;
     const capturedCount = g.captured.filter(Boolean).length;
     s += capturedCount * 3000;
-    const dists = g.players.map(p => distances(g, p.id));
+    const dists = g.players.map(p => distanceTable(g, p.id));
 
     // 浸水の危険
     const rate = g.floodRate();
@@ -288,7 +344,7 @@ export function evaluate(g) {
         if (g.tiles[p.tile] !== FLOODED) return;
         s -= 2;
         if (p.role === 'pilot') return;
-        const exits = (p.role === 'diver' ? g.diveTargets(p.tile) : g.neighborTiles(p.tile, p.role === 'explorer').filter(t => g.alive(t))).length;
+        const exits = steps(g, layoutOf(g), p.role, p.tile).length;
         if (exits < 2) s -= W.stranded[exits];
     });
     return s;
@@ -374,6 +430,7 @@ function beamSearch(root, seat, seats, width, actionsLeft) {
         const seen = new Set();
         for (const b of beams) {
             if (b.g.phase !== 'actions' || b.g.current !== seat) continue;
+            const from = stateKey(b.g);
             for (const { seat: by, command } of candidates(b.g, seat, seats)) {
                 const c = b.g.simClone();
                 if (!c.applyCommand(by, command)) continue;
@@ -381,7 +438,7 @@ function beamSearch(root, seat, seats, width, actionsLeft) {
                 const key = stateKey(c);
                 if (seen.has(key)) continue;
                 seen.add(key);
-                const node = { g: c, steps: [...b.steps, { key: stateKey(b.g), seat: by, command }], score: evaluate(c) };
+                const node = { g: c, steps: [...b.steps, { key: from, seat: by, command }], score: evaluate(c) };
                 next.push(node);
                 all.push(node);
                 if (node.score > best.score + 1e-9) best = node;

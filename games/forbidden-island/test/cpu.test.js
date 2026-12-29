@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { playMatch } from '../scripts/cpu-match.mjs';
 import { makeGame, fixLayout, dryAll, place, setHand } from './helpers.js';
 import { DRY, FLOODED, SUNK } from '../public/js/game.js';
-import { runCpuStep, isCpuTurn } from '../public/js/cpu-player.js';
+import { runCpuStep, isCpuTurn, distances } from '../public/js/cpu-player.js';
 
 describe('CPU', () => {
     it.each([2, 3, 4])('%i人の CPU だけの試合が、難易度とシードを変えても最後まで進む', (count) => {
@@ -57,5 +57,24 @@ describe('CPU', () => {
         game.tiles[0] = 1;
         expect(runCpuStep(game)).toBe(true);
         expect(game.result).toEqual({ won: true, reason: 'won' });
+    });
+});
+
+describe('距離の表', () => {
+    // 前に覚えた距離を、島の状態や駒が変わったあとに使い回さない
+    it('沈んだ場所が変われば、距離も変わる', () => {
+        const game = makeGame(2, { roles: ['engineer', 'diver'] });
+        fixLayout(game);
+        dryAll(game);
+        place(game, 0, 8);
+        place(game, 1, 8);
+        expect(distances(game, 0)[10]).toBe(2);
+        game.tiles[9] = SUNK;
+        expect(distances(game, 0)[10]).toBeGreaterThan(2);
+        expect(distances(game, 1)[10]).toBe(1);   // ダイバーは、沈んだ場所を抜ける
+        game.tiles[9] = FLOODED;
+        expect(distances(game, 0)[10]).toBe(2);
+        game.tiles[9] = DRY;
+        expect(distances(game, 1)[10]).toBe(2);
     });
 });
