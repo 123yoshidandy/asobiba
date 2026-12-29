@@ -149,7 +149,8 @@ function misereEasyPick(state, random, profile) {
 const BUDGET = Symbol('budget');
 
 // 手番の人にとっての「これから先の四角の差（自分が取る数 − それ以外が取る数）」を、最善の手で数える（負けない読み）
-// 速くするため、線を引く・戻すを同じ配列の上で行い、局面の見分けは線の有無のビット列でする
+// 速くするため、線を引く・戻すを同じ配列の上で行う。局面の見分けは、読み始めに残っていた線の有無のビット（整数）でする
+// （読み切るのは残り27本以下なので、重ならない。それより多い盤は試し打ちだけに使い、見分けは使わない）
 class Searcher {
     constructor(state, maxNodes) {
         this.g = geometryOf(state);
@@ -160,36 +161,40 @@ class Searcher {
         this.drawn = Uint8Array.from(state.edges, o => (o >= 0 ? 1 : 0));
         this.sides = Uint8Array.from(state.sides);
         this.left = this.drawn.reduce((n, d) => n + (d ? 0 : 1), 0);
-        this.bits = new Array(Math.ceil(this.drawn.length / 30)).fill(0); // 線の有無（30本ずつのビット）
-        this.drawn.forEach((d, e) => { if (d) this.toggle(e); });
+        this.bit = new Int32Array(this.drawn.length); // 線ごとのビット
+        let next = 0;
+        this.drawn.forEach((d, e) => { if (!d) this.bit[e] = 1 << next++; });
+        this.mask = 0;
+        // 試し打ちで何度もたどるので、線の隣のマス（2つ目がなければ -1）と、候補の置き場を先に作っておく
+        this.box0 = Int16Array.from(this.g.edgeBoxes, boxes => boxes[0]);
+        this.box1 = Int16Array.from(this.g.edgeBoxes, boxes => boxes[1] ?? -1);
+        this.safeList = new Int16Array(this.drawn.length);
+        this.lowList = new Int16Array(this.drawn.length);
         this.memo = new Map();
         this.nodes = 0;
         this.maxNodes = maxNodes;
     }
 
-    toggle(e) {
-        this.bits[(e / 30) | 0] ^= 1 << (e % 30);
-    }
-
     draw(e) {
         this.drawn[e] = 1;
-        this.toggle(e);
+        this.mask ^= this.bit[e];
         this.left--;
-        for (const b of this.g.edgeBoxes[e]) this.sides[b]++;
+        this.sides[this.box0[e]]++;
+        if (this.box1[e] >= 0) this.sides[this.box1[e]]++;
     }
 
     undo(e) {
         this.drawn[e] = 0;
-        this.toggle(e);
+        this.mask ^= this.bit[e];
         this.left++;
-        for (const b of this.g.edgeBoxes[e]) this.sides[b]--;
+        this.sides[this.box0[e]]--;
+        if (this.box1[e] >= 0) this.sides[this.box1[e]]--;
     }
 
     // 引くと四角が完成する線の数（e を引く前に数える）
     gain(e) {
-        let n = 0;
-        for (const b of this.g.edgeBoxes[e]) if (this.sides[b] === this.full) n++;
-        return n;
+        const b = this.box1[e];
+        return (this.sides[this.box0[e]] === this.full ? 1 : 0) + (b >= 0 && this.sides[b] === this.full ? 1 : 0);
     }
 
     // 今の局面の、取れる四角を完成させる線
@@ -325,31 +330,31 @@ class Searcher {
         const n = this.players;
         const score = new Array(n).fill(0);
         const log = [];
-        const { edgeBoxes } = this.g;
+        const { drawn, sides, box0, box1, safeList, lowList, full, two } = this;
+        const length = drawn.length;
         let c = cur;
         while (this.left > 0) {
-            const safe = [];
-            let low = [];
+            let safes = 0;
+            let lows = 0;
             let lowest = Infinity;
-            let gain = 0;
-            for (let x = 0; x < this.drawn.length; x++) {
-                if (this.drawn[x]) continue;
-                let takes = 0;
-                let gives = 0;
-                for (const b of edgeBoxes[x]) {
-                    if (this.sides[b] === this.full) takes++;
-                    else if (this.sides[b] === this.two) gives++;
+            for (let x = 0; x < length; x++) {
+                if (drawn[x]) continue;
+                const a = sides[box0[x]];
+                let cost = a === full ? 3 : a === two ? 1 : 0;
+                const y = box1[x];
+                if (y >= 0) {
+                    const b = sides[y];
+                    cost += b === full ? 3 : b === two ? 1 : 0;
                 }
-                if (takes === 0 && gives === 0) safe.push(x);
-                const cost = takes * 3 + gives;
+                if (cost === 0) safeList[safes++] = x;
                 if (cost < lowest) {
                     lowest = cost;
-                    low = [x];
-                } else if (cost === lowest) low.push(x);
+                    lowList[0] = x;
+                    lows = 1;
+                } else if (cost === lowest) lowList[lows++] = x;
             }
-            const list = safe.length ? safe : low;
-            const e = list[Math.floor(random() * list.length)];
-            gain = this.gain(e);
+            const e = safes ? safeList[Math.floor(random() * safes)] : lowList[Math.floor(random() * lows)];
+            const gain = this.gain(e);
             score[c] += gain;
             this.draw(e);
             log.push(e);
@@ -362,7 +367,7 @@ class Searcher {
 
     value(cur) {
         if (this.left === 0) return 0;
-        const key = `${this.bits.join('.')}.${cur}`;
+        const key = this.mask * 8 + cur;
         const known = this.memo.get(key);
         if (known !== undefined) return known;
         if (++this.nodes > this.maxNodes) throw BUDGET;
