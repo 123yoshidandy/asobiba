@@ -3,6 +3,7 @@ import Game from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
 import { runCpuRound, chooseCommand, scoreCandidates, normalizeLevel, LEVELS } from '../public/js/cpu-player.js';
 import { setupGame, city, snapshot, players, id } from './helpers.js';
+import { runMatches } from '../scripts/cpu-match.mjs';
 
 const cpus = n => players(n).map(p => ({ ...p, isCPU: true }));
 
@@ -72,5 +73,13 @@ describe('CPU', () => {
         game.cities[0].coins = 10;
         const best = chooseCommand(createGameView(game, 0), LEVELS.strong);
         expect(best).toMatchObject({ card: id('lodge'), action: 'build' });
+    });
+});
+
+describe('人数ごとのつよい', () => {
+    it.each([[3, 210, 0.5], [4, 160, 0.37]])('%i人：つよい1人は、ふつうに大きく勝ち越す（固定シード）', (count, games, least) => {
+        const r = runMatches({ games, levels: ['strong', ...Array(count - 1).fill('normal')] });
+        expect(r.stuck).toBe(0);
+        expect(r.wins[0] / r.finished).toBeGreaterThan(least);
     });
 });

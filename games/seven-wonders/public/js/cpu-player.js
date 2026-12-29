@@ -6,7 +6,7 @@
  *   軍事：両隣との勝ち負けが変わるか（時代の点）
  *   資源・交易：まだ持っていない資源ほど、早い時代ほど高い
  *   払うコイン：1 コインを約 0.4 点として引く（隣に払うと、隣が得をする分も少し引く）
- * 強さ（LEVELS）：つよい（strong）はゆらぎなし、ふつう（normal）は人間らしいゆらぎ、やさしい（easy）はほぼでたらめ（1手ごとに15%だけふつうの手）
+ * 強さ（LEVELS）：つよい（strong）はゆらぎがなく、重みを対戦で合わせたもの、ふつう（normal）は人間らしいゆらぎ、やさしい（easy）はほぼでたらめ（1手ごとに15%だけふつうの手）
  */
 
 import { createRandom } from './random.js';
@@ -19,8 +19,10 @@ export const LEVELS = {
     // やさしい：ほぼでたらめ（random）。sensible の確率でだけ、ふつうの手
     easy: { noise: 100, militaryCare: 0, resourceCare: 0, wonderCare: 0, sensible: 0.15 },
     normal: { noise: 1.1, militaryCare: 0.8, resourceCare: 1, wonderCare: 1 },
-    // つよい：ゆらぎのない CPU
-    strong: { noise: 0, militaryCare: 1, resourceCare: 1, wonderCare: 1 },
+    // つよい：ゆらぎがない。重みは「つよい1人・ほかはふつう」の対戦（3〜7人）で合わせた。書いていない重みは、ふつうと同じ
+    // deny：次に手札を受け取る隣がほしいカードを、使ってしまう重み／sciEarly：早い時代の科学の上乗せ／carry：盾を次の時代へ持ち越す値打ち
+    // coin：1コインの点／lastAge：時代Ⅲの軍事の倍率／stage：不思議の段階の上乗せ／chain：次の時代の無料の建設につながる上乗せ
+    strong: { noise: 0, militaryCare: 1.5, resourceCare: 1.4, wonderCare: 1, deny: 0.2, sciEarly: 1.8, carry: 1, coin: 0.5, lastAge: 0.67, stage: 0.7, chain: 1 },
     // 比べるための、でたらめに打つ CPU（画面では使わない）
     random: { noise: 100, militaryCare: 0, resourceCare: 0, wonderCare: 0 }
 };
@@ -62,8 +64,8 @@ function militaryValue(cities, seat, shields, age, cfg) {
         if (after > 0 && mine + shields - theirs <= 1) value -= 0.3;
     });
     // 次の時代の分の見込み（盾は持ち越される）
-    value += shields * (age < 3 ? 0.6 : 0);
-    return value * cfg.militaryCare;
+    value += shields * (age < 3 ? cfg.carry ?? 0.6 : 0);
+    return value * cfg.militaryCare * (age === 3 ? cfg.lastAge ?? 1 : 1);
 }
 
 // まだ建てていない段階の費用のうち、自分の生産（選べないもの）で足りない資源の数
@@ -110,12 +112,12 @@ function cardValue(view, seat, id, cfg) {
     if (c.trade) value += { 1: 1.3, 2: 0.7, 3: 0.1 }[age];
     if (c.gain) {
         const coins = c.gain.per ? c.gain.coins * 2 : c.gain.coins; // 数で決まるコインは、だいたいの見込み
-        value += coins * COIN_VALUE;
+        value += coins * (cfg.coin ?? COIN_VALUE);
     }
     // 次の時代に無料で建てられる建物につながる
-    if (age < 3 && c.color !== 'brown' && c.color !== 'grey') value += 0.3;
+    if (age < 3 && c.color !== 'brown' && c.color !== 'grey') value += cfg.chain ?? 0.3;
     // 科学は、集めるほど伸びる（早い時代ほど先の伸びがある）
-    if (c.science && c.science !== 'any') value += 0.6 * (3 - age);
+    if (c.science && c.science !== 'any') value += (cfg.sciEarly ?? 0.6) * (3 - age);
     return value;
 }
 
@@ -127,18 +129,26 @@ function stageValue(view, seat, cfg) {
     const age = view.age;
     let value = scoreDelta(cities, seat, next => { next.stages++; return next; });
     value += militaryValue(cities, seat, stage.shields, age, cfg);
-    value += (stage.coins ?? 0) * COIN_VALUE;
+    value += (stage.coins ?? 0) * (cfg.coin ?? COIN_VALUE);
     const effect = {
         rawChoice: 2.4 * ({ 1: 1, 2: 0.8, 3: 0.2 }[age]), manufacturedChoice: 2 * ({ 1: 1, 2: 0.8, 3: 0.2 }[age]),
         freeBuild: 2 * (4 - age), playLast: 1.2 * (4 - age), buildDiscard: 3, tradeRaw: 1.5 * (3 - age), copyGuild: 3.5
     }[stage.effect] ?? 0;
     // 段階に使ったカードは隣に渡らない分の得もある。時代の終わりの手番は、残す価値の低いカードを段階に使いやすい
     const late = view.turn >= 5 ? 1 : 0;
-    return value + effect + (1.6 + late) * cfg.wonderCare;
+    return value + effect + ((cfg.stage ?? 1.6) + late) * cfg.wonderCare;
 }
 
 // 払うコインの値打ち（隣に払うと隣が得をするので、少し重く見る）
-const payCost = (coins, pay) => (coins + pay.left + pay.right) * COIN_VALUE + (pay.left + pay.right) * 0.1;
+const payCost = (coins, pay, cfg) => (coins + pay.left + pay.right) * (cfg.coin ?? COIN_VALUE) + (pay.left + pay.right) * 0.1;
+
+// 次に手札を受け取る隣にとっての、そのカードの値打ち（隣の公開されている都市だけで見る）
+function denyValue(view, id, cfg) {
+    const n = view.players.length;
+    const next = view.age === 2 ? rightOf(view.seat, n) : leftOf(view.seat, n);
+    if (view.players[next].city.built.some(b => cardOf(b).name === cardOf(id).name)) return 0;
+    return Math.max(0, cardValue(view, next, id, cfg));
+}
 
 /**
  * 手の候補と評価を全部返す（テストと強さの測定に使う）
@@ -150,19 +160,23 @@ export function scoreCandidates(view, cfg = LEVELS.normal, random = viewRandom(v
     const stage = stageValue(view, seat, cfg);
     view.handOptions.forEach(({ card, build, wonder }) => {
         const c = cardOf(card);
+        // 時代の最後の手番で残る1枚は隣に渡らないので、そこまでの手番でだけ見る
+        const bury = cfg.deny && view.turn < 6 ? cfg.deny * denyValue(view, card, cfg) : 0;
+        const at = candidates.length;
         if (build) {
             const base = cardValue(view, seat, card, cfg);
             if (build.free === 'chain') push({ type: 'play', card, action: 'build', pay: { left: 0, right: 0 }, free: 'chain' }, base + 0.3);
             else {
                 const pay = build.options[0];
-                if (pay) push({ type: 'play', card, action: 'build', pay, free: null }, base - payCost(c.coins, pay));
+                if (pay) push({ type: 'play', card, action: 'build', pay, free: null }, base - payCost(c.coins, pay, cfg));
                 // オリンピアの無料の建設は、高いカードに使う
                 if (build.olympia) push({ type: 'play', card, action: 'build', pay: { left: 0, right: 0 }, free: 'olympia' }, base - 1.2 + Math.min(3, c.cost.length * 0.4));
             }
         }
-        if (wonder) push({ type: 'play', card, action: 'wonder', pay: wonder[0] }, stage - payCost(0, wonder[0]));
+        if (wonder) push({ type: 'play', card, action: 'wonder', pay: wonder[0] }, stage - payCost(0, wonder[0], cfg));
         // 捨てて 3 コイン（建てる価値が低いカードを捨てる）
         push({ type: 'play', card, action: 'discard' }, 3 * COIN_VALUE + 0.1 - cardValue(view, seat, card, cfg) * 0.08);
+        for (let k = at; k < candidates.length; k++) candidates[k].value += bury;
     });
     return candidates;
 }
