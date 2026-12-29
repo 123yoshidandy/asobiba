@@ -11,7 +11,7 @@ const { default: definition } = await import('../server/src/game-definition.js')
 describe('オンラインの CPU', () => {
     it('サーバーの「つよい」の1手は、試し打ちを減らした設定で打つ', () => {
         expect(ONLINE_STRONG.search.steps).toBeLessThan(PROFILES.strong.search.steps);
-        const game = definition.create({ players: [{ name: 'a', isCPU: true }, { name: 'b', isCPU: true }], settings: { cpuLevel: 'strong' }, random: () => 0 });
+        const game = definition.create({ players: [{ name: 'a', isCPU: true }, { name: 'b', isCPU: true }], settings: { level: 'strong' }, random: () => 0 });
         const seat = game.actors()[0];
         expect(definition.cpu.step(game)).toBeTruthy();
         expect(runCpuStep).toHaveBeenCalledWith(game, seat, ONLINE_STRONG);
