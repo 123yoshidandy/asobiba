@@ -16,7 +16,8 @@ export function isRoleVisible(game, seat, target) {
 }
 
 // seat：見る人の席（null なら観戦者）。since：このログの番号より後だけを送る
-export function createGameView(game, seat, { since = 0 } = {}) {
+// brief：CPU の試し打ち用。画面にだけ要る、使えない理由の文を作らない
+export function createGameView(game, seat, { since = 0, brief = false } = {}) {
     const me = seat !== null ? game.players[seat] : null;
     const actors = game.actors();
     const pr = game.prompt;
@@ -54,7 +55,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         waitingOn: game.phase === 'play' ? (pr && SECRET_PROMPTS.includes(pr.kind) && !promptMine ? null : actors[0] ?? null) : null,
         prompt: pr ? (promptMine ? { ...structuredClone(pr), damage: game.promptDamage() } : { kind: SECRET_PROMPTS.includes(pr.kind) ? 'secret' : pr.kind, seat: SECRET_PROMPTS.includes(pr.kind) ? null : pr.seat, cards: pr.cards ? [...pr.cards] : undefined }) : null,
         // 自分の番にできること（画面と CPU が使う）
-        options: seat !== null && game.phase === 'play' && !pr && game.turn?.seat === seat ? optionsFor(game, seat) : null,
+        options: seat !== null && game.phase === 'play' && !pr && game.turn?.seat === seat ? optionsFor(game, seat, brief) : null,
         acts: game.acts.map(a => ({ ...a })),
         winners: [...game.winners],
         winnerSide: game.winnerSide,
@@ -68,7 +69,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
 }
 
 // 手札のカードごとに、使える相手（または使えるか）。ほかに、交代・ちからのハチマキ・進化
-function optionsFor(game, seat) {
+function optionsFor(game, seat, brief = false) {
     const p = game.players[seat];
     const alive = game.alivePlayers();
     const ok = command => game.validate(seat, command) === null;
@@ -97,12 +98,12 @@ function optionsFor(game, seat) {
         } else {
             cards[id] = { usable: ok({ type: 'play', card: id }) };
         }
-        if (!(cards[id].usable || cards[id].targets?.length > 0)) cards[id].reason = reasonFor(id, def);
+        if (!brief && !(cards[id].usable || cards[id].targets?.length > 0)) cards[id].reason = reasonFor(id, def);
     });
     const bandTargets = game.hasItem(seat, 'choiceBand') && p.hand.length >= 2 ? alive.filter(t => t !== seat && game.attackBlocked(seat) === null) : [];
     // ちからのハチマキを持っているのに使えないときの理由
     let bandReason = null;
-    if (game.hasItem(seat, 'choiceBand') && bandTargets.length === 0) {
+    if (!brief && game.hasItem(seat, 'choiceBand') && bandTargets.length === 0) {
         const target = alive.find(t => t !== seat);
         bandReason = game.validate(seat, { type: 'band', discards: p.hand.slice(0, 2), target });
     }

@@ -11,12 +11,14 @@
  * 強さ：やさしい（easy）・ふつう（normal）・つよい（strong）
  *   やさしい：ほとんど合法手からの無作為（EASY_SENSIBLE の割合だけ、ふつうと同じ判断）
  *   ふつう：上の推測で、攻撃・回復などの相手を選ぶ
- *   つよい：ふつうに加えて、倒れかけの相手にとどめを刺し（FINISH_BONUS）、自分の回復を早めに（HP が 7 割以下で）使う
+ *   つよい：ふつうに加えて、倒れかけの相手にとどめを刺し（FINISH_BONUS）、自分の回復を早めに（HP が 7 割以下で）使う。
+ *     自分の番の手は、見えないところをビューから仮に決めて終わりまで試し打ちし、選び直す
  * CPU の判断にはゲームの乱数を使わない（記録の再現がずれるため）。ビューから作った別の乱数を使う
  */
 
-import { createRandom } from './random.js';
-import { CARDS, POKEMON, MODES } from './data.js';
+import Game from './game.js';
+import { createRandom, shuffle } from './random.js';
+import { CARDS, POKEMON, MODES, ROLES, buildDeck, leaderBonus } from './data.js';
 import { createGameView } from './game-view.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
@@ -25,7 +27,8 @@ const FINISH_BONUS = 0.6; // つよい CPU が、残り HP 1 につき攻撃の�
 export const LEVELS = {
     easy: { inference: true, wild: 0, attackBar: 0.2, easy: true },
     normal: { inference: true, wild: 0, attackBar: 0.2, blunder: 0.4 }, // 4 割の手は、打てる手から無作為（つよいとの差をつける）
-    strong: { inference: true, wild: 0, attackBar: 0.2, strong: true, healAt: 0.7 }
+    // rollout：自分の番の手は、見えないところを仮に決めて終わりまで試し打ちし、勝つことが多い手を選ぶ
+    strong: { inference: true, wild: 0, attackBar: 0.2, strong: true, healAt: 0.7, rollout: { budget: 100, keep: 3, belief: 0.8, prior: 0.08, shape: 0.3 } }
 };
 // 旧い id（hard など）や、知らない値を、今の id（easy / normal / strong）に直す。保存・部屋の設定・画面の読み込みで通す
 export const LEGACY_LEVELS = { hard: 'strong', expert: 'strong', master: 'strong', practice: 'easy', novice: 'easy', beginner: 'easy' };
@@ -226,10 +229,16 @@ function randomCommand(view, random) {
 
 // ---------- 判断 ----------
 
-export function chooseCommand(view, level = 'normal', random = viewRandom(view)) {
+// オンライン対戦のサーバー用の試し打ちの量。人の番になるまで CPU の手を続けて計算するので、試し打ちをしない
+// （時間に収まる量まで減らすと、試し打ちをしない判断より強くならなかった）
+export const ONLINE_ROLLOUT = null;
+
+// rollout：つよいの試し打ちの量の上書き。null なら試し打ちをしない
+export function chooseCommand(view, level = 'normal', random = viewRandom(view), rollout = undefined) {
     if (!view.myAction) return null;
     level = normalizeLevel(level);
-    const conf = LEVELS[level];
+    let conf = LEVELS[level];
+    if (rollout !== undefined && conf.rollout) conf = { ...conf, rollout: rollout && { ...conf.rollout, ...rollout } };
     if (conf.easy && random() >= EASY_SENSIBLE) return randomCommand(view, random);
     return decide(view, level, conf, random);
 }
@@ -246,7 +255,174 @@ function decide(view, level, conf, random) {
     }
     const host = hostilities(view, level);
     if (view.prompt) return respond(view, host, conf, random);
-    return decideTurn(view, host, conf, random);
+    const command = decideTurn(view, host, conf, random);
+    return conf.rollout ? rolloutTurn(view, level, conf.rollout, command, random) : command;
+}
+
+// ---------- つよい：終わりまで試し打ち ----------
+
+// まだ分からない人の役割の並べ方を、ありえるものすべて。公開された行動の推測に合うものほど、重くする
+export function roleGuesses(view, level, belief) {
+    const unknown = view.players.map((p, i) => i).filter(i => view.players[i].role === null);
+    const rest = [...view.roleList];
+    view.players.forEach(p => { if (p.role) rest.splice(rest.indexOf(p.role), 1); });
+    const s = suspicions(view, level);
+    const side = { leader: 1, trainer: 1, challenger: -1, rocket: 0 };
+    const found = [];
+    const walk = (k, left, roles, score) => {
+        if (k === unknown.length) {
+            found.push({ roles: [...roles], weight: Math.exp(belief * score) });
+            return;
+        }
+        new Set(left).forEach(role => {
+            const next = [...left];
+            next.splice(next.indexOf(role), 1);
+            walk(k + 1, next, [...roles, role], score + side[role] * s[unknown[k]]);
+        });
+    };
+    walk(0, rest, [], 0);
+    return { unknown, found, total: found.reduce((sum, g) => sum + g.weight, 0) };
+}
+
+// ビューから、試し打ち用の対局を作る。見えない役割・手札・捨て札・山札は、乱数で仮に決める
+// 自分の番で、答え待ちがないとき（処理の列が空のとき）だけ使える
+export function imagine(view, guesses, seed) {
+    const random = createRandom(seed);
+    const cards = buildDeck();
+    const left = shuffle(cards.map(c => c.id), random);
+    const take = id => left.splice(left.indexOf(id), 1)[0];
+    const takeKey = key => take(left.find(id => cards[id].key === key));
+    const hand = view.hand.map(c => take(c.id));
+    const items = view.players.map(p => p.pokemon.map(m => (m.item === null ? null : takeKey(m.item))));
+    let at = random() * guesses.total;
+    const guess = guesses.found.find(g => (at -= g.weight) <= 0) ?? guesses.found[0];
+    const sim = Object.create(Game.prototype);
+    Object.assign(sim, {
+        options: { seed, mode: view.mode }, mode: view.mode, random, cards,
+        players: view.players.map((p, i) => ({
+            id: i, name: p.name, isCPU: true, role: p.role ?? guess.roles[guesses.unknown.indexOf(i)], alive: p.alive,
+            hand: i === view.you ? hand : left.splice(0, p.handCount),
+            pokemon: p.pokemon.map((m, k) => ({ ...m, baseHp: baseHp(view, p, m), item: items[i][k] })),
+            battle: p.battle, picked: true
+        })),
+        commands: [], logs: [], logTotal: view.logTotal, acts: view.acts.slice(), tasks: [], prompt: null,
+        turn: { ...view.turn }, winners: [], winnerSide: null, lastError: null, lastWeather: null, phase: 'play', leader: view.leader
+    });
+    sim.discard = left.splice(0, view.discardCount);
+    sim.deck = left;
+    sim.log = () => { sim.logTotal++; };
+    return sim;
+}
+
+// 基本ルールの最大 HP の上限に使う、もとの HP
+function baseHp(view, player, mon) {
+    const d = POKEMON[mon.id];
+    return (view.mode === 'basic' ? d.hp : d.hpX) + (player.role === 'leader' ? leaderBonus(view.mode, view.players.length) : 0);
+}
+
+// 自分の番に打てる手
+function turnCandidates(view) {
+    const opt = view.options;
+    const list = [{ type: 'end' }, ...opt.evolveSlots.map(evolve => ({ type: 'end', evolve }))];
+    if (opt.canSwitch) list.push({ type: 'switch' });
+    const seen = new Set();
+    view.hand.forEach(c => {
+        const o = opt.cards[c.id];
+        if (!o || seen.has(c.key) || !(o.usable || o.targets?.length > 0)) return;
+        seen.add(c.key);
+        const play = extra => list.push({ type: 'play', card: c.id, ...extra });
+        if (c.key === 'zapdos') {
+            o.targets.forEach((a, i) => {
+                play({ targets: [a] });
+                o.targets.slice(i + 1).forEach(b => play({ targets: [a, b] }));
+            });
+        } else if (o.targets?.length) {
+            o.targets.forEach(target => {
+                if (o.slots) o.slots[target].forEach(slot => play({ target, slot }));
+                else play({ target });
+            });
+        } else if (o.slots?.length) o.slots.forEach(slot => play({ slot }));
+        else play({});
+    });
+    if (opt.bandTargets.length > 0) {
+        const discards = view.hand.slice().sort((a, b) => cardValue(view, a.key) - cardValue(view, b.key)).slice(0, 2).map(c => c.id);
+        opt.bandTargets.forEach(target => list.push({ type: 'band', discards, target }));
+    }
+    return list;
+}
+
+// 全員が、試し打ちをしないつよいの判断で、終わりまで打つ
+function playOut(sim, me, until = Infinity) {
+    const conf = { ...LEVELS.strong, rollout: null };
+    let early = null;
+    for (let k = 0; k < 600 && !sim.isOver(); k++) {
+        if (early === null && sim.turn.number >= until) early = teamShare(sim, me);
+        const seat = sim.actors()[0];
+        const view = createGameView(sim, seat, { since: Infinity, brief: true });
+        const command = decide(view, 'strong', conf, sim.random);
+        if (command && step(sim, seat, command)) continue;
+        if (!fallbackCommands(sim, seat).some(c => step(sim, seat, c))) break;
+    }
+    return early ?? (sim.isOver() ? (sim.winners.includes(me) ? 1 : 0) : teamShare(sim, me));
+}
+
+// 自分の側に残っている力の割合（仮に決めた役割で数える）
+function teamShare(sim, me) {
+    const team = p => ROLES[p.role].team;
+    const mine = team(sim.players[me]);
+    let own = 0;
+    let all = 0;
+    sim.players.forEach(p => {
+        if (!p.alive) return;
+        const power = 2 + p.pokemon.reduce((sum, m) => sum + (m.fainted ? 0 : m.hp), 0) + p.hand.length * 0.5;
+        all += power;
+        if (team(p) === mine) own += power;
+    });
+    return all ? own / all : 0;
+}
+
+// 試し打ちの1手（記録は残さない）。applyCommand と同じことを、写しを作らずに行う
+function step(sim, seat, command) {
+    if (sim.validate(seat, command)) return false;
+    switch (command.type) {
+        case 'choose': sim.doChoose(seat, command); break;
+        case 'play': sim.doPlay(seat, command); break;
+        case 'band': sim.doBand(seat, command); break;
+        case 'switch': sim.doSwitch(seat); break;
+        case 'end': sim.doEnd(seat, command.evolve === undefined || command.evolve === null ? {} : command); break;
+        case 'respond': sim.doRespond(seat, command); break;
+    }
+    sim.run();
+    return true;
+}
+
+const commandKey = c => JSON.stringify([c.type, c.card === undefined ? null : c.card, c.target ?? null, c.targets ?? null, c.slot ?? null, c.evolve ?? null]);
+
+// 打てる手を同じ仮定で試し打ちし、勝った割合がいちばん高い手を選ぶ。prior：これまでの判断の手に足す分
+function rolloutTurn(view, level, o, prior, random) {
+    let entries = turnCandidates(view).map(command => ({ command, wins: 0, n: 0, bonus: commandKey(command) === commandKey(prior) ? o.prior : 0 }));
+    if (entries.length < 2) return prior;
+    const guesses = roleGuesses(view, level, o.belief);
+    const seed = Math.floor(random() * 2 ** 31);
+    const score = e => (e.n ? e.wins / e.n : 0) + e.bonus;
+    let sample = 0;
+    let budget = o.budget;
+    // 全部を少しずつ試し、良いものに絞って試し足す
+    for (const size of [entries.length, o.keep]) {
+        entries = entries.sort((a, b) => score(b) - score(a)).slice(0, size);
+        const times = Math.max(1, Math.floor(budget / 2 / entries.length));
+        for (let k = 0; k < times; k++, sample++) {
+            for (const entry of entries) {
+                const sim = imagine(view, guesses, (seed + sample * 7919) >>> 0);
+                if (!step(sim, view.you, entry.command)) continue;
+                const share = playOut(sim, view.you, view.turn.number + view.players.length);
+                const won = sim.winners.includes(view.you) ? 1 : 0;
+                entry.n++;
+                entry.wins += won * (1 - o.shape) + share * o.shape;
+            }
+        }
+    }
+    return entries.sort((a, b) => score(b) - score(a))[0].command;
 }
 
 function respond(view, host, conf, random) {
@@ -254,10 +430,14 @@ function respond(view, host, conf, random) {
     const hand = view.hand;
     const has = key => hand.some(c => c.key === key);
     switch (pr.kind) {
-        case 'dodge':
-            if (has('yokete') && !(conf.wild && random() < 0.15)) return { type: 'respond', choice: 'yokete' };
+        case 'dodge': {
+            // 眠っているときは「よけて！」を出せない（フリーザーの守りは出せる）
+            const me = view.players[view.you];
+            const awake = me.pokemon[me.battle]?.status !== 'sleep';
+            if (awake && has('yokete') && !(conf.wild && random() < 0.15)) return { type: 'respond', choice: 'yokete' };
             if (pr.event && has('articuno')) return { type: 'respond', choice: 'articuno' };
             return { type: 'respond', choice: 'take' };
+        }
         case 'discardAttack':
             if (has('kurae')) return { type: 'respond', choice: 'kurae' };
             if (pr.canShield && has('articuno')) return { type: 'respond', choice: 'articuno' };
@@ -381,11 +561,11 @@ export function isCpuTurn(game) {
 }
 
 // CPU の席を 1 つ選び、1 手打つ。決めた手が通らなければ、単純な手で進める
-export function runCpuStep(game, level = normalizeLevel(game.options.level)) {
+export function runCpuStep(game, level = normalizeLevel(game.options.level), rollout = undefined) {
     const seat = game.actors().find(s => game.players[s].isCPU);
     if (seat === undefined) return false;
     const view = createGameView(game, seat);
-    const command = chooseCommand(view, level);
+    const command = chooseCommand(view, level, undefined, rollout);
     if (command && game.applyCommand(seat, command)) return true;
     for (const fallback of fallbackCommands(game, seat)) {
         if (game.applyCommand(seat, fallback)) return true;
@@ -406,7 +586,7 @@ export function fallbackCommands(game, seat) {
     return [{ type: 'end' }];
 }
 
-// ヒント：人の番に、CPU（いちばん強い設定）が選ぶ手を返す。CPU と同じく、その席から見える情報だけで決める
+// ヒント：人の番に、迷わないふつうの判断（試し打ちはしない）が選ぶ手を返す。CPU と同じく、その席から見える情報だけで決める
 // 状態は変えず、ゲームの乱数も使わないので、記録の再現に影響しない
 export function suggest(game, seat) {
     if (!(game.actors().includes(seat))) return null;

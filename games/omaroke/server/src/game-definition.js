@@ -9,7 +9,7 @@
 
 import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, isCpuTurn, LEGACY_LEVELS, normalizeLevel } from '../../public/js/cpu-player.js';
+import { runCpuStep, isCpuTurn, LEGACY_LEVELS, normalizeLevel, ONLINE_ROLLOUT } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 
 const MODES = ['basic', 'expert'];
@@ -73,7 +73,7 @@ export default {
     // CPU の番（または CPU の答え待ち）なら進める
     cpu: {
         needsStep: game => isCpuTurn(game),
-        step: game => runCpuStep(game),
+        step: game => runCpuStep(game, undefined, ONLINE_ROLLOUT),
         progress: game => game.commands.length
     },
 
