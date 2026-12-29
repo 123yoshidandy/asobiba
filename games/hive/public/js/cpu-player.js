@@ -94,7 +94,7 @@ export function evaluate(state, color) {
         const hand = state.hands[side];
         value += KINDS.reduce((s, kind) => s + (hand[kind] ?? 0), 0) * HAND_WEIGHT;
         // 女王蜂のまわり：自分の女王蜂がふさがると減り、相手の女王蜂がふさがると増える
-        const q = queenCell(board, side);
+        const q = queens[side];
         if (q !== null) {
             const n = neighbors(q).filter(c => board[c]).length;
             value -= SURROUND[n] * (side === color ? DEFENSE_WEIGHT : PRESSURE_WEIGHT);

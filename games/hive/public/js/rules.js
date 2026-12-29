@@ -28,15 +28,30 @@ export const ORIGIN = '0,0';
 export const REPETITION_LIMIT = 3;
 
 export const keyOf = (q, r) => `${q},${r}`;
-export const parseKey = (key) => key.split(',').map(Number);
-export function neighbors(key) {
-    const [q, r] = parseKey(key);
-    return DIRS.map(([dq, dr]) => keyOf(q + dq, r + dr));
+
+// 原点の近くのマスは、座標と隣を先に表にしておく（文字列の解析が CPU の読みの大半を占めるため）
+// 表は読み込むときに決まった範囲だけ作り、あとから足さない。範囲の外のマスは、そのつど計算する
+const TABLE_RADIUS = 24;
+const computeCell = (q, r) => ({ q, r, around: DIRS.map(([dq, dr]) => keyOf(q + dq, r + dr)), id: -1, aroundIds: null });
+const TABLE = new Map();
+for (let q = -TABLE_RADIUS; q <= TABLE_RADIUS; q++) {
+    for (let r = -TABLE_RADIUS; r <= TABLE_RADIUS; r++) {
+        const cell = computeCell(q, r);
+        cell.id = TABLE.size;
+        TABLE.set(keyOf(q, r), cell);
+    }
 }
-const step = (key, d) => {
-    const [q, r] = parseKey(key);
-    return keyOf(q + DIRS[d][0], r + DIRS[d][1]);
+for (const cell of TABLE.values()) cell.aroundIds = cell.around.map((key) => TABLE.get(key)?.id ?? -1);
+const cellOf = (key) => TABLE.get(key) ?? computeCell(...key.split(',').map(Number));
+
+export const parseKey = (key) => {
+    const { q, r } = cellOf(key);
+    return [q, r];
 };
+export const neighbors = (key) => cellOf(key).around.slice();
+// 読むだけの所で使う、写さない版
+const around = (key) => cellOf(key).around;
+const step = (key, d) => around(key)[d];
 
 // ---- 状態 ----
 
@@ -72,7 +87,10 @@ export const topAt = (board, key) => board[key]?.[board[key].length - 1] ?? null
 export const pieceCount = (board) => Object.values(board).reduce((s, st) => s + st.length, 0);
 
 export function queenCell(board, owner) {
-    for (const k in board) if (board[k].some(p => p.kind === 'Q' && p.owner === owner)) return k;
+    for (const k in board) {
+        const stack = board[k];
+        for (let i = 0; i < stack.length; i++) if (stack[i].kind === 'Q' && stack[i].owner === owner) return k;
+    }
     return null;
 }
 
@@ -84,50 +102,104 @@ export function queenSurround(board, owner) {
 
 // ---- ひとつながり：取り除くと巣が分かれるマス（関節点） ----
 
+// 作業用の配列。呼ぶたびに書き直す（局面の結果は覚えない）
+const MAX_CELLS = 64; // 駒の総数より大きい
+const indexAt = new Int32Array(TABLE.size); // マスの番号 → 盤の中の順番+1（使ったら 0 に戻す）
+const cells = new Array(MAX_CELLS);
+const adj = new Int32Array(MAX_CELLS * 6);
+const degree = new Int32Array(MAX_CELLS);
+const disc = new Int32Array(MAX_CELLS);
+const low = new Int32Array(MAX_CELLS);
+const parent = new Int32Array(MAX_CELLS);
+const at = new Int32Array(MAX_CELLS);
+const stack = new Int32Array(MAX_CELLS);
+
+// 隣のマス（DIRS の順）を、盤の中の順番で adj に入れる
+function linkCells(keys) {
+    const n = keys.length;
+    let inTable = true;
+    for (let i = 0; i < n; i++) {
+        cells[i] = TABLE.get(keys[i]);
+        if (cells[i] === undefined) inTable = false;
+    }
+    if (inTable) {
+        for (let i = 0; i < n; i++) indexAt[cells[i].id] = i + 1;
+        for (let i = 0; i < n; i++) {
+            const ids = cells[i].aroundIds;
+            let count = 0;
+            for (let d = 0; d < 6; d++) {
+                const j = ids[d] < 0 ? 0 : indexAt[ids[d]];
+                if (j) adj[i * 6 + count++] = j - 1;
+            }
+            degree[i] = count;
+        }
+        for (let i = 0; i < n; i++) indexAt[cells[i].id] = 0;
+        return;
+    }
+    // 表の外まで広がった盤
+    const index = new Map(keys.map((key, i) => [key, i]));
+    for (let i = 0; i < n; i++) {
+        const near = around(keys[i]);
+        let count = 0;
+        for (let d = 0; d < 6; d++) {
+            const j = index.get(near[d]);
+            if (j !== undefined) adj[i * 6 + count++] = j;
+        }
+        degree[i] = count;
+    }
+}
+
 export function articulationPoints(board) {
     const keys = Object.keys(board);
     const result = new Set();
-    if (keys.length < 3) return result;
-    const disc = new Map();
-    const low = new Map();
+    const n = keys.length;
+    if (n < 3) return result;
+    linkCells(keys);
+    for (let i = 0; i < n; i++) {
+        disc[i] = -1;
+        parent[i] = -1;
+        at[i] = 0;
+    }
     let time = 0;
     // 再帰の深さを避けるため、手で積む
-    const root = keys[0];
-    const stack = [[root, null, neighbors(root).filter(n => board[n]), 0]];
-    disc.set(root, time);
-    low.set(root, time++);
+    let top = 1;
+    stack[0] = 0;
+    disc[0] = time;
+    low[0] = time++;
     let rootChildren = 0;
-    while (stack.length) {
-        const frame = stack[stack.length - 1];
-        const [node, parent, adj] = frame;
-        if (frame[3] < adj.length) {
-            const next = adj[frame[3]++];
-            if (!disc.has(next)) {
-                disc.set(next, time);
-                low.set(next, time++);
-                if (node === root) rootChildren++;
-                stack.push([next, node, neighbors(next).filter(n => board[n]), 0]);
-            } else if (next !== parent) {
-                low.set(node, Math.min(low.get(node), disc.get(next)));
+    while (top) {
+        const node = stack[top - 1];
+        if (at[node] < degree[node]) {
+            const next = adj[node * 6 + at[node]++];
+            if (disc[next] < 0) {
+                disc[next] = time;
+                low[next] = time++;
+                parent[next] = node;
+                if (node === 0) rootChildren++;
+                stack[top++] = next;
+            } else if (next !== parent[node] && disc[next] < low[node]) {
+                low[node] = disc[next];
             }
         } else {
-            stack.pop();
-            if (parent !== null) {
-                low.set(parent, Math.min(low.get(parent), low.get(node)));
-                if (parent !== root && low.get(node) >= disc.get(parent)) result.add(parent);
+            top--;
+            const up = parent[node];
+            if (up >= 0) {
+                if (low[node] < low[up]) low[up] = low[node];
+                if (up !== 0 && low[node] >= disc[up]) result.add(keys[up]);
             }
         }
     }
-    if (rootChildren > 1) result.add(root);
+    if (rootChildren > 1) result.add(keys[0]);
     return result;
 }
 
 // ---- すき間：from から to（隣）へ。hFrom は動く駒の下の高さ、hTo は行き先の高さ ----
 
 function canPass(board, from, d, hFrom, hTo) {
-    const to = step(from, d);
-    const c1 = heightAt(board, step(from, (d + 5) % 6));
-    const c2 = heightAt(board, step(from, (d + 1) % 6));
+    const near = around(from);
+    const to = near[d];
+    const c1 = heightAt(board, near[(d + 5) % 6]);
+    const c2 = heightAt(board, near[(d + 1) % 6]);
     if (Math.min(c1, c2) > Math.max(hFrom, hTo)) return false;
     // 地面を滑るときは、巣に接したまま進む（両側とも空きなら離れてしまう）
     if (Math.max(hFrom, hTo) === 0 && c1 === 0 && c2 === 0) return false;
@@ -137,9 +209,11 @@ function canPass(board, from, d, hFrom, hTo) {
 // 地面を1マス滑る先（board からは動く駒を取り除いてある）
 export function slides(board, from) {
     const out = [];
+    const near = around(from);
     for (let d = 0; d < 6; d++) {
-        const to = step(from, d);
-        if (!board[to] && canPass(board, from, d, 0, 0)) out.push(to);
+        const to = near[d];
+        // 地面どうし：両側の片方だけがふさがっていれば滑れる（両方ならすき間、どちらもなければ巣から離れる）
+        if (!board[to] && !board[near[(d + 5) % 6]] !== !board[near[(d + 1) % 6]]) out.push(to);
     }
     return out;
 }

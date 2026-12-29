@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createState, legalActions, applyAction, actionKey, placementCells, placeableKinds, moveActions, articulationPoints, neighbors, ORIGIN } from '../public/js/rules.js';
+import { createState, legalActions, applyAction, actionKey, placementCells, placeableKinds, moveActions, articulationPoints, neighbors, parseKey, keyOf, ORIGIN } from '../public/js/rules.js';
 
 // 局面を作る。layout は [マス, 持ち主, 種類] を下から順に（同じマスなら積み重なる）
 function position(layout, { current = 0, expansions = ['L', 'M', 'P'], turns = [5, 5], lastMoved = null, frozen = null } = {}) {
@@ -223,5 +223,18 @@ describe('手の形', () => {
         const { s } = position([['0,0', 0, 'P'], ['-1,0', 0, 'Q'], ['1,0', 1, 'A'], ['1,-1', 1, 'Q'], ['0,1', 0, 'M']]);
         const keys = legalActions(s).map(actionKey);
         expect(new Set(keys).size).toBe(keys.length);
+    });
+});
+
+describe('座標の表の外', () => {
+    // 原点から遠く離れた巣でも、近くの巣と同じ結果になる
+    const line = (q0) => Object.fromEntries([0, 1, 2, 3].map((i) => [keyOf(q0 + i, 0), [{ id: i, owner: i % 2, kind: 'A' }]]));
+
+    it('隣のマスと、抜くと分かれるマスが変わらない', () => {
+        for (const q0 of [0, 22, 23, 100, -100]) {
+            expect(neighbors(keyOf(q0, 0))[0]).toBe(keyOf(q0 + 1, 0));
+            expect(parseKey(keyOf(q0, -3))).toEqual([q0, -3]);
+            expect([...articulationPoints(line(q0))].sort()).toEqual([keyOf(q0 + 1, 0), keyOf(q0 + 2, 0)].sort());
+        }
     });
 });
