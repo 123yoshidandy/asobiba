@@ -9,7 +9,8 @@
  * - 3人・4人：クリブに出すのは1枚。4人は、親が味方ならクリブを加点・相手なら減点にする。ペギングの返しは、次に出す人（味方なら加点）で見積もる
  * - strong（つよい）：クリブに出す2枚を、期待値で選ぶ。手札4枚は、まだ見えていないスターター（46枚）の平均の点で比べ、
  *   クリブは、親なら自分に入る点・親でなければ相手に入る点を、相手の2枚とスターターを見えていない札から引いた見本で見積もって足し引きする。
- *   ペギングは、その場の点から、相手が次に出して取れそうな点（見えていない札の確率から見積もる）を引いて選ぶ
+ *   ペギングは、その場の点から、相手が次に出して取れそうな点（見えていない札の確率から見積もる）を引いて選ぶ。
+ *   2人は加えて、相手の手札の見本を60通り作り、ペギングの終わりまで読み切った点の差を足す
  * - 自分で数える遊び方：つよいは正しく数える。ふつうは15%、やさしいは40%で、内訳を1つ数え落とす
  * - ヒントにも strong の決め方を使う（選んだ強さに左右されない）
  */
@@ -157,8 +158,84 @@ function choosePlay(view, random, profile) {
         if (random() < (profile.blunder ?? 0)) return pick(legal, random);
         return best(legal, immediate, random);
     }
-    if (level === 'expect') return best(legal, expectedPlay(view, sequence, immediate), random);
+    if (level === 'expect') {
+        const old = expectedPlay(view, sequence, immediate);
+        if (view.players.length !== 2) return best(legal, old, random);
+        const look = lookAhead(view, random, legal);
+        return best(legal, (card) => look(card) + old(card), random);
+    }
     return best(legal, immediate, random);
+}
+
+// 見本の数（打ち切りは時間でなく数で）
+const PEG_SAMPLES = 60;
+
+// 2人のとき：相手の手札を、見えていない札から見本で配り直して、ペギングの終わりまで読み切る（自分の点 − 相手の点）
+function lookAhead(view, random, legal) {
+    const me = view.you;
+    const foe = 1 - me;
+    const known = new Set([...view.hand, ...view.myCrib, ...view.players.flatMap(p => p.played), view.starter]);
+    let unseen = DECK.filter(c => !known.has(c));
+    // 今の場で相手がゴーを言ったときの「残り」以下の札は、相手は持っていない
+    let count = 0;
+    let room = 0;
+    view.sequence.forEach((s, i) => {
+        count += cardValue(s.card);
+        const next = view.sequence[i + 1];
+        const skipped = s.seat === me && (next ? next.seat === me : true);
+        if (skipped && count < COUNT_LIMIT) room = room ? Math.min(room, COUNT_LIMIT - count) : COUNT_LIMIT - count;
+    });
+    if (room) unseen = unseen.filter(c => cardValue(c) > room);
+    const n = view.players[foe].count;
+    const need = [view.target - view.players[0].score, view.target - view.players[1].score];
+    const totals = new Map(legal.map(c => [c, 0]));
+    for (let k = 0; k < PEG_SAMPLES; k++) {
+        const hands = [];
+        hands[me] = view.hand;
+        hands[foe] = sampleCards(unseen, Math.min(n, unseen.length), random);
+        const sequence = view.sequence.map(s => s.card);
+        for (const card of legal) totals.set(card, totals.get(card) + afterCard(hands, sequence, view.count, me, card, need, me, -Infinity, Infinity));
+    }
+    return (card) => totals.get(card) / PEG_SAMPLES;
+}
+
+const WIN = 40;
+
+// seat が card を出した値（seat から見た点の差）
+function afterCard(hands, sequence, count, seat, card, need, me, alpha, beta) {
+    const after = [...sequence, card];
+    const total = count + cardValue(card);
+    const gain = pegPoints(after).total;
+    if (gain >= need[seat]) return WIN;
+    const rest = [hands[0], hands[1]];
+    rest[seat] = hands[seat].filter(c => c !== card);
+    const left = [need[0], need[1]];
+    left[seat] -= gain;
+    const other = 1 - seat;
+    const fits = (h, t) => h.some(c => t + cardValue(c) <= COUNT_LIMIT);
+    if (total < COUNT_LIMIT) {
+        if (fits(rest[other], total)) return gain - search(rest, after, total, other, left, me, gain - beta, gain - alpha);
+        if (fits(rest[seat], total)) return gain + search(rest, after, total, seat, left, me, alpha - gain, beta - gain);
+    }
+    // 場が流れる（31 でなければ、最後に出した人に1点）
+    const point = total === COUNT_LIMIT ? 0 : 1;
+    if (point >= left[seat] && point > 0) return WIN;
+    left[seat] -= point;
+    const got = gain + point;
+    if (rest[other].length > 0) return got - search(rest, [], 0, other, left, me, got - beta, got - alpha);
+    if (rest[seat].length > 0) return got + search(rest, [], 0, seat, left, me, alpha - got, beta - got);
+    return got;
+}
+
+function search(hands, sequence, count, seat, need, me, alpha, beta) {
+    let top = -Infinity;
+    for (const card of hands[seat]) {
+        if (count + cardValue(card) > COUNT_LIMIT) continue;
+        const v = afterCard(hands, sequence, count, seat, card, need, me, Math.max(alpha, top), beta);
+        if (v > top) top = v;
+        if (top >= beta) break;
+    }
+    return top;
 }
 
 // 見えていない札（ほかの人の手札・山札・クリブ）から、次の人が出して取れそうな点を見積もる。

@@ -21,6 +21,19 @@ describe('CPU', () => {
         for (const profile of Object.values(PROFILES)) expect(chooseCpuCommand(a, 0, profile)).toEqual(chooseCpuCommand(b, 0, profile));
     });
 
+    it('ペギングの先読みも、相手の手札・山札・乱数を変えても同じ手になる', () => {
+        const make = (other) => {
+            const game = makeGame(3);
+            setupPlay(game, { hands: [['5S', '4H', '9D', '8C'], other], dealer: 1 });
+            return game;
+        };
+        const a = make(['8S', 'QS', '3H', '4C']);
+        const b = make(['KH', '2S', 'JD', '7C']);
+        b.deck = [...b.deck].reverse();
+        b.random = () => 0;
+        expect(chooseCpuCommand(a, 0, PROFILES.strong)).toEqual(chooseCpuCommand(b, 0, PROFILES.strong));
+    });
+
     it('選ぶだけでは状態を変えない', () => {
         const game = makeGame(4);
         const before = snapshot(game);
