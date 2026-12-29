@@ -9,7 +9,8 @@
  *   チェーンの最後の2つ・ループの最後の4つを、取らずに渡す手も含める）。
  *   それより前は、安全な線のそれぞれを「ふつう」同士の試し打ちで比べて選ぶ（チェーンの数の偶奇を、成績で見る）
  *   読む量は、局面の数（MAX_NODES）と試し打ちの回数（PLAYOUTS）で打ち切る。時計は使わないので、同じ局面からは同じ手になる
- * - 4人までのときは、自分と「それ以外の全員」の2者に見立てて読む（手番は実際の席の順に回る）
+ * - 2人と4人のときは、自分と「それ以外の全員」の2者に見立てて読む（手番は実際の席の順に回る）。
+ *   3人のときの終盤の読みは、各自が自分の四角を増やすように打つと見立てる（渡した四角は次の人に行き、自分に戻るとは限らない）
  *
  * 三角・六角の盤（state.shape）も同じ考え方。マス1つの辺の数（need）が違うだけで、「取れる」は残り1辺、「3 辺目」は残り2辺の
  *   マスに当たる（下の説明の「四角」「3 辺目」は、そう読み替える）
@@ -365,6 +366,62 @@ class Searcher {
         return others - score[me];
     }
 
+    // ---- 3人以上の読み：各自が自分の四角を増やすように打つ ----
+    // 値打ちは、これから先に席ごとが取る四角の数を、7ビットずつ1つの整数に詰めたもの
+
+    // cur の手番での、候補の手と、詰めた値 [{ e, p }]
+    optionsMany(cur) {
+        const out = [];
+        const next = (cur + 1) % this.players;
+        const caps = this.captures();
+        if (caps.length) {
+            for (const e of caps) {
+                const gain = this.gain(e);
+                this.draw(e);
+                out.push({ e, p: (gain << (7 * cur)) + (this.left === 0 ? 0 : this.valueMany(cur)) });
+                this.undo(e);
+            }
+            for (const e of (this.declines())) {
+                this.draw(e);
+                out.push({ e, p: this.valueMany(next) });
+                this.undo(e);
+            }
+            return out;
+        }
+        for (const e of this.quiet()) {
+            this.draw(e);
+            out.push({ e, p: this.left === 0 ? 0 : this.valueMany(next) });
+            this.undo(e);
+        }
+        return out;
+    }
+
+    // 詰めた値の、cur にとってのよさ（自分の数 × 人数 − 全員の数）
+    share(p, cur) {
+        let total = 0;
+        for (let i = 0; i < this.players; i++) total += (p >> (7 * i)) & 127;
+        return ((p >> (7 * cur)) & 127) * this.players - total;
+    }
+
+    valueMany(cur) {
+        if (this.left === 0) return 0;
+        const key = this.mask * 8 + cur;
+        const known = this.memo.get(key);
+        if (known !== undefined) return known;
+        if (++this.nodes > this.maxNodes) throw BUDGET;
+        let best = 0;
+        let top = -Infinity;
+        for (const { p } of this.optionsMany(cur)) {
+            const v = this.share(p, cur);
+            if (v > top) {
+                top = v;
+                best = p;
+            }
+        }
+        this.memo.set(key, best);
+        return best;
+    }
+
     value(cur) {
         if (this.left === 0) return 0;
         const key = this.mask * 8 + cur;
@@ -379,9 +436,12 @@ class Searcher {
 }
 
 // 読み切れたら最善の線（同じ値打ちなら random でばらす）。局面が多すぎたら null
-function strongSearch(state, random, maxNodes = MAX_NODES) {
+function strongSearch(state, random, maxNodes = MAX_NODES, many = false) {
     try {
-        const options = new Searcher(state, maxNodes).options(state.current);
+        const searcher = new Searcher(state, maxNodes);
+        const options = many
+            ? searcher.optionsMany(state.current).map(o => ({ e: o.e, v: searcher.share(o.p, state.current) }))
+            : searcher.options(state.current);
         if (!options.length) return null;
         const top = Math.max(...options.map(o => o.v));
         const bests = options.filter(o => o.v === top).map(o => o.e);
@@ -461,7 +521,7 @@ function strongPickMisere(state, random) {
 function strongPick(state, random) {
     const undrawn = state.edges.length - state.drawn;
     if (undrawn <= SEARCH_EDGES) {
-        const e = strongSearch(state, random);
+        const e = strongSearch(state, random, MAX_NODES, state.players === 3);
         if (e !== null) return e;
     }
     return undrawn <= SAMPLE_EDGES ? sampledPick(state, random) : normalPick(state, random);

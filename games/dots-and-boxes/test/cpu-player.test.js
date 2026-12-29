@@ -160,3 +160,10 @@ describe('局面の読み', () => {
         expect(JSON.stringify(s)).toBe(before);
     });
 });
+
+describe('3人戦のつよい', () => {
+    it('ふつう2人に勝ち越す（4×4 と 5×5、決まったシード）', () => {
+        const wins = [4, 5].map(size => runMatches({ games: 60, profiles: ['strong', 'normal', 'normal'], size }).wins[0]);
+        expect(wins[0] + wins[1]).toBeGreaterThan(40); // 公平なら 120 局で 40 勝
+    }, 60000);
+});
