@@ -8,18 +8,26 @@
  *   - ほかの人の数につながるカードは、取られる前に早めに取る（deny）
  * - easy（やさしい）は、85% は取る・回すをでたらめに選び、残りの15% だけふつうの判断をする
  * - normal（ふつう）は、上の全部を使うが、揺れとときどきの誤りを混ぜる（強すぎないように）
- * - strong（つよい）は、揺れも誤りもない
+ * - strong（つよい）は、見えない山札とほかの人のチップを何度も決め直し、取る・回すのそれぞれを最後まで打って、勝ちやすい方を選ぶ（search.js）
+ * - ヒントは打ち比べをせず、上の方針を揺れも誤りもなく使う
  */
 
 import { addedPoints } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
+import { choose } from './search.js';
+
+// 試し打ちをしないときの決め方（揺れも誤りもなく、自分にだけつながるカードは、ほかの人の失点が十分大きい間はずっと回してチップを集める）
+const STRONG = { base: 9, scarcity: 1.4, milk: 1, deny: 3, milkMargin: 15, noise: 0, blunder: 0 };
 
 export const PROFILES = {
     easy: { base: 7, scarcity: 1.4, milk: 0.6, deny: 3, milkMargin: 10, noise: 2.5, blunder: 0.05, randomRate: 0.85 }, // ふつうの判断を15%だけ混ぜる
     normal: { base: 7, scarcity: 1.4, milk: 0.6, deny: 3, milkMargin: 10, noise: 2.5, blunder: 0.05 },
-    strong: { base: 9, scarcity: 1.4, milk: 1, deny: 3, milkMargin: 15, noise: 0, blunder: 0 }, // 揺れも誤りもなく、自分にだけつながるカードは、ほかの人の失点が十分大きい（margin 15）間はずっと回してチップを集める
+    // search：試し打ちの回数・読みの中の打ち方（取る限度・チップが少ないときの上げ幅・取られそうな札の上げ幅・回して集める余裕・揺れ）・
+    // ほかの人のチップの分け方のばらつき・点の差を足す重み・下の決め方の手に足す点
+    strong: { ...STRONG, search: { rollouts: 1500, base: 9, scarcity: 2.1, deny: 5, margin: 30, noise: 8, spread: 4, margins: 0.002, prior: 0.02 } },
+    hint: STRONG, // ヒントの決め方（試し打ちをしない。選べる強さではない）
     random: { random: true } // でたらめに選ぶ（強さを測る比較用）
 };
 
@@ -89,13 +97,17 @@ export function decide(view, random, profile = PROFILES.normal) {
 
     // 自分にだけつながるカードは、ほかの人が欲しがらない間、回してチップを集める
     // ほかの人の実質の失点（カードの数 − 次に回ってくるまでに増えるチップ）がまだ大きい間だけ
-    if (added <= 1 && !wantedByOthers(view, card) && me.chips >= 3 && view.deckCount > 0
+    if (!profile.search && added <= 1 && !wantedByOthers(view, card) && me.chips >= 3 && view.deckCount > 0
         && card - (view.pot + others) > profile.milkMargin && random() < profile.milk) {
         return { type: 'pass' };
     }
 
     const limit = tolerance(view, profile) + (random() * 2 - 1) * profile.noise;
     let take = cost <= limit;
+    if (profile.search) {
+        const bonus = take ? profile.search.prior : -profile.search.prior;
+        return { type: choose(view, bonus, random, profile.search) ? 'take' : 'pass' };
+    }
     // 迷う場面で、ときどき逆を選ぶ
     if (Math.abs(cost - limit) < 6 && random() < profile.blunder) take = !take;
     return { type: take ? 'take' : 'pass' };
@@ -105,5 +117,5 @@ export function decide(view, random, profile = PROFILES.normal) {
 // 状態は変えず、ゲームの乱数も使わないので、記録の再現に影響しない
 export function suggest(game, seat) {
     if (!(game.phase === 'play' && game.turn === seat)) return null;
-    return chooseCpuCommand(game, seat, PROFILES.strong);
+    return chooseCpuCommand(game, seat, PROFILES.hint);
 }

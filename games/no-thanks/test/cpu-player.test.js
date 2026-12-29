@@ -24,6 +24,24 @@ describe('CPU', () => {
         }
     });
 
+    // 試し打ちの回数を減らした、つよい
+    const light = { ...PROFILES.strong, search: { ...PROFILES.strong.search, rollouts: 60 } };
+
+    it('つよい（試し打ち）でも、3〜7人戦が最後まで進む', () => {
+        for (const n of [3, 4, 5, 6, 7]) expect(playOut(new Game(players(n, true), { seed: n }), light).isOver()).toBe(true);
+    });
+
+    it('試し打ちは、試し打ちをしない決め方より多く勝つ', () => {
+        let wins = 0;
+        for (let i = 0; i < 40; i++) {
+            const game = new Game(players(4, true), { seed: 100 + i });
+            const seat = i % 4;
+            while (!game.isOver()) runCpuStep(game, game.turn, game.turn === seat ? light : PROFILES.hint);
+            if (game.winners.includes(seat)) wins += 1 / game.winners.length;
+        }
+        expect(wins).toBeGreaterThan(14);
+    });
+
     it('ほかの人のチップの数や山札の並びで、手を変えない（のぞかない）', () => {
         const a = new Game(players(4, true), { seed: 7 });
         const b = new Game(players(4, true), { seed: 7 });
@@ -62,16 +80,16 @@ describe('CPU', () => {
     it('自分にだけつながるカードは、回してチップを集める。ほかの人にもつながるなら、すぐ取る', () => {
         const game = new Game(players(4, true), { seed: 1 });
         setup(game, { current: 27, pot: 0, turn: 0, chips: [8, 11, 11, 11], cards: [[26], [10], [12], [14]] });
-        expect(decide(createGameView(game, 0), () => 0.1, PROFILES.strong)).toEqual({ type: 'pass' });
+        expect(decide(createGameView(game, 0), () => 0.1, PROFILES.hint)).toEqual({ type: 'pass' });
         setup(game, { cards: [[26], [28], [12], [14]] });
-        expect(decide(createGameView(game, 0), () => 0.1, PROFILES.strong)).toEqual({ type: 'take' });
+        expect(decide(createGameView(game, 0), () => 0.1, PROFILES.hint)).toEqual({ type: 'take' });
     });
 
-    it('強さの順：ふつうはやさしいに圧勝し、つよいはふつうに勝ち越す', () => {
+    it('強さの順：ふつうはやさしいに圧勝し、試し打ちをしないつよいはふつうに勝ち越す', () => {
         const a = runMatches({ games: 200, profiles: ['normal', 'easy', 'easy', 'easy'] });
         expect(a.finished).toBe(200);
         expect(a.wins[0] / a.finished).toBeGreaterThan(0.8);
-        const b = runMatches({ games: 300, profiles: ['strong', 'normal', 'normal', 'normal'] });
+        const b = runMatches({ games: 300, profiles: ['hint', 'normal', 'normal', 'normal'] });
         expect(b.wins[0] / b.finished).toBeGreaterThan(0.29);
     });
 
