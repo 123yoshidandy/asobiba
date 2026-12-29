@@ -18,4 +18,11 @@ describe('オンラインの CPU（おまロケ）', () => {
         expect(runCpuStep).toHaveBeenLastCalledWith(game, undefined, ONLINE_ROLLOUT);
         expect(game.commands.length).toBe(1);
     });
+
+    it('人が全員脱落したら、試し打ちをしない', () => {
+        const game = new Game([{ name: 'a' }, ...cpus(3)], { seed: 5, level: 'strong' });
+        game.players[0].alive = false;
+        definition.cpu.step(game);
+        expect(runCpuStep).toHaveBeenLastCalledWith(game, undefined, null);
+    });
 });
