@@ -17,7 +17,7 @@ describe('CPU', () => {
     it('全員 CPU の試合が、どの強さ・人数でも最後まで進み、記録から再現できる', () => {
         for (const profile of [PROFILES.easy, PROFILES.normal, PROFILES.strong, PROFILES.random]) {
             for (const n of [2, 3, 4, 5]) {
-                for (let seed = 1; seed <= 4; seed++) {
+                for (let seed = 1; seed <= (profile === PROFILES.strong ? 1 : 4); seed++) { // 読みは重いので少なめ
                     const game = playOut(new Game(players(n, true), { seed }), profile);
                     expect(game.isOver()).toBe(true);
                     const saved = game.persist();
@@ -38,6 +38,26 @@ describe('CPU', () => {
         const b = new Game(players(4, true), { seed: 7 });
         [b.players[1].hand, b.players[2].hand] = [b.players[2].hand, b.players[1].hand];
         for (const profile of Object.values(PROFILES)) expect(chooseCpuCommand(a, 0, profile)).toEqual(chooseCpuCommand(b, 0, profile));
+    });
+
+    it('つよい（読み）：ほかの人の手札の中身と山札の並びで、手が変わらない', () => {
+        for (const n of [2, 4]) {
+            const game = new Game(players(n, true), { seed: 11, rounds: 1 });
+            for (let i = 0; i < 16 && !game.isOver(); i++) {
+                const seat = cpuActors(game)[0];
+                const before = chooseCpuCommand(game, seat, PROFILES.strong);
+                const others = game.players.filter(p => p.id !== seat);
+                const kept = others.map(p => p.hand);
+                const stock = game.stock;
+                const pool = [...stock, ...others.flatMap(p => p.hand)].reverse();
+                others.forEach(p => { p.hand = pool.splice(0, p.hand.length); });
+                game.stock = pool;
+                expect(chooseCpuCommand(game, seat, PROFILES.strong)).toEqual(before);
+                others.forEach((p, k) => { p.hand = kept[k]; });
+                game.stock = stock;
+                runCpuStep(game, seat, PROFILES.strong);
+            }
+        }
     });
 
     it('親でないとき：出せる札のうち一番高い札を出す。ジョーカーは取っておく', () => {
@@ -86,14 +106,17 @@ describe('CPU', () => {
         ['strong', 'hard', 'expert', 'master'].forEach(id => expect(normalizeLevel(id)).toBe('strong'));
     });
 
-    it('強さの順：やさしい < ふつう < つよい（つよいはふつうに勝ち越し、ふつうはやさしいに勝ち越す）', () => {
-        const s = runMatches({ games: 160, profiles: ['strong', 'normal', 'normal', 'normal'] });
-        expect(s.finished).toBe(160);
+    it('つよい（読み）は、ふつうに勝ち越す', () => {
+        const s = runMatches({ games: 16, profiles: ['strong', 'normal', 'normal', 'normal'] }); // 読みは重いので少なめ
+        expect(s.finished).toBe(16);
         expect(s.wins[0] / s.finished).toBeGreaterThan(0.27);
+    });
+
+    it('強さの順：やさしい < ふつう < つよいの決め方（ふつうはやさしいに勝ち越す）', () => {
         const a = runMatches({ games: 120, profiles: ['normal', 'easy', 'easy', 'easy'] });
         expect(a.finished).toBe(120);
         expect(a.wins[0] / a.finished).toBeGreaterThan(0.35);
-        const b = runMatches({ games: 300, profiles: ['easy', 'normal', 'strong', 'easy'] });
+        const b = runMatches({ games: 300, profiles: ['easy', 'normal', 'hint', 'easy'] }); // 読まない決め方で順を比べる
         expect(b.wins[2]).toBeGreaterThan(b.wins[1]);
         expect(b.wins[1]).toBeGreaterThan(b.wins[0]);
     });

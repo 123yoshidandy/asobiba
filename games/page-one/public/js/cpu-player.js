@@ -10,18 +10,23 @@
  * - 宣言：残りが1枚か0枚になるときに、「ページワン」「ストップ」を宣言する。忘れることがある（やさしい 53%・ふつう 25%・つよい 0%）
  * - easy（やさしい）は、始めたばかりの人のように、ジョーカーをすぐ使い、弱い札から出す（場が取れず、点の大きい札が残る）。宣言もよく忘れる
  * - normal（ふつう）は、上の決め方のうち、親のときのスートの選び方を「手札が多いスート」だけにし、ときどきの誤り（2割）を混ぜる
- * - strong（つよい）は、誤りがなく、スートを数えて選ぶ（ヒントにも使う）
+ * - strong（つよい）は、2〜4人では、見えていない札を何度も配り直し、候補の札ごとにラウンドの終わりまで打って選ぶ（search.js。回数で打ち切る）。
+ *   5人では、誤りなくスートを数えて選ぶ（ヒントはいつもこちら）
  */
 
 import { suitOf, rankOf, isJoker, SUITS, RANKS } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
+import { evaluate } from './search.js';
 
 export const PROFILES = {
     easy: { poor: true, forget: 0.53 }, // ジョーカーをすぐ使い、弱い札から出す
     normal: { count: false, blunder: 0.2, forget: 0.25 },
-    strong: { count: true, blunder: 0, forget: 0 },
+    // search：配り直す回数・読みの中の打ち方の揺れ・途中のラウンドで点の差を勝ちの見込みに直す幅・読む場の数・
+    // いつもの決め方の札を変えるのに要る差・読みを使う人数の上限（5人では、差が出なかった）
+    strong: { count: true, blunder: 0, forget: 0, search: { worlds: 300, care: 10, scale: 20, horizon: 30, margin: 0.01, maxPlayers: 4 } },
+    hint: { count: true, blunder: 0, forget: 0 }, // ヒントの決め方（配り直して読むことはしない。選べる強さではない）
     random: { random: true, forget: 0.4 } // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
 };
 
@@ -45,7 +50,7 @@ export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
     const view = createGameView(game, seat, { since: game.logTotal, events: false });
     if (view.mustDraw) return { type: 'draw' };
     const random = cpuRandom(game, seat);
-    const card = decidePlay(view, random, profile);
+    const card = profile.search && view.legal.length > 1 && view.players.length <= profile.search.maxPlayers ? decideBySearch(view, random, profile) : decidePlay(view, random, profile);
     // 残りが1枚か0枚になるときは宣言する。忘れることがある
     const remain = view.hand.length - 1;
     const declare = remain <= 1 && random() >= profile.forget;
@@ -74,6 +79,15 @@ const highest = (cards) => cards.reduce((a, b) => (rankOf(b) > rankOf(a) ? b : a
 function unseenCount(view, suit) {
     const seen = new Set([...view.hand, ...view.played]);
     return RANKS.filter(r => !seen.has(r + suit)).length;
+}
+
+// 見比べの揺れで損をしないように、差が margin 以下なら、いつもの決め方の札を出す
+function decideBySearch(view, random, profile) {
+    const usual = decidePlay(view, random, profile);
+    const values = evaluate(view, view.legal, random, profile.search);
+    const best = values.indexOf(Math.max(...values));
+    const kept = view.legal.indexOf(usual);
+    return values[best] - values[kept] > (profile.search.margin ?? 0) ? view.legal[best] : usual;
 }
 
 export function decidePlay(view, random, profile = PROFILES.normal) {
@@ -105,6 +119,6 @@ export function decidePlay(view, random, profile = PROFILES.normal) {
 // 状態は変えず、ゲームの乱数も使わないので、記録の再現に影響しない
 export function suggest(game, seat) {
     if (game.isOver() || !game.actors().includes(seat)) return null;
-    const command = chooseCpuCommand(game, seat, PROFILES.strong);
+    const command = chooseCpuCommand(game, seat, PROFILES.hint);
     return command.type === 'play' ? { ...command, declare: true } : command;
 }

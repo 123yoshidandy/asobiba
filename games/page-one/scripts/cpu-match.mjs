@@ -1,6 +1,6 @@
 /**
  * CPU 同士を多数回対戦させて、勝率・点・手数・終わり方を数える
- * 使い方: node scripts/cpu-match.mjs [試合数] [席ごとの強さ（easy,normal,strong,random を2〜5つ）]
+ * 使い方: node scripts/cpu-match.mjs [試合数] [席ごとの強さ（easy,normal,strong,random を2〜5つ）] [最初のシード]
  *   例: node scripts/cpu-match.mjs 500 normal,easy,easy,easy
  * 席（最初の親）による有利・不利がないように、強さの並びを試合ごとに回す
  */
@@ -46,11 +46,12 @@ export function runMatches({ games, profiles, seedBase = 1 }) {
 if (import.meta.url === `file://${process.argv[1]}`) {
     const games = Number(process.argv[2] ?? 500);
     const profiles = (process.argv[3] ?? 'normal,normal,normal,normal').split(',');
+    const seedBase = Number(process.argv[4] ?? 1);
     const count = profiles.length;
     if (count < 2 || count > 5) throw new Error('強さは2〜5つ指定します');
     if (profiles.some(p => !PROFILES[p])) throw new Error(`強さは ${Object.keys(PROFILES).join('・')} のどれかです`);
     const started = Date.now();
-    const r = runMatches({ games, profiles });
+    const r = runMatches({ games, profiles, seedBase });
     const avg = (list) => (list.reduce((s, v) => s + v, 0) / Math.max(1, list.length)).toFixed(1);
     const sorted = [...r.steps].sort((a, b) => a - b);
     console.log(`${games}試合（${count}人：${profiles.join(' / ')}）${Date.now() - started}ms`);
