@@ -6,7 +6,7 @@
  *   取れそうな絵札の枚数を見積もる（宣言の目安）。今の宣言より1つ強い宣言が、見積もりの範囲なら宣言し、超えるならパスする
  * - 捨てる：特別な札・切り札・絵札は残し、絵札のない短いマークを捨てきって、切り札で取れるようにする
  * - 副官の指名：マイティ → 正ジャック → ジョーカー → 裏ジャック → 切り札の A … の順に、自分が持たない最強の札
- * - 出す：出せる札ごとに、「そのトリックの絵札の枚数 × (自分の側が取る見込み × 2 − 1) − 札を残す価値」を比べて、一番高い札を出す
+ * - 出す（点の見積もり。ヒントと、つよいの試し打ちに足す値）：出せる札ごとに、「そのトリックの絵札の枚数 × (自分の側が取る見込み × 2 − 1) − 札を残す価値」を比べて、一番高い札を出す
  *   - 自分の側が取る見込みは、あとから出す人が上回る確率（出ていない札と、手札の枚数から求める）と、味方である確率で決める
  *   - 味方の取るトリックには絵札を足し、取れないトリックには弱い札を捨てる。強い札は、絵札が多いトリックに取っておく
  *   - ジョーカーで始めるときは、絵札が出やすいマークを選ぶ
@@ -14,7 +14,9 @@
  * - normal（ふつう）は、基本の戦略だけで出す（出た札は覚えない）：
  *   始める：ナポレオンの側は、切り札を3枚以上持てば切り札、なければ切り札以外の A。守る側は、弱い札
  *   続ける：相手が取りそうなら、絵札が乗っているときに一番安い札で取る。味方が取りそうなら、絵札を足す。ほかは弱い札を捨てる。ときどき誤る
- * - strong（つよい）は、上の見込みの計算で出す。出た札と捨てた札を数え、持たないマークをのぞき、副官を推理する（ヒントにも使う）
+ * - strong（つよい）は、見えていない札を配り直し、出せる札ごとにラウンドの終わりまで試し打ちして選ぶ（search.js）。上の見込みの点も足して比べる。
+ *   出た札と捨てた札を数え、持たないマークをのぞき、副官を推理して配る。宣言・捨てる・指名は、上の目安で決める
+ * - ヒントは、試し打ちをせず、上の見込みの計算で選ぶ
  */
 
 import {
@@ -24,11 +26,16 @@ import {
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
+import { choose } from './search.js';
+
+const STRONG = { memory: true, blunder: 0, bidNoise: 0, bidShift: 0.6 };
 
 export const PROFILES = {
     easy: { sensible: 0.15 }, // 85% はでたらめ（random）、15% はふつう（normal）で選ぶ
     normal: { basic: true, memory: false, blunder: 0.15, bidNoise: 1.5 },
-    strong: { memory: true, blunder: 0, bidNoise: 0, bidShift: 0.6 },
+    // search：試し打ちの回数の合計・最初に全部の候補に使う割合・残す候補の数・読みの中でたらめに打つ割合・ナポレオンに切り札を寄せる重み・点の見積もりを足す重み
+    strong: { ...STRONG, search: { rollouts: 3000, first: 0.4, keepers: 3, noise: 0.2, napoleon: 3, prior: 0.3 } },
+    hint: STRONG, // ヒントの決め方（試し打ちをしない。選べる強さではない）
     random: { random: true } // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
 };
 
@@ -350,7 +357,7 @@ export function decidePlay(view, random, profile = PROFILES.normal) {
     const factor = Math.max(0, view.hand.length - 1) / 9;
 
     const candidates = legal.flatMap(card => (card === JOKER && leading ? SUITS.map(suit => ({ card, suit })) : [{ card }]));
-    let best = null;
+    const scored = [];
     for (const cand of candidates) {
         const play = { seat: me, card: cand.card, ...(cand.suit ? { suit: cand.suit } : {}) };
         const after = [...view.trick, play];
@@ -386,14 +393,21 @@ export function decidePlay(view, random, profile = PROFILES.normal) {
         let value = faces * (2 * keep - 1) - holdCost(cand.card, trump) * factor - rankOf(cand.card) * 0.002;
         // ナポレオンの側は、切り札で始めて、相手の切り札を出させる
         if (leading && napSide && trump && suitOf(cand.card) === trump && myTrumps >= 3) value += 0.6 * (trumpsLeft / (trumpsLeft + 2));
-        if (!best || value > best.value) best = { cand, value };
+        scored.push({ ...cand, value });
     }
-    return asPlay(best.cand.card, best.cand.suit);
+    if (profile.search) {
+        const weighted = scored.map(c => ({ card: c.card, suit: c.suit, prior: profile.search.prior * c.value }));
+        const odds = view.revealed || view.youAdjutant || view.youAlone ? Array(PLAYERS).fill(0) : adjutantOdds(view, voids, profile);
+        const chosen = choose(view, weighted, voids, odds, random, profile.search);
+        return asPlay(chosen.card, chosen.suit);
+    }
+    const best = scored.reduce((a, b) => (b.value > a.value ? b : a));
+    return asPlay(best.card, best.suit);
 }
 
-// ヒント：人が操作する番（宣言・捨てる・指名・出す）に、CPU（揺れのない設定）が選ぶ手を返す。その席から見える情報だけで決める
+// ヒント：人が操作する番（宣言・捨てる・指名・出す）に、揺れのない見込みの計算が選ぶ手を返す。その席から見える情報だけで決める
 // 状態は変えず、ゲームの乱数も使わないので、記録の再現に影響しない
 export function suggest(game, seat) {
     if (game.isOver() || !game.actors().includes(seat)) return null;
-    return chooseCpuCommand(game, seat, PROFILES.strong);
+    return chooseCpuCommand(game, seat, PROFILES.hint);
 }

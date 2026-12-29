@@ -137,6 +137,29 @@ describe('出す札', () => {
     });
 });
 
+describe('つよいの試し打ち', () => {
+    it('ほかの人の手札と捨てた札が違っても、手は変わらない', () => {
+        const game = makeGame(4);
+        for (let i = 0; i < 80 && !game.isOver(); i++) {
+            const seat = game.actors()[0];
+            if (game.phase === 'play' && i % 3 === 0) {
+                const before = chooseCpuCommand(game, seat, PROFILES.strong);
+                const others = game.players.filter(p => p.id !== seat);
+                const kept = others.map(p => p.hand);
+                const discards = game.discards;
+                const hidden = seat === game.napoleon ? [] : discards;
+                const pool = [...others.flatMap(p => p.hand), ...hidden].reverse();
+                others.forEach(p => { p.hand = pool.splice(0, p.hand.length); });
+                if (seat !== game.napoleon) game.discards = pool;
+                expect(chooseCpuCommand(game, seat, PROFILES.strong)).toEqual(before);
+                others.forEach((p, k) => { p.hand = kept[k]; });
+                game.discards = discards;
+            }
+            runCpuStep(game, seat, PROFILES.hint);
+        }
+    });
+});
+
 describe('CPU が最後まで進める', () => {
     it.each([1, 2, 3])('全員 CPU で、どの強さでも最後まで進む（シード %i）', (seed) => {
         ['easy', 'normal', 'strong', 'random'].forEach(level => {
@@ -179,12 +202,12 @@ describe('強さの差（小さな CPU 同士の対戦で、決まった値で�
     });
 
     it('つよいは、やさしいよりはっきり強い', () => {
-        const r = mean(['strong', 'easy', 'easy', 'easy', 'easy']);
+        const r = mean(['strong', 'easy', 'easy', 'easy', 'easy'], 6); // 試し打ちは重いので少なめ
         expect(r.scores[0]).toBeGreaterThan(r.scores[1] + 3);
     });
 
     it('つよいは、ふつうに勝ち越す', () => {
-        const r = mean(['strong', 'normal', 'normal', 'normal', 'normal'], 300);
+        const r = mean(['strong', 'normal', 'normal', 'normal', 'normal'], 24);
         expect(r.scores[0]).toBeGreaterThan(Math.max(...r.scores.slice(1)));
     });
 });
@@ -193,7 +216,7 @@ describe('ナポレオンに宣言の目安を渡す', () => {
     it('ナポレオンの宣言は、ほとんどの手札で13〜16枚', () => {
         const counts = [];
         for (let seed = 1; seed <= 20; seed++) {
-            const game = playMatch({ profiles: Array(5).fill('strong'), seed, rounds: 3 });
+            const game = playMatch({ profiles: Array(5).fill('hint'), seed, rounds: 3 }); // 宣言は、つよいと同じ（試し打ちは出すときだけ）
             game.events.filter(e => e.type === 'roundEnd').forEach(e => counts.push(e.declared));
         }
         expect(Math.min(...counts)).toBeGreaterThanOrEqual(13);
