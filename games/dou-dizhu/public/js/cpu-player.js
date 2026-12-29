@@ -10,6 +10,8 @@
  *   - 出すときは、出したあとの手札の手数がいちばん少なくなる手を選ぶ。手数を増やす手は出さずにパスする
  *   - 爆弾・ロケットは、あがりが近いときや、相手があがりそうなときに使い、普段は温存する
  *   - 農民は、味方が場を取っているときは譲る。相手があがりそうなときは、強い札でも惜しまずに止める
+ *   - ワイルドなしでは、見積もりのよい出し方とパスを、見えていない札を配り直して局の終わりまで打ち比べて選ぶ（search.js）
+ * - ヒントは打ち比べをせず、手数の見積もりだけで選ぶ
  * ワイルドがあるとき：ワイルドは強い札として叫びに数え、手数は1枚ずつ得な数字に当てはめて数える。出すときは、なるべく温存する
  */
 
@@ -17,11 +19,15 @@ import { legalPlays, isBombLike, isWild, rankOf, MAX_BID } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
+import { choose } from './search.js';
 
 export const PROFILES = {
     easy: { sensible: 0.15 },   // 85% はでたらめ（random）、15% はふつう（normal）で選ぶ
     normal: { smart: false, blunder: 0.1 },
-    strong: { smart: true, blunder: 0 },
+    // search（ワイルドなしだけ）：試し打ちの回数の合計・最初に全部の候補に使う割合・残す候補の数・調べる出し方の数・
+    // 読みの中の打ち方（枚数の多い組を先に出す重み・揺れ・2を出し惜しむ割合・爆弾を使う相手の枚数）・爆弾が出た局の重み・手数の見積もりを足す重み
+    strong: { smart: true, blunder: 0, search: { rollouts: 2000, first: 0.4, keepers: 3, width: 16, many: 2, noise: 6, hold: 0.2, bombAt: 8, double: 0, prior: 0.03 } },
+    hint: { smart: true, blunder: 0 }, // ヒントの決め方（試し打ちをしない。選べる強さではない）
     random: { random: true }    // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
 };
 
@@ -227,7 +233,7 @@ export function decidePlay(view, random, profile = PROFILES.normal) {
         if (canPass && random() < 0.35) return { type: 'pass' };
         return { type: 'play', cards: legal[Math.floor(random() * legal.length)].cards };
     }
-    const cards = profile.smart ? smartPlay(view, legal) : simplePlay(view, legal);
+    const cards = profile.smart ? smartPlay(view, legal, random, view.laizi === undefined ? profile.search : null) : simplePlay(view, legal);
     return cards ? { type: 'play', cards } : { type: 'pass' };
 }
 
@@ -259,7 +265,7 @@ function simplePlay(view, legal) {
 }
 
 // つよい：出したあとの手札の手数で選ぶ
-function smartPlay(view, legal) {
+function smartPlay(view, legal, random, search) {
     const hand = view.hand;
     const me = view.you;
     const farmer = view.landlord !== me;
@@ -275,6 +281,7 @@ function smartPlay(view, legal) {
     if (all) return all.cards;
     // 農民は、味方が場を取っている間は譲る（あがれるときは上で出している）
     if (!leading && farmer && holder !== view.landlord) return null;
+    const scored = [];
 
     let best = leading ? null : { cards: null, cost: turnsNow + PASS_PENALTY + (danger && enemies.some(e => e.id === holder) ? DANGER_PASS : 0) };
     const maxSingle = Math.max(...hand.map(rankOf));
@@ -286,15 +293,22 @@ function smartPlay(view, legal) {
         if (isBombLike(play) && after >= 2 && !danger) cost += BOMB_HOLD;
         // 相手があがりそうなときに、弱い単騎・ペアで始めると、そのまま取られてあがられる
         if (leading && danger && (play.kind === 'single' || play.kind === 'pair') && play.key < maxSingle) cost += 1.5;
+        if (search) scored.push({ play, cost });
         if (!best || cost < best.cost) best = { cards: play.cards, cost };
     }
-    return best.cards;
+    if (!search) return best.cards;
+    // 見積もりのよい出し方（とパス）を、配り直しの試し打ちで比べる
+    const list = scored.sort((a, b) => a.cost - b.cost).slice(0, search.width);
+    if (!leading) list.push({ play: null, cost: turnsNow + PASS_PENALTY + (danger && enemies.some(e => e.id === holder) ? DANGER_PASS : 0) });
+    if (list.length === 1) return best.cards;
+    const at = choose(view, list.map(c => c.play), list.map(c => -search.prior * c.cost), random, search);
+    return list[at].play?.cards ?? null;
 }
 
 // ヒント：人が操作する番（叫ぶ・出す）に、CPU（つよい）が選ぶ手を返す。その席から見える情報だけで決める
 // 状態は変えず、ゲームの乱数も使わないので、記録の再現に影響しない
 export function suggest(game, seat) {
     if (game.isOver() || !game.actors().includes(seat)) return null;
-    return chooseCpuCommand(game, seat, PROFILES.strong);
+    return chooseCpuCommand(game, seat, PROFILES.hint);
 }
 

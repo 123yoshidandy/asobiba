@@ -124,11 +124,27 @@ describe('出し方', () => {
     });
 });
 
+// 試し打ちの回数を減らした、つよい
+const light = { ...PROFILES.strong, search: { ...PROFILES.strong.search, rollouts: 100 } };
+
+describe('試し打ち', () => {
+    it('手数の見積もりだけの決め方より多く勝つ', () => {
+        let wins = 0;
+        for (let i = 0; i < 90; i++) {
+            const game = new Game(players(true), { seed: 100 + Math.floor(i / 3) });
+            const seat = i % 3;
+            while (!game.isOver()) runCpuStep(game, cpuActors(game)[0], cpuActors(game)[0] === seat ? light : PROFILES.hint);
+            if (game.winners.includes(seat)) wins += 1 / game.winners.length;
+        }
+        expect(wins).toBeGreaterThan(33);
+    });
+});
+
 describe('強さの差（シードを決めた短い対戦）', () => {
     const score = (r, i) => r.scores[i].reduce((s, v) => s + v, 0) / r.scores[i].length;
 
-    it('つよい は ふつう に勝ち越す', () => {
-        const r = runMatches({ games: 300, profiles: ['strong', 'normal', 'normal'] });
+    it('打ち比べをしないつよいは ふつう に勝ち越す', () => {
+        const r = runMatches({ games: 300, profiles: ['hint', 'normal', 'normal'] });
         expect(r.stuck).toBe(0);
         expect(score(r, 0)).toBeGreaterThan(score(r, 1) + 0.3);
         expect(score(r, 0)).toBeGreaterThan(score(r, 2) + 0.3);
