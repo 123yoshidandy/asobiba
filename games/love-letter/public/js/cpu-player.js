@@ -5,6 +5,9 @@
  * 知らない相手の手札を確率で推定する。大臣を出した直後の人は、将軍か魔術師を持っている見込みを上げる
  * 手の評価：脱落させる見込み・自分が脱落する見込み・残す手札の強さ（山札が減るほど重い）を足し合わせる
  *
+ * つよいは、見えていない札を、ビューと食い違わないように何通りも配り直し、候補の手ごとにラウンドの終わりまで試し打ちして選ぶ
+ * （兵士が外れた・ほかの人が持っていないと分かった数は、次に札を引くまで配らない）
+ *
  * 強すぎないように、人間らしい見落としを入れる（LEVELS）
  *   noise   評価に足すゆらぎ
  *   forget  相手の手札を知っていても、忘れて推理する割合
@@ -17,13 +20,14 @@ import {
     BISHOP, DOWAGER, CONSTABLE, COUNT, SYCOPHANT, BARONESS, CARDINAL, JESTER, ASSASSIN
 } from './cards.js';
 import { createGameView } from './game-view.js';
+import Game from './game.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export const LEVELS = {
     easy: { noise: 0.18, forget: 0.15, randomRate: 0.85 },
     normal: { noise: 0.18, forget: 0.15, randomRate: 0.25 },
-    // つよい：見落としのない CPU
-    strong: { noise: 0, forget: 0 },
+    // つよい：見落としがなく、試し打ちして選ぶ
+    strong: { noise: 0, forget: 0, search: true },
     // 比べるための、でたらめに打つ CPU（画面では使わない）
     random: { noise: 100, forget: 1 }
 };
@@ -229,21 +233,162 @@ export function simpleCommands(view) {
 export function chooseCommand(view, cfg = LEVELS.normal) {
     // やさしい：ほとんどはでたらめに打つ（判断用の乱数とは別の流れで決める）
     if (cfg.randomRate && createRandom(viewSeed(view) ^ 0x5bd1e995)() < cfg.randomRate) cfg = LEVELS.random;
-    if (view.phase === 'chancellor') return chooseKeep(view, cfg);
+    if (view.phase === 'chancellor') return cfg.search ? searchCommand(view, cfg) : chooseKeep(view, cfg);
     if (view.phase === 'redraw') return chooseRedraw(view, cfg);
+    if (cfg.search) return searchCommand(view, cfg);
     let best = null;
     scoreCandidates(view, cfg).forEach(c => { if (!best || c.value > best.value) best = c; });
     return best?.command ?? null;
 }
 
+// ---------- つよい：見えていない札を配り直して、ラウンドの終わりまで試し打ちする ----------
+
+// 試し打ちの回数（1手ぶんの合計。打ち切りは時間でなく数で）
+const PLAYOUTS = 400;
+const PLAYOUTS_LARGE = 200; // 5人からは、1回が長いので減らす
+const ROLLOUT = { noise: 0.08, forget: 0 };
+
+// 公開された結果から、その人が今は持っていないと分かる数（次に札を引く・入れ替わるまで）
+function ruledOut(view) {
+    const excluded = view.players.map(() => new Set());
+    for (const e of view.events) {
+        if (e.type === 'round') excluded.forEach(set => set.clear());
+        else if (e.type === 'draw' || e.type === 'redrawn') excluded[e.seat].clear();
+        else if (e.type === 'prince') excluded[e.target].clear();
+        else if (e.type === 'king') [e.seat, e.target].forEach(seat => excluded[seat].clear());
+        else if (e.type === 'cardinal') e.targets.forEach(seat => excluded[seat].clear());
+        else if (e.type === 'guard' && !e.hit) excluded[e.target].add(e.guess);
+    }
+    return excluded;
+}
+
+// 見えていない札を、ビューと食い違わないように配り直した対局を作る（本物の対局は使わない）
+function imagine(view, excluded, random) {
+    const me = view.seat;
+    const pool = [];
+    unseenCounts(view).forEach((n, card) => { for (let i = 0; i < n; i++) pool.push(card); });
+    const take = (weight) => {
+        if (pool.length === 0) return null;
+        const weights = pool.map(weight);
+        let total = weights.reduce((a, b) => a + b, 0);
+        if (total <= 0) return pool.splice(Math.floor(random() * pool.length), 1)[0];
+        let r = random() * total;
+        let i = 0;
+        while (i < pool.length - 1 && (r -= weights[i]) >= 0) i++;
+        return pool.splice(i, 1)[0];
+    };
+    const hands = view.players.map(p => {
+        if (p.id === me) return [...view.hand];
+        if (p.out) return [];
+        if (p.known !== null) return [p.known];
+        const countess = p.discards.at(-1) === COUNTESS;
+        const card = take(c => (excluded[p.id].has(numberOf(c, view.premium)) ? 0 : countess && (c === KING || c === PRINCE) ? 3 : 1));
+        return card === null ? [] : [card];
+    });
+    const deck = [];
+    while (pool.length > 0 && deck.length < view.deckCount) deck.push(take(() => 1));
+    const game = Object.create(Game.prototype);
+    const bishop = view.phase === 'redraw' ? view.events.findLast(e => e.type === 'bishop') : null;
+    Object.assign(game, {
+        options: {}, random, premium: view.premium, tokensToWin: view.tokensToWin, round: view.round, winner: null,
+        commands: [], events: [], eventSeq: view.eventSeq, lastError: null,
+        players: view.players.map(p => ({ id: p.id, name: p.name, isCPU: p.isCPU, tokens: p.tokens })),
+        hands, deck, setAside: pool.length > 0 ? take(() => 1) : null, faceUp: [...view.faceUp],
+        discards: view.players.map(p => [...p.discards]),
+        out: view.players.map(p => p.out), protected: view.players.map(p => p.protected),
+        knowledge: view.players.map(a => view.players.map(b => (a.id === me ? b.known : null))),
+        jester: view.jester ? { ...view.jester } : null, forced: view.forced,
+        phase: view.phase, current: bishop ? bishop.seat : view.current, redrawSeat: bishop ? view.current : null,
+        ended: false
+    });
+    view.exposedTo.forEach(seat => { game.knowledge[seat][me] = view.hand[0]; });
+    // ラウンドが終わったら、次を配らずに止める
+    game.startRound = function () { this.ended = true; };
+    return game;
+}
+
+// ラウンドの終わりまで、ふつうに近い打ち方で進める
+function rollout(game, random) {
+    for (let step = 0; step < 80 && !game.ended && !game.isOver(); step++) {
+        const seat = game.actor();
+        const view = createGameView(game, seat, { since: game.eventSeq });
+        let command;
+        if (view.phase === 'chancellor') command = chooseKeep(view, ROLLOUT, random);
+        else if (view.phase === 'redraw') command = chooseRedraw(view, ROLLOUT, random);
+        else {
+            let best = null;
+            for (const c of scoreCandidates(view, ROLLOUT, random)) if (!best || c.value > best.value) best = c;
+            command = best?.command;
+        }
+        if (!command || !game.applyCommand(seat, command)) break;
+    }
+}
+
+// 試し打ちの結果を me から見た値にする
+function outcome(game, me, before) {
+    const gains = game.players.map(p => p.tokens - before[p.id]);
+    let value = gains[me] - Math.max(...gains.filter((_, seat) => seat !== me));
+    if (game.isOver()) value += game.winner === me ? 2 : -2;
+    return value;
+}
+
+function searchCandidates(view, random) {
+    if (view.phase === 'chancellor') {
+        return [...new Set(view.hand)].map(card => {
+            const bottom = [...view.hand];
+            bottom.splice(bottom.indexOf(card), 1);
+            bottom.sort((a, b) => numberOf(a, view.premium) - numberOf(b, view.premium));
+            return { command: { type: 'keep', card, bottom }, value: keepValue(numberOf(card, view.premium), view, false) };
+        });
+    }
+    return scoreCandidates(view, LEVELS.strong, random);
+}
+
+function searchCommand(view, cfg) {
+    const random = viewRandom(view);
+    let candidates = searchCandidates(view, random);
+    if (cfg.top) candidates = [...candidates].sort((a, b) => b.value - a.value).slice(0, cfg.top);
+    if (candidates.length <= 1) return candidates[0]?.command ?? null;
+    const excluded = ruledOut(view);
+    const before = view.players.map(p => p.tokens);
+    const playouts = cfg.playouts?.[view.players.length] ?? (view.players.length > 4 ? PLAYOUTS_LARGE : PLAYOUTS);
+    const games = Math.max(cfg.playouts ? 2 : 8, Math.ceil(playouts / candidates.length));
+    const totals = candidates.map(() => 0);
+    for (let k = 0; k < games; k++) {
+        // どの候補も、同じ配り直しと同じ乱数で比べる
+        const seed = Math.floor(random() * 4294967296);
+        candidates.forEach(({ command }, i) => {
+            const own = createRandom(seed);
+            const game = imagine(view, excluded, own);
+            if (!game.applyCommand(view.seat, command)) {
+                totals[i] -= 10;
+                return;
+            }
+            rollout(game, own);
+            totals[i] += outcome(game, view.seat, before);
+        });
+    }
+    let best = null;
+    candidates.forEach((c, i) => {
+        const value = totals[i] / games + (cfg.weight ?? 0.1) * clamp(c.value, -3, 3);
+        if (!best || value > best.value) best = { command: c.command, value };
+    });
+    return best.command;
+}
+
+// オンラインの「つよい」：人の番まで CPU の手を続けて計算するので、試し打ちを減らす
+// 回数は人数ごと（多いほど1回が長く、CPU の手も続く）。見込みの高い手だけを試す
+export const ONLINE_STRONG = { ...LEVELS.strong, playouts: [0, 0, 300, 200, 130, 52, 44, 40, 32], top: 4, weight: 0.3 };
+
 // CPU の番なら 1 手打つ。打てたら true（CPU には自分のビューだけを渡す）
-export function runCpuStep(game, levelOf = () => 'normal') {
+export function runCpuStep(game, levelOf = () => 'normal', { online = false } = {}) {
     if (game.isOver()) return false;
     const seat = game.actor();
     if (!game.players[seat].isCPU) return false;
     const view = createGameView(game, seat);
     const level = levelOf(seat);
-    const command = chooseCommand(view, LEVELS[Object.hasOwn(LEVELS, level) ? level : normalizeLevel(level)]);
+    const id = Object.hasOwn(LEVELS, level) ? level : normalizeLevel(level);
+    const command = chooseCommand(view, online && id === 'strong' ? ONLINE_STRONG : LEVELS[id]);
     if (command && game.applyCommand(seat, command)) return true;
     // 想定外の断りでも止めない：一番単純な手を順に試す
     return simpleCommands(view).some(c => game.applyCommand(seat, c));

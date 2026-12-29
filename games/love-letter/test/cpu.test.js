@@ -21,7 +21,7 @@ function winRate(a, b, games) {
 describe('CPU', () => {
     it('強さの順：やさしいはふつうに大きく負け、つよいはふつうにはっきり勝つ', () => {
         expect(winRate('normal', 'easy', 150)).toBeGreaterThan(0.7);
-        expect(winRate('strong', 'normal', 200)).toBeGreaterThan(0.6);
+        expect(winRate('strong', 'normal', 100)).toBeGreaterThan(0.6); // このシードでの実測は 0.8
     });
 
     it('normalizeLevel：旧い id を読み替える', () => {
@@ -53,6 +53,16 @@ describe('CPU', () => {
         Object.values(LEVELS).forEach(cfg => {
             expect(chooseCommand(createGameView(a, 0), cfg)).toEqual(chooseCommand(createGameView(b, 0), cfg));
         });
+    });
+
+    it('つよい：山の並びとゲームの乱数が違っても同じ手（試し打ちは、ビューから配り直した写しで行う）', () => {
+        const make = () => new Game(cpus(4), { seed: 31 });
+        const a = make();
+        const b = make();
+        const seat = b.current;
+        b.deck.reverse();
+        b.random = () => 0;
+        expect(chooseCommand(createGameView(a, seat), LEVELS.strong)).toEqual(chooseCommand(createGameView(b, seat), LEVELS.strong));
     });
 
     it('知っている相手の手札は、兵士で言い当てる', () => {

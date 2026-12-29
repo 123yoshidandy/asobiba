@@ -66,7 +66,7 @@ export default {
 
     cpu: {
         needsStep: game => isCpuTurn(game),
-        step: game => runCpuStep(game, () => normalizeLevel(game.options.cpuLevel)),
+        step: game => runCpuStep(game, () => normalizeLevel(game.options.cpuLevel), { online: true }),
         progress: game => game.commands.length
     },
 
