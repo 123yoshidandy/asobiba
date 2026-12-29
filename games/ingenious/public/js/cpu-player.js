@@ -10,13 +10,14 @@
  *   どれだけ減るかを足す。相手の伸びを止める手が選ばれる
  * - 取り替えられるときは、いつも取り替える
  * つよい：ふつうの見積もりから、揺れをなくし、重みの差をなだらかにし（STRONG_WEIGHTS）、ふさぐ量を全部の手について見て、
- *        見込みのよい8手は、残りの手札で次の番に伸ばせる量（自分の1手先）も足す
+ *        見込みのよい8手は、残りの手札で次の番に伸ばせる量（自分の1手先）も足す。2人戦と3人戦では、その8手を、見えていないタイルで
+ *        相手の手札と袋を何通りも作り直し、数手番先まで欲張りどうしで打ち進めて、点の差がいちばんよくなる手にする
  * やさしい：85% はでたらめな手（取り替えも半々）、15% だけふつうの手
  */
 
 import { createRandom, hashSeed } from './random.js';
 import { createGameView } from './game-view.js';
-import { COLOR_ORDER } from './colors.js';
+import { COLOR_ORDER, allTiles, HAND_SIZE } from './colors.js';
 import { CELLS, CELL_COUNT, NEIGHBORS } from './board.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
@@ -32,6 +33,13 @@ const STRONG_FOLLOW = 8;   // つよい：次の番まで見る手の数
 const FOLLOW_WEIGHT = 0.4; // 自分の次の伸びの重み
 // つよいは、重みの差をなだらかにして（いちばん低い色だけに偏らない）、対戦でふつうに勝ち越した値を使う
 const STRONG_WEIGHTS = [8, 4, 2.5, 1.5, 1, 0.6];
+// つよいの試し打ち。2人戦と3人戦だけで使う（4人戦とペア戦は、1手の見積もりと自分の1手先で選ぶ）
+// 値は作り直す回数。CPU が続けて打つ時間を抑えるため、3人戦は少し減らす
+const SAMPLES = { 2: 48, 3: 40 };
+const DEPTH = 8;          // 自分の手のあと、何手番先まで打ち進めるか（手番の切り替わりの数）
+const NOISE = 0.5;        // 試し打ちの中の迷い
+const WIN_VALUE = 40;     // 試し打ちで終局まで進んだときの、勝ち負けの値
+const STATIC_WEIGHT = 0.1; // 1手の見積もりを混ぜる割合
 
 // ---- 盤の計算（ビューから） ----
 
@@ -192,12 +200,10 @@ function chooseNormal(view, moves, rand, blocking = true, strong = false) {
     if (!strong) return best.m;
     // つよい：見込みのよい手について、残りの手札で次の番に伸ばせる量（自分の1手先）も足す
     ranked.sort((a, b) => b.score - a.score);
-    let top = null;
-    for (const x of ranked.slice(0, STRONG_FOLLOW)) {
-        const score = x.score + FOLLOW_WEIGHT * followUp(view, x, side.scores);
-        if (!top || score > top.score) top = { m: x.m, score };
-    }
-    return top.m;
+    const candidates = ranked.slice(0, STRONG_FOLLOW)
+        .map(x => ({ m: x.m, score: x.score + FOLLOW_WEIGHT * followUp(view, x, side.scores) }))
+        .sort((a, b) => b.score - a.score);
+    return SAMPLES[view.players.length] ? rollout(view, candidates) : candidates[0].m;
 }
 
 // その手を打ったあと、残りの手札で次の番に伸ばせる量（いちばんよい手の、低い色ほど重く数えた伸び）
@@ -219,6 +225,211 @@ function followUp(view, x, scores) {
         if (g > best) best = g;
     }
     return best;
+}
+
+// ---- つよいの試し打ち ----
+// 色は COLOR_ORDER の番号、盤は Int8Array（-1 空き、-2 使う範囲の外）で持つ。
+// totals[x * 6 + 色] は、空きマス x にその色を置いたときの点（となりの空きマスの向きは点にならないので、もう1つのマスによらない）
+
+const colorIndex = (t) => [COLOR_ORDER.indexOf(t[0]), COLOR_ORDER.indexOf(t[1])];
+const sameColors = (t, a, b) => (t[0] === a && t[1] === b) || (t[0] === b && t[1] === a);
+
+function totalsAt(board, x, totals) {
+    totals.fill(0, x * 6, x * 6 + 6);
+    for (let d = 0; d < 6; d++) {
+        let c = NEIGHBORS[x][d];
+        if (c < 0 || board[c] < 0) continue;
+        const color = board[c];
+        while (c >= 0 && board[c] === color) {
+            totals[x * 6 + color]++;
+            c = NEIGHBORS[c][d];
+        }
+    }
+}
+
+// マス x に色を置き、まっすぐ見通せる空きマスの点を数え直す
+function paint(sim, x, color) {
+    sim.board[x] = color;
+    for (let d = 0; d < 6; d++) {
+        let c = NEIGHBORS[x][d];
+        while (c >= 0 && sim.board[c] >= 0) c = NEIGHBORS[c][d];
+        if (c >= 0 && sim.board[c] === -1) totalsAt(sim.board, c, sim.totals);
+    }
+}
+
+// 手札の hand[index] を x・y に置いて得点する。sim.extra は、上限に届いた（もう1枚置ける）色の数
+function simPlay(sim, player, index, x, y, a, b) {
+    const scores = sim.scores[player.side];
+    const gainA = sim.totals[x * 6 + a];
+    const gainB = sim.totals[y * 6 + b];
+    sim.extra = 0;
+    const add = (color, gain) => {
+        const before = scores[color];
+        scores[color] = Math.min(sim.max, before + gain);
+        if (before < sim.max && scores[color] >= sim.max) sim.extra++;
+    };
+    if (a === b) add(a, gainA + gainB);
+    else {
+        add(a, gainA);
+        add(b, gainB);
+    }
+    paint(sim, x, a);
+    paint(sim, y, b);
+    if (index >= 0) player.hand.splice(index, 1);
+}
+
+// 低い色ほど重く数えた伸びが、いちばん大きい置き方を打つ。置けなければ false
+function greedy(sim, player, rand) {
+    const scores = sim.scores[player.side];
+    const weight = new Array(6);
+    [0, 1, 2, 3, 4, 5].sort((a, b) => scores[a] - scores[b]).forEach((c, i) => { weight[c] = STRONG_WEIGHTS[i]; });
+    const { board, totals, pairs } = sim;
+    const value = new Float64Array(6 * CELL_COUNT);
+    for (let x = 0; x < CELL_COUNT; x++) {
+        if (board[x] !== -1) continue;
+        for (let c = 0; c < 6; c++) {
+            const room = sim.max - scores[c];
+            const gain = totals[x * 6 + c];
+            value[x * 6 + c] = gain > room ? room * weight[c] + (room > 0 ? 10 : 0) : gain * weight[c];
+        }
+    }
+    let best = -Infinity;
+    let pick = null;
+    for (let k = 0; k < pairs.length; k += 2) {
+        const x = pairs[k];
+        const y = pairs[k + 1];
+        if (board[x] !== -1 || board[y] !== -1) continue;
+        for (let i = 0; i < player.hand.length; i++) {
+            const t = player.hand[i];
+            const v = value[x * 6 + t[0]] + value[y * 6 + t[1]] + rand() * NOISE;
+            if (v > best) {
+                best = v;
+                pick = [i, x, y, t[0], t[1]];
+            }
+        }
+    }
+    if (!pick) return false;
+    simPlay(sim, player, ...pick);
+    return true;
+}
+
+function refillSim(sim, player) {
+    while (player.hand.length < HAND_SIZE && sim.next < sim.bag.length) player.hand.push(sim.bag[sim.next++]);
+}
+
+// 取り替え（できるならいつも）と補充をして、次の人へ。だれも手札がなければ false
+function passTurn(sim) {
+    const player = sim.players[sim.current];
+    const scores = sim.scores[player.side];
+    const low = Math.min(...scores);
+    if (sim.bag.length - sim.next >= HAND_SIZE && !player.hand.some(t => scores[t[0]] === low || scores[t[1]] === low)) {
+        const old = player.hand;
+        player.hand = [];
+        refillSim(sim, player);
+        sim.bag.push(...old);
+    }
+    refillSim(sim, player);
+    for (let k = 1; k <= sim.players.length; k++) {
+        const next = (sim.current + k) % sim.players.length;
+        if (sim.players[next].hand.length) {
+            sim.current = next;
+            return true;
+        }
+    }
+    return false;
+}
+
+const hasRoom = ({ board, pairs }) => {
+    for (let k = 0; k < pairs.length; k += 2) if (board[pairs[k]] === -1 && board[pairs[k + 1]] === -1) return true;
+    return false;
+};
+
+function compareSorted(a, b) {
+    const x = [...a].sort((p, q) => p - q);
+    const y = [...b].sort((p, q) => p - q);
+    for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return x[i] - y[i];
+    return 0;
+}
+
+const simUtility = (scores) => [...scores].sort((x, y) => x - y).reduce((s, v, i) => s + v * STRONG_WEIGHTS[i], 0);
+
+// candidates：{ m, score }。同じ作り直しと同じ迷いで打ち進めて比べる
+function rollout(view, candidates) {
+    const me = view.you;
+    const mySide = view.players[me].side;
+    const board = new Int8Array(CELL_COUNT);
+    for (let i = 0; i < CELL_COUNT; i++) board[i] = CELLS[i].ring > view.radius ? -2 : view.board[i] === null ? -1 : COLOR_ORDER.indexOf(view.board[i]);
+    const totals = new Int16Array(CELL_COUNT * 6);
+    const pairList = [];
+    for (let x = 0; x < CELL_COUNT; x++) {
+        if (board[x] === -1) totalsAt(board, x, totals);
+        if (board[x] !== -2) NEIGHBORS[x].forEach(y => { if (y >= 0 && board[y] !== -2) pairList.push(x, y); });
+    }
+    const pairs = Int16Array.from(pairList);
+    // 見えていないタイル：全部から、置かれたものと自分の手札を除く（袋の並びと、ほかの人の手札は見ない）
+    const unseen = allTiles().map(colorIndex);
+    [...view.tiles.map(t => t.colors), ...view.players[me].hand].forEach(t => {
+        const [a, b] = colorIndex(t);
+        const k = unseen.findIndex(u => sameColors(u, a, b));
+        if (k >= 0) unseen.splice(k, 1);
+    });
+    const rand = createRandom(hashSeed(JSON.stringify([view.board, view.players[me].hand, view.turnNumber, view.bagCount])));
+    const samples = SAMPLES[view.players.length];
+    const sums = candidates.map(() => 0);
+    for (let s = 0; s < samples; s++) {
+        const bag = [...unseen];
+        for (let i = bag.length - 1; i > 0; i--) {
+            const j = Math.floor(rand() * (i + 1));
+            [bag[i], bag[j]] = [bag[j], bag[i]];
+        }
+        let next = 0;
+        const hands = view.players.map((p, i) => (i === me ? p.hand.map(colorIndex) : bag.slice(next, next += p.handCount)));
+        const seed = Math.floor(rand() * 2 ** 32);
+        candidates.forEach(({ m }, index) => {
+            const noise = createRandom(seed);
+            const sim = {
+                board: board.slice(), totals: totals.slice(), pairs, bag: [...bag], next, max: view.maxScore, current: me, extra: 0,
+                scores: view.sides.map(side => COLOR_ORDER.map(c => side.scores[c])),
+                players: view.players.map((p, i) => ({ side: p.side, hand: [...hands[i]] }))
+            };
+            const [a, b] = colorIndex(m.tile);
+            const own = sim.players[me];
+            simPlay(sim, own, own.hand.findIndex(t => sameColors(t, a, b)), m.cells[0], m.cells[1], a, b);
+            let bonus = (view.bonus ?? 0) + sim.extra;
+            let over = false;
+            for (let turns = 0; ;) {
+                if (!hasRoom(sim) || sim.scores.some(scores => scores.every(v => v >= sim.max))) {
+                    over = true;
+                    break;
+                }
+                if (bonus > 0 && sim.players[sim.current].hand.length) bonus--;
+                else {
+                    bonus = 0;
+                    if (!passTurn(sim)) {
+                        over = true;
+                        break;
+                    }
+                    if (++turns >= DEPTH) break;
+                }
+                if (!greedy(sim, sim.players[sim.current], noise)) {
+                    over = true;
+                    break;
+                }
+                bonus += sim.extra;
+            }
+            const mine = sim.scores[mySide];
+            const others = sim.scores.filter((_, i) => i !== mySide);
+            let value = simUtility(mine) - others.reduce((sum, o) => sum + simUtility(o), 0) / others.length;
+            if (over) value += WIN_VALUE * Math.sign(Math.min(...others.map(o => compareSorted(mine, o))));
+            sums[index] += value;
+        });
+    }
+    let best = null;
+    candidates.forEach((c, i) => {
+        const value = sums[i] / samples + STATIC_WEIGHT * c.score;
+        if (!best || value > best.value) best = { value, m: c.m };
+    });
+    return best.m;
 }
 
 // CPU 用の乱数（ゲームの乱数とは別）

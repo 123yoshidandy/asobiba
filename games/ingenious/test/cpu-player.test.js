@@ -84,6 +84,18 @@ describe('CPU の判断', () => {
         expect(chooseCommand({ phase: 'swap' }, 'easy', fixed(0.9))).toEqual({ type: 'keep' });
     });
 
+    it('つよいの試し打ちは、袋の並びとほかの人の手札を使わない', () => {
+        const make = () => new Game([{ name: 'A', isCPU: true }, { name: 'B', isCPU: true }], { seed: 9, startPlayer: 0 });
+        const other = make();
+        // 相手の手札と袋の中身を入れ替えても、同じ手を選ぶ
+        other.bag.reverse();
+        const hand = other.players[1].hand;
+        other.players[1].hand = other.bag.splice(0, hand.length);
+        other.bag.push(...hand);
+        const command = chooseCommand(createGameView(make(), 0), 'strong', () => 0.5);
+        expect(chooseCommand(createGameView(other, 0), 'strong', () => 0.5)).toEqual(command);
+    });
+
     it('低い色ほど重く数える', () => {
         const base = Object.fromEntries(COLOR_ORDER.map(c => [c, 5]));
         const low = { ...base, red: 6 };
