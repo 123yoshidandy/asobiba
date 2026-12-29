@@ -5,7 +5,7 @@
 
 import { ARMS, ARM_TYPES } from './arms.js';
 import { armSvg } from './art.js';
-import { CPU_LEVELS, cpuTactic, normalizeLevel } from './cpu-tactics.js';
+import { CPU_LEVELS, cpuTactic, cpuTacticsOf, normalizeLevel } from './cpu-tactics.js';
 import { STAGES, stageById, loadProgress, isOpen } from './stages.js';
 import { orderSpawn, createCommandBattle, spendable } from './command.js';
 import { loadMarks, stageOfFoe } from './command-marks.js';
@@ -35,7 +35,7 @@ export function foeIdOf(tactic) {
     if (stage) return `stage:${stage}`;
     const key = (t) => JSON.stringify(normalizeTactic(t));
     const target = key(tactic);
-    const level = CPU_LEVELS.find((l) => key(cpuTactic(l.id)) === target);
+    const level = CPU_LEVELS.find((l) => cpuTacticsOf(l.id).some((t) => key(t) === target));
     return level ? `level:${level.id}` : null;
 }
 

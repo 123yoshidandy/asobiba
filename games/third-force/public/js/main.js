@@ -375,11 +375,11 @@ function startCpu(level, ref) {
 let watchIndex = 0;
 function startWatch() {
     const ids = CPU_LEVELS.map((l) => l.id);
-    // 組み込みの戦術の組を順に回す（同じ戦術どうしにはしない）
+    // CPU の強さの組を順に回す（同じ戦術どうしにはしない）
     const a = watchIndex % ids.length;
     const b = (a + 1 + (Math.floor(watchIndex / ids.length) % (ids.length - 1))) % ids.length;
     watchIndex++;
-    startBattle({ tactics: [builtinTactic(ids[a]), builtinTactic(ids[b])], names: [levelLabel(ids[a]), levelLabel(ids[b])], mode: 'watch' });
+    startBattle({ tactics: [cpuTactic(ids[a]), cpuTactic(ids[b])], names: [levelLabel(ids[a]), levelLabel(ids[b])], mode: 'watch' });
 }
 
 function playRecord(record, mode = 'replay', names = null) {

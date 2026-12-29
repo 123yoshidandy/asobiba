@@ -1,6 +1,7 @@
 /**
- * 組み込みの戦術（CPU）。どれもエディタで作れる形のルールで書いてある（写して直せる）
- * やさしい＝random、ふつう＝sample、つよい＝offense は、原作の JS の戦術3本をルールに書き直したもの
+ * 組み込みの戦術と、CPU の戦術。どれもエディタで作れる形のルールで書いてある（組み込みは写して直せる）
+ * やさしい＝random、ふつう＝sample、組み込みの「攻め」＝offense は、原作の JS の戦術3本をルールに書き直したもの
+ * CPU の「つよい」は、「攻め」を直した専用の戦術（STRONG）。組み込みの「攻め」は、共有コード・一覧・前の記録が使うので変えない
  * 守りは、ルールで足した型（ロケット砲とミサイルで中央を守り、お金がたまったら戦車で守った歩兵を送る）。
  * CPU の強さの段階には入れない（つよいの攻めと引き分けが多く、段階の差にならない）。組み込みの戦術の一覧にだけ残す
  * 強さの id は戦術の id のまま（random・sample・offense）。保存コードやテストが戦術の id を使っているので、easy・normal・strong には改めない
@@ -99,6 +100,15 @@ export const BUILTIN_LIST = [...CPU_LEVELS, { id: 'defense', label: '守り' }];
 
 export const BUILTIN = Object.fromEntries(Object.entries(RAW).map(([id, raw]) => [id, normalizeTactic(raw)]));
 
+// CPU の「つよい」：「攻め」に、敵の航空機へ戦闘機を出す行を足し（2行目）、ロケット砲の間合いを 60→40、戦車は体力25%で退却にした
+const STRONG = (() => {
+    const tactic = structuredClone(RAW.offense);
+    tactic.rules.splice(1, 0, line([money('ge', 5000), threat('air', 150, ['fighter', 'missile'])], spawn('fighter', 'target')));
+    tactic.arms.rocket.keepDist = 40;
+    tactic.arms.tank.retreat.lowLife = 25;
+    return normalizeTactic(tactic);
+})();
+
 // 名前を変えた戦術の前の id（保存した設定や、遊びかけの部屋の設定に残っている）を、今の id に読み替える
 const RENAMED = { kazuki: 'offense' };
 export const cpuId = (id) => RENAMED[id] ?? id;
@@ -110,4 +120,9 @@ const LEGACY_LEVELS = { kazuki: 'offense', defense: 'offense', easy: 'random', n
 export const isKnownLevel = (id) => CPU_LEVELS.some((l) => l.id === id) || Object.hasOwn(LEGACY_LEVELS, id);
 export const normalizeLevel = (id) => (CPU_LEVELS.some((l) => l.id === id) ? id : (Object.hasOwn(LEGACY_LEVELS, id) ? LEGACY_LEVELS[id] : 'sample'));
 // CPU の相手の戦術（強さの id から）
-export const cpuTactic = (level) => builtinTactic(normalizeLevel(level));
+export const cpuTactic = (level) => {
+    const id = normalizeLevel(level);
+    return id === 'offense' ? structuredClone(STRONG) : builtinTactic(id);
+};
+// その強さの CPU が使ってきた戦術（今のものと前のもの）。前の版の記録の相手も、同じ強さに見分ける
+export const cpuTacticsOf = (level) => (normalizeLevel(level) === 'offense' ? [cpuTactic(level), builtinTactic('offense')] : [cpuTactic(level)]);

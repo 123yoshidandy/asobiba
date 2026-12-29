@@ -1,17 +1,17 @@
-// 組み込みの戦術（CPU）どうしの総当たり。勝率の表を出し、どの対戦も 5000 tick までに終わることを確かめる
+// CPU の戦術どうしの総当たり。勝率の表を出し、どの対戦も 5000 tick までに終わることを確かめる
 // 対戦はシードで決まるので、何度流しても同じ表になる
 // 使い方: npm run cpu-match -w games/third-force [-- 対戦数]
 import { runBattle, hashBattle } from '../public/js/battle.js';
 import { hashSeed } from '../public/js/random.js';
-import { BUILTIN, CPU_LEVELS } from '../public/js/cpu-tactics.js';
+import { CPU_LEVELS, cpuTactic } from '../public/js/cpu-tactics.js';
 import { MAX_TICKS } from '../public/js/arms.js';
 
-// 3段階の名前と、組み込みの戦術
+// 3段階の名前と、戦術の id
 const TACTIC_OF = { easy: 'random', normal: 'sample', strong: 'offense' };
 
 // 1局を打ち、勝った席の並びを返す（引き分けは空、終わらなければ null）
 const winnersOf = (seats, seed) => {
-    const battle = runBattle({ seed, tactics: seats.map((level) => BUILTIN[TACTIC_OF[level] ?? level]) });
+    const battle = runBattle({ seed, tactics: seats.map((level) => cpuTactic(TACTIC_OF[level] ?? level)) });
     if (!battle.over) return null;
     return battle.winner === null ? [] : [battle.winner];
 };
@@ -58,7 +58,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
             for (let i = 0; i < games; i++) {
                 const seed = 1000 + i;
                 const side = i % 2; // 席を交互にする
-                const battle = runBattle({ seed, tactics: side === 0 ? [BUILTIN[a], BUILTIN[b]] : [BUILTIN[b], BUILTIN[a]] });
+                const battle = runBattle({ seed, tactics: (side === 0 ? [a, b] : [b, a]).map(cpuTactic) });
                 if (!battle.over || battle.time > MAX_TICKS) stalls++;
                 digest += hashBattle(battle);
                 if (battle.winner === side) win++;
@@ -70,7 +70,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         }
         rows.push(`${label[a].padEnd(5, '　')} ${cells.join(' ')}`);
     }
-    console.log(`組み込みの戦術の総当たり（各 ${games} 戦、勝-負-分。行が自分、列が相手）`);
+    console.log(`CPU の戦術の総当たり（各 ${games} 戦、勝-負-分。行が自分、列が相手）`);
     console.log(`${''.padEnd(6, '　')}${ids.map((id) => label[id].padStart(8, '　')).join(' ')}`);
     rows.forEach((row) => console.log(row));
     console.log('\n勝ち点（勝ち 1・引き分け 0.5、自分どうしを除く）');

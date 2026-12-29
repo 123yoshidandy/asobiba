@@ -5,12 +5,13 @@
 
 import { STAGES } from '../public/js/stages.js';
 import { fightAt, beatenOf, streakOver } from '../public/js/streak.js';
-import { BUILTIN } from '../public/js/cpu-tactics.js';
+import { BUILTIN, cpuTactic } from '../public/js/cpu-tactics.js';
 import { decodeTactic } from '../public/js/codec.js';
 import { SOLUTIONS } from '../test/stage-solutions.js';
 
 const entries = [
-    ...Object.entries(BUILTIN).map(([id, tactic]) => [`組み込み・CPU ${id}`, tactic]),
+    ...Object.entries(BUILTIN).map(([id, tactic]) => [`組み込み ${id}`, tactic]),
+    ['CPU つよい', cpuTactic('offense')],
     ...Object.entries(SOLUTIONS).map(([id, code]) => [`解の例 ${id}`, decodeTactic(code)]),
     ...STAGES.map((s) => [`相手の戦術 ${s.id}`, s.tactic])
 ];

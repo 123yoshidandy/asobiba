@@ -25,6 +25,7 @@ describe('指揮の印', () => {
     it('対戦の相手の戦術から、相手の id が分かる', () => {
         expect(foeIdOf(STAGES[3].tactic)).toBe(`stage:${STAGES[3].id}`);
         for (const l of CPU_LEVELS) expect(foeIdOf(cpuTactic(l.id))).toBe(`level:${l.id}`);
+        expect(foeIdOf(BUILTIN.offense)).toBe('level:offense'); // 前の「つよい」で始めた対戦
         expect(foeIdOf(normalizeTactic({ ...BUILTIN.sample, rules: [] }))).toBe(null);
     });
 

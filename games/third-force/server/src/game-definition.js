@@ -5,13 +5,13 @@
  * - シードは、両方がそろってから作る。それまでのビューには、相手の戦術もシードも入れない
  * - 対戦のあとのビューには、記録（エンジンの版・シード・両方の戦術）を入れる。端末は同じ対戦を手元で流して見せる
  *   （対戦はもう決まっているので、シードを見せても先の乱数は読まれない。testOnline のシードの検査は notRandomKeys で外す）
- * - 抜けた人の席は CPU にし、組み込みの戦術を出す
+ * - 抜けた人の席は CPU にし、ロビーで選んだ強さの戦術（cpuTactic）を出す
  * - 対戦の版は、両方の席が今の版で出したときだけ今の版にする。提出に engine がない前の画面がいれば版1（前の画面でも見られるように）
  */
 
 import { runBattle, ENGINE_VERSION } from '../../public/js/battle.js';
 import { encodeTactic, decodeTactic } from '../../public/js/codec.js';
-import { BUILTIN, isKnownLevel, normalizeLevel } from '../../public/js/cpu-tactics.js';
+import { cpuTactic, isKnownLevel, normalizeLevel } from '../../public/js/cpu-tactics.js';
 import { withoutBoost } from '../../public/js/boost.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 
@@ -106,13 +106,13 @@ export default {
     result: (game) => (game.result ? (game.result.winner === null ? { draw: true } : { winners: [game.result.winner] }) : null),
     carryOver: (game) => ({ wins: [...game.wins] }),
 
-    // CPU の席（抜けた人の席も）は、ロビーで選んだ組み込みの戦術を出す
+    // CPU の席（抜けた人の席も）は、ロビーで選んだ強さの戦術を出す
     cpu: {
         needsStep: (game) => game.phase === 'submit' && cpuSeatToSubmit(game) >= 0,
         step: (game, { random }) => {
             const seat = cpuSeatToSubmit(game);
             if (game.phase !== 'submit' || seat < 0) return false;
-            return submit(game, seat, { type: 'submit', tactic: encodeTactic(BUILTIN[normalizeLevel(game.cpu)]), engine: ENGINE_VERSION }, random) === null;
+            return submit(game, seat, { type: 'submit', tactic: encodeTactic(cpuTactic(game.cpu)), engine: ENGINE_VERSION }, random) === null;
         },
         progress: (game) => game.commands.length
     },

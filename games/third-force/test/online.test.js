@@ -3,7 +3,7 @@ import { testOnline, randomKeysIn } from 'test-kit/online.js';
 import { createTestServer } from 'netplay-kit/server/testing.js';
 import definition from '../server/src/game-definition.js';
 import { encodeTactic, decodeTactic } from '../public/js/codec.js';
-import { BUILTIN } from '../public/js/cpu-tactics.js';
+import { BUILTIN, cpuTactic } from '../public/js/cpu-tactics.js';
 import { runBattle, hashBattle, advanceTo } from '../public/js/battle.js';
 import { battleFromRecord } from '../public/js/match.js';
 
@@ -111,7 +111,7 @@ describe('オンライン対戦（3rd Force）', () => {
         expect(a.last('state').view.players[1].submitted).toBe(true);
         await submit(a, BUILTIN.random);
         const view = a.last('state').view;
-        expect(view.battle.tactics[1]).toBe(encodeTactic(BUILTIN.offense));
+        expect(view.battle.tactics[1]).toBe(encodeTactic(cpuTactic('offense')));
         expect(view.wins[1]).toBe(1);
     });
 
@@ -130,7 +130,7 @@ describe('オンライン対戦（3rd Force）', () => {
     });
 
     it('守り・easy・normal・strong など旧い強さの id を選んでも、今の3段階に読み替える', async () => {
-        for (const [old, expected] of [['defense', BUILTIN.offense], ['easy', BUILTIN.random], ['normal', BUILTIN.sample], ['strong', BUILTIN.offense]]) {
+        for (const [old, expected] of [['defense', cpuTactic('offense')], ['easy', BUILTIN.random], ['normal', BUILTIN.sample], ['strong', cpuTactic('offense')]]) {
             const a = await startWithCpu(old);
             await submit(a, BUILTIN.random);
             expect(a.last('state').view.battle.tactics[1], old).toBe(encodeTactic(expected));
@@ -143,6 +143,6 @@ describe('オンライン対戦（3rd Force）', () => {
     it('名前を変える前の CPU の id を選んでも、今の戦術に読み替える', async () => {
         const a = await startWithCpu('kazuki');
         await submit(a, BUILTIN.random);
-        expect(a.last('state').view.battle.tactics[1]).toBe(encodeTactic(BUILTIN.offense));
+        expect(a.last('state').view.battle.tactics[1]).toBe(encodeTactic(cpuTactic('offense')));
     });
 });
