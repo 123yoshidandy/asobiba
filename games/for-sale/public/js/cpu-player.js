@@ -8,20 +8,22 @@
  *   その順位でもらえそうな小切手から、その物件を後に残したときの値打ちを引いた分が、一番大きい物件を出す
  * - easy（やさしい）は、1割ほどだけふつうの手を打ち、あとは打てる手（降りる・上げる額・売る物件）からでたらめに選ぶ
  * - normal（ふつう）は、上の見積もりに揺れと、ときどきの誤りを混ぜる（強すぎないように）
- * - strong（つよい）は、揺れも誤りもなく、上げる額の限度をふつうより控えめ（0.74）にする（0.8 だと上げすぎて、ふつうに勝ち越せなかった）
+ * - strong（つよい）は、打てる手ごとに、ゲームの終わりまで全員がふつうの打ち方で試し打ちして、点差と勝ちの多い手を選ぶ。
+ *   試し打ちでは、まだ出ていない物件と小切手を、残りの中身から混ぜ直して配る（本当の並びと、ゲームの乱数は使わない）。ほかの人が後半に出す札は見ずに、ふつうの打ち方で決め直す
  * - random（強さを測る比較用。画面では選べない）は、でたらめに選ぶ
  */
 
-import { CHECKS } from './game.js';
+import Game, { CHECKS } from './game.js';
 import { createGameView } from './game-view.js';
-import { createRandom } from './random.js';
+import { createRandom, hashSeed, shuffle } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
     // sensible：ふつうの手を打つ割合（残りは、打てる手からでたらめに選ぶ）
     easy: { greed: 0.8, noise: 1.5, jump: 0.1, sellNoise: 1.5, careless: 0.08, sensible: 0.12 },
     normal: { greed: 0.8, noise: 1.5, jump: 0.1, sellNoise: 1.5, careless: 0.08 },
-    strong: { greed: 0.74, noise: 0, jump: 0, sellNoise: 0, careless: 0 },
+    // samples：山を混ぜ直して試し打ちする回数。budget：試し打ちで打つ手の数の上限（超えたら、そこまでの回で決める）。win：勝った回の加点
+    strong: { greed: 0.74, noise: 0, jump: 0, sellNoise: 0, careless: 0, samples: 30, budget: 20000, win: 10 },
     random: { random: true } // でたらめに選ぶ（強さを測る比較用）
 };
 
@@ -42,6 +44,7 @@ function cpuRandom(game, seat) {
 }
 
 export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
+    if (profile.samples) return searchCommand(game, seat, profile);
     const view = createGameView(game, seat, { since: game.logTotal, events: false });
     const random = cpuRandom(game, seat);
     // やさしい：ほとんどは、打てる手からでたらめに選ぶ
@@ -61,6 +64,86 @@ export function runCpuStep(game, seat, profile) {
     if (command && game.applyCommand(seat, command)) return true;
     if (game.phase === 'bid') return game.applyCommand(seat, { type: 'pass' });
     return game.players[seat].hand.some(card => game.applyCommand(seat, { type: 'sell', card }));
+}
+
+// ---- つよい：試し打ち ----
+
+const RAISES = [0, 1, 2, 3, 5]; // 競りで調べる額（出せる最小の額からの上乗せ）
+
+// 試し打ち用の写し。見えない情報（山と除いた札の分かれ方・並び・ほかの人が出した札）は、写さずに作り直す
+function imagine(game, random) {
+    const copy = Object.create(Game.prototype);
+    const deal = (deck, removed) => shuffle([...deck, ...removed].sort((a, b) => a - b), random).slice(0, deck.length);
+    Object.assign(copy, {
+        options: {}, random,
+        players: game.players.map(p => ({ ...p, hand: [...p.hand], bought: [...p.bought], checks: [...p.checks] })),
+        removedProps: [], removedChecks: [],
+        propDeck: deal(game.propDeck, game.removedProps),
+        checkDeck: deal(game.checkDeck, game.removedChecks),
+        rounds: game.rounds, round: game.round, phase: game.phase, turn: game.turn, high: game.high,
+        market: game.market.map(m => ({ ...m })), checkMarket: [...game.checkMarket],
+        selected: game.players.map(() => null),
+        winners: [], commands: [], logs: [], logDropped: 0, events: [], eventSeq: 0, lastError: null,
+        emit: () => {}, log: () => {}
+    });
+    return copy;
+}
+
+// 試し打ちの中で、seat がふつうの打ち方で選ぶ手
+function rolloutCommand(copy, seat, random) {
+    const view = {
+        you: seat, phase: copy.phase, market: copy.market, checkMarket: copy.checkMarket, players: copy.players,
+        options: copy.phase === 'bid' ? { range: copy.bidRange(seat) } : null
+    };
+    return copy.phase === 'bid' ? decideBid(view, random, PROFILES.normal) : decideSale(view, random, PROFILES.normal);
+}
+
+// seat が command を打って終わりまで進める。打った手の数を返す
+function playOut(copy, seat, command, random) {
+    let steps = 1;
+    // 後半は、ほかの人の札を、こちらの札を知らない形で先に決める
+    const others = copy.phase === 'sell'
+        ? copy.players.filter(p => p.id !== seat).map(p => [p.id, rolloutCommand(copy, p.id, random)])
+        : [];
+    copy.applyCommand(seat, command);
+    others.forEach(([id, chosen]) => copy.applyCommand(id, chosen));
+    while (!copy.isOver() && steps < 500) {
+        const actors = copy.actors();
+        const chosen = actors.map(id => [id, rolloutCommand(copy, id, random)]);
+        chosen.forEach(([id, next]) => copy.applyCommand(id, next));
+        steps += chosen.length;
+        copy.commands.length = 0;
+    }
+    return steps;
+}
+
+function searchCommand(game, seat, profile) {
+    let list;
+    if (game.phase === 'bid') {
+        const range = game.bidRange(seat);
+        list = [{ type: 'pass' }];
+        if (range) RAISES.filter(n => range.min + n <= range.max).forEach(n => list.push({ type: 'bid', amount: range.min + n }));
+    } else {
+        list = game.players[seat].hand.map(card => ({ type: 'sell', card }));
+    }
+    if (list.length < 2) return list[0];
+    // 乱数の種は、見えている情報から作る
+    const seeds = createRandom(hashSeed(`${seat}|${game.phase}|${game.round}|${game.turn}|${game.high}|${game.players.map(p => `${p.coins}:${p.hand}`).join('/')}`));
+    const totals = list.map(() => 0);
+    let steps = 0;
+    for (let k = 0; k < profile.samples && steps < profile.budget; k++) {
+        const seed = Math.floor(seeds() * 2 ** 32);
+        list.forEach((command, i) => {
+            // どの候補も、同じ配り・同じ乱数で比べる
+            const random = createRandom(seed);
+            const copy = imagine(game, random);
+            steps += playOut(copy, seat, command, random);
+            const results = copy.results();
+            const rival = Math.max(...results.filter(r => r.seat !== seat).map(r => r.score));
+            totals[i] += results[seat].score - rival + (copy.winners[0] === seat ? profile.win : 0);
+        });
+    }
+    return list[totals.indexOf(Math.max(...totals))];
 }
 
 // ---- 判断 ----
@@ -123,7 +206,7 @@ export function decideSale(view, random, profile = PROFILES.normal) {
     return { type: 'sell', card: scored[0].card };
 }
 
-// ヒント：人が操作する番に、CPU（揺らぎのない設定）が選ぶ手を返す。その席から見える情報だけで決める
+// ヒント：人が操作する番に、CPU（つよい）が選ぶ手を返す。その席から分かる情報だけで決める
 // 状態は変えず、ゲームの乱数も使わないので、記録の再現に影響しない
 export function suggest(game, seat) {
     if (game.isOver() || !game.actors().includes(seat)) return null;
