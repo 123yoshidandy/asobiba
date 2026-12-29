@@ -5,27 +5,28 @@
  *
  * 決める場面は3つ：最初に表にする札（reveal）／山札を引くか捨て札を取るか（draw・take）／手に入れた札の置き場所（swap・discard）
  *
- * - つよい：見えていない札（見えている札と捨て札を引いた残り）の数字の分布から、6枚の点の期待値を求めて比べる。
- *   伏せた札は、その分布の平均として数える。列がそろう見込みも、期待値に入れる。
- *   山札を引くときは、引ける札ごとに「いちばんよい置き方」を求めて平均する（取る手と比べる）。
- *   捨てる札は、次の人が使うと得をするかを、次の人の見えている札で見積もって減点する（捨て札を読む）。
- *   伏せた札をめくる手には、情報の分だけ少し加点する。自分の最後の1手（相手が6枚を表にしたあと）には、その加点をしない
+ * - つよい：見えていない札（全員の伏せた札と山札）を何度も配り直し、候補の手ごとにホールが終わるまで試し打ちして選ぶ（search.js）。
+ *   下の点の期待値も足して比べる
  * - ふつう：札の点で決める。低い札（K・A・2・3）は取って入れ替え、同じ数字の札がある列のもう一方に置いて列をそろえる。
  *   高い札と入れ替えられるときも入れ替える。あとは、捨てて伏せた札をめくる（同じ列の相手が表の札を優先）
  * - やさしい：ほとんどでたらめ（15% だけ、ふつうの決め方）
  *
- * ヒントは、つよいの決め方で選ぶ（選んだ強さに左右されない）
+ * ヒントは、試し打ちをせず、点の期待値で選ぶ（選んだ強さに左右されない）。見えていない札の数字の分布から6枚の点の期待値を求め、
+ * 捨てる札を次の人が使う得を減点して比べる。伏せた札をめくる手には、情報の分だけ少し加点する
  */
 
 import { RANKS, DECK, GRID_SIZE, COLUMNS, rankOf, pointsOf, partnerOf } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
+import { choose } from './search.js';
 
 export const PROFILES = {
     easy: { sensible: 0.15 }, // 85% はでたらめ（random）、15% はふつう（normal）で選ぶ
     normal: { kind: 'normal' },
-    strong: { kind: 'strong' },
+    // search：試し打ちの回数の合計・読みの中の打ち方（捨て札を取る／引いた札を置く下がり幅、終わらせる手の減点）・値打ちの混ぜ方・打ち切る手数
+    strong: { kind: 'strong', search: { rollouts: 14000, first: 0.4, keepers: 3, take: 5, keep: 4, end: 1, lead: 0.5, steps: 160, prior: 0.5 } },
+    hint: { kind: 'strong' }, // ヒントの決め方（試し打ちをしない。選べる強さではない）
     random: { kind: 'random' } // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
 };
 
@@ -58,7 +59,7 @@ const ups = (grid) => grid.map((card, pos) => (card ? pos : -1)).filter(pos => p
 const RANK_POINTS = Object.fromEntries(RANKS.map(rank => [rank, pointsOf(rank + 'S')]));
 const AVERAGE_DOWN = 6.5; // 伏せた札の点の見当（K・A・2 を含めた平均はもっと低いが、見えない札は悪く見ておく）
 
-// ---- つよいの見積もり ----
+// ---- 点の期待値の見積もり（つよいの試し打ちに足す値と、ヒント） ----
 
 // 見えていない札の数字の分布から、6枚の点の期待値を求める道具
 export function buildModel(view) {
@@ -141,7 +142,8 @@ function chooseReveal(grid, random) {
     return pick(fresh.length > 0 ? fresh : candidates, random);
 }
 
-function strongDraw(view) {
+// 山札から引くときの期待値（低いほどよい）と、そのための道具
+function drawValues(view) {
     const grid = view.players[view.you].grid;
     const model = buildModel(view);
     const denial = makeDenial(view, model);
@@ -152,15 +154,20 @@ function strongDraw(view) {
         for (let pos = 0; pos < GRID_SIZE; pos++) best = Math.min(best, model.ev(with1(grid, pos, card)) + denial(grid[pos]));
         return best;
     };
-    const takeValue = bestSwap(view.top);
-    if (view.drawCount === 0 && view.discardCount <= 1) return { type: 'take' };
-    let deckValue = 0;
+    let deck = 0;
     for (const rank of RANKS) {
         if (model.counts[rank] === 0) continue;
         const card = rank + 'S';
-        deckValue += model.counts[rank] / model.total * Math.min(bestSwap(card), base - bonus + denial(card));
+        deck += model.counts[rank] / model.total * Math.min(bestSwap(card), base - bonus + denial(card));
     }
-    return takeValue < deckValue ? { type: 'take' } : { type: 'draw' };
+    return { model, denial, bestSwap, deck };
+}
+
+function strongDraw(view) {
+    const { bestSwap, deck } = drawValues(view);
+    const takeValue = bestSwap(view.top);
+    if (view.drawCount === 0 && view.discardCount <= 1) return { type: 'take' };
+    return takeValue < deck ? { type: 'take' } : { type: 'draw' };
 }
 
 // 6枚すべてを表にして終わらせる手は、ほかの人の最少の見込みより悪いと、相手に最後の1手をあげて負けやすい。その分を減点する
@@ -170,7 +177,7 @@ function endPenalty(view, model, score) {
     return TUNING.end * Math.max(0, score - (Math.min(...others) - 1));
 }
 
-function strongPlace(view, random) {
+function placeOptions(view, random) {
     const grid = view.players[view.you].grid;
     const model = buildModel(view);
     const denial = makeDenial(view, model);
@@ -189,8 +196,30 @@ function strongPlace(view, random) {
         const base = model.ev(grid);
         options.push({ command: { type: 'discard', pos: hasDown ? chooseFlip(grid, random) : null }, value: base - bonus + denial(held) + (closes ? endPenalty(view, model, base) : 0) });
     }
+    return options;
+}
+
+function strongPlace(view, random) {
+    const options = placeOptions(view, random);
     const best = Math.min(...options.map(o => o.value));
     return pick(options.filter(o => o.value <= best + 1e-9), random).command;
+}
+
+// ---- つよい：試し打ちで選ぶ ----
+
+function searchDraw(view, random, search) {
+    if (view.drawCount === 0 && view.discardCount <= 1) return { type: 'take' };
+    const { model, denial, deck } = drawValues(view);
+    const grid = view.players[view.you].grid;
+    const candidates = [{ type: 'draw', prior: -search.prior * deck }, ...Array.from({ length: GRID_SIZE }, (_, pos) =>
+        ({ type: 'take', pos, prior: -search.prior * (model.ev(with1(grid, pos, view.top)) + denial(grid[pos])) }))];
+    return { type: choose(view, candidates, random, search).type };
+}
+
+function searchPlace(view, random, search) {
+    const candidates = placeOptions(view, random).map(({ command, value }) => ({ ...command, prior: -search.prior * value }));
+    const { type, pos } = choose(view, candidates, random, search);
+    return { type, pos };
 }
 
 // ---- ふつう ----
@@ -257,17 +286,17 @@ function randomPlace(view, random) {
 // ---- 手を決める ----
 
 export function decide(view, random, profile = PROFILES.normal) {
-    const kind = resolve(profile, random).kind;
+    const { kind, search } = resolve(profile, random);
     const grid = view.players[view.you].grid;
     if (view.step === 'setup') {
         return { type: 'reveal', pos: kind === 'random' ? pick(downs(grid), random) : chooseReveal(grid, random) };
     }
     if (view.step === 'draw') {
-        if (kind === 'strong') return strongDraw(view);
+        if (kind === 'strong') return search ? searchDraw(view, random, search) : strongDraw(view);
         if (kind === 'normal') return normalDraw(view);
         return randomDraw(view, random);
     }
-    if (kind === 'strong') return strongPlace(view, random);
+    if (kind === 'strong') return search ? searchPlace(view, random, search) : strongPlace(view, random);
     if (kind === 'normal') return normalPlace(view, random);
     return randomPlace(view, random);
 }
@@ -291,9 +320,9 @@ export function runCpuStep(game, seat, profile = PROFILES.normal) {
     return game.applyCommand(seat, { type: 'swap', pos: 0 });
 }
 
-// ヒント：自分の番に、CPU（つよいの決め方）が選ぶ手を返す。その席から見えることだけで決める
+// ヒント：自分の番に、点の期待値の決め方で選ぶ手を返す。その席から見えることだけで決める
 // 状態は変えず、ゲームの乱数も使わないので、記録の再現に影響しない
 export function suggest(game, seat) {
     if (game.isOver() || !game.actors().includes(seat)) return null;
-    return chooseCpuCommand(game, seat, PROFILES.strong);
+    return chooseCpuCommand(game, seat, PROFILES.hint);
 }

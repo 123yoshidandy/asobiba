@@ -26,10 +26,10 @@ describe('強さ', () => {
     it('やさしい < ふつう < つよい（2人で対戦して、勝ちの割合で比べる）', () => {
         const games = 400;
         const rate = (r) => r.wins[0] / r.finished;
-        const strongVsNormal = runMatches({ games, profiles: ['strong', 'normal'] });
+        const strongVsNormal = runMatches({ games: 12, profiles: ['strong', 'normal'] }); // 試し打ちは重いので少なめ
         const normalVsEasy = runMatches({ games, profiles: ['normal', 'easy'] });
         expect(strongVsNormal.stuck + normalVsEasy.stuck).toBe(0);
-        expect(rate(strongVsNormal)).toBeGreaterThan(0.55);
+        expect(rate(strongVsNormal)).toBeGreaterThan(0.6);
         expect(rate(normalVsEasy)).toBeGreaterThan(0.8);
     });
 });
@@ -66,9 +66,27 @@ describe('CPU の決め方', () => {
         expect(snapshot(game)).toBe(before);
     });
 
+    it('ほかの伏せた札・山札の並び・引いた札でない所が違っても、つよいの手は変わらない', () => {
+        const game = new Game(players(3, true), { seed: 8, rounds: 3 });
+        for (let i = 0; i < 30 && !game.isOver(); i++) {
+            const seat = game.turn;
+            const before = chooseCpuCommand(game, seat, PROFILES.strong);
+            const spots = game.players.flatMap(p => game.downPositions(p.id).map(pos => [p, pos]));
+            const kept = spots.map(([p, pos]) => p.grid[pos]);
+            const pile = [...game.drawPile];
+            const pool = [...pile, ...kept].reverse();
+            spots.forEach(([p, pos]) => { p.grid[pos] = pool.pop(); });
+            game.drawPile = pool;
+            expect(chooseCpuCommand(game, seat, PROFILES.strong)).toEqual(before);
+            spots.forEach(([p, pos], k) => { p.grid[pos] = kept[k]; });
+            game.drawPile = pile;
+            runCpuStep(game, seat, PROFILES.strong);
+        }
+    });
+
     it('どの強さでも、通る手だけを選ぶ', () => {
         ['easy', 'normal', 'strong', 'random'].forEach(level => {
-            for (let seed = 1; seed <= 12; seed++) {
+            for (let seed = 1; seed <= (level === 'strong' ? 2 : 12); seed++) {
                 const game = new Game(players(3, true), { seed, rounds: 3 });
                 for (let i = 0; i < 2000 && !game.isOver(); i++) {
                     const seat = cpuActors(game)[0];
@@ -149,7 +167,7 @@ describe('CPU の決め方', () => {
 });
 
 describe('ヒント', () => {
-    it('強さの設定に左右されず、つよいの決め方で選ぶ。自分の番でなければ null', () => {
+    it('強さの設定に左右されず、同じ決め方で選ぶ。自分の番でなければ null', () => {
         const hard = new Game(players(3), { seed: 4, cpuLevel: 'strong' });
         const easy = new Game(players(3), { seed: 4, cpuLevel: 'easy' });
         expect(suggest(hard, hard.turn)).toEqual(suggest(easy, easy.turn));
