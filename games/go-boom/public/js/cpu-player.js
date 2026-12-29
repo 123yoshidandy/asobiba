@@ -8,7 +8,8 @@
  *   - 始める：一番長いスートの、一番高い札（取りやすく、手札を減らしやすい）
  *   - 続ける：出せる札のうち、点数が一番高い札（残って失点になる札から先に捨てる）
  *   - 1割は、でたらめに選ぶ
- * - strong（つよい）：見えていない札を数えて、出す札の良さを点数にする（誤りはない。ヒントにも使う）
+ * - strong（つよい）：見えていない札を配り直し、出せる札ごとにラウンドの終わりまで試し打ちして選ぶ（search.js）。下の点数も足して比べる（誤りはない）
+ * - ヒント：試し打ちをせず、見えていない札を数えて、出す札の良さを点数にする。点数の中身：
  *   - 取る見込み：自分より強い札を、あとの人がどれだけ持っていそうか
  *   - 引かせる見込み：始めるとき、あとの人が出せない確率（引いた人は、同じスートと数字を持っていないとわかる）
  *   - 出したあとの手札が、これから出される札にどれだけ合わせられるか（引かないですむか）
@@ -20,11 +21,14 @@ import { DECK, suitOf, rankOf, pointsOf, matches } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
+import { choose } from './search.js';
 
 export const PROFILES = {
     easy: { low: true, randomRate: 0.4 }, // いちばん弱い札を出す。randomRate の割合は、出せる札から無作為
     normal: { model: false, blunder: 0.1 },
-    strong: { model: true, blunder: 0 },
+    // search：試し打ちの回数の合計・最初に全部の候補に使う割合・残す候補の数・打ち方の揺れ・打ち切る手数・上がりと勝ち負けの加点・手の点を足す重み
+    strong: { model: true, blunder: 0, search: { rollouts: 4000, first: 0.4, keepers: 3, noise: 0, steps: 300, out: 10, win: 50, prior: 1 } },
+    hint: { model: true, blunder: 0 }, // ヒントの決め方（試し打ちをしない。選べる強さではない）
     random: { random: true } // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
 };
 
@@ -75,7 +79,7 @@ export function decidePlay(view, random, profile = PROFILES.normal) {
     // やさしい：始めたばかりの人のように、弱い札から出す（強い札が手に残る）
     if (profile.low) return random() < profile.randomRate ? legal[Math.floor(random() * legal.length)] : best(legal, c => -rankOf(c));
     if (profile.random || random() < profile.blunder) return legal[Math.floor(random() * legal.length)];
-    return profile.model ? decideWithModel(view, random) : decideSimple(view);
+    return profile.model ? decideWithModel(view, random, profile.search) : decideSimple(view);
 }
 
 // ふつう：始めるときは一番長いスートの一番高い札、続けるときは点数の高い札
@@ -100,7 +104,7 @@ function best(cards, score) {
     return top;
 }
 
-// ---- つよい：見えていない札を数える ----
+// ---- 見えていない札を数える点数（つよいの試し打ちに足す値と、ヒント） ----
 
 const WEIGHTS = { win: 2.2, force: 1.6, flex: 3.0, points: 0.35, urgentPoints: 0.6 };
 
@@ -140,7 +144,7 @@ function coverage(hand, unseen) {
     return unseen.filter(c => suits.has(suitOf(c)) || ranks.has(c[0])).length / unseen.length;
 }
 
-function decideWithModel(view, random) {
+function decideWithModel(view, random, search) {
     const model = buildModel(view);
     const later = laterOpponents(view, model);
     const leading = view.trick.length === 0;
@@ -150,7 +154,7 @@ function decideWithModel(view, random) {
     const pointsWeight = WEIGHTS.points + (urgent ? WEIGHTS.urgentPoints : 0);
     const stockFactor = view.drawCount > 0 ? 1 : 0.2;
 
-    return best(view.legal, (card) => {
+    const score = (card) => {
         const rest = view.hand.filter(c => c !== card);
         if (rest.length === 0) return 1000;
         // 取る見込み：同じスートで、自分より強い札を、あとの人が持っていなければ取れる
@@ -167,12 +171,16 @@ function decideWithModel(view, random) {
         }
         return WEIGHTS.win * win + WEIGHTS.force * force + WEIGHTS.flex * coverage(rest, model.unseen)
             - pointsWeight * pointsOfAll(rest) / 10 + random() * 0.01;
-    });
+    };
+    if (!search) return best(view.legal, score);
+    // 出したら上がれる札は、そのまま出す
+    if (view.hand.length === 1) return view.legal[0];
+    return choose(view, view.legal, view.legal.map(card => search.prior * score(card)), random, search);
 }
 
-// ヒント：人が操作する番に、CPU（揺れのない設定）が選ぶ手を返す。その席から見える情報だけで決める
+// ヒント：人が操作する番に、点数の決め方（試し打ちなし）で選ぶ手を返す。その席から見える情報だけで決める
 // 状態は変えず、ゲームの乱数も使わないので、記録の再現に影響しない
 export function suggest(game, seat) {
     if (game.isOver() || !game.actors().includes(seat)) return null;
-    return chooseCpuCommand(game, seat, PROFILES.strong);
+    return chooseCpuCommand(game, seat, PROFILES.hint);
 }

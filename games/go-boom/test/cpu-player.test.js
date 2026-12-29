@@ -14,9 +14,9 @@ const fixed = () => 0.5; // 揺れのない乱数（blunder の判定は 0.5）
 const viewOf = (game, seat) => createGameView(game, seat, { events: false });
 
 describe('CPU', () => {
-    it.each([2, 3, 4])('%i人：全員 CPU の試合が、どの強さでも8シードとも終わりまで進み、記録から再現できる', (count) => {
+    it.each([2, 3, 4])('%i人：全員 CPU の試合が、どの強さでも終わりまで進み、記録から再現できる', (count) => {
         for (const profile of [PROFILES.easy, PROFILES.normal, PROFILES.strong, PROFILES.random]) {
-            for (let seed = 1; seed <= 8; seed++) {
+            for (let seed = 1; seed <= (profile === PROFILES.strong ? 2 : 8); seed++) {
                 const game = playOut(new Game(players(count, true), { seed, target: 50 }), profile);
                 expect(game.isOver()).toBe(true);
                 const saved = game.persist();
@@ -31,6 +31,24 @@ describe('CPU', () => {
         // 席1・2の手札の中身を入れ替える（席0の手札はそのまま）
         [b.players[1].hand, b.players[2].hand] = [b.players[2].hand, b.players[1].hand];
         for (const profile of Object.values(PROFILES)) expect(chooseCpuCommand(a, 0, profile)).toEqual(chooseCpuCommand(b, 0, profile));
+    });
+
+    it('つよいは、対局の途中でも、ほかの人の手札と山札の並びで手が変わらない', () => {
+        const game = new Game(players(3, true), { seed: 11 });
+        for (let i = 0; i < 60 && !game.isOver(); i++) {
+            const seat = cpuActors(game)[0];
+            const before = chooseCpuCommand(game, seat, PROFILES.strong);
+            const others = game.players.filter(p => p.id !== seat);
+            const hands = others.map(p => p.hand);
+            const { stock } = game;
+            const pool = [...stock, ...hands.flat()].reverse();
+            others.forEach(p => { p.hand = pool.splice(0, p.hand.length); });
+            game.stock = pool;
+            expect(chooseCpuCommand(game, seat, PROFILES.strong)).toEqual(before);
+            others.forEach((p, k) => { p.hand = hands[k]; });
+            game.stock = stock;
+            runCpuStep(game, seat, PROFILES.strong);
+        }
     });
 
     it('出せる札がなければ引く。引けなければ手を返さない', () => {
@@ -75,8 +93,8 @@ describe('CPU', () => {
     });
 
     it('強さの順：つよいはふつうに勝ち越し、ふつうは、やさしいに勝ち越し、やさしいは、でたらめより少し弱いくらい', () => {
-        const s = runMatches({ games: 200, profiles: ['strong', 'normal'], target: 100 });
-        expect(s.finished).toBe(200);
+        const s = runMatches({ games: 48, profiles: ['strong', 'normal'], target: 100 }); // 試し打ちは重いので少なめ
+        expect(s.finished).toBe(48);
         expect(s.wins[0] / s.finished).toBeGreaterThan(0.6);
         const a = runMatches({ games: 200, profiles: ['normal', 'easy'], target: 100 });
         expect(a.finished).toBe(200);
