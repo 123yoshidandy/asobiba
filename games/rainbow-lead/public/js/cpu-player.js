@@ -6,18 +6,21 @@
  * 強さ
  * - やさしい：打てる手からでたらめに選ぶ。打てても3回に1回は降りる
  * - ふつう：使う札の少ない手を選ぶ
- * - つよい：見えない札を相手に何度も配り直し、最後まで試して勝ちの多い手を選ぶ
- * - ヒント：つよいと同じ
+ * - つよい：見えない札を相手に何度も配り直し、すべての出し方を回の終わりまで何千回も試して、勝ちの多い手を選ぶ（search.js）
+ * - ヒント：同じ考え方で、試す数を少なくしたもの
  */
 
 import { DECK, colorOf, power, legalPlays } from './rules.js';
 import { createRandom, shuffle } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
+import { choose } from './search.js';
 
 export const PROFILES = {
     easy: { kind: 'easy' },
     normal: { kind: 'normal' },
-    strong: { kind: 'strong', nodes: 600 },
+    // search：試し打ちの回数の合計・最初に全部の候補に使う割合・残す候補の数・
+    // 読みの中の打ち方（場に出す札・決まりにする札の惜しさ、決まりを変えるのを後回しにする分、揺れ）
+    strong: { kind: 'strong', search: { rollouts: 4000, first: 0.4, keepers: 4, keep: 0.4, rule: 1, turn: 0, noise: 150 } },
     hint: { kind: 'strong', nodes: 600 }
 };
 
@@ -70,6 +73,20 @@ function playOut(state, from, random) {
     }
 }
 
+function searchPlay(game, seat, plays, options) {
+    const me = game.players[seat];
+    const seen = new Set([...me.hand, ...game.players.flatMap(p => p.palette)]);
+    if (game.canvasCard !== null) seen.add(game.canvasCard);
+    const view = {
+        seat, hand: me.hand, palettes: game.palettes(), rule: game.canvas,
+        counts: game.players.map(p => p.hand.length), unseen: DECK.filter(c => !seen.has(c))
+    };
+    const candidates = [...plays].sort((a, b) => cost(a) - cost(b));
+    if (candidates.length === 1) return candidates[0];
+    return candidates[choose(view, candidates, cpuRandom(game, seat), options)];
+}
+
+// ヒントの読み
 function strongPlay(game, seat, plays, budget) {
     const random = cpuRandom(game, seat);
     const me = game.players[seat];
@@ -95,13 +112,14 @@ function strongPlay(game, seat, plays, budget) {
     return candidates[best];
 }
 
-function choose(game, seat, profile) {
+function decide(game, seat, profile) {
     if (game.isOver() || !game.actors().includes(seat)) return null;
     if (game.phase === 'roundEnd') return { type: 'next' };
     const plays = legalPlays(game.players[seat].hand, game.palettes(), seat, game.canvas);
     if (!plays.length) return { type: 'fold' };
     let play;
-    if (profile.kind === 'strong') play = strongPlay(game, seat, plays, profile.nodes);
+    if (profile.search) play = searchPlay(game, seat, plays, profile.search);
+    else if (profile.kind === 'strong') play = strongPlay(game, seat, plays, profile.nodes);
     else if (profile.kind === 'normal') play = cheapest(plays, cpuRandom(game, seat));
     else {
         const random = cpuRandom(game, seat);
@@ -113,11 +131,11 @@ function choose(game, seat, profile) {
 
 // CPU が1手打つ。打てたら true
 export function runCpuStep(game, seat, profile = PROFILES.normal) {
-    const command = choose(game, seat, profile);
+    const command = decide(game, seat, profile);
     return command ? game.applyCommand(seat, command) : false;
 }
 
 // おすすめの手（選んだ強さには左右されない）。打てなければ null
 export function suggest(game, seat) {
-    return choose(game, seat, PROFILES.hint);
+    return decide(game, seat, PROFILES.hint);
 }

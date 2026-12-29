@@ -29,6 +29,18 @@ describe('CPU', () => {
         expect(a.commands).toEqual(b.commands);
     });
 
+    it('つよいは、全部の人数と勝負の形で最後まで進む', () => {
+        const light = { ...PROFILES.strong, search: { ...PROFILES.strong.search, rollouts: 100 } };
+        for (const count of [2, 3, 4]) {
+            for (const wins of ['1', '3']) {
+                const players = Array.from({ length: count }, (_, i) => ({ name: `c${i}`, isCPU: true }));
+                const game = new Game(players, { seed: count, wins });
+                for (let i = 0; i < 5000 && !game.isOver(); i++) expect(runCpuStep(game, game.actors()[0], light)).toBe(true);
+                expect(game.isOver()).toBe(true);
+            }
+        }
+    });
+
     it('つよい > ふつう > やさしい', () => {
         const strong = runMatches({ games: 20, profiles: ['strong', 'normal'] });
         const normal = runMatches({ games: 20, profiles: ['normal', 'easy'] });
