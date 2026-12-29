@@ -21,7 +21,7 @@ describe('CPU', () => {
     });
 
     it('全員 CPU の試合が、どの強さでも10シードとも最後まで進み、記録から再現できる', () => {
-        for (const profile of [PROFILES.easy, PROFILES.normal, PROFILES.strong, PROFILES.random]) {
+        for (const profile of [PROFILES.easy, PROFILES.normal, PROFILES.hint, PROFILES.random]) {
             for (let seed = 1; seed <= 10; seed++) {
                 const game = playOut(new Game(players(true), { seed, rounds: seed % 2 ? 1 : 3 }), profile);
                 expect(game.isOver()).toBe(true);
@@ -29,6 +29,10 @@ describe('CPU', () => {
                 expect(snapshot(Game.replay(saved.players, saved.options, saved.commands))).toBe(snapshot(game));
             }
         }
+    });
+
+    it('つよい（試し打ち）でも、最後まで進む', () => {
+        expect(playOut(new Game(players(true), { seed: 3, rounds: 1 }), PROFILES.strong).isOver()).toBe(true);
     });
 
     it('相手の手札や山の中身で、手を変えない（のぞかない）', () => {
@@ -64,8 +68,20 @@ describe('CPU', () => {
         expect(decide(createGameView(game, 0, { events: false }), () => 0.5, PROFILES.strong)).toMatchObject({ type: 'play', card: third });
     });
 
-    it('つよいは、ふつうに勝ち越し、ふつうは、やさしいに勝ち越す（決まったシードの小さな試合）', () => {
-        const strong = runMatches({ games: 300, profiles: ['strong', 'normal', 'normal'] });
+    it('試し打ちは、試し打ちをしない決め方より点を多く取る（回数を減らして確かめる）', () => {
+        const light = { ...PROFILES.strong, search: { ...PROFILES.strong.search, rollouts: 400 } };
+        let diff = 0;
+        for (let i = 0; i < 45; i++) {
+            const game = new Game(players(true), { seed: 100 + Math.floor(i / 3), rounds: 3 });
+            const seat = i % 3;
+            while (!game.isOver()) runCpuStep(game, cpuActors(game)[0], cpuActors(game)[0] === seat ? light : PROFILES.hint);
+            diff += game.players[seat].score * 3 - game.players.reduce((sum, p) => sum + p.score, 0);
+        }
+        expect(diff).toBeGreaterThan(0);
+    });
+
+    it('試し打ちをしないつよいは、ふつうに勝ち越し、ふつうは、やさしいに勝ち越す（決まったシードの小さな試合）', () => {
+        const strong = runMatches({ games: 300, profiles: ['hint', 'normal', 'normal'] });
         expect(strong.stuck).toBe(0);
         expect(strong.wins[0]).toBeGreaterThan((strong.wins[1] + strong.wins[2]) / 2 * 1.3);
         const normal = runMatches({ games: 300, profiles: ['normal', 'easy', 'easy'] });

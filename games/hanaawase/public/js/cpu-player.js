@@ -2,7 +2,8 @@
  * CPU の手を決める（DOM に依存しない）
  * - 見るのは、その席のビューだけ（相手の手札と山の中身はのぞかない）
  * - ゲームの乱数は使わない。判断の揺れには、シードと手数と席から作った別の乱数を使う（記録の再現がずれないように）
- * - strong（つよい）：相手2人の取った札から役を読んで選ぶ
+ * - strong（つよい）：見えていない札を何度も配り直し、手ごとに回の終わりまで試し打ちして選ぶ（search.js）。下のヒントの見積もりも足して比べる
+ * - hint（ヒント）：試し打ちをせず、相手2人の取った札から役を読んで選ぶ
  *   - 自分の役の見込み（できた役の点と、あと何枚かで重みを付けた点）から、相手の見込みを引いた差が、一番大きくなる手を選ぶ
  *     （一番危ない相手を重く数える。自分が取れば相手の役がつぶれる札も、これで高くなる）
  *   - 場に置く札は、相手のだれかに取られたときの損が小さいもの（同じ月の残りが見えている札は安全）
@@ -16,11 +17,15 @@ import { calcYaku, reachYaku, HIKARI, RAIN, INOSHIKACHO, AKATAN, AOTAN, HANAMI, 
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
+import { choose } from './search.js';
 
 export const PROFILES = {
     easy: { sensible: 0.15, alwaysKoi: true }, // 85% はでたらめ（random）、15% はふつう（normal）で選ぶ。こいこいは必ず
     normal: { aware: false, blunder: 0.3 },
-    strong: { aware: true, blunder: 0 },
+    // search：試し打ちの回数の合計・最初に全部の手に使う割合・残す手の数・読みの中の打ち方の揺れ・
+    // ほかの人の上がりを引く重み・最後の回の勝ちの加点・手の見積もりを足す重み
+    strong: { aware: true, blunder: 0, search: { rollouts: 4000, first: 0.4, keepers: 3, noise: 2, against: 0.6, win: 5, prior: 0.3 } },
+    hint: { aware: true, blunder: 0 }, // ヒントの決め方（試し打ちをしない。選べる強さではない）
     random: { random: true } // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
 };
 
@@ -64,7 +69,7 @@ export function runCpuStep(game, seat, profile) {
 // ヒント：今のおすすめの操作（選んだ CPU の強さには左右されない）。操作する番でなければ null
 export function suggest(game, seat) {
     if (!game.actors().includes(seat)) return null;
-    return chooseCpuCommand(game, seat, PROFILES.strong);
+    return chooseCpuCommand(game, seat, PROFILES.hint);
 }
 
 // ---- 役の見込み ----
@@ -113,6 +118,10 @@ export function decide(view, random, profile = PROFILES.normal) {
     if (legal.length === 0) return null;
     if (profile.alwaysKoi && view.phase === 'koi') return { type: 'koi', call: true };
     if (p.random || (p.blunder && random() < p.blunder)) return legal[Math.floor(random() * legal.length)];
+    if (p.search) {
+        const priors = legal.map(move => p.search.prior * (move.type === 'koi' ? 0 : awareScore(view, move)));
+        return legal[choose(view, priors, random, p.search)];
+    }
     if (view.phase === 'koi') return { type: 'koi', call: p.aware ? wantsKoi(view) : view.hand.length >= 4 && baseOf(view.players[view.you].captured) < 5 };
     const scored = legal.map(move => ({ move, score: (p.aware ? awareScore : simpleScore)(view, move) + random() * 0.01 }));
     return scored.reduce((best, entry) => (entry.score > best.score ? entry : best)).move;
