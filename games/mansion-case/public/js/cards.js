@@ -15,7 +15,9 @@ export const KINDS = [
     { id: 'room', label: '場所', from: 12, size: ROOMS.length }
 ];
 export const kindOf = (card) => (card < 6 ? 0 : card < 12 ? 1 : 2);
-export const cardsOfKind = (kind) => Array.from({ length: KINDS[kind].size }, (_, i) => KINDS[kind].from + i);
+// CPU の読みで何度も呼ぶので、作り置きを写して返す
+const KIND_CARDS = KINDS.map(({ from, size }) => Array.from({ length: size }, (_, i) => from + i));
+export const cardsOfKind = (kind) => KIND_CARDS[kind].slice();
 export const ROOM_BASE = 12;
 
 // 部屋は 3×3。縦横のとなりへ動ける。角の部屋は、隠し通路で反対の角へも動ける

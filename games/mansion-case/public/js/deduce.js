@@ -40,12 +40,17 @@ export function knowledge(view, level = 'full') {
     }
     if (level !== 'full') return state;
     propagate(state);
+    // 見つかった置き方に出てきた「札と場所」は、ありうると分かっているので、調べ直さない
+    const seen = Array.from({ length: CARD_COUNT }, () => []);
     for (let card = 0; card < CARD_COUNT; card++) {
         for (let loc = 0; loc <= n; loc++) {
-            if (!state.can[card][loc] || holder(state, card) === loc) continue;
-            if (findWorld(state, { card, loc }) === false) {
+            if (!state.can[card][loc] || seen[card][loc] || holder(state, card) === loc) continue;
+            const world = findWorld(state, { card, loc });
+            if (world === false) {
                 state.can[card][loc] = false;
                 propagate(state);
+            } else if (world) {
+                world.forEach((at, other) => { seen[other][at] = true; });
             }
         }
     }
@@ -118,14 +123,27 @@ export function findWorld(state, force = null, random = null) {
         if (loc === env) return envelope[kindOf(card)] < 0;
         return count[loc] < sizes[loc];
     };
+    // 探索の節ごとに呼ぶので、札の一覧は先に作っておく
+    const kinds = [0, 1, 2].map(cardsOfKind);
     const consistent = () => {
         for (let kind = 0; kind < 3; kind++) {
-            if (envelope[kind] < 0 && !cardsOfKind(kind).some(c => where[c] < 0 && can[c][env])) return false;
+            if (envelope[kind] >= 0) continue;
+            let left = false;
+            for (const c of kinds[kind]) if (where[c] < 0 && can[c][env]) { left = true; break; }
+            if (!left) return false;
         }
-        for (const { seat, cards } of clauses) {
-            if (!cards.some(c => where[c] === seat || (where[c] < 0 && can[c][seat] && count[seat] < sizes[seat]))) return false;
+        for (let i = 0; i < clauses.length; i++) {
+            const { seat, cards } = clauses[i];
+            const room = count[seat] < sizes[seat];
+            const [a, b, c] = cards;
+            if (!(where[a] === seat || where[b] === seat || where[c] === seat
+                || (room && ((where[a] < 0 && can[a][seat]) || (where[b] < 0 && can[b][seat]) || (where[c] < 0 && can[c][seat]))))) return false;
         }
-        return !nogoods.some(cards => cards.every(c => where[c] === env));
+        for (let i = 0; i < nogoods.length; i++) {
+            const [a, b, c] = nogoods[i];
+            if (where[a] === env && where[b] === env && where[c] === env) return false;
+        }
+        return true;
     };
     const put = (card, loc) => {
         where[card] = loc;
@@ -139,19 +157,22 @@ export function findWorld(state, force = null, random = null) {
     };
     const search = () => {
         if (++nodes > NODE_LIMIT) return null;
+        // 置ける所がいちばん少ない札を選ぶ（一覧は、選んだ札の分だけ作る）
         let best = -1;
-        let options = null;
+        let fewest = Infinity;
         for (let card = 0; card < CARD_COUNT; card++) {
             if (where[card] >= 0) continue;
-            const list = [];
-            for (let loc = 0; loc <= n; loc++) if (allowed(card, loc)) list.push(loc);
-            if (!list.length) return false;
-            if (!options || list.length < options.length) {
+            let size = 0;
+            for (let loc = 0; loc <= n; loc++) if (allowed(card, loc)) size++;
+            if (!size) return false;
+            if (size < fewest) {
                 best = card;
-                options = list;
-                if (list.length === 1) break;
+                fewest = size;
+                if (size === 1) break;
             }
         }
+        const options = [];
+        if (best >= 0) for (let loc = 0; loc <= n; loc++) if (allowed(best, loc)) options.push(loc);
         if (best < 0) return count.every((c, seat) => c === sizes[seat]) && envelope.every(c => c >= 0) ? where.slice() : false;
         if (random) {
             for (let i = options.length - 1; i > 0; i--) {
