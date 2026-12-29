@@ -6,18 +6,24 @@
  * - easy（やさしい）：ほとんどでたらめに選び（番を終える手も混ぜる）、15% だけふつうの決め方で選ぶ
  * - normal（ふつう）：K は角へ、列はつなげて、残りは大きい札から置く。ときどき（4回に1回）でたらめな手を選ぶ
  * - strong（つよい）：この番にできる手の並べ方をすべて調べ（同じ盤面は1つにまとめる）、残りの点数が一番少なくなり、
- *   相手に置かれやすい形を残さない終わり方を選ぶ。見えていない札（山札と相手の手札）は、まだ出ていない札から数える。ヒントにも使う
+ *   相手に置かれやすい形を残さない終わり方を候補にし、
+ *   見えていない札（山札と相手の手札）を何度も配り直して、回の終わりまで打ち比べて選ぶ（search.js）
+ * - ヒントは、打ち比べをせず、この番の終わりの盤面の見積もりだけで選ぶ
  */
 
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 import { DECK, listMoves, topOf, fits, handPoints, cardPoints, isKing } from './game.js';
 import { createNormalizeLevel } from './cpu-levels.js';
+import { choose } from './search.js';
 
 export const PROFILES = {
     easy: { sensible: 0.15 }, // 85% はでたらめ（random）、15% はふつう（normal）で選ぶ
     normal: { blunder: 0.25 },
-    strong: { search: true },
+    // rollout：試し打ちの回数の合計・最初に全部の候補に使う割合・残す候補の数・調べる候補の数・読みの中の打ち方
+    //（空いた辺に置かない割合・揺れ・続きを持つ札の重み）・ほかの人の得点を引く重み・残りの点を引く重み・最後の回の勝ちの加点・盤面の見積もりを足す重み
+    strong: { search: true, rollout: { rollouts: 2500, first: 0.4, keepers: 3, width: 6, hold: 0.5, noise: 2, follow: 3, against: 0.4, rest: 0.2, win: 30, prior: 0.5 } },
+    hint: { search: true }, // ヒントの決め方（試し打ちをしない。選べる強さではない）
     random: { random: true } // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
 };
 
@@ -67,7 +73,7 @@ export function decide(view, random, profile = PROFILES.normal) {
     profile = resolve(profile, random);
     if (profile.random) return pickRandom(moves, random);
     if (profile.blunder && random() < profile.blunder) return pickRandom(moves, random);
-    if (profile.search) return searchTurn(view, random);
+    if (profile.search) return searchTurn(view, random, profile.rollout);
     return basicPlay(view, random);
 }
 
@@ -137,13 +143,14 @@ export function evaluate(state, ctx) {
     return score;
 }
 
-function searchTurn(view, random) {
+function searchTurn(view, random, rollout) {
     // 相手が次の番までに使える札：いま持っている札と、次の番に引く1枚ずつ
     const ctx = { oppCards: view.players.reduce((sum, p) => sum + (p.id === view.you ? 0 : p.count + (view.deckCount > 0 ? 1 : 0)), 0) };
     const start = { piles: view.piles.map(p => [...p]), hand: [...view.hand] };
     const seenStates = new Map([[keyOf(start), start]]);
     let best = { score: evaluate(start, ctx), move: END, tie: random() };
     const queue = [start];
+    const ends = [{ state: start, score: best.score, move: END }]; // 番の終わり方の候補（試し打ちで比べる）
     const firstOf = new Map([[keyOf(start), null]]); // 盤面 → そこへ着く最初の手
     while (queue.length > 0 && seenStates.size < MAX_STATES) {
         const state = queue.shift();
@@ -156,6 +163,7 @@ function searchTurn(view, random) {
             const origin = firstOf.get(key) ?? move;
             firstOf.set(nextKey, origin);
             const score = evaluate(next, ctx);
+            ends.push({ state: next, score, move: origin });
             const tie = random();
             if (score > best.score + 1e-9 || (Math.abs(score - best.score) <= 1e-9 && best.move !== END && tie > best.tie)) {
                 best = { score, move: origin, tie };
@@ -163,12 +171,20 @@ function searchTurn(view, random) {
             queue.push(next);
         }
     }
-    return best.move;
+    // 出し切れるなら、そのまま出す
+    if (!rollout || best.score >= 10000 || ends.length === 1) return best.move;
+    ends.sort((a, b) => b.score - a.score);
+    const list = ends.slice(0, rollout.width);
+    if (!list.some(c => c.move === END)) list.push(ends.find(c => c.move === END));
+    // どの候補も最初の手が同じなら、比べなくてよい
+    if (list.every(c => c.move === list[0].move)) return list[0].move;
+    const candidates = list.map(c => ({ ...c.state, acted: view.acted || c.move !== END }));
+    return list[choose(view, candidates, list.map(c => rollout.prior * c.score), random, rollout)].move;
 }
 
 // ヒント：人が操作する番に、CPU（読みのある設定）が選ぶ手を返す。その席から見える情報だけで決める
 // 状態は変えず、ゲームの乱数も使わないので、記録の再現に影響しない
 export function suggest(game, seat) {
     if (game.isOver() || !game.actors().includes(seat)) return null;
-    return chooseCpuCommand(game, seat, PROFILES.strong);
+    return chooseCpuCommand(game, seat, PROFILES.hint);
 }

@@ -14,7 +14,7 @@ const playOut = (game, profile) => {
 
 describe('CPU', () => {
     it('全員 CPU の試合が、どの強さ・どの人数でも最後まで進み、記録から再現できる', () => {
-        for (const profile of [PROFILES.easy, PROFILES.normal, PROFILES.strong, PROFILES.random]) {
+        for (const profile of [PROFILES.easy, PROFILES.normal, PROFILES.hint, PROFILES.random]) {
             for (const [seed, count] of [[1, 2], [2, 3], [3, 4]]) {
                 const game = playOut(new Game(players(true, count), { seed, rounds: 3 }), profile);
                 expect(game.isOver()).toBe(true);
@@ -22,6 +22,25 @@ describe('CPU', () => {
                 expect(snapshot(Game.replay(saved.players, saved.options, saved.commands))).toBe(snapshot(game));
             }
         }
+    });
+
+    // 試し打ちの回数を減らした、つよい
+    const light = { ...PROFILES.strong, rollout: { ...PROFILES.strong.rollout, rollouts: 100 } };
+
+    it('つよい（試し打ち）でも、2〜4人の試合が最後まで進む', () => {
+        for (const count of [2, 3, 4]) expect(playOut(new Game(players(true, count), { seed: count, rounds: 1 }), light).isOver()).toBe(true);
+    });
+
+    it('試し打ちは、試し打ちをしない決め方より点を多く取る（回数を減らして確かめる）', () => {
+        const strong = { ...PROFILES.strong, rollout: { ...PROFILES.strong.rollout, rollouts: 300 } };
+        let diff = 0;
+        for (let i = 0; i < 80; i++) {
+            const game = new Game(players(true, 4), { seed: 100 + (i >> 2), rounds: 3 });
+            const seat = i % 4;
+            while (!game.isOver()) runCpuStep(game, game.turn, game.turn === seat ? strong : PROFILES.hint);
+            diff += game.scores[seat] * 4 - game.scores.reduce((sum, v) => sum + v, 0);
+        }
+        expect(diff).toBeGreaterThan(0);
     });
 
     it('ほかの人の手札・山札の順で、手を変えない（のぞかない）', () => {
@@ -74,8 +93,8 @@ describe('CPU', () => {
         ['strong', 'hard', 'expert', 'master'].forEach(id => expect(normalizeLevel(id)).toBe('strong'));
     });
 
-    it('強さの順：つよいはふつうに勝ち越し、ふつうはやさしいに大きく勝ち越し、やさしいはでたらめに勝ち越す', () => {
-        const s = runMatches({ games: 60, profiles: ['strong', 'normal'], rounds: 3 });
+    it('強さの順：試し打ちをしないつよいはふつうに勝ち越し、ふつうはやさしいに大きく勝ち越し、やさしいはでたらめに勝ち越す', () => {
+        const s = runMatches({ games: 60, profiles: ['hint', 'normal'], rounds: 3 });
         expect(s.finished).toBe(60);
         expect(s.wins[0] / s.finished).toBeGreaterThan(0.55);
         const a = runMatches({ games: 60, profiles: ['normal', 'easy'], rounds: 3 });
