@@ -20,10 +20,12 @@ describe('CPU どうしの試合', () => {
         expect(r.wins[1] / r.finished).toBeGreaterThan(0.9);
     });
 
-    it('つよいは、ふつうより点が高い（2人・同じシードで席を入れ替える）', () => {
-        const a = runMatches({ games: 120, count: 2, levels: ['strong', 'normal'] });
-        const b = runMatches({ games: 120, count: 2, levels: ['normal', 'strong'] });
+    it('つよいは、ふつうに大きく勝ち越し、点も高い（2人・席を入れ替える）', () => {
+        const a = runMatches({ games: 150, count: 2, levels: ['strong', 'normal'] });
+        const b = runMatches({ games: 150, count: 2, levels: ['normal', 'strong'] });
         expect(a.points[0] + b.points[1]).toBeGreaterThan(a.points[1] + b.points[0]);
+        // 8000試合で 77%。300試合の誤差の幅（約5%）より余裕を持たせた下限
+        expect((a.wins[0] + b.wins[1]) / (a.finished + b.finished)).toBeGreaterThan(0.68);
     });
 
     it('強さの id を3段階にそろえる', () => {

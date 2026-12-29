@@ -8,7 +8,7 @@
  * - 取る・買う：今置けるマスがあるタイルを高く見る（置ける場所がまだないタイルは半分、色が埋まっていれば0）
  * - 売る：商品の点と銀貨。労働者は手が尽きたときと、労働者が少ないとき
  * - タイルの値打ち：城（追加の行動）、鉱山（残りのフェーズの銀貨）、知識（番号ごと）、建物（効果ごと）、家畜（頭数と同じ牧草地の家畜）、船（取れる商品と手番の順）
- * つよい：同じ見積もりで、タイルを多く取り、労働者を使うことをいとわず、労働者を得るだけの手を控える
+ * つよい：同じ見積もりの重みを変える。タイルを多く取り、労働者を大事に使い、鉱山と城を重く、建物と知識の効果を軽く見る（宿屋と市場は別）
  * やさしい：ほとんど（EASY_SENSIBLE を除く）、今できる操作からでたらめに選ぶ。ときどきだけ、ふつうと同じ選び方
  */
 
@@ -29,10 +29,20 @@ const cpuRandom = (game, seat) => createRandom((game.cpuSalt ^ Math.imul(game.co
 // 見積もりの重み（chooseCommand が強さに合わせて T を切り替える。同期で動くので、入れ替わらない）
 //   workerCost 労働者1つの費用、hold 保管場所に取るタイルの見積もりの掛け率、partial 地域を埋めかけた点の割合
 //   placeBonus 置く手の上乗せ、price 買う値段、workerBase 労働者を得る手の値、sellWait 1枚だけの商品を待つ分
-// つよい：タイルを多く取って多く置き（hold 大）、労働者を使うことをいとわず、労働者を得るだけの手を控える（対戦で比べて決めた）
+//   castle 城の値打ち、minePhase 鉱山の残りフェーズ1つぶん
+//   knowledge 知識の値打ちの倍率（early は1〜14番、late は終了時の知識。extra は番号ごとの足し分）
+//   building 建物の値打ちの倍率、buildingExtra 建物ごとの足し分
+// つよいの値は、ふつうとの2人戦を繰り返して決めた
 export const TUNING = {
-    normal: { workerCost: 0.9, hold: 0.75, partial: 0.25, placeBonus: 2, price: 2.6, workerBase: 1.2, sellWait: 1 },
-    strong: { workerCost: 2.5, hold: 1.0, partial: 0.25, placeBonus: 2, price: 2.6, workerBase: 0.6, sellWait: 1 }
+    normal: {
+        workerCost: 0.9, hold: 0.75, partial: 0.25, placeBonus: 2, price: 2.6, workerBase: 1.2, sellWait: 1,
+        castle: 5, minePhase: 1.3, knowledge: { early: 1, late: 1, extra: {} }, building: 1, buildingExtra: {}
+    },
+    strong: {
+        workerCost: 3.25, hold: 1.0, partial: 0.13, placeBonus: 1, price: 2.6, workerBase: 0.6, sellWait: 0.5,
+        castle: 6.5, minePhase: 1.95, knowledge: { early: 0.5, late: 1, extra: { 3: 0.225, 15: 0.225, 24: 0.225 } },
+        building: 0.5, buildingExtra: { boardingHouse: 3, market: 0.9 }
+    }
 };
 let T = TUNING.normal;
 const KNOWLEDGE_VALUE = { 1: 1.5, 2: 2, 3: 3, 4: 2.5, 5: 2, 6: 2.5, 7: 3, 8: 3, 9: 2.5, 10: 2.5, 11: 2.5, 12: 3, 13: 2.5, 14: 3, 15: 6, 24: 6, 25: 6, 26: 4 };
@@ -47,12 +57,15 @@ function tileWorth(view, me, tileId) {
     const t = TILES[tileId];
     const phasesLeft = view.phases - view.phase;
     switch (t.kind) {
-        case 'castle': return 5;
-        case 'mine': return 1 + phasesLeft * 1.3;
-        case 'knowledge': return (KNOWLEDGE_VALUE[t.knowledge] ?? 4) * (t.knowledge >= 15 ? 1 : Math.max(0.4, phasesLeft / 5));
+        case 'castle': return T.castle;
+        case 'mine': return 1 + phasesLeft * T.minePhase;
+        case 'knowledge': {
+            const scale = (t.knowledge >= 15 ? T.knowledge.late : T.knowledge.early) + (T.knowledge.extra[t.knowledge] ?? 0);
+            return (KNOWLEDGE_VALUE[t.knowledge] ?? 4) * scale * (t.knowledge >= 15 ? 1 : Math.max(0.4, phasesLeft / 5));
+        }
         case 'building': {
             if (t.building === 'warehouse') return 1 + goodsBest(view, me);
-            return BUILDING_VALUE[t.building];
+            return BUILDING_VALUE[t.building] * T.building + (T.buildingExtra[t.building] ?? 0);
         }
         case 'animal': return t.count * 1.2;
         case 'ship': return 2.5 + Math.min(4, Math.max(0, ...view.depotGoods.map(g => g.length))) * 1.2;
