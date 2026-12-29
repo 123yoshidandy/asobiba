@@ -17,9 +17,9 @@
 
 import { createRandom, hashSeed } from './random.js';
 import { createGameView } from './game-view.js';
-import { TILES, GOALS, CATS, COLORS, BUTTON_POINTS, RAINBOW_POINTS } from './data.js';
+import { TILES, BOARDS, GOALS, CATS, COLORS, PATTERNS, BUTTON_POINTS, RAINBOW_POINTS } from './data.js';
 import { OPEN_CELLS, NEIGHBORS, GOAL_CELLS, BORDER } from './board.js';
-import { groupAt, patchAt, awardsFor, goalFeasible, catFits } from './scoring.js';
+import { awardsFor, catFits } from './scoring.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export { CPU_LEVELS };
@@ -35,64 +35,140 @@ const EASE = { aabbcd: 0.9, aaabbc: 0.8, aabbcc: 0.7, diff: 0.55, aaabbb: 0.55, 
 
 // ---- 盤の値 ----
 
-const emptyAround = (quilt, cells) => {
-    const out = new Set();
-    cells.forEach(c => NEIGHBORS[c].forEach(n => {
-        if (OPEN_CELLS.includes(n) && quilt[n] == null) out.add(n);
-    }));
-    return out.size;
-};
+// CPU の読みは estimate を1手で1万回ほど呼ぶので、下の表と作業用の配列で配列の探索と作り直しを省く
+const CELLS = BORDER.length + GOAL_CELLS.length + OPEN_CELLS.length;
+const IS_BORDER = new Uint8Array(CELLS);
+BORDER.forEach(c => { IS_BORDER[c] = 1; });
+const IS_OPEN = new Uint8Array(CELLS);
+OPEN_CELLS.forEach(c => { IS_OPEN[c] = 1; });
+// 作業用。estimate を呼ぶたびに書き直す（局面の結果は覚えない）
+const colorAt = new Int8Array(CELLS);
+const patternAt = new Int8Array(CELLS);
+const seen = new Uint8Array(CELLS);
+const inGroup = new Uint32Array(CELLS);
+const counted = new Uint32Array(CELLS);
+let stamp = 0;
 
-// まとまりの一覧（key：'color' か 'pattern'）。縁を含む
-function groupsOf(player, key) {
-    const seen = new Set();
-    const out = [];
+function loadPatches(player) {
+    const edges = BOARDS[player.board].edges;
+    colorAt.fill(-1);
+    patternAt.fill(-1);
+    const put = (cell, patch) => {
+        colorAt[cell] = COLORS.indexOf(patch.color);
+        patternAt[cell] = PATTERNS.indexOf(patch.pattern);
+    };
+    for (let i = 0; i < BORDER.length; i++) put(BORDER[i], edges[i]);
+    let filled = 0;
     for (let cell = 0; cell < player.quilt.length; cell++) {
-        if (seen.has(cell) || !patchAt(player.board, player.quilt, cell)) continue;
-        const g = groupAt(player.board, player.quilt, cell, key);
-        g.forEach(c => seen.add(c));
-        out.push(g);
+        const id = player.quilt[cell];
+        if (id == null) continue;
+        filled++;
+        if (!IS_BORDER[cell]) put(cell, TILES[id]);
     }
-    return out;
+    return filled;
+}
+
+// cell から、values の同じ値のつながりを集める（並びは使わない）
+function collect(values, cell) {
+    const value = values[cell];
+    const group = [cell];
+    seen[cell] = 1;
+    for (let i = 0; i < group.length; i++) {
+        const near = NEIGHBORS[group[i]];
+        for (let k = 0; k < near.length; k++) {
+            const n = near[k];
+            if (!seen[n] && values[n] === value) {
+                seen[n] = 1;
+                group.push(n);
+            }
+        }
+    }
+    return group;
+}
+
+// まとまりのまわりの、空いているマスの数
+function emptyAround(quilt, group) {
+    stamp++;
+    let count = 0;
+    for (let i = 0; i < group.length; i++) {
+        const near = NEIGHBORS[group[i]];
+        for (let k = 0; k < near.length; k++) {
+            const n = near[k];
+            if (IS_OPEN[n] && counted[n] !== stamp && quilt[n] == null) {
+                counted[n] = stamp;
+                count++;
+            }
+        }
+    }
+    return count;
+}
+
+// marks（ボタンや猫の置かれたマス）のどれかが、まとまりの中にあるか
+function holds(group, marks) {
+    stamp++;
+    for (let i = 0; i < group.length; i++) inGroup[group[i]] = stamp;
+    for (let i = 0; i < marks.length; i++) if (inGroup[marks[i].cell] === stamp) return true;
+    return false;
+}
+
+const onlyBorder = (group) => group.every(c => IS_BORDER[c]);
+
+// 目標のまわり6枚の数の並びが、まだ counts の中に収まるか（goalFeasible と同じ）
+const tally = new Uint8Array(6);
+function feasible(values, spot, counts) {
+    tally.fill(0);
+    const near = NEIGHBORS[GOAL_CELLS[spot]];
+    for (let i = 0; i < near.length; i++) if (values[near[i]] >= 0) tally[values[near[i]]]++;
+    tally.sort();
+    for (let i = 0; i < 6 && tally[5 - i] > 0; i++) if (i >= counts.length || tally[5 - i] > counts[i]) return false;
+    return true;
 }
 
 // キルトの値（今の点＋見込み）。player：{ board, quilt, goals, buttons, rainbow, cats }
 export function estimate(player, cats) {
     let value = player.buttons.length * BUTTON_POINTS + (player.rainbow ? RAINBOW_POINTS : 0)
         + player.cats.reduce((s, c) => s + CATS[c.cat].points, 0);
-    const filled = player.quilt.filter(x => x != null).length;
+    const filled = loadPatches(player);
     const late = filled / OPEN_CELLS.length;
-    // ボタンの見込み
-    groupsOf(player, 'color').forEach(g => {
-        if (g.length >= 3 || player.buttons.some(b => g.includes(b.cell)) || g.every(c => BORDER.includes(c))) return;
+    // ボタンの見込み（3枚以上は対象外）
+    seen.fill(0);
+    for (let cell = 0; cell < CELLS; cell++) {
+        if (seen[cell] || colorAt[cell] < 0) continue;
+        const g = collect(colorAt, cell);
+        if (g.length >= 3 || holds(g, player.buttons) || onlyBorder(g)) continue;
         if (emptyAround(player.quilt, g) >= 3 - g.length) value += BUTTON_POINTS * (g.length / 3) ** 2 * TUNING.buttonHope * (1 - late * 0.5);
-    });
+    }
     if (!player.rainbow) {
         const kinds = new Set(player.buttons.map(b => b.color)).size;
         value += RAINBOW_POINTS * (kinds / COLORS.length) ** 2 * TUNING.rainbow;
     }
     // 猫の見込み
-    groupsOf(player, 'pattern').forEach(g => {
-        const pattern = patchAt(player.board, player.quilt, g[0]).pattern;
+    seen.fill(0);
+    for (let cell = 0; cell < CELLS; cell++) {
+        if (seen[cell] || patternAt[cell] < 0) continue;
+        const g = collect(patternAt, cell);
+        const pattern = PATTERNS[patternAt[cell]];
         const cat = cats.find(c => c.patterns.includes(pattern));
-        if (!cat || player.cats.some(c => g.includes(c.cell)) || g.every(c => BORDER.includes(c))) return;
+        if (!cat || holds(g, player.cats) || onlyBorder(g)) continue;
         const need = CATS[cat.id].size;
-        if (catFits(cat.id, g)) return;
+        if (catFits(cat.id, g)) continue;
         if (emptyAround(player.quilt, g) >= Math.max(1, need - g.length)) {
             value += CATS[cat.id].points * Math.min(1, g.length / need) ** 2 * TUNING.catHope * (1 - late * 0.6);
         }
-    });
+    }
     // 目標の見込み
     (player.goals ?? []).forEach((goalId, spot) => {
         const goal = GOALS[goalId];
-        const around = NEIGHBORS[GOAL_CELLS[spot]].map(c => patchAt(player.board, player.quilt, c)).filter(Boolean);
-        const done = around.length / 6;
-        const chance = (key) => {
-            if (!goalFeasible(around.map(p => p[key]), goal.counts)) return 0;
+        const near = NEIGHBORS[GOAL_CELLS[spot]];
+        let around = 0;
+        for (let i = 0; i < near.length; i++) if (colorAt[near[i]] >= 0) around++;
+        const done = around / 6;
+        const chance = (values) => {
+            if (!feasible(values, spot, goal.counts)) return 0;
             return done === 1 ? 1 : TUNING.goalBase + TUNING.goalGrow * done ** 2;
         };
-        const pc = chance('color');
-        const pp = chance('pattern');
+        const pc = chance(colorAt);
+        const pp = chance(patternAt);
         value += pc * pp * goal.both + (pc * (1 - pp) + pp * (1 - pc)) * goal.one;
     });
     return value;
@@ -166,11 +242,19 @@ function chooseEasy(view, rand) {
 // つよい：置いたあと、市場から取る1枚（見えている）まで含めて、次の手番の値を見る
 function nextTurnValue(me, cats, afterPlayer, kept, market) {
     let best = -Infinity;
+    // この呼び出しの中だけで覚える。同じ柄（色と模様）は、置き場も値も同じ
+    const firsts = new Map();
+    const bestFirst = (tileId) => {
+        const patch = TILES[tileId];
+        const key = `${patch.color}/${patch.pattern}`;
+        if (!firsts.has(key)) firsts.set(key, bestCell(afterPlayer, cats, tileId));
+        return firsts.get(key);
+    };
     market.forEach((tileId) => {
         if (tileId == null) return;
         [[tileId, kept], [kept, tileId]].forEach(([first, second]) => {
             if (first == null) return;
-            const b = bestCell(afterPlayer, cats, first);
+            const b = bestFirst(first);
             if (!b) return;
             let value = b.value;
             if (second != null) {
