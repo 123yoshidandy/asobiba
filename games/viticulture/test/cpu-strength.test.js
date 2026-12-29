@@ -18,3 +18,11 @@ describe('CPU どうしの試合', () => {
         expect(r.wins[0] / r.finished).toBeGreaterThan(0.6);
     });
 });
+
+describe('人数ごとのつよい', () => {
+    it.each([[3, 90, 0.62], [4, 60, 0.45]])('%i人：つよい1人は、ふつうに大きく勝ち越す（固定シード）', (count, games, least) => {
+        const r = runMatches({ games, levels: ['strong', ...Array(count - 1).fill('normal')] });
+        expect(r.stuck).toBe(0);
+        expect(r.wins[0] / r.finished).toBeGreaterThan(least);
+    });
+});

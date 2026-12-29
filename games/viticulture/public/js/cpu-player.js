@@ -4,6 +4,7 @@
  *   写しでは山札を CPU 自身の乱数で混ぜ直すので、まだ見えていないカードをのぞかない
  * - 試したあとに続く自分の選択（どのブドウを植えるかなど）は、簡単な決まりで答える（訪問者の効果を選ぶときだけ、もう1段試す）
  * - 「やさしい」は、決める場面の約85%でランダムに選ぶ。「つよい」は揺れのない判断（試して点数で選ぶ）。「ふつう」は同じ判断の点数に揺れ（NOISE）を足す
+ * - 「つよい」は、人数ごとの重み（STRONG_BY_PLAYERS）を使い、ほかの人がしたい行動の場所を先に取る（見るのは公開されている畑・ブドウ・ワイン・リラ・手札の枚数だけ）
  * ゲームの乱数は使わない（CPU の判断は記録されないので、使うと再現がずれる）。乱数が要るときは状態から作る
  */
 
@@ -23,6 +24,13 @@ export const NOISE = { easy: 0, normal: 4, strong: 0, hint: 0 };
 
 const WINTER_NEED_VALUE = 12;       // 冬に要る人（収穫・醸造・注文）を夏に残した値打ち
 const SUMMER_RESERVE = [4, 2, 1, 0, 0, 0];  // それより多く残した人の値打ち
+
+// つよいの重み。「つよい1人・ほかはふつう」の対戦で合わせた。書いていない重みは、ほかの強さと同じ
+// deny：ほかの人がしたい行動の場所を先に取る点／worker：雇った人の値打ちの倍率／field：畑の土地の倍率／reserve：夏に余分に残した人の倍率
+// wakeHi：起床の順の、下の段のおまけを重く見る倍率／vine：植えたブドウの倍率
+const STRONG = { deny: 5, worker: 1.6, field: 0.556, reserve: 2, wakeHi: 1.6 };
+const STRONG_BY_PLAYERS = { 2: STRONG, 3: STRONG, 4: STRONG, 5: { ...STRONG, vine: 1.6 }, 6: { ...STRONG, vine: 1.6 } };
+const NO_TUNE = {};
 
 export const cpuActors = (game) => game.actors().filter(seat => game.players[seat].isCPU);
 export const isCpuTurn = (game) => cpuActors(game).length > 0;
@@ -63,32 +71,33 @@ export function decide(game, seat, as = null) {
     const easy = level === 'easy';
     const random = cpuRandom(game, seat);
     const noise = NOISE[level] ?? 0;
+    const tune = level === 'strong' ? STRONG_BY_PLAYERS[game.players.length] ?? NO_TUNE : NO_TUNE;
     const jitter = noise ? () => (random() - 0.5) * 2 * noise : () => 0;
     if (game.pending) {
         const n = game.pending.options.length;
         if (n === 1) return { type: 'choose', index: 0 };
         if (easy && random() < EASY_RANDOM) return { type: 'choose', index: Math.floor(random() * n) };
-        return { type: 'choose', index: bestChoice(game, seat, 0, jitter) };
+        return { type: 'choose', index: bestChoice(game, seat, 0, jitter, tune) };
     }
-    if (game.season === 'spring') return { type: 'wake', row: chooseWake(game, seat, easy ? random : null) };
-    return choosePlacement(game, seat, easy ? random : null, jitter);
+    if (game.season === 'spring') return { type: 'wake', row: chooseWake(game, seat, easy ? random : null, tune) };
+    return choosePlacement(game, seat, easy ? random : null, jitter, tune);
 }
 
 // ---- 春 ----
 
-function chooseWake(game, seat, random) {
+function chooseWake(game, seat, random, tune) {
     const free = game.wakeTaken.map((s, row) => (s === null ? row : -1)).filter(row => row >= 0);
     if (random && random() < EASY_RANDOM) return free[Math.floor(random() * free.length)];
     const p = game.players[seat];
     const early = game.year <= 3;
-    const bonus = [0, 3, handCount(p, 'order') < 2 ? 6 : 3, 3, 3, 10, early ? 16 : 9];
+    const bonus = [0, 3, handCount(p, 'order') < 2 ? 6 : 3, 3, 3, 10 * (tune.wakeHi ?? 1), (early ? 16 : 9) * (tune.wakeHi ?? 1)];
     const score = (row) => (WAKE_ROWS.length - 1 - row) * 2 + bonus[row];
     return free.reduce((best, row) => (score(row) > score(best) ? row : best), free[0]);
 }
 
 // ---- 夏と冬 ----
 
-function choosePlacement(game, seat, random, jitter = () => 0) {
+function choosePlacement(game, seat, random, jitter = () => 0, tune = NO_TUNE) {
     // 同じ場所なら、ふつうの人で置ける形を先に使う（大きいワーカーは枠が埋まっているときだけ）
     const legal = game.legalPlacements(seat);
     const candidates = legal.filter(c => !c.grande || !legal.some(o => o.action === c.action && !o.grande));
@@ -97,10 +106,11 @@ function choosePlacement(game, seat, random, jitter = () => 0) {
         return k < candidates.length ? { type: 'place', ...candidates[k] } : { type: 'pass' };
     }
     let best = { type: 'pass' };
-    let bestScore = simulate(game, seat, { type: 'pass' }, 0) + jitter();
+    let bestScore = simulate(game, seat, { type: 'pass' }, 0, tune) + jitter();
     candidates.forEach(c => {
         const command = { type: 'place', ...c };
-        const score = simulate(game, seat, command, 0) - (c.grande ? 1 : 0) + jitter();
+        let score = simulate(game, seat, command, 0, tune) - (c.grande ? 1 : 0) + jitter();
+        if (tune.deny) score += tune.deny * denyValue(game, seat, c.action);
         if (score > bestScore + 0.01) {
             best = command;
             bestScore = score;
@@ -112,12 +122,12 @@ function choosePlacement(game, seat, random, jitter = () => 0) {
 // ---- 選択 ----
 
 // 今の選択の答えを1つずつ試して、一番よい番号を返す
-function bestChoice(game, seat, depth, jitter = () => 0) {
+function bestChoice(game, seat, depth, jitter = () => 0, tune = NO_TUNE) {
     const options = game.pending.options;
     let best = 0;
     let bestScore = -Infinity;
     options.forEach((_, index) => {
-        const score = simulate(game, seat, { type: 'choose', index }, depth) + jitter();
+        const score = simulate(game, seat, { type: 'choose', index }, depth, tune) + jitter();
         if (score > bestScore + 0.01) {
             best = index;
             bestScore = score;
@@ -127,7 +137,7 @@ function bestChoice(game, seat, depth, jitter = () => 0) {
 }
 
 // 写しで command を行い、続く自分の選択に答えたあとの点数
-function simulate(game, seat, command, depth) {
+function simulate(game, seat, command, depth, tune) {
     const copy = game.clone();
     // 試算の中で点が動いても、残りの年の見込みは試す前のまま（自分の点が上がると畑や人の値打ちが下がって見えるのを防ぐ）
     copy.horizon = yearsLeft(game);
@@ -142,11 +152,37 @@ function simulate(game, seat, command, depth) {
     for (let guard = 0; guard < 30 && copy.pending && copy.pending.seat === seat; guard++) {
         const handler = copy.pending.handler;
         const index = depth < 1 && (handler === 'tasks' || handler === 'visitor') && copy.pending.options.length > 1
-            ? bestChoice(copy, seat, depth + 1)
+            ? bestChoice(copy, seat, depth + 1, undefined, tune)
             : quickChoice(copy, seat);
         if (!copy.applyCommand(seat, { type: 'choose', index })) break;
     }
-    return evaluate(copy, seat);
+    return evaluate(copy, seat, tune);
+}
+
+// ほかの人がその行動をどれくらいしたいか（0〜1 のいちばん大きいもの）。公開されている情報だけで見る
+function denyValue(game, seat, action) {
+    let top = 0;
+    for (const q of game.players) {
+        if (q.id === seat || game.availableWorkers(q) + (q.grandeFree ? 1 : 0) === 0) continue;
+        const count = (deck) => handCount(q, deck);
+        const grapes = q.crush.red.length + q.crush.white.length;
+        const want = {
+            harvest: q.fields.some(f => f.vines.length && !f.harvested) ? 1 : 0,
+            make: grapes ? Math.min(1, grapes / 2) : 0,
+            fill: count('order') && wineCount(q) ? 1 : 0,
+            plant: count('vine') ? 1 : 0,
+            build: q.lira >= 4 ? 0.7 : 0,
+            train: q.lira >= 4 && q.workers < 5 ? 0.8 : 0,
+            tour: q.lira < 4 ? 0.8 : 0.2,
+            drawVine: count('vine') ? 0.2 : 0.8,
+            drawOrder: count('order') ? 0.3 : 0.8,
+            summerVisitor: count('summer') ? 0.8 : 0,
+            winterVisitor: count('winter') ? 0.8 : 0,
+            sell: q.lira < 4 && grapes ? 0.6 : 0
+        }[action] ?? 0;
+        if (want > top) top = want;
+    }
+    return top;
 }
 
 // 試さずに決める簡単な答え
@@ -221,7 +257,7 @@ function cardValue(game, p, id) {
 }
 
 // その人の状態の値打ち（点1つ＝10）
-export function evaluate(game, seat) {
+export function evaluate(game, seat, tune = NO_TUNE) {
     const p = game.players[seat];
     if (game.isOver()) return p.vp * 10 + p.lira * 0.3 + (game.winners.includes(seat) ? 200 : 0);
     const future = Math.min(4, yearsLeft(game));
@@ -233,11 +269,11 @@ export function evaluate(game, seat) {
         Object.values(p.cellar).flat().forEach(value => { v += 2 + value * 0.6; });
         [...p.crush.red, ...p.crush.white].forEach(value => { v += 1 + value * 0.3; });
         p.fields.forEach(field => {
-            if (!field.sold) v += field.max * 3 + (future >= 2 ? 10 : 0);
-            field.vines.forEach(id => { v += (6 + vineValue(CARDS[id]) * 3) * grow; });
+            if (!field.sold) v += (field.max * 3 + (future >= 2 ? 10 : 0)) * (tune.field ?? 1);
+            field.vines.forEach(id => { v += (6 + vineValue(CARDS[id]) * 3) * grow * (tune.vine ?? 1); });
         });
         p.structures.forEach(id => { v += structureValue(game, p, id); });
-        v += p.workers * (future >= 3 ? 18 : future === 2 ? 10 : 3) ;
+        v += p.workers * (future >= 3 ? 18 : future === 2 ? 10 : 3) * (tune.worker ?? 1);
     }
     // 手札：役に立つ枚数まで
     const orders = p.hand.filter(id => CARDS[id].deck === 'order').map(id => cardValue(game, p, id)).sort((a, b) => b - a);
@@ -251,7 +287,7 @@ export function evaluate(game, seat) {
     if (['spring', 'summer', 'fall'].includes(game.season)) {
         const left = game.availableWorkers(p) + (p.grandeFree ? 1 : 0);
         const need = winterNeed(p);
-        for (let i = 0; i < left; i++) v += i < need ? WINTER_NEED_VALUE : SUMMER_RESERVE[Math.min(i - need, SUMMER_RESERVE.length - 1)];
+        for (let i = 0; i < left; i++) v += i < need ? WINTER_NEED_VALUE : SUMMER_RESERVE[Math.min(i - need, SUMMER_RESERVE.length - 1)] * (tune.reserve ?? 1);
     }
     return v;
 }
