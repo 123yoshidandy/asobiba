@@ -3,6 +3,7 @@
  * 効果の部品ごとに「今の自分にとっての値打ち」を見積もり、一番値打ちの高い手を選ぶ
  *   ふつう：いつも一番の手。戦いでは、順位が上がるときだけ戦闘の陰謀カードを使う
  *   つよい：ふつうと同じ見積もりで、陰謀カードをもっと高く見る（試合で測ると、陰謀カードを手に入れ・使う方が勝ちやすい）
+ *           加えて人数ごとの重み（STRONG_BY_PLAYERS）を使う。小さな紛争には部隊を出さずに温存し、3人戦ではほかの人が置きたい場所を先に取る
  *   やさしい：1割ほどだけふつうの手を打ち、あとは打てる手からでたらめに選ぶ
  * 迷いには、ゲームの乱数ではなく、手数と席から作った別の乱数を使う（ゲームの乱数を消費すると、記録の再現がずれる）
  */
@@ -22,6 +23,19 @@ export const normalizeLevel = createNormalizeLevel();
 const INTRIGUE_WORTH = { normal: 1.6, strong: 5 };
 let intrigueWorth = INTRIGUE_WORTH.normal;
 
+// つよいの、人数ごとの重み。「つよい1人・ほかはふつう」の対戦で合わせた。書いていない重みは、ふつうと同じ
+// dep1・dep2：レベル1・2の紛争に出す部隊の上限／water・solari：資源の値打ちの倍率／pers・swords：説得力・剣の倍率／council・sword：評議会・剣術指南の倍率
+// two：影響力が2になるときの上乗せ／early：レベル1の紛争で、戦闘の場所へ置く値打ちの倍率／deny：ほかの人が置きたい場所を先に取る重み
+// cost・icons・bSwords：カードを買うときの、費用・置ける印の数・公開の剣の重み
+const STRONG_BY_PLAYERS = {
+    2: { dep1: 1, dep2: 3, water: 0.714, council: 0.667, sword: 1.5, bSwords: 0.6, icons: 0.6 },
+    3: { dep1: 0, dep2: 3, water: 0.714, solari: 0.714, two: 2.667, pers: 1.35, council: 0.667, sword: 1.5, deny: 0.2, bSwords: 0.6 },
+    4: { dep1: 0, dep2: 4, water: 0.714, pers: 1.35, swords: 1.6, sword: 1.5, early: 0.625, cost: 0.7, bSwords: 0.6 }
+};
+const NO_TUNE = {};
+// 今決めている手の重み（chooseCommand が決めて、終わったら戻す）
+let tune = NO_TUNE;
+
 const TRASH_ORDER = ['dagger', 'recon', 'dunePlanet', 'diplomacy', 'convincing'];
 
 const BASE = { solari: 0.9, spice: 1.5, water: 1.6 };
@@ -31,7 +45,7 @@ const PAY_RATE = { solari: 0.72, spice: 1, water: 1 };
 // 資源1つの値打ち。持っている量が多いほど・終盤ほど下げる（使わずに抱えたまま終わらないように）
 function unitValue(game, p, k) {
     const have = p[k];
-    let v = BASE[k] * (have >= 10 ? 0.45 : have >= 6 ? 0.75 : 1);
+    let v = BASE[k] * (tune[k] ?? 1) * (have >= 10 ? 0.45 : have >= 6 ? 0.75 : 1);
     if (game.round >= 9) v *= 0.6;
     if (k === 'solari' && p.swordmaster) v *= 0.85;
     return v;
@@ -47,7 +61,7 @@ function influenceValue(game, seat, f) {
     const cur = p.influence[f];
     if (cur >= 6) return 0;
     let v = 1.5;
-    if (cur + 1 === 2) v += 6;
+    if (cur + 1 === 2) v += tune.two ?? 6;
     if (cur + 1 === 4 && !p.bonusTaken[f]) v += 2;
     const holder = game.alliance[f];
     if (cur + 1 >= 4 && holder !== seat && (holder === null || cur + 1 > game.players[holder].influence[f])) v += 6;
@@ -70,8 +84,8 @@ function atomValue(game, seat, e, ctx) {
     if (e.draw) return e.draw * (game.phase === 'turns' && !p.hasRevealed ? 1.3 : 0.2);
     if (e.intrigue) return e.intrigue * intrigueWorth;
     if (e.vp) return e.vp * 7;
-    if (e.persuasion) return e.persuasion * 0.9;
-    if (e.swords) return e.swords * (p.troopsIn > 0 ? 0.6 : 0.25);
+    if (e.persuasion) return e.persuasion * (tune.pers ?? 0.9);
+    if (e.swords) return e.swords * (p.troopsIn > 0 ? 0.6 : 0.25) * (tune.swords ?? 1);
     if (e.influence) {
         if (e.influence === 'any') return Math.max(0, ...FACTIONS.map(f => influenceValue(game, seat, f)));
         const f = e.influence === 'space' ? SPACE_BY_ID[ctx.space]?.icon : e.influence;
@@ -85,8 +99,8 @@ function atomValue(game, seat, e, ctx) {
     if (e.needInfluence) return Object.entries(e.needInfluence).every(([f, n]) => p.influence[f] >= n) ? valueOf(game, seat, e.then, ctx) : 0;
     if (e.ifCouncil) return p.council ? valueOf(game, seat, e.ifCouncil, ctx) : 0;
     if (e.signet) return valueOf(game, seat, LEADER_BY_ID[p.leader].signet, ctx);
-    if (e.council) return p.council ? 0 : (game.round <= 6 ? 7 : 3);
-    if (e.swordmaster) return game.round <= 3 ? 10 : game.round <= 5 ? 7 : 1.5;
+    if (e.council) return p.council ? 0 : (game.round <= 6 ? 7 : 3) * (tune.council ?? 1);
+    if (e.swordmaster) return (game.round <= 3 ? 10 : game.round <= 5 ? 7 : 1.5) * (tune.sword ?? 1);
     if (e.mentat) return 2.5;
     if (e.foldspace) return 1;
     if (e.steal) return game.players.filter(o => o.id !== seat && o.intrigue.length >= 4).length * 1.6;
@@ -135,9 +149,39 @@ export function placementValue(game, seat, { card, space }) {
     if (s.combat) {
         const level = CONFLICT_BY_ID[game.conflict]?.level ?? 1;
         const troops = (s.effects.find(e => e.troops)?.troops ?? 0) + Math.min(2, p.garrison);
-        v += Math.min(troops, 4) * (0.3 + 0.35 * level);
+        v += Math.min(troops, 4) * (0.3 + 0.35 * level) * (level === 1 ? tune.early ?? 1 : 1);
     }
+    if (tune.deny) v += tune.deny * denyValue(game, seat, space);
     return v - 0.7 * revealValue(game, seat, id);
+}
+
+// ほかの人がその場所に置くとうれしい度合い（いちばん大きいもの）。公開されている資源・影響力・持ち札の中身の合計だけで見る
+function denyValue(game, seat, space) {
+    const s = SPACE_BY_ID[space];
+    let top = 0;
+    for (const o of game.players) {
+        if (o.id === seat || o.hasRevealed) continue;
+        const cost = game.spaceCost(o.id, s);
+        if (!canPay(o, cost)) continue;
+        let v = valueOf(game, o.id, s.effects.filter(e => !e.signet), { space }) - costValue(cost, game, o);
+        if (FACTIONS.includes(s.icon)) v += influenceValue(game, o.id, s.icon);
+        if (v > top) top = v;
+    }
+    return top;
+}
+
+// 紛争に出す部隊の数。小さな紛争では控えて、あとの大きな紛争に残す
+function deployCount(game, seat, max) {
+    const level = CONFLICT_BY_ID[game.conflict]?.level ?? 1;
+    const limit = level === 1 ? tune.dep1 : level === 2 ? tune.dep2 : undefined;
+    return limit === undefined ? max : Math.min(max, Math.max(0, limit - game.players[seat].troopsIn));
+}
+
+// 買うカードを比べる点
+function buyScore(id) {
+    const c = CARD_BY_ID[id];
+    const swords = (c.reveal ?? []).reduce((sum, e) => sum + (e.swords ?? 0), 0);
+    return cardWorth(id) + c.cost * (tune.cost ?? 0.35) + c.icons.length * (tune.icons ?? 0) + swords * (tune.bSwords ?? 0);
 }
 
 const ranked = (list, score) => list.map(item => ({ item, v: score(item) })).sort((a, b) => b.v - a.v);
@@ -152,7 +196,7 @@ function choosePending(game, seat) {
     const index = (() => {
         switch (pd.kind) {
             case 'deploy':
-                return pd.options.length - 1;
+                return deployCount(game, seat, pd.options.length - 1);
             case 'faction': {
                 const list = ranked(pd.options.map((f, i) => i), i => influenceValue(game, seat, pd.options[i]));
                 return list[0].item;
@@ -211,7 +255,7 @@ function chooseTurn(game, seat) {
         });
         if (!buys.length) return { type: 'done' };
         const idOf = (slot) => (Number.isInteger(slot) ? game.row[slot] : slot);
-        const list = ranked(buys, slot => cardWorth(idOf(slot)) + CARD_BY_ID[idOf(slot)].cost * 0.35);
+        const list = ranked(buys, slot => buyScore(idOf(slot)));
         return { type: 'buy', slot: list[0].item };
     }
     // 策略の陰謀カード：得になるものは番の初めに使う
@@ -242,6 +286,7 @@ export function chooseCommand(game, seat, level = 'normal') {
         level = 'normal'; // 打つときは、ふつうの手
     }
     intrigueWorth = INTRIGUE_WORTH[level] ?? INTRIGUE_WORTH.normal;
+    tune = level === 'strong' ? STRONG_BY_PLAYERS[game.players.length] ?? NO_TUNE : NO_TUNE;
     try {
         if (game.pending) return choosePending(game, seat);
         if (game.phase === 'combat') return chooseCombat(game, seat);
@@ -249,6 +294,7 @@ export function chooseCommand(game, seat, level = 'normal') {
         return null;
     } finally {
         intrigueWorth = INTRIGUE_WORTH.normal;
+        tune = NO_TUNE;
     }
 }
 

@@ -37,3 +37,11 @@ describe('CPU', () => {
         expect(JSON.stringify(a.commands)).toBe(JSON.stringify(b.commands));
     });
 });
+
+describe('人数ごとのつよい', () => {
+    it.each([[2, 0.77], [3, 0.65], [4, 0.5]])('%i人：つよい1人は、ふつうに大きく勝ち越す（固定シード）', (count, least) => {
+        const r = runMatches({ games: 600, levels: ['strong', ...Array(count - 1).fill('normal')] });
+        expect(r.stuck).toBe(0);
+        expect(r.wins[0] / r.finished).toBeGreaterThan(least);
+    });
+});
