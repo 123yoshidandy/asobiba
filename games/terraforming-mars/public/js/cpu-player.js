@@ -14,7 +14,7 @@ import { createNormalizeLevel } from './cpu-levels.js';
 export const LEVELS = {
     easy: { noise: 1.5, greed: 0.6, mix: 0.85 },
     normal: { noise: 1.5, greed: 0.6 },
-    strong: { noise: 0, greed: 0.3, keepMin: 9 },
+    strong: { noise: 0, greed: 0.3, keepMin: 9, spPenalty: 6 },
     random: { random: true }
 };
 
@@ -155,7 +155,9 @@ function chooseAction(view, cfg, random) {
     }
     for (const k of o.playable) candidates.push({ c: { type: 'play', card: k, pay: o.autoPay[k] }, v: cardValue(view, k) - o.costs[k] * cfg.greed + noise() });
     const sp = { asteroid: TR * 1.4, aquifer: TR * 1.4 + 2, greenery: TR * 1.4 + 6, city: 12 + gensLeft(view), powerPlant: 1.4 * Math.min(gensLeft(view), 8) };
-    for (const k of o.standard) if (sp[k] !== undefined) candidates.push({ c: { type: 'standard', project: k }, v: sp[k] - o.standardCosts[k] * cfg.greed + noise() - 2 });
+    // グローバル・パラメータを上げる標準プロジェクトは割高なので、つよいは控えて、カードと生産にお金を回す
+    const spPenalty = k => (['asteroid', 'aquifer', 'greenery'].includes(k) ? cfg.spPenalty ?? 0 : 0);
+    for (const k of o.standard) if (sp[k] !== undefined) candidates.push({ c: { type: 'standard', project: k }, v: sp[k] - spPenalty(k) - o.standardCosts[k] * cfg.greed + noise() - 2 });
     // 褒賞は、自分が先頭のときだけ
     for (const k of o.awards) {
         const val = p => ({ landlord: Object.values(view.tiles).filter(t => t.owner === p.id).length, banker: p.prod.mc, scientist: p.tags.science ?? 0, thermalist: p.res.heat, miner: p.res.steel + p.res.titanium }[k]);

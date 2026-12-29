@@ -56,6 +56,16 @@ describe('CPU', () => {
         expect(wins.normal).toBeLessThan(wins.strong);
     });
 
+    it('つよいは、ふつうに2人戦で大きく勝ち越す（席を回して100試合）', () => {
+        let wins = 0;
+        for (let seed = 0; seed < 100; seed++) {
+            const game = new Game(cpus(2), { seed: 2000 + seed });
+            playOut(game, s => (s === seed % 2 ? 'strong' : 'normal'));
+            if (game.winners.includes(seed % 2)) wins += 1 / game.winners.length;
+        }
+        expect(wins / 100).toBeGreaterThan(0.65);
+    });
+
     it('ふつうは無作為に選ぶ相手に勝ち越す', () => {
         let wins = 0;
         for (let seed = 0; seed < 10; seed++) {
