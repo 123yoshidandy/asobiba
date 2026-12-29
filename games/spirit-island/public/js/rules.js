@@ -56,8 +56,13 @@ export const terrorLevel = (s) => {
     return s.fear.earnedCount >= per * 2 ? 3 : s.fear.earnedCount >= per ? 2 : 1;
 };
 export const countInv = (L, k) => L.inv.filter(i => i.k === k).length;
-export const presenceTotal = (L) => L.presence.reduce((a, b) => a + b, 0);
-const silent = (s) => ({ s, random: () => 0, log() {}, event() {} });
+export const presenceTotal = (L) => {
+    let n = 0;
+    for (let i = 0; i < L.presence.length; i++) n += L.presence[i];
+    return n;
+};
+// quiet：記録と出来事を捨てるので、CPU の先読みでよく通る所は、文を組み立てずに済ませる
+const silent = (s) => ({ s, quiet: true, random: () => 0, log() {}, event() {} });
 
 // ---- 準備 ----
 
@@ -245,8 +250,10 @@ export function addBlight(ctx, id, depth = 0) {
     takeBlight(ctx);
     if (s.result) return;
     L.blight++;
-    ctx.event({ type: 'blight', land: id });
-    ctx.log(`${landName(s, id)} に荒廃${depth ? '（連鎖）' : ''}`, 'blight');
+    if (!ctx.quiet) {
+        ctx.event({ type: 'blight', land: id });
+        ctx.log(`${landName(s, id)} に荒廃${depth ? '（連鎖）' : ''}`, 'blight');
+    }
     s.spirits.forEach((sp, seat) => {
         if (L.presence[seat] > 0) {
             L.presence[seat]--;
@@ -256,19 +263,35 @@ export function addBlight(ctx, id, depth = 0) {
         }
     });
     if (s.result || !had || depth > 30) return;
-    const next = [...L.adj].sort((a, b) => cascadeScore(s, a) - cascadeScore(s, b) || a - b)[0];
+    const next = cascadeTarget(s, L);
     if (next !== undefined) addBlight(ctx, next, depth + 1);
 }
 
 // 連鎖先の選び方：荒廃のない土地を選ぶ。となりがすべて荒廃していれば、荒廃のない土地へいちばん近い方へ流す
-// 同じ近さなら、存在とダハンが少ない土地
-const cascadeScore = (s, id) => {
-    const L = s.lands[id];
+// 同じ近さなら、存在とダハンが少ない土地。それも同じなら、番号の小さい土地
+function cascadeTarget(s, from) {
     const { dist } = topology(s.n);
-    const clean = s.lands.filter(M => M.blight === 0).map(M => dist[id][M.id]);
-    const away = L.blight > 0 ? 1 + (clean.length ? Math.min(...clean) : 99) : 0;
-    return away * 100 + presenceTotal(L) * 10 + L.dahan.length;
-};
+    let best;
+    let bestScore = Infinity;
+    for (const id of from.adj) {
+        const L = s.lands[id];
+        let away = 0;
+        if (L.blight > 0) {
+            let near = 99;
+            for (let i = 0; i < s.lands.length; i++) {
+                const M = s.lands[i];
+                if (M.blight === 0 && dist[id][M.id] < near) near = dist[id][M.id];
+            }
+            away = 1 + near;
+        }
+        const score = away * 100 + presenceTotal(L) * 10 + L.dahan.length;
+        if (score < bestScore || (score === bestScore && id < best)) {
+            best = id;
+            bestScore = score;
+        }
+    }
+    return best;
+}
 
 export function removeBlight(ctx, id, n = 1) {
     const { s } = ctx;
@@ -293,8 +316,8 @@ export function checkVictory(ctx) {
     const { s } = ctx;
     if (s.result) return;
     const tl = terrorLevel(s);
-    const all = s.lands.flatMap(L => L.inv);
-    const ok = tl === 1 ? all.length === 0 : tl === 2 ? !all.some(i => i.k !== 'E') : !all.some(i => i.k === 'C');
+    const remains = tl === 1 ? () => true : tl === 2 ? (i) => i.k !== 'E' : (i) => i.k === 'C';
+    const ok = !s.lands.some(L => L.inv.some(remains));
     if (ok) endGame(ctx, true, 'terror');
 }
 
@@ -442,65 +465,76 @@ const pushable = (L, kinds) => kinds.some(k => (k === 'D' ? L.dahan.length > 0 :
 
 // ---- 力を使う ----
 
-// 力の効果に渡す道具
+// 力の効果に渡す道具。CPU の先読みが力を使うたびに作るので、関数は作り直さず、型に持たせる（h.名前() の形で呼ぶ）
+class Helpers {
+    constructor(ctx, seat, land, target, dest) {
+        this.ctx = ctx;
+        this.seat = seat;
+        this.land = land;
+        this.target = target;
+        this.chosen = dest;
+        this.elements = null;
+    }
+
+    get s() { return this.ctx.s; }
+    get L() { return this.s.lands[this.land]; }
+    get dest() { return this.chosen ?? autoDest(this.s, this.land); }
+    at(id) { return this.s.lands[id]; }
+    // 元素は、使い始めたときの数
+    has(need) { return meets(this.elements, need); }
+    fear(n) { return fear(this.ctx, n); }
+    damage(n) { return damageInvaders(this.ctx, this.land, n); }
+    damageAt(id, n) { return damageInvaders(this.ctx, id, n); }
+    damageEach(n) {
+        const L = this.L;
+        [...L.inv].forEach(p => {
+            if (!L.inv.includes(p)) return;
+            if (p.hp <= n) destroyPiece(this.ctx, L, p);
+            else p.hp -= n;
+        });
+    }
+    destroy(k, count) { return destroyKind(this.ctx, this.land, k, count); }
+    destroyBuildings(count) {
+        let left = count;
+        left -= destroyKind(this.ctx, this.land, 'C', left);
+        destroyKind(this.ctx, this.land, 'T', left);
+    }
+    push(kinds, max) { return pushPieces(this.ctx, this.land, kinds, max, this.dest); }
+    gather(kinds, max) { return gatherPieces(this.ctx, this.land, kinds, max); }
+    defend(n) { this.L.defend += n; }
+    addDahan(n) { for (let i = 0; i < n; i++) this.L.dahan.push(DAHAN_HEALTH); }
+    removeBlight(n) { return removeBlight(this.ctx, this.land, n); }
+    flag(name) { this.L.flags[name] = true; }
+    replace(from, to) {
+        const L = this.L;
+        const i = L.inv.findIndex(p => p.k === from);
+        if (i < 0) return false;
+        L.inv[i] = { k: to, hp: INVADER_HEALTH[to] };
+        return true;
+    }
+    adjacent() { return [...this.L.adj]; }
+    sameBoardCoastal() { return this.s.lands.filter(L => L.board === this.L.board && L.coastal && L.id !== this.land).map(L => L.id); }
+    gainEnergy(who, n) { this.s.spirits[who].energy += n; }
+    playedCount(who) { return this.s.spirits[who].played.length; }
+    grantSwift(who, n) { this.s.spirits[who].swift += n; }
+    grantRepeat(who, cost) {
+        const sp = this.s.spirits[who];
+        sp.repeat = { cost: Math.max(cost, sp.repeat?.cost ?? 0), used: false };
+    }
+    spiritPush(who) {
+        const lands = this.s.lands.filter(L => L.presence[who] > 0 && pushable(L, ['T', 'E']))
+            .sort((a, b) => b.inv.length - a.inv.length || a.id - b.id);
+        if (!lands.length) return;
+        const from = lands[0].id;
+        const to = autoDest(this.s, from);
+        pushPieces(this.ctx, from, ['T'], 1, to);
+        pushPieces(this.ctx, from, ['E'], 1, to);
+    }
+}
+
 function helpers(ctx, { seat, land, target, dest }) {
-    const { s } = ctx;
-    const el = elementsOf(s, seat);
-    const h = {
-        seat, target, land,
-        get L() { return s.lands[land]; },
-        get dest() { return dest ?? autoDest(s, land); },
-        at: (id) => s.lands[id],
-        has: (need) => meets(el, need),
-        fear: (n) => fear(ctx, n),
-        damage: (n) => damageInvaders(ctx, land, n),
-        damageAt: (id, n) => damageInvaders(ctx, id, n),
-        damageEach: (n) => {
-            const L = s.lands[land];
-            [...L.inv].forEach(p => {
-                if (!L.inv.includes(p)) return;
-                if (p.hp <= n) destroyPiece(ctx, L, p);
-                else p.hp -= n;
-            });
-        },
-        destroy: (k, count) => destroyKind(ctx, land, k, count),
-        destroyBuildings: (count) => {
-            let left = count;
-            left -= destroyKind(ctx, land, 'C', left);
-            destroyKind(ctx, land, 'T', left);
-        },
-        push: (kinds, max) => pushPieces(ctx, land, kinds, max, h.dest),
-        gather: (kinds, max) => gatherPieces(ctx, land, kinds, max),
-        defend: (n) => { s.lands[land].defend += n; },
-        addDahan: (n) => { for (let i = 0; i < n; i++) s.lands[land].dahan.push(DAHAN_HEALTH); },
-        removeBlight: (n) => removeBlight(ctx, land, n),
-        flag: (name) => { s.lands[land].flags[name] = true; },
-        replace: (from, to) => {
-            const L = s.lands[land];
-            const i = L.inv.findIndex(p => p.k === from);
-            if (i < 0) return false;
-            L.inv[i] = { k: to, hp: INVADER_HEALTH[to] };
-            return true;
-        },
-        adjacent: () => [...s.lands[land].adj],
-        sameBoardCoastal: () => s.lands.filter(L => L.board === s.lands[land].board && L.coastal && L.id !== land).map(L => L.id),
-        gainEnergy: (who, n) => { s.spirits[who].energy += n; },
-        playedCount: (who) => s.spirits[who].played.length,
-        grantSwift: (who, n) => { s.spirits[who].swift += n; },
-        grantRepeat: (who, cost) => {
-            const sp = s.spirits[who];
-            sp.repeat = { cost: Math.max(cost, sp.repeat?.cost ?? 0), used: false };
-        },
-        spiritPush: (who) => {
-            const lands = s.lands.filter(L => L.presence[who] > 0 && pushable(L, ['T', 'E']))
-                .sort((a, b) => b.inv.length - a.inv.length || a.id - b.id);
-            if (!lands.length) return;
-            const from = lands[0].id;
-            const to = autoDest(s, from);
-            pushPieces(ctx, from, ['T'], 1, to);
-            pushPieces(ctx, from, ['E'], 1, to);
-        }
-    };
+    const h = new Helpers(ctx, seat, land, target, dest);
+    h.elements = elementsOf(ctx.s, seat);
     return h;
 }
 
@@ -613,21 +647,20 @@ export function ravage(ctx, cardId) {
         const damage = L.inv.reduce((a, p) => a + INVADER_DAMAGE[p.k], 0);
         const vitality = s.spirits.some((sp, seat) => sp.key === 'earth' && isSacred(s, seat, L)) ? 3 : 0;
         const dealt = Math.max(0, damage - L.defend - vitality);
-        const parts = [`${dealt}ダメージ`];
-        ctx.event({ type: 'ravage', land: L.id, damage: dealt });
-        if (dealt >= 2) {
-            parts.push('荒廃');
+        if (!ctx.quiet) {
+            ctx.event({ type: 'ravage', land: L.id, damage: dealt });
+            const parts = dealt >= 2 ? [`${dealt}ダメージ`, '荒廃'] : [`${dealt}ダメージ`];
             ctx.log(`${landName(s, L.id)} が荒らされた（${parts.join('・')}）`, 'invader');
-            addBlight(ctx, L.id);
-        } else ctx.log(`${landName(s, L.id)} が荒らされた（${parts.join('・')}）`, 'invader');
+        }
+        if (dealt >= 2) addBlight(ctx, L.id);
         if (s.result) return;
         if (dealt > 0 && !L.flags.dahanSafe) {
             const killed = killDahan(ctx, L, dealt);
-            if (killed) ctx.log(`${landName(s, L.id)} のダハンが${killed}体倒れた`, 'invader');
+            if (killed && !ctx.quiet) ctx.log(`${landName(s, L.id)} のダハンが${killed}体倒れた`, 'invader');
         }
         if (L.dahan.length && L.inv.length) {
             const killed = damageInvaders(ctx, L.id, L.dahan.length * DAHAN_DAMAGE);
-            ctx.log(`${landName(s, L.id)} でダハンが反撃した${killed.length ? `（${killed.map(k => INVADER_NAMES[k]).join('・')}を倒した）` : ''}`, 'dahan');
+            if (!ctx.quiet) ctx.log(`${landName(s, L.id)} でダハンが反撃した${killed.length ? `（${killed.map(k => INVADER_NAMES[k]).join('・')}を倒した）` : ''}`, 'dahan');
         }
     });
 }
@@ -639,6 +672,7 @@ export function build(ctx, cardId) {
         if (!matchesCard(s, L, cardId) || !L.inv.length || L.flags.skipAll || L.flags.skipBuild) return;
         const k = countInv(L, 'T') > countInv(L, 'C') ? 'C' : 'T';
         L.inv.push({ k, hp: INVADER_HEALTH[k] });
+        if (ctx.quiet) return;
         ctx.event({ type: 'build', land: L.id, k });
         ctx.log(`${landName(s, L.id)} に${INVADER_NAMES[k]}が建った`, 'invader');
     });

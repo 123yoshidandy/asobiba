@@ -31,11 +31,19 @@ export const TUNING = {
 // 状態の写し（CPU の先読み用。structuredClone より速い）
 // 先読みは写しをたくさん作るので、項目を並べて書く（広げて写す `...` は遅い）。状態に項目を足したら、ここにも足す
 export function cloneState(s) {
-    const lands = s.lands.map(L => ({
-        id: L.id, board: L.board, num: L.num, terrain: L.terrain, coastal: L.coastal, adj: L.adj,
-        inv: L.inv.map(p => ({ k: p.k, hp: p.hp })), dahan: L.dahan.slice(), blight: L.blight,
-        presence: L.presence.slice(), defend: L.defend, flags: { ...L.flags }
-    }));
+    const lands = new Array(s.lands.length);
+    for (let i = 0; i < lands.length; i++) {
+        const L = s.lands[i];
+        const inv = new Array(L.inv.length);
+        for (let j = 0; j < inv.length; j++) inv[j] = { k: L.inv[j].k, hp: L.inv[j].hp };
+        // 印はたいてい空なので、あるときだけ写す
+        const flags = {};
+        for (const key in L.flags) flags[key] = L.flags[key];
+        lands[i] = {
+            id: L.id, board: L.board, num: L.num, terrain: L.terrain, coastal: L.coastal, adj: L.adj,
+            inv, dahan: L.dahan.slice(), blight: L.blight, presence: L.presence.slice(), defend: L.defend, flags
+        };
+    }
     const spirits = s.spirits.map(sp => ({
         key: sp.key, seat: sp.seat, energy: sp.energy,
         hand: sp.hand.slice(), discard: sp.discard.slice(), played: sp.played.slice(), forgotten: sp.forgotten, used: sp.used.slice(),
@@ -117,7 +125,9 @@ function interesting(s, id) {
 
 // 力の手の候補 { command, gain }
 export function powerMoves(s, seat) {
-    const base = evaluate(s);
+    // 今の良さは、試す手があるときだけ測る
+    let base;
+    const before = () => (base ??= evaluate(s));
     const moves = [];
     availablePowers(s, seat).forEach(({ power, swift }) => {
         const info = powerInfo(s, seat, power);
@@ -127,7 +137,7 @@ export function powerMoves(s, seat) {
                 const t = cloneState(s);
                 const command = { type: 'power', power, spirit };
                 applyPower(silent(t), seat, command, info, swift);
-                moves.push({ command, swift, gain: judge(t) - base + spiritBonus(s, seat, info, spirit) });
+                moves.push({ command, swift, gain: judge(t) - before() + spiritBonus(s, seat, info, spirit) });
             });
             return;
         }
@@ -139,7 +149,7 @@ export function powerMoves(s, seat) {
                 const t = cloneState(s);
                 const command = { type: 'power', power, land, ...(dest !== undefined ? { dest } : {}) };
                 applyPower(silent(t), seat, command, info, swift, extra);
-                moves.push({ command, swift, extra, gain: judge(t) - base });
+                moves.push({ command, swift, extra, gain: judge(t) - before() });
             });
         });
     });
