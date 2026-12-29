@@ -4,25 +4,28 @@
  * - ゲームの乱数は使わない。判断の揺れには、シードと手数と席から作った別の乱数を使う（記録の再現がずれないように）
  *
  * 出す札の選び方（K・9・4 は、合計がいくつでも出せる「切り札」。10は合計が10以上なら -10 でも出せる）
- * - つよい：出したあとの合計で、次の人が出せる札を持っていない確率（見えていない札から見積もる）を高く、
+ * - つよい：見えていない札を配り直し、出し方ごとに最後の1人になるまで試し打ちして選ぶ（search.js）。下の見積もりの点も少し足して比べる
+ * - ヒント：試し打ちをせず、点の見積もりで選ぶ。出したあとの合計で、次の人が出せる札を持っていない確率（見えていない札から見積もる）を高く、
  *   自分が次の番に出せなくなる確率を低くする。切り札は温存し、次の人を脱落させられるときに使う。
  *   残りが2人で、相手を脱落させる手があれば、必ず選ぶ
  * - ふつう：切り札（K・9・4）と10は、ほかに出せる札があれば温存する。半分は、合計がいちばん低くなる出し方を選ぶ
  * - やさしい：始めたばかりの人のような打ち方。切り札（4・9、次に K）を先に使ってしまい、残りは足す数の小さい札から出す
  *   （大きい札が手に残り、合計が上がると出せなくなる）。1割は、ふつうと同じ
- *
- * ヒントは、つよいの決め方で選ぶ（選んだ強さに左右されない）
+ *   （ヒントは、選んだ強さに左右されない）
  */
 
 import { DECK, LIMIT, isPlayable, isReverse, deltasOf, rankOf } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
+import { choose } from './search.js';
 
 export const PROFILES = {
     easy: { poor: 0.9 }, // 9割はへたな手（poor）、1割はふつう（normal）で選ぶ
     normal: { kind: 'normal' },
-    strong: { kind: 'strong' },
+    // search：試し打ちの回数の合計・最初に全部の候補に使う割合・残す候補の数・打ち方の揺れ・打ち切る手数・長く残ることの加点・手の点を足す重み
+    strong: { kind: 'strong', search: { rollouts: 8000, first: 0.4, keepers: 3, noise: 0.1, steps: 400, place: 0.2, prior: 0.0003 } },
+    hint: { kind: 'strong' }, // ヒントの決め方（試し打ちをしない。選べる強さではない）
     random: { kind: 'random' } // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
 };
 
@@ -59,7 +62,7 @@ export function optionsOf(hand, total) {
     return hand.flatMap(card => deltasOf(card, total).map(delta => ({ card, delta })));
 }
 
-// ---- つよいの見積もり ----
+// ---- 点の見積もり（つよいの試し打ちに足す値と、ヒント） ----
 
 // 見えていない札（自分の手札と、捨て札（場に出た札・脱落した人の手札）以外）
 export function unseenCards(view) {
@@ -112,8 +115,15 @@ function scoreOption(view, { card, delta }, pool) {
     return WEIGHTS.kill * kill - WEIGHTS.stuck * stuck + WEIGHTS.keep * trumps + WEIGHTS.keep * 0.3 * playableRest - WEIGHTS.low * after;
 }
 
-function decideStrong(view, options, random) {
+function decideStrong(view, options, random, search) {
     const pool = unseenCards(view);
+    // 同じ数字で同じ足し方の出し方は、1つにまとめて試し打ちする
+    if (search) {
+        const distinct = options.filter((o, i) => options.findIndex(p => rankOf(p.card) === rankOf(o.card) && p.delta === o.delta) === i);
+        if (distinct.length === 1) return distinct[0];
+        const priors = distinct.map(option => search.prior * scoreOption(view, option, pool));
+        return distinct[choose(view, distinct, priors, random, search)];
+    }
     let best = null;
     options.forEach(option => {
         const score = scoreOption(view, option, pool) + random() * 0.01;
@@ -150,7 +160,7 @@ export function decide(view, random, profile = PROFILES.normal) {
     const options = optionsOf(view.hand, view.total);
     if (options.length === 0) return null;
     const chosen = resolve(profile, random);
-    const choice = chosen.kind === 'strong' ? decideStrong(view, options, random)
+    const choice = chosen.kind === 'strong' ? decideStrong(view, options, random, chosen.search)
         : chosen.kind === 'normal' ? decideNormal(view, options, random)
             : chosen.kind === 'poor' ? decidePoor(view, options)
             : decideRandom(view, options, random);
@@ -181,9 +191,9 @@ export function runCpuStep(game, seat, profile = PROFILES.normal) {
     return first ? game.applyCommand(seat, { type: 'play', card: first.card, delta: first.delta }) : false;
 }
 
-// ヒント：自分の番に、CPU（つよいの決め方）が選ぶ手を返す。その席から見えることだけで決める
+// ヒント：自分の番に、点の見積もりで選ぶ手を返す。その席から見えることだけで決める
 // 状態は変えず、ゲームの乱数も使わないので、記録の再現に影響しない
 export function suggest(game, seat) {
     if (game.isOver() || !game.actors().includes(seat)) return null;
-    return chooseCpuCommand(game, seat, PROFILES.strong);
+    return chooseCpuCommand(game, seat, PROFILES.hint);
 }

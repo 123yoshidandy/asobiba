@@ -23,7 +23,7 @@ describe('強さ', () => {
     it('やさしい < ふつう < つよい（2人で対戦して、勝ちの割合で比べる）', () => {
         const games = 1500;
         const rate = (r) => r.wins[0] / r.finished;
-        const strongVsNormal = runMatches({ games, profiles: ['strong', 'normal'] });
+        const strongVsNormal = runMatches({ games: 150, profiles: ['strong', 'normal'] }); // 試し打ちは重いので少なめ
         const normalVsEasy = runMatches({ games, profiles: ['normal', 'easy'] });
         expect(strongVsNormal.stuck + normalVsEasy.stuck).toBe(0);
         expect(rate(strongVsNormal)).toBeGreaterThan(0.55);
@@ -41,9 +41,27 @@ describe('CPU の決め方', () => {
         expect(snapshot(game)).toBe(before);
     });
 
+    it('つよいは、ほかの人の手札と山札の並びが違っても、手が変わらない', () => {
+        const game = new Game(players(4, true), { seed: 8 });
+        for (let i = 0; i < 40 && !game.isOver(); i++) {
+            const seat = game.turn;
+            const before = chooseCpuCommand(game, seat, PROFILES.strong);
+            const others = game.players.filter(p => p.id !== seat);
+            const hands = others.map(p => p.hand);
+            const { drawPile } = game;
+            const pool = [...drawPile, ...hands.flat()].reverse();
+            others.forEach(p => { p.hand = pool.splice(0, p.hand.length); });
+            game.drawPile = pool;
+            expect(chooseCpuCommand(game, seat, PROFILES.strong)).toEqual(before);
+            others.forEach((p, k) => { p.hand = hands[k]; });
+            game.drawPile = drawPile;
+            runCpuStep(game, seat, PROFILES.strong);
+        }
+    });
+
     it('どの強さでも、出せる手だけを選ぶ', () => {
         ['easy', 'normal', 'strong', 'random'].forEach(level => {
-            for (let seed = 1; seed <= 20; seed++) {
+            for (let seed = 1; seed <= (level === 'strong' ? 3 : 20); seed++) {
                 const game = new Game(players(4, true), { seed });
                 for (let i = 0; i < 400 && !game.isOver(); i++) {
                     const seat = cpuActors(game)[0];
@@ -110,11 +128,11 @@ describe('CPU の決め方', () => {
 });
 
 describe('ヒント', () => {
-    it('suggest は、つよいの手を返し、状態を変えない', () => {
+    it('suggest は、点の見積もりの手を返し、状態を変えない', () => {
         const game = makeGame(5, 3);
         const before = snapshot(game);
         const hint = suggest(game, game.turn);
-        expect(hint).toEqual(chooseCpuCommand(game, game.turn, PROFILES.strong));
+        expect(hint).toEqual(chooseCpuCommand(game, game.turn, PROFILES.hint));
         expect(snapshot(game)).toBe(before);
     });
 });
