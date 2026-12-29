@@ -2,25 +2,25 @@
  * CPU の手を決める（DOM に依存しない）
  * - 見るのは、その席のビューだけ（相手の手札と山の中身はのぞかない）
  * - ゲームの乱数は使わない。判断の揺れには、シードと手数と席から作った別の乱数を使う（記録の再現がずれないように）
- * - strong（つよい）：役の見込みで選ぶ
- *   - 自分の役の見込み（できた役の点と、あと何枚かで重みを付けた点）から、相手の見込みを引いた差が、一番大きくなる手を選ぶ
+ * - strong（つよい）：相手の手札と山を、見えていない札から何通りも配り直し、候補の手ごとに、その回の終わりまで試し打ちして選ぶ
+ *   - こいこいか勝負かも、試し打ちで決める。残りの回が少ないほど、点の差より勝ち負けを重く見る
+ *   - 試し打ちの平均に、役の見込みの点を足す：自分の役の見込み（できた役の点と、あと何枚かで重みを付けた点）から、相手の見込みを引いた差が、一番大きくなる手を選ぶ
  *     （自分が取れば相手の役がつぶれる札も、これで高くなる）
  *   - 場に置く札は、相手に取られたときの損が小さいもの（同じ月の残りが見えている札は安全）
- *   - こいこいは、7点未満で、手札が3枚以上あり、自分にあと1枚の役があり、相手の見込みが小さいときだけ
  * - normal（ふつう）：札の種類の値打ち（光 > タネ・短冊 > カス）だけで選び、ときどきでたらめに選ぶ。こいこいは手札が多ければする
  * - easy（やさしい）：ほとんどでたらめに選び、15% だけふつうの決め方で選ぶ
  */
 
 import { kindOf, monthOf, DECK } from './cards.js';
-import { calcYaku, reachYaku, HIKARI, RAIN, INOSHIKACHO, AKATAN, AOTAN, HANAMI, TSUKIMI, COUNT_NEED, DOUBLE_FROM } from './yaku.js';
+import { basePoints, finalPoints, HIKARI, RAIN, INOSHIKACHO, AKATAN, AOTAN, HANAMI, TSUKIMI, COUNT_NEED, DOUBLE_FROM } from './yaku.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
     easy: { sensible: 0.15 }, // 85% はでたらめ（random）、15% はふつう（normal）で選ぶ
-    normal: { aware: false, blunder: 0.22 },
-    strong: { aware: true, blunder: 0 },
+    normal: { blunder: 0.22 },
+    strong: { blunder: 0, search: true },
     random: { random: true } // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
 };
 
@@ -108,8 +108,9 @@ export function decide(view, random, profile = PROFILES.normal) {
     const legal = view.legal;
     if (legal.length === 0) return null;
     if (p.random || (p.blunder && random() < p.blunder)) return legal[Math.floor(random() * legal.length)];
-    if (view.phase === 'koi') return { type: 'koi', call: p.aware ? wantsKoi(view) : view.hand.length >= 4 };
-    const scored = legal.map(move => ({ move, score: (p.aware ? awareScore : simpleScore)(view, move) + random() * 0.01 }));
+    if (p.search && legal.length > 1) return searchMove(view, random, p);
+    if (view.phase === 'koi') return { type: 'koi', call: view.hand.length >= 4 };
+    const scored = legal.map(move => ({ move, score: simpleScore(view, move) + random() * 0.01 }));
     return scored.reduce((best, entry) => (entry.score > best.score ? entry : best)).move;
 }
 
@@ -149,14 +150,138 @@ function awareScore(view, move) {
     return -risk * (loss + KIND_VALUE[kindOf(card)] * 0.3) + mates * 0.25 * (1 - risk);
 }
 
-// つよいのこいこい：相手が先に上がる見込みが小さく、自分にまだ伸びがあるときだけ
-function wantsKoi(view) {
-    const me = view.players[view.you];
-    const opp = view.players[1 - view.you];
-    const options = { sake: view.sake };
-    const base = calcYaku(me.captured, options).reduce((sum, yaku) => sum + yaku.points, 0);
-    if (base >= DOUBLE_FROM || opp.koi > 0 || view.hand.length < 3) return false;
-    if (reachYaku(opp.captured, me.captured, options).length > 0) return false;
-    if (potential(opp.captured, me.captured, view.sake) > 1.6) return false;
-    return reachYaku(me.captured, opp.captured, options).length > 0;
+// ---- つよい：見えていない札を配り直して、その回の終わりまで試し打ちする ----
+
+// 試し打ちの回数（1手ぶんの合計。打ち切りは時間でなく数で）
+const PLAYOUTS = 600;
+
+// 試し打ちで使う、札1枚の値打ち
+const WORTH = DECK.map(id => {
+    if (HIKARI.includes(id)) return id === RAIN ? 3 : 4.5;
+    if (HANAMI.includes(id) || TSUKIMI.includes(id)) return 4.5;
+    if (INOSHIKACHO.includes(id) || AKATAN.includes(id) || AOTAN.includes(id)) return 2.8;
+    return kindOf(id) === 'kasu' ? 1 : 1.8;
+});
+
+function searchMove(view, random, profile) {
+    const legal = view.legal;
+    const me = view.you;
+    const foe = 1 - me;
+    const known = new Set([...view.hand, ...view.field, ...view.players.flatMap(p => p.captured)]);
+    if (view.pending) known.add(view.pending.card);
+    const unseen = DECK.filter(id => !known.has(id));
+    const foeCount = view.players[foe].handCount;
+    const lead = view.players[me].score - view.players[foe].score;
+    // 残りの回が少ないほど、点の差より勝ち負けを重く見る
+    const scale = 6 * Math.sqrt(view.rounds - view.round + 0.3);
+    const utility = (gain) => Math.tanh((lead + gain) / scale) * scale;
+    const totals = legal.map(() => 0);
+    const games = Math.max(8, Math.ceil(PLAYOUTS / legal.length));
+    for (let k = 0; k < games; k++) {
+        const cards = shuffled(unseen, random);
+        legal.forEach((move, i) => {
+            const state = {
+                sake: view.sake,
+                hands: me === 0 ? [[...view.hand], cards.slice(0, foeCount)] : [cards.slice(0, foeCount), [...view.hand]],
+                stock: cards.slice(foeCount),
+                field: [...view.field],
+                captured: view.players.map(p => [...p.captured]),
+                koi: view.players.map(p => p.koi),
+                // こいこいをした人は、今の点を超えると次の役になる
+                baseline: view.players.map(p => (p.koi > 0 ? basePoints(p.captured, view) : 0))
+            };
+            totals[i] += utility(playOutRound(state, view, me, move));
+        });
+    }
+    const prior = (move) => (view.phase === 'koi' ? 0 : awareScore(view, move));
+    const scored = legal.map((move, i) => ({ move, score: totals[i] / games + prior(move) + random() * 0.001 }));
+    return scored.reduce((best, entry) => (entry.score > best.score ? entry : best)).move;
+}
+
+function shuffled(cards, random) {
+    const list = [...cards];
+    for (let i = list.length - 1; i > 0; i--) {
+        const j = Math.floor(random() * (i + 1));
+        [list[i], list[j]] = [list[j], list[i]];
+    }
+    return list;
+}
+
+// move を打ったあと、回の終わりまで進める。返す値は me から見た点の差
+function playOutRound(state, view, me, move) {
+    let seat = me;
+    if (move.type === 'koi') {
+        if (!move.call) return roundScore(state, me, me);
+        state.koi[seat]++;
+        state.baseline[seat] = basePoints(state.captured[seat], state);
+        seat = 1 - seat;
+        if (state.hands[seat].length === 0) return 0;
+    } else {
+        if (move.type === 'play') {
+            const hand = state.hands[seat];
+            hand.splice(hand.indexOf(move.card), 1);
+            put(state, seat, move.card, move.target);
+            put(state, seat, state.stock.pop(), null);
+        } else put(state, seat, view.pending.card, move.target);
+        const end = settle(state, seat, me);
+        if (end !== null) return end;
+        seat = 1 - seat;
+    }
+    for (;;) {
+        const hand = state.hands[seat];
+        if (hand.length === 0) return 0;
+        const card = throwCard(state, hand);
+        hand.splice(hand.indexOf(card), 1);
+        put(state, seat, card, null);
+        put(state, seat, state.stock.pop(), null);
+        const end = settle(state, seat, me);
+        if (end !== null) return end;
+        seat = 1 - seat;
+    }
+}
+
+// 試し打ちの手：取れる値打ちが大きい札。取れなければ安い札を置く
+function throwCard(state, hand) {
+    let top = -Infinity;
+    let chosen = hand[0];
+    for (const card of hand) {
+        let best = 0;
+        for (const other of state.field) if (monthOf(other) === monthOf(card) && WORTH[other] > best) best = WORTH[other];
+        const score = best > 0 ? 10 + best + WORTH[card] : -WORTH[card];
+        if (score > top) {
+            top = score;
+            chosen = card;
+        }
+    }
+    return chosen;
+}
+
+// 札を場に合わせる（2枚あるときは、target。なければ値打ちの高いほう）
+function put(state, seat, card, target) {
+    const matches = state.field.filter(other => monthOf(other) === monthOf(card));
+    if (matches.length === 0) {
+        state.field.push(card);
+        return;
+    }
+    const took = matches.length === 2 ? [target ?? (WORTH[matches[0]] >= WORTH[matches[1]] ? matches[0] : matches[1])] : matches;
+    state.field = state.field.filter(other => !took.includes(other));
+    state.captured[seat].push(card, ...took);
+}
+
+// 手番の終わりに役が増えていたら、こいこいか勝負かを決める。回が終われば点の差、続くなら null
+function settle(state, seat, me) {
+    const base = basePoints(state.captured[seat], state);
+    if (base <= state.baseline[seat]) return null;
+    const other = 1 - seat;
+    if (state.hands[seat].length >= 3 && base < DOUBLE_FROM && state.koi[other] === 0 && basePoints(state.captured[other], state) === 0) {
+        state.baseline[seat] = base;
+        state.koi[seat]++;
+        return null;
+    }
+    return roundScore(state, seat, me);
+}
+
+function roundScore(state, winner, me) {
+    const { points } = finalPoints(basePoints(state.captured[winner], state), state.koi[1 - winner] > 0);
+    return winner === me ? points : -points;
 }

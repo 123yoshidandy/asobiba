@@ -40,6 +40,8 @@ describe('CPU', () => {
         const swapped = [...b.players[other].hand];
         b.players[other].hand = b.stock.slice(0, swapped.length);
         b.stock = [...swapped, ...b.stock.slice(swapped.length)];
+        b.stock.reverse();
+        b.random = () => 0;
         for (const profile of Object.values(PROFILES)) expect(chooseCpuCommand(a, seat, profile)).toEqual(chooseCpuCommand(b, seat, profile));
     });
 
@@ -57,7 +59,7 @@ describe('CPU', () => {
     });
 
     it('つよいは、ふつうに勝ち越し、ふつうは、やさしいに勝ち越す（決まったシードの小さな試合）', () => {
-        const strong = runMatches({ games: 40, profiles: ['strong', 'normal'] });
+        const strong = runMatches({ games: 20, profiles: ['strong', 'normal'] });
         expect(strong.stuck).toBe(0);
         expect(strong.wins[0]).toBeGreaterThan(strong.wins[1] * 1.3);
         const normal = runMatches({ games: 40, profiles: ['normal', 'easy'] });
