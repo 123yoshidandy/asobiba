@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { chooseCommand, normalizeLevel } from '../public/js/cpu-player.js';
+import { chooseCommand, normalizeLevel, TUNING, STRONG_TUNING } from '../public/js/cpu-player.js';
 import { createGameView } from '../public/js/game-view.js';
 import { cellOf } from '../public/js/board.js';
 import { playMatch, runMatches, MAX_STEPS } from '../scripts/cpu-match.mjs';
@@ -81,5 +81,13 @@ describe('CPU の判断', () => {
         expect(command.type).toBe('goals');
         expect(new Set(command.pick).size).toBe(3);
         expect(game.applyCommand(1, command)).toBe(true);
+    });
+});
+
+describe('重み', () => {
+    it('つよいだけの重みを持ち、ふつうとヒントの重みは変えない', () => {
+        expect(TUNING).toEqual({ buttonHope: 0.55, catHope: 0.5, goalBase: 0.12, goalGrow: 0.9, rainbow: 0.5, keep: 0.8 });
+        expect(STRONG_TUNING).toMatchObject({ goalBase: 0.12, rainbow: 0.5, keep: 0.8, deepTake: 0.5 });
+        expect(STRONG_TUNING.buttonHope).toBeGreaterThan(TUNING.buttonHope);
     });
 });

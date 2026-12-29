@@ -29,6 +29,9 @@ const EASY_SENSIBLE = 0.15;
 export const normalizeLevel = createNormalizeLevel();
 // 見込みの重み（scripts で比べて決めた。README を参照）
 export const TUNING = { buttonHope: 0.55, catHope: 0.5, goalBase: 0.12, goalGrow: 0.9, rainbow: 0.5, keep: 0.8 };
+// つよい だけの重み。目標の見込みは控えめに、ボタンと猫の見込みは大きめに見る
+// deepTake：取るときに、その次に市場の残りから取れる1枚まで見て、手札の伸びを比べる割合
+export const STRONG_TUNING = { ...TUNING, buttonHope: 0.85, catHope: 0.7, goalGrow: 0.6, deepTake: 0.5 };
 // 手の評価に足す揺れ（点）。ふつうは大きめにして、ときどき次善の手を選ぶ。ヒントは CPU の強さによらず小さいまま
 export const NOISE = { hint: 0.01, normal: 3, strong: 0.01 };
 const EASE = { aabbcd: 0.9, aaabbc: 0.8, aabbcc: 0.7, diff: 0.55, aaabbb: 0.55, aaaabb: 0.5 };
@@ -125,7 +128,7 @@ function feasible(values, spot, counts) {
 }
 
 // キルトの値（今の点＋見込み）。player：{ board, quilt, goals, buttons, rainbow, cats }
-export function estimate(player, cats) {
+export function estimate(player, cats, w = TUNING) {
     let value = player.buttons.length * BUTTON_POINTS + (player.rainbow ? RAINBOW_POINTS : 0)
         + player.cats.reduce((s, c) => s + CATS[c.cat].points, 0);
     const filled = loadPatches(player);
@@ -136,11 +139,11 @@ export function estimate(player, cats) {
         if (seen[cell] || colorAt[cell] < 0) continue;
         const g = collect(colorAt, cell);
         if (g.length >= 3 || holds(g, player.buttons) || onlyBorder(g)) continue;
-        if (emptyAround(player.quilt, g) >= 3 - g.length) value += BUTTON_POINTS * (g.length / 3) ** 2 * TUNING.buttonHope * (1 - late * 0.5);
+        if (emptyAround(player.quilt, g) >= 3 - g.length) value += BUTTON_POINTS * (g.length / 3) ** 2 * w.buttonHope * (1 - late * 0.5);
     }
     if (!player.rainbow) {
         const kinds = new Set(player.buttons.map(b => b.color)).size;
-        value += RAINBOW_POINTS * (kinds / COLORS.length) ** 2 * TUNING.rainbow;
+        value += RAINBOW_POINTS * (kinds / COLORS.length) ** 2 * w.rainbow;
     }
     // 猫の見込み
     seen.fill(0);
@@ -153,7 +156,7 @@ export function estimate(player, cats) {
         const need = CATS[cat.id].size;
         if (catFits(cat.id, g)) continue;
         if (emptyAround(player.quilt, g) >= Math.max(1, need - g.length)) {
-            value += CATS[cat.id].points * Math.min(1, g.length / need) ** 2 * TUNING.catHope * (1 - late * 0.6);
+            value += CATS[cat.id].points * Math.min(1, g.length / need) ** 2 * w.catHope * (1 - late * 0.6);
         }
     }
     // 目標の見込み
@@ -165,7 +168,7 @@ export function estimate(player, cats) {
         const done = around / 6;
         const chance = (values) => {
             if (!feasible(values, spot, goal.counts)) return 0;
-            return done === 1 ? 1 : TUNING.goalBase + TUNING.goalGrow * done ** 2;
+            return done === 1 ? 1 : w.goalBase + w.goalGrow * done ** 2;
         };
         const pc = chance(colorAt);
         const pp = chance(patternAt);
@@ -188,10 +191,10 @@ export function afterPlace(player, cats, tileId, cell) {
 const openCells = (player) => OPEN_CELLS.filter(c => player.quilt[c] == null);
 
 // いちばんよい置き場とその値
-function bestCell(player, cats, tileId) {
+function bestCell(player, cats, tileId, w) {
     let best = null;
     openCells(player).forEach(cell => {
-        const v = estimate(afterPlace(player, cats, tileId, cell), cats);
+        const v = estimate(afterPlace(player, cats, tileId, cell), cats, w);
         if (!best || v > best.value) best = { cell, value: v };
     });
     return best;
@@ -240,14 +243,14 @@ function chooseEasy(view, rand) {
 }
 
 // つよい：置いたあと、市場から取る1枚（見えている）まで含めて、次の手番の値を見る
-function nextTurnValue(me, cats, afterPlayer, kept, market) {
+function nextTurnValue(cats, afterPlayer, kept, market, w) {
     let best = -Infinity;
     // この呼び出しの中だけで覚える。同じ柄（色と模様）は、置き場も値も同じ
     const firsts = new Map();
     const bestFirst = (tileId) => {
         const patch = TILES[tileId];
         const key = `${patch.color}/${patch.pattern}`;
-        if (!firsts.has(key)) firsts.set(key, bestCell(afterPlayer, cats, tileId));
+        if (!firsts.has(key)) firsts.set(key, bestCell(afterPlayer, cats, tileId, w));
         return firsts.get(key);
     };
     market.forEach((tileId) => {
@@ -258,8 +261,8 @@ function nextTurnValue(me, cats, afterPlayer, kept, market) {
             if (!b) return;
             let value = b.value;
             if (second != null) {
-                const c = bestCell(afterPlace(afterPlayer, cats, first, b.cell), cats, second);
-                if (c) value += TUNING.keep * (c.value - b.value);
+                const c = bestCell(afterPlace(afterPlayer, cats, first, b.cell), cats, second, w);
+                if (c) value += w.keep * (c.value - b.value);
             }
             best = Math.max(best, value);
         });
@@ -277,6 +280,7 @@ export function chooseCommand(view, level = 'normal', rand = viewRandom(view)) {
 
 function decide(view, level, rand) {
     const seat = view.you;
+    const w = level === 'strong' ? STRONG_TUNING : TUNING;
     const noise = NOISE[level] ?? NOISE.normal;
     const me = view.players[seat];
     if (view.phase === 'goals') return chooseGoals(view, level, rand);
@@ -286,16 +290,16 @@ function decide(view, level, rand) {
         let best = null;
         me.hand.forEach((tileId, hand) => cells.forEach(cell => {
             const next = afterPlace(me, cats, tileId, cell);
-            let v = estimate(next, cats);
+            let v = estimate(next, cats, w);
             // 手札に残す1枚の、次の手番の伸び
             const kept = me.hand[1 - hand];
-            if (kept != null && TUNING.keep > 0 && cells.length > 1) {
+            if (kept != null && w.keep > 0 && cells.length > 1) {
                 if (level === 'strong') {
-                    const nv = nextTurnValue(me, cats, next, kept, view.market);
-                    if (nv > -Infinity) v += TUNING.keep * (nv - v);
+                    const nv = nextTurnValue(cats, next, kept, view.market, w);
+                    if (nv > -Infinity) v += w.keep * (nv - v);
                 } else {
-                    const b = bestCell(next, cats, kept);
-                    if (b) v += TUNING.keep * (b.value - v);
+                    const b = bestCell(next, cats, kept, w);
+                    if (b) v += w.keep * (b.value - v);
                 }
             }
             v += rand() * noise;
@@ -313,13 +317,19 @@ function decide(view, level, rand) {
             let v = -Infinity;
             [[tileId, held], [held, tileId]].forEach(([first, second]) => {
                 if (first == null) return;
-                const b = bestCell(me, cats, first);
+                const b = bestCell(me, cats, first, w);
                 if (!b) return;
                 let value = b.value;
-                if (second != null && TUNING.keep > 0) {
+                if (second != null && w.keep > 0) {
                     const after = afterPlace(me, cats, first, b.cell);
-                    const c = bestCell(after, cats, second);
-                    if (c) value += TUNING.keep * (c.value - b.value);
+                    const c = bestCell(after, cats, second, w);
+                    let next = c?.value;
+                    if (c && w.deepTake) {
+                        const rest = view.market.filter((_, i) => i !== market);
+                        const nv = nextTurnValue(cats, after, second, rest, w);
+                        if (nv > -Infinity) next += w.deepTake * (nv - next);
+                    }
+                    if (c) value += w.keep * (next - b.value);
                 }
                 v = Math.max(v, value);
             });
