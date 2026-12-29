@@ -20,47 +20,34 @@ const MAX_PLY = 40;
 const rowOf = (sq) => Math.floor(sq / COLS);
 const colOf = (sq) => sq % COLS;
 
-// 評価：手番 side から見た点。ctx は伏せ駒の読み（裏の駒と、読みの中で裏から動いた駒は、期待値だけで数える）
-export function evaluate(board, side, ctx = null) {
-    const kings = [-1, -1];
-    for (const sq of [3, 4, 5, 12, 13, 14, 21, 22, 23, 66, 67, 68, 75, 76, 77, 84, 85, 86]) {
-        if ((board[sq] & 7) === KING) kings[board[sq] >> 3] = sq;
-    }
-    let total = 6;   // 手番の分
+// 評価は読みの大半の時間を占めるので、駒とマスで決まる分は、先に表にしておく（値はすべて整数）
+const BASE = new Int16Array(16 * CELLS);          // 駒の番号×マス：駒の価値と位置の点
+const NEAR_WEIGHT = [0, 0, 0, 0, 2, 1, 2, 2];     // 相手の将への近さの重み（種類ごと）
+const NEAR = new Int8Array(CELLS * CELLS);        // 将のマス×マス：近さ
+for (let sq = 0; sq < CELLS; sq++) {
+    for (let k = 0; k < CELLS; k++) NEAR[k * CELLS + sq] = Math.max(0, 8 - Math.abs(rowOf(sq) - rowOf(k)) - Math.abs(colOf(sq) - colOf(k)));
+}
+for (let p = 1; p < 16; p++) {
+    const type = p & 7;
+    if (!type) continue;
     for (let sq = 0; sq < CELLS; sq++) {
-        const p = board[sq];
-        if (!p) continue;
-        const owner = p >> 3;
-        const type = p & 7;
-        const r = rowOf(sq);
-        const c = colOf(sq);
-        const advance = owner === RED ? 9 - r : r;   // 自分の側の端から何行進んだか（0〜9）
-        const center = 4 - Math.abs(c - 4);           // 中央の筋ほど大きい（0〜4）
+        const advance = (p >> 3) === RED ? 9 - rowOf(sq) : rowOf(sq);   // 自分の側の端から何行進んだか（0〜9）
+        const center = 4 - Math.abs(colOf(sq) - 4);                     // 中央の筋ほど大きい（0〜4）
         let v = VALUE[type];
-        const ek = kings[1 - owner];
-        const near = ek < 0 ? 0 : Math.max(0, 8 - Math.abs(r - rowOf(ek)) - Math.abs(c - colOf(ek)));
-        if (ctx?.hidden) {
-            if (ctx.hidden[sq] || ctx.frozen[sq]) {
-                total += owner === side ? ctx.expected[owner] : -ctx.expected[owner];
-                continue;
-            }
-            if (type === ADVISOR || type === ELEPHANT) v += 6 + near * 2;   // 表の仕・相は、どこへでも行ける
-        }
         switch (type) {
             case PAWN:
                 if (advance < 5) v += (advance - 3) * 3;
                 else if (advance === 9) v += 2;
                 else v += 14 + (advance - 5) * 4 + center * 2;
-                v += near * 2;
                 break;
             case HORSE:
-                v += center * 3 + (advance >= 3 && advance <= 7 ? 3 : 0) + near * 2;
+                v += center * 3 + (advance >= 3 && advance <= 7 ? 3 : 0);
                 break;
             case ROOK:
-                v += (advance >= 5 ? 5 : 0) + near;
+                v += advance >= 5 ? 5 : 0;
                 break;
             case CANNON:
-                v += center * 2 + near * 2;
+                v += center * 2;
                 break;
             case ADVISOR:
             case ELEPHANT:
@@ -68,6 +55,37 @@ export function evaluate(board, side, ctx = null) {
                 break;
             default:
         }
+        BASE[p * CELLS + sq] = v;
+    }
+}
+const PALACES = [3, 4, 5, 12, 13, 14, 21, 22, 23, 66, 67, 68, 75, 76, 77, 84, 85, 86];
+const kings = [-1, -1];   // 作業用
+
+// 評価：手番 side から見た点。ctx は伏せ駒の読み（裏の駒と、読みの中で裏から動いた駒は、期待値だけで数える）
+export function evaluate(board, side, ctx = null) {
+    kings[0] = kings[1] = -1;
+    for (let i = 0; i < PALACES.length; i++) {
+        const sq = PALACES[i];
+        if ((board[sq] & 7) === KING) kings[board[sq] >> 3] = sq;
+    }
+    const hidden = ctx?.hidden;
+    let total = 6;   // 手番の分
+    for (let sq = 0; sq < CELLS; sq++) {
+        const p = board[sq];
+        if (!p) continue;
+        const owner = p >> 3;
+        const type = p & 7;
+        let v = BASE[p * CELLS + sq];
+        const ek = kings[1 - owner];
+        const near = ek < 0 ? 0 : NEAR[ek * CELLS + sq];
+        if (hidden) {
+            if (hidden[sq] || ctx.frozen[sq]) {
+                total += owner === side ? ctx.expected[owner] : -ctx.expected[owner];
+                continue;
+            }
+            if (type === ADVISOR || type === ELEPHANT) v += 6 + near * 2;   // 表の仕・相は、どこへでも行ける
+        }
+        v += near * NEAR_WEIGHT[type];
         total += owner === side ? v : -v;
     }
     return total;
@@ -78,39 +96,41 @@ const encode = (from, to) => from * 128 + to;
 const fromOf = (m) => m >> 7;
 const toOf = (m) => m & 127;
 
+const targets = [];   // 作業用（駒1つの動き先）
+
 function generate(board, side, capturesOnly, ctx, ttMove) {
     const moves = [];
     const scores = [];
-    const tmp = [];
+    const hidden = ctx?.hidden ?? null;
+    const frozen = ctx?.frozen;
     for (let from = 0; from < CELLS; from++) {
         const p = board[from];
         if (!p || (p >> 3) !== side) continue;
-        if (ctx?.frozen?.[from]) continue;   // 裏から動いた駒は、中身が分からないので先は読まない
-        tmp.length = 0;
-        pseudoMovesFrom(board, from, tmp, ctx?.hidden ?? null);
-        for (const to of tmp) {
+        if (frozen?.[from]) continue;   // 裏から動いた駒は、中身が分からないので先は読まない
+        targets.length = 0;
+        pseudoMovesFrom(board, from, targets, hidden);
+        for (let k = 0; k < targets.length; k++) {
+            const to = targets[k];
             const victim = board[to];
             if (capturesOnly && !victim) continue;
             const move = encode(from, to);
-            moves.push(move);
             // 並べ替えの点：前の反復の最善手 > 取る手（価値の高い駒を、安い駒で） > 履歴の高い静かな手
-            if (move === ttMove) scores.push(1e9);
-            else if (victim) scores.push(1e6 + ORDER_VALUE[victim & 7] * 16 - (p & 7));
-            else scores.push(ctx ? ctx.history[from * CELLS + to] : 0);
+            let s;
+            if (move === ttMove) s = 1e9;
+            else if (victim) s = 1e6 + ORDER_VALUE[victim & 7] * 16 - (p & 7);
+            else s = ctx ? ctx.history[from * CELLS + to] : 0;
+            // 点の高い順に差し込む（同じ点は、作った順。手の数は高々 100 ほど）
+            let j = moves.length - 1;
+            moves.push(move);
+            scores.push(s);
+            while (j >= 0 && scores[j] < s) {
+                moves[j + 1] = moves[j];
+                scores[j + 1] = scores[j];
+                j--;
+            }
+            moves[j + 1] = move;
+            scores[j + 1] = s;
         }
-    }
-    // 点の高い順（安定な挿入ソート。手の数は高々 100 ほど）
-    for (let i = 1; i < moves.length; i++) {
-        const m = moves[i];
-        const s = scores[i];
-        let j = i - 1;
-        while (j >= 0 && scores[j] < s) {
-            moves[j + 1] = moves[j];
-            scores[j + 1] = scores[j];
-            j--;
-        }
-        moves[j + 1] = m;
-        scores[j + 1] = s;
     }
     return moves;
 }

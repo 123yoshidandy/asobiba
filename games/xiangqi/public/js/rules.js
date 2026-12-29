@@ -207,13 +207,14 @@ export function pseudoMovesFrom(board, from, out, hidden = null) {
     return out;
 }
 
+// 九宮のマス（上の行から。[RED の側, BLACK の側]）。CPU の読みが何度も引くので、作り置きする
+const PALACE_CELLS = [[7, 8, 9], [0, 1, 2]].map(rows => rows.flatMap(r => [3, 4, 5].map(c => cellOf(r, c))));
+
 // side の将のマス（なければ -1）
 export function kingSquare(board, side) {
     const target = piece(KING, side);
-    const rows = side === RED ? [7, 8, 9] : [0, 1, 2];
-    for (const r of rows) {
-        for (let c = 3; c <= 5; c++) if (board[cellOf(r, c)] === target) return cellOf(r, c);
-    }
+    const cells = PALACE_CELLS[side];
+    for (let i = 0; i < cells.length; i++) if (board[cells[i]] === target) return cells[i];
     return -1;
 }
 
