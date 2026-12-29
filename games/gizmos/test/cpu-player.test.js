@@ -92,3 +92,14 @@ describe('CPU', () => {
         expect(CARDS.length).toBe(112);
     });
 });
+
+describe('3人・4人のつよい', () => {
+    for (const [count, least] of [[3, 0.56], [4, 0.45]]) {
+        it(`${count}人：つよい1人は、人数ごとの重みで、ふつうに大きく勝ち越す`, () => {
+            const profiles = ['strong', ...Array(count - 1).fill('normal')];
+            const result = runMatches({ games: 300, count, profiles });
+            expect(result.stuck).toBe(0);
+            expect(result.wins[0] / result.finished).toBeGreaterThan(least);
+        });
+    }
+});

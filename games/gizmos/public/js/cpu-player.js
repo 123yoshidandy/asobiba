@@ -22,6 +22,17 @@ export const PROFILES = {
     normal: { overlook: 0.12, noise: 0.25, skipBuild: 0.05, engineWeight: 1, plan: true },
     strong: { overlook: 0, noise: 0.02, skipBuild: 0, engineWeight: 3, plan: true }
 };
+
+// 3人・4人のつよいの重み（PROFILES.strong に重ねる）。「つよい1人・ほかはふつう」の対戦で、人数ごとに合わせた
+// points：点の重み／upgrade：容量・保管庫・研究・割引を増やすギズモの重み／per：働くギズモの効果ごとの重み／pickTrigger：取ると働く色の好み
+const STRONG_BY_PLAYERS = {
+    3: { engineWeight: 4.35, upgrade: 0.445, per: { pick: 1.5, draw: 1.5 }, pickTrigger: 1.7 },
+    4: { points: 0.69, upgrade: 0.667, per: { pick: 1.5, draw: 1.5 } }
+};
+
+const byPlayers = (profile, players) => (profile === PROFILES.strong && STRONG_BY_PLAYERS[players]
+    ? { ...profile, ...STRONG_BY_PLAYERS[players] }
+    : profile);
 export { CPU_LEVELS };
 export const CPU_LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 
@@ -45,7 +56,7 @@ export function chooseCpuCommand(game, seat = game.current, profile = profileOf(
     const random = cpuRandom(game, seat);
     // やさしい：ほとんどは、打てる手からでたらめに選ぶ
     if (profile.sensible !== undefined && random() >= profile.sensible) return randomCommands(game, seat, random)[0] ?? null;
-    return decide(createGameView(game, seat), seat, random, profile);
+    return decide(createGameView(game, seat), seat, random, byPlayers(profile, game.players.length));
 }
 
 // 打てる手を、でたらめな順に並べる（建てる手には、払い方を付ける。払えない建てる手は外す）
@@ -135,16 +146,17 @@ function makeContext(view, me, profile) {
 // ギズモの価値：点＋（これから働く見込み × 残りの長さ）
 function cardValue(view, me, id, ctx) {
     const card = CARDS[id];
-    let value = card.points ?? 0;
+    let value = (card.points ?? 0) * (ctx.profile.points ?? 1);
     const w = ctx.profile.engineWeight * ctx.remaining;
     if (card.upgrade) {
         const up = card.upgrade;
         if (up.score === 'energy') value = ctx.limits.storage * 0.7;
         if (up.score === 'tokens') value = me.vp + 4 * ctx.remaining;
-        if (up.storage) value += up.storage * 0.9 * w;
-        if (up.archive) value += up.archive * 0.7 * w;
-        if (up.research) value += up.research * 0.4 * w;
-        if (up.discount) value += 2.2 * w;
+        const u = ctx.profile.upgrade ?? 1;
+        if (up.storage) value += up.storage * 0.9 * w * u;
+        if (up.archive) value += up.archive * 0.7 * w * u;
+        if (up.research) value += up.research * 0.4 * w * u;
+        if (up.discount) value += 2.2 * w * u;
         if (up.block === 'research') value -= 0.3;
         if (up.block === 'file') value -= me.built.some(g => CARDS[g].trigger?.action === 'file' || CARDS[g].trigger?.fromArchive) ? 3 : 0.5;
     }
@@ -153,7 +165,8 @@ function cardValue(view, me, id, ctx) {
         value += card.convert.length * 1.3 * w;
     }
     if (card.trigger) {
-        const per = { draw: 1.1, pick: 1.4, vp: 1.0, file: 0.9, research: 1.0, freeBuild: 2.2 }[card.effect.kind] ?? 1;
+        const per = ({ draw: 1.1, pick: 1.4, vp: 1.0, file: 0.9, research: 1.0, freeBuild: 2.2 }[card.effect.kind] ?? 1)
+            * (ctx.profile.per?.[card.effect.kind] ?? 1);
         const amount = card.effect.amount ?? 1;
         // 1巡に働く回数の見込み
         let chance = 0.6;
@@ -222,7 +235,7 @@ function decideAction(view, me, ctx, random, profile) {
         });
         me.built.forEach(id => {
             const t = CARDS[id].trigger;
-            if (t?.action === 'pick' && !view.used.includes(id)) t.colors.forEach(c => { weight[c] += 1.5; });
+            if (t?.action === 'pick' && !view.used.includes(id)) t.colors.forEach(c => { weight[c] += 1.5 * (ctx.profile.pickTrigger ?? 1); });
         });
         let bestSlot = -1;
         view.row.forEach((c, slot) => {
@@ -312,5 +325,6 @@ export { convertersOf };
 // 状態は変えず、ゲームの乱数も使わないので、記録の再現に影響しない
 export function suggest(game, seat) {
     if ((game.phase !== 'action' && game.phase !== 'research') || game.current !== seat) return null;
-    return chooseCpuCommand(game, seat, PROFILES.strong);
+    // 写しを渡して、人数ごとの重みは重ねない（ヒントの手は人数で変えない）
+    return chooseCpuCommand(game, seat, { ...PROFILES.strong });
 }

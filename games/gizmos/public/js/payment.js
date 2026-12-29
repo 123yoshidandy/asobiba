@@ -26,6 +26,8 @@ export function canReach(spend, steps, color, need) {
     if (need <= 0) return true;
     if (valueOf(spend, color) >= need) return true;
     if (steps.length === 0) return false;
+    // 合計が増えるのは「2個にする」手順だけ。全部使っても個数が足りないときは、組み合わせを探さない
+    if (countEnergy(spend) + steps.filter(step => step.to === 'double').length < need) return false;
     const memo = new Set();
     const search = (counts, usedMask) => {
         if (valueOf(counts, color) >= need) return true;
