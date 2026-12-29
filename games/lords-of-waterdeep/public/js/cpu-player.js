@@ -9,11 +9,12 @@
  * - easy（やさしい）：始めたばかりの人のように、その場でもらえる点に飛びつき、資源は軽く見る（ロードの目標・クエストに足りない資源・建物の先の値打ちは考えない）。5人戦では、ほとんど無作為に選ぶ
  * - normal（ふつう）：ロードの目標に合うクエストを重く見て、建物とプロットの先の値打ちも数える
  * - strong（つよい）：ふつうと同じ見方で、手元の陰謀カードの値打ちを軽く見る（1.6 → 0.3。使わずに抱えるより、クエストと建物に手を回す）
+ *   あわせて、港（陰謀カードを使い、ラウンドの終わりに置き直せる）を高く見る。人数ごとの重み（STRONG_BY_PLAYERS）も重ねる
  */
 
 import { createRandom } from './random.js';
 import {
-    QUEST_BY_ID, LORD_BY_ID, BUILDING_BY_ID, CUBES, RESOURCES, UNIT, units, FAVOR_OPTIONS
+    QUEST_BY_ID, LORD_BY_ID, BUILDING_BY_ID, SPACE_BY_ID, CUBES, RESOURCES, UNIT, units, FAVOR_OPTIONS
 } from './cards.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
@@ -26,6 +27,17 @@ export const normalizeLevel = createNormalizeLevel();
 export const TUNING = { normal: [0.2, 1, 4], strong: [0.2, 1, 4] };
 // 評価の重み { capacity: 1手あたりの集められる量, building: 建物1つ・残り1回あたりの点, intrigue: 陰謀1枚の点 }
 export const WEIGHTS = { normal: { capacity: 2.4, building: 0.9, intrigue: 1.6 }, strong: { capacity: 2.4, building: 0.9, intrigue: 0.3 } };
+
+// つよいの、人数ごとの重み（上の値に重ねる）。「つよい1人・ほかはふつう」の対戦で、人数ごとに合わせた
+// harbor：港に置く手への上乗せ／building・intrigue・capacity：WEIGHTS の置き換え／plot：プロットの値打ちの倍率／deny：ほかの人がほしい場所を先に取る重み
+const STRONG_BY_PLAYERS = {
+    2: { harbor: 6 },
+    3: { harbor: 6, building: 1.44, intrigue: 0.9 },
+    4: { harbor: 6, building: 2.304, intrigue: 0, capacity: 3.6, plot: 0.625, deny: 0.3 },
+    5: { harbor: 6, building: 2.304, intrigue: 0.9, capacity: 3.6, plot: 0.625 }
+};
+
+const strongOf = (game, level) => (level === 'strong' ? { ...WEIGHTS.strong, ...STRONG_BY_PLAYERS[game.players.length] } : null);
 
 export function isCpuTurn(game) {
     const [seat] = game.actors();
@@ -100,7 +112,8 @@ export function chooseCommand(game, seat, level) {
     let best = null;
     let bestScore = -Infinity;
     for (const command of list) {
-        const score = simulate(game, seat, command, level, salt);
+        let score = simulate(game, seat, command, level, salt);
+        if (command.type === 'place' && level === 'strong') score += spaceBonus(game, seat, command.space);
         if (score > bestScore) {
             bestScore = score;
             best = command;
@@ -290,7 +303,7 @@ export function questValue(game, seat, q, level) {
     });
     const lord = LORD_BY_ID[p.lord];
     if (lord.types.includes(q.type)) value += 4;
-    if (q.plot) value += plotValue(q.plot, left);
+    if (q.plot) value += plotValue(q.plot, left) * (strongOf(game, level)?.plot ?? 1);
     return value;
 }
 
@@ -317,7 +330,7 @@ export function evaluate(game, seat, level) {
     if (game.isOver()) return p.vp;
     const lord = LORD_BY_ID[p.lord];
     const left = roundsLeft(game);
-    const w = WEIGHTS[level === 'strong' ? 'strong' : 'normal'];
+    const w = strongOf(game, level) ?? WEIGHTS.normal;
     const capacity = placementsLeft(game, p) * w.capacity;
     let v = p.vp;
     const res = { ...p.res };
@@ -343,10 +356,44 @@ export function evaluate(game, seat, level) {
     v += owned * left * w.building;
     if (lord.buildings) v += owned * 6;
     else v += p.completed.filter(id => lord.types.includes(QUEST_BY_ID[id].type)).length * 4;
-    p.plots.forEach(id => { v += plotValue(QUEST_BY_ID[id].plot, left); });
+    p.plots.forEach(id => { v += plotValue(QUEST_BY_ID[id].plot, left) * (w.plot ?? 1); });
     if (game.ambassador.holder === seat) v += 2;
     if (game.firstPlayer === seat) v += 0.6;
     return v;
+}
+
+// ---- つよい：置く場所の上乗せ ----
+
+// ほかの人がその場所で得るものの値打ち（公開されている資源と受けたクエストだけで見積もる。ロードと陰謀カードの中身は見ない）
+function publicGain(o, gain) {
+    const res = { ...o.res };
+    const need = { f: 0, r: 0, w: 0, c: 0, g: 0 };
+    o.quests.slice(0, 3).forEach(id => {
+        RESOURCES.forEach(r => {
+            const req = QUEST_BY_ID[id].req[r] ?? 0;
+            const take = Math.min(res[r], req);
+            res[r] -= take;
+            need[r] += req - take;
+        });
+    });
+    let v = RESOURCES.reduce((sum, r) => sum + (Math.min(gain[r] ?? 0, need[r]) + 0.3 * (gain[r] ?? 0)) * UNIT[r], 0);
+    if (gain.pick) v += gain.pick.n * 1.2;
+    if (gain.pay) v -= gain.pay * UNIT.g;
+    if (gain.quest) v += o.quests.length < 2 ? 4 : 1.5;
+    if (gain.intrigue) v += 1.5;
+    if (gain.vp) v += gain.vp;
+    return v;
+}
+
+function spaceBonus(game, seat, space) {
+    const w = strongOf(game, 'strong');
+    let bonus = space.startsWith('harbor') ? w.harbor ?? 0 : 0;
+    if (w.deny) {
+        const building = game.buildings.find(b => `b:${b.id}` === space);
+        const gain = (building ? BUILDING_BY_ID[building.id] : SPACE_BY_ID[space])?.gain ?? {};
+        bonus += w.deny * Math.max(0, ...game.players.filter(o => o.id !== seat).map(o => publicGain(o, gain)));
+    }
+    return bonus;
 }
 
 // ヒント：人の番に、CPU（いちばん強い設定）が選ぶ手を返す。CPU と同じく、その席から見える情報だけで決める

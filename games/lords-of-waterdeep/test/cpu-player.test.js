@@ -81,3 +81,11 @@ describe('CPU', () => {
         expect(r.scores[1]).toBeGreaterThan(r.scores[0]);
     });
 });
+
+describe('人数ごとのつよい', () => {
+    it.each([[3, 0.65], [4, 0.5], [5, 0.45]])('%i人：つよい1人は、ふつうに大きく勝ち越す', (count, least) => {
+        const result = runMatches({ games: 120, levels: ['strong', ...Array(count - 1).fill('normal')] });
+        expect(result.stuck).toBe(0);
+        expect(result.wins[0] / result.finished).toBeGreaterThan(least);
+    });
+});
