@@ -8,6 +8,7 @@
  *   easy：通る手からほぼ無作為に選ぶ（1手ごとに15%だけ、ふつうの手）。戦闘の力の使い方も当てずっぽう
  *   normal：上段の候補の上位3つと下段を組み合わせて比べる。勝てる見込みのある戦闘だけを仕掛ける
  *   strong：上段の候補を5つまで調べ、ゆらぎを小さくする。評価に、いま終わったときの得点（人気の段で変わる）と人気・メック・募集を重く足し、
+ *           戦闘の星が残るうちは、勝てそうな相手の指導者・メックへの近さも足し、
  *           上位の区画は、次の自分の手番でどれだけ伸ばせるかも見る
  */
 
@@ -25,7 +26,7 @@ export const PROFILES = {
     // bias：評価に足す重み。two：次の自分の手番の伸びを足す割合（上位 twoWidth の区画だけ、上段は twoLook 個まで調べる）
     strong: {
         name: 'strong', noise: 0.1, moveUnits: 3, lookahead: 5, careful: true,
-        bias: { score: 0.5, popularity: 0.8, mech: 2, recruit: 2 }, two: 0.6, twoWidth: 3, twoLook: 2
+        bias: { score: 0.5, popularity: 0.8, mech: 2, recruit: 2, fight: 2 }, two: 0.6, twoWidth: 3, twoLook: 2
     }
 };
 
@@ -77,6 +78,38 @@ function charTargetValue(S, seat) {
         frontier = next;
     }
     return Math.max(0, best);
+}
+
+// 地図だけで決まる歩数の表（川や湖は見ない大まかな近さ）
+const DIST = MAP.hexes.map((_, from) => {
+    const dist = new Map([[from, 0]]);
+    let frontier = [from];
+    for (let d = 1; d <= 3; d++) {
+        const next = [];
+        frontier.forEach(h => MAP.hexes[h].adj.forEach(t => { if (!dist.has(t)) { dist.set(t, d); next.push(t); } }));
+        frontier = next;
+    }
+    return dist;
+});
+
+// 戦闘の星の近さ：力が相手の見積もりにどれだけ足りるかと、指導者・メックから相手の指導者・メックまでの歩数
+function fightValue(S, seat) {
+    const p = S.players[seat];
+    const mine = Math.min(7, p.power) + (p.cards?.length ?? 0) * 1.5;
+    let best = 0;
+    for (const foe of S.units) {
+        if (foe.seat === seat || !isFighter(foe) || !isBoard(foe.hex)) continue;
+        const F = S.players[foe.seat];
+        const theirs = Math.min(7, F.power) + Math.min(F.cards?.length ?? F.cardCount ?? 0, 2) * 3.6;
+        const chance = Math.max(0, Math.min(1, (mine - theirs + 4) / 6));
+        if (chance <= 0) continue;
+        for (const u of S.units) {
+            if (u.seat !== seat || !isFighter(u) || !isBoard(u.hex)) continue;
+            const d = DIST[u.hex].get(foe.hex);
+            if (d !== undefined) best = Math.max(best, chance * (4 - d));
+        }
+    }
+    return best;
 }
 
 // つよいの評価に足す重み（decide の間だけ入る。ふつう・やさしいは null）
@@ -132,6 +165,7 @@ export function evaluate(S, seat) {
         const total = finalScoreOf(S, seat, S.structureBonus ?? 0);
         v += (total.total - p.coins) * bias.score;
         v += p.popularity * bias.popularity + p.mechs.filter(Boolean).length * bias.mech + p.recruits.filter(Boolean).length * bias.recruit;
+        if (p.combatStars < 2 || p.faction === 'saxony') v += fightValue(S, seat) * bias.fight;
     }
     return v;
 }

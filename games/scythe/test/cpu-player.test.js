@@ -64,3 +64,10 @@ describe('CPU', () => {
         expect([undefined, null, 'ふしぎ'].map(normalizeLevel)).toEqual(['normal', 'normal', 'normal']);
     });
 });
+
+describe('戦闘の星への近さ', () => {
+    it('つよいだけが評価に足す', () => {
+        expect(PROFILES.strong.bias.fight).toBeGreaterThan(0);
+        expect(PROFILES.normal.bias).toBeUndefined();
+    });
+});
