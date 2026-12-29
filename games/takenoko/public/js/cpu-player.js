@@ -29,6 +29,9 @@ export const CPU_STYLES = {
 };
 // オンライン対戦のサーバー用。人の番になるまで CPU の手を続けて計算するので、試し打ちの回数を減らす
 export const ONLINE_STYLES = { ...CPU_STYLES, strong: { ...CPU_STYLES.strong, rollout: { ...CPU_STYLES.strong.rollout, budget: 8, keep: 3, turns: 3, spots: 3, edges: 1, moves: 2 } } };
+// CPU が3人いると続けて計算する手が多いので、さらに減らす
+const CROWDED_STYLES = { ...ONLINE_STYLES, strong: { ...ONLINE_STYLES.strong, rollout: { ...ONLINE_STYLES.strong.rollout, budget: 6, keep: 2, spots: 2, moves: 1 } } };
+export const onlineStyle = (game, level) => (game.players.filter(p => p.isCPU).length >= 3 ? CROWDED_STYLES : ONLINE_STYLES)[level];
 const RANDOM_ROUNDS = 30;
 export { CPU_LEVELS };
 
