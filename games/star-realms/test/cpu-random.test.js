@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
-import { chooseCommand } from '../public/js/cpu-player.js';
+import { chooseCommand, runCpuStep } from '../public/js/cpu-player.js';
 import { players } from './helpers.js';
 
 describe('CPU の獲得', () => {
@@ -14,6 +14,24 @@ describe('CPU の獲得', () => {
         view.tradeRow = [];
         expect(chooseCommand(view, 'strong')).toEqual({ type: 'end' });
         expect(chooseCommand(view, 'normal')).toEqual({ type: 'buy', card: 'explorer' });
+    });
+});
+
+describe('つよいの試し打ち', () => {
+    it('相手の手札と山札の分かれ方・山札と交易デッキの並び・ゲームの乱数を変えても、同じ手を選ぶ', () => {
+        const game = new Game(players(true), { seed: 8 });
+        for (let step = 0; step < 90 && !game.isOver(); step++) {
+            const seat = game.actors()[0];
+            const other = Game.replay(game.persist().players, game.options, game.persist().commands);
+            const opp = other.players[1 - seat];
+            if (opp.hand.length && opp.deck.length) [opp.hand[0], opp.deck[0]] = [opp.deck[0], opp.hand[0]];
+            other.players.forEach(p => p.deck.reverse());
+            other.tradeDeck.reverse();
+            other.random = () => 0.5;
+            other.cpuSalt += 1;
+            const mine = runCpuStep(game, seat, 'strong');
+            expect(runCpuStep(other, seat, 'strong')).toEqual(mine);
+        }
     });
 });
 

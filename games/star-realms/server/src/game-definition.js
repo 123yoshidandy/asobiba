@@ -11,7 +11,7 @@
 
 import Game, { COMMAND_FIELDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-player.js';
+import { runCpuStep, isCpuTurn, normalizeLevel, ONLINE_SEARCH } from '../../public/js/cpu-player.js';
 import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
 const sanitize = (game, seat, since) => createGameView(game, seat, { since: since ?? 0 });
@@ -55,7 +55,7 @@ export default {
 
     cpu: {
         needsStep: (game) => isCpuTurn(game),
-        step: (game) => runCpuStep(game),
+        step: (game) => runCpuStep(game, undefined, undefined, ONLINE_SEARCH),
         progress: (game) => game.commands.length
     },
 

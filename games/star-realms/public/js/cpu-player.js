@@ -8,12 +8,13 @@
  * - 獲得：カードの値（費用＋引く効果・前哨・廃棄の効果の上乗せ＋持っている同じ勢力の数）がいちばん高いものから、交易が続く限り買う
  * - 攻撃：とどめを刺せるなら権威へ。前哨は先に壊す。ほかの基地は、壊せて値打ちがあれば壊し、残りで権威を攻撃する
  * - 選ぶもの：権威が少なければ権威を、交易が足りそうなら交易を選ぶ。廃棄のエクスプローラーは、とどめのときと後半に使う
- * つよい：獲得するカードを、交易・戦力・引く枚数・同盟・基地の耐久とゲームの進み具合から数にして選び、値の低いカードは取らない。
- *         終盤は安い艦も廃棄して使う。数は CPU どうしの対戦で選んだ（STRONG）
+ * つよい：獲得するカード・能力の選択・攻撃の的・廃棄で使うかは、打てる手ごとの終局までの試し打ちで選ぶ（回数の上限は SEARCH。オンラインは ONLINE_SEARCH）。
+ *         試し打ちの中と候補の元になる手は、交易・戦力・引く枚数・同盟・基地の耐久とゲームの進み具合から数にした見積もり（STRONG）
  * やさしい：できる手（出す・買う・攻撃・終わる）から無作為に選ぶ。約15%だけ、ふつうと同じ手を打つ
  */
 
-import { createRandom, hashSeed } from './random.js';
+import Game from './game.js';
+import { createRandom, hashSeed, shuffle } from './random.js';
 import { createGameView } from './game-view.js';
 import { CARDS, EXPLORER } from './cards.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
@@ -72,20 +73,50 @@ function effectsValue(effects, w, phase) {
     return v;
 }
 
+// 持ち物によらない分は、手番の進み（phaseTurns で打ち止め）とカードごとに覚えておく（試し打ちで何度も使う）
+const valueParts = [];
+
+function parts(key, turn) {
+    const cache = (valueParts[turn] ??= new Map());
+    let part = cache.get(key);
+    if (!part) {
+        const w = STRONG;
+        const phase = Math.min(1, turn / w.phaseTurns);
+        const c = CARDS[key];
+        part = {
+            own: w.cost * c.cost + effectsValue(c.primary, w, phase) + w.scrap * effectsValue(c.scrap, w, phase),
+            ally: effectsValue(c.ally, w, phase)
+        };
+        cache.set(key, part);
+    }
+    return part;
+}
+
 function strongValue(key, view) {
     const w = STRONG;
-    const phase = Math.min(1, view.turnNumber / w.phaseTurns);
-    if (key === 'explorer') return w.explorer + w.explorerLate * phase;
+    const turn = Math.min(w.phaseTurns, view.turnNumber);
+    if (key === 'explorer') return w.explorer + w.explorerLate * Math.min(1, turn / w.phaseTurns);
     const c = CARDS[key];
     const me = view.players[view.you];
-    const owned = Math.min(5, [...(me.hand ?? []), ...me.discard, ...me.inPlay, ...me.bases].filter(x => CARDS[x.key].faction === c.faction && c.faction !== 'none').length);
-    let v = w.cost * c.cost + effectsValue(c.primary, w, phase) + w.scrap * effectsValue(c.scrap, w, phase) + w.owned * owned;
-    v += effectsValue(c.ally, w, phase) * Math.min(1, w.allyBase + w.allyOwned * owned);
+    let owned = 0;
+    if (c.faction !== 'none') {
+        for (const list of [me.hand, me.discard, me.inPlay, me.bases]) {
+            if (list) for (const x of list) if (CARDS[x.key].faction === c.faction) owned++;
+        }
+    }
+    owned = Math.min(5, owned);
+    const part = parts(key, turn);
+    let v = part.own + w.owned * owned;
+    v += part.ally * Math.min(1, w.allyBase + w.allyOwned * owned);
     // 基地は捨て札を回らずに毎手番使える
     if (c.type !== 'ship') v += w.defense * c.defense;
     if (c.type === 'outpost') v += w.outpost;
     return v;
 }
+
+// 廃棄の効果のあるカード（スカウトから交易を得たあとに出したいので、後に出す）
+const SCRAPS_OWN = new Set(Object.values(CARDS).filter(c => c.primary.some(e => e.scrapHandOrDiscard)).map(c => c.key));
+const scrapsOwn = (key) => SCRAPS_OWN.has(key);
 
 const lowValue = (key) => (key === 'viper' ? 0 : key === 'scout' ? 1 : 2 + CARDS[key].cost);
 
@@ -198,11 +229,7 @@ export function chooseCommand(view, level = 'normal', rand = viewRandom(view)) {
     const hand = me.hand ?? [];
     // 1. 手札を出す（ふつうは、廃棄の効果のあるカードを後に出して、スカウトから交易を得てから廃棄する）
     if (hand.length) {
-        const order = [...hand].sort((a, b) => {
-            const s = (k) => (CARDS[k].primary.some(e => e.scrapHandOrDiscard) ? 1 : 0);
-            return s(a.key) - s(b.key);
-        });
-        return { type: 'play', card: order[0].id };
+        return { type: 'play', card: (hand.find(x => !scrapsOwn(x.key)) ?? hand[0]).id };
     }
     const outposts = opp.bases.filter(b => CARDS[b.key].type === 'outpost');
     const combat = view.turn.combat;
@@ -266,11 +293,217 @@ export function suggest(game, seat) {
     return chooseCommand(createGameView(game, seat), 'normal', cpuRandom(game, seat));
 }
 
+// ---- つよい：試し打ち ----
+// 見えないもの（相手の手札と山札の分かれ方、両方の山札の並び、交易デッキの並び）を混ぜ直した写しで、
+// 候補の手ごとに、全員が見積もりの打ち方（strong の値）で先へ進め、勝ち負けか形勢の平均で選ぶ。
+// 使うのは公開された情報だけ：どのカードがだれのデッキにあるかは、獲得と廃棄がすべて公開なので数えられる（並びは捨ててから混ぜる）
+
+// steps：1手の試し打ちで進める操作の数の上限。samples：候補ごとの回数の上限。turns：試し打ちで進める手番の数。prior：見積もりの手への加点（勝率）
+export const SEARCH = { steps: 50000, samples: 200, turns: 60, prior: 0.06, power: 1, margin: 200 };
+// オンライン対戦のサーバー用。人の番になるまで CPU の手を続けて計算するので、手数を減らす
+export const ONLINE_SEARCH = { ...SEARCH, steps: 18000 };
+
+const sorted = (list) => [...list].sort((a, b) => a - b);
+
+// 同盟の相手がいるか（game.js の hasAlly と同じ結果。試し打ちで何度も呼ぶので、入れ物を作らずに調べる）
+function quickHasAlly(id) {
+    const p = this.players[this.current];
+    const used = this.turn.used;
+    const mine = CARDS[this.cards[id]].faction;
+    const as = used[id]?.as;
+    const other = as ? CARDS[as].faction : 'none';
+    for (const list of [p.inPlay, p.bases]) {
+        for (const x of list) {
+            if (x === id) continue;
+            const key = this.cards[x];
+            if (key === 'mechWorld') return true;
+            const f = CARDS[key].faction;
+            if (f !== 'none' && (f === mine || f === other)) return true;
+            const copied = used[x]?.as;
+            if (copied) {
+                const g = CARDS[copied].faction;
+                if (g !== 'none' && (g === mine || g === other)) return true;
+            }
+        }
+    }
+    return false;
+}
+
+// 試し打ち用の写し
+function imagine(game, seat, random) {
+    const copy = Object.create(Game.prototype);
+    const players = game.players.map(p => {
+        const q = { ...p, discard: [...p.discard], inPlay: [...p.inPlay], bases: [...p.bases] };
+        if (p.id === seat) {
+            q.hand = [...p.hand];
+            q.deck = shuffle(sorted(p.deck), random);
+        } else {
+            const pool = shuffle(sorted([...p.hand, ...p.deck]), random);
+            q.hand = pool.splice(0, p.hand.length);
+            q.deck = pool;
+        }
+        return q;
+    });
+    const used = {};
+    Object.entries(game.turn.used).forEach(([id, u]) => { used[id] = { ...u }; });
+    Object.assign(copy, {
+        options: { rules: game.options.rules }, random, cpuSalt: 0,
+        cards: [...game.cards], objects: [], players,
+        tradeDeck: shuffle(sorted(game.tradeDeck), random),
+        tradeRow: [...game.tradeRow], explorers: game.explorers, scrapHeap: [...game.scrapHeap],
+        current: game.current, turnNumber: game.turnNumber, phase: game.phase, winner: game.winner,
+        turn: { ...game.turn, used }, prompts: game.prompts.map(p => ({ ...p })),
+        commands: [], logs: [], logDropped: 0, events: [], eventSeq: 0, lastError: null,
+        emit: () => {}, log: () => {}, hasAlly: quickHasAlly
+    });
+    return copy;
+}
+
+// 見積もりの打ち方が読む形（記録を省いた軽いビュー）
+function lightView(game, seat) {
+    const card = (id) => (game.objects[id] ??= { id, key: game.cards[id] });
+    const pr = game.prompts[0] ?? null;
+    return {
+        you: seat, turnNumber: game.turnNumber, phase: game.phase, answering: [pr?.seat ?? game.current],
+        players: game.players.map(p => ({
+            authority: p.authority, hand: p.id === seat ? p.hand.map(card) : null,
+            discard: p.discard.map(card), inPlay: p.inPlay.map(card), bases: p.bases.map(card)
+        })),
+        tradeRow: game.tradeRow.map(card), explorers: game.explorers, turn: game.turn, prompt: pr
+    };
+}
+
+// 写しを1手進める
+function advance(copy, seat, command) {
+    if (copy[`check_${command.type}`](seat, command)) return false;
+    copy[`do_${command.type}`](seat, command);
+    if (copy.phase !== 'end') copy.triggerAllies();
+    copy.checkWin();
+    return true;
+}
+
+// デッキの強さ：持っているカードの値の平均
+function power(copy, p, view) {
+    const all = [...p.deck, ...p.hand, ...p.discard, ...p.inPlay, ...p.bases];
+    return all.reduce((sum, id) => sum + (WEAK.has(copy.cards[id]) ? 0 : strongValue(copy.cards[id], view)), 0) / Math.max(8, all.length);
+}
+
+// seat から見た形勢（0〜1）
+function judge(copy, seat, search) {
+    // 勝ち負けに、権威の差を少し足す（同じ勝ちでも、余裕のある方を選ぶ）
+    if (copy.phase === 'end') {
+        const margin = (copy.players[seat].authority - copy.players[1 - seat].authority) / search.margin;
+        return (copy.winner === seat ? 1 : 0) + Math.max(-0.25, Math.min(0.25, margin));
+    }
+    const view = lightView(copy, seat);
+    const me = copy.players[seat];
+    const opp = copy.players[1 - seat];
+    const lead = (me.authority - opp.authority) / 25
+        + search.power * (power(copy, me, { ...view, you: seat }) - power(copy, opp, { ...view, you: 1 - seat }));
+    return 1 / (1 + Math.exp(-2 * lead));
+}
+
+// command を打ってから先へ進める。打った手の数と、形勢を返す
+function playOut(copy, seat, command, random, search) {
+    if (!advance(copy, seat, command)) return { steps: 1, value: -1 };
+    const last = copy.turnNumber + search.turns;
+    let steps = 1;
+    while (copy.phase !== 'end' && copy.turnNumber < last && steps < 1500) {
+        const actor = copy.prompts[0]?.seat ?? copy.current;
+        // 手札を出すだけの操作は、ビューを作らずに決める（chooseCommand の手札を出す順と同じ）
+        const hand = copy.prompts.length ? null : copy.players[actor].hand;
+        const next = hand?.length
+            ? { type: 'play', card: hand.find(id => !scrapsOwn(copy.cards[id])) ?? hand[0] }
+            : chooseCommand(lightView(copy, actor), 'strong', random);
+        if (!(next && advance(copy, actor, next)) && !advance(copy, actor, { type: 'end' })) break;
+        steps++;
+    }
+    return { steps, value: judge(copy, seat, search) };
+}
+
+// 調べる手（最初は、見積もりで選ぶ手）
+function candidates(view, base) {
+    const list = [base];
+    const add = (command) => {
+        const key = JSON.stringify(command);
+        if (!list.some(c => JSON.stringify(c) === key)) list.push(command);
+    };
+    const me = view.players[view.you];
+    const opp = view.players[1 - view.you];
+    const pr = view.prompt;
+    if (pr) {
+        if (pr.kind === 'or') pr.options.forEach((_, option) => add({ type: 'choose', option }));
+        if (pr.kind === 'scrapRow') {
+            add({ type: 'choose', cards: [] });
+            view.tradeRow.forEach(x => add({ type: 'choose', cards: [x.id] }));
+        }
+        if (pr.kind === 'destroyBase') opp.bases.forEach(x => add({ type: 'choose', cards: [x.id] }));
+        if (pr.kind === 'scrapCards' || pr.kind === 'brainWorld') {
+            add({ type: 'choose', cards: [] });
+            const seen = new Set();
+            [...me.discard, ...(me.hand ?? [])].forEach(x => {
+                if (seen.has(x.key) || !(WEAK.has(x.key) || x.key === 'explorer')) return;
+                seen.add(x.key);
+                add({ type: 'choose', cards: [x.id] });
+            });
+        }
+    } else if (base.type === 'buy' || base.type === 'end') {
+        view.tradeRow.filter(x => CARDS[x.key].cost <= view.turn.trade).forEach(x => add({ type: 'buy', card: x.id }));
+        if (view.explorers > 0 && view.turn.trade >= EXPLORER.cost) add({ type: 'buy', card: 'explorer' });
+        add({ type: 'end' });
+    } else if (base.type === 'attack') {
+        const outposts = opp.bases.filter(b => CARDS[b.key].type === 'outpost');
+        (outposts.length ? outposts : opp.bases).filter(b => CARDS[b.key].defense <= view.turn.combat).forEach(b => add({ type: 'attack', target: b.id }));
+        if (!outposts.length) add({ type: 'attack', target: 'player' });
+    }
+    return list;
+}
+
+function chooseStrong(game, seat, search) {
+    const view = createGameView(game, seat);
+    const me = view.players[seat];
+    const opp = view.players[1 - seat];
+    // 乱数の種は、公開されている情報から作る
+    const seed = hashSeed(JSON.stringify([seat, view.turnNumber, view.turn.trade, view.turn.combat, view.prompt?.kind ?? null, me.authority, opp.authority,
+        me.hand, me.discard, me.bases, me.inPlay, opp.discard, opp.bases, view.tradeRow]));
+    const base = chooseCommand(view, 'strong', createRandom(seed));
+    if (!base) return base;
+    // とどめは迷わない
+    if (base.type === 'attack' && base.target === 'player' && view.turn.combat >= opp.authority) return base;
+    const list = candidates(view, base);
+    if (list.length < 2) return base;
+    const seeds = createRandom(seed ^ 0x5bd1e995);
+    // 回を分けて調べ、区切りごとに下の半分を落として、残りに手数を回す
+    let alive = list.map((command, i) => ({ command, total: 0, count: 0, bias: i === 0 ? search.prior : 0 }));
+    const value = (item) => item.total / item.count + item.bias;
+    const rounds = Math.max(1, Math.ceil(Math.log2(list.length)));
+    for (let r = 0; r < rounds; r++) {
+        let steps = 0;
+        let k = 0;
+        while (k < search.samples && (k < 2 || steps < search.steps / rounds)) {
+            const next = Math.floor(seeds() * 2 ** 32);
+            alive.forEach(item => {
+                // どの候補も、同じ配り・同じ乱数で比べる
+                const random = createRandom(next);
+                const result = playOut(imagine(game, seat, random), seat, item.command, random, search);
+                steps += result.steps;
+                item.total += result.value;
+                item.count++;
+            });
+            k++;
+        }
+        alive.sort((a, b) => value(b) - value(a));
+        if (r < rounds - 1) alive = alive.slice(0, Math.max(2, Math.ceil(alive.length / 2)));
+    }
+    return alive[0].command;
+}
+
 // 操作を待っている CPU に1手打たせる。通らなければ、いちばん単純な手で進める
-export function runCpuStep(game, seat = nextCpuSeat(game), level) {
+export function runCpuStep(game, seat = nextCpuSeat(game), level, search = SEARCH) {
     if (seat === null) return null;
     const view = createGameView(game, seat);
-    const command = chooseCommand(view, level ?? game.players[seat].cpuLevel ?? 'normal', cpuRandom(game, seat));
+    const strength = normalizeLevel(level ?? game.players[seat].cpuLevel ?? 'normal');
+    const command = strength === 'strong' ? chooseStrong(game, seat, search) : chooseCommand(view, strength, cpuRandom(game, seat));
     if (command && game.applyCommand(seat, command)) return command;
     const simple = view.prompt ? simpleAnswer(game, seat) : { type: 'end' };
     return game.applyCommand(seat, simple) ? simple : null;
