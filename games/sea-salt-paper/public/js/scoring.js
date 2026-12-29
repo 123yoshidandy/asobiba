@@ -10,14 +10,18 @@
 
 import { CARDS, TYPES, TYPE_ORDER, SCORING_COLORS, COLLECT_POINTS, MULTIPLIERS } from './cards.js';
 
+// 0を並べた表を写して数える（CPU の試し打ちで何度も呼ぶので、毎回は作らない）
+const NO_TYPES = Object.fromEntries(TYPE_ORDER.map(t => [t, 0]));
+const NO_COLORS = Object.fromEntries(SCORING_COLORS.map(c => [c, 0]));
+
 export function countTypes(ids) {
-    const counts = Object.fromEntries(TYPE_ORDER.map(t => [t, 0]));
+    const counts = { ...NO_TYPES };
     ids.forEach(id => { counts[CARDS[id].type]++; });
     return counts;
 }
 
 export function countColors(ids) {
-    const counts = Object.fromEntries(SCORING_COLORS.map(c => [c, 0]));
+    const counts = { ...NO_COLORS };
     ids.forEach(id => {
         const c = CARDS[id].color;
         if (c in counts) counts[c]++;

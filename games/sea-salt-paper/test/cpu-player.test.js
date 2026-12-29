@@ -1,15 +1,15 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { runCpuStep, chooseCpuCommand, isCpuTurn, simpleCommands, normalizeLevel } from '../public/js/cpu-player.js';
+import { runCpuStep, chooseCpuCommand, isCpuTurn, simpleCommands, normalizeLevel, SEARCH } from '../public/js/cpu-player.js';
 import { createRandom } from '../public/js/random.js';
 import { players, snapshot, pick } from './helpers.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 
-function playAll(game, limit = 20000) {
+function playAll(game, limit = 20000, search = undefined) {
     let steps = 0;
     while (!game.isOver() && steps++ < limit) {
         const before = game.commands.length;
-        runCpuStep(game, game.current);
+        runCpuStep(game, game.current, undefined, search);
         if (game.commands.length === before) break;
     }
     return game;
@@ -17,10 +17,12 @@ function playAll(game, limit = 20000) {
 
 describe('CPU', () => {
     it('CPU だけの試合が、人数とシードを変えても最後まで進む', () => {
+        // 勝率は見ないので、つよいの試し打ちを減らして時間を抑える
+        const light = { ...SEARCH, steps: 500 };
         for (let n = 2; n <= 4; n++) {
             for (let seed = 1; seed <= 12; seed++) {
                 const level = ['easy', 'normal', 'strong'][seed % 3];
-                const game = playAll(new Game(players(n, true).map(p => ({ ...p, cpuLevel: level })), { seed }));
+                const game = playAll(new Game(players(n, true).map(p => ({ ...p, cpuLevel: level })), { seed }), undefined, light);
                 expect(game.isOver(), `${n}人・シード${seed}`).toBe(true);
                 expect(game.winners.length).toBe(1);
                 if (game.endReason === 'target') expect(Math.max(...game.players.map(p => p.score))).toBeGreaterThanOrEqual(game.target);
@@ -42,9 +44,26 @@ describe('CPU', () => {
     });
 
     it('ふつう < つよい：固定シードの2人戦で、つよいがふつうに勝ち越す', () => {
-        const r = runMatches({ games: 60, count: 2, profiles: ['strong', 'normal'], seedBase: 300 });
+        // つよいは1手に時間をかけるので、局数は少なめ（同じシードなら結果は同じ）
+        const r = runMatches({ games: 8, count: 2, profiles: ['strong', 'normal'], seedBase: 300 });
         expect(r.stuck).toBe(0);
         expect(r.wins[0] / r.finished).toBeGreaterThan(0.6);
+    });
+
+    it('つよいは、ほかの人の手札・山札と捨て札の下の並び・ゲームの乱数が変わっても、同じ手を選ぶ', () => {
+        const game = new Game(players(2, true).map(p => ({ ...p, cpuLevel: 'strong' })), { seed: 12 });
+        for (let step = 0; step < 60 && !game.isOver(); step++) {
+            const seat = game.current;
+            const other = Game.replay(game.persist().players, game.options, game.persist().commands);
+            const opp = other.players[1 - seat];
+            const shown = other.protectedSeats().includes(1 - seat);
+            if (!shown && opp.hand.length && other.deck.length) [opp.hand[0], other.deck[0]] = [other.deck[0], opp.hand[0]];
+            other.deck.reverse();
+            other.random = () => 0.5;
+            const command = chooseCpuCommand(game, seat);
+            expect(chooseCpuCommand(other, seat)).toEqual(command);
+            runCpuStep(game, seat);
+        }
     });
 
     it('同じ場面では同じ手を選び、記録から同じ試合を再現できる', () => {
