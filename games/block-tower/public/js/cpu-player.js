@@ -1,5 +1,7 @@
 /**
- * CPU とヒント。見えている塔だけで考える（手元のぶれは見ない。ぶれなしの見積もりを使う）
+ * CPU とヒント。見えている塔だけで考える（手元のぶれや、次に載る積み木のずれは見ない）
+ * - やさしい・ふつう・ヒント：ぶれなしとした余裕で決める
+ * - つよい：ぶれ（0.7〜1.3倍。どれも同じ見込み）と載せるずれをいくつかに分けて、倒れる見込みと、次の人が倒す見込みを調べて選ぶ（回数で決まる。乱数は使わない）
  * CPU の迷いは、シード・手数・席から作った別の乱数で決める（ゲームの乱数は使わない）
  */
 
@@ -8,7 +10,13 @@ import { CPU_LEVEL_LABELS, createNormalizeLevel } from './cpu-levels.js';
 import { SPEEDS, PLACE_SWAY, margin, pullable, freeSlots, withPull, withPlace, dragOf, swayOf, shiftOf } from './tower.js';
 
 export const LEVELS = CPU_LEVEL_LABELS;
-export const PROFILES = { easy: { id: 'easy' }, normal: { id: 'normal' }, strong: { id: 'strong' } };
+export const PROFILES = {
+    easy: { id: 'easy' },
+    normal: { id: 'normal' },
+    // search：倒れる見込みを調べる量。調べる積み木の数・1つの抜き方で試すぶれの数・次の人の見込みを調べるぶれの数
+    strong: { id: 'strong', search: { options: 30, hands: 5, replies: 8 } },
+    hint: { id: 'strong' } // ヒントの決め方（確率を調べない。選べる強さではない）
+};
 export const normalizeLevel = createNormalizeLevel();
 
 const cpuRandom = (game, seat) => createRandom((game.options.seed ^ Math.imul(game.commands.length + 1, 0x9e3779b1) ^ (seat << 7)) >>> 0);
@@ -84,10 +92,88 @@ function strongPull(game, rand) {
     return best ? best.command : options[0].command;
 }
 
+// ---- つよい：手元のぶれ（0.7〜1.3倍。どれも同じ見込み）で倒れる見込みを調べる ----
+
+// n 個に分けたときの、それぞれの真ん中のぶれ
+const factors = (n) => Array.from({ length: n }, (_, i) => 0.7 + 0.6 * (i + 0.5) / n);
+// 載せる積み木のずれ（-4〜4）の代表
+const OFFS = [-3, 0, 3];
+// 次の人の余裕を削る副点の重み
+const PUSH = 0.003;
+
+// 抜いたあとに塔が立っている見込み
+function pullChance(tower, { layer, slot, speed, dir }, hands) {
+    const grip = tower[layer].b[slot].grip;
+    const stands = (f) => margin(tower, { layer, slot, ...shiftOf(layer, dir, dragOf(grip, speed, f)), sway: swayOf(grip, speed, f) }) >= 0;
+    if (stands(1.3)) return 1;
+    if (!stands(0.7)) return 0;
+    return hands.filter(stands).length / hands.length;
+}
+
+// 次の人の、いちばん立ちやすい抜き方の見込み
+function replyChance(tower, hands) {
+    let best = 0;
+    for (const { layer, slot } of pullable(tower)) {
+        const grip = tower[layer].b[slot].grip;
+        for (const speed of SPEEDS) {
+            for (const dir of grip === 0 ? [1] : [1, -1]) {
+                const chance = pullChance(tower, { layer, slot, speed, dir }, hands);
+                if (chance === 1) return 1;
+                if (chance > best) best = chance;
+            }
+        }
+    }
+    return best;
+}
+
+// いちばんよい載せ方：立っている見込み ×（次の人が倒せば負けずに済む。倒さなければ、人数ぶんの1の割合で、のちに自分が倒す）
+// 見込みが同じなら、次の人の余裕が小さくなる方を少しだけ選ぶ
+function searchPlace(tower, block, players, replies) {
+    let best = null;
+    for (const slot of freeSlots(tower)) {
+        const places = OFFS.map(off => withPlace(tower, slot, { off, grip: block.grip }));
+        const standing = places.filter(next => margin(next, { sway: PLACE_SWAY, swayTo: next.length }) >= 0).length / OFFS.length;
+        const value = standing > 0 ? standing * (1 - replyChance(places[1], replies) / players) - PUSH * Math.max(-30, Math.min(30, replyMargin(places[1]))) : 0;
+        if (!best || value > best.value) best = { slot, value };
+    }
+    return best;
+}
+
+function searchPull(game, search) {
+    const hands = factors(search.hands);
+    const replies = factors(search.replies);
+    const fine = factors(search.replies * 2);
+    const options = pulls(game.tower, SPEEDS, [1, -1]);
+    options.forEach(o => { o.chance = pullChance(game.tower, o.command, fine); });
+    options.sort((a, b) => b.chance - a.chance || b.safe - a.safe);
+    let best = null;
+    // 同じ積み木は、見込みの高い2つまで調べる
+    const used = new Map();
+    for (const o of options) {
+        const { layer, slot, speed, dir } = o.command;
+        const key = layer * 3 + slot;
+        if ((used.get(key) ?? 0) >= 2) continue;
+        used.set(key, (used.get(key) ?? 0) + 1);
+        if (used.size > search.options || (best && o.chance <= best.value)) break;
+        const block = game.tower[layer].b[slot];
+        let value = 0;
+        for (const f of hands) {
+            const shift = shiftOf(layer, dir, dragOf(block.grip, speed, f));
+            if (margin(game.tower, { layer, slot, ...shift, sway: swayOf(block.grip, speed, f) }) < 0) continue;
+            value += searchPlace(withPull(game.tower, { layer, slot, ...shift }), block, game.players.length, replies).value;
+        }
+        value /= hands.length;
+        if (!best || value > best.value) best = { value, command: o.command };
+    }
+    return best ? best.command : options[0].command;
+}
+
 export function chooseCommand(game, seat, profile) {
     const rand = cpuRandom(game, seat);
+    const { search } = profile;
     if (game.phase === 'place') {
         if (profile.id === 'easy') return { type: 'place', slot: pickRandom(freeSlots(game.tower), rand) };
+        if (search) return { type: 'place', slot: searchPlace(game.tower, game.held, game.players.length, factors(search.replies)).slot };
         return { type: 'place', slot: bestPlace(game.tower, game.held).slot };
     }
     if (profile.id === 'easy') {
@@ -96,13 +182,14 @@ export function chooseCommand(game, seat, profile) {
         const ok = list.filter(o => o.safe >= 0);
         return pickRandom(ok.length && rand() < 0.85 ? ok : list, rand).command;
     }
+    if (search) return searchPull(game, search);
     return profile.id === 'strong' ? strongPull(game, rand) : normalPull(game, rand);
 }
 
 // ヒント：自分の番でなければ null。強さは固定
 export function suggest(game, seat) {
     if (game.actors()[0] !== seat) return null;
-    return chooseCommand(game, seat, PROFILES.strong);
+    return chooseCommand(game, seat, PROFILES.hint);
 }
 
 export function runCpuStep(game, seat, profile = PROFILES.normal) {
