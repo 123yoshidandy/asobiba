@@ -83,6 +83,35 @@ describe('進行', () => {
     });
 });
 
+describe('番の人が飛ばした回が混ざる盆', () => {
+    // 番の人が3回目に付けられずに飛ばし、盆に使える目がない。紫は6のあとで、何でも入る形
+    const stuck = () => {
+        const game = new Game(cpus(2), { seed: 1 });
+        Object.assign(game, { phase: 'passive', queue: [1], pending: [], tray: ['green'], picked: ['orange', 'blue', null] });
+        game.dice = { red: 1, blue: 1, green: 1, orange: 2, purple: 1, white: 1 };
+        const sheet = game.sheetOf(1);
+        sheet.green = 4;
+        sheet.orange = Array(10).fill(1);
+        sheet.blue = sheet.blue.map(() => true);
+        sheet.purple = [6];
+        return game;
+    };
+
+    it('飛ばした分（空）は候補に入らない', () => {
+        const game = stuck();
+        expect(game.choices()).toEqual(['orange', 'blue']);
+        expect(game.moves()).toEqual([]);
+    });
+
+    it('どの強さの CPU も人も、飛ばして先へ進める', () => {
+        for (const level of ['easy', 'normal', 'strong']) {
+            const game = stuck();
+            expect(suggest(game, 1, level)).toEqual({ type: 'skip' });
+            expect(runCpuStep(game, level)).toBe(true);
+        }
+    });
+});
+
 describe('強さ', () => {
     it('タイトルで選んだ強さが対局に入り、保存にも残る', () => {
         const controller = new LocalGameController({ players: [{ name: 'h' }, { name: 'c', isCPU: true }], options: { seed: 1, cpuLevel: 'strong' } });

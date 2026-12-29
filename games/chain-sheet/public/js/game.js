@@ -83,7 +83,8 @@ export default class Game {
         if (this.phase === 'extra' || this.phase === 'passiveExtra') return DICE.filter((d) => !this.extraUsed.includes(d));
         if (this.phase !== 'passive') return [];
         const usable = (list) => list.some((d) => targetsOf(this.sheetOf(seat), d, this.dice).length);
-        return usable(this.tray) ? this.tray : this.picked;
+        // picked には、番の人が付けられずに飛ばした回の分（null）も入る。ダイスではないので、候補にしない
+        return usable(this.tray) ? this.tray : this.picked.filter(Boolean);
     }
 
     // いま付けられる手 [{ die, area, cell }]（ボーナスは die なし）
