@@ -33,7 +33,7 @@ export function runMatches({ games, profiles, seedBase = 1 }) {
             result.stuck++;
             continue;
         }
-        const slot = (seat) => (seat - shift + n) % n;
+        const slot = (seat) => (seat + shift) % n;
         result.finished++;
         result.guesses.push(game.guesses);
         if (game.reason === 'deck') result.early++;
