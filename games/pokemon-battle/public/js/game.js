@@ -19,6 +19,7 @@
  * 4 は版3の偏りと説明違いを直したもの（同点の行き先を席で同じ向きにする・技の追加効果で上がった能力がそのフェイズで戻らない・かたやぶりはいかくを受けない）
  * 5 は戦術ルールの行動「たおせる敵を攻撃」「弱点をつける敵を攻撃」を足したもの（ほかは版4と同じ）
  * 6 は戦術ルールが、こうかのない攻撃（ちょすいなどで相手が回復するものを含む）を選ばないようにしたもの（ほかは版5と同じ）
+ * 7 は「つよい」CPU が、より安全な行き先も読むようにしたもの（ルールは版6と同じ）
  * 前の版の局面と記録は、乱数の使い方も含めて変えない（版3の処理は this.ver >= 3、版4の処理は this.ver >= 4 のときだけ通る）
  */
 
@@ -137,7 +138,7 @@ export default class Game {
         this.players = players.map((p, i) => ({ id: i, name: String(p.name ?? `P${i + 1}`), isCPU: !!p.isCPU }));
         this.options = { ...options, seed: (options.seed ?? 1) >>> 0 };
         this.random = createRandom(this.options.seed);
-        this.ver = [2, 3, 4, 5, 6].includes(options.rules) ? options.rules : 1;
+        this.ver = [2, 3, 4, 5, 6, 7].includes(options.rules) ? options.rules : 1;
         const maps = mapsOf(this.ver);
         const mapId = isInt(options.map) && maps[options.map] ? options.map : Math.floor(this.random() * maps.length);
         this.first = options.first === 0 || options.first === 1 ? options.first : (this.random() < 0.5 ? 0 : 1);

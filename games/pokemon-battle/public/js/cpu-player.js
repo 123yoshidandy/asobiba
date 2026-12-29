@@ -5,6 +5,7 @@
  * - normal（ふつう）：おすすめの戦術ルール（HPが減ったら離れて攻撃・射程内なら最も弱い敵・ほかは最も近い敵）で動く
  * - strong（つよい）：ルールを使わず、行動の候補をすべて比べる（与えるダメージ・たおせる見込み・動いた先で受ける反撃の見込み）。
  *   版3では、上の候補を相手の返しのあとまで進めて比べる（searchAction）。ジムめぐりと版1・版2は、1手だけを見る（bestAction）
+ *   版7では、同じポケモン・技・相手でも、受けるダメージがはっきり小さい行き先があれば、それも進めて比べる（リーグ戦の相手を除く）
  * 版2（game.ver）の strong は、追加効果・状態異常をかける技・能力を上げる技・回復・まもる・地形も点にする
  * 版3の strong は、特性・持ち物を入れたダメージで比べる（traits.js の strike）
  * ヒント（suggest）は strong と同じ考え方で、その席の次の1手を返す。状態は変えない
@@ -218,6 +219,8 @@ function less(a, b) {
 
 // 比べる手の数（時間ではなく数で打ち切る）。4コアの端末でも1手 0.1 秒を超えにくい数にした
 export const SEARCH_CANDIDATES = 8;
+// 版7：2つめの行き先も読むのは、受けそうなダメージ（HP に対する割合）が、これ以上小さいとき
+const SAFER_BY = 0.3;
 const STATUS_COST = { brn: 0.25, par: 0.25, psn: 0.2, tox: 0.3, frz: 0.4 };
 
 // 対戦の写し。記録は残さない。対戦の乱数はのぞかず、いつも真ん中の値で進める
@@ -278,13 +281,21 @@ export function searchAction(s, seat, candidates = SEARCH_CANDIDATES) {
     const list = [];
     if (!bestAction(s, seat, list)) return null;
     list.sort((a, b) => (less(a.tie, b.tie) ? -1 : 1));
-    // 同じポケモン・技・相手は、いちばんよい行き先だけを候補にする
-    const seen = new Set();
+    // 同じポケモン・技・相手は、いちばんよい行き先だけを候補にする。版7は、それより安全な行き先も1つ読む（数には入れない）
+    // リーグ戦の相手は、難しくなりすぎるので、前の版の読みのままにする（ヒントなど、自分の側は新しい読み）
+    const wider = verOf(s) >= 7 && !(s.options.league && s.players[seat].isCPU);
+    const threats = wider ? threatMap(s, seat) : null;
+    const seen = new Map(); // 技の組 → 最初の行き先で受けそうなダメージ（もう足さないなら null）
     let best = null;
     for (const { command } of list) {
         const id = `${command.unit}:${command.move}:${command.target}`;
-        if (seen.has(id)) continue;
-        seen.add(id);
+        const risk = threats ? danger(s, seat, threats, unitsOf(s, seat)[command.unit], command.to) : null;
+        if (!seen.has(id)) seen.set(id, risk);
+        else {
+            const first = seen.get(id);
+            if (first === null || risk > first - SAFER_BY) continue;
+            seen.set(id, null);
+        }
         const score = evaluate(playOut(s, seat, command), seat);
         // 同じ点なら、1手だけを見て上だった手
         if (!best || score > best.score + 1e-9) best = { score, command };
