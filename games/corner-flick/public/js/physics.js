@@ -133,13 +133,28 @@ export function stepSim(sim) {
         d.x += d.vx * STEP;
         d.y += d.vy * STEP;
     }
-    for (let i = 0; i < list.length; i++) {
+    // 動いている駒の印（番号ごとのビット。駒は打ち駒を入れて32個より少ない）。止まった駒どうしは調べない
+    let active = 0;
+    for (let i = 0; i < list.length; i++) if (!list[i].gone && moving(list[i])) active |= 1 << i;
+    for (let i = 0; i < list.length && active; i++) {
         const a = list[i];
         if (a.gone) continue;
         for (let j = i + 1; j < list.length; j++) {
+            if (!(active & (1 << i))) {
+                // a が止まっているあいだは、次の動いている駒まで飛ばす
+                const rest = active >>> j;
+                if (!rest) break;
+                j += 31 - Math.clz32(rest & -rest);
+            }
             const b = list[j];
-            if (b.gone || (!moving(a) && !moving(b))) continue;
+            if (b.gone) continue;
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const min = a.r + b.r;
+            if (dx * dx + dy * dy >= min * min) continue;
             collide(sim, a, b);
+            active = moving(a) ? active | (1 << i) : active & ~(1 << i);
+            active = moving(b) ? active | (1 << j) : active & ~(1 << j);
         }
     }
     for (const d of list) {
