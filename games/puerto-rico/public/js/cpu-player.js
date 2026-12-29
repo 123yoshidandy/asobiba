@@ -235,7 +235,8 @@ const ROLLOUT = { noise: 0.6, others: 0.7 };
 function imagine(game, random) {
     const copy = Object.create(Object.getPrototypeOf(game));
     for (const key of Object.keys(game)) {
-        if (!['random', 'commands', 'events', 'options', 'deck', 'discards'].includes(key)) copy[key] = structuredClone(game[key]);
+        if (typeof game[key] === 'function' || ['commands', 'events', 'options', 'deck', 'discards'].includes(key)) continue; // 関数（乱数など）は写せない
+        copy[key] = structuredClone(game[key]);
     }
     // 山と捨て札を合わせた中身は、見えている札を除けば分かる。並びをそろえてから混ぜる
     const unseen = shuffle([...game.deck, ...game.discards].sort(), random);
