@@ -7,21 +7,28 @@
  *   4. 行動の候補（庭師・パンダ・灌漑・区画・目標を引く）を見積もり、いちばん良いものを取る
  *   5. 取れる行動がなければ手番を終える
  * 強すぎないように、行き先の見落としと見積もりのぶれを入れる。
+ * つよいは、そのうえで打てる命令を少し先まで試し打ちして選び直す（見えない札と天気は混ぜ直す）。
  * CPU の判断には、ゲームの乱数を使わない（状態から作った別の乱数を使う）
  */
 
 import { CARDS, CARD_TYPES, COLORS, IMPROVEMENTS, MAX_BAMBOO, PLOTS, HAND_LIMIT, WEATHERS } from './data.js';
-import { key, neighbors } from './game.js';
+import Game, { key, neighbors } from './game.js';
 import { progressOf } from './progress.js';
-import { createRandom } from './random.js';
+import { createRandom, shuffle } from './random.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 // easy は、randomRate の割合で、打てる手から無作為に選ぶ（残りはふつうと同じ判断）
 export const CPU_STYLES = {
     easy: { overlook: 0.12, noise: 0.8, randomRate: 0.85 },
     normal: { overlook: 0.12, noise: 0.8 },
-    strong: { overlook: 0, noise: 0, focus: true }
+    strong: {
+        overlook: 0, noise: 0, focus: true,
+        rollout: { budget: 30, keep: 4, rounds: 2, turns: 5, spots: 6, edges: 3, power: 2, hand: 0.6, card: 0.3, rival: 0.5, win: 20, prior: 0.3 }
+    },
+    playout: { overlook: 0, noise: 0, focus: true }
 };
+// オンライン対戦のサーバー用。人の番になるまで CPU の手を続けて計算するので、試し打ちの回数を減らす
+export const ONLINE_STYLES = { ...CPU_STYLES, strong: { ...CPU_STYLES.strong, rollout: { ...CPU_STYLES.strong.rollout, budget: 8, keep: 3, turns: 3, spots: 3, edges: 1, moves: 2 } } };
 const RANDOM_ROUNDS = 30;
 export { CPU_LEVELS };
 
@@ -189,8 +196,127 @@ export function randomCommand(game, random) {
 }
 
 
+// ---- つよい：少し先まで試し打ち ----
+
+// 試し打ち用の写し。見えない札（ほかの人の手札の目標・目標と区画の山）は、種類ごとに並べ直してから混ぜて配り直す
+export function imagine(game, seat, seed) {
+    const sim = Object.create(Game.prototype);
+    const random = createRandom(seed);
+    // 書き換える中身だけ写す（structuredClone より速い）。差し込まれた関数は持たない
+    for (const [name, value] of Object.entries(game)) {
+        if (typeof value !== 'function') sim[name] = value;
+    }
+    sim.tiles = Object.fromEntries(Object.entries(game.tiles).map(([k, t]) => [k, { ...t }]));
+    sim.channels = { ...game.channels };
+    sim.tokens = { ...game.tokens };
+    sim.decks = Object.fromEntries(CARD_TYPES.map(type => [type, [...game.decks[type]]]));
+    sim.players = game.players.map(p => ({ ...p, hand: [...p.hand], done: [...p.done], eaten: { ...p.eaten } }));
+    sim.turnState = { ...game.turnState, actions: [...game.turnState.actions], drawn: game.turnState.drawn && [...game.turnState.drawn] };
+    sim.finalRound = game.finalRound && { ...game.finalRound };
+    sim.random = random;
+    sim.commands = [...game.commands]; // CPU の乱数の種に手数を使う
+    sim.logs = [];
+    const others = sim.players.filter(p => p.seat !== seat);
+    for (const type of CARD_TYPES) {
+        const hidden = others.flatMap(p => p.hand.filter(id => CARDS[id].type === type));
+        const pool = shuffle([...sim.decks[type], ...hidden].sort(), random);
+        for (const p of others) p.hand = p.hand.map(id => (CARDS[id].type === type ? pool.pop() : id));
+        sim.decks[type] = pool;
+    }
+    sim.plotDeck = shuffle([...sim.plotDeck].sort((a, b) => a - b), random);
+    return sim;
+}
+
+// 候補の命令（区画の置き方と水路は、見積もりの良いものに絞る）
+function candidates(game, seat, o) {
+    const turn = game.turnState;
+    const top = (list, score, n) => list.map(item => [item, score(item)]).sort((a, b) => b[1] - a[1]).slice(0, n).map(e => e[0]);
+    if (turn.pending === 'choice') return WEATHERS.filter(w => w !== 'choice').map(weather => ({ type: 'weather', weather }));
+    if (turn.pending === 'rain') return [...game.rainSpots().map(p => ({ type: 'rain', ...xy(p) })), { type: 'skip' }];
+    if (turn.pending === 'storm') return [...game.plots().map(t => ({ type: 'storm', q: t.q, r: t.r })), { type: 'skip' }];
+    if (turn.pending === 'clouds') return null;
+    if (turn.drawn) {
+        const options = turn.drawn.flatMap((plotId, choice) => game.plotSpots().map(spot => ({ choice, plotId, spot })));
+        return top(options, x => plotPlacementValue(game, seat, x.plotId, x.spot), o.spots)
+            .map(x => ({ type: 'placePlot', choice: x.choice, ...xy(x.spot) }));
+    }
+    const list = [];
+    const actions = game.availableActions();
+    // moves：庭師とパンダの行き先を、見積もりの良いものに絞る数（オンライン用。ふだんは全部）
+    const moves = (from, score) => (o.moves ? top(game.reachable(from), score, o.moves) : game.reachable(from));
+    if (actions.includes('gardener')) list.push(...moves(game.gardener, p => gardenerValue(game, seat, p)).map(p => ({ type: 'gardener', ...xy(p) })));
+    if (actions.includes('panda')) list.push(...moves(game.panda, p => pandaValue(game, seat, p)).map(p => ({ type: 'panda', ...xy(p) })));
+    if (actions.includes('irrigation')) {
+        list.push(...top(game.irrigationSpots(), e => irrigationValue(game, seat, e), o.edges).map(([a, b]) => ({ type: 'irrigate', a, b })));
+    }
+    if (actions.includes('plot')) list.push({ type: 'drawPlots' });
+    if (actions.includes('objective')) {
+        list.push(...CARD_TYPES.filter(t => game.decks[t].length > 0).map(kind => ({ type: 'drawObjective', kind })));
+    }
+    if (game.canEndTurn()) list.push({ type: 'endTurn' });
+    return list;
+}
+
+// その席から見た盤面の値打ち：達成した点と、手札の目標の進み具合
+function evaluate(game, seat, o) {
+    const points = s => game.scoreOf(s).total;
+    let value = points(seat);
+    for (const id of game.players[seat].hand) {
+        const ratio = progressOf(game, seat, id).ratio;
+        value += CARDS[id].points * ratio ** o.power * o.hand;
+    }
+    value += game.players[seat].hand.length * o.card;
+    const rival = Math.max(...game.players.filter(p => p.seat !== seat).map(p => points(p.seat)));
+    value -= rival * o.rival;
+    if (game.isOver) value += game.result.winners.includes(seat) ? o.win : -o.win;
+    return value;
+}
+
+// 揺れのない判断で、turns 手番ぶん進める
+function playOut(sim, turns) {
+    let ended = 0;
+    let guard = 0;
+    while (!sim.isOver && ended < turns && guard++ < 200) {
+        const command = heuristicCommand(sim, sim.current, CPU_STYLES.playout);
+        if (!sim.applyCommand(sim.current, command)) break;
+        if (command.type === 'endTurn') ended++;
+    }
+    return sim;
+}
+
+function rolloutCommand(game, seat, o, prior) {
+    const list = candidates(game, seat, o);
+    if (!list || list.length < 2) return prior;
+    const same = JSON.stringify(prior);
+    const seed = (Math.imul(game.commands.length + 1, 0x9E3779B1) ^ Math.imul(seat + 1, 0x85EBCA6B)) >>> 0;
+    const players = game.players.length;
+    let entries = list.map(command => ({ command, total: JSON.stringify(command) === same ? o.prior : 0, sum: 0, n: 0 }));
+    const run = (entry, n) => {
+        const sim = imagine(game, seat, (seed + n * 7919) >>> 0);
+        if (!sim.applyCommand(seat, entry.command)) return;
+        playOut(sim, Math.min(o.rounds * players, o.turns));
+        entry.sum += evaluate(sim, seat, o);
+        entry.n++;
+    };
+    const score = e => (e.n ? e.sum / e.n + e.total : -Infinity);
+    // 全部を少しずつ試し、良いものに絞って試し足す
+    let n = 0;
+    for (const size of [list.length, o.keep]) {
+        entries = entries.sort((a, b) => score(b) - score(a)).slice(0, size);
+        const times = Math.max(1, Math.floor(o.budget / entries.length));
+        for (let k = 0; k < times; k++, n++) entries.forEach(entry => run(entry, n));
+    }
+    return entries.sort((a, b) => score(b) - score(a))[0].command;
+}
+
 // CPU の命令を決める
 export function chooseCommand(game, seat = game.current, style = CPU_STYLES.normal) {
+    const command = heuristicCommand(game, seat, style);
+    if (!style.rollout || command.type === 'complete') return command;
+    return rolloutCommand(game, seat, style.rollout, command);
+}
+
+function heuristicCommand(game, seat, style) {
     const random = cpuRandom(game, seat);
     // 無作為な手ばかりでは終わらない形（手札が達成できない目標で埋まる）があるので、長引いたらふつうの判断に切り替える
     if (style.randomRate && game.round <= RANDOM_ROUNDS && random() < style.randomRate) return randomCommand(game, random);
@@ -291,7 +417,7 @@ function cloudsCommand(game, seat) {
 
 export const isCpuTurn = game => game.phase !== 'end' && game.players[game.current].isCPU;
 
-// 人の席のおすすめの手（ヒント）。CPU（ふつう）と同じ判断（自分の手札と公開された情報だけ）。画面に出すだけで、記録には入れない
+// 人の席のおすすめの手（ヒント。試し打ちはしない）。CPU（ふつう）と同じ判断（自分の手札と公開された情報だけ）。画面に出すだけで、記録には入れない
 export function suggest(game, seat) {
     if (game.phase !== 'play' || game.current !== seat) return null;
     return chooseCommand(game, seat, CPU_STYLES.normal);

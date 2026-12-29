@@ -8,7 +8,7 @@
 
 import Game from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, isCpuTurn, normalizeLevel, CPU_STYLES } from '../../public/js/cpu-player.js';
+import { runCpuStep, isCpuTurn, normalizeLevel, ONLINE_STYLES } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
@@ -75,7 +75,7 @@ export default level.remember({
 
     cpu: {
         needsStep: (game) => isCpuTurn(game),
-        step: (game) => runCpuStep(game, CPU_STYLES[game.cpuLevel]),
+        step: (game) => runCpuStep(game, ONLINE_STYLES[game.cpuLevel]),
         progress: (game) => game.commands.length
     },
 

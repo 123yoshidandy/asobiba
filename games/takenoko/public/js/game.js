@@ -25,22 +25,54 @@ import {
 import { createRandom, createSeed, shuffle } from './random.js';
 
 export const DIRS = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]];
-export const key = (q, r) => `${q},${r}`;
+// 座標の名前は、CPU の試し打ちで何度も引くので、作ったものを覚えておく
+// （覚えるのは、盤に入る小さな整数だけ。命令で届いた範囲外の値が、別のマスの名前と混ざらないように）
+const KEYS = new Map();
+const small = n => Number.isInteger(n) && n > -100 && n < 100;
+export const key = (q, r) => {
+    if (!small(q) || !small(r)) return `${q},${r}`;
+    const n = q * 1024 + r;
+    let name = KEYS.get(n);
+    if (name === undefined) KEYS.set(n, name = `${q},${r}`);
+    return name;
+};
 export const parseKey = k => k.split(',').map(Number);
 export const neighbors = (q, r) => DIRS.map(([dq, dr]) => [q + dq, r + dr]);
-export const edgeKey = (a, b) => [key(...a), key(...b)].sort().join('|');
+// 辺の名前と両端の点も、覚えておく
+const EDGES = new Map();
+export const edgeKey = (a, b) => {
+    if (![a[0], a[1], b[0], b[1]].every(small)) return [key(...a), key(...b)].sort().join('|');
+    const n = ((a[0] * 1024 + a[1]) * 1048576) + b[0] * 1024 + b[1];
+    let name = EDGES.get(n);
+    if (name === undefined) {
+        const x = key(...a);
+        const y = key(...b);
+        EDGES.set(n, name = x < y ? `${x}|${y}` : `${y}|${x}`);
+    }
+    return name;
+};
 const adjacent = (a, b) => DIRS.some(([dq, dr]) => a[0] + dq === b[0] && a[1] + dr === b[1]);
 
 // 辺 (a, b) の両端の点。点は、そこで接する3つの六角形の座標の組で表す
+const verticesCache = new Map();
 export function edgeVertices(a, b) {
-    const common = neighbors(...a).filter(n => adjacent(n, b));
-    return common.map(c => [key(...a), key(...b), key(...c)].sort().join('|'));
+    const name = `${a[0]},${a[1]}>${b[0]},${b[1]}`;
+    let list = verticesCache.get(name);
+    if (!list) {
+        const common = neighbors(...a).filter(n => adjacent(n, b));
+        list = common.map(c => [key(...a), key(...b), key(...c)].sort().join('|'));
+        verticesCache.set(name, list);
+    }
+    return list;
 }
 
 // 形を60度ずつ回す（軸座標）
 const rotate = ([q, r]) => [-r, q + r];
+const rotationsCache = new Map();
 export function rotations(cells) {
+    if (rotationsCache.has(cells)) return rotationsCache.get(cells);
     const list = [];
+    rotationsCache.set(cells, list);
     let current = cells;
     for (let i = 0; i < 6; i++) {
         list.push(current);
@@ -118,10 +150,14 @@ export default class Game {
         const t = this.tileAt(q, r);
         if (!t || t.color === 'pond') return false;
         if (t.improvement === 'watershed') return true;
-        return neighbors(q, r).some(([nq, nr]) => {
-            if (nq === 0 && nr === 0) return true;
-            return !!this.channels[edgeKey([q, r], [nq, nr])];
-        });
+        const here = [q, r];
+        const next = [0, 0];
+        for (const [dq, dr] of DIRS) {
+            next[0] = q + dq;
+            next[1] = r + dr;
+            if ((next[0] === 0 && next[1] === 0) || this.channels[edgeKey(here, next)]) return true;
+        }
+        return false;
     }
 
     // 区画を置ける場所：空いていて、池の隣か、置いてある2枚以上の隣
