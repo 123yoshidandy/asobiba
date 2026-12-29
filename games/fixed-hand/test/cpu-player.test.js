@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { normalizeLevel, runCpuStep, PROFILES } from '../public/js/cpu-player.js';
+import { normalizeLevel, runCpuStep, PROFILES, SEARCH } from '../public/js/cpu-player.js';
 import Game from '../public/js/game.js';
 import { runMatches, playMatch } from '../scripts/cpu-match.mjs';
 
@@ -35,4 +35,13 @@ describe('CPU', () => {
         expect(strong.wins[0]).toBeGreaterThan(strong.wins[1]);
         expect(normal.wins[0]).toBeGreaterThan(normal.wins[1]);
     }, 60000);
+});
+
+describe('読む量', () => {
+    it('つよいはヒントより多く読み、ヒントの量は変えない', () => {
+        expect(SEARCH).toEqual({ candidates: 7, rollouts: 280 });
+        expect(PROFILES.hint.search).toBeUndefined();
+        expect(PROFILES.strong.search.rollouts).toBeGreaterThan(SEARCH.rollouts);
+        expect(PROFILES.strong.search.candidates).toBeGreaterThan(SEARCH.candidates);
+    });
 });

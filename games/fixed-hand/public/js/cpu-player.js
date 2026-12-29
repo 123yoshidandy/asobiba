@@ -19,12 +19,12 @@ import { createNormalizeLevel } from './cpu-levels.js';
 export const PROFILES = {
     easy: { kind: 'easy' },
     normal: { kind: 'normal' },
-    strong: { kind: 'strong' },
+    strong: { kind: 'strong', search: { candidates: 10, rollouts: 2000 } },
     hint: { kind: 'strong' }
 };
 
 export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
-export const SEARCH = { candidates: 7, rollouts: 280 };   // つよい：読む候補の数と、試す回の合計
+export const SEARCH = { candidates: 7, rollouts: 280 };   // ヒント：読む候補の数と、試す回の合計（つよいは PROFILES.strong.search で多く読む）
 
 export const normalizeLevel = createNormalizeLevel();
 
@@ -195,7 +195,7 @@ function playOut(r, seat, random) {
     return standing(r, seat);
 }
 
-function searchMove(view, random) {
+function searchMove(view, random, cfg = SEARCH) {
     const seat = view.you;
     const base = roundFromView(view, view.players.map(p => (p.id === seat ? [...view.hand] : Array(p.handCount).fill(0))));
     const moves = movesOf(base, seat);
@@ -203,13 +203,13 @@ function searchMove(view, random) {
     if (win) return win;
     const ranked = moves.map(move => ({ move, guess: guess(base, seat, move), sum: 0 })).sort((a, b) => b.guess - a.guess);
     // 出す手と取る手の両方を、候補に残す
-    const list = ranked.slice(0, SEARCH.candidates - 2);
+    const list = ranked.slice(0, cfg.candidates - 2);
     for (const type of ['show', 'scout']) {
         const found = ranked.find(x => x.move.type === type && !list.includes(x));
         if (found) list.push(found);
     }
     if (list.length === 1) return list[0].move;
-    const samples = Math.ceil(SEARCH.rollouts / list.length);
+    const samples = Math.ceil(cfg.rollouts / list.length);
     for (let i = 0; i < samples; i++) {
         const hands = deal(view, random);
         const seed = Math.floor(random() * 2 ** 32);
@@ -223,8 +223,8 @@ function searchMove(view, random) {
     return list.reduce((a, b) => (score(b) > score(a) ? b : a)).move;
 }
 
-// ビューから手を決める。打てる番でなければ null
-export function decide(view, level = 'normal') {
+// ビューから手を決める。打てる番でなければ null。search を省くと、つよいの読みは SEARCH の量
+export function decide(view, level = 'normal', search) {
     const kind = PROFILES[level]?.kind ?? normalizeLevel(level);
     if (view.you === null || view.you === undefined || !view.actors.includes(view.you)) return null;
     const random = cpuRandom(view);
@@ -232,7 +232,7 @@ export function decide(view, level = 'normal') {
         if (kind === 'easy') return { type: 'flip', flip: random() < 0.5 };
         return { type: 'flip', flip: handValue(view.hand.map(turned)) > handValue(view.hand) };
     }
-    if (kind === 'strong') return searchMove(view, random);
+    if (kind === 'strong') return searchMove(view, random, search);
     const r = roundFromView(view, view.players.map(p => (p.id === view.you ? [...view.hand] : [])));
     if (kind === 'normal') return quickMove(r, random);
     const shows = showsOf(view.hand, view.table);
@@ -243,7 +243,7 @@ export function decide(view, level = 'normal') {
 // CPU が1手打つ。打てたら true
 export function runCpuStep(game, seat, profile = PROFILES.normal) {
     if (seat === undefined || game.isOver() || !game.actors().includes(seat)) return false;
-    const command = decide(createGameView(game, seat), profile.kind);
+    const command = decide(createGameView(game, seat), profile.kind, profile.search);
     if (command && game.applyCommand(seat, command)) return true;
     const view = createGameView(game, seat);
     if (view.phase === 'flip') return game.applyCommand(seat, { type: 'flip', flip: false });
