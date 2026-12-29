@@ -6,12 +6,13 @@
  * 強さ
  * - やさしい：ほとんどでたらめ（出せる札を適当に出す・受ける）。1手ごとに15%だけ、ふつうで選ぶ
  * - ふつう：弱い札から使い切る。切り札は温存する（ほかに手がないときだけ使う）。安い攻めなら、切り札を使うより引き取る
- * - つよい：見えている札（捨て札・引き取られて知られた札・めくった切り札・自分の手札）を引いて、相手の手札にありうる札を数える。
- *   その札が、受けられる確率（超幾何分布）で、攻める札・足す札・受け流しを決める。山札がなくなったら、相手の手札はほぼ確定するので、
- *   切り札を使うタイミング（受けきれないとき・上がれるとき）を選ぶ
+ * - つよい：見えていない札（ほかの人の手札と山札）を何度も配り直し、打てる手ごとに、勝負が決まるまで打って、負けにくい手を選ぶ（search.js）。
+ *   知られている札（引き取った札・めくった切り札）は、そのまま持たせる
+ * - ヒント：打ち比べをせず、見えている札から、相手が受けられる確率（超幾何分布）を数えて決める
  *
- * 攻める：札の強さ（切り札は、ほかのどのスートよりも強い）が低い札から出す。つよいは、相手が受けにくい札を選ぶ
- * 足す：切り札でない札を足す。つよいは、相手が受けにくい札・山札がないときは、積極的に足す
+ * ふつうとヒントの決め方
+ * 攻める：札の強さ（切り札は、ほかのどのスートよりも強い）が低い札から出す
+ * 足す：切り札でない札を足す。ヒントは、切り札を、山札がなく、受けにくいときに足す
  * 守る：受けられる札のうち、いちばん弱い札で受ける。受けられなければ引き取る
  */
 
@@ -19,11 +20,15 @@ import { DECK, MAX_TABLE, rankOf, rankIndex, suitOf, power, beats } from './game
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
+import { choose } from './search.js';
 
 export const PROFILES = {
     easy: { sensible: 0.15 }, // 85% はでたらめ（random）、15% はふつう（normal）で選ぶ
     normal: { model: 'basic', noise: 0.1 },
-    strong: { model: 'full', noise: 0, leadGroup: 2.5 },
+    // search：試し打ちの回数の合計・最初に全部の手に使う割合・残す手の数・読みの中の打ち方（揺れ・安い攻めを切り札で受けずに引き取る割合・
+    // 切り札を足し始める手札の枚数）・下のヒントと同じ決め方の手に足す点
+    strong: { model: 'full', noise: 0, leadGroup: 2.5, search: { rollouts: 1000, first: 0.4, keepers: 3, noise: 1, take: 0.7, trumpAt: 2, prior: 0.02 } },
+    hint: { model: 'full', noise: 0, leadGroup: 2.5 }, // ヒントの決め方（試し打ちをしない。選べる強さではない）
     random: { random: true } // でたらめに出す（強さを測る比較用。選べる強さではない）
 };
 
@@ -266,7 +271,53 @@ export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
     const random = cpuRandom(game, seat);
     const resolved = resolve(profile, random);
     const view = viewOf(game, seat);
-    return game.phase === 'attack' ? decideAttack(view, random, resolved) : decideDefense(view, random, resolved);
+    const command = game.phase === 'attack' ? decideAttack(view, random, resolved) : decideDefense(view, random, resolved);
+    return resolved.search ? searchCommand(view, command, random, resolved.search) : command;
+}
+
+// 打てる手を並べる。手札の場所と、札の名前の両方を持つ
+function candidateCommands(view) {
+    const hand = view.hand;
+    const list = [];
+    if (view.phase === 'attack') {
+        const lead = view.table.length === 0;
+        const adds = lead ? hand.map((_, i) => i) : addableIndices(view);
+        if (!lead) list.push({ type: 'done' });
+        for (const i of adds) list.push({ type: 'attack', indices: [i], cards: [hand[i]] });
+        if (lead) {
+            // 同じ数字をまとめて出す手
+            const ranks = new Set(hand.map(rankOf));
+            for (const r of ranks) {
+                const same = hand.map((card, i) => i).filter(i => rankOf(hand[i]) === r && !isTrump(hand[i], view)).slice(0, view.cap);
+                for (let n = 2; n <= same.length; n++) list.push({ type: 'attack', indices: same.slice(0, n), cards: same.slice(0, n).map(i => hand[i]) });
+            }
+        }
+        return list;
+    }
+    list.push({ type: 'take' });
+    for (const index of transferIndices(view)) list.push({ type: 'transfer', index, card: hand[index] });
+    // まだ受けていない札ごとに、受けられる札を並べる
+    for (const slot of uncoveredSlots(view)) {
+        hand.forEach((card, index) => {
+            if (beats(card, view.table[slot].attack, view.trump)) list.push({ type: 'defend', slot, index, card });
+        });
+    }
+    return list;
+}
+
+const sameCommand = (a, b) => a.type === b.type && a.index === b.index && a.slot === b.slot && String(a.indices) === String(b.indices);
+
+// 配り直しの試し打ちで選ぶ。base（試し打ちをしない決め方の手）には、少し点を足す
+function searchCommand(view, base, random, search) {
+    const list = candidateCommands(view);
+    if (!list.some(c => sameCommand(c, base))) {
+        const cards = base.indices?.map(i => view.hand[i]);
+        list.push({ ...base, cards, card: base.index === undefined ? undefined : view.hand[base.index] });
+    }
+    if (list.length === 1) return base;
+    const at = choose(view, list, list.map(c => (sameCommand(c, base) ? search.prior : 0)), random, search);
+    const { cards, card, ...command } = list[at];
+    return command;
 }
 
 // 1手進める。進んだら true
@@ -287,8 +338,8 @@ function fallbackCommand(game, seat) {
     return { type: 'attack', indices: [low] };
 }
 
-// ヒント（おすすめの手）：つよいの決め方（選んだ強さに左右されない）
+// ヒント（おすすめの手）：試し打ちをしない決め方（選んだ強さに左右されない）
 export function suggest(game, seat) {
     if (game.isOver() || !game.players[seat]) return null;
-    return chooseCpuCommand(game, seat, PROFILES.strong);
+    return chooseCpuCommand(game, seat, PROFILES.hint);
 }

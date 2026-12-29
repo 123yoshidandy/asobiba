@@ -18,9 +18,9 @@ describe('強さ', () => {
     it('やさしい < ふつう < つよい（負けの割合で比べる。同じシードなので毎回同じ）', () => {
         const games = 300;
         // 公平なら 1 ÷ 人数。少ないほど強い
-        const strong = runMatches({ games, profiles: ['strong', 'normal', 'normal'] });
+        const strong = runMatches({ games, profiles: ['hint', 'normal', 'normal'] });
         const normal = runMatches({ games, profiles: ['normal', 'easy', 'easy'] });
-        const duel = runMatches({ games, profiles: ['strong', 'normal'] });
+        const duel = runMatches({ games, profiles: ['hint', 'normal'] });
         expect(strong.stuck + normal.stuck + duel.stuck).toBe(0);
         expect(strong.losses[0] / games).toBeLessThan(0.25);
         expect(normal.losses[0] / games).toBeLessThan(0.15);
@@ -28,8 +28,40 @@ describe('強さ', () => {
     });
 });
 
+describe('試し打ち', () => {
+    // 試し打ちの回数を減らした、つよい
+    const light = { ...PROFILES.strong, search: { ...PROFILES.strong.search, rollouts: 100 } };
+
+    it('2〜4人・受け流しあり／なしで、最後まで進む', () => {
+        for (const [seed, count, transfer] of [[1, 2, 'off'], [2, 3, 'on'], [3, 4, 'on'], [4, 4, 'off']]) {
+            const game = new Game(players(count, true), { seed, transfer });
+            for (let i = 0; i < 4000 && !game.isOver(); i++) {
+                const seat = cpuActors(game)[0];
+                expect(game.applyCommand(seat, chooseCpuCommand(game, seat, light)), game.lastError).toBe(true);
+            }
+            expect(game.isOver()).toBe(true);
+        }
+    });
+
+    it('試し打ちをしない決め方より、負けにくい', () => {
+        let strong = 0;
+        let others = 0;
+        for (let i = 0; i < 120; i++) {
+            const game = new Game(players(3, true), { seed: 100 + Math.floor(i / 3) });
+            const seat = i % 3;
+            for (let n = 0; n < 4000 && !game.isOver(); n++) {
+                const turn = cpuActors(game)[0];
+                runCpuStep(game, turn, turn === seat ? light : PROFILES.hint);
+            }
+            if (game.loser === seat) strong++;
+            else if (game.loser !== null) others++;
+        }
+        expect(strong).toBeLessThan(others / 2);
+    });
+});
+
 describe('CPU の手は、いつも通る', () => {
-    it.each(['easy', 'normal', 'strong', 'random'])('%s：2〜4人・受け流しあり／なしで、最後まで進む', (profile) => {
+    it.each(['easy', 'normal', 'hint', 'random'])('%s：2〜4人・受け流しあり／なしで、最後まで進む', (profile) => {
         for (const [seed, count, transfer] of [[1, 2, 'off'], [2, 3, 'on'], [3, 4, 'on'], [4, 4, 'off'], [5, 3, 'off']]) {
             const game = new Game(players(count, true), { seed, transfer });
             for (let i = 0; i < 4000 && !game.isOver(); i++) {
