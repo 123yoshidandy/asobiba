@@ -46,14 +46,27 @@ export function beats(combo, table) {
 export const comboOfCards = (cards) => comboOf(cards.map(topOf));
 
 // 手札から出せる、場より強い組の一覧 { start, count }
+// CPU の読みが何度も引くので、札を切り出さずに、1枚ずつ伸ばして調べる（組の条件は comboOf と同じ）
 export function showsOf(hand, table) {
     const on = table.length ? comboOfCards(table) : null;
     const list = [];
     for (let start = 0; start < hand.length; start++) {
-        for (let end = start + 1; end <= hand.length; end++) {
-            const combo = comboOfCards(hand.slice(start, end));
-            if (!combo) break;
-            if (beats(combo, on)) list.push({ start, count: end - start });
+        let previous = topOf(hand[start]);
+        let step = 0;
+        let high = previous;
+        for (let end = start; end < hand.length; end++) {
+            if (end > start) {
+                const value = topOf(hand[end]);
+                const d = value - previous;
+                if (end === start + 1) {
+                    if (d !== 0 && d !== 1 && d !== -1) break;
+                    step = d;
+                } else if (d !== step) break;
+                previous = value;
+                if (value > high) high = value;
+            }
+            const length = end - start + 1;
+            if (!on || beats({ length, same: length === 1 || step === 0, high }, on)) list.push({ start, count: length });
         }
     }
     return list;

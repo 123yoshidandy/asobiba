@@ -105,24 +105,39 @@ function quickMove(r, random) {
     if (shows.length) return { type: 'show', ...longestShow(shows, hand) };
     // 取る：入れたあとに、いちばん長い組ができる所
     let best = null;
+    const tops = hand.map(topOf);
     for (const end of r.table.length > 1 ? ['left', 'right'] : ['left']) {
         for (const flip of [false, true]) {
-            const card = takenCard(r.table, end, flip);
-            const value = topOf(card);
-            for (let at = 0; at <= hand.length; at++) {
-                const next = inserted(hand, card, at);
-                let longest = 1;
-                for (let from = Math.max(0, at - 4); from <= at; from++) {
-                    for (let to = at + 1; to <= Math.min(next.length, at + 5); to++) {
-                        if (to - from > longest && comboOfCards(next.slice(from, to))) longest = to - from;
-                    }
-                }
-                const score = longest * 10 + value * 0.3 + random() * 3;
+            const value = topOf(takenCard(r.table, end, flip));
+            for (let at = 0; at <= tops.length; at++) {
+                const score = longestAt(tops, value, at) * 10 + value * 0.3 + random() * 3;
                 if (!best || score > best.score) best = { score, move: { type: 'scout', end, at, flip, both: false } };
             }
         }
     }
     return best.move;
+}
+
+// 上の数 value の札を at に入れたとき、その札を含むいちばん長い組の枚数（5枚ずつ前後まで。最小は1）
+// 手札を作り直さずに、入れたあとの並びを tops から読む
+function longestAt(tops, value, at) {
+    const length = tops.length + 1;
+    const topAt = (i) => (i < at ? tops[i] : i === at ? value : tops[i - 1]);
+    const last = Math.min(length, at + 5);
+    let longest = 1;
+    for (let from = Math.max(0, at - 4); from <= at; from++) {
+        let step = 0;
+        let to = from + 1;
+        for (; to < last; to++) {
+            const d = topAt(to) - topAt(to - 1);
+            if (to === from + 1) {
+                if (d !== 0 && d !== 1 && d !== -1) break;
+                step = d;
+            } else if (d !== step) break;
+        }
+        if (to > at && to - from > longest) longest = to - from;
+    }
+    return longest;
 }
 
 // 読む前の、手のよさの見積もり
