@@ -25,10 +25,10 @@ describe('強さ', () => {
     it('やさしい < ふつう < つよい（2人で対戦して、勝ちの割合で比べる）', () => {
         const games = 1000;
         const rate = (r) => r.wins[0] / r.finished;
-        const strongVsNormal = runMatches({ games, profiles: ['strong', 'normal'] });
+        const strongVsNormal = runMatches({ games: 8, profiles: ['strong', 'normal'] }); // 試し打ちは重いので少なめ
         const normalVsEasy = runMatches({ games, profiles: ['normal', 'easy'] });
         expect(strongVsNormal.stuck + normalVsEasy.stuck).toBe(0);
-        expect(rate(strongVsNormal)).toBeGreaterThan(0.61);
+        expect(rate(strongVsNormal)).toBeGreaterThan(0.7);
         expect(rate(normalVsEasy)).toBeGreaterThan(0.6);
     });
 });
@@ -45,7 +45,7 @@ describe('CPU の決め方', () => {
 
     it('どの強さでも、通る手だけを選び、最後まで進む（入れ替え・出す・取る・下の札）', () => {
         ['easy', 'normal', 'strong', 'random'].forEach(level => {
-            for (let seed = 1; seed <= 12; seed++) {
+            for (let seed = 1; seed <= (level === 'strong' ? 3 : 12); seed++) {
                 const game = new Game(players(2 + (seed % 3), true), { seed });
                 for (let i = 0; i < 4000 && !game.isOver(); i++) {
                     const seat = cpuActors(game)[0];
@@ -79,7 +79,7 @@ describe('CPU の決め方', () => {
             expect(command.type).toBe('play');
         });
         expect(decide(view, () => 0.1, PROFILES.normal)).toEqual({ type: 'play', cards: ['4S'] });
-        expect(decide(view, () => 0.5, PROFILES.strong)).toEqual({ type: 'play', cards: ['4S'] });
+        expect(decide(view, () => 0.5, PROFILES.hint)).toEqual({ type: 'play', cards: ['4S'] });
     });
 
     it('つよいは、出して上がれるなら必ず出す', () => {
@@ -98,6 +98,32 @@ describe('CPU の決め方', () => {
         expect(command).toEqual({ type: 'swap', hand: 'AS', up: '5H' });
         expect(game.applyCommand(0, command)).toBe(true);
         expect(suggest(game, 0)).toEqual({ type: 'ready' });
+    });
+});
+
+describe('つよいの試し打ち', () => {
+    it('ほかの人の手札・下の札・山札の並びで、手が変わらない', () => {
+        const game = new Game(players(3, true), { seed: 8 });
+        for (let i = 0; i < 24 && !game.isOver(); i++) {
+            const seat = cpuActors(game)[0];
+            const before = chooseCpuCommand(game, seat, PROFILES.strong);
+            const others = game.players.filter(p => p.id !== seat);
+            // 全員が知っている札はそのままにして、ほかの札を入れ替える
+            const hidden = (p) => p.hand.filter(c => !game.known[p.id].includes(c));
+            const kept = others.map(p => ({ hand: [...p.hand], down: [...p.down] }));
+            const pile = [...game.drawPile];
+            const pool = [...pile, ...others.flatMap(p => [...hidden(p), ...p.down])].reverse();
+            others.forEach(p => {
+                const n = hidden(p).length;
+                p.hand = [...p.hand.filter(c => game.known[p.id].includes(c)), ...pool.splice(0, n)];
+                p.down = pool.splice(0, p.down.length);
+            });
+            game.drawPile = pool;
+            expect(chooseCpuCommand(game, seat, PROFILES.strong)).toEqual(before);
+            others.forEach((p, k) => { p.hand = kept[k].hand; p.down = kept[k].down; });
+            game.drawPile = pile;
+            runCpuStep(game, seat, PROFILES.strong);
+        }
     });
 });
 

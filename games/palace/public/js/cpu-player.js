@@ -7,24 +7,26 @@
  * 強い札を上の札に置くと、手札が尽きたあとも出せる。ふつう・つよいは、見積もった並びになるまで入れ替えて、終える
  *
  * 札の出し方
- * - つよい：出す手ごとに点数を付けて、最も高いものを選ぶ（WEIGHTS）。
- *   弱い札から先に出し、2 と 10 は温存する。まとめて出せるだけ出す。次の人が出せなくなりそうなとき（場の札の数が多いほど）は、
- *   その数字を出して、取らせる。次の人が出せる確率は、見えている札（上の札・取った札・場）から見積もる。出して上がれるなら、必ず出す
+ * - つよい：見えていない札を配り直し、候補の手ごとにだれかが上がるまで試し打ちして選ぶ（search.js）。出して上がれるなら、必ず出す
  * - ふつう：出せる札のうち、最も弱い数字を、持っている分だけ出す。2 と 10 は、ほかに出せる札がないときだけ出す
  * - やさしい：ほとんどでたらめ（出せる手から選ぶ）
  * 下の札は、どれを選んでも同じ（見えないので、でたらめに選ぶ）
- * ヒントは、つよいの決め方で選ぶ（選んだ強さに左右されない）
+ * ヒントは、試し打ちをせず、手ごとに点を付けて選ぶ（WEIGHTS。選んだ強さに左右されない）。弱い札から先に出し、2 と 10 は温存し、まとめて出せるだけ出す。
+ * 次の人が出せなくなりそうなときは、その数字を出して取らせる（出せる確率は、見えている札から見積もる）
  */
 
 import { RANKS, rankOf, valueOf, isSpecial, canPlayOn, runLength } from './game.js';
 import { createGameView, unseenCards } from './game-view.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
+import { evaluate } from './search.js';
 
 export const PROFILES = {
     easy: { sensible: 0.15 }, // 85% はでたらめ（random）、15% はふつう（normal）で選ぶ
     normal: { kind: 'normal' },
-    strong: { kind: 'strong' },
+    // search：試し打ちの回数の合計・読みの中でたらめに打つ割合・残り枚数の差を足すときの割り算・打ち切る手数
+    strong: { kind: 'strong', search: { rollouts: 5000, noise: 0.25, scale: 30, steps: 300 } },
+    hint: { kind: 'strong' }, // ヒントの決め方（試し打ちをしない。選べる強さではない）
     random: { kind: 'random' } // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
 };
 
@@ -52,7 +54,7 @@ function cpuRandom(game, seat) {
 const viewOf = (game, seat) => createGameView(game, seat, { since: game.logTotal, events: false });
 const pick = (list, random) => list[Math.floor(random() * list.length)];
 
-// つよいの点数の重み（cpu-match で比べて決めた）。4人のときだけ、枚数と弱い札の重みを MANY に替える（4人では、こちらの方が勝った）
+// ヒントの点数の重み（cpu-match で比べて決めた）。4人のときだけ、枚数と弱い札の重みを MANY に替える（4人では、こちらの方が勝った）
 export const MANY = { count: 2, low: 2 };
 export const WEIGHTS = { count: 1, low: 4, special: 50, burn: 0, deny: 24, denyFar: 0.3, swapTwo: 13.5, swapTen: 11.5, swapPair: 0.5 };
 
@@ -100,7 +102,7 @@ export function chanceCanPlay(view, seat, rank, unseen = unseenCards(view)) {
     return drawChance(unseen, 1, rank); // 下の札は、見えない1枚
 }
 
-// ---- 手の点数（つよい） ----
+// ---- 手の点数（ヒント） ----
 
 // play を出したあとに焼却になるか
 function burns(view, play) {
@@ -126,8 +128,14 @@ function scorePlay(view, play, unseen) {
     return score;
 }
 
-function decideStrong(view, plays, random) {
+function decideStrong(view, plays, random, search) {
     if (random() < Math.min(0.7, Math.max(0, view.moves - TUNING.slipAfter) / TUNING.slipRamp)) return { type: 'play', cards: pick(plays, random).cards };
+    if (search && plays.length > 1) {
+        const last = plays.find(play => play.cards.length >= view.players[view.you].left);
+        if (last) return { type: 'play', cards: last.cards };
+        const values = evaluate(view, plays, random, search);
+        return { type: 'play', cards: plays[values.indexOf(Math.max(...values))].cards };
+    }
     const unseen = unseenCards(view);
     let best = null;
     plays.forEach(play => {
@@ -197,7 +205,7 @@ export function decide(view, random, profile = PROFILES.normal) {
     if (view.stage === 'down') return { type: 'blind', index: Math.floor(random() * view.players[view.you].downCount) };
     const plays = legalPlays(view);
     if (plays.length === 0) return { type: 'take' };
-    if (chosen.kind === 'strong') return decideStrong(view, plays, random);
+    if (chosen.kind === 'strong') return decideStrong(view, plays, random, chosen.search);
     if (chosen.kind === 'normal') return decideNormal(view, plays, random);
     return decideRandom(view, plays, random);
 }
@@ -227,9 +235,9 @@ export function runCpuStep(game, seat, profile = PROFILES.normal) {
     return game.applyCommand(seat, { type: 'take' });
 }
 
-// ヒント：自分の番（入れ替えのあいだは、まだ終えていないとき）に、CPU（つよいの決め方）が選ぶ手を返す。その席から見えることだけで決める
+// ヒント：自分の番（入れ替えのあいだは、まだ終えていないとき）に、点数の決め方で選ぶ手を返す。その席から見えることだけで決める
 // 状態は変えず、ゲームの乱数も使わないので、記録の再現に影響しない
 export function suggest(game, seat) {
     if (game.isOver() || !game.actors().includes(seat)) return null;
-    return chooseCpuCommand(game, seat, PROFILES.strong);
+    return chooseCpuCommand(game, seat, PROFILES.hint);
 }
