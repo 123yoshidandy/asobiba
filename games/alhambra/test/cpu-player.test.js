@@ -4,14 +4,42 @@ import { chooseCpuCommand, runCpuStep, PROFILES, bestPayment, normalizeLevel } f
 import { runMatches } from '../scripts/cpu-match.mjs';
 import { makeGame, setHand, snapshot } from './helpers.js';
 
+// 試合を何度も回すテストは、試し打ちを減らす
+const search = { turns: 4, samples: 2, steps: 1, takes: 1 };
+
 describe('CPU', () => {
     it('人数と強さを変えても、最後まで終わり、手が断られない', () => {
         for (const profiles of [['easy', 'normal'], ['strong', 'easy'], ['normal', 'normal', 'easy'], ['easy', 'normal', 'easy', 'normal', 'easy', 'normal']]) {
-            const r = runMatches({ games: 8, profiles, seedBase: 30 });
+            const r = runMatches({ games: 8, profiles, seedBase: 30, search });
             expect(r.finished).toBe(8);
             expect(r.stuck).toBe(0);
             expect(r.fallbacks).toBe(0);
         }
+    });
+
+    it('つよいは、2〜6人で本番の量の試し打ちでも最後まで終わる', () => {
+        for (const n of [2, 3, 4, 5, 6]) {
+            const r = runMatches({ games: 1, profiles: ['strong', ...Array(n - 1).fill('normal')], seedBase: 60 });
+            expect(r.finished, `${n}人`).toBe(1);
+            expect(r.fallbacks).toBe(0);
+        }
+    });
+
+    it('つよいは、相手の手札・お金の山札・袋の並び・ゲームの乱数が違っても同じ手で、状態を変えない', () => {
+        const a = makeGame(3, 12);
+        const b = makeGame(3, 12);
+        const seat = a.current;
+        const other = (seat + 1) % 3;
+        const size = b.players[other].hand.length;
+        const pool = [...b.players[other].hand, ...b.deck.filter(c => typeof c === 'number')];
+        b.players[other].hand = pool.slice(-size);
+        let next = 0;
+        b.deck = b.deck.map(c => (typeof c === 'number' ? pool[next++] : c));
+        b.bag.reverse();
+        b.random = () => { throw new Error('ゲームの乱数を使った'); };
+        const before = snapshot(a);
+        expect(chooseCpuCommand(a, seat, PROFILES.strong)).toEqual(chooseCpuCommand(b, seat, PROFILES.strong));
+        expect(snapshot(a)).toBe(before);
     });
 
     it('CPU の試合は記録から再現できる（CPU はゲームの乱数を使わない）', () => {
@@ -59,8 +87,8 @@ describe('CPU', () => {
         const a = runMatches({ games: 30, profiles: ['easy', 'normal'], seedBase: 500 });
         expect(a.wins[1]).toBeGreaterThan(a.wins[0]);
         expect(a.totals[1].reduce((s, v) => s + v, 0)).toBeGreaterThan(a.totals[0].reduce((s, v) => s + v, 0));
-        const b = runMatches({ games: 300, profiles: ['strong', 'normal'], seedBase: 1 });
+        const b = runMatches({ games: 24, profiles: ['strong', 'normal'], seedBase: 1, search });
         expect(b.stuck).toBe(0);
-        expect(b.wins[0]).toBeGreaterThan(b.wins[1]);
+        expect(b.wins[0]).toBeGreaterThan(b.wins[1] * 1.5);
     });
 });

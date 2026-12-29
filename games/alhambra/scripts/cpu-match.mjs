@@ -12,14 +12,16 @@ const MAX_STEPS = 6000;
 // 項目の並び順によらずに、操作を比べる
 const stable = (command) => JSON.stringify(Object.fromEntries(Object.entries(command ?? {}).sort(([a], [b]) => a.localeCompare(b))));
 
-export function playMatch({ profiles, seed }) {
+// search：つよいの試し打ちの量（指定がなければ本番と同じ）
+export function playMatch({ profiles, seed, search }) {
+    const profileOf = (p) => (search && PROFILES[p].search ? { ...PROFILES[p], search } : PROFILES[p]);
     const game = new Game(profiles.map((p, i) => ({ name: `${p}${i}`, isCPU: true, cpuLevel: p })), { seed });
     let steps = 0, fallbacks = 0;
     while (!game.isOver() && steps < MAX_STEPS) {
         const seat = game.actors()[0];
         const before = game.commands.length;
-        const intended = stable(chooseCpuCommand(game, seat, PROFILES[profiles[seat]]));
-        runCpuStep(game, seat, PROFILES[profiles[seat]]);
+        const intended = stable(chooseCpuCommand(game, seat, profileOf(profiles[seat])));
+        runCpuStep(game, seat, profileOf(profiles[seat]));
         if (game.commands.length === before) break; // 進まなかった
         if (stable(game.commands.at(-1).command) !== intended) fallbacks++;
         steps++;
@@ -27,11 +29,11 @@ export function playMatch({ profiles, seed }) {
     return { game, fallbacks };
 }
 
-export function runMatches({ games, profiles, seedBase = 1 }) {
+export function runMatches({ games, profiles, seedBase = 1, search }) {
     const n = profiles.length;
     const result = { finished: 0, stuck: 0, fallbacks: 0, wins: Array(n).fill(0), totals: Array.from({ length: n }, () => []), turns: [] };
     for (let i = 0; i < games; i++) {
-        const { game, fallbacks } = playMatch({ profiles, seed: seedBase + i });
+        const { game, fallbacks } = playMatch({ profiles, seed: seedBase + i, search });
         result.fallbacks += fallbacks;
         if (!game.isOver()) {
             result.stuck++;
