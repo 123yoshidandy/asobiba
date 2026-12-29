@@ -5,8 +5,9 @@
  * - easy（やさしい）は、ほとんどでたらめに選び、15% だけふつうの決め方で選ぶ。始めたばかりの人のように、取れる札をときどき見落とす
  * - normal（ふつう）は、取る札の「価値」（スコパ・セッテベッロ・コイン・7・6）を足した得点で選ぶ。取れない札は一番価値の低いものを置く。
  *   相手の取り返しや、見えていない札は考えない。選びに少し揺れがあり、ときどき（3割）でたらめに選ぶ
- * - strong（つよい）は、見えていない札（山札と相手の手札）の分布から、相手がこの場を取れる確率を数え、
- *   取る札の得点の期待値から、相手に取られる損を引いて選ぶ（誤りがない。ヒントにも使う）
+ * - strong（つよい）は、見えていない札を何度も配り直し、手ごとにラウンドの終わりまで試し打ちして選ぶ（search.js）
+ * - ヒントは、試し打ちをしない。見えていない札（山札と相手の手札）の分布から、相手がこの場を取れる確率を数え、
+ *   取る札の得点の期待値から、相手に取られる損を引いて選ぶ
  * - スコポーネでは、味方（向かいの席）に取られるのは損に数えない。味方の手札は見ない
  */
 
@@ -14,11 +15,15 @@ import { DECK, SETTEBELLO, valueOf, suitOf, primeOf, isCoin, capturesFor } from 
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
+import { choose } from './search.js';
 
 export const PROFILES = {
     easy: { sensible: 0.15, miss: 0.3 }, // sensible はふつうの決め方。残りはでたらめで、miss の割合で、取れる札を見落とす
     normal: { simple: true, noise: 2, blunder: 0.3 },
-    strong: { simple: false, noise: 0, blunder: 0 },
+    // search：試し打ちの回数の合計・最初に全部の手に使う割合・残す手の数・読みの中の打ち方（揺れ・スコパを取る重み・
+    // 場の合計を10以下にする損）・いちばん強い相手との点差の重み・勝ち負けの加点・手の見積もりを足す重み
+    strong: { simple: false, noise: 0, blunder: 0, search: { rollouts: 8000, first: 0.4, keepers: 3, noise: 4, sweep: 6, open: 2, lead: 0.5, win: 2, prior: 0 } },
+    hint: { simple: false, noise: 0, blunder: 0 }, // ヒントの決め方（試し打ちをしない。選べる強さではない）
     random: { random: true } // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
 };
 
@@ -206,6 +211,10 @@ export function decideMove(view, random, profile = PROFILES.normal) {
         const n = view.players.length;
         ctx = { unseen: unseenCards(view), best: bestPrimes(view.captured), opponents: Array.from({ length: n - 1 }, (_, i) => (view.scopone && i === 1 ? 0 : view.players[(view.you + 1 + i) % n].count)) };
     }
+    if (profile.search) {
+        const priors = legal.map(move => strongValue(view, move, ctx) * profile.search.prior);
+        return legal[choose(view, priors, random, profile.search)];
+    }
     let best = null;
     let bestValue = -Infinity;
     for (const move of legal) {
@@ -222,5 +231,5 @@ export function decideMove(view, random, profile = PROFILES.normal) {
 // 状態は変えず、ゲームの乱数も使わないので、記録の再現に影響しない
 export function suggest(game, seat) {
     if (game.isOver() || !game.actors().includes(seat)) return null;
-    return chooseCpuCommand(game, seat, PROFILES.strong);
+    return chooseCpuCommand(game, seat, PROFILES.hint);
 }

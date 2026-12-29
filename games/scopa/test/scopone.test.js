@@ -15,7 +15,7 @@ describe('スコポーネ', () => {
     });
 
     it('どの強さでも終わり、点は組に入る。記録から再現できる', () => {
-        for (const level of ['easy', 'normal', 'strong']) {
+        for (const level of ['easy', 'normal', 'hint']) {
             const game = new Game(players(4), { seed: 6, target: 11, scopone: true });
             for (let i = 0; i < 1000 && !game.isOver(); i++) expect(runCpuStep(game, game.turn, PROFILES[level])).toBe(true);
             expect(game.isOver()).toBe(true);
