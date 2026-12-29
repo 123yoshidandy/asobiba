@@ -42,6 +42,29 @@ describe('CPU の判断', () => {
         expect(chooseCommand(createGameView(other, 0), 'normal', () => 0.5)).toEqual(command);
     });
 
+    it('つよいは場の流し直しを使い、出す操作はすべて受け付けられる。ふつうは流し直さない', () => {
+        const used = { strong: new Set(), normal: new Set() };
+        for (const level of ['strong', 'normal']) {
+            const game = new Game([{ name: 'A', isCPU: true }, { name: 'B', isCPU: true }], { seed: 4, startPlayer: 0 });
+            while (!game.isOver()) {
+                const seat = game.current;
+                const command = chooseCommand(createGameView(game, seat), level);
+                used[level].add(command.type);
+                expect(game.applyCommand(seat, command), game.lastError).toBe(true);
+            }
+        }
+        expect(used.strong.has('replace3') || used.strong.has('wipe')).toBe(true);
+        expect([...used.normal]).toEqual(['place']);
+    });
+
+    it('つよいも、山と袋の順を使わない', () => {
+        const make = () => new Game([{ name: 'A', isCPU: true }, { name: 'B', isCPU: true }], { seed: 4, startPlayer: 0 });
+        const other = make();
+        other.stack.reverse();
+        other.bag.reverse();
+        expect(chooseCommand(createGameView(other, 0), 'strong', () => 0.5)).toEqual(chooseCommand(createGameView(make(), 0), 'strong', () => 0.5));
+    });
+
     it('点の上がる手を選ぶ：クマのとなりにクマを置いてペアにする', () => {
         const game = new Game([{ name: 'A', isCPU: true }, { name: 'B', isCPU: true }], { seed: 2, startPlayer: 0 });
         const env = game.players[0].env;

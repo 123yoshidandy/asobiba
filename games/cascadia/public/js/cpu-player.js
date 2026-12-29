@@ -10,7 +10,10 @@
  *   人数がいれば、最大のつながりのボーナスの見込みも足す（ほかの人のつながりと比べる）
  * - キーストーンに置いて得る自然トークンは NATURE_VALUE 点。自然トークンで別々に取るのは、その分を引いても得なときだけ
  * - 3つ同じの流し直しと、自然トークンでの流し直しは使わない
- * つよい：ふつうの見積もりで、先の動物の見込みを軽くし、自然トークンでの別々取りを控える
+ * つよい：ふつうの見積もりで、先の動物の見込みを軽くし、自然トークンでの別々取りを控える。さらに、
+ *   - 場の流し直し（3つ同じ・自然トークン）は、袋の中身の数から引き直した場を何通りも作り、よくなる見込みがあれば使う
+ *   - 値の高い手は、置いたあとの地で、次に引くトークンを置きやすいかも足して比べる
+ *   - 最後の手番は、自然トークン1つを1点と数える
  * やさしい：ほとんど（EASY_SENSIBLE を除く）、取る組・置く場所・向き・トークンの置き場をでたらめに選ぶ。ときどきだけ、ふつうと同じ手を選ぶ
  */
 
@@ -141,7 +144,8 @@ export function legalPlacements(view, seat = view.you) {
 
 // ---- ふつう ----
 
-function evaluateNormal(view, seat) {
+// combos：比べる組 { t: タイルの枠, w: トークンの枠, animal, split: 別々に取るか }。結果は組と同じ順（置けない組は null）
+function evaluateNormal(view, seat, combos) {
     const me = view.players[seat];
     const env = me.env;
     const cards = view.cards;
@@ -183,32 +187,41 @@ function evaluateNormal(view, seat) {
     });
 
     const spots = openSpots(env);
-    const choices = [];
-    pairChoices(view, me.nature > 0).forEach(([t, w]) => {
+    // タイルの向きと地形の値は、動物に関係ないので、枠と場所ごとに1回だけ数える
+    const placed = new Map();
+    const placeAt = (t, q, r) => {
+        const id = `${t}:${q},${r}`;
+        if (placed.has(id)) return placed.get(id);
+        const k = key(q, r);
         const tileId = view.display.tiles[t];
         const tile = TILES[tileId];
-        const animal = view.display.tokens[w];
-        const split = t !== w;
+        const rots = tile.habitats.length === 1 ? [0] : [0, 1, 2, 3, 4, 5];
+        let bestRot = null;
+        rots.forEach(rot => {
+            const env2 = { ...env, [k]: { tile: tileId, rot, token: null } };
+            let hab = 0;
+            tile.habitats.forEach(h => {
+                const size = largest(env2, h);
+                hab += habitatValue(env2, h) + bonusOf(h, size) - habBase[h];
+                hab += T.EDGE * openEdges(env2, h);
+                hab -= T.EDGE * openEdges(env, h);
+            });
+            if (!bestRot || hab > bestRot.hab) bestRot = { rot, hab, env2 };
+        });
+        // 新しいタイルに印のある動物の見込み（空きの印が増える）
+        const wild = new Set(tile.wildlife);
+        bestRot.slotGain = look > 0 ? valueOf(bestRot.env2, tokens, wild) - baseOf(wild) : 0;
+        placed.set(id, bestRot);
+        return bestRot;
+    };
+    return combos.map(({ t, w, animal, split }) => {
+        const tile = TILES[view.display.tiles[t]];
+        const wild = new Set(tile.wildlife);
         let best = null;
         spots.forEach(([q, r]) => {
             const k = key(q, r);
-            const rots = tile.habitats.length === 1 ? [0] : [0, 1, 2, 3, 4, 5];
-            let bestRot = null;
-            rots.forEach(rot => {
-                const env2 = { ...env, [k]: { tile: tileId, rot, token: null } };
-                let hab = 0;
-                tile.habitats.forEach(h => {
-                    const size = largest(env2, h);
-                    hab += habitatValue(env2, h) + bonusOf(h, size) - habBase[h];
-                    hab += T.EDGE * openEdges(env2, h);
-                    hab -= T.EDGE * openEdges(env, h);
-                });
-                if (!bestRot || hab > bestRot.hab) bestRot = { rot, hab, env2 };
-            });
-            // 新しいタイルに印のある動物の見込み（空きの印が増える）
-            const env2 = bestRot.env2;
-            const wild = new Set(tile.wildlife);
-            const slotGain = look > 0 ? valueOf(env2, tokens, wild) - baseOf(wild) : 0;
+            const bestRot = placeAt(t, q, r);
+            const { env2, slotGain } = bestRot;
             let tok = { gain: slotGain + bestExisting[animal].gain, at: bestExisting[animal].at };
             if (wild.has(animal)) {
                 const g = tokenGain(animal, k, env2, tile.wildlife);
@@ -217,9 +230,112 @@ function evaluateNormal(view, seat) {
             const value = bestRot.hab + tok.gain - (split ? T.SPLIT_COST : 0);
             if (!best || value > best.value) best = { value, command: { type: 'place', tile: t, token: w, q, r, rot: bestRot.rot, at: tok.at } };
         });
-        if (best) choices.push(best);
+        return best;
     });
-    return choices;
+}
+
+// 場から取れる組（evaluateNormal に渡す形）
+const displayCombos = (view, seat) => pairChoices(view, view.players[seat].nature > 0)
+    .map(([t, w]) => ({ t, w, animal: view.display.tokens[w], split: t !== w }));
+
+// ---- つよい ----
+
+// 流し直しと、次の手番の置きやすさを見るときに作る場の数
+const SAMPLES = 150;
+const FLEX_SAMPLES = 80;
+const FLEX = 0.5;      // 次に引くトークンの置きやすさの重み
+const FLEX_TOP = 6;    // 置きやすさまで比べる手の数
+
+// 袋の中身の数だけを使って、トークン4つの引き方を何通りも作る（袋の順もゲームの乱数も使わない）
+function sampleDraws(view) {
+    const bag = ANIMALS.flatMap(a => Array(view.bag[a]).fill(a));
+    const rand = createRandom(hashSeed(JSON.stringify([view.bag, view.display, view.turnNumber])));
+    const draws = Array.from({ length: SAMPLES }, () => {
+        const rest = [...bag];
+        return [0, 1, 2, 3].map(() => rest.splice(Math.floor(rand() * rest.length), 1)[0]);
+    });
+    return { draws, size: bag.length };
+}
+
+// 置いたあとの地で、動物ごとに、次にあと1つ置いたときのいちばんの増え
+function nextGains(view, seat, command, look) {
+    const { tile, token, q, r, rot, at } = command;
+    const env = { ...view.players[seat].env };
+    env[key(q, r)] = { tile: view.display.tiles[tile], rot, token: null };
+    if (at) env[key(...at)] = { ...env[key(...at)], token: view.display.tokens[token] };
+    const tokens = tokenMap(env);
+    const gains = {};
+    ANIMALS.forEach(a => {
+        const base = animalValue(env, tokens, a, view.cards[a], look);
+        let best = 0;
+        for (const [k, spot] of Object.entries(env)) {
+            if (spot.token || !TILES[spot.tile].wildlife.includes(a)) continue;
+            const gain = animalValue(env, { ...tokens, [k]: a }, a, view.cards[a], look) - base + (TILES[spot.tile].keystone ? T.NATURE_VALUE : 0);
+            if (gain > best) best = gain;
+        }
+        gains[a] = best;
+    });
+    return gains;
+}
+
+function decideStrong(view, seat, rand) {
+    const me = view.players[seat];
+    const left = view.turns - me.turns;
+    T = left === 1 ? { ...TUNING.strong, NATURE_VALUE: 1, SPLIT_COST: 1 } : TUNING.strong;
+    // table[タイルの枠][動物]：その組のいちばんよい置き方（別々取りの分はまだ引いていない）
+    const slots = [0, 1, 2, 3].filter(t => view.display.tiles[t] != null);
+    const combos = slots.flatMap(t => ANIMALS.map(animal => ({ t, w: null, animal, split: false })));
+    const found = evaluateNormal(view, seat, combos);
+    const table = [];
+    combos.forEach(({ t, animal }, i) => { (table[t] ??= {})[animal] = found[i]; });
+    // 場のトークンが tokens のときに取れる組の値
+    const optionsOf = (tokens, nature) => {
+        const out = [];
+        for (const t of slots) {
+            for (let w = 0; w < 4; w++) {
+                const best = tokens[w] && table[t][tokens[w]];
+                if (!best || (t !== w && nature < 1)) continue;
+                out.push({ value: best.value - (t !== w ? T.SPLIT_COST : 0), command: { ...best.command, tile: t, token: w } });
+            }
+        }
+        return out;
+    };
+    const valueOf = (tokens, nature) => optionsOf(tokens, nature).reduce((top, c) => Math.max(top, c.value), -Infinity);
+
+    const { draws, size } = sampleDraws(view);
+    const current = view.display.tokens;
+    // chosen の枠を引き直したときの、場の値の平均
+    const expected = (chosen, nature) => draws.reduce((sum, draw) => {
+        const tokens = current.map((token, i) => (chosen.includes(i) ? draw[chosen.indexOf(i)] ?? token : token));
+        return sum + valueOf(tokens, nature);
+    }, 0) / draws.length;
+    const now = valueOf(current, me.nature);
+    if (view.canReplace3) {
+        const triple = ANIMALS.map(a => [0, 1, 2, 3].filter(i => current[i] === a)).find(list => list.length === 3);
+        if (triple && expected(triple, me.nature) > now) return { type: 'replace3' };
+    }
+    if (me.nature > 0 && size >= 4) {
+        let best = null;
+        for (let mask = 1; mask < 16; mask++) {
+            const chosen = [0, 1, 2, 3].filter(i => mask & (1 << i));
+            const gain = expected(chosen, me.nature - 1) - now - T.NATURE_VALUE;
+            if (!best || gain > best.gain) best = { gain, chosen };
+        }
+        if (best.gain > 0) return { type: 'wipe', slots: best.chosen };
+    }
+
+    let choices = optionsOf(current, me.nature);
+    if (!choices.length) return null;
+    if (left > 1) {
+        const look = T.LOOKAHEAD * Math.min(1, (left - 2) / 6);
+        const next = draws.slice(0, FLEX_SAMPLES);
+        choices = choices.sort((a, b) => b.value - a.value).slice(0, FLEX_TOP);
+        choices.forEach(c => {
+            const gains = nextGains(view, seat, c.command, look);
+            c.value += FLEX * next.reduce((sum, draw) => sum + Math.max(...draw.map(a => gains[a] ?? 0)), 0) / next.length;
+        });
+    }
+    return pickNear(choices, NEAR.strong, rand);
 }
 
 // その地形のいちばん大きいつながりの、地の外に向いた辺の数（伸びしろ）
@@ -283,12 +399,17 @@ export function chooseCommand(view, level = 'normal', rand = viewRandom(view)) {
 }
 
 function decide(view, seat, level, rand) {
+    if (level === 'strong') return decideStrong(view, seat, rand);
     T = TUNING[level] ?? TUNING.normal;
-    const choices = evaluateNormal(view, seat);
+    const choices = evaluateNormal(view, seat, displayCombos(view, seat)).filter(Boolean);
     if (!choices.length) return null;
-    // 近い値の手は、迷いで選ぶ
+    return pickNear(choices, NEAR[level] ?? NEAR.normal, rand);
+}
+
+// 近い値の手は、迷いで選ぶ
+function pickNear(choices, margin, rand) {
     const top = Math.max(...choices.map(c => c.value));
-    const near = choices.filter(c => c.value >= top - (NEAR[level] ?? NEAR.normal));
+    const near = choices.filter(c => c.value >= top - margin);
     return near[Math.floor(rand() * near.length)].command;
 }
 
