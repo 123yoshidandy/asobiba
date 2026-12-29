@@ -98,3 +98,14 @@ describe('CPU の判断（ビューだけを見る）', () => {
         expect(runCpuStep(game)).toBeTruthy();
     });
 });
+
+describe('3人以上のつよい', () => {
+    for (const count of [3, 4, 5]) {
+        it(`${count}人：つよい1人は、ふつうに勝ち越す（決まったシード）`, () => {
+            const levels = Array.from({ length: count }, (_, i) => (i === 0 ? 'strong' : 'normal'));
+            const r = runMatches({ games: count * 8, levels });
+            expect(r.finished).toBe(count * 8);
+            expect(r.wins[0] / r.finished).toBeGreaterThan(1 / count);
+        });
+    }
+});

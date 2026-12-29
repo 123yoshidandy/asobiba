@@ -7,7 +7,8 @@
  * - 部屋が家族より多ければ家族を増やす。部屋は家族の数に追いつくように建てる
  * - 畑は5つまで、牧場は4つまでを目安にし、羊・猪・牛が0にならないように入れる
  * - 終わりが近いほど、改築と、得点表の −1 を消すものを高く見る
- * つよい：ふつうの見積もりの重み（食料・家族を増やす価値）を調整したもの（TUNE）
+ * つよい：ふつうの見積もりの重みを調整したもの。1人と2人は TUNE、3〜5人は人数ごとの STRONG_BY_PLAYERS を使い、
+ *        ほかの人がそのスペースを使うと得られる見込みも足す（先に取られたくないものを先に取る）
  * やさしい：1割ほどだけふつうの手を選び、あとは打てる操作からでたらめに選ぶ（迷いは、ビューの数から作ったハッシュで出す）
  */
 
@@ -33,6 +34,20 @@ const TUNE = {
     // 食料を少し軽く、家族を増やすのを重く（cpu-match で、ふつうに 800試合 65%）
     strong: { food: 0.8, family: 1.4 }
 };
+
+// 3人以上のつよいの重み（TUNE.strong に重ねる）。cpu-match で、人数ごとに「つよい1人・ほかはふつう」を打って合わせた
+// food：食料、spare：食事が足りているときの食料1つの価値、deny：ほかの人の見込みを足す割合、
+// 資源の名前：その資源の価値の倍率、k_行動の種類：その行動の価値の倍率（指定のないものは 1）
+const STRONG_BY_PLAYERS = {
+    3: { food: 1.392, spare: 0.87, wood: 0.476, reed: 0.69, veg: 1.45, k_sowBake: 0.69, k_laborer: 0.69, deny: 0.15 },
+    4: {
+        food: 0.96, spare: 1.262, family: 0.966, wood: 0.87, veg: 1.45, deny: 0.3,
+        k_sowBake: 0.476, k_laborer: 0.69, k_plowSow: 1.45, k_fences: 0.69, k_major: 1.45, k_renoMajor: 1.45
+    },
+    5: { spare: 0.87, wood: 0.69, grain: 0.69, deny: 0.6, k_sowBake: 0.69, k_fences: 0.69, k_major: 1.45 }
+};
+
+const tuneOf = (level, players) => (level === 'strong' ? { ...TUNE.strong, ...STRONG_BY_PLAYERS[players] } : TUNE[level] ?? {});
 
 const ALL = Array.from({ length: CELLS }, (_, c) => c);
 const RES_VALUE = { wood: 1, clay: 0.9, reed: 1.3, stone: 1.1, grain: 1.4, veg: 2.2 };
@@ -145,6 +160,7 @@ export function chooseCommand(view, level = 'normal') {
 
 function makeContext(view, level) {
     const me = view.players[view.you];
+    const tune = tuneOf(level, view.players.length);
     const nextHarvest = view.harvestRounds.find(r => r >= view.round) ?? view.rounds;
     const rates = cookRates(me.majors);
     const roundsLeft = view.rounds - view.round;
@@ -156,8 +172,8 @@ function makeContext(view, level) {
     const deficit = need - me.food - convertible;
     const urgent = nextHarvest - view.round <= 1;
     return {
-        view, me, level, tune: TUNE[level] ?? {}, rates, roundsLeft, nextHarvest, deficit,
-        foodValue: (deficit > 0 ? 1.5 + 0.25 * Math.min(deficit, 8) + (urgent ? 0.8 : 0) : 0.6) * (TUNE[level]?.food ?? 1),
+        view, me, level, tune, rates, roundsLeft, nextHarvest, deficit,
+        foodValue: (deficit > 0 ? 1.5 + 0.25 * Math.min(deficit, 8) + (urgent ? 0.8 : 0) : tune.spare ?? 0.6) * (tune.food ?? 1),
         noise: (k) => hash(view.commandCount, view.you, view.round, k)
     };
 }
@@ -193,7 +209,7 @@ function resourceValue(ctx, k) {
         if (late && me.res.veg + onFields('veg') === 0) v += 1.5;
     }
     if (k === 'stone' && ctx.view.round < 5) v -= 0.4;
-    return v;
+    return v * (ctx.tune[k] ?? 1);
 }
 
 // 得点表の点（今と1つ増やしたあとの差）
@@ -217,11 +233,28 @@ function chooseAction(ctx) {
             console.error(error);
         }
         if (!option) return;
-        const value = option.value;
+        let value = option.value * (ctx.tune[`k_${SPACES[space].kind}`] ?? 1);
+        if (ctx.tune.deny) value += ctx.tune.deny * denyValue(view, space);
         options.push({ value, command: { type: 'act', space, ...option.params } });
     });
     options.sort((a, b) => b.value - a.value);
     return options[0]?.command ?? null;
+}
+
+// ほかの人（このラウンドに家族が残っている人）がそのスペースを使うと得られる見込みの、いちばん大きいもの
+function denyValue(view, space) {
+    let top = 0;
+    view.players.forEach(p => {
+        if (p.id === view.you || !(p.available > 0)) return;
+        let option = null;
+        try {
+            option = evaluate(makeContext({ ...view, you: p.id }, 'normal'), space);
+        } catch {
+            return; // その人には使えない（石の家は改築できないなど）
+        }
+        if (option && option.value > top) top = option.value;
+    });
+    return top;
 }
 
 function evaluate(ctx, space) {
