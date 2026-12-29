@@ -84,6 +84,22 @@ function sanitize(command) {
 // 費用の合計から、資源の部分を取り出す
 const resourcePart = (cost) => Object.fromEntries(RESOURCES.filter(r => cost[r] > 0).map(r => [r, cost[r]]));
 
+// 状態（数・文字・配列・素のオブジェクトだけ）の写し。CPU が何千回も使うので、structuredClone より軽いこの形にする
+function copyData(value) {
+    if (typeof value !== 'object' || value === null) return value;
+    if (Array.isArray(value)) {
+        const list = new Array(value.length);
+        for (let i = 0; i < value.length; i++) list[i] = copyData(value[i]);
+        return list;
+    }
+    const out = { ...value };
+    for (const key in out) {
+        const item = out[key];
+        if (typeof item === 'object' && item !== null) out[key] = copyData(item);
+    }
+    return out;
+}
+
 export default class Game {
     // players: [{ name, isCPU, faction?, mat? }]（勢力とマットを省くとランダム）、options: { seed }
     constructor(players, options = {}) {
@@ -981,7 +997,7 @@ export default class Game {
         const g = Object.create(Game.prototype);
         for (const [key, value] of Object.entries(this)) {
             if (key === 'commands' || key === 'logs' || key === 'events') g[key] = [];
-            else g[key] = typeof value === 'object' && value !== null ? structuredClone(value) : value;
+            else g[key] = copyData(value);
         }
         return g;
     }

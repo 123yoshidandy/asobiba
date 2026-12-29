@@ -64,7 +64,9 @@ function charTargetValue(S, seat) {
     const dist = new Map([[char.hex, 0]]);
     let frontier = [char.hex];
     let best = 0;
-    for (let d = 1; d <= 6 && frontier.length; d++) {
+    const most = Math.max(...targets.values());
+    // これより遠くを調べても値が増えない所で打ち切る
+    for (let d = 1; d <= 6 && frontier.length && most - d * 1.1 > best; d++) {
         const next = [];
         frontier.forEach(h => stepTargets(S, seat, 'char', h).forEach(t => {
             if (dist.has(t)) return;
@@ -115,9 +117,9 @@ export function evaluate(S, seat) {
     v += territoryCount(S, seat) * 1.1;
     const tier = tierOf(p.popularity);
     v += tier.territory * 0;
-    const hexes = [...new Set(S.units.filter(u => u.seat === seat && u.kind === 'worker' && isBoard(u.hex)).map(u => u.hex))];
-    const yields = hexes.map(h => {
-        const n = S.units.filter(u => u.seat === seat && u.kind === 'worker' && u.hex === h).length;
+    const perHex = new Map();
+    for (const u of S.units) if (u.seat === seat && u.kind === 'worker' && isBoard(u.hex)) perHex.set(u.hex, (perHex.get(u.hex) ?? 0) + 1);
+    const yields = [...perHex].map(([h, n]) => {
         const t = hexOf(h).terrain;
         if (t === 'village') return workers < WORKERS_MAX ? n * 1.2 : 0;
         if (t === 'factory' || t === 'lake') return 0;

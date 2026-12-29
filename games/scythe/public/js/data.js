@@ -217,7 +217,9 @@ function buildMap() {
 }
 
 export const MAP = buildMap();
-export const isRiver = (a, b) => MAP.rivers.has(a < b ? `${a}-${b}` : `${b}-${a}`);
+// CPU の読みが何度も引くので、領地ごとの川向こうの一覧にしておく
+const ACROSS = MAP.hexes.map(h => new Set(MAP.hexes.filter(o => MAP.rivers.has(h.id < o.id ? `${h.id}-${o.id}` : `${o.id}-${h.id}`)).map(o => o.id)));
+export const isRiver = (a, b) => ACROSS[a]?.has(b) ?? false;
 
 // ---- 戦闘カード（2〜5。本家と同じ42枚の内訳） ----
 export const COMBAT_DECK = [...Array(16).fill(2), ...Array(12).fill(3), ...Array(8).fill(4), ...Array(6).fill(5)];

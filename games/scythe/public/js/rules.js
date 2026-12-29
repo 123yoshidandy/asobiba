@@ -37,30 +37,53 @@ export function hasAbility(S, seat, key) {
 // その領地を支配している席（ユニットがいればユニットの持ち主、いなければ建物の持ち主）。戦闘の途中で2人いるときは null
 export function controllerOf(S, hex) {
     if (!isBoard(hex) || hexOf(hex).terrain === 'lake') return null;
-    const seats = new Set(unitsAt(S, hex).map(u => u.seat));
-    if (seats.size === 1) return [...seats][0];
-    if (seats.size > 1) return null;
-    return structureAt(S, hex)?.seat ?? null;
+    let seat;
+    for (let i = 0; i < S.units.length; i++) {
+        const u = S.units[i];
+        if (u.hex !== hex) continue;
+        if (seat === undefined) seat = u.seat;
+        else if (seat !== u.seat) return null;
+    }
+    return seat === undefined ? structureAt(S, hex)?.seat ?? null : seat;
 }
 
+// controllerOf を全領地に当てるのと同じ結果を、ユニットと建物を1回ずつ見て作る
 export function controlledHexes(S, seat) {
+    const owner = new Array(MAP.boardCount);    // undefined：ユニットなし、null：2人いる
+    for (let i = 0; i < S.units.length; i++) {
+        const u = S.units[i];
+        if (u.hex < 0 || u.hex >= MAP.boardCount) continue;
+        if (owner[u.hex] === undefined) owner[u.hex] = u.seat;
+        else if (owner[u.hex] !== u.seat) owner[u.hex] = null;
+    }
+    for (let i = 0; i < S.structures.length; i++) {
+        const s = S.structures[i];
+        if (s.hex >= 0 && s.hex < MAP.boardCount && owner[s.hex] === undefined) owner[s.hex] = s.seat;
+    }
     const list = [];
-    for (let h = 0; h < MAP.boardCount; h++) if (controllerOf(S, h) === seat) list.push(h);
+    for (let h = 0; h < MAP.boardCount; h++) if (owner[h] === seat && MAP.hexes[h].terrain !== 'lake') list.push(h);
     return list;
 }
 
 export function resourceTotals(S, seat) {
     const total = { oil: 0, metal: 0, food: 0, wood: 0 };
-    controlledHexes(S, seat).forEach(h => RESOURCES.forEach(r => { total[r] += S.res[h][r]; }));
+    const hexes = controlledHexes(S, seat);
+    for (let i = 0; i < hexes.length; i++) {
+        const res = S.res[hexes[i]];
+        total.oil += res.oil;
+        total.metal += res.metal;
+        total.food += res.food;
+        total.wood += res.wood;
+    }
     return total;
 }
 
-// 自分にとってトンネルになる領地か（トンネル・自分の鉱山・地下道の山）
-function isTunnelFor(S, seat, hex, fighter) {
-    if (!isBoard(hex)) return false;
-    if (hexOf(hex).tunnel) return true;
-    if (S.structures.some(s => s.seat === seat && s.type === 'mine' && s.hex === hex)) return true;
-    return fighter && hexOf(hex).terrain === 'mountain' && hasAbility(S, seat, 'underpass') && controllerOf(S, hex) === seat;
+// 自分にとってトンネルになる領地かを調べる関数（トンネル・自分の鉱山・地下道の山）
+function tunnelTest(S, seat, fighter) {
+    const mine = S.structures.filter(s => s.seat === seat && s.type === 'mine').map(s => s.hex);
+    const underpass = fighter && hasAbility(S, seat, 'underpass');
+    return (hex) => isBoard(hex) && (hexOf(hex).tunnel || mine.includes(hex)
+        || (underpass && hexOf(hex).terrain === 'mountain' && controllerOf(S, hex) === seat));
 }
 
 // 1歩で行ける領地（川・湖・トンネル・勢力とメックの能力を考える。敵のユニットの有無は見ない）
@@ -68,14 +91,14 @@ export function stepTargets(S, seat, kind, from) {
     const fighter = kind !== 'worker';
     const faction = FACTIONS[S.players[seat].faction];
     const here = hexOf(from);
-    const out = new Set();
-    const canEnterLake = fighter && (hasAbility(S, seat, 'seaworthy') || hasAbility(S, seat, 'submerge'));
+    const out = [];
+    let lake;    // 湖に入れるか（湖があるときだけ調べる）
     const add = (to) => {
         if (to === from) return;
         const t = hexOf(to).terrain;
         if (t === 'home') return;
-        if (t === 'lake' && !canEnterLake) return;
-        out.add(to);
+        if (t === 'lake' && !(lake ??= fighter && (hasAbility(S, seat, 'seaworthy') || hasAbility(S, seat, 'submerge')))) return;
+        if (!out.includes(to)) out.push(to);
     };
     if (here.terrain === 'home') {
         here.adj.forEach(add);
@@ -89,8 +112,9 @@ export function stepTargets(S, seat, kind, from) {
             }
             add(to);
         });
-        if (isTunnelFor(S, seat, from, fighter)) {
-            for (let h = 0; h < MAP.boardCount; h++) if (isTunnelFor(S, seat, h, fighter)) add(h);
+        const tunnel = tunnelTest(S, seat, fighter);
+        if (tunnel(from)) {
+            for (let h = 0; h < MAP.boardCount; h++) if (tunnel(h)) add(h);
         }
         if (fighter && here.terrain === 'lake' && hasAbility(S, seat, 'submerge')) {
             for (let h = 0; h < MAP.boardCount; h++) if (hexOf(h).terrain === 'lake') add(h);
@@ -106,10 +130,10 @@ export function stepTargets(S, seat, kind, from) {
     if (fighter && hasAbility(S, seat, 'wayfare')) {
         const used = new Set(S.players.map(p => p.faction));
         Object.entries(MAP.homes).forEach(([key, id]) => {
-            if (id !== from && (key === S.players[seat].faction || !used.has(key))) out.add(id);
+            if (id !== from && (key === S.players[seat].faction || !used.has(key)) && !out.includes(id)) out.push(id);
         });
     }
-    return [...out];
+    return out;
 }
 
 // そのユニットが動ける先と歩数（range は1か2）。敵のいる領地と、指導者にとっての遭遇の印では止まる。労働者は敵のいる領地に入れない
