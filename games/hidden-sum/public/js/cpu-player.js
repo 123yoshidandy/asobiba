@@ -70,7 +70,27 @@ const chance = (samples, value) => samples.filter(total => total >= value).lengt
 
 const LOW = 60;
 const SIZE = 500;
-const count = (cards) => totalOf(cards.map(c => (c === '?' ? 3 : c)), null).total; // ？は、引き直す札をならして3とみる
+// 合計は totalOf と同じ数え方（？は、引き直す札をならして3とみる）。全部の組を数えるので、共通の札をまとめてから2枚ずつ足す
+const BASE = { sum: 0, max: -Infinity, zero: false, twice: false };
+function add(to, from, card) {
+    let { sum, max, zero, twice } = from;
+    if (card === 'max') zero = true;
+    else if (card === 'x2') twice = true;
+    else {
+        const value = card === '?' ? 3 : card === 's0' ? 0 : card;
+        if (typeof value === 'number') {
+            sum += value;
+            if (value > max) max = value;
+        }
+    }
+    to.sum = sum;
+    to.max = max;
+    to.zero = zero;
+    to.twice = twice;
+    return to;
+}
+const summarize = (cards) => cards.reduce((all, card) => add(all, all, card), { ...BASE });
+const finish = ({ sum, max, zero, twice }) => (zero && max > -Infinity ? sum - max : sum) * (twice ? 2 : 1);
 
 // 合計の一覧から、「合計が v 以上になる割合」を引けるようにする
 function survival(totals) {
@@ -87,13 +107,22 @@ function hypotheses(view, seat, profile, next) {
     const pairs = [];
     for (let a = 0; a < pool.length; a++) for (let b = a + 1; b < pool.length; b++) pairs.push([pool[a], pool[b]]);
     const list = [];
+    const one = { ...BASE };
+    const two = { ...BASE };
+    // 共通の札のまとめが同じなら分布も同じなので、この1手の中では使い回す
+    const spreads = new Map();
+    const spread = (shown) => {
+        const key = `${shown.sum},${shown.max},${shown.zero},${shown.twice}`;
+        if (!spreads.has(key)) spreads.set(key, survival(pairs.map(([x, y]) => finish(add(two, add(one, shown, x), y)))));
+        return spreads.get(key);
+    };
     for (const card of new Set(pool)) {
         const seen = new Map();
         // p の人は、自分の札と中央の札が見えない
         const belief = (p) => {
             if (!seen.has(p)) {
-                const shown = [...others.filter(o => o.id !== p).map(o => o.card), card];
-                seen.set(p, survival(pairs.map(([x, y]) => count([...shown, x, y]))));
+                const shown = summarize([...others.filter(o => o.id !== p).map(o => o.card), card]);
+                seen.set(p, spread(shown));
             }
             return seen.get(p);
         };
@@ -114,8 +143,8 @@ function hypotheses(view, seat, profile, next) {
         }
         const rest = pool.slice();
         rest.splice(rest.indexOf(card), 1);
-        const shown = [...others.map(o => o.card), card];
-        list.push({ weight, mine: survival(rest.map(c => count([...shown, c]))), next: belief(next), push: reach(belief(next)) });
+        const shown = summarize([...others.map(o => o.card), card]);
+        list.push({ weight, mine: survival(rest.map(c => finish(add(one, shown, c)))), next: belief(next), push: reach(belief(next)) });
     }
     return list;
 }
