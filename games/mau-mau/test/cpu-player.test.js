@@ -25,10 +25,9 @@ describe('強さ', () => {
     });
 
     it('やさしい < ふつう < つよい（2人で対戦して、勝ちの割合で比べる）', () => {
-        const games = 1000;
         const rate = (r) => r.wins[0] / r.finished;
-        const strongVsNormal = runMatches({ games, profiles: ['strong', 'normal'] });
-        const normalVsEasy = runMatches({ games, profiles: ['normal', 'easy'] });
+        const strongVsNormal = runMatches({ games: 60, profiles: ['strong', 'normal'] }); // 試し打ちは重いので少なめ
+        const normalVsEasy = runMatches({ games: 1000, profiles: ['normal', 'easy'] });
         expect(strongVsNormal.stuck + normalVsEasy.stuck).toBe(0);
         expect(rate(strongVsNormal)).toBeGreaterThan(0.52);
         expect(rate(normalVsEasy)).toBeGreaterThan(0.7);
@@ -114,14 +113,14 @@ describe('CPU の決め方', () => {
         }
     });
 
-    it('つよい：返しても、次の人がほぼ確実に7で返し返してくるなら、引く（罰が大きいとき）', () => {
+    it('ヒント：返しても、次の人がほぼ確実に7で返し返してくるなら、引く（罰が大きいとき）', () => {
         // 2人。相手はスペード・ハートを持っていないと分かっている（残りはクラブ・ダイヤで、7が2枚ある）ので、7で返し返される見込みが高い
         const view = viewFor([['7S', 'KC'], ['AD', 'AH', 'AC', 'AS', 'KD', 'KH', 'QD', 'QH']], '7H', { pending: 6, lacks: [[], ['S', 'H']] });
         expect(chanceHasSeven(view, 1)).toBeGreaterThan(0.7);
-        expect(decide(view, createRandom(1), PROFILES.strong)).toEqual({ type: 'draw' });
+        expect(decide(view, createRandom(1), PROFILES.hint)).toEqual({ type: 'draw' });
         // 次の人の手札が1枚で、7を持つ見込みが小さいなら、返す
         const safe = viewFor([['7S', 'KC'], ['AD']], '7H', { pending: 2, lacks: [[], ['S', 'D', 'C', 'H']] });
-        expect(decide(safe, createRandom(1), PROFILES.strong)).toMatchObject({ type: 'play', card: '7S' });
+        expect(decide(safe, createRandom(1), PROFILES.hint)).toMatchObject({ type: 'play', card: '7S' });
     });
 
     it('マウ：手札が1枚になる札を出すとき、ふつう・つよいは必ず宣言する。やさしい（でたらめ）は忘れることがある', () => {
@@ -148,10 +147,10 @@ describe('CPU の決め方', () => {
         expect(viewFor([['9H', 'KC'], ['KD'], ['4D']], '9D').catchable).toBe(false);
     });
 
-    it('つよい：休み札は、次の人の手札が少ないときに出す。2人なら、続けて出せる', () => {
+    it('ヒント：休み札は、次の人の手札が少ないときに出す。2人なら、続けて出せる', () => {
         // 次の席（1）が1枚：休み札（8H）で止める
         const view = viewFor([['8H', 'KH', '2H', 'AD'], ['KD'], ['4D', '5D', '6D']], '9H');
-        expect(decide(view, createRandom(1), PROFILES.strong)).toMatchObject({ type: 'play', card: '8H' });
+        expect(decide(view, createRandom(1), PROFILES.hint)).toMatchObject({ type: 'play', card: '8H' });
     });
 
     it('つよい：引いたことから分かる持っていないスートを、次の人が出せる確率の見積もりに使う', () => {
@@ -172,12 +171,29 @@ describe('CPU の決め方', () => {
         expect(chainLength(['2C', '3D', '4C', '5D', '6C', '7D', 'JH', 'KS'], '9', 'H')).toBe(null); // 多いときは見ない
     });
 
-    it('つよい：次の人の手札が1枚で、出せないスートが分かっているなら、そのスートにする', () => {
+    it('ヒント：次の人の手札が1枚で、出せないスートが分かっているなら、そのスートにする', () => {
         const view = viewFor([['JS', '2D', '3C'], ['KD'], ['4D', '5D', '6D']], '9H', { suit: 'H', lacks: [[], ['C'], []] });
         // 2D・3C は出せない（9H に対してハート・9 ではない）ので、Jだけが出せる
-        const command = decide(view, createRandom(1), PROFILES.strong);
+        const command = decide(view, createRandom(1), PROFILES.hint);
         expect(command).toMatchObject({ type: 'play', card: 'JS' });
         expect(command.suit).toBe('C');
+    });
+
+    it('つよい（試し打ち）：ほかの人の手札の中身と山札の並びで、手が変わらない', () => {
+        const game = new Game(players(3, true), { seed: 4, rounds: 1 });
+        for (let i = 0; i < 30 && !game.isOver(); i++) {
+            const seat = cpuActors(game)[0];
+            const before = chooseCpuCommand(game, seat, PROFILES.strong);
+            const others = game.players.filter(p => p.id !== seat);
+            const kept = [others.map(p => p.hand), game.drawPile];
+            const pool = [...game.drawPile, ...others.flatMap(p => p.hand)].reverse();
+            others.forEach(p => { p.hand = pool.splice(0, p.hand.length); });
+            game.drawPile = pool;
+            expect(chooseCpuCommand(game, seat, PROFILES.strong)).toEqual(before);
+            others.forEach((p, k) => { p.hand = kept[0][k]; });
+            game.drawPile = kept[1];
+            runCpuStep(game, seat);
+        }
     });
 
     it('CPU の1手は、記録の再現を変えない（ゲームの乱数を使わない）', () => {
@@ -189,7 +205,7 @@ describe('CPU の決め方', () => {
 });
 
 describe('ヒント', () => {
-    it('強さの設定に左右されず、つよいの決め方で選ぶ。自分の番でなければ null', () => {
+    it('強さの設定に左右されず、手札の点数の決め方で選ぶ。自分の番でなければ null', () => {
         const hard = new Game(players(3), { seed: 4, cpuLevel: 'strong' });
         const easy = new Game(players(3), { seed: 4, cpuLevel: 'easy' });
         expect(suggest(hard, hard.turn)).toEqual(suggest(easy, easy.turn));

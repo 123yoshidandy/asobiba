@@ -4,7 +4,8 @@
  * - ゲームの乱数は使わない。判断の揺れには、シードと手数と席から作った別の乱数を使う（記録の再現がずれないように）
  *
  * 出す札の選び方
- * - つよい：出したあとの手札を点数で比べる（WEIGHTS）。
+ * - つよい：見えない札を配り直して、候補の手ごとに局の終わりまで何度も試し打ちし、点数（下の重みで少しだけ）と合わせて選ぶ（回数で打ち切る）
+ * - ヒント：出したあとの手札を点数で比べる（WEIGHTS）。
  *   次の自分の番に出せる見込み（全員が出せなければ場は変わらないので、手札が今の札に合うか・手札を続けて何枚出せるか。
  *   だれかが出せば、スートと数字が散らばっているほどよい）、Jは温存する、次の人が出せなくなりやすいスートにする、
  *   攻撃札（7・休み札）は、相手の手札が少ないほど早く使い、次の人が7を持っていそうなら7は控える
@@ -15,8 +16,8 @@
  *   Jを出すときは、手札に最も多いスートにする。7が重なったときは、必ず返す。マウは忘れず、言い忘れた人は必ず指摘する
  * - やさしい：始めたばかりの人のように、Jはすぐ出し（指定するスートは考えない）、ほかは一番弱い札から出す。マウを忘れ、指摘も見逃しやすい
  *
- * 山札から引いて、その札が出せるとき：つよいは、出す（Jだけは、まだ余裕があれば温存してパスする）。ほかは出す
- * ヒントは、つよいの決め方で選ぶ（選んだ強さに左右されない）
+ * 山札から引いて、その札が出せるとき：つよいは、出すかパスするかも試し打ちで比べる。ヒントは、出す（Jだけは、まだ余裕があれば温存してパスする）。ほかは出す
+ * ヒントは、選んだ強さに左右されない
  */
 
 import { SUITS, ALL_RANKS, rankOf, suitOf, isWild, isDraw, isSkip, isPlayable, pointsOf, deckFor, DRAW_PENALTY } from './game.js';
@@ -27,7 +28,9 @@ import { createNormalizeLevel } from './cpu-levels.js';
 export const PROFILES = {
     easy: { kind: 'easy' }, // J はすぐ出し、弱い札から出す。マウはよく忘れる
     normal: { kind: 'normal' },
-    strong: { kind: 'strong' },
+    // search：試し打ちの回数の合計・点の差を勝ちに足すときの割り算・手札の点数を足す重み
+    strong: { kind: 'strong', search: { rollouts: 10000, scale: 40, weight: 0.001 } },
+    hint: { kind: 'strong' }, // ヒントの決め方（試し打ちをしない。選べる強さではない）
     random: { kind: 'random' } // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
 };
 
@@ -69,7 +72,7 @@ function bestSuit(hand, random) {
     return pick(SUITS.filter((_, i) => counts[i] === max), random);
 }
 
-// ---- つよいの見積もり ----
+// ---- 見積もり（ヒント。つよいも少しだけ足す） ----
 
 // 見えていない札（自分の手札と場に出た札以外）
 export function unseenCards(view) {
@@ -139,7 +142,7 @@ const RANKS_INDEX = Object.fromEntries(ALL_RANKS.map((r, i) => [r, i]));
 // ふつうが、手札の偏りを見て選ぶ割合
 export const TUNING = { normalCare: 0.5 };
 
-// つよいの点数の重み（cpu-match で比べて決めた）
+// 手札の点数の重み（cpu-match で比べて決めた）
 export const WEIGHTS = { dump: 0.1, burnWild: 6, keepWild: 6, deny: 1, play: 20, dumpHot: 0.3, chain: 60, attack: 6, rest: 1, restSelf: 14 };
 
 // 次の席の人の手札が少ないほど、出せなくさせる値打ちが大きい
@@ -195,8 +198,9 @@ function shouldStack(view, unseen) {
     return gain - risk > -view.pending;
 }
 
-function decideStrong(view, legal, random) {
+function decideStrong(view, legal, random, search) {
     const unseen = unseenCards(view);
+    if (search) return decideByRollout(view, legal, random, unseen, search);
     if (view.pending > 0 && !shouldStack(view, unseen)) return { type: 'draw' };
     let best = null;
     legal.forEach(card => {
@@ -211,6 +215,193 @@ function decideStrong(view, legal, random) {
         return { type: 'pass' };
     }
     return { type: 'play', card: best.card, suit: isWild(best.card) ? best.suit : null };
+}
+
+// ---- 試し打ち（つよい） ----
+// 見えていない札を配り直して、局の終わりまで進める。札は番号（スート * 13 + 数字）で持つ
+
+const codeOf = (card) => SUITS.indexOf(card[1]) * 13 + ALL_RANKS.indexOf(card[0]);
+const RANK_POINTS = ALL_RANKS.map(r => pointsOf(`${r}S`));
+const SEVEN = ALL_RANKS.indexOf('7');
+const JACK = ALL_RANKS.indexOf('J');
+
+function shuffleWith(list, random) {
+    for (let i = list.length - 1; i > 0; i--) {
+        const j = Math.floor(random() * (i + 1));
+        const t = list[i]; list[i] = list[j]; list[j] = t;
+    }
+    return list;
+}
+
+// 持っていないと分かるスートを避けて、ほかの人に手札を配り、残りを山札にする
+function deal(view, unseen, random) {
+    const rest = shuffleWith(unseen.map(codeOf), random);
+    const hands = view.players.map((p, seat) => {
+        if (seat === view.you) return view.hand.map(codeOf);
+        const lacks = (view.lacks[seat] ?? []).map(s => SUITS.indexOf(s));
+        const hand = [];
+        for (let i = rest.length - 1; i >= 0 && hand.length < p.count; i--) {
+            if (lacks.includes(Math.floor(rest[i] / 13))) continue;
+            hand.push(rest[i]);
+            rest[i] = rest[rest.length - 1];
+            rest.pop();
+        }
+        while (hand.length < p.count && rest.length) hand.push(rest.pop());
+        return hand;
+    });
+    return { hands, pile: rest };
+}
+
+const canPut = (s, card) => (s.pending > 0 ? card % 13 === SEVEN
+    : card % 13 === JACK || Math.floor(card / 13) === s.suit || (s.rank !== JACK && card % 13 === s.rank));
+
+const suitMost = (hand, skip, random) => {
+    const counts = [random(), random(), random(), random()];
+    for (const c of hand) if (c % 13 !== JACK && c !== skip) counts[Math.floor(c / 13)]++;
+    let best = 0;
+    for (let i = 1; i < 4; i++) if (counts[i] > counts[best]) best = i;
+    return best;
+};
+
+// 試し打ちの打ち手：ふつうの札（多いスートから）、次に 7・休み札・J。7 は返す
+function quickCard(s, hand, random) {
+    let best = -1;
+    let value = -Infinity;
+    for (const c of hand) {
+        if (!canPut(s, c)) continue;
+        const rank = c % 13;
+        let v = random() * 1.5 + RANK_POINTS[rank] * 0.05;
+        if (rank === JACK) v -= 20;
+        else if (rank === s.skip) v -= 8;
+        else if (rank === SEVEN) v -= 6;
+        for (const o of hand) if (o !== c && Math.floor(o / 13) === Math.floor(c / 13)) v += 1;
+        if (v > value) {
+            value = v;
+            best = c;
+        }
+    }
+    return best;
+}
+
+const nextSeat = (s, step) => (s.turn + step) % s.hands.length;
+
+function takeCard(s, random) {
+    if (!s.pile.length) {
+        if (!s.used.length) return -1;
+        s.pile = shuffleWith(s.used, random);
+        s.used = [];
+    }
+    return s.pile.pop();
+}
+
+// 出す。上がったら true
+function putCard(s, card, suit) {
+    const hand = s.hands[s.turn];
+    hand.splice(hand.indexOf(card), 1);
+    s.used.push(s.top);
+    s.top = card;
+    s.rank = card % 13;
+    s.suit = s.rank === JACK ? suit : Math.floor(card / 13);
+    if (!hand.length) return true;
+    if (s.rank === SEVEN) s.pending += DRAW_PENALTY;
+    s.turn = nextSeat(s, s.rank === s.skip ? 2 : 1);
+    return false;
+}
+
+function penalize(s, random) {
+    for (let i = 0; i < s.pending; i++) {
+        const c = takeCard(s, random);
+        if (c < 0) break;
+        s.hands[s.turn].push(c);
+    }
+    s.pending = 0;
+    s.turn = nextSeat(s, 1);
+}
+
+// 局の終わりまで進める
+function playOut(s, random) {
+    let idle = 0;
+    for (let step = 0; step < 300; step++) {
+        const hand = s.hands[s.turn];
+        const card = quickCard(s, hand, random);
+        if (card >= 0) {
+            idle = 0;
+            if (putCard(s, card, card % 13 === JACK ? suitMost(hand, card, random) : 0)) return;
+            continue;
+        }
+        if (s.pending > 0) {
+            penalize(s, random);
+            continue;
+        }
+        const drawn = takeCard(s, random);
+        if (drawn < 0) {
+            if (++idle >= s.hands.length) return;
+            s.turn = nextSeat(s, 1);
+            continue;
+        }
+        idle = 0;
+        hand.push(drawn);
+        if (!canPut(s, drawn)) s.turn = nextSeat(s, 1);
+        else if (putCard(s, drawn, drawn % 13 === JACK ? suitMost(hand, drawn, random) : 0)) return;
+    }
+}
+
+// 局が終わったときのよさ。最後の局は試合の勝ち、途中の局は局の勝ちと点の差
+function standing(view, s, cfg) {
+    const you = view.you;
+    const points = s.hands.map(hand => hand.reduce((sum, c) => sum + RANK_POINTS[c % 13], 0));
+    const totals = points.map((v, seat) => view.totals[seat] + v);
+    const count = points.length;
+    const margin = (totals.reduce((a, b) => a + b, 0) - totals[you]) / (count - 1) - totals[you];
+    if (view.round + 1 >= view.rounds) {
+        const best = Math.min(...totals);
+        return (totals[you] === best ? 1 / totals.filter(t => t === best).length : 0) + margin / (cfg.scale * 4);
+    }
+    return (s.hands[you].length === 0 ? 1 : 0) + margin / cfg.scale;
+}
+
+function decideByRollout(view, legal, random, unseen, cfg) {
+    const moves = [];
+    legal.forEach(card => {
+        (isWild(card) ? SUITS : [suitOf(card)]).forEach(suit => moves.push({ type: 'play', card, suit }));
+    });
+    if (view.pending > 0) moves.push({ type: 'draw' });
+    else if (view.drew) moves.push({ type: 'pass' });
+    if (moves.length === 1) return { ...moves[0], suit: isWild(moves[0].card) ? moves[0].suit : null };
+    const items = moves.map(move => ({
+        move,
+        sum: move.type === 'play' && cfg.weight ? scorePlay(view, move.card, move.suit, unseen) * cfg.weight : 0,
+        total: 0
+    }));
+    const samples = Math.ceil(cfg.rollouts / items.length);
+    const skip = ALL_RANKS.indexOf(view.skipRank);
+    const top = codeOf(view.discards.at(-1));
+    const used = view.discards.slice(0, -1).map(codeOf);
+    for (let i = 0; i < samples; i++) {
+        const dealt = deal(view, unseen, random);
+        const seed = Math.floor(random() * 0x100000000);
+        for (const item of items) {
+            const play = createRandom(seed);
+            const s = {
+                hands: dealt.hands.map(h => h.slice()), pile: dealt.pile.slice(), used: used.slice(),
+                top, rank: top % 13, suit: SUITS.indexOf(view.suit), pending: view.pending, turn: view.you, skip
+            };
+            const { move } = item;
+            let over = false;
+            if (move.type === 'play') over = putCard(s, codeOf(move.card), SUITS.indexOf(move.suit));
+            else if (move.type === 'draw') penalize(s, play);
+            else s.turn = nextSeat(s, 1);
+            if (!over) playOut(s, play);
+            item.total += standing(view, s, cfg);
+        }
+    }
+    let best = null;
+    for (const item of items) {
+        const score = item.total / samples + item.sum;
+        if (!best || score > best.score) best = { move: item.move, score };
+    }
+    const { move } = best;
+    return move.type === 'play' ? { type: 'play', card: move.card, suit: isWild(move.card) ? move.suit : null } : move;
 }
 
 function decideNormal(view, legal, random) {
@@ -254,7 +445,7 @@ export function decide(view, random, profile = PROFILES.normal) {
     const legal = view.hand.filter(card => isPlayable(card, view.discards.at(-1), view.suit, view.pending));
     if (legal.length === 0) return { type: view.drew ? 'pass' : 'draw' };
     const command = profile.kind === 'easy' ? decideEasy(view, legal, random)
-        : chosen.kind === 'strong' ? decideStrong(view, legal, random)
+        : chosen.kind === 'strong' ? decideStrong(view, legal, random, profile.search)
         : chosen.kind === 'normal' ? decideNormal(view, legal, random)
         : decideRandom(view, legal, random);
     // 手札が1枚になる札を出すときは、マウを宣言する（忘れることがある）
@@ -285,9 +476,9 @@ export function runCpuStep(game, seat, profile = PROFILES.normal) {
     return game.applyCommand(seat, { type: 'draw' }) || game.applyCommand(seat, { type: 'pass' });
 }
 
-// ヒント：自分の番に、CPU（つよいの決め方）が選ぶ手を返す。その席から見えることだけで決める
+// ヒント：自分の番に、手札の点数の決め方で選ぶ手を返す。その席から見えることだけで決める
 // 状態は変えず、ゲームの乱数も使わないので、記録の再現に影響しない
 export function suggest(game, seat) {
     if (game.isOver() || !game.actors().includes(seat)) return null;
-    return chooseCpuCommand(game, seat, PROFILES.strong);
+    return chooseCpuCommand(game, seat, PROFILES.hint);
 }
