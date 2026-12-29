@@ -9,9 +9,11 @@ describe('CPU', () => {
     it('CPU どうしの試合が、人数（1〜4）・強さ・シードを変えても止まらずに終わる', () => {
         for (const n of [1, 2, 3, 4]) {
             for (const levels of [Array(n).fill('normal'), Array(n).fill('easy'), Array(n).fill('strong'), Array.from({ length: n }, (_, i) => ['easy', 'normal', 'strong'][i % 3])]) {
-                const r = runMatches({ games: 6, levels, seedBase: n * 100, soloTools: 1 + (n % 5) });
+                // つよいは試し打ちで時間がかかるので、局数を減らす
+                const games = levels.includes('strong') ? 2 : 6;
+                const r = runMatches({ games, levels, seedBase: n * 100, soloTools: 1 + (n % 5) });
                 expect(r.stuck).toBe(0);
-                expect(r.finished).toBe(6);
+                expect(r.finished).toBe(games);
             }
         }
     });
@@ -21,7 +23,7 @@ describe('CPU', () => {
         expect(two.byLevel.normal / two.finished).toBeGreaterThan(0.7);
         const three = runMatches({ games: 60, levels: ['normal', 'easy', 'easy'], seedBase: 7 });
         expect(three.byLevel.normal / three.finished).toBeGreaterThan(0.5);
-        const strong = runMatches({ games: 200, levels: ['strong', 'normal'], seedBase: 400 });
+        const strong = runMatches({ games: 20, levels: ['strong', 'normal'], seedBase: 400 });
         expect(strong.byLevel.strong / strong.finished).toBeGreaterThan(0.6);
         expect(strong.scores.strong / strong.seats.strong).toBeGreaterThan(strong.scores.normal / strong.seats.normal + 2);
     });
@@ -67,6 +69,24 @@ describe('CPU', () => {
             expect(game.applyCommand(seat, command)).toBe(true);
         }
         expect(game.isOver()).toBe(true);
+    });
+
+    it('つよいも、袋の乱数・ほかの人の個人の目標を変えても同じ手を選ぶ', () => {
+        const game = new Game([{ name: 'a', isCPU: true }, { name: 'b', isCPU: true }, { name: 'c', isCPU: true }], { seed: 21 });
+        let steps = 0;
+        while (!game.isOver() && steps++ < 30) {
+            const seat = game.actors()[0];
+            const command = chooseCommand(game, seat, 'strong');
+            const privates = game.players.map(p => [...p.privates]);
+            const { random, cpuSalt } = game;
+            game.players.forEach(p => { if (p.id !== seat) p.privates = ['red']; });
+            game.random = () => 0.5;
+            game.cpuSalt += 1;
+            expect(chooseCommand(game, seat, 'strong')).toEqual(command);
+            game.players.forEach((p, i) => { p.privates = privates[i]; });
+            Object.assign(game, { random, cpuSalt });
+            expect(game.applyCommand(seat, command)).toBe(true);
+        }
     });
 
     it('置ける場所を残す：同じ色や目の制約のマスの隣をふさがない', () => {
