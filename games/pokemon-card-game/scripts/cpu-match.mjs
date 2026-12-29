@@ -9,6 +9,7 @@
  * 強さを「ふつう」と戦わせる: 調整値のところに strong か easy を書く（例: node scripts/cpu-match.mjs duel easy 1）
  * 2つの強さを、同じデッキどうしで比べる: node scripts/cpu-match.mjs levels <強さA> <強さB> [種の数] [最初の種] [打ち切りの秒]
  *   例: node scripts/cpu-match.mjs levels strong normal 50 1
+ *   強さのあとに : で調整値を書くと、その強さの調整値を変えて打つ（例: strong:guard=0,z=0,margin=80 と strong を比べる）
  *   1つの種で、両方の席に同じ構築済みデッキを持たせ、強さの席を入れ替えて2試合打つ（デッキは種の順に回す）。A の勝率を出す。
  *   種の数か秒で打ち切る。分けて流すときは、最初の種をずらす
  * 1組の試合は、先の席とあとの席を交互に入れ替える
@@ -18,7 +19,7 @@ import { availableParallelism } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 
 import Game from '../public/js/game.js';
-import { runCpuStep, actingPlayerId, DEFAULT_TUNING } from '../public/js/cpu-player.js';
+import { runCpuStep, actingPlayerId, DEFAULT_TUNING, CPU_STYLES } from '../public/js/cpu-player.js';
 import { CPU_LEVELS } from '../public/js/cpu-levels.js';
 import { DECKS, expandDeck } from '../public/js/decks.js';
 import { wilson } from './deck-search.mjs'; // 読み込むと、時間の安全弁も外れる（同じシードなら同じ結果になる）
@@ -88,8 +89,16 @@ async function runLevelMatches({ games, levels, seedBase }) {
     return result;
 }
 
+// 「強さ」か「強さ:調整値」を、席の強さと調整値にする
+function parseSide(spec) {
+    const [level, text] = spec.split(/:(.*)/);
+    if (!CPU_LEVELS.includes(level)) throw new Error(`強さは ${CPU_LEVELS.join('・')}`);
+    return { level, tuning: text ? parseTuning(text, CPU_STYLES[level].tuning) : undefined };
+}
+
 // 同じデッキどうしで、強さ a と b を比べる。1つの種で席を入れ替えて2試合。seconds を過ぎたら、その組で打ち切る
 export function runSameDeck({ a, b, pairs, firstSeed = 1, seconds = Infinity, log = () => {} }) {
+    const sides = [parseSide(a), parseSide(b)];
     const total = { wins: 0, played: 0, stuck: 0, byDeck: {} };
     const started = Date.now();
     for (let seed = firstSeed; seed < firstSeed + pairs && Date.now() - started < seconds * 1000; seed++) {
@@ -97,7 +106,8 @@ export function runSameDeck({ a, b, pairs, firstSeed = 1, seconds = Infinity, lo
         const count = (total.byDeck[id] ??= { wins: 0, played: 0 });
         for (const me of [0, 1]) {
             const before = Date.now();
-            const winner = winnerOf({ deckIds: [id, id], seed, levels: me === 0 ? [a, b] : [b, a] });
+            const seats = me === 0 ? sides : [sides[1], sides[0]];
+            const winner = winnerOf({ deckIds: [id, id], seed, levels: seats.map(side => side.level), tunings: seats.map(side => side.tuning) });
             if (winner === null) total.stuck++;
             const score = winner === null || winner === 'draw' ? 0.5 : winner === me ? 1 : 0;
             [total, count].forEach(c => {
@@ -111,7 +121,6 @@ export function runSameDeck({ a, b, pairs, firstSeed = 1, seconds = Infinity, lo
 }
 
 function levelsMain([a, b, pairsText, seedText, secondsText]) {
-    if (!CPU_LEVELS.includes(a) || !CPU_LEVELS.includes(b)) throw new Error(`強さは ${CPU_LEVELS.join('・')}`);
     const started = Date.now();
     const r = runSameDeck({ a, b, pairs: Number(pairsText ?? DECKS.length), firstSeed: Number(seedText ?? 1), seconds: secondsText ? Number(secondsText) : Infinity, log: console.log });
     const percent = value => (value * 100).toFixed(1);
@@ -148,8 +157,8 @@ export function runMatches({ games, deckIds, seedBase = 1, levels }) {
     return result;
 }
 
-export function parseTuning(text) {
-    const tuning = { ...DEFAULT_TUNING };
+export function parseTuning(text, base = DEFAULT_TUNING) {
+    const tuning = { ...base };
     for (const part of text.split(',')) {
         const [key, value] = part.split('=');
         if (!(key in DEFAULT_TUNING) || !value || !Number.isFinite(Number(value))) throw new Error(`調整値 ${part} はわからない（${Object.keys(DEFAULT_TUNING).join('・')}）`);

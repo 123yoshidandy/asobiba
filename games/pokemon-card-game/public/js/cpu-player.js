@@ -39,15 +39,18 @@ const SHARED = new WeakSet(Object.values(CARDS));
 //   rollout：手番の操作の候補を、次の自分の番の終わりまで進めて比べる回数（見えない札の混ぜ方を変えて、この回数だけ試す）
 //   keep：rollout の2回目からは、1回目の点数がよいこの数の候補と、いつもの手だけを試す（0 なら全部の候補を試す）
 //   sims：rollout で進めている間に、1手を決めるのに試す操作の数
-export const DEFAULT_TUNING = Object.freeze({ reply: 0, next: 0, pivot: 0, energy: 0, draw: 0, rollout: 0, keep: 0, sims: 24 });
+//   margin：いつもの手より、平均の点数がこの値より大きくよいときだけ替える
+//   z：同じ混ぜ方どうしの差のぶれ（平均の標準誤差）の z 倍を、margin に足す（たまたま1回だけ大きくよい手に替えない）
+//   guard：いつもの手なら攻撃できる番を攻撃せずに終える手、いつもはしない「番を終える」、にげる・ボスの指令を使って
+//          攻撃しない手に替えるときに、margin に足す値
+export const DEFAULT_TUNING = Object.freeze({ reply: 0, next: 0, pivot: 0, energy: 0, draw: 0, rollout: 0, keep: 0, sims: 24, margin: 80, z: 0, guard: 0 });
 const ROLLOUT_CANDIDATES = 12; // 進めて比べる候補の数
-const ROLLOUT_MARGIN = 80;     // いつもの手より、平均の点数がこれより大きくよいときだけ替える
 
 // 強さごとの決め方。easy：true なら、打てる手から無作為に近く選ぶ
 export const CPU_STYLES = Object.freeze({
     easy: Object.freeze({ tuning: DEFAULT_TUNING, easy: true }),
     normal: Object.freeze({ tuning: DEFAULT_TUNING, easy: false }),
-    strong: Object.freeze({ tuning: Object.freeze({ ...DEFAULT_TUNING, rollout: 4, keep: 3, sims: 24 }), easy: false })
+    strong: Object.freeze({ tuning: Object.freeze({ ...DEFAULT_TUNING, rollout: 4, keep: 3, sims: 24, z: 1, guard: 2000 }), easy: false })
 });
 const EASY_USUAL = 0.15;  // やさしい：手番の操作で、ふつうの手を選ぶ割合
 const EASY_FINISH = 0.3;  // やさしい：残りの準備をやめて、ワザか番を終えるに進む割合
@@ -210,22 +213,43 @@ function chooseByRollout(game, me) {
         tuning = { ...outer, rollout: 0 };
         const candidates = rolloutCandidates(game, me, usual);
         if (candidates.length < 2) return usual;
-        const totals = candidates.map(() => 0);
+        const results = candidates.map(() => []); // 候補ごとの、混ぜ方の順の { value, attacked }
+        const total = index => results[index].reduce((sum, result) => sum + result.value, 0);
         let rest = candidates.map((_, index) => index); // まだ比べている候補の番号
         for (let k = 0; k < times; k++) {
-            rest.forEach(index => { totals[index] += rolloutValue(game, me, candidates[index], k); });
+            rest.forEach(index => { results[index].push(rolloutValue(game, me, candidates[index], k)); });
             if (k === 0 && outer.keep > 0) {
-                rest = [0, ...rest.slice(1).sort((a, b) => totals[b] - totals[a] || a - b).slice(0, outer.keep)];
+                rest = [0, ...rest.slice(1).sort((a, b) => total(b) - total(a) || a - b).slice(0, outer.keep)];
             }
         }
-        let best = 0;
-        rest.forEach(index => { if (totals[index] > totals[best] && totals[index] > totals[0] + ROLLOUT_MARGIN * times) best = index; });
-        return candidates[best];
+        // にげる・ボスの指令は、エネルギーやサポートの権利を払う手
+        const spends = command => command.type === 'retreat' || (command.type === 'playTrainer'
+            && game.cardName(game.players[me].hand.find(inst => inst.uid === command.uid)) === 'ボスの指令');
+        return candidates[pickCandidate(candidates, results, rest, outer, spends)];
     } finally {
         tuning = outer;
         simBudget = SIM_BUDGET;
         ({ anchor, rootHandUids } = saved);
     }
+}
+
+// いつもの手（先頭）から替える手を選ぶ。差は、同じ混ぜ方どうしで取る
+export function pickCandidate(candidates, results, rest, { margin, z, guard }, spends = command => command.type === 'retreat') {
+    const attacks = index => results[index].filter(result => result.attacked).length * 2 > results[index].length;
+    let best = 0;
+    let bestGain = 0;
+    rest.slice(1).forEach(index => {
+        const gains = results[index].map((result, k) => result.value - results[0][k].value);
+        const gain = gains.reduce((sum, value) => sum + value, 0) / gains.length;
+        const error = gains.length > 1 ? Math.sqrt(gains.reduce((sum, value) => sum + (value - gain) ** 2, 0) / (gains.length - 1) / gains.length) : 0;
+        const gaveUp = (candidates[0].type !== 'endTurn' && (candidates[index].type === 'endTurn' || (attacks(0) && !attacks(index))))
+            || (spends(candidates[index]) && !attacks(index)); // 払うだけで攻撃しない
+        if (gain > margin + z * error + (gaveUp ? guard : 0) && gain > bestGain) {
+            best = index;
+            bestGain = gain;
+        }
+    });
+    return best;
 }
 
 // 比べる候補：先頭はいつもの手。同じカード・同じ相手は1つ。ワザ・番を終える → 手札 → 特性 → にげる の順に、上限まで
@@ -258,13 +282,17 @@ function rolloutValue(game, me, command, k) {
     const sim = cloneGame(game, seed);
     hideUnknown(sim, me);
     sim.players.forEach(player => { player.isCPU = true; });
-    if (!sim.applyCommand(me, command)) return -WIN;
+    if (!sim.applyCommand(me, command)) return { value: -WIN, attacked: false };
+    let attacked = command.type === 'attack'; // この番のうちに、攻撃したか
     const until = game.turn + 2; // 次の自分の番の終わりまで
     simBudget = tuning.sims;
     for (let step = 0; step < 150 && sim.phase !== 'end' && sim.turn <= until; step++) {
+        const thisTurn = sim.turn === game.turn;
         if (!cpuStep(sim)) break;
+        const last = sim.commands.at(-1);
+        if (thisTurn && last?.type === 'attack' && last.playerId === me) attacked = true;
     }
-    return Math.max(-10 * PRIZE, Math.min(10 * PRIZE, evaluate(sim, me)));
+    return { value: Math.max(-10 * PRIZE, Math.min(10 * PRIZE, evaluate(sim, me))), attacked };
 }
 
 // ===== 先読み =====
@@ -288,22 +316,29 @@ function cloneGame(game, seed) {
     return copy;
 }
 
+// 1手決めるたびに何度も呼ぶので、値が入れ物のときだけ呼び直す
 function cloneValue(value, memo) {
     if (value === null || typeof value !== 'object') return value;
     const known = memo.get(value);
     if (known !== undefined) return known;
-    if (SHARED.has(value)) return value;
     if (Array.isArray(value)) {
-        const array = new Array(value.length);
+        const array = value.slice();
         memo.set(value, array);
-        for (let i = 0; i < value.length; i++) array[i] = cloneValue(value[i], memo);
+        for (let i = 0; i < array.length; i++) {
+            const item = array[i];
+            if (item !== null && typeof item === 'object') array[i] = cloneValue(item, memo);
+        }
         return array;
     }
+    if (SHARED.has(value)) return value;
     const proto = Object.getPrototypeOf(value);
     if (proto !== Object.prototype && proto !== null) return value;
     const object = {};
     memo.set(value, object);
-    for (const key of Object.keys(value)) object[key] = cloneValue(value[key], memo);
+    for (const key in value) {
+        const item = value[key];
+        object[key] = item !== null && typeof item === 'object' ? cloneValue(item, memo) : item;
+    }
     return object;
 }
 
