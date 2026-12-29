@@ -8,7 +8,7 @@
 
 import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-player.js';
+import { runCpuStep, isCpuTurn, normalizeLevel, ONLINE_SEARCH } from '../../public/js/cpu-player.js';
 import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
 const level = levelSettings(normalizeLevel);
@@ -52,7 +52,7 @@ export default {
 
     cpu: {
         needsStep: (game) => isCpuTurn(game),
-        step: (game) => runCpuStep(game),
+        step: (game) => runCpuStep(game, game.current, undefined, ONLINE_SEARCH),
         progress: (game) => game.commands.length
     },
 

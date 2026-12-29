@@ -9,14 +9,16 @@
  * ふつうは、1手ごとに15% をうっかり（打てる手からでたらめに）打ち、ランドマークに届かない番の4割は、見込みを考えずに施設を1つ買う
  *        （勝ちが決まるランドマークは、必ず建てる）
  * やさしい：1手ごとに85% は打てる手（サイコロの数・振り直し・テレビ局の相手・交換・建てるもの）からでたらめに選び、残りの15% だけふつうの判断をする
- * つよい：ふつうと同じ見込みで決め、うっかりもつい買いもない
+ * つよい：打てる手ごとに、この先のサイコロを何通りも考えて最後まで試し打ちし、勝つ割合の高い手を選ぶ（cpu-search.js）
+ * ヒント：ふつうと同じ見込みで、うっかりもつい買いもなく決める（試し打ちはしない）
  */
 
 import { createRandom } from './random.js';
 import { ESTABLISHMENTS, ESTABLISHMENT_ORDER, LANDMARKS, LANDMARK_ORDER, cardIncome, landmarkCount } from './game.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
+import { search as playSearch, SEARCH, ONLINE_SEARCH } from './cpu-search.js';
 
-export { CPU_LEVELS };
+export { CPU_LEVELS, SEARCH, ONLINE_SEARCH };
 
 // 旧い強さの id（hard・expert・practice など）を今の id に読み替える（保存した設定や遊びかけを読むときに通す）
 export const normalizeLevel = createNormalizeLevel();
@@ -138,7 +140,7 @@ function randomCommand(game, seat, rand) {
     }
 }
 
-export function chooseCommand(game, seat = game.current, level = game.players[seat].cpuLevel, careless = true) {
+export function chooseCommand(game, seat = game.current, level = game.players[seat].cpuLevel, careless = true, settings = SEARCH) {
     const me = game.players[seat];
     const others = game.players.filter(p => p.id !== seat);
     const n = game.players.length;
@@ -149,6 +151,8 @@ export function chooseCommand(game, seat = game.current, level = game.players[se
         const last = game.buildable(seat).find(key => LANDMARKS[key]);
         if (last) return { type: 'build', card: last };
     }
+    // つよいは、候補の手ごとに最後まで試し打ちして選ぶ（ヒントは careless が false なので、見込みだけで決める）
+    if (careless && level === 'strong' && settings) return searchCommand(game, seat, settings, rand);
     if (careless && RANDOM_RATE[level] && rand() < RANDOM_RATE[level]) return randomCommand(game, seat, rand);
     const tuning = TUNING[level === 'strong' ? 'strong' : 'normal'];
 
@@ -227,6 +231,52 @@ function chooseTrade(game, seat, tuning) {
     return best ?? { type: 'skipTrade' };
 }
 
+// ---- つよい：候補の手ごとに最後まで試し打ちする（cpu-search.js） ----
+
+// 試す手の一覧
+function candidates(game, seat, settings) {
+    switch (game.phase) {
+        case 'roll': return game.canRollTwo(seat) ? [{ type: 'roll', dice: 1 }, { type: 'roll', dice: 2 }] : [{ type: 'roll', dice: 1 }];
+        case 'reroll': return [{ type: 'keep' }, { type: 'reroll' }];
+        case 'tv': return game.tvTargets(seat).map(target => ({ type: 'tv', target }));
+        case 'build': return [{ type: 'pass' }, ...game.buildable(seat).map(card => ({ type: 'build', card }))];
+        case 'trade': {
+            // 交換は組が多いので、見込みの大きいものだけを試す
+            const others = game.players.filter(p => p.id !== seat);
+            const scored = [];
+            for (const target of others) {
+                for (const give of game.tradeable(seat)) {
+                    for (const take of game.tradeable(target.id)) {
+                        if (give === take) continue;
+                        const me = cloneMe(game.players[seat]);
+                        const other = cloneMe(target);
+                        me.cards[give] -= 1;
+                        me.cards[take] = (me.cards[take] ?? 0) + 1;
+                        other.cards[take] -= 1;
+                        other.cards[give] = (other.cards[give] ?? 0) + 1;
+                        const rest = others.map(o => (o === target ? other : o));
+                        scored.push({ value: incomePerRound(me, rest, game.players.length), command: { type: 'trade', give, target: target.id, take } });
+                    }
+                }
+            }
+            scored.sort((a, b) => b.value - a.value);
+            return [{ type: 'skipTrade' }, ...scored.slice(0, settings.trades).map(x => x.command)];
+        }
+        default: return [];
+    }
+}
+
+function searchCommand(game, seat, settings, rand) {
+    const list = candidates(game, seat, settings);
+    if (list.length <= 1) return list[0] ?? null;
+    // 勝ちが決まるランドマークは、そのまま建てる
+    if (game.phase === 'build' && landmarkCount(game.players[seat]) === LANDMARK_ORDER.length - 1) {
+        const last = list.find(c => c.type === 'build' && LANDMARKS[c.card]);
+        if (last) return last;
+    }
+    return playSearch(game, seat, list, chooseCommand(game, seat, 'strong', false), rand, settings);
+}
+
 // ---- 進める ----
 
 export function isCpuTurn(game) {
@@ -234,8 +284,9 @@ export function isCpuTurn(game) {
 }
 
 // 操作を待っている CPU に1手打たせる。思わぬ選択を求められたら、いちばん単純な手で進める
-export function runCpuStep(game, seat = game.current, level) {
-    const command = chooseCommand(game, seat, level);
+// settings：つよいの試し打ちの量（オンラインは少なくする）
+export function runCpuStep(game, seat = game.current, level, settings) {
+    const command = chooseCommand(game, seat, level, true, settings);
     if (command && game.applyCommand(seat, command)) return command;
     const fallback = { roll: { type: 'roll', dice: 1 }, reroll: { type: 'keep' }, tv: { type: 'tv', target: game.tvTargets(seat)[0] },
         trade: { type: 'skipTrade' }, build: { type: 'pass' } }[game.phase];

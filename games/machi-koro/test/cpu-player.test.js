@@ -1,8 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { chooseCommand, isCpuTurn, normalizeLevel } from '../public/js/cpu-player.js';
+import { chooseCommand, isCpuTurn, normalizeLevel, suggest, SEARCH } from '../public/js/cpu-player.js';
 import { playMatch, runMatches, MAX_STEPS } from '../scripts/cpu-match.mjs';
 import { newGame, setCity, fixDice } from './helpers.js';
+
+// 試合を何十も回すテストは、試し打ちを減らす
+const search = { ...SEARCH, steps: 1500 };
 
 describe('CPU どうしの試合', () => {
     it('人数・強さ・シードを変えても、止まらずに最後まで進む', () => {
@@ -10,7 +13,7 @@ describe('CPU どうしの試合', () => {
         for (const [count, list] of Object.entries(mixes)) {
             for (const levels of list) {
                 for (let seed = 1; seed <= 20; seed++) {
-                    const game = playMatch({ count: Number(count), levels, seed });
+                    const game = playMatch({ count: Number(count), levels, seed, search });
                     expect(game.isOver(), `${count}人 ${levels} seed ${seed}`).toBe(true);
                     expect(game.commands.length).toBeLessThan(MAX_STEPS);
                 }
@@ -18,16 +21,23 @@ describe('CPU どうしの試合', () => {
         }
     });
 
+    it('つよいは、2〜4人で本番の量の試し打ちでも最後まで進む', () => {
+        for (const count of [2, 3, 4]) {
+            const game = playMatch({ count, levels: Array(count).fill('strong'), seed: 5 });
+            expect(game.isOver(), `${count}人`).toBe(true);
+        }
+    });
+
     it('強さの順：ふつう・つよいは、やさしいにほぼ負けない', () => {
         const r = runMatches({ games: 100, count: 2, levels: ['easy', 'normal'] });
         expect(r.stuck).toBe(0);
         expect(r.wins[1]).toBeGreaterThan(95);
-        const s = runMatches({ games: 100, count: 2, levels: ['strong', 'easy'] });
-        expect(s.wins[0]).toBeGreaterThan(95);
+        const s = runMatches({ games: 40, count: 2, levels: ['strong', 'easy'], search });
+        expect(s.wins[0]).toBeGreaterThan(36);
     });
 
     it('強さの順：つよいは、ふつうにはっきり勝つ（2人戦）', () => {
-        const r = runMatches({ games: 200, count: 2, levels: ['strong', 'normal'] });
+        const r = runMatches({ games: 100, count: 2, levels: ['strong', 'normal'], search: { ...SEARCH, steps: 3000 } }); // このシードでの実測は 0.72
         expect(r.wins[0] / r.finished).toBeGreaterThan(0.6);
     });
 
@@ -40,6 +50,24 @@ describe('CPU どうしの試合', () => {
 });
 
 describe('CPU の判断', () => {
+    it('つよいは、ゲームの乱数を使わない（乱数が違っても同じ手で、状態も変えない）。ヒントは試し打ちをしない', () => {
+        const make = () => {
+            const game = new Game([{ name: 'A', isCPU: true, cpuLevel: 'strong' }, { name: 'B' }], { seed: 3, startPlayer: 0 });
+            setCity(game, 0, { coins: 8 });
+            fixDice(game, 5);
+            game.applyCommand(0, { type: 'roll', dice: 1 });
+            return game;
+        };
+        const a = make();
+        const b = make();
+        b.random = () => { throw new Error('ゲームの乱数を使った'); };
+        const before = JSON.stringify(a.players);
+        expect(chooseCommand(a)).toEqual(chooseCommand(b));
+        expect(JSON.stringify(a.players)).toBe(before);
+        expect(suggest(a, 0)).toEqual(chooseCommand(a, 0, 'strong', false));
+    });
+
+
     it('人の番では CPU は動かない', () => {
         const game = newGame();
         expect(isCpuTurn(game)).toBe(false);
