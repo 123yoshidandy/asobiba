@@ -6,7 +6,7 @@
  *   盤面の価値＝今の得点＋ラウンドの目標の見込み＋残りの手番で生きる分（餌・手札・列の鳥の数・茶色の能力）
  * - 手番の中の細かい選択（どの餌を取るか、どの鳥に卵を置くか、能力を使うか）は、その場の見積もりで選ぶ
  * - easy（やさしい）は、手番の行動の約85%を、出せる鳥か3つの生息地から無作為に選ぶ（残りはふつうと同じ）
- * - strong（つよい）は揺れのない判断。normal（ふつう）は、候補の価値に揺れを足して迷わせる
+ * - strong（つよい）は、手番の行動の候補をラウンドの終わりまで試し打ちして選ぶ（見えない札は混ぜて配り直す）。normal（ふつう）は、候補の価値に揺れを足して迷わせる
  */
 
 import Game, { paymentOptions, scoreOf, rankGoal } from './game.js';
@@ -25,11 +25,12 @@ export const WEIGHTS = {
 // easy は、mix の割合で、手番の行動を出せる手から無作為に選ぶ（残りはふつうと同じ判断）
 export const PROFILES = {
     easy: { lookahead: true, blunder: 0, w: WEIGHTS, depth: 2, mix: 0.85 },
-    // ふつうは、候補の盤面の価値に揺れ（noise）を足して迷わせる。つよいは揺れのない判断
-    // （重みと読みの深さを変えても、揺れのない判断より強くできなかったので、差はふつうの揺れでつける）
+    // ふつうは、候補の盤面の価値に揺れ（noise）を足して迷わせる
     normal: { lookahead: true, blunder: 0, w: WEIGHTS, depth: 2, noise: 3 },
-    strong: { lookahead: true, blunder: 0, w: WEIGHTS, depth: 2 },
-    // ヒント：前のふつう（揺れなし）のまま。CPU の強さによらない
+    // つよい：手番の行動は、見積もりの上位 top 手をラウンドの終わりまで n 回ずつ試し打ちして選ぶ。
+    // 値打ち＝自分の見込み − rival × 相手の最高の見込み（の平均）＋ prior × 最初の見積もり
+    strong: { lookahead: true, blunder: 0, w: WEIGHTS, depth: 2, rollout: { top: 3, gap: 8, n: 6, rival: 0.2, prior: 0.8 } },
+    // ヒント：試し打ちをしない、揺れのない判断。CPU の強さによらない
     hint: { lookahead: true, blunder: 0, w: WEIGHTS, depth: 2 },
     random: { random: true }
 };
@@ -398,13 +399,98 @@ function rollOwnTurns(sim, seat, depth) {
     }
 }
 
-function lookaheadTurn(game, seat, w = WEIGHTS, depth = 0, noise = 0, random = null) {
+// ---- つよい：最後まで試し打ち ----
+
+// 試し打ち用の写し（structuredClone より速い）。記録・ログ・差し込まれた関数は持たない
+// 中身を書き換えるのは、配列と席の中身だけ（decision・tasks の要素などは作り替えるだけ）
+function quickCopy(game) {
+    const sim = Object.create(Game.prototype);
+    for (const [key, value] of Object.entries(game)) {
+        if (typeof value === 'function') continue;
+        if (key === 'commands' || key === 'logs' || key === 'events') sim[key] = [];
+        else if (key === 'players') {
+            sim.players = value.map(p => ({
+                ...p, hand: [...p.hand], bonus: [...p.bonus], food: { ...p.food }, goalPoints: [...p.goalPoints],
+                board: Object.fromEntries(HABITATS.map(h => [h, p.board[h].map(slot => ({ ...slot, cache: { ...slot.cache } }))]))
+            }));
+        } else sim[key] = Array.isArray(value) ? [...value] : value;
+    }
+    return sim;
+}
+
+// 見えない札（ほかの人の手札とボーナスカード・山札・捨て札・ボーナスの山）を、まとめて並べ直してから
+// 混ぜて配り直した写し（元の並びと、ゲームの乱数を使わない）
+export function imagine(game, seat, seed) {
+    const sim = quickCopy(game);
+    sim.rng = seed >>> 0;
+    sim.log = () => {};
+    sim.emit = () => {};
+    const others = sim.players.filter(p => p.id !== seat);
+    const cards = sim.shuffle([...game.deck, ...game.discard, ...others.flatMap(p => p.hand)].sort());
+    others.forEach(p => { p.hand = cards.splice(0, p.hand.length); });
+    sim.deck = cards.splice(0, game.deck.length);
+    sim.discard = cards;
+    const bonus = sim.shuffle([...game.bonusDeck, ...game.bonusDiscard, ...others.flatMap(p => p.bonus)].sort());
+    others.forEach(p => { p.bonus = bonus.splice(0, p.bonus.length); });
+    sim.bonusDeck = bonus.splice(0, game.bonusDeck.length);
+    sim.bonusDiscard = bonus;
+    return sim;
+}
+
+// 選択を1つ進める（記録はしない）
+function step(sim, seat, cmd) {
+    if (cmd && sim.dispatch(seat, cmd)) { sim.run(); return true; }
+    const fb = fallback(sim, seat);
+    if (fb && sim.dispatch(seat, fb)) { sim.run(); return true; }
+    return false;
+}
+
+// 全員が1手先の見積もりで打ち、ラウンド endRound の終わり（またはゲームの終わり）まで進める
+function playOut(sim, endRound) {
+    let guard = 0;
+    while (!sim.isOver() && sim.round <= endRound && guard++ < 1500) {
+        const s = sim.decision?.seat;
+        if (s === undefined) break;
+        const cmd = sim.decision.kind === 'turn' ? lookaheadTurn(sim, s) : decideQuick(sim, s);
+        if (!step(sim, s, cmd)) break;
+    }
+    return sim;
+}
+
+function rolloutTurn(game, seat, o) {
+    const ranked = [];
+    // 最初の見積もりも、混ぜ直した写しで行う（候補ごとの混ぜ直しが、元の山札の並びによらないように）
+    const base = imagine(game, seat, cpuSeed(game, seat));
+    base.commands = [...game.commands];
+    lookaheadTurn(base, seat, WEIGHTS, 2, 0, null, ranked);
+    ranked.sort((a, b) => b.v - a.v);
+    const list = ranked.filter((r, i) => i < o.top && r.v > ranked[0].v - o.gap);
+    if (list.length < 2) return list[0]?.cmd ?? null;
+    const seed = cpuSeed(game, seat);
+    const total = list.map(() => 0);
+    for (let n = 0; n < o.n; n++) {
+        list.forEach((r, k) => {
+            const sim = imagine(game, seat, (seed + n * 7919 + 1) >>> 0);
+            sim.dispatch(seat, r.cmd);
+            sim.run();
+            playOut(sim, game.round);
+            const values = sim.players.map(p => (sim.isOver() ? scoreOf(p).total : evaluate(sim, p.id)));
+            total[k] += values[seat] - o.rival * Math.max(...values.filter((_, i) => i !== seat));
+        });
+    }
+    let best = 0;
+    const score = (k) => total[k] / o.n + o.prior * list[k].v;
+    list.forEach((_, k) => { if (score(k) > score(best)) best = k; });
+    return list[best].cmd;
+}
+
+function lookaheadTurn(game, seat, w = WEIGHTS, depth = 0, noise = 0, random = null, out = null) {
     const candidates = [...playCommands(game, seat), ...actionCommands(game, seat)];
     const seed = cpuSeed(game, seat);
     let best = null;
     let bestV = -Infinity;
     candidates.forEach((cmd, k) => {
-        const sim = game.clone();
+        const sim = quickCopy(game);
         // 山札の並びとこの先のサイコロは、CPU には分からないので混ぜ直す
         sim.rng = (seed + k * 7919) >>> 0;
         sim.shuffle(sim.deck);
@@ -415,6 +501,7 @@ function lookaheadTurn(game, seat, w = WEIGHTS, depth = 0, noise = 0, random = n
         // 行動は、少しだけ鳥を出すより後回し（同じくらいなら場を育てる）
         if (cmd.type === 'action') v -= 0.05;
         if (noise && random) v += (random() - 0.5) * 2 * noise;
+        out?.push({ cmd, v });
         if (v > bestV) { bestV = v; best = cmd; }
     });
     return best;
@@ -525,13 +612,14 @@ export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
     if (profile.random) return randomCommand(game, seat, random);
     if (d.kind === 'turn' && profile.mix && random() < profile.mix) return randomCommand(game, seat, random);
     if (d.kind === 'turn') {
+        if (profile.rollout) return rolloutTurn(game, seat, profile.rollout) ?? simpleTurn(game, seat, random, profile);
         if (profile.lookahead) return lookaheadTurn(game, seat, profile.w, profile.depth ?? 0, profile.noise ?? 0, random) ?? simpleTurn(game, seat, random, profile);
         return simpleTurn(game, seat, random, profile);
     }
     return decideQuick(game, seat);
 }
 
-// ヒント：seat のおすすめの手（前のふつう＝揺れのない判断で選ぶ手）。seat が答える番でなければ null
+// ヒント：seat のおすすめの手（試し打ちをしない、揺れのない判断で選ぶ手）。seat が答える番でなければ null
 export function suggest(game, seat) {
     if (game.phase === 'end' || !game.actors().includes(seat)) return null;
     return chooseCpuCommand(game, seat, PROFILES.hint);

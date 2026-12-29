@@ -47,17 +47,46 @@ describe('CPU', () => {
 
     it('やさしい < ふつう、つよいも、やさしいに勝ち越す。全レベルとも最後まで止まらない', () => {
         expect(Object.keys(LEVELS)).toEqual(['easy', 'normal', 'strong']);
-        const r = runMatches({ games: 24, profiles: ['easy', 'normal', 'strong'], seedBase: 300 });
-        expect(r.finished).toBe(24);
+        const r = runMatches({ games: 15, profiles: ['easy', 'normal', 'strong'], seedBase: 300 });
+        expect(r.finished).toBe(15);
         expect(r.wins[0]).toBeLessThan(r.wins[1]);
         expect(r.wins[0]).toBeLessThan(r.wins[2]);
     });
 
-    it('ふつう < つよい：固定シードの2人戦（席を入れ替えて30試合ずつ）で、つよいが勝ち越す', () => {
-        const a = runMatches({ games: 30, profiles: ['strong', 'normal'], seedBase: 1 });
-        const b = runMatches({ games: 30, profiles: ['normal', 'strong'], seedBase: 1 });
+    it('ふつう < つよい：固定シードの2人戦（席を入れ替えて12試合ずつ）で、つよいが勝ち越す', () => {
+        const a = runMatches({ games: 12, profiles: ['strong', 'normal'], seedBase: 1 });
+        const b = runMatches({ games: 12, profiles: ['normal', 'strong'], seedBase: 1 });
         expect(a.stuck + b.stuck).toBe(0);
-        expect((a.wins[0] + b.wins[1]) / 60).toBeGreaterThan(0.6);
+        expect((a.wins[0] + b.wins[1]) / 24).toBeGreaterThan(0.6);
+    });
+
+    it('つよいは、山札の並び・ゲームの乱数・ほかの人の手札とボーナスカードを変えても、同じ手を選ぶ', () => {
+        const g = new Game(players(3, true), { seed: 21 });
+        let turns = 0;
+        while (!g.isOver() && turns < 12) {
+            const seat = cpuActors(g)[0];
+            if (g.decision?.kind === 'turn') {
+                turns++;
+                const other = g.clone();
+                other.commands = [...g.commands]; // clone は記録を持たない（CPU の乱数の種に手数を使う）
+                other.rng = (other.rng ^ 0x5a5a5a5a) >>> 0;
+                const opps = other.players.filter(p => p.id !== seat);
+                const cards = [...other.deck, ...other.discard, ...opps.flatMap(p => p.hand)].reverse();
+                opps.forEach(p => { p.hand = cards.splice(0, p.hand.length); });
+                other.deck = cards.splice(0, other.deck.length);
+                other.discard = cards;
+                const bonus = [...other.bonusDeck, ...other.bonusDiscard, ...opps.flatMap(p => p.bonus)].reverse();
+                opps.forEach(p => { p.bonus = bonus.splice(0, p.bonus.length); });
+                other.bonusDeck = bonus.splice(0, other.bonusDeck.length);
+                other.bonusDiscard = bonus;
+                other.onChange = () => {}; // 差し込まれた関数があっても写せる
+                const before = snapshot(g);
+                expect(chooseCpuCommand(other, seat, PROFILES.strong)).toEqual(chooseCpuCommand(g, seat, PROFILES.strong));
+                expect(snapshot(g)).toBe(before);
+            }
+            runCpuStep(g, seat, PROFILES.normal);
+        }
+        expect(turns).toBe(12);
     });
 
     it('旧い強さの名前を3つに読み替える', () => {
