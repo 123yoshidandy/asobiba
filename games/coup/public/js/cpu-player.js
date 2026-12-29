@@ -53,11 +53,18 @@ function choose(n, k) {
     return r;
 }
 
-// ビューから見た、役割ごとの見えていない枚数
+// ビューから見た、役割ごとの見えていない枚数（ビューは作ったあと変わらないので、1回だけ数える）
+const unseenCache = new WeakMap();
 function unseenCounts(view) {
-    const me = view.players[view.you];
-    const seen = [...me.hand, ...view.players.flatMap(p => p.lost)];
-    return Object.fromEntries(ROLE_ORDER.map(r => [r, Math.max(0, COPIES - count(seen, r))]));
+    let unseen = unseenCache.get(view);
+    if (unseen) return unseen;
+    unseen = {};
+    for (const r of ROLE_ORDER) unseen[r] = COPIES;
+    const see = (cards) => { for (const r of cards) if (unseen[r] > 0) unseen[r]--; };
+    see(view.players[view.you].hand);
+    for (const p of view.players) see(p.lost);
+    unseenCache.set(view, unseen);
+    return unseen;
 }
 
 // seat の人が role を持っている見込み（0〜1）。excludeLast：今の名乗りを履歴から除く
@@ -67,16 +74,23 @@ export function belief(view, seat, role, { excludeLast = false } = {}) {
     const total = ROLE_ORDER.reduce((s, r) => s + unseen[r], 0);
     const k = view.players[seat].cardCount;
     let b = 1 - choose(total - unseen[role], k) / choose(total, k);
-    const claims = excludeLast ? view.claims[seat].slice(0, -1) : view.claims[seat];
-    const open = claims.filter(c => c.result === null && c.kind !== 'deny');
-    const kinds = new Set(open.map(c => c.role));
-    if (kinds.has(role)) {
-        const honesty = Math.min(1, k / kinds.size);
+    // 読みで何度も呼ぶので、一覧を作らずに1回でたどる
+    const claims = view.claims[seat];
+    const end = claims.length - (excludeLast ? 1 : 0);
+    const kinds = [];
+    let caught = false;
+    for (let i = 0; i < end; i++) {
+        const c = claims[i];
+        if (c.result === 'caught') caught = true;
+        if (c.result === null && c.kind !== 'deny' && !kinds.includes(c.role)) kinds.push(c.role);
+    }
+    if (kinds.includes(role)) {
+        const honesty = Math.min(1, k / kinds.length);
         b += (0.85 - b) * honesty * 0.8;
-    } else if (kinds.size >= k) {
+    } else if (kinds.length >= k) {
         b *= 0.45; // 手札の枚数だけ、もうほかの役割を名乗っている
     }
-    if (claims.some(c => c.result === 'caught')) b *= 0.8;
+    if (caught) b *= 0.8;
     return Math.min(0.97, b);
 }
 
@@ -98,16 +112,16 @@ export function suggest(game, seat) {
     return chooseCommand(game, seat, 'normal');
 }
 
-export function chooseCommand(game, seat, level = game.players[seat].cpuLevel) {
+// search：つよいの読みの量（null なら読まずに、決まりの手だけで打つ）
+export function chooseCommand(game, seat, level = game.players[seat].cpuLevel, search = SEARCH) {
     level = normalizeLevel(level);
     const command = ruleCommand(game, seat, level);
     // 3人以上のつよいは、決まりで選んだ手を、仮の局面を最後まで打つ読みで見直す
-    return level === 'strong' && command && game.players.length > 2 ? searchCommand(game, seat, command) : command;
+    return search && level === 'strong' && command && game.players.length > 2 ? searchCommand(game, seat, command, search) : command;
 }
 
 // 決まり（しきい値と割合）だけで手を選ぶ
-function ruleCommand(game, seat, level) {
-    const view = createGameView(game, seat);
+function ruleCommand(game, seat, level, view = createGameView(game, seat)) {
     const rand = cpuRandom(game, seat);
     if (level === 'easy' && rand() >= EASY_SENSIBLE) return randomCommand(game, seat, view, rand);
     const strong = level === 'strong' ? strongFor(view.players.filter(p => p.alive).length) : TUNE.normal;
@@ -285,8 +299,10 @@ function bestKeep(pool, n, value) {
 // 見えない札（ほかの人の手札・山・交換で引かれた札）は、本当の並びを使わず、見えていない札から配り直して仮の局面を作る。
 // 仮の局面ごとに候補の手を打ち、自分は決まりの手、ほかは「ふつう」で最後まで進めて、勝ちの多い手を選ぶ。打ち切りは対局の数で決める
 
-const SEARCH_ROLLOUTS = 300; // 1手あたりの仮の対局の数の目安
-const SEARCH_MIN_WORLDS = 30;
+// rollouts：1手あたりの仮の対局の数の目安、minWorlds：配り直しの最少の数
+const SEARCH = { rollouts: 300, minWorlds: 30 };
+// オンラインは、1回の呼び出しで CPU が続けて打つので少なくする
+export const ONLINE_SEARCH = { rollouts: 100, minWorlds: 10 };
 const SEARCH_MARGIN = 1;     // 決まりの手より、ばらつきのこの倍を超えてよいときだけ乗り換える
 const LIE_WEIGHT = 0.4;      // 名乗った役割を持っていない配り方は、この重みで数える
 const ROLLOUT_STEPS = 400;
@@ -354,22 +370,42 @@ function candidates(game, seat) {
 
 const commandKey = (c) => [c.type, c.action, c.target, c.role, c.keep && [...c.keep].sort().join()].join('|');
 
+// 仮の対局で使う軽いビュー（createGameView のうち、決まりの手が読む項目だけ。読むだけなので、写しは作らない）
+function playoutView(game, seat) {
+    const t = game.turn;
+    const acting = game.phase === 'action' && game.current === seat;
+    return {
+        you: seat,
+        players: game.players.map(p => ({
+            id: p.id, coins: p.coins, cardCount: p.hand.length, hand: p.id === seat ? p.hand : null, lost: p.lost, alive: p.hand.length > 0, faction: p.faction
+        })),
+        reformation: game.reformation,
+        reserve: game.reserve,
+        turnNumber: game.turnNumber,
+        phase: game.phase,
+        turn: t ? { actor: t.actor, action: t.action, target: t.target, blocker: t.blocker, blockRole: t.blockRole, claim: ACTIONS[t.action].claim, deny: ACTIONS[t.action].deny } : null,
+        drawn: game.phase === 'exchange' && t.actor === seat ? game.drawn : null,
+        legalActions: acting ? game.legalActions(seat) : [],
+        claims: game.claims
+    };
+}
+
 // 仮の局面で command を打ってから最後まで進め、seat が勝てば 1
 function playout(world, seat, command, createRandomFor) {
     const game = copyGame(world);
     game.random = createRandomFor(world.cpuSalt);
+    // 仮の対局では、記録と演出を残さない
+    game.log = game.emit = () => {};
     if (!game.applyCommand(seat, command)) return null;
     for (let n = 0; n < ROLLOUT_STEPS && !game.isOver() && game.players[seat].hand.length; n++) {
         const next = game.actors()[0];
-        game.logs.length = 0;
-        game.events.length = 0;
-        const answer = ruleCommand(game, next, next === seat ? 'strong' : 'normal');
+        const answer = ruleCommand(game, next, next === seat ? 'strong' : 'normal', playoutView(game, next));
         if (!answer || !game.applyCommand(next, answer)) break;
     }
     return game.isOver() && game.winner === seat ? 1 : 0;
 }
 
-function searchCommand(game, seat, base) {
+function searchCommand(game, seat, base, search) {
     // 持っている役割でのブロックは、そのまま名乗る
     if (base.type === 'block' && game.players[seat].hand.includes(base.role)) return base;
     const list = candidates(game, seat);
@@ -378,7 +414,7 @@ function searchCommand(game, seat, base) {
     const baseKey = commandKey(base);
     const stats = list.map(command => ({ command, key: commandKey(command), total: 0, diff: 0, diff2: 0 }));
     const baseIndex = Math.max(0, stats.findIndex(s => s.key === baseKey));
-    const worlds = Math.max(SEARCH_MIN_WORLDS, Math.round(SEARCH_ROLLOUTS / list.length));
+    const worlds = Math.max(search.minWorlds, Math.round(search.rollouts / list.length));
     for (let k = 0; k < worlds; k++) {
         const { world, weight } = guessWorld(game, seat, rand);
         const results = stats.map(s => playout(world, seat, s.command, createRandom));
@@ -415,9 +451,9 @@ export function isCpuTurn(game) {
 }
 
 // 答えを待っている CPU に1手打たせる。思わぬ選択を求められたら、いちばん単純な手で進める
-export function runCpuStep(game, seat = nextCpuSeat(game), level) {
+export function runCpuStep(game, seat = nextCpuSeat(game), level, search) {
     if (seat === null) return null;
-    const command = chooseCommand(game, seat, level);
+    const command = chooseCommand(game, seat, level, search);
     if (command && game.applyCommand(seat, command)) return command;
     const p = game.players[seat];
     const fallbacks = [{ type: 'allow' }, { type: 'lose', role: p.hand[0] }, { type: 'exchange', keep: [...p.hand] },

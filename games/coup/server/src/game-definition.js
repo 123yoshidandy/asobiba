@@ -11,7 +11,7 @@
 
 import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, isCpuTurn, normalizeLevel } from '../../public/js/cpu-player.js';
+import { runCpuStep, isCpuTurn, normalizeLevel, ONLINE_SEARCH } from '../../public/js/cpu-player.js';
 import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
 // ロビーの設定 reform（'off'・'on'。改革派の拡張。設定がない古い部屋は off）
@@ -62,7 +62,8 @@ export default {
 
     cpu: {
         needsStep: (game) => isCpuTurn(game),
-        step: (game) => runCpuStep(game),
+        // 生きている人がいなければ、見る人を待たせないように読まずに打つ
+        step: (game) => runCpuStep(game, undefined, undefined, game.players.some(p => !p.isCPU && p.hand.length) ? ONLINE_SEARCH : null),
         progress: (game) => game.commands.length
     },
 
