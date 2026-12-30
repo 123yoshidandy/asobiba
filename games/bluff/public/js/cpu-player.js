@@ -16,11 +16,11 @@
 
 import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
-import { STAR, matches, legalBids, position } from './bids.js';
+import { STAR, matches, legalBids, position, atLeast } from './bids.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 import { searchMove } from './search.js';
 
-export { CPU_LEVELS };
+export { CPU_LEVELS, atLeast };
 const EASY_SENSIBLE = 0.1;
 
 // 強さの名前を今の3つへ読み替える（保存・設定から読むとき）。知らない名前は normal
@@ -41,19 +41,6 @@ export const TUNE = {
 };
 
 const cpuRandom = (game, seat) => createRandom((game.cpuSalt ^ Math.imul(game.commands.length + 1, 0x9E3779B1) ^ Math.imul(seat + 1, 0x85EBCA6B)) >>> 0);
-
-// 二項分布で、n 個のうち k 個以上が当たる確率
-export function atLeast(n, p, k) {
-    if (k <= 0) return 1;
-    if (k > n) return 0;
-    let total = 0;
-    let c = 1;
-    for (let i = 0; i <= n; i++) {
-        if (i > 0) c = c * (n - i + 1) / i;
-        if (i >= k) total += c * p ** i * (1 - p) ** (n - i);
-    }
-    return Math.min(1, total);
-}
 
 // 宣言 bid が当たっている確率（view の席から見て）
 export function probability(view, bid, { readBids = true, hintScale = 1 } = {}) {
@@ -88,11 +75,11 @@ function choose(game, seat, level) {
     if (level === 'easy') return rand() < EASY_SENSIBLE ? chooseNormal(view, rand, TUNE.normal) : chooseRandom(view, rand);
     // 人がみな脱落した対戦では、残りをまとめて打つことがあるので、試し打ちをしない
     const watching = game.players.some(p => !p.isCPU) && game.players.every(p => p.isCPU || !p.dice.length);
-    return TUNE[level].search && !watching ? chooseSearch(view, rand, TUNE[level].search) : chooseNormal(view, rand, TUNE[level]);
+    return TUNE[level].search && !watching ? chooseSearch(view, rand, TUNE[level].search, game.reads) : chooseNormal(view, rand, TUNE[level]);
 }
 
-function chooseSearch(view, rand, opts) {
-    const found = searchMove(view, rand, opts, createRandom);
+function chooseSearch(view, rand, opts, reads) {
+    const found = searchMove(view, rand, opts, createRandom, reads);
     if (!found) return { type: 'challenge' };
     const command = { type: 'bid', qty: found.qty, face: found.face };
     if (found.show) command.reveal = view.players[view.you].dice.map((d, i) => ({ d, i })).filter(x => !x.d.shown && matches(x.d.value, found.face)).map(x => x.i);

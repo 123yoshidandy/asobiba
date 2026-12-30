@@ -60,3 +60,16 @@ export function legalBids(prev) {
 export const matches = (value, face) => (face === STAR ? value === STAR : value === face || value === STAR);
 
 export const bidText = (bid) => (bid.face === STAR ? `★×${bid.qty}` : `${bid.face}×${bid.qty}`);
+
+// 二項分布で、n 個のうち k 個以上が当たる確率
+export function atLeast(n, p, k) {
+    if (k <= 0) return 1;
+    if (k > n) return 0;
+    let total = 0;
+    let c = 1;
+    for (let i = 0; i <= n; i++) {
+        if (i > 0) c = c * (n - i + 1) / i;
+        if (i >= k) total += c * p ** i * (1 - p) ** (n - i);
+    }
+    return Math.min(1, total);
+}

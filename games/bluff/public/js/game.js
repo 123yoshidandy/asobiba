@@ -18,7 +18,7 @@
  */
 
 import { createSeed, createRandom, shuffle } from './random.js';
-import { DICE_PER_PLAYER, isRaise, isValidBid, matches, bidText } from './bids.js';
+import { DICE_PER_PLAYER, isRaise, isValidBid, matches, bidText, atLeast, STAR } from './bids.js';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 6;
@@ -53,6 +53,8 @@ export default class Game {
         this.reveal = null;         // 疑ったあとの結果（公開）
         this.phase = 'bid';         // bid：宣言 / reveal：結果を見せる / end：終わり
         this.winners = [];
+        // 席ごとの、宣言を受けたときの [公開の情報だけで見た当たる確率, 疑ったか]（CPU の読みが使う。ビューと保存には入れず、記録の再現で作り直す）
+        this.reads = this.players.map(() => []);
         this.commands = [];
         this.logs = [];
         this.logDropped = 0;     // 上限で前から捨てた行の数
@@ -141,6 +143,7 @@ export default class Game {
             if (inCup - reveal.length < 1) return this.fail('1個はカップに残します');
             shownNow = reveal;
         }
+        if (this.bid) this.noteRead(seat, false);
         this.bid = { qty, face, seat };
         this.history.push({ seat, qty, face, reroll: shownNow.length > 0 });
         this.emit({ type: 'bid', seat, qty, face });
@@ -158,6 +161,7 @@ export default class Game {
     challenge(seat) {
         if (this.phase !== 'bid') return this.fail('今は疑えません');
         if (!this.bid) return this.fail('最初は宣言します');
+        this.noteRead(seat, true);
         const bid = this.bid;
         const bidder = bid.seat;
         const count = this.players.reduce((s, p) => s + p.dice.filter(d => matches(d.value, bid.face)).length, 0);
@@ -201,6 +205,20 @@ export default class Game {
             this.phase = 'reveal';
         }
         return true;
+    }
+
+    // 見えている情報（見せたダイスと、カップの中の数）だけで、今の宣言が当たる確率を出して残す。伏せた目は使わない
+    noteRead(seat, doubted) {
+        const { qty, face } = this.bid;
+        let shown = 0;
+        let hidden = 0;
+        for (const p of this.players) {
+            for (const d of p.dice) {
+                if (!d.shown) hidden++;
+                else if (matches(d.value, face)) shown++;
+            }
+        }
+        this.reads[seat].push([atLeast(hidden, face === STAR ? 1 / 6 : 1 / 3, qty - shown), doubted]);
     }
 
     next() {

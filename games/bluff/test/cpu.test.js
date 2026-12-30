@@ -3,6 +3,7 @@ import Game from '../public/js/game.js';
 import { chooseCommand, runCpuStep, simplestCommand, atLeast, probability, normalizeLevel } from '../public/js/cpu-player.js';
 import { createGameView } from '../public/js/game-view.js';
 import { STAR } from '../public/js/bids.js';
+import { kindWeights } from '../public/js/search.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 import { newGame, setDice } from './helpers.js';
 
@@ -41,6 +42,24 @@ describe('CPU', () => {
             const r = runMatches({ games: 1, levels, seedBase: n * 100, lossOne: n % 2 === 0 });
             expect(r.stuck).toBe(0);
         }
+    });
+
+    it('相手の疑いやすさ：見る前はふだんの打ち方、当たりそうな宣言を何度も疑う相手は疑いやすいと見る', () => {
+        expect(kindWeights([])[0]).toBeCloseTo(0.8);
+        expect(kindWeights([[0.6, true], [0.55, true], [0.6, true]])[0]).toBeLessThan(0.1);
+        expect(kindWeights([[0.6, false], [0.55, false], [0.6, false]])[0]).toBeGreaterThan(0.9);
+    });
+
+    it('相手の疑い方の記録は、伏せたダイスによらない', () => {
+        const run = (hidden) => {
+            const game = newGame(2, 1);
+            game.turn = 0;
+            setDice(game, 0, hidden);
+            game.applyCommand(0, { type: 'bid', qty: 3, face: 3 });
+            game.applyCommand(1, { type: 'challenge' });
+            return game.reads;
+        };
+        expect(run([3, 3, 3, 3, 3])).toEqual(run([1, 1, 1, 1, 1]));
     });
 
     it('normalizeLevel：古い名前を3つへ読み替える', () => {

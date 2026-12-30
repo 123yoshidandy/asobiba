@@ -86,6 +86,30 @@ function bidMove(sim, index, show, random) {
     sim.turn = nextSeat(sim, seat);
 }
 
+// 疑いやすい相手の見立て。[当たる確率がこれ未満なら疑う, 見る前の重み]。0 は、ふだんの打ち方
+const KINDS = [[0, 0.8], [0.55, 0.1], [0.7, 0.1]];
+const USUAL_LINE = 0.35;
+
+// これまでの疑い方（reads の1席分）から、KINDS のそれぞれらしさを出す。見えた回数が少ないうちは、ふだんの打ち方に寄る
+export function kindWeights(seen) {
+    const weights = KINDS.map(([line, prior]) => {
+        let w = prior;
+        for (const [p, doubted] of seen) {
+            const q = Math.min(0.97, Math.max(0.03, 1 / (1 + Math.exp((p - (line || USUAL_LINE)) / 0.1))));
+            w *= doubted ? q : 1 - q;
+        }
+        return w;
+    });
+    const total = weights.reduce((a, b) => a + b, 0);
+    return weights.map(w => w / total);
+}
+
+function pickLine(weights, at) {
+    let k = 0;
+    while (k < weights.length - 1 && at >= weights[k]) at -= weights[k++];
+    return KINDS[k][0];
+}
+
 // 試し打ちの中の手。-1 は疑う。そうでなければ宣言の番号
 function policy(sim, random, style) {
     const seat = sim.turn;
@@ -127,7 +151,9 @@ function policy(sim, random, style) {
             best = bluff;
             bestChance = bluffChance;
         }
-        if (best < 0 || 1 - chance(sim, seat, BIDS[current], style.lean) > bestChance + style.doubt) return -1;
+        if (best < 0) return -1;
+        const p = chance(sim, seat, BIDS[current], style.lean);
+        if (style.line ? p < style.line : 1 - p > bestChance + style.doubt) return -1;
     }
     sim.show = sim.reroll && bestChance < style.reveal;
     return best;
@@ -214,12 +240,13 @@ function deal(base, seat, random, trust) {
 }
 
 // move（index は宣言の番号で、-1 は疑う。show は見せて振り直す）のあと、ラウンドの終わりまで打った値
-function playRound(world, move, seed, makeRandom, opts) {
+function playRound(world, move, seed, makeRandom, opts, kinds) {
     const sim = copy(world);
     const seat = sim.turn;
     const random = makeRandom(seed);
     // 打ち手の癖は回ごとに変える（決まった相手に合わせすぎないように）
-    const styles = sim.dice.map(() => ({
+    const styles = sim.dice.map((_, s) => ({
+        line: kinds[s] ? pickLine(kinds[s], random()) : 0,
         lean: 0.3 + random() * 1.1, doubt: random() * 0.16, reveal: 0.35 + random() * 0.35,
         noise: opts.noise, bluff: opts.bluff, open: 0.62
     }));
@@ -259,15 +286,16 @@ function candidates(base, opts) {
  * 戻り値：{ index, show }（index は宣言の番号で、-1 は疑う）を、盤の宣言に直したもの（疑うときは null）
  * 同じ回では、どの手にも同じカップの中と同じ乱数を使う。試し打ちの回数の合計で打ち切る
  */
-export function searchMove(view, random, opts, makeRandom) {
+export function searchMove(view, random, opts, makeRandom, reads = []) {
     const base = fromView(view);
+    const kinds = view.players.map((p, s) => (s === view.you ? null : kindWeights(reads[s] ?? [])));
     const moves = candidates(base, opts).map(m => ({ ...m, total: 0, count: 0 }));
     const run = (list, samples) => {
         for (let i = 0; i < samples; i++) {
             const world = deal(base, view.you, random, opts.trust[i % opts.trust.length]);
             const seed = Math.floor(random() * 4294967296);
             for (const move of list) {
-                move.total += playRound(world, move, seed, makeRandom, opts);
+                move.total += playRound(world, move, seed, makeRandom, opts, kinds);
                 move.count++;
             }
         }
