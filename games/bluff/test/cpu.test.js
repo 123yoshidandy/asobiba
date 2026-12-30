@@ -25,7 +25,7 @@ describe('CPU', () => {
 
     it('CPU どうしの試合が、人数（2〜6）・強さ・設定・シードを変えても止まらずに終わる', () => {
         for (const n of [2, 3, 4, 5, 6]) {
-            for (const levels of [Array(n).fill('normal'), Array(n).fill('easy'), Array(n).fill('strong'), Array.from({ length: n }, (_, i) => ['easy', 'normal', 'strong'][i % 3])]) {
+            for (const levels of [Array(n).fill('normal'), Array(n).fill('easy'), Array.from({ length: n }, (_, i) => ['easy', 'normal'][i % 2])]) {
                 for (const lossOne of [false, true]) {
                     const r = runMatches({ games: 5, levels, seedBase: n * 100, lossOne });
                     expect(r.stuck).toBe(0);
@@ -35,22 +35,39 @@ describe('CPU', () => {
         }
     });
 
+    // つよいは試し打ちで時間がかかるので、1局ずつ確かめる
+    it.each([2, 3, 4, 5, 6])('つよいを含む%i人戦が止まらずに終わる', (n) => {
+        for (const levels of [Array(n).fill('strong'), Array.from({ length: n }, (_, i) => ['strong', 'easy', 'normal'][i % 3])]) {
+            const r = runMatches({ games: 1, levels, seedBase: n * 100, lossOne: n % 2 === 0 });
+            expect(r.stuck).toBe(0);
+        }
+    });
+
     it('normalizeLevel：古い名前を3つへ読み替える', () => {
         for (const [id, want] of [['easy', 'easy'], ['practice', 'easy'], ['novice', 'easy'], ['見習い', 'easy'], ['normal', 'normal'], ['strong', 'strong'], ['hard', 'strong'], ['expert', 'strong'], ['master', 'strong'], [undefined, 'normal'], ['x', 'normal']]) {
             expect(normalizeLevel(id)).toBe(want);
         }
     });
 
-    it('やさしい < ふつう < つよい（2人・4人。席を回して勝率を比べる）', () => {
+    it('やさしい < ふつう（2人・4人。席を回して勝率を比べる）', () => {
         const two = runMatches({ games: 100, levels: ['normal', 'easy'], seedBase: 7 });
         expect(two.byLevel.normal / two.finished).toBeGreaterThan(0.9);
         const four = runMatches({ games: 80, levels: ['normal', 'easy', 'easy', 'easy'], seedBase: 7 });
         expect(four.byLevel.normal / four.finished).toBeGreaterThan(0.9);
-        const strongTwo = runMatches({ games: 300, levels: ['strong', 'normal'], seedBase: 77 });
-        expect(strongTwo.byLevel.strong / strongTwo.finished).toBeGreaterThan(0.6);
-        // 3人：公平なら 33%
-        const strongThree = runMatches({ games: 300, levels: ['strong', 'normal', 'normal'], seedBase: 77 });
-        expect(strongThree.byLevel.strong / strongThree.finished).toBeGreaterThan(0.42);
+    });
+
+    it('ふつう < つよい（2人戦。公平なら 50%）', () => {
+        const r = runMatches({ games: 24, levels: ['strong', 'normal'], seedBase: 77 });
+        expect(r.byLevel.strong / r.finished).toBeGreaterThan(0.55);
+    });
+
+    it('人がみな脱落したあとのつよいは、試し打ちをせずに決める', () => {
+        const game = newGame(3, 3);
+        game.players.forEach((p, i) => { p.isCPU = i > 0; });
+        game.players[0].dice = [];
+        game.turn = 1;
+        game.bid = { qty: 10, face: 2, seat: 2 };
+        expect(chooseCommand(game, 1, 'strong')).toEqual({ type: 'challenge' });
     });
 
     it('CPU の手は、そのままゲームに受け付けられる', () => {

@@ -9,7 +9,8 @@
  *   - 「疑って当たる確率」と「上げた宣言が当たる確率」を比べて、疑うか上げるかを決める
  *   - 上げるときは、当たる確率が高く、上げ幅の小さい宣言。ときどき持っていない目ではったりを打つ
  *   - 自分の宣言が当たりにくいときは、合うダイスを見せて残りを振り直す
- * つよい：ふつうの判断で、同じ目を宣言した人のカップを多めに読み、合うダイスを見せる条件を広げる（TUNE）
+ * つよい：伏せたダイスを、宣言の流れに合わせた確率で何通りも振り直し、手ごとにそのラウンドの終わりまで試し打ちして選ぶ（search.js。回数で打ち切る）
+ *   - 人がみな脱落したあとは、試し打ちをせず、ふつうの判断の重みを変えたもの（TUNE）で速く打つ
  * やさしい：1割ほどだけふつうの手。あとは、宣言（打てる範囲）からでたらめに選び、3割で疑う
  */
 
@@ -17,6 +18,7 @@ import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
 import { STAR, matches, legalBids, position } from './bids.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
+import { searchMove } from './search.js';
 
 export { CPU_LEVELS };
 const EASY_SENSIBLE = 0.1;
@@ -30,8 +32,12 @@ export const TUNE = {
     hint: { noise: 0.04, step: 0.03, open: 0.62, bluff: 0.12, doubt: 0.08, hint: 1, reveal: 0.55 },
     // ふつう：同じ目を宣言した人のカップを読む度合いを半分にし、合うダイスを見せるのは当たる確率が 0.4 未満のときだけ
     normal: { noise: 0.04, step: 0.03, open: 0.62, bluff: 0.12, doubt: 0.08, hint: 0.5, reveal: 0.4 },
-    // つよい：同じ目を宣言した人のカップを多めに読み（hint）、当たる確率が 0.7 未満なら合うダイスを見せる（reveal）。cpu-match で、ふつうに2人戦 67%・3人戦の1席 50.5%・4人戦の1席 39.8%
-    strong: { noise: 0.04, step: 0.03, open: 0.62, bluff: 0.12, doubt: 0.08, hint: 1.4, reveal: 0.7 }
+    // つよい：search は試し打ちの設定。budget は試し打ちの回数、bids は比べる宣言の数、trust は宣言した目がカップに多いとみなす強さ（回ごとに順に使う）、
+    // power は残りのダイスから勝ちやすさを出す指数、noise・bluff は試し打ちの中の打ち手の迷いとはったり。ほかの値は、人がみな脱落したあとに使う
+    strong: {
+        noise: 0.04, step: 0.03, open: 0.62, bluff: 0.12, doubt: 0.08, hint: 1.4, reveal: 0.7,
+        search: { budget: 3000, bids: 8, trust: [1.8, 2.8, 4], power: 1.7, noise: 0.08, bluff: 0.12 }
+    }
 };
 
 const cpuRandom = (game, seat) => createRandom((game.cpuSalt ^ Math.imul(game.commands.length + 1, 0x9E3779B1) ^ Math.imul(seat + 1, 0x85EBCA6B)) >>> 0);
@@ -80,7 +86,17 @@ function choose(game, seat, level) {
     const rand = cpuRandom(game, seat);
     // やさしい：1割ほどはふつうの手。あとは打てる手（宣言・疑う）からでたらめに選ぶ
     if (level === 'easy') return rand() < EASY_SENSIBLE ? chooseNormal(view, rand, TUNE.normal) : chooseRandom(view, rand);
-    return chooseNormal(view, rand, TUNE[level]);
+    // 人がみな脱落した対戦では、残りをまとめて打つことがあるので、試し打ちをしない
+    const watching = game.players.some(p => !p.isCPU) && game.players.every(p => p.isCPU || !p.dice.length);
+    return TUNE[level].search && !watching ? chooseSearch(view, rand, TUNE[level].search) : chooseNormal(view, rand, TUNE[level]);
+}
+
+function chooseSearch(view, rand, opts) {
+    const found = searchMove(view, rand, opts, createRandom);
+    if (!found) return { type: 'challenge' };
+    const command = { type: 'bid', qty: found.qty, face: found.face };
+    if (found.show) command.reveal = view.players[view.you].dice.map((d, i) => ({ d, i })).filter(x => !x.d.shown && matches(x.d.value, found.face)).map(x => x.i);
+    return command;
 }
 
 // やさしい：疑える（宣言があるとき）なら、3割で疑う。あとは打てる宣言からでたらめに選ぶ。振り直しもでたらめ
