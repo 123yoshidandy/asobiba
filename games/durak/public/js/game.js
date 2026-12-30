@@ -106,6 +106,8 @@ export default class Game {
         this.loser = null;
         this.winners = [];
         this.rounds = 0;
+        // 山札がなくなってから、引き取りが続いた回数（同じ形の繰り返しから、CPU のつよいが抜けるために使う。ビューと保存には入れず、記録の再現で同じになる）
+        this.takeStreak = 0;
         this.commands = [];
         this.logs = [];
         this.logDropped = 0;     // 上限で前から捨てた行の数
@@ -303,6 +305,7 @@ export default class Game {
         const { attacker, defender } = this;
         const names = this.players.map(p => p.name);
         const cards = this.tableCards();
+        this.takeStreak = took && this.stock.length === 0 ? this.takeStreak + 1 : 0;
         if (took) {
             this.players[defender].hand.push(...cards);
             this.known[defender].push(...cards);

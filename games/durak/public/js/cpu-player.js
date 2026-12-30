@@ -7,7 +7,7 @@
  * - やさしい：ほとんどでたらめ（出せる札を適当に出す・受ける）。1手ごとに15%だけ、ふつうで選ぶ
  * - ふつう：弱い札から使い切る。切り札は温存する（ほかに手がないときだけ使う）。安い攻めなら、切り札を使うより引き取る
  * - つよい：見えていない札（ほかの人の手札と山札）を何度も配り直し、打てる手ごとに、勝負が決まるまで打って、負けにくい手を選ぶ（search.js）。
- *   知られている札（引き取った札・めくった切り札）は、そのまま持たせる
+ *   知られている札（引き取った札・めくった切り札）は、そのまま持たせる。山札がなくなって引き取りが続くときは、ときどき別の手を打つ
  * - ヒント：打ち比べをせず、見えている札から、相手が受けられる確率（超幾何分布）を数えて決める
  *
  * ふつうとヒントの決め方
@@ -272,7 +272,20 @@ export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
     const resolved = resolve(profile, random);
     const view = viewOf(game, seat);
     const command = game.phase === 'attack' ? decideAttack(view, random, resolved) : decideDefense(view, random, resolved);
-    return resolved.search ? searchCommand(view, command, random, resolved.search) : command;
+    if (!resolved.search) return command;
+    const best = searchCommand(view, command, random, resolved.search);
+    return game.takeStreak >= STALL_TAKES && random() < 0.5 ? otherCommand(view, best, random) : best;
+}
+
+// 引き取りがこの回数続いたら、同じ形の繰り返しとみなす
+export const STALL_TAKES = 10;
+
+// best ではない手を1つ選ぶ（ほかになければ best）。試し打ちは毎回同じ手を選びやすく、相手も同じ打ち方だと終わらないので、輪から抜ける
+function otherCommand(view, best, random) {
+    const others = candidateCommands(view).filter(c => !sameCommand(c, best));
+    if (others.length === 0) return best;
+    const { cards, card, ...command } = pickOne(others, random);
+    return command;
 }
 
 // 打てる手を並べる。手札の場所と、札の名前の両方を持つ

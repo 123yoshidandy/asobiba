@@ -1,11 +1,30 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
-import { normalizeLevel, LEVELS, PROFILES, chooseCpuCommand, coverProbability, findCover, cpuActors, runCpuStep } from '../public/js/cpu-player.js';
+import { normalizeLevel, LEVELS, PROFILES, chooseCpuCommand, coverProbability, findCover, cpuActors, runCpuStep, STALL_TAKES } from '../public/js/cpu-player.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 import { players, makeGame, setup, attack, defend, HANDS, snapshot } from './helpers.js';
 
 const viewOf = (game, seat) => createGameView(game, seat, { events: false });
+
+describe('引き取りの繰り返し', () => {
+    it('山札がないときの引き取りを数え、捨て札になったら数え直す（ビューには入れない）', () => {
+        const game = new Game(players(3, true), { seed: 1 });
+        const takeOnce = () => {
+            expect(game.applyCommand(game.attacker, { type: 'attack', indices: [0] })).toBe(true);
+            expect(game.applyCommand(game.defender, { type: 'take' })).toBe(true);
+        };
+        takeOnce();
+        expect(game.takeStreak).toBe(0);
+        game.stock = [];
+        takeOnce();
+        takeOnce();
+        expect(game.takeStreak).toBe(2);
+        expect(viewOf(game, 0).takeStreak).toBeUndefined();
+        game.takeStreak = STALL_TAKES;
+        expect(game.applyCommand(game.attacker, chooseCpuCommand(game, game.attacker, PROFILES.strong))).toBe(true);
+    });
+});
 
 describe('強さ', () => {
     it('3段階で、古い名前は読み替える', () => {
