@@ -1,7 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import Game, { DECK, canAttack, canUse, canDrive } from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
-import { runCpuStep } from '../public/js/cpu-player.js';
+import { runCpuStep, SEARCH } from '../public/js/cpu-player.js';
+
+// 対局を進めるだけなので、つよいの試し打ちは少なくする
+SEARCH.rollouts = 60;
 
 const players = (n) => Array.from({ length: n }, (_, i) => ({ name: `P${i + 1}`, isCPU: true }));
 const car = (extra = {}) => ({ km: 0, long: 0, green: true, battle: null, limited: false, safeties: [], ...extra });

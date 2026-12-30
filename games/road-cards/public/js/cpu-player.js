@@ -1,11 +1,14 @@
 /**
- * CPU とヒント。その席のビューだけから決める（ほかの人の手札と山札は見ない）
+ * CPU とヒント。その席のビューと、捨て札（出したときに全員に見えた札）だけから決める（ほかの人の手札と山札は見ない）
+ * - つよい：見えない札を何度も配り直し、手ごとにレースの終わりまで打って選ぶ（search.js）
+ * - ヒント：打ち比べをせず、ゴール・直す・先頭をじゃますの順で選ぶ（strongMove）
  */
 
 import { CPU_LEVEL_LABELS, createNormalizeLevel } from './cpu-levels.js';
 import { createRandom, hashSeed } from './random.js';
 import { createGameView } from './game-view.js';
 import { CARDS, guarded, canDrive } from './game.js';
+import { choose } from './search.js';
 
 export const LEVELS = CPU_LEVEL_LABELS;
 export const normalizeLevel = createNormalizeLevel();
@@ -83,6 +86,30 @@ function normalMove(view, moves, random) {
     return anyOf(low.length ? low : moves.discards);
 }
 
+// つよいの試し打ちの設定：回数の合計・最初に全部の手に使う割合・残す手の数・読みの中の打ち方の揺れと相手に札を出す強さ・距離の差を足す重み・下の決め方の手に足す点
+export const SEARCH = { rollouts: 800, first: 0.4, keepers: 4, noise: 10, keepNoise: 2, attack: 1000, margin: 0.0005, prior: 0.02 };
+
+// 同じ札・同じ相手の手は、1つにまとめる
+function candidates(view, moves) {
+    const seen = new Set();
+    return [...moves.plays, ...moves.discards].filter(move => {
+        const key = `${move.type}:${view.hand[move.index]}:${move.target ?? ''}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+    });
+}
+
+// 試し打ちで選ぶ。pile は使い終わった札と捨て札（全員に見えていた札）
+function searchMove(view, pile, moves, random) {
+    const list = candidates(view, moves);
+    const first = strongMove(view, moves);
+    // あがれる手は、そのまま打つ
+    if (CARDS[view.hand[first.index]].km === view.goal - view.cars[view.you].km && first.type === 'play') return first;
+    const priors = list.map(m => (m.type === first.type && view.hand[m.index] === view.hand[first.index] && m.target === first.target ? SEARCH.prior : 0));
+    return list[choose(view, pile, list, priors, random, SEARCH)];
+}
+
 export function decide(view, level, random) {
     const moves = movesOf(view);
     const anyOf = (items) => items[Math.floor(random() * items.length)];
@@ -94,7 +121,10 @@ export function decide(view, level, random) {
 const cpuRandom = (game, seat) => createRandom(hashSeed(`${game.options.seed}:${seat}:${game.commands.length}`));
 
 export function chooseCpuCommand(game, seat, level) {
-    return decide(createGameView(game, seat), normalizeLevel(level), cpuRandom(game, seat));
+    const view = createGameView(game, seat);
+    const random = cpuRandom(game, seat);
+    if (normalizeLevel(level) === 'strong') return searchMove(view, game.pile, movesOf(view), random);
+    return decide(view, normalizeLevel(level), random);
 }
 
 export function runCpuStep(game, seat, level) {
@@ -103,5 +133,6 @@ export function runCpuStep(game, seat, level) {
 
 export function suggest(game, seat) {
     if (game.isOver() || game.turn !== seat) return null;
-    return chooseCpuCommand(game, seat, 'strong');
+    // ヒントは試し打ちをしない
+    return decide(createGameView(game, seat), 'strong', cpuRandom(game, seat));
 }
