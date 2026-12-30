@@ -6,21 +6,23 @@
  * 強さ
  * - やさしい：宣言は控えめで見立てがぶれ、出し方はほとんどでたらめ
  * - ふつう：手札の点数で宣言し、基本の出し方をする。ときどき迷う
- * - つよい：見えない札を何通りも配り直し、最後まで試して、宣言と出す札を選ぶ（回数で打ち切る）
- * ヒント（suggest）は、つよいの選び方
+ * - つよい：見えない札を何通りも配り直し、最後まで試して、宣言・捨てる3枚・出す札を選ぶ（回数で打ち切る）
+ * ヒント（suggest）は、配り直す回数の少ない読み方（HINT。捨てる3枚は決まった選び方）
  */
 
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
-import { PLAYERS, JOKER, DECK, STRAINS, LEVEL_CHOICES, teamOf, partnerOf, canBid, bidValue, jokerLeadSuits, effSuit, winningPlay, handScore, TARGET } from './rules.js';
+import { PLAYERS, HAND_SIZE, SUITS, JOKER, DECK, STRAINS, LEVEL_CHOICES, teamOf, partnerOf, canBid, bidValue, jokerLeadSuits, effSuit, winningPlay, handScore, TARGET } from './rules.js';
 import { estimateTricks, misereDanger, chooseDiscard, basicPlay, contextOf, voidsOf, deal, playOut, biddingTrial } from './cpu-search.js';
 
 export const PROFILES = {
     easy: { rule: 'easy', noise: 1.6, random: 0.85 },
     normal: { rule: 'normal', noise: 0.7, slip: 0.08 },
-    strong: { rule: 'strong', bidSamples: 24, playSamples: 20 }
+    // discardSamples：捨てる3枚の候補を比べるときの、配り直しの回数
+    strong: { rule: 'strong', bidSamples: 24, playSamples: 100, discardSamples: 80 }
 };
+const HINT = { rule: 'strong', bidSamples: 24, playSamples: 20 };
 export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 export const normalizeLevel = createNormalizeLevel();
 
@@ -167,7 +169,8 @@ export function decide(view, random, profile = PROFILES.normal) {
             const cards = [0, 1, 2].map(() => rest.splice(Math.floor(random() * rest.length), 1)[0]);
             return { type: 'discard', cards, jokerSuit: null };
         }
-        return { type: 'discard', ...chooseDiscard(view.hand, view.contract) };
+        const chosen = profile.discardSamples ? searchDiscard(view, random, profile.discardSamples) : chooseDiscard(view.hand, view.contract);
+        return { type: 'discard', ...chosen };
     }
     const ctx = contextOf(view.contract, view.jokerSuit, view.ledSuits);
     let choice;
@@ -182,6 +185,51 @@ export function decide(view, random, profile = PROFILES.normal) {
         } else choice = basic();
     }
     return { type: 'play', card: choice.card, suit: choice.suit };
+}
+
+// ノートランプ・ミゼールでジョーカーを残すときは、いちばん多いスートに指定する（ミゼールだけ）
+function jokerSuitFor(contract, kept) {
+    if (contract.kind === 'tricks' || !kept.includes(JOKER)) return null;
+    const count = (suit) => kept.filter(c => c !== JOKER && c[1] === suit).length;
+    return [...SUITS].sort((a, b) => count(b) - count(a))[0];
+}
+
+// 決まった選び方で先に捨てる6枚から、3枚の組（20通り）を、ほかの人の手札を配り直して最後まで試して選ぶ
+function searchDiscard(view, random, samples) {
+    const { contract, hand, you: seat } = view;
+    const pool = [];
+    let rest = hand;
+    while (pool.length < 6) {
+        const next = chooseDiscard(rest, contract).cards[0];
+        pool.push(next);
+        rest = rest.filter(c => c !== next);
+    }
+    const options = [];
+    for (let a = 0; a < pool.length; a++) {
+        for (let b = a + 1; b < pool.length; b++) {
+            for (let c = b + 1; c < pool.length; c++) {
+                const cards = [pool[a], pool[b], pool[c]];
+                const kept = hand.filter(card => !cards.includes(card));
+                options.push({ cards, kept, jokerSuit: jokerSuitFor(contract, kept), total: 0 });
+            }
+        }
+    }
+    const unseen = DECK.filter(c => !hand.includes(c));
+    const out = contract.kind === 'tricks' ? null : partnerOf(seat);
+    const need = [0, 1, 2, 3].map(s => (s === seat ? 0 : HAND_SIZE));
+    const voids = need.map(() => new Set());
+    const team = teamOf(seat);
+    for (let i = 0; i < samples; i++) {
+        const { hands } = deal(unseen, need, voids, { trump: null, jokerSuit: null }, random);
+        for (const option of options) {
+            const world = hands.map((h, s) => (s === seat ? option.kept : s === out ? [] : h));
+            const { delta } = playOut({ hands: world, trick: [], turn: seat, taken: [0, 0, 0, 0], ledSuits: [] }, contract, option.jokerSuit);
+            option.total += delta[team] - delta[1 - team];
+        }
+    }
+    // 同じ点なら、先の組（決まった選び方に近い組）を残す
+    const best = options.reduce((a, b) => (b.total > a.total ? b : a));
+    return { cards: best.cards, jokerSuit: best.jokerSuit };
 }
 
 // ---- 入口 ----
@@ -213,5 +261,5 @@ export function runCpuStep(game, seat = cpuActors(game)[0], profile) {
 
 export function suggest(game, seat) {
     if (game.isOver() || !game.actors().includes(seat)) return null;
-    return chooseCpuCommand(game, seat, PROFILES.strong);
+    return chooseCpuCommand(game, seat, HINT);
 }

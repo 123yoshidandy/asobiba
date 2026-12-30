@@ -226,7 +226,11 @@ export function playOut(state, contract, jokerSuit) {
     let turn = state.turn;
     const unseen = new Set(hands.flat());
     for (let guard = 0; guard < 60 && hands[turn].length; guard++) {
-        const { card, suit } = basicPlay({ seat: turn, hand: hands[turn], trick, ctx, contract, unseen: [...unseen].filter(c => !hands[turn].includes(c)) });
+        // まだ見ていない札は、最初に出すときしか使わないので、そのときだけ作る
+        const { card, suit } = basicPlay({
+            seat: turn, hand: hands[turn], trick, ctx, contract,
+            unseen: trick.length ? [] : [...unseen].filter(c => !hands[turn].includes(c))
+        });
         hands[turn].splice(hands[turn].indexOf(card), 1);
         unseen.delete(card);
         const play = { seat: turn, card };

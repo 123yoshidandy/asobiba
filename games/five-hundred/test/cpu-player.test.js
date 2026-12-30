@@ -16,6 +16,13 @@ describe('CPU', () => {
         expect(score).toBeGreaterThan(0);
     });
 
+    it('つよいだけでも、捨てる3枚を選びながら最後まで進む', () => {
+        const game = table('strong', 11);
+        for (let step = 0; step < 4000 && !game.isOver(); step++) expect(runCpuStep(game)).toBe(true);
+        expect(game.isOver()).toBe(true);
+        expect(game.commands.some(c => c.command.type === 'discard')).toBe(true);
+    });
+
     it('見えない札（ほかの人の手札と場の3枚）を配り直しても、手は変わらない', () => {
         const game = table('strong', 3);
         const random = createRandom(7);
