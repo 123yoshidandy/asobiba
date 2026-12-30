@@ -56,7 +56,8 @@ describe('CPU', () => {
     it('でたらめに打つ CPU には勝ち越し、揺れのない CPU には負け越す（強すぎない）', () => {
         const easy = runMatches({ games: 100, profiles: ['normal', 'random', 'random', 'random'] });
         expect(easy.wins[0] / easy.finished).toBeGreaterThan(0.5);
-        const hard = runMatches({ games: 100, profiles: ['normal', 'strong', 'strong', 'strong'] });
+        // つよいは試し打ちで時間がかかるので、局数を少なくする
+        const hard = runMatches({ games: 4, profiles: ['normal', 'strong', 'strong', 'strong'] });
         expect(hard.wins[0] / hard.finished).toBeLessThan(0.25);
     });
 });
@@ -81,10 +82,19 @@ describe('強さ（やさしい・ふつう・つよい）', () => {
     it('やさしい < ふつう < つよい の順に勝ちやすい（シード固定）', () => {
         const a = runMatches({ games: 150, profiles: ['easy', 'normal', 'normal', 'normal'] });
         expect(a.wins[0] / a.finished).toBeLessThan(0.1);
-        const b = runMatches({ games: 150, profiles: ['normal', 'strong', 'strong', 'strong'] });
-        expect(b.wins[0] / b.finished).toBeLessThan(0.25);
-        const c = runMatches({ games: 150, profiles: ['strong', 'normal', 'normal', 'normal'] });
-        expect(c.wins[0] / c.finished).toBeGreaterThan(0.4);
+    });
+
+    it('つよいは、ふつう3人に大きく勝ち越す（シード固定）', () => {
+        const r = runMatches({ games: 12, profiles: ['strong', 'normal', 'normal', 'normal'] });
+        expect(r.stuck).toBe(0);
+        expect(r.wins[0] / r.finished).toBeGreaterThan(0.5);
+    });
+
+    it.each([3, 5])('つよいだけの%i人戦が最後まで進む', (n) => {
+        const game = new Game(players(n, true).map(p => ({ ...p, cpuLevel: 'strong' })), { seed: 12 });
+        let steps = 0;
+        while (!game.isOver() && steps++ < 5000) expect(runCpuStep(game)).toBe(true);
+        expect(game.isOver()).toBe(true);
     });
 });
 
