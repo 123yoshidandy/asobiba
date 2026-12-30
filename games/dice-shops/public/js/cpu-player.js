@@ -5,18 +5,21 @@
  * 強さ
  * - やさしい：出た目からでたらめに選ぶ
  * - ふつう：今置いた形のまま終わったら、いちばん得な目を選ぶ
- * - つよい：目ごとに、この回の残りを決まった回数だけ試して、受け取りの差が大きい目を選ぶ
- * - ヒント：つよいと同じ
+ * - つよい：目ごとに、この回の残りを何回も試して、受け取り（最後の回は勝ち負け）がよくなる目を選ぶ（search.js。回数で打ち切る）
+ * - ヒント：目ごとに80回ずつ試して、受け取りの差が大きい目を選ぶ
  */
 
 import { SHOPS, payout } from './game.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
+import { searchFace } from './search.js';
 
 export const PROFILES = {
     easy: { kind: 'easy' },
     normal: { kind: 'normal' },
-    strong: { kind: 'strong', trials: 80 },
+    // search：budget は試し打ちの回数の目安、rival は試し打ちの中でほかの人の得を嫌う強さ、keep はサイコロを残す重み、
+    // against と top は途中の回で引くほかの人の受け取り（top は一番多い人を見る割合）、margin は最後の回で勝ち負けに金額の差を足す割合
+    strong: { kind: 'strong', search: { budget: 60000, rival: 1.2, keep: 1, against: 0.7, top: 0.7, margin: 0.02 } },
     hint: { kind: 'strong', trials: 80 }
 };
 
@@ -115,10 +118,20 @@ function strongFace(game, seat, trials) {
     return best.face;
 }
 
+function searched(game, seat, opts) {
+    const own = countFaces(game.rolled.own);
+    const white = countFaces(game.rolled.white);
+    const faces = Array.from({ length: SHOPS }, (_, f) => f).filter(f => own[f] || white[f]);
+    if (faces.length === 1) return faces[0];
+    const seed = Math.floor(cpuRandom(game, seat)() * 2 ** 32);
+    return searchFace(game, seat, faces, own, white, seed, opts, createRandom);
+}
+
 function choose(game, seat, profile) {
     if (game.isOver() || !game.actors().includes(seat)) return null;
     if (game.phase === 'roundEnd') return { type: 'next' };
     if (game.phase === 'roll') return { type: 'roll' };
+    if (profile.search) return { type: 'place', face: searched(game, seat, profile.search) };
     if (profile.kind === 'strong') return { type: 'place', face: strongFace(game, seat, profile.trials) };
     const random = cpuRandom(game, seat);
     if (profile.kind === 'easy') {

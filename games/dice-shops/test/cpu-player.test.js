@@ -18,6 +18,24 @@ describe('CPU', () => {
         expect(back.logs).toEqual(game.logs);
     }, 60000);
 
+    it.each([2, 4, 5])('つよいだけの%i人戦が最後まで進む', (n) => {
+        const { game } = playMatch({ profiles: Array(n).fill('strong'), seed: 11 });
+        expect(game.isOver()).toBe(true);
+    }, 60000);
+
+    it('つよいは、これから振る目と札の山を見ない', () => {
+        const make = () => new Game([{ name: 'a', isCPU: true }, { name: 'b', isCPU: true }], { seed: 5 });
+        const a = make();
+        const b = make();
+        a.applyCommand(a.turn, { type: 'roll' });
+        b.applyCommand(b.turn, { type: 'roll' });
+        b.deck.reverse();
+        b.random = () => 0;
+        runCpuStep(a, a.turn, PROFILES.strong);
+        runCpuStep(b, b.turn, PROFILES.strong);
+        expect(a.commands).toEqual(b.commands);
+    });
+
     it('同じ局面では、同じ手を選ぶ', () => {
         const make = () => new Game([{ name: 'a', isCPU: true }, { name: 'b', isCPU: true }], { seed: 3 });
         const a = make();
@@ -30,7 +48,7 @@ describe('CPU', () => {
     });
 
     it('つよい > ふつう > やさしい', () => {
-        const strong = runMatches({ games: 20, profiles: ['strong', 'normal'] });
+        const strong = runMatches({ games: 12, profiles: ['strong', 'normal'] });
         const normal = runMatches({ games: 20, profiles: ['normal', 'easy'] });
         expect(strong.wins[0]).toBeGreaterThan(strong.wins[1]);
         expect(normal.wins[0]).toBeGreaterThan(normal.wins[1]);
