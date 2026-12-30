@@ -7,6 +7,7 @@
  *   - 目を取ったあと、「止める（p）」と「続ける（V）」のうち大きいほうを選ぶ。取り方も、この値が一番大きいものを選ぶ
  *   - 最後の一巡（ほかの人が目標に届いたあと）は、期待値より「相手の最高点を超えるか」を優先する：超えるなら止め、超えないなら止めずに続ける
  *   - 止めると目標に届くなら止める
+ *   - ここまでは、ヒントと、つよいの序盤の打ち方。つよいの終盤は win-player.js（全員の点を見て、勝つ見込みで選ぶ）
  * - ふつう：得点になる目を全部取り、残りのサイコロの数に応じた点（たとえば残り3個以下で400点、残り4個で600点）を超えたら止める
  * - やさしい：1手ごとに 85% は「でたらめ」（取る目も、止めるかどうかも無作為）。残り 15% だけ、ふつうと同じ
  */
@@ -14,11 +15,12 @@
 import { takeOptions } from './game.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
+import { chooseWin, isEndgame } from './win-player.js';
 
 export const PROFILES = {
     easy: { randomRate: 0.85, bankRate: 0.4 },
     normal: {},
-    strong: { expected: true },
+    strong: { expected: true, win: true }, // win：終盤は、全員の点を見て、勝つ見込みが高い手を選ぶ（win-player.js）
     random: { randomRate: 1, bankRate: 0.4 } // でたらめに選ぶ（強さを測る比較用）
 };
 
@@ -48,7 +50,10 @@ export function stateOf(game, seat) {
         score: game.players[seat].score,
         best: Math.max(...others),                 // ほかの人の最高点
         last: game.finalSeat !== null && game.finalSeat !== seat, // 最後の一巡（ほかの人が目標に届いた）
-        target: game.options.target
+        target: game.options.target,
+        seat,
+        scores: game.players.map(p => p.score),
+        final: game.finalSeat                      // 目標に届いた人の席（いなければ null）
     };
 }
 
@@ -56,11 +61,13 @@ export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
     return decide(stateOf(game, seat), cpuRandom(game, seat), profile);
 }
 
-// ヒント：seat のおすすめの手（CPU の「つよい」が選ぶ手。CPU の強さの設定には関係しない）。seat の番でなければ null
+// ヒント：seat のおすすめの手（点の期待値で選ぶ、つよいの序盤と同じ打ち方。CPU の強さの設定には関係しない）。seat の番でなければ null
 export function suggest(game, seat) {
     if (game.phase === 'end' || !game.actors().includes(seat)) return null;
-    return chooseCpuCommand(game, seat, PROFILES.strong);
+    return chooseCpuCommand(game, seat, HINT_PROFILE);
 }
+
+const HINT_PROFILE = { expected: true };
 
 // seat の CPU に1手打たせる。決めた手が断られたら、必ず前に進む手を打つ
 export function runCpuStep(game, seat, profile) {
@@ -135,6 +142,9 @@ export function expectedValue(n, p) {
     return value;
 }
 
+// そのターンの点が p、残りが n 個で、期待値で考えて止めるか
+const bankByExpectation = (n, p) => p >= expectedValue(n, p);
+
 // ---- 判断 ----
 
 // 取り方を1つ選んだあとの「止める」と「続ける」の値
@@ -200,5 +210,9 @@ export function decide(state, random, profile = PROFILES.normal) {
     if (state.phase === 'roll') return { type: 'roll' };
     if (state.phase === 'farkle') return { type: 'next' };
     if (profile.randomRate && random() < profile.randomRate) return decideRandom(state, random, profile);
+    if (profile.win && state.scores && isEndgame(state)) {
+        const { option, bank } = chooseWin(state, outcomesOf, bankByExpectation);
+        return takeCommand(state, option, bank);
+    }
     return profile.expected ? decideStrong(state) : decideNormal(state);
 }

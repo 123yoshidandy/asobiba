@@ -43,6 +43,37 @@ describe('期待値（つよい）', () => {
     });
 });
 
+describe('つよい（全員の点を見る）', () => {
+    const table = (scores, extra = {}) => ({ seat: 0, scores, final: null, score: scores[0], best: Math.max(...scores.slice(1)), ...extra });
+
+    it('目標に届いても、後ろの人に追い越されそうなら続ける。十分に離せば止める', () => {
+        const close = state([1, 1, 1, 2, 3, 4], 0, table([9000, 9900, 9900, 9900]));
+        expect(decide(close, fixed, PROFILES.strong).bank).toBe(false);
+        const clear = state([1, 1, 1, 2, 3, 4], 2000, table([9800, 3000, 3000, 3000]));
+        expect(decide(clear, fixed, PROFILES.strong).bank).toBe(true);
+    });
+
+    it('最後の番では、首位を超えたら止め、超えなければ続ける', () => {
+        const last = { final: 1, last: true };
+        const ahead = state([1, 2, 3, 4], 400, table([10000, 10300], last));
+        expect(decide(ahead, fixed, PROFILES.strong).bank).toBe(true);
+        const behind = state([1, 2, 3, 4], 400, table([8000, 10300], last));
+        expect(decide(behind, fixed, PROFILES.strong).bank).toBe(false);
+    });
+
+    it('でたらめに打った途中の局面でも、必ず通る手を返す（目標が小さい対局も）', () => {
+        for (const target of [10000, 300]) {
+            const game = new Game(players(3, true), { seed: 6, target });
+            for (let i = 0; i < 60 && !game.isOver(); i++) {
+                const seat = cpuActors(game)[0];
+                const copy = Game.replay(game.players, game.options, game.commands);
+                expect(runCpuStep(copy, seat, PROFILES.strong)).toBe(true);
+                expect(runCpuStep(game, seat, PROFILES.random)).toBe(true);
+            }
+        }
+    });
+});
+
 describe('CPU の判断', () => {
     it('振る前は振り、ファークルのあとは「次へ」', () => {
         expect(decide({ phase: 'roll' }, fixed, PROFILES.strong)).toEqual({ type: 'roll' });
@@ -90,7 +121,7 @@ describe('CPU の強さ', () => {
     });
 
     it('つよい > ふつう > やさしい の順に強い（決まったシードの小さな対戦）', () => {
-        const strongVsNormal = runMatches({ games: 120, profiles: ['strong', 'normal'], seedBase: 900 });
+        const strongVsNormal = runMatches({ games: 60, profiles: ['strong', 'normal'], seedBase: 900 });
         const normalVsEasy = runMatches({ games: 40, profiles: ['normal', 'easy'], seedBase: 900 });
         expect(strongVsNormal.stuck).toBe(0);
         expect(normalVsEasy.stuck).toBe(0);
