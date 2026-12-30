@@ -1,12 +1,14 @@
 /**
  * CPU の手を決める（DOM に依存しない）
  * - ゲームの乱数は使わない。判断の揺れには、シードと手数と席から作った別の乱数を使う（記録の再現がずれないように）
- * - ふつう・つよい：振り直しを期待値で選ぶ
+ * - ふつう・つよい：振り直しを期待値で選ぶ（欄の値の決め方が違う。下は、ふつうと、マキシのつよい）
  *   - 出目の組（順番を問わない5個）は252通り、残し方の組は462通り。残りの振り直しの回数ぶん、
  *     「残し方 → 振った結果の組と確率」の表を使って、各残し方の期待値を正確に計算する
  *   - 振り終えたときの値は、記入できる欄のうち一番よい欄の値。欄の値は
  *     「点数 − その欄を後に取っておいたときの平均の点数」に、上段ボーナスに近づく分（ボーナスを取れる見込みの差 × 35）を足したもの
- * - つよいは揺れなし。ふつうは欄の値に揺れを混ぜ、ボーナスの見込みを軽く見る
+ * - ふつうは欄の値に揺れを混ぜ、ボーナスの見込みを軽く見る。つよいは揺れなし
+ * - つよい（5個。1列の上から順を除く）：欄の値は「点数 ＋ 書いたあとの得点表で、このあと取れる点の見込みの増減」。見込みは、最善に打ったときの平均を先に計算した表（value-table.js）を使う。
+ *   3列では列ごとに見て、見込みの増減を TRIPLE_FUTURE_WEIGHT 倍する（列が多く、書き先を選べるので、1列のときほど欄を惜しまない）
  * - 3列では、欄の値に列の倍率を掛け、列と欄の組から一番よいものを選ぶ
  * - 上から順では、記入できる欄が列ごとに1つなので、その欄の点の期待値で残し方を選ぶ（ふつうは、残し方の見積もりに揺れを混ぜる）
  * - もらい目：もらった出目の見込みが、振るよりどれだけ良いかで決める。1局に1度なので、早いうちは大きく良いときだけもらう
@@ -14,9 +16,10 @@
  * - やさしい：1手ごとに 85% は「でたらめ」（残す目も書く欄も無作為）。残りの 15% だけ、期待値を計算せず、一番多い目（ストレートが見えたら続いた目）を残し、点数が一番高い欄に書く
  */
 
-import { UPPER, ROLLS, faceOf, pointsFor, legalCategories, countsOf, sheetsOf, isMaxiSheet, bonusAtOf, upperBonusOf } from './game.js';
+import { UPPER, ROLLS, faceOf, CATEGORIES, UPPER_BONUS_AT, UPPER_BONUS, pointsFor, legalCategories, countsOf, sheetsOf, isMaxiSheet, bonusAtOf, upperBonusOf } from './game.js';
 import { createRandom, hashSeed } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
+import { expectedRest } from './value-table.js';
 
 // 欄を後に取っておいたときの平均の点数のめやす（よい戦い方での1欄あたりの平均に近い値）
 export const BASELINE = {
@@ -24,8 +27,8 @@ export const BASELINE = {
     threeKind: 21.7, fourKind: 13.1, fullHouse: 22.6, smallStraight: 29.5, largeStraight: 32.7, yahtzee: 16.9, chance: 22.0
 };
 
-// つよいの目安：1人で遊んだ平均の点が高くなるように調整した値（1・2・3の目は、後に取っておく価値を高く見る）
-export const STRONG_BASELINE = { ...BASELINE, ones: 5.1, twos: 10.1, threes: 13.4, fours: 12.2, fives: 15.7, sixes: 17.4, threeKind: 21.7, fourKind: 13.1, fullHouse: 22.6, smallStraight: 29.5, largeStraight: 32.7, yahtzee: 16.9, chance: 22 };
+// つよい（5個・3列）で、見込みの増減に掛ける重み
+const TRIPLE_FUTURE_WEIGHT = 0.85;
 
 // マキシの目安（20の欄）。つよいは、自分で何局も遊んだ平均に寄せた値
 export const MAXI_BASELINE = {
@@ -45,7 +48,7 @@ const MAX_PLANNED_ROLLS = 8;
 export const PROFILES = {
     easy: { greedy: true, noise: 6, randomRate: 0.85 },
     normal: { bonusWeight: 0.5, noise: 4 },
-    strong: { bonusWeight: 1.2, noise: 0, baseline: STRONG_BASELINE, maxiBaseline: MAXI_STRONG_BASELINE, maxiBonusWeight: 1.8 },
+    strong: { table: true, bonusWeight: 1.2, noise: 0, maxiBaseline: MAXI_STRONG_BASELINE, maxiBonusWeight: 1.8 },
     random: { random: true } // でたらめに選ぶ（強さを測る比較用）
 };
 
@@ -186,8 +189,13 @@ export function bonusChance(upper, openUpper, maxi = false) {
     return sigmoid((surplus + 1) / (2 + 2.2 * Math.sqrt(openUpper.length)));
 }
 
+// 見込みの表を使うのは、5個のとき。1列の上から順は、書く欄が決まっていて、表を使わなくても同じ打ち方になるので使わない
+// （もらい目の判断に使う値も、そのままになる）
+const usesTable = (profile, maxi, inOrder, triple) => !!profile.table && !maxi && (!inOrder || !!triple);
+
 // 手（dice）で記入できる欄ごとの値を返す関数を作る。factor は列の倍率（ヤッツィーボーナスは倍にしない）
-function makeValuer(scores, profile, random, factor = 1) {
+function makeValuer(scores, profile, random, factor = 1, { inOrder, triple } = {}) {
+    if (usesTable(profile, isMaxiSheet(scores), inOrder, triple)) return futureValuer(scores, inOrder, factor, triple ? TRIPLE_FUTURE_WEIGHT : 1);
     const upper = UPPER.reduce((s, c) => s + (scores[c] ?? 0), 0);
     const openUpper = UPPER.filter(c => scores[c] === null);
     const maxi = isMaxiSheet(scores);
@@ -204,6 +212,27 @@ function makeValuer(scores, profile, random, factor = 1) {
             value += weight * upperBonusOf(maxi) * (after - before);
         }
         return value * factor + bonus + jitter[category];
+    };
+}
+
+// つよい（5個）：点数（ボーナスを含む）＋このあと取れる点の見込みの増減
+function futureValuer(scores, inOrder, factor, weight) {
+    const upper = UPPER.reduce((s, c) => s + (scores[c] ?? 0), 0);
+    const now = expectedRest(scores, inOrder);
+    const next = { ...scores };
+    const memo = new Map(); // 欄と点が同じなら、値も同じ
+    return (dice, category) => {
+        const { points, bonus } = pointsFor(scores, dice, category);
+        const key = CATEGORIES.indexOf(category) * 64 + points;
+        let value = memo.get(key);
+        if (value === undefined) {
+            next[category] = points;
+            const cross = UPPER.includes(category) && upper < UPPER_BONUS_AT && upper + points >= UPPER_BONUS_AT ? UPPER_BONUS : 0;
+            value = points + cross + weight * (expectedRest(next, inOrder) - now);
+            next[category] = null;
+            memo.set(key, value);
+        }
+        return value * factor + bonus;
     };
 }
 
@@ -248,7 +277,7 @@ function stateRandom(state) {
 export function planTurn(state, profile = PROFILES.strong, random = stateRandom(state)) {
     const { hands, handIndex, keeps, subKeeps, full } = getTables(state.dice.length);
     const sheets = sheetsOf(state);
-    const valuers = sheets.map((scores, i) => makeValuer(scores, profile, random, i + 1));
+    const valuers = sheets.map((scores, i) => makeValuer(scores, profile, random, i + 1, { inOrder: state.inOrder, triple: sheets.length > 1 }));
     const scoreNow = hands.map(h => bestCategory(sheets, h.dice, valuers, state.inOrder));
     const here = handIndex.get(keyOf(countsOf(state.dice)));
     if (state.rollsLeft === 0) return scoreCommand(state, scoreNow[here]);
@@ -285,12 +314,15 @@ export function planTurn(state, profile = PROFILES.strong, random = stateRandom(
 
 // 早いうちにもらうのに要る差（点）。残りの手番が少なくなるほど、小さくする
 export const TAKE_MARGIN = 26;
+// つよい（5個）は、見込みの表の値で比べるので、別の差にする。3列は値が大きいので、さらに大きくする
+const TABLE_TAKE_MARGIN = 80;
+const TABLE_TRIPLE_TAKE_MARGIN = 120;
 
 // もらう値打ち：もらった出目から2回振り直せるときの見込み − 振って始めるときの見込み
 export function takeGain(state, profile = PROFILES.strong, random = stateRandom(state)) {
     const { hands, handIndex, keeps, subKeeps } = getTables(state.take.length);
     const sheets = sheetsOf(state);
-    const valuers = sheets.map((scores, i) => makeValuer(scores, profile, random, i + 1));
+    const valuers = sheets.map((scores, i) => makeValuer(scores, profile, random, i + 1, { inOrder: state.inOrder, triple: sheets.length > 1 }));
     let values = hands.map(h => bestCategory(sheets, h.dice, valuers, state.inOrder).value);
     for (let r = 0; r < 2; r++) {
         const prev = values;
@@ -303,7 +335,9 @@ export function takeGain(state, profile = PROFILES.strong, random = stateRandom(
 
 function wantsTake(state, random, profile) {
     if (profile.random || profile.randomRate) return random() < 0.1;
-    const margin = TAKE_MARGIN * (state.turnsLeft / Math.max(1, state.turns - 1));
+    const table = usesTable(profile, state.take.length !== 5, state.inOrder, state.sheets);
+    const base = !table ? TAKE_MARGIN : state.sheets ? TABLE_TRIPLE_TAKE_MARGIN : TABLE_TAKE_MARGIN;
+    const margin = base * (state.turnsLeft / Math.max(1, state.turns - 1));
     return takeGain(state, profile, random) > margin;
 }
 
