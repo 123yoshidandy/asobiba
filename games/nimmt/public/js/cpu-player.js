@@ -8,9 +8,11 @@
  * - 「選んで取る」では、中くらいの数の札を取る（ふつうは揺れが大きく、つよいは数の固まりも避ける）
  * - strong（つよい）は、まだ見えていないカードから相手の手札を何度も仮に配り、ラウンドの終わりまで打ってみて、
  *   自分の失点がいちばん少なく、ほかの人の失点が多くなる札を選ぶ
+ *   ほかの人の打ち方は、出し終わったラウンドの出し方から席ごとに見立てる（readStyles。はじめは、ほとんどが「安全な札を出す」）。
+ *   仮に配るときは、小さい札から出していそうな人には直前に出した札より大きい札を、大きい札からの人には小さい札を先に配る
  */
 
-import { CARD_COUNT, ROW_LIMIT, bullsOf, sumBulls, targetRow } from './game.js';
+import Game, { CARD_COUNT, ROW_LIMIT, bullsOf, sumBulls, targetRow } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
@@ -18,7 +20,7 @@ import { createNormalizeLevel } from './cpu-levels.js';
 export const PROFILES = {
     easy: { counting: false, noise: 0.4, secondBest: 0.25, randomRate: 0.85 },
     normal: { counting: false, noise: 0.4, secondBest: 0.25 },
-    strong: { counting: true, noise: 0.05, secondBest: 0, budget: 6000 }, // budget は、札を選ぶときの読みの回数のめやす
+    strong: { counting: true, noise: 0.05, secondBest: 0, budget: 60000 }, // budget は、札を選ぶときの読みの回数のめやす
     random: { random: true } // でたらめに出す（強さを測る比較用）
 };
 
@@ -49,7 +51,7 @@ export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
     }
     if (view.phase === 'chooseRow') return { type: 'takeRow', row: chooseRow(view.rows) };
     if (view.phase === 'draft') return { type: 'pick', card: chooseDraft(view, random, profile) };
-    return { type: 'play', card: chooseCard(view, random, profile) };
+    return { type: 'play', card: profile.budget ? searchCard(game, view, random, profile) : chooseCard(view, random, profile) };
 }
 
 // seat の CPU に1手打たせる。決めた手が断られたら、いちばん単純な手を試す（必ず前に進める）
@@ -128,6 +130,7 @@ function estimateCost(view, card) {
 
 // 列は、末尾の数・枚数・牛の数だけ持つ
 const summarize = (rows) => rows.map(row => ({ last: row.at(-1), length: row.length, bulls: sumBulls(row) }));
+const HAND_SIZE = 10;
 const cheapest = (rows) => rows.reduce((best, row, i) => (row.bulls * 100 + row.length < rows[best].bulls * 100 + rows[best].length ? i : best), 0);
 const rowOf = (rows, card) => {
     let best = -1;
@@ -172,9 +175,117 @@ function quickPick(rows, hand, players) {
     return best;
 }
 
+// ---- ほかの人の打ち方の見立て ----
+
+// usual は上の quickPick（安全な札を出す）。weight：何も見ていないうちの割合
+export const STYLES = [
+    { name: 'usual', weight: 0.82 },
+    { name: 'low', weight: 0.06 },  // 小さい札から
+    { name: 'high', weight: 0.06 }, // 大きい札から
+    { name: 'near', weight: 0.06 }  // 列の末尾に近い札から
+];
+
+// 打ち方 style の人が hand から出す札の位置
+function stylePick(style, rows, hand, players, random) {
+    if (style === 'usual') return quickPick(rows, hand, players);
+    if (random && style !== 'near' && hand.length > 1 && random() < 0.25) {
+        const order = hand.map((card, i) => i).sort((a, b) => (style === 'high' ? hand[b] - hand[a] : hand[a] - hand[b]));
+        return order[1];
+    }
+    let best = 0;
+    let bestValue = Infinity;
+    for (let i = 0; i < hand.length; i++) {
+        let value = style === 'high' ? -hand[i] : hand[i];
+        if (style === 'near') {
+            const index = rowOf(rows, hand[i]);
+            value = index < 0 || rows[index].length >= ROW_LIMIT ? 1000 + hand[i] : hand[i] - rows[index].last;
+        }
+        if (value < bestValue) {
+            best = i;
+            bestValue = value;
+        }
+    }
+    return best;
+}
+
+// この対局の操作の記録をたどり、出し終わったラウンド（手札の中身がすべて公開された分）から、席ごとの打ち方の割合を出す
+export function readStyles(record) {
+    const game = new Game(record.players, record.options);
+    const count = game.players.length;
+    const weights = game.players.map(() => STYLES.map(style => style.weight));
+    let tricks = [];
+    let plays = [];
+    let rows = null;
+    for (const { playerId, command } of record.commands) {
+        if (command.type === 'play') {
+            if (!plays.length) rows = summarize(game.rows);
+            plays[playerId] = command.card;
+        }
+        if (!game.applyCommand(playerId, command)) break;
+        if (command.type !== 'play' || Object.keys(plays).length < count) continue;
+        tricks.push({ rows, plays });
+        plays = [];
+        if (tricks.length < HAND_SIZE) continue;
+        for (let seat = 0; seat < count; seat++) {
+            const hand = tricks.map(t => t.plays[seat]);
+            for (let n = 0; n < HAND_SIZE - 1; n++) {
+                const held = hand.slice(n).sort((a, b) => a - b);
+                const next = STYLES.map((style, i) => {
+                    if (style.name === 'low' || style.name === 'high') {
+                        const rank = style.name === 'low' ? held.indexOf(hand[n]) : held.length - 1 - held.indexOf(hand[n]);
+                        const near = held.length > 2 ? [0.65, 0.25, 0.1 / (held.length - 2)] : [0.75, 0.25, 0];
+                        return weights[seat][i] * near[Math.min(rank, 2)];
+                    }
+                    const fit = held[stylePick(style.name, tricks[n].rows, held, count)] === hand[n];
+                    const sure = style.name === 'usual' ? 0.45 : 0.85;
+                    return weights[seat][i] * (fit ? sure : (1 - sure) / (held.length - 1));
+                });
+                const total = next.reduce((a, b) => a + b, 0);
+                weights[seat] = next.map(w => w / total);
+            }
+        }
+        tricks = [];
+    }
+    // このラウンドで、席ごとに直前に出した札
+    const last = tricks.length ? tricks.at(-1).plays : [];
+    return { weights, last };
+}
+
+function sampleStyle(weights, random) {
+    let left = random();
+    const i = weights.findIndex(w => (left -= w) < 0);
+    return STYLES[i < 0 ? 0 : i].name;
+}
+
+// 見えていない札を相手に配る。小さい札から出す人には、直前に出した札より大きい札を（大きい札からの人には小さい札を）先に配る
+function dealByStyle(unseen, size, styles, last, random) {
+    const pool = [...unseen];
+    for (let i = 0; i < pool.length; i++) {
+        const j = i + Math.floor(random() * (pool.length - i));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    const taken = new Set();
+    const hands = styles.map(() => []);
+    const give = (k, fits) => {
+        for (const card of pool) {
+            if (hands[k].length >= size) return;
+            if (!taken.has(card) && fits(card)) {
+                taken.add(card);
+                hands[k].push(card);
+            }
+        }
+    };
+    styles.forEach((style, k) => {
+        if (last[k] && style === 'low') give(k, card => card > last[k]);
+        if (last[k] && style === 'high') give(k, card => card < last[k]);
+    });
+    styles.forEach((style, k) => give(k, () => true));
+    return hands;
+}
+
 // 候補の札ごとに、（自分の失点 − ほかの人の失点の平均）の合計を出して、いちばん小さい札を選ぶ
 // 相手の手札はのぞかず、見えていない札から配り直す。どの候補も同じ配り方で比べる
-function searchCard(view, random, profile) {
+function searchCard(game, view, random, profile) {
     const unseen = unseenCards(view);
     const count = view.players.length;
     const size = view.hand.length;
@@ -182,19 +293,18 @@ function searchCard(view, random, profile) {
     const samples = Math.ceil(profile.budget / (size * size * count));
     const totals = view.hand.map(() => 0);
     const base = summarize(view.rows);
+    const { weights, last } = readStyles(game.persist());
     for (let n = 0; n < samples; n++) {
-        const need = Math.min(unseen.length, size * (count - 1));
-        for (let i = 0; i < need; i++) {
-            const j = i + Math.floor(random() * (unseen.length - i));
-            [unseen[i], unseen[j]] = [unseen[j], unseen[i]];
-        }
-        const dealt = Array.from({ length: count - 1 }, (_, k) => unseen.slice(k * size, (k + 1) * size));
+        // 相手の打ち方は、回ごとに、見立ての割合で決める（どの候補も同じ）
+        const others = weights.map((w, id) => id).filter(id => id !== view.you);
+        const styles = [null, ...others.map(id => sampleStyle(weights[id], random))];
+        const dealt = dealByStyle(unseen, size, styles.slice(1), others.map(id => last[id]), random);
         view.hand.forEach((first, candidate) => {
             const rows = base.map(row => ({ ...row }));
             const hands = [[...view.hand], ...dealt.map(hand => [...hand])];
             for (let trick = 0; trick < size; trick++) {
                 const plays = hands.map((hand, seat) => {
-                    const at = trick === 0 && seat === 0 ? candidate : quickPick(rows, hand, count);
+                    const at = trick === 0 && seat === 0 ? candidate : seat === 0 ? quickPick(rows, hand, count) : stylePick(styles[seat], rows, hand, count, random);
                     return { seat, card: hand.splice(at, 1)[0] };
                 }).sort((a, b) => a.card - b.card);
                 for (const { seat, card } of plays) {
@@ -210,7 +320,6 @@ function searchCard(view, random, profile) {
 }
 
 function chooseCard(view, random, profile) {
-    if (profile.budget) return searchCard(view, random, profile);
     const scored = view.hand.map(card => {
         let cost = estimateCost(view, card);
         // 安全なら、牛の多いカードや大きいカードを先に手放しておく（終盤に詰まらないように）

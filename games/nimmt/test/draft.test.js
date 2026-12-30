@@ -3,6 +3,8 @@ import Game, { HAND_SIZE } from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
 import { runCpuTurn, PROFILES } from '../public/js/cpu-player.js';
 
+// つよいは読みが重いので、試合を通すテストでは読む回数を減らす（CI は手元より遅い）
+PROFILES.strong.budget = 3000;
 const players = (n) => Array.from({ length: n }, (_, i) => ({ name: `P${i}`, isCPU: true }));
 
 describe('選んで取る', () => {

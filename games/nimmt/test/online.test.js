@@ -2,8 +2,10 @@ import { describe, it, expect } from 'vitest';
 import { testOnline } from 'test-kit/online.js';
 import { createTestServer } from 'netplay-kit/server/testing.js';
 import definition from '../server/src/game-definition.js';
-import { suggest } from '../public/js/cpu-player.js';
+import { suggest, PROFILES } from '../public/js/cpu-player.js';
 
+// つよいは読みが重いので、試合を通すテストでは読む回数を減らす（CI は手元より遅い）
+PROFILES.strong.budget = 3000;
 testOnline({ definition, suggest });
 
 describe('オンライン対戦（ニムト）', () => {

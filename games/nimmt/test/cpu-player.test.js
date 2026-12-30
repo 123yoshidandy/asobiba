@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game, { CARD_COUNT } from '../public/js/game.js';
-import { chooseCpuCommand, runCpuStep, normalizeLevel, cpuActors, chooseRow, PROFILES } from '../public/js/cpu-player.js';
+import { chooseCpuCommand, runCpuStep, normalizeLevel, cpuActors, chooseRow, readStyles, STYLES, PROFILES } from '../public/js/cpu-player.js';
 import { players, setup, snapshot } from './helpers.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 
@@ -55,9 +55,24 @@ describe('CPU', () => {
     it('強さの順：やさしい < ふつう < つよい（4人戦。公平なら25%）', () => {
         const easy = runMatches({ games: 100, profiles: ['normal', 'easy', 'easy', 'easy'] });
         expect(easy.wins[0] / easy.finished).toBeGreaterThan(0.7);
-        const strong = runMatches({ games: 200, profiles: ['strong', 'normal', 'normal', 'normal'] });
-        expect(strong.wins[0] / strong.finished).toBeGreaterThan(0.55); // 約67%。200局の誤差の幅（約7）より下に置く
+        // つよいは読みが重いので、回数を減らして確かめる
+        const { budget } = PROFILES.strong;
+        PROFILES.strong.budget = 3000;
+        const strong = runMatches({ games: 40, profiles: ['strong', 'normal', 'normal', 'normal'] });
+        PROFILES.strong.budget = budget;
+        expect(strong.wins[0] / strong.finished).toBeGreaterThan(0.45); // 回数を減らしているので、公平（25%）より十分上かを見る
     }, 60000);
+
+    it('小さい札から出し続ける相手は、そう見立てる', () => {
+        const game = new Game(players(3, true), { seed: 4 });
+        while (!game.isOver() && game.round === 1) {
+            const seat = game.actors()[0];
+            if (game.phase === 'chooseRow') game.applyCommand(seat, { type: 'takeRow', row: chooseRow(game.rows) });
+            else game.applyCommand(seat, { type: 'play', card: Math.min(...game.players[seat].hand) });
+        }
+        const low = STYLES.findIndex(style => style.name === 'low');
+        readStyles(game.persist()).weights.forEach(weights => expect(weights[low]).toBeGreaterThan(0.5));
+    });
 
     it('normalizeLevel：旧い id を読み替える', () => {
         expect(['hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong']);

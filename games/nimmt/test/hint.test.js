@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { suggest } from '../public/js/cpu-player.js';
+import { suggest, PROFILES } from '../public/js/cpu-player.js';
 import { makeGame } from './helpers.js';
+
+// つよいは読みが重いので、試合を通すテストでは読む回数を減らす（CI は手元より遅い）
+PROFILES.strong.budget = 3000;
 
 const state = (game) => JSON.stringify(game.persist());
 
