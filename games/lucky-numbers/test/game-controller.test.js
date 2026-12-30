@@ -117,8 +117,8 @@ describe('CPU の強さ', () => {
     it('強さの順：やさしいはふつうにまったく勝てず、つよいはふつうにはっきり勝つ', () => {
         const a = runMatches({ games: 200, levels: ['normal', 'easy'] });
         expect(a.wins[0] / a.finished).toBeGreaterThan(0.95);
-        // 2人戦。ふつう同士なら5割
-        const b = runMatches({ games: 40, levels: ['strong', 'normal'] });
+        // 2人戦。ふつう同士なら5割。つよいは試し打ちをするので、局数は少なめ（CI は手元の7倍ほど遅い）
+        const b = runMatches({ games: 16, levels: ['strong', 'normal'] });
         expect(b.wins[0] / b.finished).toBeGreaterThan(0.6);
     });
 
