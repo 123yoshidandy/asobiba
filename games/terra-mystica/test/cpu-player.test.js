@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { runCpuStep, cpuActors, PROFILES, LEVELS, paymentPlan, normalizeLevel, chooseCpuCommands, evaluate, WEIGHTS } from '../public/js/cpu-player.js';
+import { runCpuStep, cpuActors, PROFILES, LEVELS, paymentPlan, normalizeLevel, chooseCpuCommands, evaluate, WEIGHTS, cloneGame } from '../public/js/cpu-player.js';
 import { FACTION_ORDER } from '../public/js/data.js';
 import { playMatch, runMatches } from '../scripts/cpu-match.mjs';
 import { players, snapshot, quickSetup, makeGame } from './helpers.js';
@@ -20,6 +20,14 @@ describe('CPU 同士の試合', () => {
             expect(game.isOver(), `${n}人`).toBe(true);
             expect(game.state.round).toBe(6);
             expect(game.state.winners.length).toBeGreaterThan(0);
+        });
+    });
+
+    it('つよいだけでも、2〜5人で最後まで進む', () => {
+        [2, 3, 4, 5].forEach(n => {
+            const game = playMatch({ profiles: Array(n).fill('strong'), seed: 60 + n });
+            expect(game.isOver(), `${n}人`).toBe(true);
+            expect(game.state.round).toBe(6);
         });
     });
 
@@ -79,6 +87,22 @@ describe('CPU 同士の試合', () => {
 });
 
 describe('CPU の判断', () => {
+    it('試し打ちの写しは game.clone() と同じ中身で、元のゲームを変えない', () => {
+        const game = new Game(players(4, true), { seed: 321 });
+        for (let steps = 0; !game.isOver() && steps < 3000; steps++) {
+            const seat = cpuActors(game)[0];
+            if (steps % 10 === 0) {
+                const before = snapshot(game);
+                const copy = cloneGame(game);
+                expect(copy.state).toEqual(game.clone().state);
+                runCpuStep(copy, seat, PROFILES.normal);
+                expect(snapshot(game)).toBe(before);
+            }
+            runCpuStep(game, seat, PROFILES.normal);
+        }
+        expect(game.isOver()).toBe(true);
+    });
+
     it('つよいは、恩恵タイルを取ったあとの評価が一番高いものを選ぶ', () => {
         const game = quickSetup(makeGame(['witches', 'giants']));
         game.state.queue = [{ kind: 'favor', seat: 0 }];

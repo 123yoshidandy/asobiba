@@ -5,7 +5,9 @@
  *   一番上がるものを選ぶ。足りない資源は魔力などの交換で補う。どれも上がらなければパスする
  * - 選択（恩恵タイル・町タイル・魔力のもらい・鋤の使い道など）は、簡単な決まりで選ぶ
  * - easy（やさしい）は、約85%、打てる行動から無作為に選ぶ。残りはふつうと同じ。normal（ふつう）は揺れが小さい
- * - strong（つよい）は揺れがなく、自分の手を3手先まで読み、恩恵・町・教団の選択も打ったあとの評価で決める
+ * - strong（つよい）は揺れがなく、自分の手を4手先まで読み、いちばんよくなる先の評価で今の手を選ぶ。
+ *   先読みでは、ほかの人への魔力の申し出は断られたことにして読み続ける。ラウンドの終わりの教団のボーナスも数える。
+ *   恩恵・町・教団の選択も打ったあとの評価で決める
  */
 
 import Game, { CONVERSIONS } from './game.js';
@@ -22,7 +24,12 @@ export const PROFILES = {
     normal: NORMAL,
     // 上位 width 手を、自分の手で depth 手先まで読む（2手目より先は、よい deepWidth 手だけ）。mix は先の評価を重く見る割合
     // evalChoice：恩恵・町・教団の選択も、打ったあとの評価で決める
-    strong: { noise: 0, blunder: 0, passMargin: 0, depth: 3, width: 6, deepWidth: 2, mix: 0.8, evalChoice: true, w: { income: 1.5, net: 1.4 } },
+    // skipLeech：先読みで、ほかの人への魔力の申し出を断られたことにして進める（建てたあとも続きを読む）
+    // passFix：最後のひとりのパスを試すとき、次のラウンドの収入をパスの得に数えない
+    strong: {
+        noise: 0, blunder: 0, passMargin: 0, depth: 4, width: 8, deepWidth: 2, mix: 1, evalChoice: true, skipLeech: true, passFix: true,
+        w: { income: 1.5, net: 1.4, ip: 2.5, town: 0.6, cb: 1 }
+    },
     flat: { noise: 0, blunder: 0, passMargin: 0.3, depth: 1 }
 };
 
@@ -34,6 +41,32 @@ export const normalizeLevel = createNormalizeLevel();
 
 // 今操作が必要な CPU の席
 export const cpuActors = (game) => game.actors().filter(seat => game.players[seat].isCPU);
+
+// 試し打ち用の写し（game.clone() と同じ中身。structuredClone より速いので、CPU はこちらを使う）
+export function cloneGame(game) {
+    const s = game.state;
+    const next = Object.create(Game.prototype);
+    next.state = {
+        ...s,
+        players: s.players.map(p => ({
+            ...p, res: { ...p.res }, power: [...p.power], cult: { ...p.cult }, buildings: { ...p.buildings },
+            favors: [...p.favors], towns: [...p.towns], used: { ...p.used }
+        })),
+        hexes: s.hexes.map(h => ({ ...h })),
+        bridges: s.bridges.map(b => ({ ...b })),
+        bonusPool: { ...s.bonusPool }, favorPool: { ...s.favorPool }, townPool: { ...s.townPool }, powerUsed: { ...s.powerUsed },
+        cultSpots: Object.fromEntries(Object.entries(s.cultSpots).map(([track, spots]) => [track, [...spots]])),
+        order: [...s.order], passOrder: [...s.passOrder], winners: [...s.winners],
+        setup: s.setup.map(x => ({ ...x })),
+        queue: s.queue.map(q => (q.transformed ? { ...q, transformed: [...q.transformed] } : { ...q })),
+        logs: [], events: []
+    };
+    next.options = { ...game.options };
+    next.commands = [];
+    next.lastError = null;
+    next.quiet = true;
+    return next;
+}
 
 function cpuRandom(game, seat) {
     let h = (game.options.seed ^ 0x9E3779B9) >>> 0;
@@ -109,7 +142,7 @@ function pickByEval(game, seat, profile, commands) {
     let best = null;
     let bestValue = -Infinity;
     commands.forEach(command => {
-        const after = game.clone();
+        const after = cloneGame(game);
         if (!after.applyCommand(seat, command)) return;
         const value = evaluate(after, seat, weights);
         if (value > bestValue) {
@@ -252,7 +285,7 @@ function chooseSpades(game, seat, w) {
             let score = 0;
             if (c.type === 'build') score = 100;
             else {
-                const after = game.clone();
+                const after = cloneGame(game);
                 if (!after.applyCommand(seat, c)) return;
                 const becomesHome = after.state.hexes[hex].terrain === home;
                 const ownNear = ADJ[hex].filter(n => s.hexes[n].owner === seat).length;
@@ -284,7 +317,7 @@ function chooseAction(game, seat, profile, random) {
         for (let tries = 0; tries < 6 && moves.length > 0; tries++) {
             const plan = random() < profile.passRate && passes.length ? passes[0] : moves[Math.floor(random() * moves.length)];
             if (isPass(plan)) return plan;
-            const after = game.clone();
+            const after = cloneGame(game);
             if (plan.every(c => after.applyCommand(seat, c))) return plan;
         }
         if (passes.length) return passes[0];
@@ -339,7 +372,11 @@ function followValue(next, seat, weights, base, depth, profile) {
 function scorePlans(game, seat, weights, base, profile) {
     const scored = [];
     actionCandidates(game, seat).forEach(plan => {
-        const after = game.clone();
+        const after = cloneGame(game);
+        if (profile.passFix && plan.at(-1).type === 'pass' && after.players.every(p => p.passed || p.id === seat)) {
+            // ラウンドが進まないように、試し打ちの中だけ、ほかのひとりをパス前に戻す
+            after.players.find(p => p.id !== seat).passed = false;
+        }
         for (const c of plan) {
             if (!after.applyCommand(seat, c)) return;
         }
@@ -358,6 +395,10 @@ function passCommand(game, seat) {
 function resolveOwn(game, seat, profile) {
     for (let guard = 0; guard < 12; guard++) {
         const w = game.waiting();
+        if (profile.skipLeech && w?.kind === 'leech' && w.seat !== seat) {
+            if (!game.applyCommand(w.seat, { type: 'leech', accept: false })) return;
+            continue;
+        }
         if (!w || w.seat !== seat || w.kind === 'action' || w.kind === 'leech') return;
         const commands = chooseCpuCommands(game, seat, profile);
         if (!commands.length || !game.applyCommand(seat, commands[0])) {
@@ -497,7 +538,9 @@ const sumOf = (list) => list.reduce((a, b) => a + b, 0);
 export const WEIGHTS = {
     cv: [0.28, 0.005], wv: [0.3, 0.05], pv: [0.4, 0.08], income: 0.8,
     building: { D: 2, TP: 4, TE: 5, SH: 8, SA: 8 },
-    netRank: 0.6, net: 0.8, sh: 3
+    netRank: 0.6, net: 0.8, sh: 3,
+    // ip：司祭の収入の値、town：町に近づく魔力の値、cb：ラウンドの終わりの教団のボーナスを数える割合
+    ip: 1.5, town: 0.35, cb: 0
 };
 
 // 要塞の力の、ラウンドあたりの値（W.sh の代わり。ないものは W.sh）
@@ -522,7 +565,7 @@ export function evaluate(game, seat, W = WEIGHTS) {
     p.bonus = null;
     const inc = game.income(seat);
     p.bonus = saveBonus;
-    v += (inc.C * 0.4 + inc.W * 1.0 + inc.P * 1.5 + inc.PW * 0.3) * R * W.income;
+    v += (inc.C * 0.4 + inc.W * 1.0 + inc.P * W.ip + inc.PW * 0.3) * R * W.income;
     // 建物そのもの（町・改良・つながりへの足場）
     const g = Math.min(R, 4) / 4;
     Object.entries(p.buildings).forEach(([b, n]) => { v += W.building[b] * n * g; });
@@ -556,7 +599,7 @@ export function evaluate(game, seat, W = WEIGHTS) {
     });
     // 町の見込み（まだ町でない、自分の建物のかたまりの魔力）
     const groupPower = townProgress(game, seat);
-    if (R > 0) v += Math.min(groupPower, 7) * 0.35;
+    if (R > 0) v += Math.min(groupPower, 7) * W.town;
     // 建てられる土地が近くにあるか（次の手の広がり）
     if (R > 0) {
         const home = f.terrain;
@@ -570,7 +613,17 @@ export function evaluate(game, seat, W = WEIGHTS) {
     }
     // 交易所は隣に人がいると安く、寺院・聖域は恩恵につながる
     v += (BUILDING_INFO.D.max - p.buildings.D <= 0 ? -1 : 0);
+    // このラウンドの終わりにもらえる、教団のボーナス
+    if (W.cb && s.round >= 1 && s.round < ROUNDS) v += cultBonus(s, p) * W.cb;
     return v;
+}
+
+const CULT_BONUS_VALUE = { C: 0.4, W: 1, P: 1.5, PW: 0.3, spade: 1.5 };
+
+function cultBonus(s, p) {
+    const tile = SCORE_TILES[s.scoreTiles[s.round - 1]];
+    const [[kind, n]] = Object.entries(tile.bonus);
+    return Math.floor(p.cult[tile.cult] / tile.req) * n * CULT_BONUS_VALUE[kind];
 }
 
 function townProgress(game, seat) {
