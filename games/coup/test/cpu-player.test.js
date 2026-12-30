@@ -113,6 +113,32 @@ describe('CPU の判断', () => {
         expect(chooseCommand(game, 2, 'normal')).toEqual({ type: 'lose', role: 'ambassador' });
     });
 
+    it('チャレンジするかを聞かれた答えを席ごとに数え、記録の再現で同じになる（仮の対局では増えない）', () => {
+        const game = cpuGame(3);
+        act(game, 'tax');
+        game.applyCommand(1, { type: 'allow' });
+        game.applyCommand(2, { type: 'challenge' });
+        expect(game.reads).toEqual([{ asks: 0, doubts: 0 }, { asks: 1, doubts: 0 }, { asks: 1, doubts: 1 }]);
+        expect(Game.replay(game.persist().players, game.persist().options, game.commands).reads).toEqual(game.reads);
+        const before = structuredClone(game.reads);
+        chooseCommand(game, game.actors()[0], 'strong');
+        expect(game.reads).toEqual(before);
+    });
+
+    it('つよいは、よくチャレンジする相手には、公爵のはったりを減らす', () => {
+        let usual = 0;
+        let careful = 0;
+        for (let seed = 1; seed <= 100; seed++) {
+            const game = cpuGame(3, seed);
+            setHand(game, 0, ['assassin', 'contessa']);
+            if (chooseCommand(game, 0, 'strong', null).action === 'tax') usual++;
+            game.reads = game.reads.map(() => ({ asks: 30, doubts: 15 }));
+            if (chooseCommand(game, 0, 'strong', null).action === 'tax') careful++;
+        }
+        expect(usual).toBeGreaterThan(70);
+        expect(careful).toBeLessThan(usual * 0.75);
+    });
+
     it('人だけを待っているときは CPU は動かない', () => {
         const game = cpuGame(3);
         expect(isCpuTurn(game)).toBe(false);

@@ -91,6 +91,9 @@ export default class Game {
         this.next = null;           // 失う札を選び終えたら進む先
         this.drawn = [];            // 交換で引いた札
         this.claims = this.players.map(() => []); // 名乗った役割の履歴（公開）{ role, turn, kind, result }
+        // 席ごとに、チャレンジするかを聞かれた数（asks）とチャレンジした数（doubts）。だれにでも見える答えから数える
+        // つよいの CPU の読みにだけ使う（ビューにも保存にも入れない。記録の再現で同じ値になる）
+        this.reads = this.players.map(() => ({ asks: 0, doubts: 0 }));
         this.winner = null;
         this.commands = [];
         this.logs = [];
@@ -140,8 +143,14 @@ export default class Game {
             exchange: { exchange: this.exchange }
         }[this.phase]?.[command.type];
         if (!handler) return this.fail('今はその操作はできません');
+        const asked = this.phase === 'challengeAction' || this.phase === 'challengeBlock';
         const done = handler.call(this, playerId, command);
         if (!done) return false;
+        // 仮の対局の写しでは数えない（reads が null）
+        if (asked && this.reads) {
+            this.reads[playerId].asks++;
+            if (command.type === 'challenge') this.reads[playerId].doubts++;
+        }
         // 記録するのは決まった項目だけ（端末から余計な項目が届いても残さない）
         const recorded = { type: command.type };
         COMMAND_FIELDS[command.type].forEach(key => {

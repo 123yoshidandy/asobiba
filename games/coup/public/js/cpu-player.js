@@ -115,16 +115,38 @@ export function suggest(game, seat) {
 // search：つよいの読みの量（null なら読まずに、決まりの手だけで打つ）
 export function chooseCommand(game, seat, level = game.players[seat].cpuLevel, search = SEARCH) {
     level = normalizeLevel(level);
-    const command = ruleCommand(game, seat, level);
+    const doubters = level === 'strong' ? readDoubters(game) : null;
+    const command = ruleCommand(game, seat, level, undefined, doubters);
     // 3人以上のつよいは、決まりで選んだ手を、仮の局面を最後まで打つ読みで見直す
-    return search && level === 'strong' && command && game.players.length > 2 ? searchCommand(game, seat, command, search) : command;
+    return search && level === 'strong' && command && game.players.length > 2 ? searchCommand(game, seat, command, search, doubters) : command;
 }
 
+// ---- 相手の見立て（つよい） ----
+// 席ごとに、聞かれてチャレンジした割合を、少ないうちはふつうの割合に寄せて見積もる
+// 返すのは、ふつうより多くチャレンジする分（0〜1）。そういう席がなければ null（これまでと同じ手になる）
+const DOUBT = { usual: 0.1, weight: 10, margin: 0.05 };
+function readDoubters(game) {
+    if (!game.reads) return null;
+    const extra = game.reads.map(r => {
+        const rate = (r.doubts + DOUBT.usual * DOUBT.weight) / (r.asks + DOUBT.weight);
+        return Math.max(0, rate - DOUBT.usual - DOUBT.margin) / (1 - DOUBT.usual);
+    });
+    return extra.some(x => x > 0) ? extra : null;
+}
+
+// ほかの生きている人がだれも疑ってこない見込み（余分に疑う分は2倍に数える）。はったりを、この割合に減らす
+const unchallenged = (view, extra) => view.players.reduce((p, q) => (q.alive && q.id !== view.you ? p * (1 - Math.min(1, extra[q.id] * 2)) : p), 1);
+
 // 決まり（しきい値と割合）だけで手を選ぶ
-function ruleCommand(game, seat, level, view = createGameView(game, seat)) {
+function ruleCommand(game, seat, level, view = createGameView(game, seat), doubters = null) {
     const rand = cpuRandom(game, seat);
     if (level === 'easy' && rand() >= EASY_SENSIBLE) return randomCommand(game, seat, view, rand);
-    const strong = level === 'strong' ? strongFor(view.players.filter(p => p.alive).length) : TUNE.normal;
+    let strong = level === 'strong' ? strongFor(view.players.filter(p => p.alive).length) : TUNE.normal;
+    if (level === 'strong' && doubters) {
+        const free = unchallenged(view, doubters);
+        // 最後の1枚の暗殺は、ブロックしなければ負けなので、そのまま名乗る（chooseBlock の下限）
+        strong = { ...strong, bluffTax: strong.bluffTax * free, blockAssassin: strong.blockAssassin * free, blockSteal: strong.blockSteal * free, blockAid: strong.blockAid * free };
+    }
     switch (view.phase) {
         case 'action': return chooseAction(view, rand, strong);
         case 'challengeAction': case 'challengeBlock': return chooseChallenge(view, rand, strong);
@@ -304,6 +326,7 @@ const SEARCH = { rollouts: 300, minWorlds: 30 };
 // オンラインは、1回の呼び出しで CPU が続けて打つので少なくする
 export const ONLINE_SEARCH = { rollouts: 100, minWorlds: 10 };
 const SEARCH_MARGIN = 1;     // 決まりの手より、ばらつきのこの倍を超えてよいときだけ乗り換える
+const DOUBTER_MARGIN = 2;     // よく疑う席があるときは、乗り換える条件をこの倍にする
 const LIE_WEIGHT = 0.4;      // 名乗った役割を持っていない配り方は、この重みで数える
 const ROLLOUT_STEPS = 400;
 
@@ -318,6 +341,7 @@ function copyGame(game) {
     copy.claims = game.claims.map(list => list.map(c => ({ ...c })));
     copy.logs = [];
     copy.events = [];
+    copy.reads = null;
     copy.commands = new Array(game.commands.length);
     return copy;
 }
@@ -352,7 +376,6 @@ function candidates(game, seat) {
         case 'action': return game.legalActions(seat).flatMap(action => (ACTIONS[action].target
             ? game.targets(seat, action).map(target => ({ type: 'action', action, target }))
             : [{ type: 'action', action, target: null }]));
-        case 'challengeAction': case 'challengeBlock': return [{ type: 'allow' }, { type: 'challenge' }];
         case 'block': return [{ type: 'allow' }, ...ACTIONS[t.action].blockers.map(role => ({ type: 'block', role }))];
         case 'lose': return [...new Set(hand)].map(role => ({ type: 'lose', role }));
         case 'exchange': {
@@ -390,8 +413,16 @@ function playoutView(game, seat) {
     };
 }
 
+// 仮の対局のほかの人：ふつうの決まりで打ち、よくチャレンジする席は、その分だけ余分にチャレンジする
+function opponentCommand(game, seat, doubters) {
+    const answer = ruleCommand(game, seat, 'normal', playoutView(game, seat));
+    if (!doubters?.[seat] || answer?.type !== 'allow' || (game.phase !== 'challengeAction' && game.phase !== 'challengeBlock')) return answer;
+    const rand = createRandom((game.cpuSalt ^ Math.imul(game.commands.length + 3, 0x2C1B3C6D) ^ Math.imul(seat + 1, 0x297A2D39)) >>> 0);
+    return rand() < doubters[seat] ? { type: 'challenge' } : answer;
+}
+
 // 仮の局面で command を打ってから最後まで進め、seat が勝てば 1
-function playout(world, seat, command, createRandomFor) {
+function playout(world, seat, command, createRandomFor, doubters) {
     const game = copyGame(world);
     game.random = createRandomFor(world.cpuSalt);
     // 仮の対局では、記録と演出を残さない
@@ -399,13 +430,15 @@ function playout(world, seat, command, createRandomFor) {
     if (!game.applyCommand(seat, command)) return null;
     for (let n = 0; n < ROLLOUT_STEPS && !game.isOver() && game.players[seat].hand.length; n++) {
         const next = game.actors()[0];
-        const answer = ruleCommand(game, next, next === seat ? 'strong' : 'normal', playoutView(game, next));
+        const answer = next === seat ? ruleCommand(game, next, 'strong', playoutView(game, next), doubters) : opponentCommand(game, next, doubters);
         if (!answer || !game.applyCommand(next, answer)) break;
     }
     return game.isOver() && game.winner === seat ? 1 : 0;
 }
 
-function searchCommand(game, seat, base, search) {
+function searchCommand(game, seat, base, search, doubters) {
+    // チャレンジするかは、読みで変えない。仮の局面の相手ははったりをするので、正直な相手の名乗りを嘘と読んで外す（測ると、決まりの手のほうがはっきり強い）
+    if (game.phase === 'challengeAction' || game.phase === 'challengeBlock') return base;
     // 持っている役割でのブロックは、そのまま名乗る
     if (base.type === 'block' && game.players[seat].hand.includes(base.role)) return base;
     const list = candidates(game, seat);
@@ -417,7 +450,7 @@ function searchCommand(game, seat, base, search) {
     const worlds = Math.max(search.minWorlds, Math.round(search.rollouts / list.length));
     for (let k = 0; k < worlds; k++) {
         const { world, weight } = guessWorld(game, seat, rand);
-        const results = stats.map(s => playout(world, seat, s.command, createRandom));
+        const results = stats.map(s => playout(world, seat, s.command, createRandom, doubters));
         results.forEach((r, i) => {
             if (r === null) return;
             const d = (r - (results[baseIndex] ?? 0)) * weight;
@@ -430,7 +463,7 @@ function searchCommand(game, seat, base, search) {
     let bestGain = 0;
     for (const s of stats) {
         if (!s.total || s.key === baseKey) continue;
-        const gain = (s.diff - SEARCH_MARGIN * Math.sqrt(s.diff2)) / s.total;
+        const gain = (s.diff - SEARCH_MARGIN * (doubters ? DOUBTER_MARGIN : 1) * Math.sqrt(s.diff2)) / s.total;
         if (gain > bestGain) {
             bestGain = gain;
             best = s.command;
