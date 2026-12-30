@@ -54,6 +54,18 @@ function keepValue(s, seat, index) {
     return 2;
 }
 
+// 攻撃しない相手の見立て。見る前の重みと、ふだんの相手・攻撃しない相手が、攻撃できる状況で攻撃する割合
+const PASSIVE_PRIOR = 0.1;
+const USUAL_RATE = 0.35;
+const PASSIVE_RATE = 0.02;
+
+// その席の [攻撃できた番の数, 攻撃した数] から、攻撃しない相手らしさを出す
+export function passiveChance([turns, attacks] = [0, 0]) {
+    const like = (rate) => rate ** attacks * (1 - rate) ** (turns - attacks);
+    const passive = PASSIVE_PRIOR * like(PASSIVE_RATE);
+    return passive / (passive + (1 - PASSIVE_PRIOR) * like(USUAL_RATE));
+}
+
 // 読みの中の打ち方。[手札の位置, 相手（使うとき。捨てるときは -1）]
 function policy(s, random, options) {
     const seat = s.turn;
@@ -72,7 +84,7 @@ function policy(s, random, options) {
         const card = hand[i];
         const km = KM[card];
         if (ATTACK[card]) {
-            for (let p = 0; p < n; p++) {
+            for (let p = 0; p < n && !s.passive[seat]; p++) {
                 const other = s.cars[p];
                 if (p === seat || !canAttack(card, other)) continue;
                 const value = (card === LIMIT ? 400 : options.attack) + (other.km - car.km) / 5 + (other.km + (canDrive(other) ? 60 : 0)) / 10
@@ -208,7 +220,7 @@ function unseenCards(view, pile) {
  * moves（[{ type, index, target }]）のうち、よい手の位置を返す。priors は下の決め方の手に足す点。
  * 回数の first の割合を全部の手に使い、残りは上位 keepers 個だけで打つ
  */
-export function choose(view, pile, moves, priors, random, options) {
+export function choose(view, pile, moves, priors, random, options, attacks = []) {
     const me = view.you;
     const n = view.players.length;
     const hand = view.hand.map(id => NO[id]);
@@ -217,6 +229,7 @@ export function choose(view, pile, moves, priors, random, options) {
         km: c.km, long: c.long, green: c.green, limited: c.limited, battle: c.battle ? NO[c.battle] : -1,
         siren: c.safeties.includes('sSiren'), guard: c.safeties.reduce((mask, id) => mask | GUARDS[NO[id]], 0)
     }));
+    const passive = view.players.map((_, seat) => (seat === me ? 0 : passiveChance(attacks[seat])));
     const first = Math.max(2, Math.ceil(options.rollouts * options.first / moves.length));
     const keepers = Math.min(options.keepers, moves.length);
     const worlds = first + Math.floor(options.rollouts * (1 - options.first) / keepers);
@@ -230,11 +243,13 @@ export function choose(view, pile, moves, priors, random, options) {
         const hands = view.players.map((p, seat) => (seat === me ? hand : pool.slice(at, at += p.count)));
         const deck = pool.slice(at, at + view.drawCount);
         const seed = Math.floor(random() * 4294967296) >>> 0;
+        // 相手が攻撃するかどうかは、回ごとに見立ての割合で決める（同じ回の手は同じ）
+        const calm = passive.map(p => random() < p);
         for (const i of alive) {
             let x = seed || 1;
             const rng = () => { x ^= x << 13; x >>>= 0; x ^= x >>> 17; x ^= x << 5; x >>>= 0; return x / 4294967296; };
             const s = {
-                goal: view.goal, turn: me, over: false, winner: -1, reshuffled: view.reshuffled, random: rng,
+                goal: view.goal, turn: me, passive: calm, over: false, winner: -1, reshuffled: view.reshuffled, random: rng,
                 hands: hands.map(h => h.slice()), cars: cars.map(c => ({ ...c })), deck: deck.slice(), pile: pile.map(id => NO[id])
             };
             const move = moves[i];

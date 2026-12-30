@@ -101,13 +101,13 @@ function candidates(view, moves) {
 }
 
 // 試し打ちで選ぶ。pile は使い終わった札と捨て札（全員に見えていた札）
-function searchMove(view, pile, moves, random) {
+function searchMove(view, pile, moves, random, attacks) {
     const list = candidates(view, moves);
     const first = strongMove(view, moves);
     // あがれる手は、そのまま打つ
     if (CARDS[view.hand[first.index]].km === view.goal - view.cars[view.you].km && first.type === 'play') return first;
     const priors = list.map(m => (m.type === first.type && view.hand[m.index] === view.hand[first.index] && m.target === first.target ? SEARCH.prior : 0));
-    return list[choose(view, pile, list, priors, random, SEARCH)];
+    return list[choose(view, pile, list, priors, random, SEARCH, attacks)];
 }
 
 export function decide(view, level, random) {
@@ -123,7 +123,7 @@ const cpuRandom = (game, seat) => createRandom(hashSeed(`${game.options.seed}:${
 export function chooseCpuCommand(game, seat, level) {
     const view = createGameView(game, seat);
     const random = cpuRandom(game, seat);
-    if (normalizeLevel(level) === 'strong') return searchMove(view, game.pile, movesOf(view), random);
+    if (normalizeLevel(level) === 'strong') return searchMove(view, game.pile, movesOf(view), random, game.attacks);
     return decide(view, normalizeLevel(level), random);
 }
 

@@ -70,6 +70,8 @@ export default class Game extends RecordedGame {
         this.last = null;
         this.pile = [];          // 使い終わった札と捨て札
         this.reshuffled = false;
+        // 席ごとの [ほかの車に攻撃できる状況で番を終えた回数, そのうち攻撃した回数]（CPU の読みが使う。車の状態だけで決まる。ビューと保存には入れず、記録の再現で作り直す）
+        this.attacks = this.players.map(() => [0, 0]);
         this.log(`${this.goal}kmのレースが始まりました`);
         this.startTurn(Math.floor(this.random() * this.players.length));
     }
@@ -122,7 +124,9 @@ export default class Game extends RecordedGame {
         const card = this.hands[seat][index];
         if (!Number.isInteger(index) || !card) return this.fail('その札は持っていません');
         const name = this.players[seat].name;
+        const open = this.cars.some((car, p) => p !== seat && Object.keys(CARDS).some(id => CARDS[id].attack && canAttack(id, car)));
         if (type === 'discard') {
+            if (open) this.attacks[seat][0]++;
             this.hands[seat].splice(index, 1);
             this.pile.push(card);
             this.last = { kind: 'discard', seat, card };
@@ -135,6 +139,11 @@ export default class Game extends RecordedGame {
         const to = CARDS[card].attack ? target : seat;
         if (!targets.includes(to)) return this.fail('その相手には使えません');
         this.hands[seat].splice(index, 1);
+        // 守る札は番が続くので数えない
+        if (open && !CARDS[card].guards) {
+            this.attacks[seat][0]++;
+            if (CARDS[card].attack) this.attacks[seat][1]++;
+        }
         this.apply(seat, card, to);
         return true;
     }
