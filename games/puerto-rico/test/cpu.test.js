@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
-import { chooseCommand, runCpuStep, isCpuToAct, arrangeColonists, normalizeLevel, LEVELS } from '../public/js/cpu-player.js';
+import { chooseCommand, runCpuStep, isCpuToAct, arrangeColonists, normalizeLevel, unusualRival, LEVELS } from '../public/js/cpu-player.js';
 import { newGame, setCity, setIsland } from './helpers.js';
 
 const cpus = n => Array.from({ length: n }, (_, i) => ({ name: `C${i}`, isCPU: true }));
@@ -81,6 +81,18 @@ describe('CPU', () => {
                 if (a.commands.some(c => c.command.type === 'settle' || c.command.type === 'hacienda')) break;
             }
         }
+    });
+
+    it('つよいは、ふつうの CPU と違う役割を選ぶ相手を見分ける（ふつうの CPU どうしでは当たらない）', () => {
+        const game = new Game(cpus(3), { seed: 5 });
+        for (let steps = 0; steps < 40 && !game.isOver(); steps++) runCpuStep(game, () => 'normal');
+        expect([0, 1, 2].map(seat => unusualRival(game, seat))).toEqual([false, false, false]);
+        const other = new Game(cpus(3), { seed: 5 });
+        const seat = other.decision.seat;
+        const usual = chooseCommand(createGameView(other, seat), LEVELS.normal).role;
+        other.applyCommand(seat, { type: 'role', role: other.roles.find(r => r.id !== usual).id });
+        expect(unusualRival(other, seat)).toBe(false);
+        expect(unusualRival(other, (seat + 1) % 3)).toBe(true);
     });
 
     it('入植者は、生産の組（農園と建物）を先に埋める', () => {

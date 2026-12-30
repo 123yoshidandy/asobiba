@@ -75,14 +75,18 @@ function roleGain(view, seat, key, isPicker) {
     }
 }
 
+// 役割の値打ち：自分の得 − ほかの人の得 ＋ 役割に乗ったお金
+function roleScore(view, r, weight) {
+    const others = view.players.filter(p => p.id !== view.seat);
+    const theirs = sum(others, o => roleGain(view, o.id, r.key, false)) / Math.max(1, others.length);
+    return roleGain(view, view.seat, r.key, true) - theirs * weight + r.money * 0.6;
+}
+
 function chooseRole(view, cfg, random) {
     const free = view.roles.filter(r => r.taken === null);
-    const others = view.players.filter(p => p.id !== view.seat);
     let best = null;
     for (const r of free) {
-        const mine = roleGain(view, view.seat, r.key, true);
-        const theirs = sum(others, o => roleGain(view, o.id, r.key, false)) / Math.max(1, others.length);
-        const score = mine - theirs * cfg.others + r.money * 0.6 + (random() - 0.5) * cfg.noise * 2;
+        const score = roleScore(view, r, cfg.others) + (random() - 0.5) * cfg.noise * 2;
         if (!best || score > best.score) best = { id: r.id, score };
     }
     return { type: 'role', role: best.id };
@@ -231,6 +235,25 @@ function randomCommand(view, random) {
 // 試し打ちの中の全員の打ち方（ふつうと同じ）
 const ROLLOUT = { noise: 0.6, others: 0.7 };
 
+// ---------- 相手の見立て（つよい） ----------
+
+// 試し打ちは、全員がふつうの CPU と同じに打つと考えて進める。そう打たない相手がいると読みが外れ、決まりの手より弱くなる
+// ふつうの CPU の役割の選び方は、見えている局面だけで決まるので、記録から過去の局面を作り直して比べられる
+// seat 以外に、ふつうの CPU と違う役割を選んだ人がいれば true。作り直せないときは false
+export function unusualRival(game, seat) {
+    try {
+        const past = new game.constructor(game.players.map(p => ({ name: p.name, isCPU: p.isCPU })), game.options);
+        for (const { seat: who, command } of game.commands) {
+            if (command.type === 'role' && who !== seat && chooseCommand(createGameView(past, who), LEVELS.normal).role !== command.role) return true;
+            if (!past.applyCommand(who, command)) return false;
+            past.events.length = 0;
+        }
+    } catch {
+        return false;
+    }
+    return false;
+}
+
 // 試し打ち用の写し。見えない情報（山と捨て札の分かれ方・並び・このあとの乱数）は、渡した乱数で作り直す
 function imagine(game, random) {
     const copy = Object.create(Object.getPrototypeOf(game));
@@ -281,7 +304,7 @@ function decide(game, seat, cfg) {
     const base = chooseCommand(view, cfg);
     if (!cfg.search?.includes(view.decision.kind)) return base;
     const list = candidates(view, view.decision);
-    if (list.length < 2) return base;
+    if (list.length < 2 || unusualRival(game, seat)) return base;
     const same = JSON.stringify(base);
     const seed = hashSeed(`${seat}|${view.round}|${view.phase}|${view.eventSeq}`);
     const totals = list.map(c => (JSON.stringify(c) === same ? 0.5 * cfg.samples : 0));
