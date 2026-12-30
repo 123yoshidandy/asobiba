@@ -10,13 +10,79 @@ import Game from './game.js';
 import { createRandom, shuffle } from './random.js';
 import { MONUMENTS, POINTS, SUN_SETS, AUCTION_MAX } from './data.js';
 
-export const SEARCH = { rollouts: 100 }; // 打ってみる回数（手の数で分ける）
+export const SEARCH = { rollouts: 100, margin: 0, wary: 8 }; // rollouts：打ってみる回数（手の数で分ける）。margin・wary：下の marginOf
 
 // 残りの時代で、残るタイルと太陽駒が点になる見込みの重み
 const FUTURE = { monument: 1, sun: 0.25, pharaoh: 1.5, nile: 1, win: 20 };
 const GROWTH = { 1: 0.8, 2: 2.2, 3: 1.5, 4: 1 };
 const MAX_GOD_PICKS = 3;
 const MAX_STEPS = 1000;
+
+// ---- ほかの人の打ち方の見立て ----
+
+// 打ってみる中の、ほかの人の打ち方。bidAt・raAt：トラックがこの枚数以上なら競る・ラー宣言する。big：大きい太陽駒を出す
+// usual はふつうの CPU の判断そのもの。weight：何も見ていないうちの割合
+export const STYLES = [
+    { name: 'usual', weight: 0.7 },
+    { name: 'patient', weight: 0.08, bidAt: 4, raAt: 7 },   // たまってから競る
+    { name: 'stingy', weight: 0.07, bidAt: 6, raAt: 8 },    // ほとんど競らない
+    { name: 'greedy', weight: 0.08, bidAt: 1, raAt: 5 },    // すぐ競る
+    { name: 'hasty', weight: 0.07, bidAt: 2, raAt: 3, big: true } // 早くラーを言い、大きい太陽駒で取る
+];
+
+// この対局の操作の記録を初めからたどり、席ごとに、どの打ち方らしいかの割合を出す
+// 使うのは、その時点で全員に見えていたもの（トラック・表の太陽駒・手元のタイル）だけ。usual(view) は、ふつうの CPU がその場面で選ぶ手
+export function readStyles(record, usual) {
+    const game = new Game(record.players, record.options);
+    const weights = game.players.map(() => STYLES.map(style => style.weight));
+    for (const { playerId, command } of record.commands) {
+        const view = lightView(game);
+        const choice = command.type === 'draw' || command.type === 'ra'
+            ? view.phase === 'play' && view.auctionTrack.length < AUCTION_MAX
+            : (command.type === 'bid' || command.type === 'pass') && !view.mustBid
+                && view.players[playerId].suns.some(sun => sun > (view.auction.high?.sun ?? 0));
+        if (choice) {
+            const normal = usual(view);
+            const next = STYLES.map((style, i) => {
+                if (!style.bidAt) return weights[playerId][i] * (normal.type === command.type ? 0.85 : 0.15);
+                const should = styleCommand(view, style);
+                const fit = should.type !== command.type ? 0.1 : should.sun === command.sun ? 0.9 : 0.5;
+                return weights[playerId][i] * fit;
+            });
+            const total = next.reduce((x, y) => x + y, 0);
+            weights[playerId] = next.map(w => w / total);
+        }
+        if (!game.applyCommand(playerId, command)) break;
+    }
+    return weights;
+}
+
+function sampleStyle(weights, random) {
+    let left = random();
+    const i = weights.findIndex(w => (left -= w) < 0);
+    return STYLES[i < 0 ? 0 : i];
+}
+
+// 打ち方 style の人が選ぶ手
+function styleCommand(view, style) {
+    if (view.phase === 'auction') {
+        const high = view.auction.high?.sun ?? 0;
+        const over = view.players[view.you].suns.filter(sun => sun > high); // 大きい順
+        if (!over.length) return { type: 'pass' };
+        if (view.mustBid) return { type: 'bid', sun: over.at(-1) };
+        if (view.auctionTrack.length < style.bidAt) return { type: 'pass' };
+        return { type: 'bid', sun: style.big ? over[0] : over.at(-1) };
+    }
+    const track = view.auctionTrack.length;
+    return { type: track >= style.raAt || track >= AUCTION_MAX ? 'ra' : 'draw' };
+}
+
+// 相手が「ふつう」に見えないほど、手早い判断の手から変えるのに、大きい差を求める（1回あたりの点）
+function marginOf(weights, seat, { margin, wary }) {
+    const others = weights.filter((_, id) => id !== seat);
+    const usual = others.reduce((sum, w) => sum + w[0], 0) / others.length;
+    return margin + wary * Math.max(0, 1 - usual / STYLES[0].weight);
+}
 
 // ビューから、先を進められる局面を作る。hidden：ほかの人の裏の太陽駒に入れる値（足りない分は順に取る）
 function imagine(view, bag, hidden) {
@@ -76,11 +142,13 @@ function outcome(game, seat) {
 }
 
 // いまの時代の終わりまで進める
-function playEpoch(game, policy, random) {
+function playEpoch(game, policy, random, styles) {
     const epoch = game.epoch;
     for (let i = 0; i < MAX_STEPS && !game.isOver() && game.epoch === epoch; i++) {
         const view = lightView(game);
-        if (!game.applyCommand(view.you, policy(view, random))) return;
+        const style = styles[view.you];
+        const command = style?.bidAt && view.phase !== 'disaster' ? styleCommand(view, style) : policy(view, random);
+        if (!game.applyCommand(view.you, command)) return;
     }
 }
 
@@ -101,7 +169,7 @@ function candidates(view, tileValue) {
 }
 
 // view の席の手を選ぶ。first：手早い判断の手（差がなければこれ）、bag：袋に残るタイル（並びは使わない）
-export function searchCommand(view, bag, random, { first, policy, tileValue, rollouts = SEARCH.rollouts }) {
+export function searchCommand(view, bag, random, { first, policy, tileValue, weights, rollouts = SEARCH.rollouts }) {
     const list = candidates(view, tileValue);
     if (list.length <= 1 || rollouts <= 0) return first;
     const key = JSON.stringify(first);
@@ -118,17 +186,20 @@ export function searchCommand(view, bag, random, { first, policy, tileValue, rol
         const tiles = shuffle([...sorted], random);
         const suns = shuffle([...pool], random);
         const seed = Math.floor(random() * 2 ** 32);
+        // ほかの人の打ち方は、回ごとに、見立ての割合で決める（どの手も同じ）
+        const pick = createRandom(seed ^ 0x5bd1e995);
+        const styles = weights.map((w, id) => (id === view.you ? null : sampleStyle(w, pick)));
         list.forEach((command, i) => {
             const game = imagine(view, tiles, suns);
             if (!game.applyCommand(view.you, command)) {
                 totals[i] = -Infinity;
                 return;
             }
-            playEpoch(game, policy, createRandom(seed));
+            playEpoch(game, policy, createRandom(seed), styles);
             totals[i] += outcome(game, view.you);
         });
     }
     let best = chosen;
     totals.forEach((total, i) => { if (total > totals[best]) best = i; });
-    return list[best];
+    return list[totals[best] - totals[chosen] > marginOf(weights, view.you, SEARCH) * times ? best : chosen];
 }

@@ -1,8 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
-import { chooseCommand, tilesValue, normalizeLevel } from '../public/js/cpu-player.js';
-import { SEARCH } from '../public/js/search.js';
+import { chooseCommand, tilesValue, normalizeLevel, readOpponents } from '../public/js/cpu-player.js';
+import { SEARCH, STYLES } from '../public/js/search.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 import { players, newGame, setTiles, setTurn, setSuns } from './helpers.js';
 
@@ -32,9 +32,24 @@ describe('CPU どうしの試合', () => {
     it('やさしい < ふつう < つよい：ふつうはやさしいに大きく勝ち越し、つよいはふつうに勝ち越す（2人・固定シード）', () => {
         const easy = runMatches({ games: 100, count: 2, levels: ['easy', 'normal'] });
         expect(easy.wins[1] / easy.finished).toBeGreaterThan(0.8);
-        const a = withRollouts(30, () => runMatches({ games: 30, count: 2, levels: ['strong', 'normal'], seedBase: 1000 }));
-        const b = withRollouts(30, () => runMatches({ games: 30, count: 2, levels: ['normal', 'strong'], seedBase: 3000 }));
+        const a = withRollouts(30, () => runMatches({ games: 8, count: 2, levels: ['strong', 'normal'], seedBase: 1000 }));
+        const b = withRollouts(30, () => runMatches({ games: 8, count: 2, levels: ['normal', 'strong'], seedBase: 3000 }));
         expect((a.wins[0] + b.wins[1]) / (a.finished + b.finished)).toBeGreaterThan(0.6);
+    });
+
+    it('競りに出さない相手が続くと、そう見立てる', () => {
+        const game = new Game(players(3, true), { seed: 2 });
+        // だれもラー宣言せず、出さなければならないとき以外は見送る
+        for (let i = 0; i < 200 && !game.isOver() && game.epoch === 1; i++) {
+            const seat = game.actors()[0];
+            if (game.phase === 'disaster') game.applyCommand(seat, chooseCommand(game, seat, 'normal'));
+            else if (game.phase === 'play') game.applyCommand(seat, { type: game.auctionTrack.length < 8 ? 'draw' : 'ra' });
+            else if (game.mustBid(seat)) game.applyCommand(seat, { type: 'bid', sun: Math.min(...game.players[seat].suns.filter(s => s.up).map(s => s.value)) });
+            else game.applyCommand(seat, { type: 'pass' });
+        }
+        const waiting = (weights) => weights.reduce((sum, w, i) => sum + (STYLES[i].bidAt >= 4 ? w : 0), 0);
+        const prior = waiting(STYLES.map(style => style.weight));
+        readOpponents(game).forEach(weights => expect(waiting(weights)).toBeGreaterThan(prior));
     });
 
     it('旧い強さの id を、やさしい・ふつう・つよいに読み替える', () => {

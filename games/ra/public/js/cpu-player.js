@@ -12,7 +12,10 @@
  * - 手番：トラックの価値が高く、競りに勝てそうならラー宣言する。神があり、値打ちの高いタイルがあれば神で取る。ほかは引く
  * - 災害：失って困らないタイル（同じ種類の余り、組にならないモニュメント）から捨てる
  * つよい：先読み（search.js）。手ごとに、時代の終わりまで両者を下の係数の判断で進めてみて、点の見込みの差が大きい手を選ぶ。
- *   打ってみる中の自分の判断は、2人は STRONG_TUNING、3人以上は人数ごとの係数 STRONG_BY_COUNT。相手は、ふつうの判断をするとみなす
+ *   打ってみる中の自分の判断は、2人は STRONG_TUNING、3人以上は人数ごとの係数 STRONG_BY_COUNT。
+ *   相手の打ち方は、この対局の記録から席ごとに見立てる（はじめは、ほとんどが「ふつう」）。打ってみる回ごとに、その割合で打ち方を選ぶ。
+ *   相手が「ふつう」に見えないほど、手早い判断の手から変えるのに大きい差を求める。
+ *   人の番をはさまずに CPU の手が続くときは、打ってみる回数を減らす（オンラインで待たせないように）
  * やさしい：ほとんど無作為。ほぼ引くだけで、ときどきラー宣言し、競りは当てずっぽうに入れる。1割だけ、ふつうの手を選ぶ
  */
 
@@ -20,7 +23,7 @@ import { createRandom } from './random.js';
 import { createGameView } from './game-view.js';
 import { TILES, CIVS, MONUMENTS, DISASTER_TARGETS, POINTS, AUCTION_MAX } from './data.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
-import { searchCommand } from './search.js';
+import { searchCommand, readStyles, SEARCH } from './search.js';
 
 export { CPU_LEVELS };
 
@@ -161,13 +164,30 @@ export function chooseCommand(game, seat, level = game.players[seat].cpuLevel ??
     const tuning = strongTuning(view.players.length);
     const first = decideView(view, rand, tuning);
     if (!first || view.phase === 'disaster') return first;
+    const rollouts = rolloutsFor(game);
+    if (rollouts <= 0) return first;
     return searchCommand(view, game.bag, rand, {
         first,
-        // 相手は、ふつうの判断をするとみなす
+        rollouts,
+        weights: readOpponents(game),
+        // 打ってみる中で「ふつう」とみなした相手と、自分の判断
         policy: (next, random) => decideView(next, random, next.you === view.you ? tuning : TUNING),
         tileValue: (tile) => tilesValue(view, view.you, [tile])
     });
 }
+
+// 人の番をはさまずに CPU の手が続くと、オンラインでは、人はその合計の時間を待つ。続いたら、打ってみる回数を減らす
+// （人が太陽駒を使い切ると、時代の終わりまで CPU だけで何十手も続く）。全員が CPU のときは減らさない
+function rolloutsFor(game) {
+    if (game.players.every(p => p.isCPU)) return SEARCH.rollouts;
+    let run = 0;
+    for (let i = game.commands.length - 1; i >= 0 && game.players[game.commands[i].playerId].isCPU; i--) run++;
+    if (run < 8) return SEARCH.rollouts;
+    return run < 24 ? SEARCH.rollouts * 0.4 : 0;
+}
+
+// この対局の記録から、席ごとの打ち方を見立てる（search.js の STYLES の割合）。ふつうと比べる手は、乱数を使わずに決める
+export const readOpponents = (game) => readStyles(game.persist(), (past) => decideView(past, () => 0.5, TUNING));
 
 // 係数 tuning の手早い判断で、ビューから手を決める
 function decideView(view, rand, tuning, easy = false) {
