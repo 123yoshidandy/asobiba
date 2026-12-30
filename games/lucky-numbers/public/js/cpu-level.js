@@ -1,13 +1,14 @@
 /**
  * CPU の強さ（ローカル対戦で選ぶ）
  * - ふつう：1手ごとに10% は、良い手を考えずに打つ（うっかり）。残りは cpu-player.js の戦略そのまま
- * - つよい：うっかりなしで、判断の境目（取る・置く・置けなくなる空きマス）の値が違う（TUNING）
+ * - つよい：うっかりなしで、strong-player.js の判断（庭の良さと、山札を混ぜ直した試し打ち）
  * - やさしい：1手ごとに85% は、良い手を考えずに打つ（山札を引くか、場のタイルを適当に取る・置ける所へ適当に置く・捨てる）。残りの15% だけふつうと同じ
  * 乱数はゲームのシードと手数から作るので、同じ局面では同じ手になる（「続きから」で再開しても変わらない）
  */
 
 import { validPlacements } from './game.js';
-import { chooseCpuCommand, isCpuTurn, TUNING } from './cpu-player.js';
+import { chooseCpuCommand, isCpuTurn } from './cpu-player.js';
+import { chooseStrongCommand } from './strong-player.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 import { createRandom } from './random.js';
 
@@ -49,7 +50,7 @@ export function chooseLeveledCommand(game, level = DEFAULT_LEVEL) {
             if (command) return command;
         }
     }
-    return chooseCpuCommand(game, level === 'strong' ? TUNING.strong : TUNING.normal);
+    return level === 'strong' ? chooseStrongCommand(game) : chooseCpuCommand(game);
 }
 
 // 強さ level の CPU の手を1つ進める

@@ -1,5 +1,5 @@
 /**
- * CPUの戦略
+ * CPUの戦略（ふつう・ヒント・うっかりしないときのやさしい。つよいは strong-player.js）
  * 庭の良さを点数にして、点数が一番上がる手を選ぶ。山札の中身は見ない（持っているタイルと場だけを使う）
  * - 置いたタイルは、そのマスの「目安の数字」（左上が1、右下が20になるように並べたもの）に近いほど良い
  * - 空いたマスは、まだ置ける数字が多いほど良い。置ける数字がなくなったマスは大きく減点する
@@ -12,11 +12,8 @@ const DEAD_CELL_PENALTY = 8;   // 何も置けなくなった空きマス
 const TAKE_THRESHOLD = 3;      // 場のタイルを取るのは、これ以上良くなるとき（山札を引く期待値の代わり）
 const PLACE_THRESHOLD = 0.5;   // 引いたタイルを置くのは、これ以上良くなるとき
 
-// 判断の調整値（ふつう・つよい。やさしいは cpu-level.js）
-export const TUNING = {
-    normal: { take: TAKE_THRESHOLD, place: PLACE_THRESHOLD, dead: DEAD_CELL_PENALTY },
-    strong: { take: 2.5, place: 0, dead: 4 } // 場のタイルを取る・引いたタイルを置く境目を少し下げる
-};
+// 判断の調整値
+export const TUNING = { take: TAKE_THRESHOLD, place: PLACE_THRESHOLD, dead: DEAD_CELL_PENALTY };
 
 const target = (row, col) => 1 + (row + col) * (MAX_NUMBER - 1) / (2 * (SIZE - 1));
 
@@ -55,7 +52,7 @@ export function bestPlacement(garden, number, dead = DEAD_CELL_PENALTY) {
 }
 
 // 今の手番のCPUが次に送る操作
-export function chooseCpuCommand(game, tuning = TUNING.normal) {
+export function chooseCpuCommand(game, tuning = TUNING) {
     const { garden } = game.getCurrentPlayer();
 
     if (game.holding) {

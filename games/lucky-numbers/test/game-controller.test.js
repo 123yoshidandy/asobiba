@@ -102,7 +102,8 @@ describe('CPU の強さ', () => {
     });
 
     it.each(['easy', 'normal', 'strong'])('%s の CPU だけで最後まで進む', (level) => {
-        for (let seed = 1; seed <= 20; seed++) {
+        const games = level === 'strong' ? 4 : 20; // つよいは試し打ちをするので、局数を減らす
+        for (let seed = 1; seed <= games; seed++) {
             const game = new Game([1, 2, 3].map(i => ({ name: `CPU${i}`, isCPU: true })), { seed });
             let steps = 0;
             while (game.phase === 'play' && steps < 2000) {
@@ -117,7 +118,7 @@ describe('CPU の強さ', () => {
         const a = runMatches({ games: 200, levels: ['normal', 'easy'] });
         expect(a.wins[0] / a.finished).toBeGreaterThan(0.95);
         // 2人戦。ふつう同士なら5割
-        const b = runMatches({ games: 200, levels: ['strong', 'normal'] });
+        const b = runMatches({ games: 40, levels: ['strong', 'normal'] });
         expect(b.wins[0] / b.finished).toBeGreaterThan(0.6);
     });
 
