@@ -14,13 +14,15 @@
  * - やさしい：始めたばかりの人のような打ち方。動きの記録を見ず、決して降りない。相手の札が強くて分が悪いときほど、
  *   半分は強気に大きく上げる（強いはずのときは、上げない）
  * - ふつう：動きの記録を、半分の重みで使う。コール・フォールド・レイズを、ポットオッズと比べて選ぶ。ブラフと罠はしない
- * - つよい：動きの記録を全部使う。強いと読んだときは大きく賭けて稼ぎ、ときどきブラフも打つ。自分が降りられる安い賭けには付き合う
+ * - つよい：動きの記録を全部使う。打てる手ごとに、ほかの人が「ふつう」のように動くと見てラウンドの終わりまで読み（search.js）、
+ *   残りのラウンドとチップの差から、最後に勝つ見込みがいちばん高くなる手を選ぶ。4人で強気な相手がいるときは、チップの増減をより重く見る
  * - ヒント：つよいと同じ読み方で、ブラフだけを抜いた、いちばん堅い手（選んだ強さには左右されない）
  */
 
-import { COPIES, RANK_COUNT, power } from './game.js';
+import { COPIES, RANK_COUNT, MAX_PLAYERS, power } from './game.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
+import { bestByRollout } from './search.js';
 
 export const PROFILES = {
     // lowAt：勝つ見込みがこれより低いと、bluff の割合で、ポットの size 倍を上げる
@@ -28,9 +30,8 @@ export const PROFILES = {
     normal: {
         kind: 'odds', evidence: 0.3, noise: 0.1, margin: 0.04, valueEdge: 0.72, raiseEdge: 0.85, betFreq: 0.7, raiseFreq: 0.55, bluff: 0, trap: 0
     },
-    strong: {
-        kind: 'odds', evidence: 1, model: 'modeled', noise: 0, margin: 0, valueEdge: 0.6, raiseEdge: 0.8, betFreq: 1, raiseFreq: 0.8, bluff: 0.05, trap: 0.1
-    },
+    // spread：チップの差を勝つ見込みに直すときの幅（大きいほど、チップの増減をそのまま比べる）。wary：4人で、強気な相手がいるときに広げる分
+    strong: { kind: 'search', evidence: 1, model: 'modeled', noise: 0, spread: 3, raises: [0.5, 1, 2], wary: 3 },
     // ヒントは、つよいから、ブラフと罠（ばくちの手）を抜いたもの
     hint: {
         kind: 'odds', evidence: 1, model: 'modeled', noise: 0, margin: 0, valueEdge: 0.6, raiseEdge: 0.8, betFreq: 1, raiseFreq: 1, bluff: 0, trap: 0
@@ -258,7 +259,86 @@ function decideRandom(game, seat, profile, random) {
     return { command: raiseCommand(lim, game.currentBet + Math.max(lim.minTo - game.currentBet, game.potTotal() * 0.5)), equity: 0, post: null, note: '' };
 }
 
+// ほかの人の打ち方が、どれだけ強気か（0〜1）。この対局でここまでの操作の記録（全員に見える情報）だけから、勝負に残っている相手のうち一番の人で決める
+// 誰も賭けていないときに賭けた割合が高いか、賭けられても降りないほど、強気と見る。数が少ないうちは「ふつう」の割合に寄せる
+export function wildness(game, seat) {
+    const seats = game.players.map(() => ({ open: 0, bet: 0, facing: 0, fold: 0 }));
+    let betting = false;
+    for (const { playerId, command: { type } } of game.commands) {
+        if (type === 'ready') betting = false; // ラウンドの区切り
+        if (type === 'ready' || type === 'timeout') continue;
+        const n = seats[playerId];
+        const aggressive = type === 'raise' || type === 'allin';
+        if (type === 'check' || (aggressive && !betting)) {
+            n.open++;
+            if (aggressive) n.bet++;
+        } else {
+            n.facing++;
+            if (type === 'fold') n.fold++;
+        }
+        if (aggressive) betting = true;
+    }
+    return Math.max(0, ...seats.map((n, id) => {
+        if (id === seat || game.players[id].out) return 0;
+        const bet = (n.bet + 3 * 0.12) / (n.open + 3);
+        const fold = (n.fold + 3 * 0.48) / (n.facing + 3);
+        return clamp(Math.max((bet - 0.15) / 0.15, (0.4 - fold) / 0.2), 0, 1);
+    }));
+}
+
+// つよい：打てる手ごとに、ラウンドの終わりまで読んで選ぶ（search.js）
+function decideSearch(game, seat, profile, random) {
+    const a = analyze(game, seat, profile, random);
+    const { lim, equity, pot, post } = a;
+    const candidates = lim.toCall > 0 ? [{ type: 'fold' }, { type: 'call' }] : [{ type: 'check' }];
+    if (lim.canRaise) {
+        const sized = [lim.minTo, ...profile.raises.map(f => raiseCommand(lim, game.currentBet + (pot + lim.toCall) * f).amount)];
+        [...new Set(sized)].forEach(amount => { if (amount && amount < lim.maxTo) candidates.push({ type: 'raise', amount }); });
+        candidates.push({ type: 'allin' });
+    }
+    // 4人で強気な相手がいると、生き残りを重く見すぎて降りすぎるので、チップの増減をそのまま比べる方へ寄せる
+    const spread = profile.spread + (game.players.length === MAX_PLAYERS ? profile.wary * wildness(game, seat) : 0);
+    const best = bestByRollout(game, seat, post, candidates, { others: normalMoves, mine: plainMove, spread });
+    return { command: candidates[best], equity, post, note: '' };
+}
+
+// 読みの中で、ほかの人がしそうな動きと割合（「ふつう」の決め方を、気まぐれの幅を割合にして写したもの）
+function normalMoves(game, seat) {
+    const model = PROFILES.normal;
+    const { equity } = analyzeObservation(game.observe(seat), model.evidence);
+    const lim = game.limits(seat);
+    const pot = game.potTotal();
+    const spread = model.noise;
+    const reach = (threshold) => clamp((equity + spread - threshold) / (2 * spread), 0, 1);
+    if (lim.toCall === 0) {
+        const bet = lim.canRaise ? reach(model.valueEdge) * model.betFreq : 0;
+        const frac = equity >= 0.9 ? 0.8 : equity >= 0.75 ? 0.6 : 0.45;
+        return [[{ type: 'check' }, 1 - bet], [raiseCommand(lim, pot * frac), bet]];
+    }
+    const need = lim.toCall / (pot + lim.toCall) + model.margin;
+    let stay = reach(need);
+    const raise = lim.canRaise ? reach(Math.max(need, model.raiseEdge)) * model.raiseFreq : 0;
+    let call = stay - raise;
+    if (lim.toCall <= game.ante && lim.toCall <= pot * 0.1) {
+        const cheap = reach(need * 0.7) - stay; // 安く見られるときは、少し分が悪くても付き合う
+        call += cheap;
+        stay += cheap;
+    }
+    const moves = [[{ type: 'fold' }, 1 - stay], [{ type: 'call' }, call]];
+    if (raise > 0) moves.push([raiseCommand(lim, game.currentBet + Math.max(game.minRaise, (pot + lim.toCall) * 0.7)), raise]);
+    return moves;
+}
+
+// 読みの中の自分：見えている札と動きから読んで、コールかフォールド
+function plainMove(game, seat) {
+    const lim = game.limits(seat);
+    if (lim.toCall === 0) return { type: 'check' };
+    const { equity } = analyzeObservation(game.observe(seat), 1);
+    return equity >= lim.toCall / (game.potTotal() + lim.toCall) ? { type: 'call' } : { type: 'fold' };
+}
+
 function decide(game, seat, profile, random) {
+    if (profile.kind === 'search') return decideSearch(game, seat, profile, random);
     if (profile.kind === 'random') return decideRandom(game, seat, profile, random);
     if (profile.kind === 'poor') return decidePoor(game, seat, profile, random);
     return decideOdds(game, seat, profile, random);

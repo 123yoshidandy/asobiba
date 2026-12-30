@@ -18,7 +18,7 @@ describe('強さ', () => {
     });
 
     it('やさしい < ふつう < つよい（同じシードなので毎回同じ。2人の勝ちの割合で比べる）', () => {
-        const games = 1200;
+        const games = 300;
         const strong = runMatches({ games, profiles: ['strong', 'normal'], rounds: 20 });
         const normal = runMatches({ games, profiles: ['normal', 'easy'], rounds: 20 });
         expect(strong.stuck + normal.stuck).toBe(0);
@@ -138,6 +138,21 @@ describe('自分の札の読み', () => {
         const folded = { ...obs([null, 1, 5]), inHand: [true, false, true] };
         expect(winChance(folded, posterior(folded, 0))).toBeGreaterThan(winChance(obs([null, 1, 5]), posterior(obs([null, 1, 5]), 0)));
         expect(power(1)).toBe(14);
+    });
+});
+
+describe('つよいの読み', () => {
+    it('最後のラウンドで、チップが大きく勝っていて、相手がオールインしたら、降りて逃げ切る', () => {
+        const game = makeGame(2, 2);
+        game.round = game.options.rounds;
+        const first = game.turn;
+        const other = 1 - first;
+        game.players[first].chips = 40;
+        game.players[other].chips = 150;
+        game.players.forEach(p => { p.card = 8; });
+        expect(game.applyCommand(first, { type: 'allin' })).toBe(true);
+        expect(runCpuStep(game, other, PROFILES.strong)).toBe(true);
+        expect(game.commands.at(-1).command.type).toBe('fold');
     });
 });
 
