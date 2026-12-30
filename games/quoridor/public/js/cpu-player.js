@@ -7,20 +7,21 @@
  * - ふつう：次の手番の人の応手まで2手を読む（応手は、その人にとって一番良い手とみなす）。ときどき見落とす
  *   （壁を置かず、次の人がすぐ勝てない所へ駒を無作為に動かす。自分がすぐ勝てるときは勝つ。ヒントは見落とさない）
  *   やさしい：85% は通る手からでたらめに選び、残りの15% だけ自分の1手を読んで選ぶ
- *   つよい：ふつうと同じ2手読みで、揺れをなくし、残りの壁の値打ちを高めに見る
+ *   つよい：2人は strong-player.js の3手の読み合い。4人は、ふつうと同じ2手読みで、揺れをなくし、残りの壁の値打ちを高めに見る
  * - どれも（でたらめに選ぶときを除いて）、すぐ勝てる手は見逃さない。前に出た局面へ戻る手は少し下げる
  * - 打ち切りは時間ではなく、読む応手の数（NODE_LIMIT）で決める（端末の速さで手が変わらないように）。時間（TIME_LIMIT_MS）は長めの安全弁だけ
  */
 
 import { legalActions, applyAction, pawnMoves, wallReason, paths, distances, xOf, yOf, sizeOf, positionKey } from './rules.js';
 import { createRandom } from './random.js';
+import { chooseStrongCommand } from './strong-player.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
     easy: { depth: 1, noise: 1.2, sloppy: 0.3, wallValue: 1.1, randomRate: 0.85 },
     // slip：壁を置かず、次の人がすぐ勝てない所へ駒を無作為に動かす割合
     normal: { depth: 2, noise: 0.3, sloppy: 0, wallValue: 0.45, slip: 0.12 },
-    strong: { depth: 2, noise: 0, sloppy: 0, wallValue: 1.4 }, // 壁をよく使い、残りの壁を持つ値打ちを高く見る
+    strong: { depth: 2, noise: 0, sloppy: 0, wallValue: 1.4, search: true }, // search：2人戦は strong-player.js で読む。ほかの値は4人戦で使う
     random: { random: true } // 通る手からでたらめに選ぶ（強さを測る比較用）
 };
 
@@ -161,6 +162,7 @@ export function chooseCpuCommand(game, seat = game.current, profile = PROFILES.n
     if (actions.length === 1) return actions[0];
     const random = cpuRandom(game, seat);
     if (profile.random || (profile.randomRate && random() < profile.randomRate)) return actions[Math.floor(random() * actions.length)];
+    if (profile.search && game.players.length === 2) return chooseStrongCommand(game);
     const scored = scoreActions(state, profile);
     // すぐ勝てる手は必ず選ぶ
     const winning = scored.find(x => x.next.result?.winner === seat);

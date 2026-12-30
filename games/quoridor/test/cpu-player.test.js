@@ -125,6 +125,23 @@ describe('CPU', () => {
         expect(r.wins[1]).toBeLessThanOrEqual(3);
     });
 
+    it.each(['small', 'standard', 'large'])('つよいの2人戦（%s）：でたらめに打った途中の局面でも、必ず通る手を返す', (board) => {
+        const game = new Game([{ name: 'a', isCPU: true }, { name: 'b', isCPU: true }], { seed: 5, board });
+        for (let i = 0; i < 40 && !game.isOver(); i++) {
+            const command = chooseCpuCommand(game, game.current, PROFILES.strong);
+            expect(game.legalActions().map(actionKey)).toContain(actionKey(command));
+            expect(runCpuStep(game, game.current, PROFILES.random)).toBe(true);
+        }
+    });
+
+    it('つよいの2人戦は、どの広さの盤でも、同士の対局が終わる', () => {
+        for (const board of ['small', 'standard', 'large']) {
+            const game = new Game([{ name: 'a', isCPU: true }, { name: 'b', isCPU: true }], { seed: 3, board });
+            for (let i = 0; i < 400 && !game.isOver(); i++) expect(runCpuStep(game, game.current, PROFILES.strong)).toBe(true);
+            expect(game.isOver(), board).toBe(true);
+        }
+    });
+
     it('normalizeLevel：旧い id を読み替える', () => {
         expect(['hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong']);
         expect(['practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy']);
