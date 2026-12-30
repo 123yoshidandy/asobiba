@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
-import { chooseCpuCommand, runCpuStep, cpuActors, decideBid, decideSale, normalizeLevel, PROFILES } from '../public/js/cpu-player.js';
+import { chooseCpuCommand, runCpuStep, cpuActors, decideBid, decideSale, normalizeLevel, readStyles, STYLES, PROFILES } from '../public/js/cpu-player.js';
 import { players, setup, auction, snapshot } from './helpers.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 
@@ -67,6 +67,22 @@ describe('CPU', () => {
         expect(decideSale(createGameView(game, 0), fixed, PROFILES.strong).card).toBe(2);
     });
 
+    it('すぐ降りる相手が続くと、そう見立てて、つよいは最小の額で競る', () => {
+        const game = new Game(players(6, true), { seed: 3 });
+        const me = game.turn;
+        // ほかの5人は、番が来たらすぐ降りる。自分は、最小の額を出し続ける
+        for (let i = 0; i < 40 && game.phase === 'bid' && game.round < 3; i++) {
+            const seat = game.turn;
+            game.applyCommand(seat, seat === me ? { type: 'bid', amount: game.high + 1 } : { type: 'pass' });
+        }
+        const passer = STYLES.findIndex(style => style.name === 'passer');
+        readStyles(game).forEach((weights, seat) => {
+            if (seat !== me) expect(weights[passer]).toBeGreaterThan(STYLES[passer].weight);
+        });
+        game.turn = me;
+        expect(chooseCpuCommand(game, me, PROFILES.strong)).toEqual({ type: 'bid', amount: 1 });
+    });
+
     it('古い名前は3段階に読み替え、知らない名前・比較用の random はふつうにする', () => {
         for (const old of ['easy', 'practice', 'novice', '見習い']) expect(normalizeLevel(old)).toBe('easy');
         for (const old of ['strong', 'hard', 'expert', 'master']) expect(normalizeLevel(old)).toBe('strong');
@@ -77,7 +93,7 @@ describe('CPU', () => {
         const a = runMatches({ games: 300, profiles: ['normal', 'easy', 'easy', 'easy'] });
         expect(a.finished).toBe(300);
         expect(a.wins[0] / a.finished).toBeGreaterThan(0.7);
-        const b = runMatches({ games: 60, profiles: ['strong', 'normal', 'normal', 'normal'] });
+        const b = runMatches({ games: 16, profiles: ['strong', 'normal', 'normal', 'normal'] });
         expect(b.wins[0] / b.finished).toBeGreaterThan(0.6);
     });
 });

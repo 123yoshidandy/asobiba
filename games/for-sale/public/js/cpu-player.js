@@ -8,8 +8,10 @@
  *   その順位でもらえそうな小切手から、その物件を後に残したときの値打ちを引いた分が、一番大きい物件を出す
  * - easy（やさしい）は、1割ほどだけふつうの手を打ち、あとは打てる手（降りる・上げる額・売る物件）からでたらめに選ぶ
  * - normal（ふつう）は、上の見積もりに揺れと、ときどきの誤りを混ぜる（強すぎないように）
- * - strong（つよい）は、打てる手ごとに、ゲームの終わりまで全員がふつうの打ち方で試し打ちして、点差と勝ちの多い手を選ぶ。
- *   試し打ちでは、まだ出ていない物件と小切手を、残りの中身から混ぜ直して配る（本当の並びと、ゲームの乱数は使わない）。ほかの人が後半に出す札は見ずに、ふつうの打ち方で決め直す
+ * - strong（つよい）は、打てる手ごとに、ゲームの終わりまで試し打ちして、点差と勝ちの多い手を選ぶ。
+ *   試し打ちでは、まだ出ていない物件と小切手を、残りの中身から混ぜ直して配る（本当の並びと、ゲームの乱数は使わない）。ほかの人が後半に出す札は見ずに、決め直す
+ *   ほかの人の打ち方は、この対局でここまでに見えた競りと売りから、席ごとに見立てる（readStyles・readSellers。はじめは、ほとんどが「ふつう」）。
+ *   試し打ちの回ごとに、見立ての割合で打ち方を選ぶ。競りは、相手が「ふつう」に見えないほど、試し打ちをしない決め方の手を重く見る
  * - random（強さを測る比較用。画面では選べない）は、でたらめに選ぶ
  */
 
@@ -23,7 +25,8 @@ export const PROFILES = {
     easy: { greed: 0.8, noise: 1.5, jump: 0.1, sellNoise: 1.5, careless: 0.08, sensible: 0.12 },
     normal: { greed: 0.8, noise: 1.5, jump: 0.1, sellNoise: 1.5, careless: 0.08 },
     // samples：山を混ぜ直して試し打ちする回数。budget：試し打ちで打つ手の数の上限（超えたら、そこまでの回で決める）。win：勝った回の加点
-    strong: { greed: 0.74, noise: 0, jump: 0, sellNoise: 0, careless: 0, samples: 30, budget: 20000, win: 10 },
+    // margin・wary：競りで、試し打ちをしない決め方の手より、1回あたりこの点以上よくなければ、その手を選ぶ（wary は、相手が「ふつう」に見えないほど足す分）
+    strong: { greed: 0.74, noise: 0, jump: 0, sellNoise: 0, careless: 0, samples: 30, budget: 20000, win: 10, margin: 4, wary: 15 },
     random: { random: true } // でたらめに選ぶ（強さを測る比較用）
 };
 
@@ -89,8 +92,123 @@ function imagine(game, random) {
     return copy;
 }
 
-// 試し打ちの中で、seat がふつうの打ち方で選ぶ手
-function rolloutCommand(copy, seat, random) {
+// ---- 競り方の見立て ----
+
+// 試し打ちの相手の競り方。greed：値打ちの差の何倍まで上げるか。weight：何も見ていないうちの割合
+export const STYLES = [
+    { name: 'usual', weight: 0.7, greed: 0.8 },   // ふつうの打ち方
+    { name: 'careful', weight: 0.08, greed: 0.4 }, // 値打ちの半分ほどで降りる
+    { name: 'passer', weight: 0.08 },              // すぐ降りる
+    { name: 'jumper', weight: 0.07 },              // 最初に一気に吊り上げ、あとは降りる
+    { name: 'pusher', weight: 0.07 }               // コインがあるかぎり上げる
+];
+
+// その競り方の人が、今の場で競る額（降りるなら 0）
+function styleBid(style, { open, high, min, coins }, random) {
+    let amount = 0;
+    if (style.name === 'jumper') amount = high === 0 ? Math.floor(coins / 3) : 0;
+    else if (style.name === 'pusher') amount = min <= coins * 0.6 ? min : 0;
+    else if (style.greed) amount = min <= (worth(open.at(-1)) - worth(open[0])) * style.greed + (random() * 2 - 1) * PROFILES.normal.noise ? min : 0;
+    return amount >= min && amount <= coins ? amount : 0;
+}
+
+// その競り方の人が、この選び方（amount。降りたら 0）をする確からしさ
+function likelihood(style, spot, amount) {
+    if (style.greed) {
+        const limit = (worth(spot.open.at(-1)) - worth(spot.open[0])) * style.greed;
+        const noise = PROFILES.normal.noise;
+        const stay = spot.min > spot.coins ? 0 : Math.min(1, Math.max(0, (limit + noise - spot.min) / (2 * noise)));
+        const p = amount === 0 ? 1 - stay : amount <= spot.min + 1 ? stay : stay * 0.05;
+        return 0.05 + 0.95 * p;
+    }
+    const expected = styleBid(style, spot, () => 0.5);
+    const close = style.name === 'jumper' ? Math.abs(amount - expected) <= 1 && (amount > 0) === (expected > 0) : amount === expected;
+    return close ? 0.9 : 0.1;
+}
+
+// 売りの札の出し方。weight：何も見ていないうちの割合
+export const SELLERS = [
+    { name: 'usual', weight: 0.82 }, // ふつうの打ち方
+    { name: 'top', weight: 0.06 },   // 高い物件から出す
+    { name: 'bottom', weight: 0.06 }, // 安い物件から出す
+    { name: 'any', weight: 0.06 }    // 気ままに出す
+];
+
+const styleSale = (style, hand, random) => (style.name === 'top' ? Math.max(...hand)
+    : style.name === 'bottom' ? Math.min(...hand) : hand[Math.floor(random() * hand.length)]);
+
+// この対局でここまでの売り（公開された出し方）から、席ごとに、どの出し方らしいかの割合を出す
+export function readSellers(game) {
+    const weights = game.players.map(() => SELLERS.map(style => style.weight));
+    let checkMarket = null;
+    for (const event of game.events) {
+        if (event.type === 'checks') checkMarket = event.checks;
+        if (event.type !== 'sale' || !checkMarket) continue;
+        // 出す前の様子を、公開された結果から戻す
+        const players = event.state.players.map((p) => {
+            const play = event.plays.find(x => x.seat === p.id);
+            const checks = [...p.checks];
+            checks.splice(checks.lastIndexOf(play.check), 1);
+            return { id: p.id, hand: [...p.hand, play.card].sort((a, b) => a - b), checks };
+        });
+        for (const { seat, card } of event.plays) {
+            const hand = players[seat].hand;
+            if (hand.length < 2) continue;
+            const usual = decideSale({ you: seat, checkMarket, players }, () => 0.5, { sellNoise: 0, careless: 0 }).card;
+            const chance = {
+                usual: card === usual ? 0.7 : 0.3 / (hand.length - 1),
+                top: card === hand.at(-1) ? 0.9 : 0.1 / (hand.length - 1),
+                bottom: card === hand[0] ? 0.9 : 0.1 / (hand.length - 1),
+                any: 1 / hand.length
+            };
+            const next = SELLERS.map((style, i) => weights[seat][i] * chance[style.name]);
+            const total = next.reduce((a, b) => a + b, 0);
+            weights[seat] = next.map(w => w / total);
+        }
+    }
+    return weights;
+}
+
+// この対局でここまでの競り（全員に見える出来事だけ）から、席ごとに、どの競り方らしいかの割合を出す
+export function readStyles(game) {
+    const weights = game.players.map(() => STYLES.map(style => style.weight));
+    const see = (seat, spot, amount) => {
+        const next = STYLES.map((style, i) => weights[seat][i] * likelihood(style, spot, amount));
+        const total = next.reduce((a, b) => a + b, 0);
+        weights[seat] = next.map(w => w / total);
+    };
+    let open = null;
+    let high = 0;
+    for (const event of game.events) {
+        if (event.type === 'auction') {
+            open = [...event.cards];
+            high = 0;
+        } else if (open && (event.type === 'bid' || event.type === 'pass')) {
+            const player = event.state.players[event.seat];
+            const coins = player.coins + (event.paid ?? 0);
+            see(event.seat, { open, high, min: high + 1, coins }, event.type === 'bid' ? event.amount : 0);
+            if (event.type === 'bid') high = event.amount;
+            else open = open.slice(1);
+        }
+    }
+    return weights;
+}
+
+function sampleStyle(styles, weights, random) {
+    let left = random();
+    const i = weights.findIndex(w => (left -= w) < 0);
+    return styles[i < 0 ? 0 : i];
+}
+
+// 試し打ちの中で、seat が選ぶ手。競りは、style があれば、その競り方で
+function rolloutCommand(copy, seat, random, style) {
+    if (style && style.name !== 'usual' && copy.phase === 'sell') return { type: 'sell', card: styleSale(style, copy.players[seat].hand, random) };
+    if (style && style.name !== 'usual') {
+        const player = copy.players[seat];
+        const open = copy.market.filter(m => m.takenBy === null).map(m => m.card);
+        const amount = styleBid(style, { open, high: copy.high, min: copy.high + 1, coins: player.coins }, random);
+        return amount ? { type: 'bid', amount } : { type: 'pass' };
+    }
     const view = {
         you: seat, phase: copy.phase, market: copy.market, checkMarket: copy.checkMarket, players: copy.players,
         options: copy.phase === 'bid' ? { range: copy.bidRange(seat) } : null
@@ -99,22 +217,29 @@ function rolloutCommand(copy, seat, random) {
 }
 
 // seat が command を打って終わりまで進める。打った手の数を返す
-function playOut(copy, seat, command, random) {
+function playOut(copy, seat, command, random, styles, sellers) {
     let steps = 1;
     // 後半は、ほかの人の札を、こちらの札を知らない形で先に決める
     const others = copy.phase === 'sell'
-        ? copy.players.filter(p => p.id !== seat).map(p => [p.id, rolloutCommand(copy, p.id, random)])
+        ? copy.players.filter(p => p.id !== seat).map(p => [p.id, rolloutCommand(copy, p.id, random, sellers?.[p.id])])
         : [];
     copy.applyCommand(seat, command);
     others.forEach(([id, chosen]) => copy.applyCommand(id, chosen));
     while (!copy.isOver() && steps < 500) {
         const actors = copy.actors();
-        const chosen = actors.map(id => [id, rolloutCommand(copy, id, random)]);
+        const chosen = actors.map(id => [id, rolloutCommand(copy, id, random, (copy.phase === 'bid' ? styles : sellers)?.[id])]);
         chosen.forEach(([id, next]) => copy.applyCommand(id, next));
         steps += chosen.length;
         copy.commands.length = 0;
     }
     return steps;
+}
+
+// 相手が「ふつう」に見えないほど、読みより前の決め方を重く見る
+function marginOf(profile, weights, seat) {
+    const others = weights.filter((_, id) => id !== seat);
+    const usual = others.reduce((sum, w) => sum + w[0], 0) / others.length;
+    return profile.margin + (profile.wary ?? 0) * Math.max(0, 1 - usual / STYLES[0].weight);
 }
 
 function searchCommand(game, seat, profile) {
@@ -127,23 +252,39 @@ function searchCommand(game, seat, profile) {
         list = game.players[seat].hand.map(card => ({ type: 'sell', card }));
     }
     if (list.length < 2) return list[0];
+    let plain = -1;
+    if (game.phase === 'bid') {
+        // 競りは、試し打ちをしない決め方の手も候補に入れる
+        const move = decideBid(createGameView(game, seat, { since: game.logTotal, events: false }), () => 0.5, profile);
+        plain = list.findIndex(c => c.type === move.type && c.amount === move.amount);
+        if (plain < 0) plain = list.push(move) - 1;
+    }
     // 乱数の種は、見えている情報から作る
     const seeds = createRandom(hashSeed(`${seat}|${game.phase}|${game.round}|${game.turn}|${game.high}|${game.players.map(p => `${p.coins}:${p.hand}`).join('/')}`));
     const totals = list.map(() => 0);
+    const weights = game.phase === 'bid' ? readStyles(game) : null;
+    const sales = game.phase === 'sell' ? readSellers(game) : null;
     let steps = 0;
+    let rounds = 0;
     for (let k = 0; k < profile.samples && steps < profile.budget; k++) {
+        rounds++;
         const seed = Math.floor(seeds() * 2 ** 32);
+        // 相手の競り方は、回ごとに、見立ての割合で決める（どの候補も同じ）
+        const pick = createRandom(seed ^ 0x5bd1e995);
+        const styles = game.phase === 'bid' ? weights.map((w, id) => (id === seat ? null : sampleStyle(STYLES, w, pick))) : null;
+        const sellers = sales?.map((w, id) => (id === seat ? null : sampleStyle(SELLERS, w, pick)));
         list.forEach((command, i) => {
             // どの候補も、同じ配り・同じ乱数で比べる
             const random = createRandom(seed);
             const copy = imagine(game, random);
-            steps += playOut(copy, seat, command, random);
+            steps += playOut(copy, seat, command, random, styles, sellers);
             const results = copy.results();
             const rival = Math.max(...results.filter(r => r.seat !== seat).map(r => r.score));
             totals[i] += results[seat].score - rival + (copy.winners[0] === seat ? profile.win : 0);
         });
     }
-    return list[totals.indexOf(Math.max(...totals))];
+    const best = totals.indexOf(Math.max(...totals));
+    return list[plain >= 0 && totals[best] - totals[plain] <= marginOf(profile, weights, seat) * rounds ? plain : best];
 }
 
 // ---- 判断 ----
