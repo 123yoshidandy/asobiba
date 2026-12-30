@@ -3,16 +3,32 @@ import Game, { handPoints, groupShape } from '../public/js/game.js';
 import { PROFILES, LEVELS, normalizeLevel, chooseCpuCommand, runCpuStep, suggest } from '../public/js/cpu-player.js';
 import { createGameView } from '../public/js/game-view.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
+import { P, chooseStrongCommand } from '../public/js/strong-player.js';
+import { createRandom } from '../public/js/random.js';
 import { makeGame, setup, snapshot } from './helpers.js';
+
+// 長い対局は、つよいの試し打ちを減らして確かめる（テスト1件を手元で数秒に収める）
+function withFewPlayouts(run) {
+    const budget = P.budget;
+    P.budget = budget.map(n => n / 5);
+    try {
+        run();
+    } finally {
+        P.budget = budget;
+    }
+}
 
 describe('CPU', () => {
     it('どの強さも、2〜5人の全員 CPU で最後まで進む（止まらない）', () => {
-        for (const level of ['easy', 'normal', 'strong', 'random']) {
-            for (const count of [2, 3, 5]) {
-                const result = runMatches({ games: 3, profiles: Array(count).fill(level), target: 50 });
-                expect(result.stuck, `${level} ${count}人`).toBe(0);
+        withFewPlayouts(() => {
+            for (const level of ['easy', 'normal', 'strong', 'random']) {
+                for (const count of [2, 3, 5]) {
+                    const games = level === 'strong' ? 1 : 3; // つよいは試し打ちをするので、局数を減らす
+                    const result = runMatches({ games, profiles: Array(count).fill(level), target: 50 });
+                    expect(result.stuck, `${level} ${count}人`).toBe(0);
+                }
             }
-        }
+        });
     });
 
     it('選ぶのは見えている情報だけ：相手の手札と山札を入れ替えても、同じ手を選ぶ', () => {
@@ -109,9 +125,35 @@ describe('CPU', () => {
         const e = runMatches({ games: 24, profiles: ['normal', 'easy'], target: 50 });
         expect(e.stuck).toBe(0);
         expect(e.wins[0]).toBeGreaterThan(e.wins[1]);
-        const s = runMatches({ games: 120, profiles: ['strong', 'normal'], target: 100 });
-        expect(s.stuck).toBe(0);
-        expect(s.wins[0]).toBeGreaterThan(s.wins[1]);
+        withFewPlayouts(() => {
+            const s = runMatches({ games: 12, profiles: ['strong', 'normal'], target: 50 });
+            expect(s.stuck).toBe(0);
+            expect(s.wins[0]).toBeGreaterThan(s.wins[1]);
+        });
+    });
+
+    it('つよい：でたらめに打った途中の局面（引く前に引き継いだときも）で、必ず通る手を返す', () => {
+        const game = makeGame(5, { count: 3, target: 50 });
+        for (let i = 0; i < 60 && !game.isOver(); i++) {
+            const seat = game.turn;
+            const copy = Game.replay(game.players, game.options, game.commands);
+            const command = chooseCpuCommand(copy, seat, PROFILES.strong);
+            expect(copy.applyCommand(seat, command), copy.lastError).toBe(true);
+            expect(runCpuStep(game, seat, PROFILES.random)).toBe(true);
+        }
+    });
+
+    it('つよい：ラウンドが長引いたら、山札から引く（同じ捨て札の取り合いが終わらなくなるのを防ぐ）', () => {
+        const game = makeGame(5, { count: 2 });
+        runCpuStep(game, game.turn, PROFILES.normal);
+        expect(game.phase).toBe('draw');
+        const view = createGameView(game, game.turn);
+        // 直前に捨てられたのがジョーカーなら、ふだんはそれを拾う
+        view.pickable = ['X1'];
+        view.pileCards = ['X1', ...view.top];
+        expect(chooseStrongCommand(view, createRandom(1))).toEqual({ type: 'draw', from: 'discard', card: 'X1' });
+        view.players[view.you].thrown = Array(P.stale).fill('KS');
+        expect(chooseStrongCommand(view, createRandom(1))).toEqual({ type: 'draw', from: 'stock' });
     });
 
     it('ビューから、相手の手札と山札の中身は漏れない', () => {

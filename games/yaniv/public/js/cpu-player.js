@@ -6,20 +6,21 @@
  * - easy（やさしい）：ほとんど（97%）は、捨てられる形をでたらめに選び、山札から引く。ヤニブは、できても3回に1回ほどしかしない
  * - normal（ふつう）：「捨てて、引いたあとの手札の点」が最も低くなる組み合わせを選ぶ（まとめて捨てられる形が残る手札を、少し好む）。
  *   山札から引く札の点は、デッキ全体の平均で見積もる。ヤニブは、7点以下になったらいつでも宣言する。ときどき（5%）でたらめに捨てる
- * - strong（つよい）：見えていない札（山札と相手の手札）の平均で、山札から引く札の点を見積もる。次の人に引かれると得をさせる端の札を、
- *   捨てる形から避ける。ヤニブは、相手の手札を見えていない札から何度も仮に配って、アサフされる見込みを数え、低いときだけ宣言する
- * - ヒントにも strong の決め方を使う（選んだ強さに左右されない）
+ * - strong（つよい）：strong-player.js。見えていない札を何度も配り直し、手ごとにラウンドの終わりまで試し打ちして選ぶ
+ * - ヒントは、試し打ちをしない決め方（選んだ強さに左右されない）：見えていない札の平均で山札から引く札の点を見積もり、次の人に
+ *   引かれると得をさせる端の札を避け、ヤニブは相手の手札を仮に配ってアサフされる見込みが低いときに勧める
  */
 
 import { DECK, YANIV_MAX, cardPoints, handPoints, rankOf, suitOf, discardOptions, groupEnds } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
+import { chooseStrongCommand } from './strong-player.js';
 
 export const PROFILES = {
     easy: { name: 'easy', sensible: 0.03, yanivRate: 0.35 },
     normal: { name: 'normal', blunder: 0.05, synergy: 0.5, ready: 0.8, yaniv: 'always', stock: 'deck' },
-    strong: { name: 'strong', synergy: 1.0, ready: 2.5, yaniv: 'reading', stock: 'unseen', expose: true },
+    strong: { name: 'strong', synergy: 1.0, ready: 2.5, yaniv: 'reading', stock: 'unseen', expose: true, search: true },
     random: { name: 'random', random: true }    // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
 };
 
@@ -44,11 +45,11 @@ export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
     return decide(view, cpuRandom(game, seat), profile);
 }
 
-// ヒント：おすすめの手（strong の決め方。操作する番でなければ null）
+// ヒント：おすすめの手（試し打ちをしない決め方。操作する番でなければ null）
 export function suggest(game, seat) {
     if (!game.actors().includes(seat)) return null;
     const view = createGameView(game, seat, { since: game.logTotal, events: false });
-    return decide(view, cpuRandom(game, seat), { ...PROFILES.strong });
+    return decide(view, cpuRandom(game, seat), { ...PROFILES.strong, search: false });
 }
 
 // seat の CPU に1手打たせる。決めた手が断られたら、いちばん単純な手を試す（必ず前に進める）
@@ -74,6 +75,10 @@ export function runCpuStep(game, seat, profile) {
 // ---- 決め方 ----
 
 function decide(view, random, profile) {
+    if (profile.search) {
+        const command = chooseStrongCommand(view, random);
+        if (command) return command;
+    }
     if (view.phase === 'draw') return chooseDraw(view, random, profile);
     return chooseTurnStart(view, random, profile);
 }
