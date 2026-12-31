@@ -53,7 +53,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: cpu-strength-${{ matrix.shard }}
+          name: cpu-strength-${{ matrix.shard }}-${{ github.run_attempt }}
           path: cpu-strength/
           if-no-files-found: ignore
 
@@ -69,6 +69,9 @@ jobs:
         with:
           pattern: cpu-strength-*
           path: cpu-strength
+      # 流し直したときは、組ごとにいちばん新しい回の結果だけをまとめる
+      - name: Keep the latest attempt
+        run: node scripts/latest-shards.mjs cpu-strength cpu-strength
       - name: Report
         run: |
           node scripts/cpu-strength.mjs --report cpu-strength > results.md

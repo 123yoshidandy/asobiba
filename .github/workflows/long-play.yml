@@ -49,7 +49,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: long-play-${{ matrix.shard }}
+          name: long-play-${{ matrix.shard }}-${{ github.run_attempt }}
           path: long-play/
           if-no-files-found: ignore
 
@@ -65,6 +65,9 @@ jobs:
         with:
           pattern: long-play-*
           path: long-play
+      # 流し直したときは、組ごとにいちばん新しい回の結果だけをまとめる
+      - name: Keep the latest attempt
+        run: node scripts/latest-shards.mjs long-play long-play
       - name: Report
         run: |
           node scripts/long-play.mjs --report long-play > results.md
