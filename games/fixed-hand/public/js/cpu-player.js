@@ -86,50 +86,90 @@ export function movesOf(r, seat) {
 
 const without = (hand, { start, count }) => [...hand.slice(0, start), ...hand.slice(start + count)];
 
-// いちばん枚数の多い組（同じなら弱いほう）
-function longestShow(shows, hand) {
-    let best = null;
-    for (const show of shows) {
-        const combo = comboOfCards(hand.slice(show.start, show.start + show.count));
-        const value = show.count * 100 - (combo.same ? 20 : 0) - combo.high;
-        if (!best || value > best.value) best = { show, value };
+// 出せる組（showsOf と同じ）のうち、いちばん枚数の多い組（同じなら弱いほう。それも同じなら先のもの）。なければ null
+// 読みの中で何度も呼ぶので、組の一覧を作らずに調べる
+function longestShow(hand, table) {
+    const on = table.length ? comboOfCards(table) : null;
+    let found = null;
+    let bestValue = -Infinity;
+    for (let start = 0; start < hand.length; start++) {
+        let previous = topOf(hand[start]);
+        let step = 0;
+        let high = previous;
+        for (let end = start; end < hand.length; end++) {
+            if (end > start) {
+                const value = topOf(hand[end]);
+                const d = value - previous;
+                if (end === start + 1) {
+                    if (d !== 0 && d !== 1 && d !== -1) break;
+                    step = d;
+                } else if (d !== step) break;
+                previous = value;
+                if (value > high) high = value;
+            }
+            const length = end - start + 1;
+            const same = length === 1 || step === 0;
+            // beats と同じ比べ方
+            if (on && !(length !== on.length ? length > on.length : same !== on.same ? same : high > on.high)) continue;
+            const value = length * 100 - (same ? 20 : 0) - high;
+            if (value > bestValue) {
+                bestValue = value;
+                found = { start, count: length };
+            }
+        }
     }
-    return best.show;
+    return found;
 }
+
+// 手札の上の数の置き場（札は全部で45枚）
+const TOPS = new Int8Array(46);
+const INSERTED = new Int8Array(46);
 
 // ふつうの打ち方（つよいの読みの中でも使う）
 function quickMove(r, random) {
     const seat = r.turn;
     const hand = r.hands[seat];
-    const shows = showsOf(hand, r.table);
-    if (shows.length) return { type: 'show', ...longestShow(shows, hand) };
+    const show = longestShow(hand, r.table);
+    if (show) return { type: 'show', ...show };
     // 取る：入れたあとに、いちばん長い組ができる所
-    let best = null;
-    const tops = hand.map(topOf);
+    let bestScore = -Infinity;
+    let bestEnd = null, bestFlip = false, bestAt = 0;
+    const n = hand.length;
+    for (let i = 0; i < n; i++) TOPS[i] = topOf(hand[i]);
     for (const end of r.table.length > 1 ? ['left', 'right'] : ['left']) {
         for (const flip of [false, true]) {
             const value = topOf(takenCard(r.table, end, flip));
-            for (let at = 0; at <= tops.length; at++) {
-                const score = longestAt(tops, value, at) * 10 + value * 0.3 + random() * 3;
-                if (!best || score > best.score) best = { score, move: { type: 'scout', end, at, flip, both: false } };
+            // value を at に入れたあとの並び（at を1つ進めるたびに、2か所だけ直す）
+            INSERTED[0] = value;
+            for (let i = 0; i < n; i++) INSERTED[i + 1] = TOPS[i];
+            for (let at = 0; at <= n; at++) {
+                if (at > 0) {
+                    INSERTED[at - 1] = TOPS[at - 1];
+                    INSERTED[at] = value;
+                }
+                const score = longestAt(INSERTED, n + 1, at) * 10 + value * 0.3 + random() * 3;
+                if (bestEnd === null || score > bestScore) {
+                    bestScore = score;
+                    bestEnd = end;
+                    bestFlip = flip;
+                    bestAt = at;
+                }
             }
         }
     }
-    return best.move;
+    return { type: 'scout', end: bestEnd, at: bestAt, flip: bestFlip, both: false };
 }
 
 // 上の数 value の札を at に入れたとき、その札を含むいちばん長い組の枚数（5枚ずつ前後まで。最小は1）
-// 手札を作り直さずに、入れたあとの並びを tops から読む
-function longestAt(tops, value, at) {
-    const length = tops.length + 1;
-    const topAt = (i) => (i < at ? tops[i] : i === at ? value : tops[i - 1]);
+// tops は入れたあとの上の数の並び、length はその枚数
+function longestAt(tops, length, at) {
     const last = Math.min(length, at + 5);
     let longest = 1;
     for (let from = Math.max(0, at - 4); from <= at; from++) {
         let step = 0;
         let to = from + 1;
         for (; to < last; to++) {
-            const d = topAt(to) - topAt(to - 1);
+            const d = tops[to] - tops[to - 1];
             if (to === from + 1) {
                 if (d !== 0 && d !== 1 && d !== -1) break;
                 step = d;
