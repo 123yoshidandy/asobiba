@@ -5,7 +5,7 @@
  */
 
 import { createBattle, step, advanceTo, summaryOf, ENGINE_VERSION, supportsEngine } from './battle.js';
-import { battleFromRecord, resultTitle, timeNote } from './match.js';
+import { battleFromRecord, resultTitle, timeNote, noRaidNote } from './match.js';
 import { TICKS_PER_SECOND, MAX_TICKS } from './arms.js';
 import { emptyTactic, normalizeTactic } from './rules.js';
 import { lineText, firedText, actText } from './rules-text.js';
@@ -329,6 +329,8 @@ function showResult(s) {
     title.textContent = resultTitle(s, { watching, mySide, names });
     title.classList.toggle('win', s.winner === mySide && mode !== 'watch' && !run.spectator);
     $('result-life').textContent = `${timeNote(s)}${names[mySide]} ${Math.max(0, s.life[mySide])}　・　${names[1 - mySide]} ${Math.max(0, s.life[1 - mySide])}`;
+    $('result-why').textContent = noRaidNote(s);
+    $('result-why').hidden = !$('result-why').textContent;
     $('result-mark').textContent = run.markNote ?? '';
     $('result-mark').hidden = !run.markNote;
     const st = s.stats;
@@ -350,6 +352,7 @@ function showResult(s) {
     $('again').textContent = origin === 'league' ? '総当たりに戻る' : origin === 'streak' ? '連破に戻る' : mode === 'watch' ? '次の観戦' : 'もう一度';
     const dialog = $('result-dialog');
     if (!dialog.open) dialog.showModal();
+    dialog.scrollTop = 0; // 開くと下のボタンまで送られ、低い画面では見出しが隠れるため
 }
 
 // 結果の「ふり返る」（リプレイ・試合の流れ・行ごとの働き）。開いた直後の続けざまのタップは数えない

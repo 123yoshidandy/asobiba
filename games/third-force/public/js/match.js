@@ -49,6 +49,10 @@ export const endedByTime = (summary) => summary.time >= MAX_TICKS && summary.lif
 export const timeNote = (summary) => (!endedByTime(summary) ? ''
     : summary.winner === null ? '時間切れ（体力が同じで引き分け）　' : '時間切れ（体力の多い方の勝ち）　');
 
+// 時間切れの引き分けで、どちらも陣地を攻撃できなかったときに、結果に添える理由と次の手がかり
+export const noRaidNote = (summary) => (endedByTime(summary) && summary.winner === null && summary.stats.every((s) => s.raids === 0)
+    ? 'どちらの兵器も敵陣に届きませんでした。体力を減らせるのは、敵陣に着いた歩兵と爆撃機だけです。' : '');
+
 // 記録から対戦を作る。記録の版の計算で流す。知らない版は作らない
 export function battleFromRecord(record) {
     if (!supportsEngine(record.engine)) throw new Error('この版では再現できない記録です');

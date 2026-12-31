@@ -414,6 +414,7 @@ a.link { display: inline-flex; align-items: center; min-height: 44px; color: var
 .bind-mark.done { color: var(--accent); font-weight: 700; }
 /* しばりと指揮の印は、札の1行に並べる */
 .stage-card .info .marks { display: flex; gap: 8px; }
+.result-why { margin-top: 0; text-align: center; }
 .result-mark { margin-top: 0; text-align: center; color: var(--accent); }
 .bind-count { margin-left: 10px; color: var(--accent); font-weight: 700; white-space: nowrap; }
 .stage-card.next { border-color: var(--accent); }

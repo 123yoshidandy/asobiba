@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { createBattle, step, runBattle, hashBattle, advanceTo, summaryOf, ENGINE_VERSION } from '../public/js/battle.js';
-import { createMatch, applyCommand, replay, recordOf, battleFromRecord, endedByTime, resultTitle, timeNote } from '../public/js/match.js';
+import { createMatch, applyCommand, replay, recordOf, battleFromRecord, endedByTime, resultTitle, timeNote, noRaidNote } from '../public/js/match.js';
 import { BUILTIN } from '../public/js/cpu-tactics.js';
 import { emptyTactic, normalizeTactic, defaultArms } from '../public/js/rules.js';
 import { HEIGHT, MAX_TICKS, START_MONEY, ARMS } from '../public/js/arms.js';
@@ -222,6 +222,12 @@ describe('結果の見出し', () => {
 });
 
 describe('時間切れの理由の文', () => {
+    it('どちらも陣地を攻撃できなかった時間切れの引き分けにだけ、理由を添える', () => {
+        const draw = (raids, over = {}) => ({ time: MAX_TICKS, life: [1000, 1000], winner: null, stats: raids.map((n) => ({ raids: n })), ...over });
+        expect(noRaidNote(draw([0, 0]))).toContain('敵陣に届きませんでした');
+        expect(noRaidNote(draw([2, 2], { life: [800, 800] }))).toBe(''); // 攻撃し合って同点
+        expect(noRaidNote(draw([1, 0], { life: [1000, 900], winner: 0 }))).toBe(''); // 片方だけが届いた
+    });
     it('引き分けのときは、多い方の勝ちと書かない', () => {
         expect(timeNote({ time: MAX_TICKS, life: [900, 1000], winner: 1 })).toContain('体力の多い方の勝ち');
         expect(timeNote({ time: MAX_TICKS, life: [900, 900], winner: null })).toContain('引き分け');
