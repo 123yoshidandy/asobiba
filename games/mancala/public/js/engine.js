@@ -1,63 +1,193 @@
 /**
  * 探索（DOM に依存しない）
- * 種まきの結果（applyMove）をたどる、αβ 枝刈りの先読み。続けて打てる（ストアで終わる）手は、同じ席がもう一度動く
+ * 種まきの結果をたどる（rules.js の applyMove と同じ決まりを、配列を作らない形にしてある）、αβ 枝刈りの先読み。続けて打てる（ストアで終わる）手は、同じ席がもう一度動く
  * 評価は、ストアの差（自分 - 相手）を主に、側に残る種の差を少しだけ足す。終わった局面は勝ち負けの大きな値
  * オワリは、取られやすい穴（1個か2個）の数も評価に足す
  * 深さは「手」の数で、続けて打つ手も1手に数える。時間は使わず、深さと局面の数で打ち切る
  */
 
-import { applyMove, legalMoves, storeOf, sideSeeds, oppositeOf, pitsIn, pitsOf } from './rules.js';
+import { legalMoves, storeOf, pitsIn, RELAY_LIMIT } from './rules.js';
 
 export const WIN = 10000;
 
 // 終わった局面の値（seat から見て）
-const finalValue = (board, seat) => {
-    const diff = board[storeOf(seat, pitsIn(board))] - board[storeOf(1 - seat, pitsIn(board))];
+const finalValue = (board, seat, pits) => {
+    const diff = board[storeOf(seat, pits)] - board[storeOf(1 - seat, pits)];
     return diff === 0 ? 0 : diff > 0 ? WIN + diff : -WIN + diff;
 };
 
-// 局面の値（seat から見て）。ストアが半分を超えれば、残りがどうでも勝ちが決まる
-function evaluate(board, seat, variant) {
-    const pits = pitsIn(board);
-    const mine = board[storeOf(seat, pits)];
-    const theirs = board[storeOf(1 - seat, pits)];
-    const HALF = board.reduce((sum, n) => sum + n, 0) / 2;
-    if (mine > HALF) return WIN + mine - theirs;
-    if (theirs > HALF) return -WIN + mine - theirs;
-    const weak = variant === 'oware' ? weakPits(board, 1 - seat) - weakPits(board, seat) : 0;
-    return 0.25 * weak + (mine - theirs) + 0.15 * (sideSeeds(board, seat) - sideSeeds(board, 1 - seat));
-}
+// 読みの作業用。深さ（手数）ごとに、盤と手の並びを1組ずつ使い回す
+const makeFrame = () => ({
+    board: new Uint8Array(32),     // この手番の局面（長さは size まで使う）
+    next: new Uint8Array(32),      // 1手まいた先
+    probe: new Uint8Array(32),     // 手の順を決めるために、まいてみる場所
+    moves: new Int8Array(16),
+    ranks: new Int32Array(16)
+});
+
+// 側の穴に残る種
+const side = (b, seat, pits) => {
+    let sum = 0;
+    for (let i = seat * (pits + 1), end = i + pits; i < end; i++) sum += b[i];
+    return sum;
+};
 
 // 次に蒔かれると2個か3個になりうる穴の数（オワリ）
-const weakPits = (board, seat) => pitsOf(seat, pitsIn(board)).filter(i => board[i] === 1 || board[i] === 2).length;
+const weakPits = (b, seat, pits) => {
+    let count = 0;
+    for (let i = seat * (pits + 1), end = i + pits; i < end; i++) if (b[i] === 1 || b[i] === 2) count++;
+    return count;
+};
 
-// 良さそうな手から読む（枝刈りが効く）：続けて打てる手・取れる手・ストアに近い穴
-function ordered(board, seat, variant) {
+// 局面の値（seat から見て）。ストアが半分を超えれば、残りがどうでも勝ちが決まる。half：種の半分
+function evaluate(board, seat, variant, pits, half) {
+    const mine = board[storeOf(seat, pits)];
+    const theirs = board[storeOf(1 - seat, pits)];
+    if (mine > half) return WIN + mine - theirs;
+    if (theirs > half) return -WIN + mine - theirs;
+    const weak = variant === 'oware' ? weakPits(board, 1 - seat, pits) - weakPits(board, seat, pits) : 0;
+    return 0.25 * weak + (mine - theirs) + 0.15 * (side(board, seat, pits) - side(board, 1 - seat, pits));
+}
+
+// まいた結果
+const sown = { over: false, extra: false, captured: 0 };
+
+// board の seat の穴 pit をまいて、next に書く（rules.js の applyMove と同じ盤・終わり・もう一度・取った数になる）
+function sow(board, next, size, seat, pit, variant, half) {
+    const pits = (size - 2) / 2;
+    const mine = storeOf(seat, pits);
+    const theirs = storeOf(1 - seat, pits);
+    for (let i = 0; i < size; i++) next[i] = board[i];
+    let hand = next[pit];
+    next[pit] = 0;
+    let at = pit;
+    sown.captured = 0;
+    sown.extra = false;
     if (variant === 'oware') {
-        return legalMoves(board, seat, variant)
-            .map(pit => ({ pit, rank: (applyMove(board, seat, pit, variant).captured?.count ?? 0) * 100 + board[pit] }))
-            .sort((a, b) => b.rank - a.rank).map(m => m.pit);
-    }
-    const pits = pitsIn(board);
-    const store = storeOf(seat, pits);
-    // コンカクは拾い直しで行き先が変わるので、まいた結果で順を決める
-    if (variant === 'congkak') {
-        return legalMoves(board, seat, variant).map(pit => {
-            const r = applyMove(board, seat, pit, variant);
-            return { pit, rank: (r.extra ? 1000 : 0) + r.board[store] - board[store] };
-        }).sort((a, b) => b.rank - a.rank).map(m => m.pit);
-    }
-    return legalMoves(board, seat).map(pit => {
-        const distance = (store - pit + board.length) % board.length;
-        let rank = 20 - distance;
-        if (board[pit] === distance) rank += 100;
-        else if (board[pit] < distance) {
-            // 手前の空の穴で終わり、向かいに種があれば取れる
-            const land = pit + board[pit];
-            if (board[land] === 0 && board[oppositeOf(land, pits)] > 0) rank += 60 + board[oppositeOf(land, pits)];
+        while (hand > 0) {
+            at = (at + 1) % size;
+            if (at === mine || at === theirs || at === pit) continue;
+            next[at]++;
+            hand--;
         }
-        return { pit, rank };
-    }).sort((a, b) => b.rank - a.rank).map(m => m.pit);
+        const first = (1 - seat) * (pits + 1);
+        if (at >= first && at < first + pits) {
+            let count = 0;
+            let low = at + 1;
+            while (low - 1 >= first && (next[low - 1] === 2 || next[low - 1] === 3)) count += next[--low];
+            if (count && count < side(next, 1 - seat, pits)) {
+                for (let i = low; i <= at; i++) next[i] = 0;
+                next[mine] += count;
+                sown.captured = count;
+            }
+        }
+        const won = next[mine] > half;
+        let stuck = false;
+        if (!won) {
+            // 次の人に指せる手がないか（自分の側が空なら、種が渡る手だけ）
+            const hungry = side(next, seat, pits) === 0;
+            stuck = true;
+            for (let i = first; i < first + pits; i++) {
+                if (next[i] > 0 && (!hungry || next[i] >= pits - i % (pits + 1))) {
+                    stuck = false;
+                    break;
+                }
+            }
+        }
+        if (stuck) {
+            for (let s = 0; s < 2; s++) {
+                const store = storeOf(s, pits);
+                for (let i = s * (pits + 1); i < store; i++) {
+                    next[store] += next[i];
+                    next[i] = 0;
+                }
+            }
+        }
+        sown.over = won || stuck;
+        return;
+    }
+    const relay = variant === 'congkak';
+    let count = 0;
+    let seen = null;   // 拾う直前の盤と穴。同じなら、ずっと繰り返す
+    for (;;) {
+        while (hand > 0) {
+            at = (at + 1) % size;
+            if (at === theirs) continue;
+            next[at]++;
+            count++;
+            hand--;
+        }
+        if (!relay || at === mine || next[at] < 2 || count >= RELAY_LIMIT) break;
+        let key = String.fromCharCode(at);
+        for (let i = 0; i < size; i++) key += String.fromCharCode(next[i]);
+        seen ??= new Set();
+        if (seen.has(key)) break;
+        seen.add(key);
+        hand = next[at];
+        next[at] = 0;
+    }
+    const own = seat * (pits + 1);
+    if (at >= own && at < own + pits && next[at] === 1 && next[pits * 2 - at] > 0) {
+        const from = pits * 2 - at;
+        sown.captured = next[from] + 1;
+        next[mine] += sown.captured;
+        next[from] = 0;
+        next[at] = 0;
+    }
+    const first = side(next, 0, pits);
+    const second = side(next, 1, pits);
+    sown.over = first === 0 || second === 0;
+    if (sown.over) {
+        for (let s = 0; s < 2; s++) {
+            const rest = s === 0 ? first : second;
+            if (rest > 0) {
+                next[storeOf(s, pits)] += rest;
+                for (let i = s * (pits + 1), end = i + pits; i < end; i++) next[i] = 0;
+            }
+        }
+    }
+    sown.extra = at === mine && !sown.over;
+}
+
+// 良さそうな手から読む（枝刈りが効く）：続けて打てる手・取れる手・ストアに近い穴。frame.moves に並べて、手の数を返す
+function ordered(frame, board, size, seat, variant, half) {
+    const pits = (size - 2) / 2;
+    const store = storeOf(seat, pits);
+    const { moves, ranks, probe } = frame;
+    const base = seat * (pits + 1);
+    const hungry = variant === 'oware' && side(board, 1 - seat, pits) === 0;
+    let length = 0;
+    for (let pit = base; pit < base + pits; pit++) {
+        if (!(board[pit] > 0) || (hungry && board[pit] < pits - pit % (pits + 1))) continue;
+        let rank;
+        if (variant === 'oware') {
+            sow(board, probe, size, seat, pit, variant, half);
+            rank = sown.captured * 100 + board[pit];
+        } else if (variant === 'congkak') {
+            // コンカクは拾い直しで行き先が変わるので、まいた結果で順を決める
+            sow(board, probe, size, seat, pit, variant, half);
+            rank = (sown.extra ? 1000 : 0) + probe[store] - board[store];
+        } else {
+            const distance = (store - pit + size) % size;
+            rank = 20 - distance;
+            if (board[pit] === distance) rank += 100;
+            else if (board[pit] < distance) {
+                // 手前の空の穴で終わり、向かいに種があれば取れる
+                const land = pit + board[pit];
+                if (board[land] === 0 && board[pits * 2 - land] > 0) rank += 60 + board[pits * 2 - land];
+            }
+        }
+        // 良い順に差し込む（同じなら、番号の小さい穴が先のまま）
+        let j = length++;
+        while (j > 0 && ranks[j - 1] < rank) {
+            ranks[j] = ranks[j - 1];
+            moves[j] = moves[j - 1];
+            j--;
+        }
+        ranks[j] = rank;
+        moves[j] = pit;
+    }
+    return length;
 }
 
 /**
@@ -75,21 +205,29 @@ export function analyze(board, seat, opt = {}) {
     let nodes = 0;
     let aborted = false;
 
-    // mover の手番で、depth 手先まで読む。値は常に root（seat）から見た値
-    const search = (b, mover, depth, alpha, beta) => {
+    const size = board.length;
+    const pits = pitsIn(board);
+    const half = board.reduce((sum, n) => sum + n, 0) / 2;
+    const frames = Array.from({ length: maxDepth + 1 }, makeFrame);
+
+    // mover の手番（局面は frames[ply].board）で、depth 手先まで読む。値は常に root（seat）から見た値
+    const search = (ply, mover, depth, alpha, beta) => {
+        const frame = frames[ply];
+        const b = frame.board;
         if (++nodes > limit) {
             aborted = true;
-            return evaluate(b, seat, variant);
+            return evaluate(b, seat, variant, pits, half);
         }
-        if (depth === 0) return evaluate(b, seat, variant);
-        const list = ordered(b, mover, variant);
+        if (depth === 0) return evaluate(b, seat, variant, pits, half);
+        const length = ordered(frame, b, size, mover, variant, half);
         const maximizing = mover === seat;
         let best = maximizing ? -Infinity : Infinity;
-        for (const pit of list) {
-            const r = applyMove(b, mover, pit, variant);
+        const next = frames[ply + 1].board;
+        for (let i = 0; i < length; i++) {
+            sow(b, next, size, mover, frame.moves[i], variant, half);
             let value;
-            if (r.over) value = finalValue(r.board, seat);
-            else value = search(r.board, r.extra ? mover : 1 - mover, depth - 1, alpha, beta);
+            if (sown.over) value = finalValue(next, seat, pits);
+            else value = search(ply + 1, sown.extra ? mover : 1 - mover, depth - 1, alpha, beta);
             if (aborted) return value;
             if (maximizing) {
                 if (value > best) best = value;
@@ -106,11 +244,16 @@ export function analyze(board, seat, opt = {}) {
     const run = (depth) => {
         let alpha = -Infinity;
         const scored = [];
-        for (const pit of ordered(board, seat, variant)) {
-            const r = applyMove(board, seat, pit, variant);
+        const root = frames[0];
+        root.board.set(board);
+        const length = ordered(root, root.board, size, seat, variant, half);
+        const next = frames[1].board;
+        for (let i = 0; i < length; i++) {
+            const pit = root.moves[i];
+            sow(root.board, next, size, seat, pit, variant, half);
             let value;
-            if (r.over) value = finalValue(r.board, seat);
-            else value = search(r.board, r.extra ? seat : 1 - seat, depth - 1, -Infinity, Infinity);
+            if (sown.over) value = finalValue(next, seat, pits);
+            else value = search(1, sown.extra ? seat : 1 - seat, depth - 1, -Infinity, Infinity);
             if (aborted) return null;
             scored.push({ pit, score: value });
             if (value > alpha) alpha = value;
