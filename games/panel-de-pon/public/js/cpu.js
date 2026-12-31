@@ -4,7 +4,7 @@
  * 盤面を見て、入れ替えで消せる手を探し、人と同じ操作（パネルをつかむ・ドラッグ・離す）で動かす。
  * - 手を決めるまでの間と、つかむ位置までカーソルを動かす間を置いて、人が操作できる速さにする
  * - 先の連鎖を組む手は探さない。消えたあとに続けて消える連鎖だけを数える（強すぎないように）
- * - ときどき、いちばん良い手ではない消せる手を選ぶ。やさしいは、ほとんど（wild）の手を、消せるかどうかを見ずに無作為に選ぶ
+ * - ときどき、いちばん良い手ではない消せる手を選ぶ。やさしいは、間を長く置き、消せるかどうかを見ずに無作為に選ぶ（wild）
  * - 乱数はゲームと分け、シードから作った CPU 専用のものを使う（同じシードなら同じ試合になる）
  */
 
@@ -19,7 +19,7 @@ import { normalizeLevel } from './settings.js';
 // wild: 消せるかどうかを見ずに、動かせる手から無作為に選ぶ割合（なければ 0）、
 // minScore: 積み上がっていない（DANGER_HEIGHT 以下）うちは、これ未満の小さな消しをがまんして、同時消し・連鎖を待つ（なければ待たない）
 export const CPU_LEVELS = {
-    easy: { think: [70, 120], perCell: 6, focus: 1, mistake: 0.5, wild: 0.9, chain: false, raise: false },
+    easy: { think: [150, 240], perCell: 8, focus: 1, mistake: 0.5, wild: 1, chain: false, raise: false },
     normal: { think: [40, 75], perCell: 4, focus: 2, mistake: 0.3, chain: true, raise: true },
     strong: { think: [22, 42], perCell: 3, focus: HEIGHT, mistake: 0.12, chain: true, raise: true, minScore: 6 }
 };
