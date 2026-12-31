@@ -135,13 +135,7 @@ function undoMove(b, idx, opp, stack, top, n) {
     for (let k = 0; k < n; k++) b[stack[top + k]] = opp;
 }
 
-function mobility(b, me, opp, geo) {
-    let n = 0;
-    for (let k = 0; k < geo.cells; k++) if (canMove(b, geo.order[k], me, opp, geo.dirs, geo.below)) n++;
-    return n;
-}
-
-// me の置ける数 − opp の置ける数（mobility の差と同じ値を、盤を1回なめて出す）
+// me の置ける数 − opp の置ける数を、盤を1回なめて出す
 function mobilityDiff(b, me, opp, geo) {
     const { order, dirs, below, cells } = geo;
     const count = dirs.length;
@@ -169,6 +163,68 @@ function mobilityDiff(b, me, opp, geo) {
         if (theirs) diff--;
     }
     return diff;
+}
+
+// 10×10 の置ける数の差は、行ごとのビット（列がビット）にまとめて数える
+const EMPTY10 = new Int32Array(10);
+const ANY = [new Int32Array(10), new Int32Array(10)];     // その色の石（返されない石も含む。はさむ端になる）
+const PLAIN = [new Int32Array(10), new Int32Array(10)];   // その色の、返せる石
+const FOUND = new Int32Array(10);
+
+function mobility10(own, foe) {
+    // 横
+    for (let r = 0; r < 10; r++) {
+        const o = own[r], p = foe[r];
+        let x = p & (o << 1), y = p & (o >>> 1);
+        for (let k = 0; k < 7 && (x | y); k++) {
+            const nx = x | (p & (x << 1)), ny = y | (p & (y >>> 1));
+            if (nx === x && ny === y) break;
+            x = nx;
+            y = ny;
+        }
+        FOUND[r] = (x << 1) | (y >>> 1);
+    }
+    // 縦と斜め：上の行から下へ、下の行から上へ。a・b・c は、前の行の「はさみ始めた相手の石」
+    for (let r = 0, a = 0, b = 0, c = 0, last = 0; r < 10; r++) {
+        FOUND[r] |= a | (b << 1) | (c >>> 1);
+        const p = foe[r];
+        a = (a | last) & p;
+        b = ((b << 1) | (last << 1)) & p;
+        c = ((c >>> 1) | (last >>> 1)) & p;
+        last = own[r];
+    }
+    for (let r = 9, a = 0, b = 0, c = 0, last = 0; r >= 0; r--) {
+        FOUND[r] |= a | (b << 1) | (c >>> 1);
+        const p = foe[r];
+        a = (a | last) & p;
+        b = ((b << 1) | (last << 1)) & p;
+        c = ((c >>> 1) | (last >>> 1)) & p;
+        last = own[r];
+    }
+    let n = 0;
+    for (let r = 0; r < 10; r++) n += popcount(FOUND[r] & EMPTY10[r]);
+    return n;
+}
+
+function mobilityDiff10(b, me, opp, geo) {
+    const mine = ANY[0], minePlain = PLAIN[0], theirs = ANY[1], theirsPlain = PLAIN[1];
+    for (let r = 0, idx = 13; r < 10; r++, idx += 2) {
+        let empty = 0, a = 0, ap = 0, t = 0, tp = 0;
+        for (let c = 0; c < 10; c++, idx++) {
+            const s = b[idx];
+            if (s === 0) empty |= 1 << c;
+            else if (s !== 3) {
+                const color = s & 3;
+                if (color === me) { a |= 1 << c; if (s === me) ap |= 1 << c; }
+                else if (color === opp) { t |= 1 << c; if (s === opp) tp |= 1 << c; }
+            }
+        }
+        EMPTY10[r] = empty;
+        mine[r] = a; minePlain[r] = ap; theirs[r] = t; theirsPlain[r] = tp;
+    }
+    // 重力があれば、下の行が空いているマスには置けない
+    if (geo.below) for (let r = 0; r < 9; r++) EMPTY10[r] &= ~EMPTY10[r + 1];
+    return mobility10(mine, theirsPlain) - mobility10(theirs, minePlain);
 }
 
 const popcount = (x) => {
@@ -322,7 +378,7 @@ export function evaluate(b, me, opp, n = DEFAULT_SIZE, misere = false, gravity =
         else if (color === opp) { score -= weight[idx]; discs--; }
     }
     score += cornerAdjust(b, me, opp, geo);
-    const moves = mobilityDiff(b, me, opp, geo);
+    const moves = n === 10 ? mobilityDiff10(b, me, opp, geo) : mobilityDiff(b, me, opp, geo);
     if (misere) return -score / 2 - 4 * discs + 6 * moves;
     if (n === HEX_SIZE) return score + discs + HEX_MOBILITY * moves;
     return score + 8 * moves;
@@ -430,8 +486,9 @@ class Searcher {
         const { geo } = this;
         // 試す手を集める。空きが多いうちは、相手の置ける数の少ない順に並べる
         const list = [];
-        for (let k = 0; k < geo.cells; k++) {
-            const idx = geo.order[k];
+        const { empty } = this;
+        for (let k = 0; k < empty.length; k++) {
+            const idx = empty[k];
             if (b[idx] === 0 && canMove(b, idx, me, opp, geo.dirs, geo.below)) list.push(idx);
         }
         if (!list.length) {
@@ -441,7 +498,8 @@ class Searcher {
         if (empties > 6 && list.length > 1) {
             const keyed = list.map(idx => {
                 const n = doMove(b, idx, me, opp, this.stack, top, geo.dirs);
-                const m = mobility(b, opp, me, geo);
+                let m = 0;   // 相手の置ける数
+                for (let k = 0; k < empty.length; k++) if (canMove(b, empty[k], opp, me, geo.dirs, geo.below)) m++;
                 undoMove(b, idx, opp, this.stack, top, n);
                 return [m, idx];
             });
@@ -482,6 +540,8 @@ export function analyze(board, color, opt) {
     // 終盤：読み切る
     if (empties <= opt.exact) {
         const s = new Searcher(opt.exactLimit ?? Infinity, geo, misere);
+        // 読み切りの間に打てるのは、いま空いているマスだけ（試す順のまま）
+        s.empty = geo.order.filter(idx => b[idx] === 0);
         try {
             let alpha = -Infinity;
             const scored = roots.map(idx => {
