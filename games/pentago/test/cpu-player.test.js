@@ -2,10 +2,11 @@ import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
 import { chooseMove, decide, normalizeLevel, CPU_LEVELS } from '../public/js/cpu-player.js';
-import { analyze, evaluate, applyMove, encodeMove, decodeMove, WIN, toBoard } from '../public/js/engine.js';
+import { analyze, analyzeXl, evaluate, applyMove, encodeMove, decodeMove, WIN, toBoard } from '../public/js/engine.js';
 import { rotated, legalMoves, fiveMask, BLACK, WHITE } from '../public/js/rules.js';
 import { playMatch, runMatches } from '../scripts/cpu-match.mjs';
 import { boardOf } from './helpers.js';
+import { createHash } from 'node:crypto';
 
 const viewOf = (board, current = 0) => ({ board, current, firstSeat: 0, ply: board.filter(Boolean).length, moves: legalMoves(board) });
 
@@ -154,5 +155,25 @@ describe('ふつうの見落とし', () => {
             next[sq] = BLACK;
             expect(fiveMask(rotated(next, quad, dir))).toBe(BLACK);
         });
+    });
+});
+
+describe('読みの結果の固定', () => {
+    it('決まった局面の手の点と並びが変わらない（計算を速くしても同じ。2人・4人の盤）', () => {
+        const hash = createHash('sha1');
+        const board = Array(36).fill(0);
+        for (let ply = 0; ply < 20; ply++) {
+            const color = 1 + (ply % 2);
+            const { scored, nodes } = analyze(board, color, { depth: ply % 4 === 3 ? 3 : 1, breadth: { 3: 6, 2: 5 }, rootLimit: 12 });
+            hash.update(JSON.stringify([scored, nodes, analyze(board, color).scored.slice(0, 40)]));
+            board[(ply * 11 + 4) % 36] ||= color;
+        }
+        const wide = Array(81).fill(0);
+        for (let ply = 0; ply < 40; ply++) {
+            const color = 1 + (ply % 4);
+            if (ply % 8 === 7) hash.update(JSON.stringify(analyzeXl(wide, color, { guard: 20 })));
+            wide[(ply * 16 + 40) % 81] ||= color;
+        }
+        expect(hash.digest('hex')).toBe('70b65cacc67be7390e2debdaf55ac3c4e13f80a8');
     });
 });
