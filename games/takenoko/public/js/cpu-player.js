@@ -11,8 +11,8 @@
  * CPU の判断には、ゲームの乱数を使わない（状態から作った別の乱数を使う）
  */
 
-import { CARDS, CARD_TYPES, COLORS, IMPROVEMENTS, MAX_BAMBOO, PLOTS, HAND_LIMIT, WEATHERS } from './data.js';
-import Game, { key, neighbors } from './game.js';
+import { CARDS, CARD_TYPES, COLORS, IMPROVEMENTS, MAX_BAMBOO, PLOTS, SHAPES, HAND_LIMIT, WEATHERS } from './data.js';
+import Game, { key, neighbors, rotations } from './game.js';
 import { progressOf } from './progress.js';
 import { createRandom, shuffle } from './random.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
@@ -201,9 +201,65 @@ export function randomCommand(game, random) {
 
 // ---- つよい：少し先まで試し打ち ----
 
+// 区画の目標の形を、向きごとに、最初のマスからの位置にしたもの
+const FORMS = Object.fromEntries(Object.entries(SHAPES).map(([name, cells]) =>
+    [name, rotations(cells).map(form => form.map(([q, r]) => [q - form[0][0], r - form[0][1]]))]));
+
+// 盤面（区画・水路・改良）から決まる答えの控え。盤面が変わったら、作り直す
+const boardCache = () => ({ spots: null, edges: null, wet: new Map(), shapes: new Map() });
+
+// 試し打ち用のゲーム。ルールは Game のままで、何度も調べる答えを、盤面が変わるまで覚えておく
+class Sim extends Game {
+    plots() {
+        return (this.plotList ??= super.plots()); // 区画の実体を持つので、写しごとに覚える
+    }
+
+    plotSpots() {
+        return (this.board.spots ??= super.plotSpots());
+    }
+
+    irrigationSpots() {
+        return (this.board.edges ??= super.irrigationSpots());
+    }
+
+    isIrrigated(q, r) {
+        const at = q * 1024 + r;
+        let wet = this.board.wet.get(at);
+        if (wet === undefined) this.board.wet.set(at, wet = super.isIrrigated(q, r));
+        return wet;
+    }
+
+    // Game の plotDone と同じ答え。最初のマスの色が合う区画からだけ調べる
+    plotDone(card) {
+        let done = this.board.shapes.get(card);
+        if (done !== undefined) return done;
+        const { colors } = card;
+        const forms = FORMS[card.shape];
+        done = this.plots().some(t => t.color === colors[0] && this.isIrrigated(t.q, t.r) && forms.some(form => {
+            for (let i = 1; i < form.length; i++) {
+                const q = t.q + form[i][0];
+                const r = t.r + form[i][1];
+                const tile = this.tileAt(q, r);
+                if (!tile || tile.color !== colors[i] || !this.isIrrigated(q, r)) return false;
+            }
+            return true;
+        }));
+        this.board.shapes.set(card, done);
+        return done;
+    }
+
+    // 区画・水路・改良を置いたときは、必ずここを通る
+    updateIrrigation() {
+        this.board = boardCache();
+        this.plotList = null;
+        super.updateIrrigation();
+    }
+}
+
 // 試し打ち用の写し。見えない札（ほかの人の手札の目標・目標と区画の山）は、種類ごとに並べ直してから混ぜて配り直す
-export function imagine(game, seat, seed) {
-    const sim = Object.create(Game.prototype);
+// board は、同じ局面から作る写しどうしで分け合う控え
+export function imagine(game, seat, seed, board = boardCache()) {
+    const sim = Object.create(Sim.prototype);
     const random = createRandom(seed);
     // 書き換える中身だけ写す（structuredClone より速い）。差し込まれた関数は持たない
     for (const [name, value] of Object.entries(game)) {
@@ -217,6 +273,8 @@ export function imagine(game, seat, seed) {
     sim.turnState = { ...game.turnState, actions: [...game.turnState.actions], drawn: game.turnState.drawn && [...game.turnState.drawn] };
     sim.finalRound = game.finalRound && { ...game.finalRound };
     sim.random = random;
+    sim.board = board;
+    sim.plotList = null;
     sim.commands = [...game.commands]; // CPU の乱数の種に手数を使う
     sim.logs = [];
     const others = sim.players.filter(p => p.seat !== seat);
@@ -294,8 +352,9 @@ function rolloutCommand(game, seat, o, prior) {
     const seed = (Math.imul(game.commands.length + 1, 0x9E3779B1) ^ Math.imul(seat + 1, 0x85EBCA6B)) >>> 0;
     const players = game.players.length;
     let entries = list.map(command => ({ command, total: JSON.stringify(command) === same ? o.prior : 0, sum: 0, n: 0 }));
+    const board = boardCache(); // 試し打ちする写しは、どれも同じ盤面から始まる
     const run = (entry, n) => {
-        const sim = imagine(game, seat, (seed + n * 7919) >>> 0);
+        const sim = imagine(game, seat, (seed + n * 7919) >>> 0, board);
         if (!sim.applyCommand(seat, entry.command)) return;
         playOut(sim, Math.min(o.rounds * players, o.turns));
         entry.sum += evaluate(sim, seat, o);
