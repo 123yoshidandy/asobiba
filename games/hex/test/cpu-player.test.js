@@ -2,10 +2,11 @@ import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
 import { chooseMove, decide, think, shouldSwap, normalizeLevel, CPU_LEVELS, SWAP_LINE } from '../public/js/cpu-player.js';
-import { analyze, evaluate, WIN } from '../public/js/engine.js';
-import { SIZE, RED, cellOf, legalMoves } from '../public/js/rules.js';
+import { analyze, candidates, distance, evaluate, WIN } from '../public/js/engine.js';
+import { SIZE, RED, cellOf, emptyBoard, legalMoves } from '../public/js/rules.js';
 import { playMatch, runMatches } from '../scripts/cpu-match.mjs';
 import { boardOf, sq } from './helpers.js';
+import { createHash } from 'node:crypto';
 
 // 盤と手番から、CPU に渡すビューを作る
 const viewOf = (board, current, { ply = null, swap = false, canSwap = false } = {}) => ({
@@ -173,5 +174,24 @@ describe('ふつうのぶれ', () => {
         const blues = [...Array.from({ length: 9 }, (_, c) => [5, c]), [5, 10]];
         const block = picks(boardOf([[2, 2], [2, 3], [8, 4], [8, 5], [8, 6], [1, 7]], blues));
         block.forEach(move => expect(move).toBe(sq([5, 9])));
+    });
+});
+
+describe('読みの結果の固定', () => {
+    it('決まった局面の距離・候補・点と節の数が変わらない（計算を速くしても同じ）', () => {
+        const hash = createHash('sha1');
+        for (const [size, shape] of [[7, 'rhombus'], [11, 'rhombus'], [13, 'rhombus'], [9, 'triangle']]) {
+            const board = emptyBoard(size, shape);
+            for (let ply = 0; ply < 24; ply++) {
+                const color = 1 + (ply % 2);
+                const b = Int8Array.from(board);
+                const list = candidates(b, color, 6);
+                hash.update(JSON.stringify([distance(b, 1), distance(b, 2), list]));
+                if (ply % 8 === 7) hash.update(JSON.stringify(analyze(board, color, { depth: 3, rootLimit: 8 })));
+                if (!list.length) break;
+                board[list[(ply * 3) % list.length].sq] = color;
+            }
+        }
+        expect(hash.digest('hex')).toBe('97e8c0a458fcc8f13b27f126dd14beeca6ca43f0');
     });
 });

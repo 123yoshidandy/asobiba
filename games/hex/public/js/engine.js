@@ -45,86 +45,129 @@ function secondOf(geo) {
 
 export const toBoard = (board) => Int8Array.from(board);
 
-// ---- 距離（ダイクストラ法。優先度つきの待ち行列は、距離*256+マスの整数の2分ヒープ） ----
+// ---- 距離（重みが 0・3・10・13 だけなので、距離ごとの置き場を順に見るダイクストラ法） ----
 
 const MAX_CELLS = geometry(13).cells;
-const heap = new Int32Array(8192);
+const RING = 16;          // 置き場の数（いちばん重い 13 より大きい2のべき）
+const SLOTS = 2048;       // 置き場1つの大きさ
+const queue = new Int16Array(RING * SLOTS);
+const queued = new Int32Array(RING);
 const distA = new Int16Array(MAX_CELLS);
 const distB = new Int16Array(MAX_CELLS);
 const distC = new Int16Array(MAX_CELLS);
 const DISTS = [distA, distB, distC];
 
+// 盤の形ごとに、隣・ブリッジ・辺を、読みやすい形に並べ直しておく
+const tables = new Map();
+function tableOf(geo) {
+    let found = tables.get(geo);
+    if (found) return found;
+    const flat = (lists) => {
+        const start = new Int16Array(geo.cells + 1);
+        lists.forEach((list, sq) => { start[sq + 1] = start[sq] + list.length; });
+        return { start, items: Int16Array.from(lists.flat(2)) };
+    };
+    const near = flat(geo.neighbors);
+    const bridge = flat(geo.bridges);
+    const second = secondOf(geo);
+    found = { nbStart: near.start, nb: near.items, brStart: bridge.start, br: bridge.items, colors: {} };
+    for (const p of [RED, BLUE]) {
+        // 辺の2段目は、[マス, 辺のマス, 辺のマス] を並べる
+        found.colors[p] = {
+            sides: geo.sides[p].map(side => Int16Array.from(side)),
+            second: second[p].map(list => Int16Array.from(list.flat()))
+        };
+        if (geo.shape !== 'triangle') {
+            // 終わりの辺：着いたマスから、辺までの残りの費用（辺のマスは 0、2段目は X・Y が空きなら BRIDGE）
+            const goal = new Uint8Array(geo.cells);
+            geo.sides[p][1].forEach(sq => { goal[sq] = 1; });
+            const x = new Int16Array(geo.cells).fill(-1);
+            const y = new Int16Array(geo.cells).fill(-1);
+            for (const [sq, u, v] of second[p][1]) { x[sq] = u; y[sq] = v; }
+            Object.assign(found.colors[p], { goal, goalX: x, goalY: y });
+        }
+    }
+    tables.set(geo, found);
+    return found;
+}
+
 // p の石について、side（0 始めの辺・1 終わりの辺）から各マスまでの距離を dist に入れる
-function spread(b, p, side, dist) {
+// toGoal なら、終わりの辺までの距離だけを調べて返し、分かったところで打ち切る（dist は途中まで）
+function spread(b, p, side, dist, toGoal = false) {
     const geo = geometryOf(b);
+    const t = tableOf(geo);
+    const { nbStart, nb, brStart, br } = t;
+    const color = t.colors[p];
     const q = 3 - p;
-    let size = 0;
+    let pending = 0;
+    let best = INF;
     dist.fill(INF);
-    const push = (key) => {
-        let i = size++;
-        while (i > 0) {
-            const parent = (i - 1) >> 1;
-            if (heap[parent] <= key) break;
-            heap[i] = heap[parent];
-            i = parent;
-        }
-        heap[i] = key;
-    };
-    const pop = () => {
-        const top = heap[0];
-        const last = heap[--size];
-        let i = 0;
-        for (;;) {
-            let child = 2 * i + 1;
-            if (child >= size) break;
-            if (child + 1 < size && heap[child + 1] < heap[child]) child++;
-            if (heap[child] >= last) break;
-            heap[i] = heap[child];
-            i = child;
-        }
-        heap[i] = last;
-        return top;
-    };
-    const relax = (sq, d) => {
-        if (d < dist[sq]) {
-            dist[sq] = d;
-            push(d * 256 + sq);
-        }
-    };
-    for (const e of geo.sides[p][side]) if (b[e] !== q) relax(e, b[e] === p ? 0 : STEP);
-    for (const [sq, x, y] of secondOf(geo)[p][side]) {
-        if (b[sq] !== q && b[x] === 0 && b[y] === 0) relax(sq, (b[sq] === p ? 0 : STEP) + BRIDGE);
+    queued.fill(0);
+    const edge = color.sides[side];
+    for (let i = 0; i < edge.length; i++) {
+        const e = edge[i];
+        if (b[e] === q) continue;
+        const d = b[e] === p ? 0 : STEP;
+        if (d < dist[e]) { dist[e] = d; queue[d * SLOTS + queued[d]++] = e; pending++; }
     }
-    while (size > 0) {
-        const key = pop();
-        const d = key >> 8;
-        const u = key & 255;
-        if (d > dist[u]) continue;
-        for (const n of geo.neighbors[u]) if (b[n] !== q) relax(n, d + (b[n] === p ? 0 : STEP));
-        for (const [t, x, y] of geo.bridges[u]) {
-            if (b[t] !== q && b[x] === 0 && b[y] === 0) relax(t, d + (b[t] === p ? 0 : STEP) + BRIDGE);
+    const second = color.second[side];
+    for (let i = 0; i < second.length; i += 3) {
+        const sq = second[i];
+        if (b[sq] !== q && b[second[i + 1]] === 0 && b[second[i + 2]] === 0) {
+            const d = (b[sq] === p ? 0 : STEP) + BRIDGE;
+            if (d < dist[sq]) { dist[sq] = d; queue[d * SLOTS + queued[d]++] = sq; pending++; }
         }
     }
+    for (let d = 0; pending > 0; d++) {
+        if (toGoal && d >= best) break;
+        const k = d & (RING - 1);
+        while (queued[k] > 0) {
+            const u = queue[k * SLOTS + --queued[k]];
+            pending--;
+            if (dist[u] !== d) continue;
+            if (toGoal) {
+                if (color.goal[u] && d < best) best = d;
+                const x = color.goalX[u];
+                if (x >= 0 && d + BRIDGE < best && b[x] === 0 && b[color.goalY[u]] === 0) best = d + BRIDGE;
+            }
+            for (let i = nbStart[u], end = nbStart[u + 1]; i < end; i++) {
+                const n = nb[i];
+                if (b[n] === q) continue;
+                const v = d + (b[n] === p ? 0 : STEP);
+                if (v < dist[n]) {
+                    dist[n] = v;
+                    const at = v & (RING - 1);
+                    queue[at * SLOTS + queued[at]++] = n;
+                    pending++;
+                }
+            }
+            for (let i = brStart[u] * 3, end = brStart[u + 1] * 3; i < end; i += 3) {
+                const to = br[i];
+                if (b[to] === q || b[br[i + 1]] !== 0 || b[br[i + 2]] !== 0) continue;
+                const v = d + (b[to] === p ? 0 : STEP) + BRIDGE;
+                if (v < dist[to]) {
+                    dist[to] = v;
+                    const at = v & (RING - 1);
+                    queue[at * SLOTS + queued[at]++] = to;
+                    pending++;
+                }
+            }
+        }
+    }
+    return best;
 }
 
 // p が2つの辺をつなぐまでの距離（0：つながっている）
 export function distance(b, p) {
     const geo = geometryOf(b);
+    if (geo.shape !== 'triangle') return spread(b, p, 0, distA, true);
     const q = 3 - p;
     let best = INF;
-    if (geo.shape === 'triangle') {
-        DISTS.forEach((dist, side) => spread(b, p, side, dist));
-        for (let sq = 0; sq < geo.cells; sq++) {
-            if (b[sq] === q || distA[sq] >= INF || distB[sq] >= INF || distC[sq] >= INF) continue;
-            const total = distA[sq] + distB[sq] + distC[sq] - 2 * (b[sq] === p ? 0 : STEP);
-            if (total < best) best = total;
-        }
-        return best;
-    }
-    spread(b, p, 0, distA);
-    for (const e of geo.sides[p][1]) if (distA[e] < best) best = distA[e];
-    for (const [sq, x, y] of secondOf(geo)[p][1]) {
-        if (b[sq] !== q && b[x] === 0 && b[y] === 0 && distA[sq] + BRIDGE < best) best = distA[sq] + BRIDGE;
+    DISTS.forEach((dist, side) => spread(b, p, side, dist));
+    for (let sq = 0; sq < geo.cells; sq++) {
+        if (b[sq] === q || distA[sq] >= INF || distB[sq] >= INF || distC[sq] >= INF) continue;
+        const total = distA[sq] + distB[sq] + distC[sq] - 2 * (b[sq] === p ? 0 : STEP);
+        if (total < best) best = total;
     }
     return best;
 }
@@ -159,12 +202,33 @@ function nearPath(b, p, slack, max) {
     return list.slice(0, max);
 }
 
-// me の番で、読む候補を評価の高い順に並べる。[{ sq, score }]（score：置いたあとの me から見た評価）
-export function candidates(b, me, limit, { slackMe = 24, slackOpp = 12, maxMe = 14, maxOpp = 10 } = {}) {
-    const opp = 3 - me;
-    const set = new Set([...nearPath(b, me, slackMe, maxMe), ...nearPath(b, opp, slackOpp, maxOpp)]);
-    const list = [];
+// 双方の最短経路の近くのマス（読む候補のもと）
+function nearBoth(b, me, { slackMe = 24, slackOpp = 12, maxMe = 14, maxOpp = 10 } = {}) {
+    return new Set([...nearPath(b, me, slackMe, maxMe), ...nearPath(b, 3 - me, slackOpp, maxOpp)]);
+}
+
+// 読みの末端：候補の評価のいちばん高い点を返す。beta 以上が1つ出れば、それより上は読みの結果に関わらないので打ち切る
+function leaf(b, me, beta, counter) {
+    const set = nearBoth(b, me);
+    counter.nodes++;
+    let best = -Infinity;
     for (const sq of set) {
+        b[sq] = me;
+        const score = evaluate(b, me);
+        b[sq] = 0;
+        if (score > best) {
+            best = score;
+            if (best >= beta) break;
+        }
+    }
+    if (!set.size) return 0;
+    return best >= WIN ? WIN + 1 : best;
+}
+
+// me の番で、読む候補を評価の高い順に並べる。[{ sq, score }]（score：置いたあとの me から見た評価）
+export function candidates(b, me, limit, opt) {
+    const list = [];
+    for (const sq of nearBoth(b, me, opt)) {
         b[sq] = me;
         list.push({ sq, score: evaluate(b, me) });
         b[sq] = 0;
@@ -175,10 +239,11 @@ export function candidates(b, me, limit, { slackMe = 24, slackOpp = 12, maxMe = 
 
 // 深さ depth まで読む（me の番）。breadth[depth] が、その深さで読む候補の数
 export function search(b, me, depth, alpha, beta, breadth, counter) {
-    const list = candidates(b, me, depth === 1 ? 1 : breadth[depth] ?? 6);
+    if (depth === 1) return leaf(b, me, beta, counter);
+    const list = candidates(b, me, breadth[depth] ?? 6);
     counter.nodes++;
     if (!list.length) return 0;
-    if (depth === 1 || list[0].score >= WIN) return list[0].score >= WIN ? WIN + depth : list[0].score;
+    if (list[0].score >= WIN) return list[0].score >= WIN ? WIN + depth : list[0].score;
     let best = -Infinity;
     for (const { sq } of list) {
         b[sq] = me;
