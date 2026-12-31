@@ -12,7 +12,7 @@
  * 読む量は深さと探索する節の数の上限で決まり、時間は使わない（端末の速さで手が変わらないように）
  */
 
-import { POINTS, GOOSE, FOX, EMPTY, FOX_SIDE, GEESE_SIDE, MIN_GEESE, rowOf, foxMoves, gooseMoves, applyMove, undoMove, topology, CELLS } from './rules.js';
+import { POINTS, GOOSE, FOX, EMPTY, FOX_SIDE, GEESE_SIDE, MIN_GEESE, rowOf, foxMoves, gooseMoves, foxCanMove, applyMove, undoMove, topology, CELLS } from './rules.js';
 
 export const WIN = 100000;
 const G_VAL = 150;
@@ -56,6 +56,31 @@ class Search {
         undoMove(this.b, move, piece);
         if (side === FOX_SIDE) this.fox = move.from;
         this.geese += move.caps.length;
+    }
+
+    // side に打てる手があるか（読みの先端は、手を並べずにこれだけ調べる）
+    canMove(side) {
+        const { b, t } = this;
+        if (side === FOX_SIDE) return foxCanMove(b, this.variant, this.fox);
+        for (const sq of POINTS) {
+            if (b[sq] !== GOOSE) continue;
+            for (const s of t.gooseSteps[sq]) if (b[s.to] === EMPTY) return true;
+        }
+        return false;
+    }
+
+    // pos のきつねが、続けて取れる最多の数（取った駒は、その間だけ盤から外す）
+    mostCaps(pos) {
+        const { b, t } = this;
+        let most = 0;
+        for (const j of t.jumps[pos]) {
+            if (b[j.over] !== GOOSE || b[j.land] !== EMPTY) continue;
+            b[j.over] = EMPTY;
+            const n = 1 + this.mostCaps(j.land);
+            b[j.over] = GOOSE;
+            if (n > most) most = n;
+        }
+        return most;
     }
 
     // きつねが空き点だけをたどって行ける点の数
@@ -109,9 +134,9 @@ class Search {
         if (turn === FOX_SIDE) {
             if (best) {
                 // 連続して取れる数まで見る（読みの先端の取りを見落とさないため）
-                const caps = foxMoves(b, this.variant, fox, true);
-                let most = 0;
-                for (const m of caps) if (m.caps.length > most) most = m.caps.length;
+                b[fox] = EMPTY;   // 動いている間は、元の点を空きとして扱う
+                const most = this.mostCaps(fox);
+                b[fox] = FOX;
                 score += Math.round(0.9 * G_VAL * most);
             }
         } else if (jumpable >= 2) {
@@ -131,9 +156,9 @@ class Search {
             return 0;
         }
         if (this.geese < MIN_GEESE) return side === FOX_SIDE ? WIN - ply : -(WIN - ply);
+        if (depth <= 0) return this.canMove(side) ? this.evaluate(side) : -(WIN - ply);
         const moves = this.gen(side);
         if (!moves.length) return -(WIN - ply);
-        if (depth <= 0) return this.evaluate(side);
         let best = -Infinity;
         const other = 3 - side;
         for (const mv of moves) {
