@@ -10,11 +10,24 @@ const INDEX = new Map(DECK.map((card, i) => [card, i]));
 const RANK = DECK.map((_, i) => i % 13);
 const RED = DECK.map((_, i) => (i / 13 | 0) & 1);      // SUITS は黒・赤の順に交互
 const KING = 12;
-const fits = (lower, upper) => RANK[lower] === RANK[upper] - 1 && RED[lower] !== RED[upper];
 
 function take(hand, i) {
     hand[i] = hand[hand.length - 1];
     hand.pop();
+}
+
+// 札の組（数字と色）。置けるかはこの組で決まる
+const KEY = Int8Array.from(DECK, (_, i) => RANK[i] * 2 + RED[i]);
+const KING_KEYS = 3 << (KING * 2);
+const UNDER = Int32Array.from(DECK, (_, i) => (RANK[i] > 0 ? 1 << ((RANK[i] - 1) * 2 + 1 - RED[i]) : 0));   // この札の下に置ける組
+const counts = new Int8Array(26);   // 手札の組ごとの枚数（使い回す）
+
+// いま手札から置ける札の組（ビット）
+function openKeys(base, top) {
+    let open = 0;
+    for (let k = 0; k < 8; k++) if (top[k] >= 0) open |= UNDER[top[k]];
+    for (let k = 4; k < 8; k++) if (base[k] < 0) open |= KING_KEYS;
+    return open;
 }
 
 // 出せる札とつなげられる列を、できなくなるまで使う。出した（つなげた）回数を返す
@@ -26,8 +39,9 @@ function playAll(s, hand, random, options) {
         // 列をつなげる（辺が空くので、先に行う）
         for (let from = 0; from < 4; from++) {
             if (base[from] < 0) continue;
+            const under = base[from];
             for (let to = 0; to < 8; to++) {
-                if (to === from || top[to] < 0 || !fits(base[from], top[to])) continue;
+                if (to === from || top[to] < 0 || (UNDER[top[to]] >>> KEY[under] & 1) === 0) continue;
                 top[to] = top[from];
                 base[from] = top[from] = -1;
                 moved = true;
@@ -36,17 +50,20 @@ function playAll(s, hand, random, options) {
             }
         }
         // 続けて置く・K を角へ
+        let open = openKeys(base, top);
         for (let i = 0; i < hand.length; i++) {
             const card = hand[i];
+            const key = KEY[card];
+            if ((open >>> key & 1) === 0) continue;
             let slot = -1;
             if (RANK[card] === KING) {
                 for (let k = 4; k < 8 && slot < 0; k++) if (base[k] < 0) slot = k;
             } else {
-                for (let k = 0; k < 8 && slot < 0; k++) if (top[k] >= 0 && fits(card, top[k])) slot = k;
+                for (let k = 0; k < 8 && slot < 0; k++) if (top[k] >= 0 && (UNDER[top[k]] >>> key & 1)) slot = k;
             }
-            if (slot < 0) continue;
             if (base[slot] < 0) base[slot] = card;
             top[slot] = card;
+            open = openKeys(base, top);
             take(hand, i--);
             moved = true;
             done++;
@@ -56,13 +73,17 @@ function playAll(s, hand, random, options) {
         let slot = -1;
         for (let k = 0; k < 4 && slot < 0; k++) if (base[k] < 0) slot = k;
         if (slot < 0 || random() < options.hold) return done;
+        counts.fill(0);
+        for (let i = 0; i < hand.length; i++) counts[KEY[hand[i]]]++;
         let best = -1;
         let score = -Infinity;
         for (let i = 0; i < hand.length; i++) {
             const card = hand[i];
-            if (RANK[card] === KING) continue;
-            let value = RANK[card] + random() * options.noise;
-            for (const other of hand) if (fits(other, card)) value += options.follow;
+            const rank = RANK[card];
+            if (rank === KING) continue;
+            let value = rank + random() * options.noise;
+            // この札の上に置ける札（1つ下の数字で、色違い）の枚数だけ足す
+            if (rank > 0) for (let n = counts[(rank - 1) * 2 + 1 - RED[card]]; n > 0; n--) value += options.follow;
             if (value > score) { score = value; best = i; }
         }
         if (best < 0) return done;
