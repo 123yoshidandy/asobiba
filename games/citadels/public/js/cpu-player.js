@@ -14,13 +14,15 @@
  * - 建てる順：手札から、今の金で建てられる組み合わせ（建築家は3つまで）を全部比べ、得点・新しい色・役割の収入・紫の効果の合計が一番高いものを選ぶ
  *   収入の色の地区を建てるなら、建ててから収入を受け取る
  * - 将軍：完成が近い人か先頭の人の地区を、安く壊せるときに壊す
- * つよい：役割選びの迷いをなくし、王と商人を軽く見る
+ * つよい：打てる手ごとに、見えないものを配り直した写しでゲームの終わりまで試し打ちし、相手の一番との点差と勝ちが一番よい手を選ぶ
+ *   試し打ちの中の打ち方は上の見積もり（役割選びの迷いをなくし、王と商人を軽く見る）。打ち切りは進める操作の数で、オンラインは量を減らすか、試し打ちをしない（onlineSearch）
  * やさしい：ほとんど（EASY_SENSIBLE を除く）、今できる操作からでたらめに選ぶ。ときどきだけ、ふつうと同じ手
  */
 
-import { createRandom } from './random.js';
+import Game from './game.js';
+import { createRandom, hashSeed, shuffle } from './random.js';
 import { createGameView } from './game-view.js';
-import { CHARACTERS, CHARACTER_ORDER, DISTRICTS, COLOR_ORDER, cardType, cardInfo, districtPoints } from './cards.js';
+import { CHARACTERS, CHARACTER_ORDER, DISTRICTS, COLOR_ORDER, CARD_COUNT, cardType, cardInfo, districtPoints } from './cards.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export { CPU_LEVELS };
@@ -180,13 +182,19 @@ function chooseRandom(view, rand) {
     }
 }
 
-export function chooseCommand(game, seat, level = game.players[seat].cpuLevel) {
+export function chooseCommand(game, seat, level = game.players[seat].cpuLevel, search = SEARCH) {
     const view = createGameView(game, seat);
-    const rand = cpuRandom(game, seat);
     level = normalizeLevel(level);
+    if (level === 'strong' && search) return searchCommand(view, search);
+    const rand = cpuRandom(game, seat);
     if (level === 'easy' && rand() >= EASY_SENSIBLE) return chooseRandom(view, rand);
-    const easy = false;
     T = TUN[level === 'strong' ? 'strong' : 'normal'];
+    return decide(view, rand);
+}
+
+// 見積もりで選ぶ手（ふつうの打ち方。つよいの試し打ちでも使う）
+function decide(view, rand) {
+    const easy = false;
     switch (view.phase) {
         case 'draft': return chooseDraft(view, rand, easy);
         case 'keep': return { type: 'keep', cards: bestCards(view, view.drawn, view.keepCount, rand, easy) };
@@ -365,7 +373,9 @@ function pickVictim(view, characters, rand, easy, mode) {
             return s + prob * gain;
         }, 0);
     };
-    return [...list].sort((a, b) => scoreOf(b) - scoreOf(a) + (rand() - 0.5) * 0.01)[0];
+    // 並べ替えの中で同じ役割を何度も計算し直さないように、先に1回ずつ出す
+    const scores = new Map(list.map(c => [c, scoreOf(c)]));
+    return [...list].sort((a, b) => scores.get(b) - scores.get(a) + (rand() - 0.5) * 0.01)[0];
 }
 
 function chooseMagic(view, ability, rand, easy) {
@@ -401,6 +411,205 @@ function chooseDestroy(view, targets, others, rand, easy) {
     return scored[0].value > T.destroyMin ? scored[0] : null;
 }
 
+// ---- つよい：試し打ち ----
+
+// budget：1手の試し打ちで進める操作の数の上限。samples：候補ごとの回数の上限。prior：見積もりで選ぶ手への加点（点）。win：勝ちの加点
+export const SEARCH = { budget: 10000, samples: 80, prior: 1, win: 8 };
+
+// オンラインのサーバー用：人の番が来るまで CPU の手を続けて計算するので、量を減らす。budget は CPU の人数で分け合う（1人ぶんは SEARCH まで）
+// maxPlayers より多い部屋では、待たせない量の試し打ちは見積もりより弱いので、試し打ちをしない（null。見積もりだけで選ぶ）
+export const ONLINE = { budget: 15000, maxPlayers: 5 };
+export function onlineSearch(game) {
+    if (game.players.length > ONLINE.maxPlayers) return null;
+    const cpus = Math.max(1, game.players.filter(p => p.isCPU).length);
+    return { ...SEARCH, budget: Math.min(SEARCH.budget, Math.round(ONLINE.budget / cpus)) };
+}
+
+// 候補の手ごとに、見えないものを配り直した写しで、ゲームの終わりまで全員が見積もりの打ち方で進め、点差の平均で選ぶ
+function searchCommand(view, search = SEARCH) {
+    T = TUN.strong;
+    // 乱数の種は、見えている情報だけから作る（ゲームの乱数と cpuSalt は使わない）
+    const seed = hashSeed(JSON.stringify([view.you, view.round, view.phase, view.crown, view.calling, view.drawn, view.turn, view.draft?.stepIndex, view.draft?.options,
+        view.players.map(p => [p.gold, p.handCount, p.hand, p.city, p.characters])]));
+    const base = decide(view, createRandom(seed));
+    if (!base) return base;
+    const list = candidates(view, base);
+    if (list.length < 2) return list[0];
+    const seeds = createRandom(seed ^ 0x5bd1e995);
+    const totals = list.map((_, i) => 0);
+    let steps = 0;
+    let count = 0;
+    while (count < search.samples && (count < 2 || steps < search.budget)) {
+        const next = Math.floor(seeds() * 2 ** 32);
+        list.forEach((command, i) => {
+            // どの候補も、同じ配り・同じ乱数で比べる
+            const rand = createRandom(next);
+            const copy = imagine(view, rand);
+            if (!copy.applyCommand(view.you, command)) {
+                totals[i] -= 1000;
+                return;
+            }
+            steps += playOut(copy, rand);
+            totals[i] += judge(copy, view.you);
+        });
+        count += 1;
+    }
+    const value = (i) => totals[i] / count + (i === 0 ? SEARCH.prior : 0);
+    return list[list.reduce((best, _, i) => (value(i) > value(best) ? i : best), 0)];
+}
+
+// 調べる手（最初は、見積もりで選ぶ手）
+function candidates(view, base) {
+    const me = view.players[view.you];
+    const list = [base];
+    const add = (command) => {
+        const key = JSON.stringify(command);
+        if (!list.some(c => JSON.stringify(c) === key)) list.push(command);
+    };
+    if (view.phase === 'draft') {
+        const d = view.draft;
+        if (d.kind === 'discard') {
+            d.offers.at(-1).options.filter(c => !me.characters.includes(c) && !d.discarded.includes(c)).forEach(character => add({ type: 'discard', character }));
+        } else {
+            d.options.forEach(character => add({ type: 'pick', character }));
+        }
+    } else if (view.phase === 'keep') {
+        const drawn = view.drawn;
+        if (view.keepCount === 1) drawn.forEach(id => add({ type: 'keep', cards: [id] }));
+        else if (view.keepCount === 2) drawn.forEach((id, i) => drawn.slice(i + 1).forEach(other => add({ type: 'keep', cards: [id, other] })));
+    } else if (view.phase === 'graveyard') {
+        if (me.gold >= 1) [true, false].forEach(take => add({ type: 'graveyard', take }));
+    } else {
+        const c = view.choices;
+        const d = view.draft;
+        if (base.type === 'assassinate' || base.type === 'steal') {
+            c.ability.characters.filter(x => !me.characters.includes(x) && !d.faceUp.includes(x) && !d.discarded.includes(x))
+                .forEach(character => add({ type: base.type, character }));
+        } else if (base.type === 'swap' || base.type === 'redraw') {
+            c.ability.swap.forEach(target => add({ type: 'swap', target }));
+            add(c.draw ? { type: 'draw' } : { type: 'gold' });
+            add({ type: 'gold' });
+        } else if (c.act) {
+            add({ type: 'gold' });
+            if (c.draw) add({ type: 'draw' });
+            if (c.ability?.type === 'magic') c.ability.swap.forEach(target => add({ type: 'swap', target }));
+        } else {
+            c.build.forEach(card => add({ type: 'build', card }));
+            if (c.canIncome && c.income) add({ type: 'income' });
+            if (c.smithy) add({ type: 'smithy' });
+            if (c.ability?.type === 'destroy') {
+                c.ability.targets.filter(x => x.target !== me.id && x.cost <= me.gold)
+                    .sort((a, b) => districtPoints(cardType(b.card)) - b.cost - (districtPoints(cardType(a.card)) - a.cost) || a.card - b.card)
+                    .slice(0, 4)
+                    .forEach(x => add({ type: 'destroy', target: x.target, card: x.card }));
+            }
+            add({ type: 'end' });
+        }
+    }
+    return list;
+}
+
+// 試し打ち用の写し。ほかの人の手札・山の並び・明かされていない役割は、ビューから分かる範囲で配り直す
+function imagine(view, rand) {
+    const you = view.you;
+    const me = view.players[you];
+    const seen = new Set([...me.hand, ...view.players.flatMap(p => p.city), ...(view.drawn ?? []), ...(view.grave ? [view.grave.card] : [])]);
+    const deck = shuffle(Array.from({ length: CARD_COUNT }, (_, i) => i).filter(id => !seen.has(id)), rand);
+    const players = view.players.map(p => ({
+        id: p.id, name: p.name, isCPU: true, cpuLevel: null, gold: p.gold,
+        hand: p.id === you ? [...p.hand] : deck.splice(0, p.handCount),
+        city: [...p.city], characters: [...p.characters], hauntedRound: p.hauntedRound, completedAt: p.completedAt
+    }));
+    const { draft, holder } = imagineRoles(view, players, rand);
+    const copy = Object.create(Game.prototype);
+    Object.assign(copy, {
+        options: {}, random: rand, cpuSalt: 0, deck, players, draft, holder,
+        crown: view.crown, round: view.round, phase: view.phase, calling: view.calling,
+        revealed: { ...view.revealed }, killed: view.killed, robbed: view.robbed,
+        turn: view.turn ? { ...view.turn } : null,
+        drawn: view.drawn ? [...view.drawn] : [], keepCount: view.keepCount || 1,
+        pendingGrave: view.grave ? { ...view.grave } : null,
+        firstComplete: view.firstComplete, finalRound: view.finalRound, scores: null, winner: null,
+        commands: [], logs: [], logDropped: 0, events: [], eventSeq: 0, lastError: null,
+        emit: () => {}, log: () => {}
+    });
+    return copy;
+}
+
+// ほかの人の役割を、推測の見込みにしたがって割り当てる
+function imagineRoles(view, players, rand) {
+    const you = view.you;
+    const me = players[you];
+    const d = view.draft;
+    const guess = guessHolders(view);
+    const drafting = view.phase === 'draft';
+    const offered = !drafting ? [] : d.kind === 'pick' ? d.options : d.offers.at(-1).options.filter(c => !me.characters.includes(c) && !d.discarded.includes(c));
+    let unknown = CHARACTER_ORDER.filter(c => !me.characters.includes(c) && !d.faceUp.includes(c) && !d.discarded.includes(c)
+        && !offered.includes(c) && view.revealed[c] === undefined);
+    const holder = {};
+    me.characters.forEach(c => { holder[c] = you; });
+    Object.entries(view.revealed).forEach(([c, seat]) => { holder[c] = seat; });
+    const perPlayer = view.charsPerPlayer;
+    players.filter(p => p.id !== you).forEach(p => {
+        const need = drafting
+            ? d.steps.slice(0, d.stepIndex).filter(s => s.seat === p.id && s.kind === 'pick').length
+            : perPlayer - p.characters.length;
+        for (let k = 0; k < need; k++) {
+            // 手番では、呼び終わった番号の役割は（殺されたもののほかは）持たれていない
+            let pool = drafting ? unknown : unknown.filter(c => CHARACTERS[c].rank > view.calling || c === view.killed);
+            if (!pool.length) pool = unknown;
+            if (!pool.length) break;
+            const weights = pool.map(c => (guess[c]?.[p.id] ?? 0) + 0.02);
+            let r = rand() * weights.reduce((s, v) => s + v, 0);
+            let i = 0;
+            while (i < pool.length - 1 && r >= weights[i]) r -= weights[i++];
+            const character = pool[i];
+            unknown = unknown.filter(c => c !== character);
+            p.characters.push(character);
+            holder[character] = p.id;
+        }
+    });
+    const rest = shuffle(unknown, rand);
+    let available = [];
+    let faceDown = rest;
+    if (drafting) {
+        const hidden = d.steps.slice(0, d.stepIndex).filter(s => s.seat !== you && s.kind === 'discard').length;
+        rest.splice(0, hidden);
+        available = [...offered];
+        // 7人の最後の人は、伏せた札からも選べる
+        if (view.players.length === 7 && d.stepIndex === d.steps.length - 1) faceDown = available.splice(1);
+        else faceDown = [...rest, ...d.discarded];
+    }
+    return {
+        holder,
+        draft: {
+            steps: d.steps, step: d.stepIndex, available, faceDown, faceUp: [...d.faceUp],
+            offers: players.map(p => (p.id === you ? d.offers.map(o => ({ ...o })) : [])),
+            discarded: players.map(p => (p.id === you ? [...d.discarded] : []))
+        }
+    };
+}
+
+// ゲームの終わりまで、見積もりの打ち方で進める。進めた操作の数を返す
+function playOut(copy, rand) {
+    let steps = 1;
+    while (!copy.isOver() && steps < 600) {
+        const seat = copy.actors()[0];
+        const command = decide(createGameView(copy, seat), rand);
+        if (!(command && copy.applyCommand(seat, command)) && !copy.applyCommand(seat, { type: 'end' }) && !copy.applyCommand(seat, { type: 'gold' })) break;
+        copy.commands.length = 0;
+        steps += 1;
+    }
+    return steps;
+}
+
+// 試し打ちの結果：相手の一番との点差と、勝ちの加点
+function judge(copy, seat) {
+    const totals = copy.players.map(p => copy.scoreOf(p.id).total);
+    const rival = Math.max(...totals.filter((_, i) => i !== seat));
+    return totals[seat] - rival + (copy.winner === seat ? SEARCH.win : 0);
+}
+
 // ---- 進める ----
 
 // 答えを待っている CPU
@@ -413,11 +622,11 @@ export function isCpuTurn(game) {
 }
 
 // 答えを待っている CPU に1手打たせる。思わぬ選択を求められたら、いちばん単純な手で進める
-export function runCpuStep(game, seat = nextCpuSeat(game), level) {
+export function runCpuStep(game, seat = nextCpuSeat(game), level, search) {
     if (seat === null) return null;
     let command = null;
     try {
-        command = chooseCommand(game, seat, level);
+        command = chooseCommand(game, seat, level, search);
     } catch (error) {
         console.error(error);
     }

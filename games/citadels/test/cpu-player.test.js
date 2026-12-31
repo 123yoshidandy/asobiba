@@ -2,18 +2,41 @@ import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
 import { CARD_TYPES } from '../public/js/cards.js';
 import { createGameView } from '../public/js/game-view.js';
-import { chooseCommand, guessHolders, planBuilds, normalizeLevel } from '../public/js/cpu-player.js';
+import { chooseCommand, guessHolders, planBuilds, normalizeLevel, SEARCH } from '../public/js/cpu-player.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 import { players, newGame, setHand, setCity, arrange, playUntil } from './helpers.js';
+
+// つよいの試し打ちは時間がかかるので、試合を通すテストでは量を減らす
+function withLightSearch(run) {
+    const { budget } = SEARCH;
+    SEARCH.budget = 1500;
+    try {
+        return run();
+    } finally {
+        SEARCH.budget = budget;
+    }
+}
 
 describe('CPU どうしの試合', () => {
     it('人数（2〜7）・強さ・シードを変えても、最後まで進む', () => {
         for (const count of [2, 3, 4, 5, 6, 7]) {
             for (const levels of [Array(count).fill('easy'), Array(count).fill('normal'), Array(count).fill('strong'), Array.from({ length: count }, (_, i) => (i % 2 ? 'normal' : 'easy'))]) {
-                const r = runMatches({ games: 8, count, levels, seedBase: count * 100 });
+                // つよいは試し打ちで時間がかかるので、局数を減らす
+                if (levels.includes('strong') && count !== 2 && count !== 4) continue;
+                const games = levels.includes('strong') ? 1 : 8;
+                const r = withLightSearch(() => runMatches({ games, count, levels, seedBase: count * 100 }));
                 expect(r.stuck, `${count}人 ${levels.join(',')}`).toBe(0);
-                expect(r.finished).toBe(8);
+                expect(r.finished).toBe(games);
             }
+        }
+    });
+
+    it('3・5・6・7人も、1席だけつよいにして最後まで進む', () => {
+        for (const count of [3, 5, 6, 7]) {
+            const levels = Array.from({ length: count }, (_, i) => (i === 0 ? 'strong' : 'normal'));
+            const r = withLightSearch(() => runMatches({ games: 1, count, levels, seedBase: count * 100 }));
+            expect(r.stuck, `${count}人`).toBe(0);
+            expect(r.finished).toBe(1);
         }
     });
 
@@ -25,9 +48,9 @@ describe('CPU どうしの試合', () => {
     });
 
     it('つよいは、ふつうに勝ち越す（2人、席を入れ替えて）', () => {
-        const a = runMatches({ games: 300, count: 2, levels: ['strong', 'normal'] });
-        const b = runMatches({ games: 300, count: 2, levels: ['normal', 'strong'] });
-        expect(a.wins[0] + b.wins[1]).toBeGreaterThan(a.wins[1] + b.wins[0]);
+        const a = withLightSearch(() => runMatches({ games: 8, count: 2, levels: ['strong', 'normal'] }));
+        const b = withLightSearch(() => runMatches({ games: 8, count: 2, levels: ['normal', 'strong'] }));
+        expect(a.wins[0] + b.wins[1]).toBeGreaterThanOrEqual(10);
     });
 
     it('強さの id を3段階にそろえる', () => {
@@ -56,6 +79,22 @@ describe('CPU の判断', () => {
             b.deck.reverse();
             if (b.draft.faceDown.length > 1) b.draft.faceDown.reverse();
             expect(chooseCommand(b, seat)).toEqual(chooseCommand(a, seat));
+        }
+    });
+
+    it('つよいも、見えないもの（手札・山の並び・ゲームの乱数）が変わっても同じ手を選ぶ', () => {
+        for (let seed = 1; seed <= 6; seed++) {
+            const a = new Game(players(4, true).map(p => ({ ...p, cpuLevel: 'normal' })), { seed });
+            for (let k = 0; k < 5 + seed * 7 && !a.isOver(); k++) a.applyCommand(a.actors()[0], chooseCommand(a, a.actors()[0]));
+            if (a.isOver()) continue;
+            const seat = a.actors()[0];
+            const b = Game.replay(a.persist().players, a.options, a.persist().commands);
+            const other = b.players.find(p => p.id !== seat && p.hand.length);
+            if (other) [other.hand[0], b.deck[0]] = [b.deck[0], other.hand[0]];
+            b.deck.reverse();
+            b.random = () => 0.5;
+            b.cpuSalt += 1;
+            expect(chooseCommand(b, seat, 'strong')).toEqual(chooseCommand(a, seat, 'strong'));
         }
     });
 

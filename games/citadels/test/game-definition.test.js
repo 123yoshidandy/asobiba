@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import definition from '../server/src/game-definition.js';
 import { createGameView } from '../public/js/game-view.js';
 import { createRandom } from '../public/js/random.js';
+import { onlineSearch, SEARCH } from '../public/js/cpu-player.js';
 import { snapshot, newGame, arrange, playUntil } from './helpers.js';
 
 // netplay-kit が行う流れ（create → 操作 → persist → restore）を、共通部品なしでなぞる
@@ -48,6 +49,14 @@ describe('オンライン対戦のゲームの定義', () => {
         while (!definition.isOver(game) && definition.cpu.needsStep(game) && steps++ < 6000) definition.cpu.step(game);
         expect(definition.isOver(game)).toBe(true);
         expect(definition.view(game, 1, { since: 0 }).winner).toBe(game.winner);
+    });
+
+    it('つよい CPU の試し打ちは、CPU の人数で量を分け合い、6人以上の部屋ではしない', () => {
+        const room = (count, cpus) => ({ players: Array.from({ length: count }, (_, i) => ({ isCPU: i < cpus })) });
+        expect(onlineSearch(room(2, 1)).budget).toBe(SEARCH.budget);
+        expect(onlineSearch(room(5, 4)).budget).toBeLessThan(onlineSearch(room(5, 2)).budget);
+        expect(onlineSearch(room(6, 1))).toBeNull();
+        expect(onlineSearch(room(7, 6))).toBeNull();
     });
 
     it('対戦中に部屋を出た人の席は CPU が続ける', () => {
