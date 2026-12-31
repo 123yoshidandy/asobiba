@@ -551,3 +551,11 @@ button.streak-game { border: 1px solid var(--line); background: rgba(255, 255, 2
 
 /* 要望・不具合のリンクも、隣のボタンと同じ色にする（指定がないと、リンクの既定の青になる） */
 .feedback-link { color: inherit; }
+
+/* 狭い画面では、自分の戦術の名前を上の段いっぱいに出し、行の数とボタンを下の段に置く */
+@media (max-width: 499px) {
+    .tactic-card[data-id] { display: grid; grid-template-columns: minmax(0, 1fr) repeat(4, 40px); column-gap: 8px; row-gap: 2px; padding-top: 6px; padding-bottom: 6px; }
+    .tactic-card[data-id] .info { display: contents; }
+    .tactic-card[data-id] .info b { grid-column: 1 / -1; grid-row: 1; }
+    .tactic-card[data-id] .info span { grid-column: 1; grid-row: 2; align-self: center; }
+}
