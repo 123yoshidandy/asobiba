@@ -13,6 +13,10 @@
 import { createRandom } from './random.js';
 
 const BORDER = 3;
+// 縦横の隣の数（near）：色ごとに4ビット。下から 空き・黒・白・縁
+const NEAR = [1, 1 << 4, 1 << 8, 1 << 12];
+const EMPTY_NEAR = 0xF;
+const ENEMY_NEAR = [0, 0xF00, 0xF0];   // 打つ色から見た、相手の石
 
 export class FastBoard {
     constructor(size, torus = false) {
@@ -26,7 +30,8 @@ export class FastBoard {
         this.stones = new Int16Array(cells);
         this.libs = new Int32Array(cells);
         this.lsum = new Int32Array(cells);
-        this.lsum2 = new Float64Array(cells);
+        this.lsum2 = new Int32Array(cells);   // 番号は最大でも 440 なので、2乗の和は 32ビットに収まる
+        this.near = new Int16Array(cells);
         this.empties = new Int16Array(size * size);
         this.emptyPos = new Int16Array(cells).fill(-1);
         this.emptyCount = 0;
@@ -41,7 +46,6 @@ export class FastBoard {
                 this.addEmpty(p);
             }
         }
-        this.captured = [];
         // 点ごとの、縦横と斜めの隣（4つずつ）。端つながりでは、縁の代わりに反対の端を指す
         this.nbr = new Int16Array(cells * 4);
         this.dia = new Int16Array(cells * 4);
@@ -52,6 +56,7 @@ export class FastBoard {
                 const at = (dr, dc) => (wrap(r + dr) + 1) * this.W + wrap(c + dc) + 1;
                 [[-1, 0], [1, 0], [0, -1], [0, 1]].forEach(([dr, dc], d) => { this.nbr[p * 4 + d] = at(dr, dc); });
                 [[-1, -1], [-1, 1], [1, -1], [1, 1]].forEach(([dr, dc], d) => { this.dia[p * 4 + d] = at(dr, dc); });
+                for (let d = 0; d < 4; d++) this.near[p] += NEAR[this.color[this.nbr[p * 4 + d]]];
             }
         }
     }
@@ -66,7 +71,7 @@ export class FastBoard {
 
     copyFrom(o) {
         this.color.set(o.color); this.head.set(o.head); this.next.set(o.next); this.stones.set(o.stones);
-        this.libs.set(o.libs); this.lsum.set(o.lsum); this.lsum2.set(o.lsum2);
+        this.libs.set(o.libs); this.lsum.set(o.lsum); this.lsum2.set(o.lsum2); this.near.set(o.near);
         this.empties.set(o.empties); this.emptyPos.set(o.emptyPos);
         this.emptyCount = o.emptyCount; this.ko = o.ko; this.placed[1] = o.placed[1]; this.placed[2] = o.placed[2];
     }
@@ -102,6 +107,7 @@ export class FastBoard {
     // 合法か（空き・コウでない・自殺手でない）
     isLegal(p, c) {
         if (this.color[p] !== 0 || p === this.ko) return false;
+        if (this.near[p] & EMPTY_NEAR) return true;
         const enemy = 3 - c;
         for (let d = 0; d < 4; d++) {
             const n = this.nbr[p * 4 + d];
@@ -116,10 +122,7 @@ export class FastBoard {
 
     // 自分の眼らしい点（縦横がすべて自分の石か縁で、斜めの相手の石が少ない）
     isEyeish(p, c) {
-        for (let d = 0; d < 4; d++) {
-            const nc = this.color[this.nbr[p * 4 + d]];
-            if (nc !== c && nc !== BORDER) return false;
-        }
+        if (this.near[p] & (EMPTY_NEAR | ENEMY_NEAR[c])) return false;
         let bad = 0;
         let edge = 0;
         for (let d = 0; d < 4; d++) {
@@ -132,19 +135,34 @@ export class FastBoard {
 
     // 石を置き、連をつなぐ（取りは play で行う）
     put(p, c) {
-        this.color[p] = c;
+        const { color, head, nbr, near, libs, lsum, lsum2 } = this;
+        color[p] = c;
         this.removeEmpty(p);
-        this.head[p] = p; this.next[p] = p; this.stones[p] = 1;
-        this.libs[p] = 0; this.lsum[p] = 0; this.lsum2[p] = 0;
-        for (let d = 0; d < 4; d++) {
-            const n = this.nbr[p * 4 + d];
-            const nc = this.color[n];
-            if (nc === 0) this.addLib(p, n);
-            else if (nc !== BORDER) this.removeLib(this.head[n], p);
+        head[p] = p; this.next[p] = p; this.stones[p] = 1;
+        const change = NEAR[c] - NEAR[0];
+        const p2 = p * p;
+        const base = p * 4;
+        let free = 0;
+        let sum = 0;
+        let sum2 = 0;
+        for (let d = base; d < base + 4; d++) {
+            const n = nbr[d];
+            const nc = color[n];
+            near[n] += change;
+            if (nc === 0) {
+                free++;
+                sum += n;
+                sum2 += n * n;
+            } else if (nc !== BORDER) {
+                const h = head[n];
+                libs[h]--; lsum[h] -= p; lsum2[h] -= p2;
+            }
         }
-        for (let d = 0; d < 4; d++) {
-            const n = this.nbr[p * 4 + d];
-            if (this.color[n] === c && this.head[n] !== this.head[p]) this.merge(this.head[p], this.head[n]);
+        libs[p] = free; lsum[p] = sum; lsum2[p] = sum2;
+        if (((near[p] >> (c * 4)) & 0xF) === 0) return;
+        for (let d = base; d < base + 4; d++) {
+            const n = nbr[d];
+            if (color[n] === c && head[n] !== head[p]) this.merge(head[p], head[n]);
         }
     }
 
@@ -163,9 +181,10 @@ export class FastBoard {
         let count = 0;
         do {
             const nextStone = this.next[s];
+            const change = NEAR[0] - NEAR[this.color[s]];
+            for (let d = 0; d < 4; d++) this.near[this.nbr[s * 4 + d]] += change;
             this.color[s] = 0;
             this.addEmpty(s);
-            this.captured.push(s);
             count++;
             s = nextStone;
         } while (s !== h);
@@ -209,10 +228,9 @@ export class FastBoard {
             let c = this.color[p];
             if (c === 0) {
                 let seen = 0;
-                for (let d = 0; d < 4; d++) {
-                    const nc = this.color[this.nbr[p * 4 + d]];
-                    if (nc === 1 || nc === 2) seen |= nc;
-                }
+                const a = this.near[p];
+                if (a & 0xF0) seen = 1;
+                if (a & 0xF00) seen |= 2;
                 c = seen === 1 || seen === 2 ? seen : 0;
             }
             if (c === 1) diff++;
@@ -236,16 +254,14 @@ function playoutMove(b, c, last, random) {
             const l = b.atariLib(b.head[n]);
             if (l >= 0 && b.isLegal(l, c)) {
                 // 逃げた先のダメが2つ以上になりそうなときだけ（空きの隣が2つ以上）
-                let free = 0;
-                for (let e = 0; e < 4; e++) if (b.color[b.nbr[l * 4 + e]] === 0) free++;
-                if (free >= 2) return l;
+                if ((b.near[l] & EMPTY_NEAR) >= 2) return l;
             }
         }
     }
     const count = b.emptyCount;
     if (count === 0) return -1;
     let i = Math.floor(random() * count);
-    for (let k = 0; k < count; k++, i = (i + 1) % count) {
+    for (let k = 0; k < count; k++, i = i + 1 === count ? 0 : i + 1) {
         const p = b.empties[i];
         if (!b.isEyeish(p, c) && b.isLegal(p, c)) return p;
     }

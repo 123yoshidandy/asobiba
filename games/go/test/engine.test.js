@@ -111,3 +111,27 @@ describe('持ち主の見込み', () => {
         expect(boardSeed(board, 1)).not.toBe(boardSeed(createBoard(9), 1));
     });
 });
+
+describe('読みの結果の固定', () => {
+    it('決まった局面と seed では、点ごとの読みの回数と勝率が変わらない', () => {
+        const random = createRandom(41);
+        let hash = 0;
+        for (let g = 0; g < 8; g++) {
+            const size = [9, 9, 13, 19][g % 4];
+            const torus = g === 5;
+            let board = createBoard(size);
+            let color = 1;
+            let ko = -1;
+            for (let k = 0; k < size * size * (g % 3) / 3; k++) {
+                const moves = legalMoves(board, size, color, ko, torus);
+                const res = tryMove(board, size, moves[Math.floor(random() * moves.length)], color, ko, torus);
+                ({ board, ko } = res);
+                color = 3 - color;
+            }
+            const state = { board, size, toPlay: color, ko, komi: 6.5, torus, goal: g === 6 ? 3 : 0, turn: g === 7 ? { left: 2, used: 0 } : null };
+            const result = search(state, { playouts: 300, seed: boardSeed(board, g), maxMs: Infinity });
+            for (const c of result.children) hash = Math.imul(hash ^ (c.move * 1009 + c.n * 31 + Math.round(c.q * 1e6)), 0x01000193) >>> 0;
+        }
+        expect(hash).toBe(2201381383);
+    });
+});
