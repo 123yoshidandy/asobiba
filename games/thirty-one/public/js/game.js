@@ -96,6 +96,8 @@ export default class Game {
         this.lastRound = null;       // 直前のラウンドの結果（全員の手札を見せる）
         this.winners = [];
         this.commands = [];
+        // 席ごとの、ノックできた番の数と、ノックした数（全員に見えること。CPU の読みに使う。記録から再現されるので保存はしない）
+        this.habits = players.map(() => ({ chances: 0, knocks: 0 }));
         this.logs = [];
         this.logDropped = 0;     // 上限で前から捨てた行の数
         this.lastError = null;
@@ -175,6 +177,8 @@ export default class Game {
         if (this.knocker !== null) return this.fail('もうノックされています');
         const player = this.players[seat];
         this.record(seat, command);
+        this.habits[seat].chances++;
+        this.habits[seat].knocks++;
         this.knocker = seat;
         this.remaining = this.alive().length - 1;
         player.turns++;
@@ -188,6 +192,7 @@ export default class Game {
     afterMove(seat) {
         const player = this.players[seat];
         player.turns++;
+        if (this.knocker === null) this.habits[seat].chances++;
         if (handScore(player.hand) >= WIN_SCORE) {
             this.finishRound('thirtyone');
             return;

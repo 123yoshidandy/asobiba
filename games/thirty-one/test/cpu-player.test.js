@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Game, { handScore } from '../public/js/game.js';
-import { PROFILES, LEVELS, normalizeLevel, chooseCpuCommand, runCpuStep, suggest, movesOf } from '../public/js/cpu-player.js';
+import { createGameView } from '../public/js/game-view.js';
+import { PROFILES, LEVELS, normalizeLevel, chooseCpuCommand, runCpuStep, suggest, movesOf, patienceOf } from '../public/js/cpu-player.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 import { makeGame, players, setup, snapshot } from './helpers.js';
 
@@ -115,5 +116,42 @@ describe('CPU', () => {
         runCpuStep(a, a.turn, PROFILES.strong);
         runCpuStep(b, b.turn, PROFILES.strong);
         expect(snapshot(a)).toBe(snapshot(b));
+    });
+});
+
+// ほとんどノックしない相手：30点以上か、番が長引くまで、点がいちばん上がる交換を続ける
+function waiterStep(game, seat) {
+    const me = game.players[seat];
+    if (game.knocker === null && (handScore(me.hand) >= 30 || me.turns >= 9)) return game.applyCommand(seat, { type: 'knock' });
+    const best = movesOf(me.hand, game.table).reduce((a, b) => (handScore(b.newHand) > handScore(a.newHand) ? b : a));
+    return game.applyCommand(seat, best.type === 'swap' ? { type: 'swap', hand: best.hand, table: best.table } : { type: 'swapAll' });
+}
+
+describe('つよいの見立て（ノックの少なさ）', () => {
+    it('ノックできた番と、ノックした数を数える。再現でも同じで、ビューと保存には入れない', () => {
+        const game = makeGame(3, 2);
+        const watch = PROFILES.strong.watch;
+        expect(patienceOf(game.habits[0], watch)).toBe(0);
+        for (let i = 0; i < 40 && !game.isOver(); i++) waiterStep(game, game.turn);
+        expect(game.habits[0].chances).toBeGreaterThan(5);
+        expect(patienceOf(game.habits[0], watch)).toBeGreaterThan(0);
+        const saved = game.persist();
+        expect(Game.replay(saved.players, saved.options, saved.commands).habits).toEqual(game.habits);
+        expect(createGameView(game, 0)).not.toHaveProperty('habits');
+        expect(saved).not.toHaveProperty('habits');
+    });
+
+    it('ほとんどノックしない相手に、大きく勝ち越す（固定シード）', () => {
+        let wins = 0;
+        for (let i = 0; i < 40; i++) {
+            const game = makeGame(1000 + (i >> 1), 2);
+            const me = i % 2;
+            while (!game.isOver()) {
+                if (game.turn === me) runCpuStep(game, me, PROFILES.strong);
+                else waiterStep(game, game.turn);
+            }
+            if (game.winners.includes(me)) wins++;
+        }
+        expect(wins).toBeGreaterThan(26);
     });
 });

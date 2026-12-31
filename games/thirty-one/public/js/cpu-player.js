@@ -10,6 +10,7 @@
  * - つよい：見えていない札から相手の手札を何通りも仮に決め（相手が場から取った札は、そのまま持っているとする）、
  *   すべての手（交換・全交換・ノック）について、そのあと「ふつう」の人たちが終わりまで打ったときに、自分がライフを失うかを数える。
  *   失う割合がいちばん小さい手を選ぶ（同じなら、最後の点が高い手）。ノックして終わらせるか、続けるかも、同じ数え方で決める
+ *   ノックできた番のうち、ノックした割合が少ない席は、先の読みでノックを遅らせる（patienceOf。数は game.habits で、全員に見えた操作だけ）
  * - ヒントにも、つよいの決め方を使う（選んだ強さに左右されない）
  */
 
@@ -21,7 +22,8 @@ import { createNormalizeLevel } from './cpu-levels.js';
 export const PROFILES = {
     easy: { name: 'easy', sensible: 0.15 },
     normal: { name: 'normal', blunder: 0.1 },
-    strong: { name: 'strong', samples: 40 },
+    // watch：ほかの席のノックの少なさの見立て（patienceOf）
+    strong: { name: 'strong', samples: 40, watch: { usual: 0.25, weight: 8, from: 0.2, to: 0.08, score: 8, turns: 3 } },
     random: { name: 'random' } // でたらめに選ぶ（強さを測る比較用。選べる強さではない）
 };
 
@@ -76,13 +78,14 @@ function bestMove(hand, table) {
 
 // ---- ふつうの決め方（つよいの「先の読み」でも、みんなの打ち方として使う） ----
 
-// ctx：{ canKnock, turns }。返すのは { type: 'knock' } か、交換の手
-function normalDecide(hand, table, { canKnock, turns }) {
+// ctx：{ canKnock, turns, stuck, limit }。返すのは { type: 'knock' } か、交換の手
+// stuck・limit は、伸びないときにノックする点と、ノックする番の数（先の読みで、待つ相手には大きくする）
+function normalDecide(hand, table, { canKnock, turns, stuck = 19, limit = TURN_LIMIT }) {
     const best = bestMove(hand, table);
     if (canKnock) {
         const now = handScore(hand);
         const next = handScore(best.newHand);
-        if (now >= 27 || turns >= TURN_LIMIT || (next <= now && now >= 19)) return { type: 'knock' };
+        if (now >= 27 || turns >= limit || (next <= now && now >= stuck)) return { type: 'knock' };
     }
     return best;
 }
@@ -143,11 +146,18 @@ function loses(state, result, seat) {
     return lowest !== Math.max(...alive) && scores[seat] === lowest;
 }
 
-// 終わるまで、みんながふつうに打ったとして進める
-function playOut(state, seat) {
+// ほかの席が、ノックをどれだけ待つかの見立て（0：ふつう 〜 1：ほとんどノックしない）
+// ノックできた番のうち、ノックした割合が少ないほど大きい。番の数が少ないうちは、ふつうの割合に寄せる
+export function patienceOf(habit, { usual, weight, from, to }) {
+    const rate = (habit.knocks + weight * usual) / (habit.chances + weight);
+    return Math.max(0, Math.min(1, (from - rate) / (from - to)));
+}
+
+// 終わるまで、みんながふつうに打ったとして進める。ways は、席ごとのノックの決め方（normalDecide の stuck・limit）
+function playOut(state, seat, ways) {
     for (let step = 0; step < 60; step++) {
         const who = state.turn;
-        const move = normalDecide(state.hands[who], state.table, { canKnock: state.knocker === null, turns: state.turns[who] });
+        const move = normalDecide(state.hands[who], state.table, { canKnock: state.knocker === null, turns: state.turns[who], ...ways[who] });
         const result = applyMove(state, who, move);
         if (result) return loses(state, result, seat);
     }
@@ -162,6 +172,12 @@ function strongDecide(view, random, profile) {
     if (canKnock) candidates.push({ type: 'knock' });
     const stats = candidates.map(() => ({ lose: 0, score: 0 }));
     const samples = profile.samples ?? 40;
+    // 自分の席は「ふつう」のまま。ほかの席は、待つ分だけノックを遅らせる
+    const ways = view.players.map((p, seat) => {
+        if (!profile.watch || !view.habits || seat === me) return {};
+        const patience = patienceOf(view.habits[seat], profile.watch);
+        return { stuck: 19 + profile.watch.score * patience, limit: TURN_LIMIT + Math.round(profile.watch.turns * patience) };
+    });
     for (let s = 0; s < samples; s++) {
         const hands = sampleHands(view, random);
         candidates.forEach((move, i) => {
@@ -170,7 +186,7 @@ function strongDecide(view, random, profile) {
                 remaining: view.remaining, turns: view.players.map(p => p.turns)
             };
             const result = applyMove(state, me, move);
-            const lost = result ? loses(state, result, me) : playOut(state, me);
+            const lost = result ? loses(state, result, me) : playOut(state, me, ways);
             if (lost) stats[i].lose++;
             stats[i].score += handScore(state.hands[me]);
         });
@@ -209,16 +225,20 @@ function decide(view, random, profile) {
     return normalDecide(view.hand, view.table, { canKnock: view.knocker === null, turns: view.players[view.you].turns });
 }
 
+// CPU に渡すビュー。habits（全員に見えた打ち方の数）は、送るビューには入れず、ここで足す
+function cpuView(game, seat) {
+    return { ...createGameView(game, seat, { since: game.logTotal }), habits: game.habits };
+}
+
 export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
-    const view = createGameView(game, seat, { since: game.logTotal });
+    const view = cpuView(game, seat);
     return commandOf(decide(view, cpuRandom(game, seat), profile));
 }
 
 // ヒント：おすすめの手（つよいの決め方。操作する番でなければ null）
 export function suggest(game, seat) {
     if (!game.actors().includes(seat)) return null;
-    const view = createGameView(game, seat, { since: game.logTotal });
-    return commandOf(decide(view, cpuRandom(game, seat), PROFILES.strong));
+    return commandOf(decide(cpuView(game, seat), cpuRandom(game, seat), PROFILES.strong));
 }
 
 // seat の CPU に1手打たせる。決めた手が断られたら、いちばん単純な手を試す（必ず前に進める）
