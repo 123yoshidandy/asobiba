@@ -72,7 +72,8 @@ function queenDist(g, board, from, count, dist) {
             const ray = rays[sq * 8 + d];
             for (let i = 0; i < ray.length; i++) {
                 const t = ray[i];
-                if (board[t] !== 0) break;
+                // もっと少ない手数で着けるマスの先は、そのマスから1手で着けるので、調べなくてよい
+                if (board[t] !== 0 || dist[t] < next) break;
                 if (dist[t] > next) { dist[t] = next; queue[tail++] = t; }
             }
         }

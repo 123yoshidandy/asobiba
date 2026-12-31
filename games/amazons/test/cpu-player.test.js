@@ -7,6 +7,7 @@ import { initialBoard, legalMoves, moveError, RED, WHITE } from '../public/js/ru
 import { createRandom } from '../public/js/random.js';
 import { playMatch, runMatches } from '../scripts/cpu-match.mjs';
 import { boardOf, sq, newGame, playRandom } from './helpers.js';
+import { createHash } from 'node:crypto';
 
 const viewOf = (board, n, current = 0) => ({ board, size: n, current, firstSeat: 0, ply: board.filter(Boolean).length });
 
@@ -147,5 +148,25 @@ describe('無作為の手', () => {
             const m = randomMove(viewOf(board, n, 0), random);
             expect(legalMoves(board, n, RED).some(x => x.from === m.from && x.to === m.to && x.arrow === m.arrow)).toBe(true);
         }
+    });
+});
+
+describe('読みの結果の固定', () => {
+    it('決まった局面の手の点と評価した回数が変わらない（計算を速くしても同じ）', () => {
+        const hash = createHash('sha1');
+        for (const size of [8, 10]) {
+            const board = [...initialBoard(size)];
+            for (let ply = 0; ply < 24; ply++) {
+                const color = 1 + (ply % 2);
+                const { scored, evals } = analyze(board, size, color, { depth: ply % 6 === 5 ? 3 : 1, rootQueens: 4, rootLimit: 4, widths: { 2: 3 }, queens: { 2: 3, 1: 3 } });
+                if (!scored.length) break;
+                hash.update(JSON.stringify([scored.slice(0, 20), evals]));
+                const move = scored[(ply * 7) % scored.length];
+                board[move.from] = 0;
+                board[move.to] = color;
+                board[move.arrow] = 3;
+            }
+        }
+        expect(hash.digest('hex')).toBe('191a7ef365df32e7f18d50265982a4810b993368');
     });
 });
