@@ -24,6 +24,19 @@ export function playMatch({ seed, difficulty = 'normal', playerLevel = difficult
     return { seed, frames: MAX_FRAMES, loser: null, timeout: true, maxChain: [match.player.maxChain, match.cpu.maxChain] };
 }
 
+// scripts/cpu-strength.mjs が使う。a を自分の側、b を相手の CPU にする（難易度の速さは b のもので、両方の盤に同じく効く）
+export function runMatches({ games, a, b, seedBase = 1 }) {
+    const r = { winsA: 0, winsB: 0, draws: 0, stuck: 0 };
+    for (let seed = seedBase; seed < seedBase + games; seed++) {
+        const { loser } = playMatch({ seed, difficulty: b, playerLevel: a });
+        if (!loser) r.stuck++;
+        else if (loser === 'cpu') r.winsA++;
+        else if (loser === 'player') r.winsB++;
+        else r.draws++;
+    }
+    return r;
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
     const count = Number(process.argv[2] ?? 100);
     const difficulty = process.argv[3] ?? 'normal';

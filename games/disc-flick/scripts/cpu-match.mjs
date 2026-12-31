@@ -20,6 +20,21 @@ export function playMatch({ levels, seed, target = 100 }) {
     return { game, times, fouls };
 }
 
+// scripts/cpu-strength.mjs が使う。1局ごとに席を入れ替える
+export function runMatches({ games, a, b, seedBase = 1 }) {
+    const r = { winsA: 0, winsB: 0, draws: 0, stuck: 0 };
+    for (let seed = seedBase; seed < seedBase + games; seed++) {
+        const swap = seed % 2 === 0;
+        const levels = swap ? [b, a] : [a, b];
+        const { game } = playMatch({ levels, seed });
+        if (!game.isOver()) { r.stuck++; continue; }
+        if (game.winner === null) r.draws++;
+        else if ((game.winner === 0) !== swap) r.winsA++;
+        else r.winsB++;
+    }
+    return r;
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
     const games = Number(process.argv[2] ?? 6);
     const a = process.argv[3] ?? 'normal';
