@@ -52,6 +52,26 @@ const cpuRandom = (game, seat) => createRandom((game.cpuSalt ^ Math.imul(game.co
 // モニュメントの伸びしろ：1〜2枚の種類は、残りの時代で組になる見込みがある
 const POTENTIAL = { 1: 0.8, 2: 2.2, 3: 1.5, 4: 1 };
 
+// 見積もりでは、タイルの枚数を種類の番号の並びで持つ（名前で引くより速い）
+const NAMES = Object.keys(TILES);
+const ID = new Map(NAMES.map((name, i) => [name, i]));
+const GOD = ID.get('god');
+const GOLD = ID.get('gold');
+const PHARAOH = ID.get('pharaoh');
+const NILE = ID.get('nile');
+const FLOOD = ID.get('flood');
+const CIV_IDS = CIVS.map(name => ID.get(name));
+const MONUMENT_IDS = MONUMENTS.map(name => ID.get(name));
+const TARGET_IDS = Object.fromEntries(Object.entries(DISASTER_TARGETS).map(([kind, names]) => [kind, names.map(name => ID.get(name))]));
+const DISASTER = NAMES.map(name => TILES[name].group === 'disaster');
+const COUNTS = new Int32Array(NAMES.length);   // 使い回す
+
+function toCounts(tiles) {
+    COUNTS.fill(0);
+    for (const name in tiles) COUNTS[ID.get(name)] = tiles[name] ?? 0;
+    return COUNTS;
+}
+
 // 手元の点の見積もり（この時代の終わりに入る点と、残すタイルの将来の分）。先読みで何度も呼ぶので、一覧を作らずに数える
 function evaluate(view, seat, counts) {
     const epochsLeft = view.epochs - view.epoch;
@@ -63,7 +83,7 @@ function evaluate(view, seat, counts) {
         if (held > most) most = held;
         if (held < fewest) fewest = held;
     }
-    const mine = counts.pharaoh ?? 0;
+    const mine = counts[PHARAOH];
     let pharaoh = 0;
     if (most !== -Infinity) {
         if (mine > most) pharaoh = POINTS.pharaohMost;
@@ -71,45 +91,44 @@ function evaluate(view, seat, counts) {
         if (mine < fewest) pharaoh += POINTS.pharaohFewest;
         else if (mine === fewest) pharaoh += POINTS.pharaohFewest * 0.5;
     }
-    const nile = counts.nile ?? 0;
-    const flood = counts.flood ?? 0;
+    const nile = counts[NILE];
+    const flood = counts[FLOOD];
     const river = flood > 0 ? flood + nile : nile * 0.35;
     let civs = 0;
-    for (const t of CIVS) if (counts[t] > 0) civs++;
+    for (const t of CIV_IDS) if (counts[t] > 0) civs++;
     let kinds = 0;
     let same = 0;
     let potential = 0;
-    for (const t of MONUMENTS) {
+    for (const t of MONUMENT_IDS) {
         const n = counts[t];
         if (!(n > 0)) continue;
         kinds++;
         same += POINTS.monumentSame[n] ?? 0;
         potential += POTENTIAL[n] ?? 0;
     }
-    return (counts.god ?? 0) * (POINTS.god + T.god) + (counts.gold ?? 0) * POINTS.gold + pharaoh * (1 + epochsLeft * T.keep)
+    return counts[GOD] * (POINTS.god + T.god) + counts[GOLD] * POINTS.gold + pharaoh * (1 + epochsLeft * T.keep)
         + river + nile * epochsLeft * 0.5 + (civs === 0 ? POINTS.noCiv : (POINTS.civ[civs] ?? 0))
         + (POINTS.monumentKinds[kinds] + same) * 0.9 + potential * (epochsLeft + 1) / 3 * T.potential;
 }
 
-// 災害で失うタイル（失って困らないものから）
-export function disasterLoss(view, seat, counts, kind) {
-    const targets = DISASTER_TARGETS[kind];
-    const held = targets.flatMap(t => Array(counts[t] ?? 0).fill(t));
+// 災害で失うタイル（失って困らないものから）を、種類の番号で返す。counts は中で変えて、戻す
+function lossOf(view, seat, counts, kind) {
+    const held = [];
+    for (const t of TARGET_IDS[kind]) for (let k = 0; k < counts[t]; k++) held.push(t);
     const need = Math.min(2, held.length);
     if (kind === 'funeral' || kind === 'drought') return held.slice(0, need);
     // 2枚の組み合わせを比べ、点が一番下がらないものを選ぶ。held は種類ごとに並ぶので、同じ種類の組は最初の1回だけ比べる
     let best = null;
     let bestValue = 0;
-    const after = { ...counts };
     for (let i = 0; i < held.length; i++) {
         if (i > 0 && held[i] === held[i - 1]) continue;
         for (let j = need === 2 ? i + 1 : i; j < (need === 2 ? held.length : i + 1); j++) {
             if (j > i + 1 && held[j] === held[j - 1]) continue;
-            after[held[i]] -= 1;
-            if (need === 2) after[held[j]] -= 1;
-            const value = evaluate(view, seat, after);
-            after[held[i]] += 1;
-            if (need === 2) after[held[j]] += 1;
+            counts[held[i]] -= 1;
+            if (need === 2) counts[held[j]] -= 1;
+            const value = evaluate(view, seat, counts);
+            counts[held[i]] += 1;
+            if (need === 2) counts[held[j]] += 1;
             if (!best || value > bestValue) {
                 best = need === 2 ? [held[i], held[j]] : [held[i]];
                 bestValue = value;
@@ -119,19 +138,22 @@ export function disasterLoss(view, seat, counts, kind) {
     return best ?? [];
 }
 
+export const disasterLoss = (view, seat, counts, kind) => lossOf(view, seat, toCounts(counts), kind).map(t => NAMES[t]);
+
 // タイルを取ったときの点の増え方
 export function tilesValue(view, seat, tiles) {
-    const counts = { ...view.players[seat].tiles };
+    const counts = toCounts(view.players[seat].tiles);
     const before = evaluate(view, seat, counts);
     let disasters = false;
-    for (const t of tiles) {
-        if (TILES[t].group === 'disaster') disasters = true;
-        else counts[t] = (counts[t] ?? 0) + 1;
+    for (const name of tiles) {
+        const t = ID.get(name);
+        if (DISASTER[t]) disasters = true;
+        else counts[t] += 1;
     }
     if (disasters) {
-        for (const kind of tiles) {
-            if (TILES[kind].group !== 'disaster') continue;
-            for (const t of disasterLoss(view, seat, counts, kind)) counts[t] -= 1;
+        for (const name of tiles) {
+            if (!DISASTER[ID.get(name)]) continue;
+            for (const t of lossOf(view, seat, counts, name)) counts[t] -= 1;
         }
     }
     return evaluate(view, seat, counts) - before;
