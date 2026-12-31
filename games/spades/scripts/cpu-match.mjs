@@ -23,7 +23,8 @@ export function playMatch({ profiles, seed, target }) {
 }
 
 // teams：2組の強さ [A, B]（または4席ぶん）。結果は A・B ごとに数える
-export function runMatches({ games, teams, seedBase = 1, target = 500 }) {
+// a・b（強さ）を渡すと、teams の代わりに [a, b] の2組で打ち、winsA・winsB も返す（scripts/cpu-strength.mjs が使う）
+export function runMatches({ games, a, b, teams = [a, b], seedBase = 1, target = 500 }) {
     const wins = [0, 0];
     const result = { finished: 0, stuck: 0, rounds: [], scores: [[], []], wins, draws: 0 };
     for (let i = 0; i < games; i++) {
@@ -43,7 +44,7 @@ export function runMatches({ games, teams, seedBase = 1, target = 500 }) {
         if (game.winners.length === 4) result.draws++;
         else wins[slot(game.winners[0] % 2)]++;
     }
-    return result;
+    return a && b ? { ...result, winsA: wins[0], winsB: wins[1] } : result;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

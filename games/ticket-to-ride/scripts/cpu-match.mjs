@@ -22,11 +22,12 @@ export function playMatch({ count, levels, seed }) {
     return game;
 }
 
-export function runMatches({ games, count, level = 'normal', seedBase = 1 }) {
+// a・b（強さ）を渡すと、席ごとに交互に座らせて、それぞれの勝ち数 winsA・winsB も返す（scripts/cpu-strength.mjs が使う）
+export function runMatches({ games, count = 2, level = 'normal', a, b, seedBase = 1 }) {
     const result = { finished: 0, stuck: 0, turns: 0, byLevel: {} };
     for (let i = 0; i < games; i++) {
         // mixed：ふつうとやさしいを交互に。それ以外は、カンマ区切りの強さ（例 easy,normal,strong）を席ごとに回す
-        const cycle = level === 'mixed' ? ['normal', 'easy'] : level.split(',');
+        const cycle = a && b ? [a, b] : level === 'mixed' ? ['normal', 'easy'] : level.split(',');
         const levels = Array.from({ length: count }, (_, seat) => cycle[(seat + i) % cycle.length]);
         const game = playMatch({ count, levels, seed: seedBase + i });
         if (!game.isOver()) {
@@ -44,7 +45,7 @@ export function runMatches({ games, count, level = 'normal', seedBase = 1 }) {
             s.trains += game.players[seat].trains;
         });
     }
-    return result;
+    return a && b ? { ...result, winsA: result.byLevel[a]?.wins ?? 0, winsB: result.byLevel[b]?.wins ?? 0 } : result;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

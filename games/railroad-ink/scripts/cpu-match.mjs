@@ -22,10 +22,11 @@ export function playMatch({ count, levels, seed }) {
     return game;
 }
 
-export function runMatches({ games, count, level = 'normal', seedBase = 1 }) {
+// a・b（強さ）を渡すと、席ごとに交互に座らせて、それぞれの勝ち数 winsA・winsB も返す（scripts/cpu-strength.mjs が使う）
+export function runMatches({ games, count = 2, level = 'normal', a, b, seedBase = 1 }) {
     const result = { finished: 0, stuck: 0, byLevel: {} };
     for (let i = 0; i < games; i++) {
-        const levels = Array.from({ length: count }, (_, seat) => (level === 'mixed' ? ((seat + i) % 2 ? 'easy' : 'normal') : level === 'strong-normal' ? ((seat + i) % 2 ? 'strong' : 'normal') : level === 'strong1' ? (seat === i % count ? 'strong' : 'normal') : level));
+        const levels = Array.from({ length: count }, (_, seat) => (a && b ? [a, b][(seat + i) % 2] : level === 'mixed' ? ((seat + i) % 2 ? 'easy' : 'normal') : level === 'strong-normal' ? ((seat + i) % 2 ? 'strong' : 'normal') : level === 'strong1' ? (seat === i % count ? 'strong' : 'normal') : level));
         const game = playMatch({ count, levels, seed: seedBase + i });
         if (!game.isOver()) {
             result.stuck++;
@@ -40,7 +41,7 @@ export function runMatches({ games, count, level = 'normal', seedBase = 1 }) {
             s.specials += game.players[seat].specialsUsed.length;
         });
     }
-    return result;
+    return a && b ? { ...result, winsA: result.byLevel[a]?.wins ?? 0, winsB: result.byLevel[b]?.wins ?? 0 } : result;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

@@ -17,10 +17,14 @@ export function playMatch({ jack, detective, seed }) {
     return game;
 }
 
-export function runMatches({ games, jack, detective, seedBase = 1 }) {
+// a・b（強さ）を渡すと、1局ごとにジャック側と刑事側を入れ替えて、winsA・winsB も返す（scripts/cpu-strength.mjs が使う）
+export function runMatches({ games, jack, detective, a, b, seedBase = 1 }) {
     const r = { finished: 0, stuck: 0, jackWins: 0, reasons: {}, rounds: 0 };
+    let winsA = 0;
     for (let i = 0; i < games; i++) {
-        const game = playMatch({ jack, detective, seed: seedBase + i });
+        const seed = seedBase + i;
+        const aIsJack = seed % 2 === 1;
+        const game = playMatch(a && b ? { jack: aIsJack ? a : b, detective: aIsJack ? b : a, seed } : { jack, detective, seed });
         if (!game.isOver()) {
             r.stuck++;
             continue;
@@ -28,9 +32,10 @@ export function runMatches({ games, jack, detective, seedBase = 1 }) {
         r.finished++;
         r.rounds += game.round;
         if (game.winner === JACK) r.jackWins++;
+        if ((game.winner === JACK) === aIsJack) winsA++;
         r.reasons[game.endReason] = (r.reasons[game.endReason] ?? 0) + 1;
     }
-    return r;
+    return a && b ? { ...r, winsA, winsB: r.finished - winsA } : r;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

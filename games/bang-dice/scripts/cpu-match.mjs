@@ -21,7 +21,9 @@ export function playMatch({ count, levels, seed }) {
     return game;
 }
 
-export function runMatches({ games, count, level = 'normal', seedBase = 1 }) {
+// a・b（強さ）を渡すと、席ごとに交互に座らせて、それぞれの勝ち数 winsA・winsB も返す（scripts/cpu-strength.mjs が使う）
+export function runMatches({ games, count = 5, level = 'normal', a, b, seedBase = 1 }) {
+    if (a && b) level = `${a}+${b}`;
     const result = { finished: 0, stuck: 0, turns: [], sides: {}, roles: {} };
     for (let i = 0; i < games; i++) {
         const seed = seedBase + i;
@@ -42,7 +44,9 @@ export function runMatches({ games, count, level = 'normal', seedBase = 1 }) {
             if (game.winners.includes(seat)) r.won++;
         });
     }
-    return result;
+    if (!(a && b)) return result;
+    const won = (lv) => Object.entries(result.roles).reduce((sum, [key, r]) => sum + (key.endsWith(`:${lv}`) ? r.won : 0), 0);
+    return { ...result, winsA: won(a), winsB: won(b) };
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

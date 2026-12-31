@@ -6,7 +6,14 @@
 
 import { createGame, step, percent, SEATS } from '../public/js/game.js';
 
-export function runMatches(games, a, b, { from = 0 } = {}) {
+// (局数, a, b) のほかに、{ games, a, b, seedBase } でも呼べる（scripts/cpu-strength.mjs が使う）
+export function runMatches({ games, a, b, seedBase = 1 }, ...rest) {
+    if (typeof arguments[0] === 'number') return series(arguments[0], ...rest);
+    const { wins: [winsA, winsB], draws } = series(games, a, b, { from: seedBase - 1 });
+    return { winsA, winsB, draws };
+}
+
+function series(games, a, b, { from = 0 } = {}) {
     const result = { wins: [0, 0], draws: 0, area: [0, 0], kills: [0, 0], deaths: [0, 0] };
     for (let i = from; i < from + games; i++) {
         const players = Array.from({ length: SEATS }, (_, seat) => ({ isCPU: true, level: (seat + i) % 2 ? b : a }));
