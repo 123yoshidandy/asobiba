@@ -53,13 +53,51 @@ const CENTER = Int8Array.from({ length: CELLS }, (_, sq) => {
     return 4 - Math.max(Math.abs(r - 4), Math.abs(c - 4));
 });
 
+// 隣のマス（ADJACENT[sq*4+d]。盤の外は -1）と、角の隣かどうか
+const ADJACENT = Int8Array.from({ length: CELLS * 4 }, (_, i) => (RAYS[i].length ? RAYS[i][0] : -1));
+const NEAR_CORNER = new Uint8Array(CELLS);
+CORNERS.forEach(sq => CORNER_NEIGHBORS[sq].forEach(n => { NEAR_CORNER[n] = 1; }));
+// 1列（9マス）の中で、pos の駒が両側へ動ける先の数（FREE[pos*512+埋まっているマスのビット]）
+const FREE = Uint8Array.from({ length: N * 512 }, (_, i) => {
+    const pos = i >> 9;
+    const occupied = i & 511;
+    let count = 0;
+    for (let p = pos - 1; p >= 0 && !(occupied >> p & 1); p--) count++;
+    for (let p = pos + 1; p < N && !(occupied >> p & 1); p++) count++;
+    return count;
+});
+
 /**
  * 読みの本体を作る。board はこの中で書き換えるので、呼び出し側のものを渡さない
  * caps：[_, 先手が取った数, 後手が取った数]
  */
 function createSearcher(board, rule, caps) {
     const cnt = [0, 0, 0];
-    for (let i = 0; i < CELLS; i++) if (board[i]) cnt[board[i]]++;
+    // 行・列の埋まり方と、陣営ごとの駒の位置（行ごとのビット）。駒を動かすたびに直す
+    const rowBits = new Int32Array(N);
+    const colBits = new Int32Array(N);
+    const pieces = new Int32Array(3 * N);
+    function put(sq, side) {
+        const r = (sq / N) | 0;
+        const c = sq - r * N;
+        board[sq] = side;
+        rowBits[r] |= 1 << c;
+        colBits[c] |= 1 << r;
+        pieces[side * N + r] |= 1 << c;
+    }
+    function lift(sq) {
+        const r = (sq / N) | 0;
+        const c = sq - r * N;
+        pieces[board[sq] * N + r] &= ~(1 << c);
+        board[sq] = 0;
+        rowBits[r] &= ~(1 << c);
+        colBits[c] &= ~(1 << r);
+    }
+    for (let i = 0; i < CELLS; i++) {
+        if (!board[i]) continue;
+        cnt[board[i]]++;
+        put(i, board[i]);
+    }
     const hist = new Int32Array(CELLS * CELLS);
     // 手の置き場（読む深さごと）
     const moveBuf = Array.from({ length: MAX_PLY + 1 }, () => new Int32Array(256));
@@ -75,14 +113,16 @@ function createSearcher(board, rule, caps) {
         const enemy = 3 - side;
         let k = 0;
         for (let d = 0; d < 4; d++) {
+            const next = ADJACENT[to * 4 + d];
+            if (next < 0 || next === from || board[next] !== enemy) continue;
             const ray = RAYS[to * 4 + d];
-            let i = 0;
+            let i = 1;
             while (i < ray.length && ray[i] !== from && board[ray[i]] === enemy) i++;
-            if (i > 0 && i < ray.length && ray[i] !== from && board[ray[i]] === side) {
+            if (i < ray.length && ray[i] !== from && board[ray[i]] === side) {
                 for (let j = 0; j < i; j++) out[k++] = ray[j];
             }
         }
-        for (let q = 0; q < 4; q++) {
+        if (NEAR_CORNER[to]) for (let q = 0; q < 4; q++) {
             const corner = CORNERS[q];
             if (board[corner] !== enemy) continue;
             const [a, b] = CORNER_NEIGHBORS[corner];
@@ -100,18 +140,21 @@ function createSearcher(board, rule, caps) {
         const moves = moveBuf[ply];
         const keys = keyBuf[ply];
         let n = 0;
-        for (let from = 0; from < CELLS; from++) {
-            if (board[from] !== side) continue;
-            for (let d = 0; d < 4; d++) {
-                const ray = RAYS[from * 4 + d];
-                for (let i = 0; i < ray.length; i++) {
-                    const to = ray[i];
-                    if (board[to] !== 0) break;
-                    const k = findCaptures(from, to, side, scratch);
-                    if (capturesOnly && !k) continue;
-                    moves[n] = (from << 7) | to;
-                    keys[n] = k * 1000000 + hist[from * CELLS + to] + CENTER[to];
-                    n++;
+        // マスの番号の小さい駒から順に
+        for (let r = 0; r < N; r++) {
+            for (let bits = pieces[side * N + r]; bits; bits &= bits - 1) {
+                const from = r * N + 31 - Math.clz32(bits & -bits);
+                for (let d = 0; d < 4; d++) {
+                    const ray = RAYS[from * 4 + d];
+                    for (let i = 0; i < ray.length; i++) {
+                        const to = ray[i];
+                        if (board[to] !== 0) break;
+                        const k = findCaptures(from, to, side, scratch);
+                        if (capturesOnly && !k) continue;
+                        moves[n] = (from << 7) | to;
+                        keys[n] = k * 1000000 + hist[from * CELLS + to] + CENTER[to];
+                        n++;
+                    }
                 }
             }
         }
@@ -136,10 +179,11 @@ function createSearcher(board, rule, caps) {
         const to = mv & 127;
         const buf = takenBuf[ply];
         const k = findCaptures(from, to, side, buf);
-        board[to] = side;
-        board[from] = 0;
+        lift(from);
+        put(to, side);
         const enemy = 3 - side;
-        for (let i = 0; i < k; i++) board[buf[i]] = 0;
+        // 角の駒は、はさみ取りと重なって2回並ぶことがある
+        for (let i = 0; i < k; i++) if (board[buf[i]]) lift(buf[i]);
         takenLen[ply] = k;
         caps[side] += k;
         cnt[enemy] -= k;
@@ -151,9 +195,9 @@ function createSearcher(board, rule, caps) {
         const buf = takenBuf[ply];
         const k = takenLen[ply];
         const enemy = 3 - side;
-        board[from] = side;
-        board[to] = 0;
-        for (let i = 0; i < k; i++) board[buf[i]] = enemy;
+        lift(to);
+        put(from, side);
+        for (let i = 0; i < k; i++) put(buf[i], enemy);
         caps[side] -= k;
         cnt[enemy] += k;
     }
@@ -161,33 +205,24 @@ function createSearcher(board, rule, caps) {
     // 動いた直後に、動かした側が勝ったか
     const won = (side) => (rule === 'five' ? caps[side] >= GOAL : cnt[3 - side] === 0);
 
-    // 動ける先の数
-    function mobility(side) {
-        let m = 0;
-        for (let from = 0; from < CELLS; from++) {
-            if (board[from] !== side) continue;
-            for (let d = 0; d < 4; d++) {
-                const ray = RAYS[from * 4 + d];
-                for (let i = 0; i < ray.length && board[ray[i]] === 0; i++) m++;
-            }
-        }
-        return m;
-    }
-
     function evaluate(side) {
         const me = caps[side];
         const op = caps[3 - side];
         let v = 100 * (me - op);
         if (rule === 'five') v += 8 * (me * me - op * op);
         else v += 4 * ((cnt[side] - cnt[3 - side]) * Math.abs(cnt[side] - cnt[3 - side]));
-        v += mobility(side) - mobility(3 - side);
-        let c = 0;
-        for (let i = 0; i < CELLS; i++) {
-            const p = board[i];
-            if (p === side) c += CENTER[i];
-            else if (p) c -= CENTER[i];
+        // 動ける先の数の差と、真ん中へ出ている分の差
+        for (let s = 1; s <= 2; s++) {
+            let value = 0;
+            for (let r = 0; r < N; r++) {
+                for (let bits = pieces[s * N + r]; bits; bits &= bits - 1) {
+                    const c = 31 - Math.clz32(bits & -bits);
+                    value += FREE[c * 512 + rowBits[r]] + FREE[r * 512 + colBits[c]] + CENTER[r * N + c];
+                }
+            }
+            v += s === side ? value : -value;
         }
-        return v + c;
+        return v;
     }
 
     // 駒を取る手だけを読む（読み切らないので、手番の側は何もしないという選択もできる）
