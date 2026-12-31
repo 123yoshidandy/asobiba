@@ -12,7 +12,7 @@
 
 import { CARDS, DECKS, DECK_KEYS, POINT, deckCards, nameOf, schoolOf } from './cards.js';
 import { MAX_EVENTS, DECK_SIZE } from './deck-rules.js';
-import { applyMove, areasOf, blockGroups, canEnter, canPlayEvent, cloneMatch, gutsOf, isSearchTarget, legalMoves, moveError, pointOf, skillCards, topOf } from './match.js';
+import { applyMove, hasArea, blockGroups, canEnter, canPlayEvent, cloneMatch, gutsOf, isSearchTarget, legalMoves, moveError, pointOf, skillCards, topOf } from './match.js';
 import { createGameView } from './game-view.js';
 import { createRandom, hashSeed, shuffle } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
@@ -28,7 +28,12 @@ export function cpuActors(game) {
 }
 
 const pick = (list, random) => list[Math.floor(random() * list.length)];
-const unique = (list) => [...new Set(list)];
+// 重なりを除く（先に出た順。短い並びは、Set を作るより速い）
+function unique(list) {
+    const found = [];
+    for (let i = 0; i < list.length; i++) if (!found.includes(list[i])) found.push(list[i]);
+    return found;
+}
 const best = (list, score) => {
     let found = null;
     let high = -Infinity;
@@ -44,7 +49,13 @@ const best = (list, score) => {
 // ほかの段に回したときの値打ち（出し惜しみに使う）
 const WORTH = CARDS.map(c => (c.event ? 2.5 : Math.max((POINT.receive[c.code] ?? 0) * 0.55, POINT.attack[c.code] * 0.8, POINT.toss[c.code] * 1.6) + (c.skill ? 0.6 : 0)));
 
-const countKind = (hand, kind) => hand.reduce((n, code) => n + (CARDS[code].kind === kind && CARDS[code].event ? 1 : 0), 0);
+// 札の番号ごとの、イベントの種類（イベントでなければ null）
+const EVENT_KIND = CARDS.map(c => (c.event ? c.kind : null));
+function countKind(hand, kind) {
+    let n = 0;
+    for (let i = 0; i < hand.length; i++) if (EVENT_KIND[hand[i]] === kind) n++;
+    return n;
+}
 
 const opEnough = (m, skill) => skill.opMin === undefined || (m.op?.value ?? 0) >= skill.opMin;
 // 自分が登場したあとに、費用にする札が残るか
@@ -58,7 +69,9 @@ function receivePower(m, code) {
     let power = POINT.receive[code];
     if (skill?.area === 'receive' && skill.plus && !m.now.muted && opEnough(m, skill) && (skill.discard ? canDrop(side, skill) : side.court.receive.length >= skill.guts)) power += skill.plus;
     // 手札のキャラのスキル（登場する札とは別の札）と、ブースターのイベント
-    for (const other of without(side.hand, code)) {
+    for (let i = 0, skip = side.hand.indexOf(code); i < side.hand.length; i++) {
+        if (i === skip) continue;
+        const other = side.hand[i];
         const extra = CARDS[other].skill;
         if (extra?.kind === 'hand' && schoolOf(code, extra.handSchool)) power += extra.handPlus;
     }
@@ -76,7 +89,7 @@ function receivePower(m, code) {
 function boostOf(m, area, code, toss = null) {
     const { skill } = CARDS[code];
     const side = m.sides[m.turn];
-    if (!skill?.plus || !areasOf(skill).includes(area) || side.court[area].length < (skill.guts ?? 0)) return 0;
+    if (!skill?.plus || !hasArea(skill, area) || side.court[area].length < (skill.guts ?? 0)) return 0;
     if (skill.needToss && (toss === null || nameOf(toss) !== skill.needToss)) return 0;
     if (skill.paidSchool && side.court[area].filter(c => schoolOf(c, skill.paidSchool)).length < skill.guts) return 0;
     if (skill.bottom && side.hand.length < 2) return 0;

@@ -26,6 +26,8 @@ const KUROO = '黒尾 鉄朗';
 const noEffect = () => ({ attackDown: 0, blockLimit: MAX_BLOCKERS, tossDown: 0, tax: 0, rally: 0, centerDown: 0, muted: false, noMB: false });
 const SEIJOH = '青葉城西';
 export const areasOf = (skill) => [].concat(skill.area);
+// areasOf(skill).includes(area) と同じ（CPU の読みで何度も呼ぶので、配列を作らない）
+export const hasArea = (skill, area) => (Array.isArray(skill.area) ? skill.area.includes(area) : skill.area === area);
 const noMods = () => ({ serve: 0, block: 0, receive: 0, toss: 0, attack: 0 });
 
 const createSide = (deck) => ({
