@@ -19,9 +19,16 @@ export function playMatch(levels, seed) {
     return state;
 }
 
-export function runMatches(games, a, b) {
+// (局数, a, b) のほかに、{ games, a, b, seedBase } でも呼べる（scripts/cpu-strength.mjs が使う）
+export function runMatches({ games, a, b, seedBase = 1 }, ...rest) {
+    if (typeof arguments[0] === 'number') return series(arguments[0], ...rest);
+    const r = series(games, a, b, seedBase - 1);
+    return { winsA: r.wins[0], winsB: r.wins[1], stuck: r.unfinished };
+}
+
+function series(games, a, b, from = 0) {
     const result = { wins: [0, 0], frames: 0, bouts: 0, unfinished: 0 };
-    for (let i = 0; i < games; i++) {
+    for (let i = from; i < from + games; i++) {
         const swap = i % 2;
         const s = playMatch(swap ? [b, a] : [a, b], i + 1);
         if (s.phase !== 'over') result.unfinished++;

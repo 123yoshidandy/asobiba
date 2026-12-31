@@ -40,7 +40,21 @@ export function playMatch(a, b, seed) {
     return state;
 }
 
-export function runMatches(games, a, b) {
+// (局数, a, b) のほかに、{ games, a, b, seedBase } でも呼べる（scripts/cpu-strength.mjs が使う。1局ごとに側を入れ替える）
+export function runMatches({ games, a, b, seedBase = 1 }, ...rest) {
+    if (typeof arguments[0] === 'number') return series(arguments[0], ...rest);
+    const r = { winsA: 0, winsB: 0, stuck: 0 };
+    for (let seed = seedBase; seed < seedBase + games; seed++) {
+        const swap = seed % 2 === 0;
+        const s = playMatch(swap ? b : a, swap ? a : b, seed);
+        if (s.phase !== 'over') r.stuck++;
+        else if ((s.points[0] > s.points[1]) !== swap) r.winsA++;
+        else r.winsB++;
+    }
+    return r;
+}
+
+function series(games, a, b) {
     const result = { wins: [0, 0], frames: 0, longest: 0, unfinished: 0 };
     for (let i = 0; i < games; i++) {
         const s = playMatch(a, b, i + 1);

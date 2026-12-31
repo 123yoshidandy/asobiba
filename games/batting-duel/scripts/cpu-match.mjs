@@ -13,10 +13,17 @@ export function playMatch(a, b, seed, innings = 3) {
     return { phase: state.phase, score };
 }
 
-export function runMatches(count, a, b) {
+// (局数, a, b) のほかに、{ games, a, b, seedBase } でも呼べる（scripts/cpu-strength.mjs が使う）
+export function runMatches({ games, a, b, seedBase = 1 }, ...rest) {
+    if (typeof arguments[0] === 'number') return series(arguments[0], ...rest);
+    const r = series(games, a, b, seedBase - 1);
+    return { winsA: r.wins[0], winsB: r.wins[1], draws: r.draws };
+}
+
+function series(count, a, b, from = 0) {
     const wins = [0, 0];
     let draws = 0;
-    for (let seed = 1; seed <= count; seed++) {
+    for (let seed = from + 1; seed <= from + count; seed++) {
         const { score } = playMatch(a, b, seed);
         if (score[0] === score[1]) draws++;
         else wins[score[0] > score[1] ? 0 : 1]++;

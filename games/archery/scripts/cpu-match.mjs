@@ -22,9 +22,16 @@ export function playMatch(a, b, seed, field = 'normal') {
     return { winner: null, total };
 }
 
-export function runMatches(games, a, b, field) {
+// (局数, a, b) のほかに、{ games, a, b, seedBase } でも呼べる（scripts/cpu-strength.mjs が使う）
+export function runMatches({ games, a, b, seedBase = 1 }, ...rest) {
+    if (typeof arguments[0] === 'number') return series(arguments[0], ...rest);
+    const r = series(games, a, b, undefined, seedBase - 1);
+    return { winsA: r.wins[0], winsB: r.wins[1], draws: r.draws };
+}
+
+function series(games, a, b, field, from = 0) {
     const result = { wins: [0, 0], draws: 0, points: [0, 0] };
-    for (let i = 0; i < games; i++) {
+    for (let i = from; i < from + games; i++) {
         const { winner, total } = playMatch(a, b, i + 1, field);
         if (winner === null) result.draws++;
         else result.wins[winner]++;

@@ -5,9 +5,16 @@
 
 import { createGame, step } from '../public/js/game.js';
 
-export function runMatches(games, a, b) {
+// (局数, a, b) のほかに、{ games, a, b, seedBase } でも呼べる（scripts/cpu-strength.mjs が使う）
+export function runMatches({ games, a, b, seedBase = 1 }, ...rest) {
+    if (typeof arguments[0] === 'number') return series(arguments[0], ...rest);
+    const r = series(games, a, b, seedBase - 1);
+    return { winsA: r.wins[0], winsB: r.wins[1], draws: r.draws };
+}
+
+function series(games, a, b, from = 0) {
     const result = { wins: [0, 0], draws: 0, frames: 0 };
-    for (let i = 0; i < games; i++) {
+    for (let i = from; i < from + games; i++) {
         const swap = i % 2;
         const levels = swap ? [b, a] : [a, b];
         const state = createGame({ seed: i * 7919 + 1, players: levels.map((level, n) => ({ name: `CPU${n + 1}`, isCPU: true, level })) });

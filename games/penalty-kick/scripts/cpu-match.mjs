@@ -23,9 +23,16 @@ export function playMatch(first, second, seed) {
     return { winner: judge(state), goals: [goalsOf(state, 'you'), goalsOf(state, 'cpu')], kicks: state.kicks.length };
 }
 
-export function runMatches(games, a, b) {
+// (局数, a, b) のほかに、{ games, a, b, seedBase } でも呼べる（scripts/cpu-strength.mjs が使う）
+export function runMatches({ games, a, b, seedBase = 1 }, ...rest) {
+    if (typeof arguments[0] === 'number') return series(arguments[0], ...rest);
+    const r = series(games, a, b, seedBase - 1);
+    return { winsA: r.a, winsB: r.b, draws: r.draws };
+}
+
+function series(games, a, b, from = 0) {
     const result = { a: 0, b: 0, draws: 0, kicks: 0 };
-    for (let i = 0; i < games; i++) {
+    for (let i = from; i < from + games; i++) {
         const swap = i % 2 === 1;
         const { winner, kicks } = playMatch(swap ? b : a, swap ? a : b, i + 1);
         result.kicks += kicks;

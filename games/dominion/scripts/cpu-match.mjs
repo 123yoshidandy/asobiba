@@ -10,23 +10,30 @@ import { runCpuStep } from '../public/js/cpu-player.js';
 
 export const MAX_STEPS = 20000; // これを超えたら「長引いた」として数える（ルール上の終わりではない）
 
-export function playMatch({ players, seed, cardSets }) {
+// levels：席ごとの強さ（省略すると全席「ふつう」）
+export function playMatch({ players, seed, cardSets, levels }) {
     const names = Array.from({ length: players }, (_, i) => ({ name: `CPU${i + 1}`, isCPU: true }));
     const game = new Game(names, { seed, ...(cardSets ? { cardSets } : {}) });
     game.setup();
     let steps = 0;
     while (game.phase !== 'end' && steps < MAX_STEPS) {
-        runCpuStep(game);
+        // 選択を待っているときは選ぶ人、ほかは手番を操作する人の強さで打つ
+        const level = levels?.[game.getController(game.pendingPrompt?.player ?? game.getCurrentPlayer()).id];
+        runCpuStep(game, level);
         steps++;
     }
     return { game, steps };
 }
 
-export function runMatches({ games, players, cardSets, seedBase = 1 }) {
+// a・b（強さ）を渡すと、1局ごとに席を入れ替えて打ち、winsA・winsB も返す（scripts/cpu-strength.mjs が使う）
+export function runMatches({ games, players = 2, cardSets, a, b, seedBase = 1 }) {
     // wins[i]：i 番目の席の勝ち数（同点の1位はそれぞれに数える）
     const result = { wins: Array(players).fill(0), long: 0, turns: [], points: [] };
+    const versus = { winsA: 0, winsB: 0 };
     for (let i = 0; i < games; i++) {
-        const { game } = playMatch({ players, seed: seedBase + i, cardSets });
+        const seed = seedBase + i;
+        const levels = a && b ? Array.from({ length: players }, (_, seat) => ((seat + seed) % 2 ? a : b)) : undefined;
+        const { game } = playMatch({ players, seed, cardSets, levels });
         if (game.phase !== 'end') {
             result.long++;
             continue;
@@ -35,10 +42,12 @@ export function runMatches({ games, players, cardSets, seedBase = 1 }) {
         const best = Math.max(...game.result.map(r => r.points));
         game.result.forEach(r => {
             result.points.push(r.points);
-            if (r.points === best) result.wins[r.playerId]++;
+            if (r.points !== best) return;
+            result.wins[r.playerId]++;
+            if (levels) versus[levels[r.playerId] === a ? 'winsA' : 'winsB']++;
         });
     }
-    return result;
+    return a && b ? { ...result, ...versus, stuck: result.long } : result;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
