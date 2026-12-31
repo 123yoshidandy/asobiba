@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
+import { createHash } from 'node:crypto';
 import { createGameView } from '../public/js/game-view.js';
 import { chooseMove, chooseRemoval, decide, normalizeLevel, CPU_LEVELS, LEVELS } from '../public/js/cpu-player.js';
 import { analyze, mobility, WIN } from '../public/js/engine.js';
-import { FIRST, SECOND, startBoard, legalMoves } from '../public/js/rules.js';
+import { FIRST, SECOND, startBoard, legalMoves, sideOfSeat } from '../public/js/rules.js';
 import { playMatch, runMatches } from '../scripts/cpu-match.mjs';
 import { newGame, openedGame, boardOf, sq, gameWith } from './helpers.js';
 
@@ -124,4 +125,24 @@ describe('評価と読み', () => {
         expect(all.scored).toHaveLength(legalMoves(game.board, FIRST, 8).length);
     });
 
+});
+
+describe('読みの結果の固定', () => {
+    it('決まった局面の手の並び・点・節の数が変わらない（計算を速くしても同じ）', () => {
+        const hash = createHash('sha1');
+        for (const size of [6, 8]) {
+            const game = newGame([false, false], { size });
+            for (let ply = 0; ply < 40 && !game.isOver(); ply++) {
+                const view = createGameView(game, game.current);
+                if (view.phase === 'open1' || view.phase === 'open2') {
+                    game.applyCommand(game.current, { type: 'remove', sq: view.removable[0] });
+                    continue;
+                }
+                hash.update(JSON.stringify(analyze(view.board, size, sideOfSeat(game.current, view.firstSeat ?? 0), { depth: 8, exact: ply % 4 === 0, nodeLimit: 3000 })));
+                const move = view.moves[(ply * 7) % view.moves.length];
+                game.applyCommand(game.current, { type: 'move', from: move.from, to: move.to });
+            }
+        }
+        expect(hash.digest('hex')).toBe('9a48bb0812119d192a3905a815eedd7c0a82f252');
+    });
 });
