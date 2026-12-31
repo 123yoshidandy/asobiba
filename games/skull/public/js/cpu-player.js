@@ -8,6 +8,7 @@
  *   自分の山の、めくる分にドクロがあれば 0
  * - 手番：伏せた札が十分あり、成功の見込みの高い数があれば挑戦する。なければ伏せる（ときどきドクロ。相手が1回成功していると多め）
  * - 上げ下げ：次の数の成功の見込みが十分なら上げる。自分の山にドクロがあるときは、ときどきはったりで上げてほかの人を誘う
+ * - つよいは、宣言した人の山からドクロがよく出る卓では、残りが5人以上のあいだ、上げる線を高くする（bidderDoubt）
  * - つよい：ふつうと同じ推し量りで、見込みの試行を増やし、ドクロの見込み・上げる線・ドクロを伏せる割合を測って変えたもの（4人戦600試合で、つよい46%・ふつう18%ずつ）
  * - やさしい：始めたばかりの人のように、ドクロを伏せたがり（57%）、宣言からは推し量らず、見込みの読みがぶれる。はったりは多め
  */
@@ -18,7 +19,7 @@ import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export const PROFILES = {
     normal: { readBids: true, skullBias: 1.4, challengeLine: 0.55, raiseLine: 0.4, bluff: 0.05, skullRate: 0.25, samples: 300 },
-    strong: { readBids: true, skullBias: 0.9, challengeLine: 0.55, raiseLine: 0.3, bluff: 0.05, skullRate: 0.1, samples: 600 },
+    strong: { readBids: true, skullBias: 0.9, challengeLine: 0.55, raiseLine: 0.3, bluff: 0.05, skullRate: 0.1, samples: 600, watch: { weight: 1, usual: 0.1, from: 0.25, to: 0.5, line: 0.6, players: 5 } },
     easy: { readBids: false, skullBias: 1, challengeLine: 0.55, raiseLine: 0.4, bluff: 0.15, skullRate: 0.57, samples: 120, noise: 0.15 },
     random: { random: true } // でたらめに選ぶ（強さを測る比較用）
 };
@@ -50,6 +51,29 @@ function biddersThisRound(game) {
         if (e.type === 'bid') seats.add(e.seat);
     }
     return seats;
+}
+
+/**
+ * この卓で、宣言した人の山にドクロがどれだけ混じるかの疑い（0〜1。つよいの profile.watch）
+ * これまでにめくられた札のうち、そのラウンドで宣言した人の山（自分の山と、挑戦した人が自分でめくった分は除く）を数える
+ * 見るのは出来事の記録の、全員に見える分だけ。ドクロの割合が from を超えて出ていなければ 0（今の決まりのまま）
+ */
+export function bidderDoubt(game, seat, profile) {
+    const { weight, usual, from, to } = profile.watch;
+    let flips = 0;
+    let skulls = 0;
+    let bidders = null; // 記録が途中で切れた最初のラウンドは数えない
+    for (const e of game.events) {
+        if (e.type === 'round') bidders = new Set();
+        else if (!bidders) continue;
+        else if (e.type === 'bid') bidders.add(e.seat);
+        else if (e.type === 'flip' && e.target !== e.seat && e.target !== seat && bidders.has(e.target)) {
+            flips++;
+            if (e.disc === SKULL) skulls++;
+        }
+    }
+    const rate = (skulls + weight * usual) / (flips + weight);
+    return Math.max(0, Math.min(1, (rate - from) / (to - from)));
 }
 
 // ほかの人の山（めくられていない部分）にドクロがある見込み
@@ -188,7 +212,10 @@ export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
         if (profile.random) return next <= total && random() < 0.4 ? { type: 'raise', bid: next } : { type: 'pass' };
         if (next > total) return { type: 'pass' };
         const chance = successChance(game, seat, next, profile, random) + (profile.noise ? (random() - 0.5) * 2 * profile.noise : 0);
-        if (chance >= profile.raiseLine) return { type: 'raise', bid: next };
+        // 宣言した人の山からドクロがよく出る卓では、つられて上げないように線を上げる（残りが5人以上のとき。少ないと、上げないほど勝てなくなる）
+        const wary = profile.watch && game.activeSeats().length >= profile.watch.players;
+        const line = profile.raiseLine + (wary ? profile.watch.line * bidderDoubt(game, seat, profile) : 0);
+        if (chance >= line) return { type: 'raise', bid: next };
         // はったり：自分の山にドクロがあり、ほかに降りていない人が2人以上いて、まだ上げる余地があるとき
         const still = game.players.filter(p => !p.out && !game.passed.includes(p.id) && p.id !== seat).length;
         if (profile.bluff && me.stack.includes(SKULL) && still >= 2 && next + 1 < total && random() < profile.bluff) return { type: 'raise', bid: next };

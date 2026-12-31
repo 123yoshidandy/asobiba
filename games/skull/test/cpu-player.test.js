@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
 import { createRandom } from '../public/js/random.js';
-import { skullChance, successChance, chooseCpuCommand, runCpuStep, cpuActor, isCpuTurn, PROFILES, normalizeLevel } from '../public/js/cpu-player.js';
+import { skullChance, successChance, chooseCpuCommand, runCpuStep, bidderDoubt, cpuActor, isCpuTurn, PROFILES, normalizeLevel } from '../public/js/cpu-player.js';
 import { playMatch, runMatches } from '../scripts/cpu-match.mjs';
 
 const cpus = (n) => Array.from({ length: n }, (_, i) => ({ name: `C${i}`, isCPU: true }));
@@ -138,5 +138,67 @@ describe('CPU 同士', () => {
         expect(['hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong']);
         expect(['practice', 'novice', '見習い'].map(normalizeLevel)).toEqual(['easy', 'easy', 'easy']);
         expect([undefined, null, 'ふしぎ', 'random'].map(normalizeLevel)).toEqual(['normal', 'normal', 'normal', 'normal']);
+    });
+});
+
+// 癖のある相手：ドクロを伏せがちで、ドクロの回も花の回と同じように競って、ほかの人に上げさせる
+function trapCommand(g, seat, random) {
+    const hand = g.hand(seat);
+    const mine = g.players[seat].stack;
+    const trap = mine.includes('S');
+    const put = (skull) => ({ type: 'place', disc: (skull && hand.S) || !hand.F ? 'S' : 'F' });
+    const total = g.totalOnMats();
+    if (g.phase === 'ante') return put(random() < 0.65);
+    if (g.phase === 'turn') {
+        if (total >= g.activeSeats().length || !g.handCount(seat)) return { type: 'challenge', bid: trap ? 1 : Math.max(1, Math.min(total, mine.length + (random() < 0.5 ? 1 : 0))) };
+        return put(false);
+    }
+    if (g.phase === 'bid') {
+        const next = g.bid + 1;
+        const still = g.players.filter(p => !p.out && !g.passed.includes(p.id) && p.id !== seat).length;
+        const up = trap ? next <= Math.ceil(total / 2) && still >= 2 && random() < 0.6 : next <= Math.min(total, mine.length + 1);
+        return up ? { type: 'raise', bid: next } : { type: 'pass' };
+    }
+    return null;
+}
+
+function trapWins(profile, games) {
+    let wins = 0;
+    for (let i = 0; i < games; i++) {
+        const g = new Game(cpus(6), { seed: 1000 + Math.floor(i / 6) });
+        const me = i % 6;
+        const randoms = g.players.map((_, k) => createRandom(g.options.seed * 31 + k));
+        while (!g.isOver()) {
+            const s = g.actors()[0];
+            const command = s === me ? null : trapCommand(g, s, randoms[s]);
+            if (!command || !g.applyCommand(s, command)) runCpuStep(g, s, s === me ? profile : PROFILES.normal);
+        }
+        if (g.winner === me) wins++;
+    }
+    return wins;
+}
+
+describe('つよいの見立て（宣言した人の山のドクロ）', () => {
+    it('宣言した人の山からドクロが出ると疑いが強まる。記録から再現しても同じ値', () => {
+        const g = newGame(6);
+        ante(g, ['F', 'S', 'F', 'F', 'F', 'F']);
+        expect(bidderDoubt(g, 2, PROFILES.strong)).toBe(0);
+        g.applyCommand(0, { type: 'challenge', bid: 2 });
+        g.applyCommand(1, { type: 'raise', bid: 3 });
+        g.applyCommand(2, { type: 'raise', bid: 4 });
+        [3, 4, 5, 0, 1].forEach(s => g.applyCommand(s, { type: 'pass' }));
+        g.applyCommand(2, { type: 'flip', target: 2 });
+        g.applyCommand(2, { type: 'flip', target: 1 });
+        const doubt = bidderDoubt(g, 3, PROFILES.strong);
+        expect(doubt).toBeGreaterThan(0);
+        // 自分の山は数えない
+        expect(bidderDoubt(g, 1, PROFILES.strong)).toBe(0);
+        const saved = g.persist();
+        expect(bidderDoubt(Game.replay(saved.players, saved.options, saved.commands), 3, PROFILES.strong)).toBe(doubt);
+    });
+
+    it('ドクロで誘う相手が5人の卓で、見立てがあるほうが勝つ（固定シード）', () => {
+        const { watch, ...plain } = PROFILES.strong;
+        expect(trapWins(PROFILES.strong, 600)).toBeGreaterThan(trapWins(plain, 600) * 1.3);
     });
 });
