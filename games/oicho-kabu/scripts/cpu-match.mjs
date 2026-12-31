@@ -47,6 +47,22 @@ export function runTables({ tables, profiles, rounds, seedBase = 1 }) {
     return result;
 }
 
+// scripts/cpu-strength.mjs が使う。40回の勝負を1局として、1局ごとに席を入れ替え、持ち点の多い方を勝ちにする
+export function runMatches({ games, a, b, seedBase = 1 }) {
+    const r = { winsA: 0, winsB: 0, draws: 0, stuck: 0 };
+    for (let seed = seedBase; seed < seedBase + games; seed++) {
+        const swap = seed % 2 === 0;
+        const game = playTable({ profiles: swap ? [b, a] : [a, b], seed, rounds: 40 });
+        if (!game.isOver()) { r.stuck++; continue; }
+        const [first, second] = game.players.map(p => p.total);
+        const margin = swap ? second - first : first - second;
+        if (margin > 0) r.winsA++;
+        else if (margin < 0) r.winsB++;
+        else r.draws++;
+    }
+    return r;
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
     const tables = Number(process.argv[2] ?? 200);
     const profiles = (process.argv[3] ?? 'easy,normal,strong').split(',');

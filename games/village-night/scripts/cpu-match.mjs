@@ -23,6 +23,19 @@ export function villageRate({ games, count, village, wolf, seedBase = 1 }) {
     return wins / games;
 }
 
+// scripts/cpu-strength.mjs が使う。7人。1局ごとに、村の側と人狼の側の強さを入れ替える
+export function runMatches({ games, a, b, seedBase = 1 }) {
+    const r = { winsA: 0, winsB: 0, draws: 0, stuck: 0 };
+    for (let seed = seedBase; seed < seedBase + games; seed++) {
+        const aIsVillage = seed % 2 === 1;
+        const game = playMatch({ count: 7, village: aIsVillage ? a : b, wolf: aIsVillage ? b : a, seed: seed * 7919 });
+        if (!game.isOver()) r.stuck++;
+        else if ((game.winner === 'village') === aIsVillage) r.winsA++;
+        else r.winsB++;
+    }
+    return r;
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
     const games = Number(process.argv[2] ?? 500);
     const village = process.argv[3] ?? 'normal';

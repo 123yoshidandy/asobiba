@@ -25,6 +25,19 @@ export function winRate({ games, count, first, rest, seedBase = 1 }) {
     return wins / games;
 }
 
+// scripts/cpu-strength.mjs が使う。levels の強さを、局ごとに席を回して座らせる。wins は levels の順
+export function runMatches({ games, levels, count = levels.length, seedBase = 1 }) {
+    const r = { wins: Array(count).fill(0), draws: 0, stuck: 0 };
+    for (let seed = seedBase; seed < seedBase + games; seed++) {
+        const seated = Array.from({ length: count }, (_, seat) => levels[(seat + seed) % count]);
+        const game = playMatch({ count, levels: seated, seed: seed * 7919 });
+        if (!game.isOver()) r.stuck++;
+        else if (game.winner === null) r.draws++;
+        else r.wins[(game.winner + seed) % count]++;
+    }
+    return r;
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
     const games = Number(process.argv[2] ?? 60);
     const first = process.argv[3] ?? 'strong';
