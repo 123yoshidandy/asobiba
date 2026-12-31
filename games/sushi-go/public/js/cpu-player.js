@@ -8,7 +8,7 @@
  *   わさびはあとでにぎりを載せられる見込み、巻き寿司はほかの人との差で順位が上がるか、プリンは最後の順位、
  *   箸は残りの番が多いほど高く見る。2枚目も十分に高ければ、箸で2枚取る
  *   ふつうは、半分ほどの番は2番目によく見える札を取る（大きな得は見落とさない）
- * つよい：ふつうの見積もりから迷いをなくし、（3人以上は、札の種類ごとの重み KIND_WEIGHT も掛けて）手札を渡す次の人の得も見る。2人のときは、さらに先読みする：
+ * つよい：ふつうの見積もりから迷いをなくし、（3人以上は、札の種類ごとの重み KIND_WEIGHT も掛けて）手札を渡す次の人の得も見る（4人以上は重め）。2人のときは、さらに先読みする：
  *   相手が今持っている手札は、自分が前の番に渡した手札なので、わかる（渡した手札の記憶は seenHands。自分が見た手札と、表にした札だけから決まる）。
  *   自分の札ごとに、相手の取り方（見積もりの高い札ほど選びやすい）を何通りか試し、そのあとは双方が見積もりの一番よい札を取り続けて、
  *   ラウンドの終わりの点差（プリンの見込みを含む）が一番よい札を選ぶ。最初の番など、相手の手札がわからないときは、見積もりだけで選ぶ
@@ -30,6 +30,8 @@ const EASY_SENSIBLE = 0.15;
 // つよいが、次の人への値打ちをどれだけ見るか。2人のとき（DENY）は、渡した手札から相手が取れる一番よい札の値打ち。3人以上（DENY_NEXT）は、その札自体の値打ち
 const DENY = 0.6;
 const DENY_NEXT = 0.4;
+// 4人以上は、次の人への値打ちを重く見る（次の人の邪魔をする相手がいても、点の伸びる札を渡しすぎない。3人は重くすると今より弱くなる。4人以上も重くしすぎると、天ぷら・刺身をそろえる相手に弱くなる）
+const DENY_NEXT_MANY = 0.5;
 // 先読みで、相手が札を選ぶ確率の鋭さ（小さいほど、見積もりの一番高い札に絞る）
 const OPPONENT_TEMP = 1.5;
 const DUMPLING = [0, 1, 3, 6, 10, 15];
@@ -184,7 +186,7 @@ export function chooseCommand(game, seat, level = game.players[seat].cpuLevel ??
         // 2人：渡した手札から相手が取れる一番よい札の値打ちを引く（取らずに渡すと、その分だけ相手が得をする）
         if (view.players.length === 2) return -DENY * oppBest(without(hand, c));
         // 3人以上：取らずに渡すと相手が得をする札を先に取る
-        return /^maki|^pudding$/.test(c) ? 0 : DENY_NEXT * Math.max(0, cardValue(view, next.tableau, c, future, without(hand, c)));
+        return /^maki|^pudding$/.test(c) ? 0 : (view.players.length >= 4 ? DENY_NEXT_MANY : DENY_NEXT) * Math.max(0, cardValue(view, next.tableau, c, future, without(hand, c)));
     };
     const scored = kinds.map(c => ({ c, v: cardValue(view, me.tableau, c, future, without(hand, c), level === 'strong' && view.players.length > 2) + deny(c) + rand() * noise }))
         .sort((a, b) => b.v - a.v);
