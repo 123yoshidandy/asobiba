@@ -254,12 +254,22 @@ export function unusualRival(game, seat) {
     return false;
 }
 
+// 局面の値の写し（配列とただのオブジェクトは自分でたどる。structuredClone より速い）
+function cloneState(value) {
+    if (typeof value !== 'object' || value === null) return value;
+    if (Array.isArray(value)) return value.map(cloneState);
+    if (Object.getPrototypeOf(value) !== Object.prototype) return structuredClone(value);
+    const copy = {};
+    for (const key in value) copy[key] = cloneState(value[key]);
+    return copy;
+}
+
 // 試し打ち用の写し。見えない情報（山と捨て札の分かれ方・並び・このあとの乱数）は、渡した乱数で作り直す
 function imagine(game, random) {
     const copy = Object.create(Object.getPrototypeOf(game));
     for (const key of Object.keys(game)) {
         if (typeof game[key] === 'function' || ['commands', 'events', 'options', 'deck', 'discards'].includes(key)) continue; // 関数（乱数など）は写せない
-        copy[key] = structuredClone(game[key]);
+        copy[key] = cloneState(game[key]);
     }
     // 山と捨て札を合わせた中身は、見えている札を除けば分かる。並びをそろえてから混ぜる
     const unseen = shuffle([...game.deck, ...game.discards].sort(), random);
@@ -300,7 +310,7 @@ function candidates(view, d) {
 
 // その席の手を選ぶ。試し打ちをしない強さは、ビューだけで決める
 function decide(game, seat, cfg) {
-    const view = createGameView(game, seat);
+    const view = createGameView(game, seat, { since: game.eventSeq }); // CPU は出来事の履歴を読まないので写さない
     const base = chooseCommand(view, cfg);
     if (!cfg.search?.includes(view.decision.kind)) return base;
     const list = candidates(view, view.decision);
@@ -325,7 +335,7 @@ export const isCpuToAct = game => !game.isOver() && !!game.decision && game.play
 export function runCpuStep(game, levelOf = () => 'normal') {
     if (!isCpuToAct(game)) return false;
     const seat = game.decision.seat;
-    const view = createGameView(game, seat);
+    const view = createGameView(game, seat, { since: game.eventSeq }); // CPU は出来事の履歴を読まないので写さない
     const level = levelOf(seat);
     const command = decide(game, seat, LEVELS[Object.hasOwn(LEVELS, level) ? level : normalizeLevel(level)]);
     if (command && game.applyCommand(seat, command)) return true;
