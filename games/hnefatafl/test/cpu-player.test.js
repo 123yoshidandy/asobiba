@@ -1,10 +1,12 @@
 import { describe, it, expect } from 'vitest';
+import Game from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
 import { chooseMove, decide, normalizeLevel, CPU_LEVELS, LEVELS } from '../public/js/cpu-player.js';
 import { analyze, WIN, toBoard } from '../public/js/engine.js';
 import { ATK, DEF, startBoard, cornersOf } from '../public/js/rules.js';
 import { playMatch, runMatches } from '../scripts/cpu-match.mjs';
 import { boardOf, sq, gameWith } from './helpers.js';
+import { createHash } from 'node:crypto';
 
 const viewOf = (board, size, current) => createGameView(gameWith(board, { size, current }), current);
 
@@ -103,5 +105,23 @@ describe('評価と読み', () => {
         expect(Math.max(...scored.map(s => s.score))).toBeLessThan(-WIN / 2);
         expect(cornersOf(11)).toHaveLength(4);
         expect(toBoard(board)).toHaveLength(121);
+    });
+});
+
+describe('読みの結果の固定', () => {
+    it('決まった局面の手の並び・点・節の数が変わらない（計算を速くしても同じ）', () => {
+        const hash = createHash('sha1');
+        for (const [size, unarmed] of [[11, false], [9, false], [7, false], [11, true]]) {
+            const game = new Game([{ name: 'A', isCPU: false }, { name: 'B', isCPU: false }], { size, unarmed });
+            for (let ply = 0; ply < 40 && !game.isOver(); ply++) {
+                const side = 1 + (ply % 2);
+                const { scored } = analyze(game.board, size, side, { depth: 4, exact: false, nodeLimit: 3000, unarmed });
+                if (ply % 8 === 0) hash.update(JSON.stringify([scored, analyze(game.board, size, side, { depth: 2, unarmed })]));
+                const move = scored[(ply * 7) % scored.length];
+                hash.update(JSON.stringify(move));
+                game.applyCommand(game.current, { type: 'move', from: move.from, to: move.to });
+            }
+        }
+        expect(hash.digest('hex')).toBe('60fac11bde29b75841a756428d2ec2d6603dec0a');
     });
 });

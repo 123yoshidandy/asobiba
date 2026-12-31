@@ -49,15 +49,6 @@ function tableOf(n) {
     [0, n - 1, n * (n - 1), total - 1].forEach(sq => { corner[sq] = 1; });
     const m = (n - 1) / 2;
     const throne = m * n + m;
-    // 辺のマス（角を除く）と、各角から辺に沿った並び
-    const edges = [];
-    const runs = [];
-    for (let k = 1; k < n - 1; k++) edges.push(k, (n - 1) * n + k, k * n, k * n + n - 1);
-    const lineRuns = (start, step, len) => runs.push({ start, step, len });
-    lineRuns(0, 1, n - 1); lineRuns(n - 1, -1, n - 1);                         // 上辺を左から・右から
-    lineRuns((n - 1) * n, 1, n - 1); lineRuns(n * n - 1, -1, n - 1);           // 下辺
-    lineRuns(0, n, n - 1); lineRuns((n - 1) * n, -n, n - 1);                   // 左辺を上から・下から
-    lineRuns(n - 1, n, n - 1); lineRuns(n * n - 1, -n, n - 1);                 // 右辺
     // 角の守り（角ごとに3マスの三角：辺に沿った2つ目のマス2つと、斜めのマス。ここがそろうと、王は角に近づけない）
     const guards = [
         [2, n + 1, 2 * n],
@@ -65,11 +56,17 @@ function tableOf(n) {
         [(n - 3) * n, (n - 2) * n + 1, (n - 1) * n + 2],
         [n * n - 3, (n - 1) * n - 2, (n - 2) * n - 1]
     ];
+    // 辺のマス（角を除く）ごとに、両側の角へ向かう1歩と、角の手前まで（自分を含む）の数
+    const sides = new Array(total).fill(null);
+    for (let k = 1; k < n - 1; k++) {
+        sides[k] = sides[(n - 1) * n + k] = [-1, k, 1, n - 1 - k];
+        sides[k * n] = sides[k * n + n - 1] = [-n, k, n, n - 1 - k];
+    }
     // 王の位置・攻め手の距離に使う行と列
     const rowOfSq = new Int8Array(total);
     const colOfSq = new Int8Array(total);
     for (let sq = 0; sq < total; sq++) { rowOfSq[sq] = row(sq); colOfSq[sq] = sq - row(sq) * n; }
-    t = { n, total, off, reach, corner, throne, edges, runs, guards, rowOfSq, colOfSq };
+    t = { n, total, off, reach, corner, throne, sides, guards, rowOfSq, colOfSq };
     tables.set(n, t);
     return t;
 }
@@ -85,15 +82,22 @@ class Search {
         this.aborted = false;
         this.cnt = [0, 0, 0, 0];
         this.king = -1;
+        // 陣営ごとの駒の位置（1マス1ビット。王は守り手の側）
+        this.occ = [null, new Int32Array(4), new Int32Array(4)];
         for (let i = 0; i < board.length; i++) {
-            if (board[i]) this.cnt[board[i]]++;
+            if (board[i]) {
+                this.cnt[board[i]]++;
+                this.occ[board[i] === ATTACKER ? ATK : DEF][i >> 5] |= 1 << i;
+            }
             if (board[i] === KING) this.king = i;
         }
         this.stk = new Int16Array(4096);
         this.sp = 0;
         this.stamp = new Int32Array(n * n);
         this.stampId = 0;
-        this.zone = new Uint8Array(n * n);
+        this.capMark = new Int32Array(n * n);
+        this.capId = 0;
+        this.bufs = [];           // 読む深さごとの手の置き場
     }
 
     // 駒を動かす。取った駒の数を返す
@@ -104,6 +108,9 @@ class Search {
         b[from] = 0;
         b[to] = piece;
         if (piece === KING) this.king = to;
+        const mine = this.occ[side];
+        mine[from >> 5] ^= 1 << from;
+        mine[to >> 5] ^= 1 << to;
         let k = 0;
         for (let d = 0; d < 4; d++) {
             if (piece === KING && this.unarmed) break;
@@ -119,6 +126,7 @@ class Search {
                 stk[this.sp++] = v;
                 b[x] = 0;
                 this.cnt[v]--;
+                this.occ[3 - side][x >> 5] ^= 1 << x;
                 k++;
             }
         }
@@ -131,11 +139,16 @@ class Search {
         b[from] = piece;
         b[to] = 0;
         if (piece === KING) this.king = from;
+        const side = piece === ATTACKER ? ATK : DEF;
+        const mine = this.occ[side];
+        mine[from >> 5] ^= 1 << from;
+        mine[to >> 5] ^= 1 << to;
         for (let i = 0; i < k; i++) {
             const v = stk[--this.sp];
             const x = stk[--this.sp];
             b[x] = v;
             this.cnt[v]++;
+            this.occ[3 - side][x >> 5] ^= 1 << x;
         }
     }
 
@@ -169,6 +182,10 @@ class Search {
     openCorners() {
         const { b, T, king } = this;
         if (king < 0) return 0;
+        // 角へまっすぐ行けるのは、王が外周の列か段にいるときだけ
+        const r = T.rowOfSq[king];
+        const c = T.colOfSq[king];
+        if (r > 0 && r < T.n - 1 && c > 0 && c < T.n - 1) return 0;
         let count = 0;
         const id = ++this.stampId;
         for (let d = 0; d < 4; d++) {
@@ -191,70 +208,90 @@ class Search {
         return count;
     }
 
-    // side の手を、取る手・王の近く・ほかの順に並べて返す。forced：王の道をふさぐ手（と王の隣に置く手）だけ
-    gen(side, forced = false) {
-        const { b, T, n } = this;
-        const caps = [];
-        const near = [];
-        const quiet = [];
+    // side の駒が止まると取りになるマスに印を付ける（動かす駒は、挟む線の上には来ないので、動かす元に関係しない）
+    markCaptures(side) {
+        const { b, T, capMark } = this;
+        const id = ++this.capId;
+        const enemies = this.occ[3 - side];
+        for (let w4 = 0; w4 < 4; w4++) {
+            for (let bits = enemies[w4]; bits; bits &= bits - 1) {
+                const x = (w4 << 5) + 31 - Math.clz32(bits & -bits);
+                if (b[x] === KING) continue;
+                for (let e = 0; e < 4; e++) {
+                    if (T.reach[e][x] === 0 || T.reach[e ^ 1][x] === 0) continue;
+                    const y = x + T.off[e];
+                    const w = b[y];
+                    const own = side === ATK ? w === ATTACKER : (w === DEFENDER || (w === KING && !this.unarmed));
+                    if (own || T.corner[y] || (y === T.throne && w === 0)) capMark[x - T.off[e]] = id;
+                }
+            }
+        }
+        return id;
+    }
+
+    // side の手を、取る手・王の近く・ほかの順に並べて返す（返り値は、手の置き場と数）。forced：王の道をふさぐ手（と王の隣に置く手）だけ
+    gen(side, ply, forced = false) {
+        const { b, T, capMark } = this;
+        const buf = this.bufs[ply] ??= { moves: new Int16Array(1024), near: new Int16Array(1024), quiet: new Int16Array(1024), count: 0 };
+        const { moves, near, quiet } = buf;
+        let caps = 0;
+        let nears = 0;
+        let quiets = 0;
         const king = this.king;
         const kr = king >= 0 ? T.rowOfSq[king] : 0;
         const kc = king >= 0 ? T.colOfSq[king] : 0;
         const id = this.stampId;
-        const total = n * n;
-        for (let from = 0; from < total; from++) {
-            const piece = b[from];
-            if (!piece || (piece === ATTACKER ? ATK : DEF) !== side) continue;
-            const isKing = piece === KING;
-            for (let d = 0; d < 4; d++) {
-                const steps = T.reach[d][from];
-                let to = from;
-                for (let s = 1; s <= steps; s++) {
-                    to += T.off[d];
-                    if (b[to] !== 0) break;
-                    if (!isKing && (to === T.throne || T.corner[to])) continue;
-                    const tr = T.rowOfSq[to];
-                    const tc = T.colOfSq[to];
-                    const close = Math.abs(tr - kr) + Math.abs(tc - kc);
-                    if (forced && this.stamp[to] !== id && close !== 1) continue;
-                    // 取れるか（動かす前の盤で調べる。from は挟む線上に来ない）
-                    let cap = false;
-                    for (let e = 0; e < 4 && !cap && !(isKing && this.unarmed); e++) {
-                        if (T.reach[e][to] < 2) continue;
-                        const x = to + T.off[e];
-                        const v = b[x];
-                        if (v === 0 || v === KING || (v === ATTACKER ? ATK : DEF) === side) continue;
-                        const y = x + T.off[e];
-                        const w = b[y];
-                        const own = side === ATK ? w === ATTACKER : (w === DEFENDER || (w === KING && !this.unarmed));
-                        if (own || T.corner[y] || (y === T.throne && w === 0)) cap = true;
+        const capId = this.markCaptures(side);
+        const own = this.occ[side];
+        for (let w4 = 0; w4 < 4; w4++) {
+            for (let bits = own[w4]; bits; bits &= bits - 1) {
+                const from = (w4 << 5) + 31 - Math.clz32(bits & -bits);
+                const isKing = from === king;
+                const harmless = isKing && this.unarmed;
+                for (let d = 0; d < 4; d++) {
+                    const steps = T.reach[d][from];
+                    let to = from;
+                    for (let s = 1; s <= steps; s++) {
+                        to += T.off[d];
+                        if (b[to] !== 0) break;
+                        if (!isKing && (to === T.throne || T.corner[to])) continue;
+                        const close = Math.abs(T.rowOfSq[to] - kr) + Math.abs(T.colOfSq[to] - kc);
+                        if (forced && this.stamp[to] !== id && close !== 1) continue;
+                        const mv = (from << 7) | to;
+                        if (capMark[to] === capId && !harmless) moves[caps++] = mv;
+                        else if (isKing || close <= 2) near[nears++] = mv;
+                        else quiet[quiets++] = mv;
                     }
-                    const mv = (from << 7) | to;
-                    if (cap) caps.push(mv);
-                    else if (isKing || close <= 2) near.push(mv);
-                    else quiet.push(mv);
                 }
             }
         }
-        return caps.concat(near, quiet);
+        for (let i = 0; i < nears; i++) moves[caps++] = near[i];
+        for (let i = 0; i < quiets; i++) moves[caps++] = quiet[i];
+        buf.count = caps;
+        return buf;
+    }
+
+    // 辺のマス sq へ、何個の角から空いたまま続いているか（0〜2）
+    zoneOf(sq) {
+        const side = this.T.sides[sq];
+        if (side === null) return 0;
+        const { b } = this;
+        let z = 0;
+        for (let i = 0; i < 4; i += 2) {
+            const step = side[i];
+            let x = sq;
+            let k = side[i + 1];
+            while (k > 0 && b[x] === 0) { x += step; k--; }
+            if (k === 0) z++;
+        }
+        return z;
     }
 
     // 守り手から見た評価
     evalDef() {
-        const { b, T, n, king } = this;
+        const { b, T, king } = this;
         let score = D_VAL * this.cnt[DEFENDER] - A_VAL * this.cnt[ATTACKER];
         if (king < 0) return score;
-        // 辺のうち、角から続けて空いている部分に印を付ける（王がそこへ着けば、角へ向かえる）
-        const zone = this.zone;
-        for (const e of T.edges) zone[e] = 0;
-        for (const run of T.runs) {
-            let sq = run.start;
-            for (let i = 0; i < run.len; i++) {
-                sq += run.step;
-                if (b[sq] !== 0) break;
-                zone[sq]++;
-            }
-        }
         // 王が1手で行ける先
         let mobility = 0;
         let threats = 0;
@@ -266,8 +303,8 @@ class Search {
                 sq += T.off[d];
                 if (b[sq] !== 0) break;
                 mobility++;
-                const z = zone[sq];
-                if (z > 0 && !T.corner[sq]) {
+                const z = this.zoneOf(sq);
+                if (z > 0) {
                     threats++;
                     if (z > fork) fork = z;
                 }
@@ -296,10 +333,13 @@ class Search {
         }
         score -= guard;
         let spread = 0;
-        for (let sq = 0; sq < n * n; sq++) {
-            if (b[sq] !== ATTACKER) continue;
-            const dist = Math.abs(T.rowOfSq[sq] - kr) + Math.abs(T.colOfSq[sq] - kc);
-            spread += dist > 9 ? 9 : dist;
+        const attackers = this.occ[ATK];
+        for (let w4 = 0; w4 < 4; w4++) {
+            for (let bits = attackers[w4]; bits; bits &= bits - 1) {
+                const sq = (w4 << 5) + 31 - Math.clz32(bits & -bits);
+                const dist = Math.abs(T.rowOfSq[sq] - kr) + Math.abs(T.colOfSq[sq] - kc);
+                spread += dist > 9 ? 9 : dist;
+            }
         }
         score += spread;
         return score;
@@ -322,11 +362,12 @@ class Search {
             forced = true;
         }
         if (depth <= 0 && !forced) return this.evaluate(side);
-        const moves = this.gen(side, forced);
-        if (!moves.length) return -(WIN - ply);
+        const { moves, count } = this.gen(side, ply, forced);
+        if (!count) return -(WIN - ply);
         let best = -Infinity;
         const other = 3 - side;
-        for (const mv of moves) {
+        for (let i = 0; i < count; i++) {
+            const mv = moves[i];
             const from = fromOf(mv);
             const to = toOf(mv);
             const k = this.make(from, to);
@@ -352,7 +393,8 @@ export function analyze(board, n, side, { depth = 1, exact = true, nodeLimit = I
     const T = s.T;
     let result = null;
     let order = null;
-    const rootMoves = s.gen(side);
+    const root = s.gen(side, 0);
+    const rootMoves = Array.from(root.moves.subarray(0, root.count));
     const first = depth > 0 && nodeLimit !== Infinity ? 1 : Math.max(depth, 1);
     for (let d = first; d <= Math.max(depth, 1); d++) {
         const moves = order ? order.map(o => encode(o.from, o.to)) : rootMoves;
