@@ -13,6 +13,7 @@
  * - VCF：四を続けて相手に止めさせ、最後に止められない形（五・活四・四四）を作る勝ち筋を探す
  * - αβ探索（ネガマックス）：候補の上位だけを読み、葉では5マスの枠ごとの石の数と、残った脅威（活三・四）で局面を見積もる
  * 5マスの枠の数は、石を置く・外すたびに差分で直すので速い
+ *   形を引く8マスの組の番号（点・方向・色ごと）も、同じように差分で直す
  */
 
 import { createNormalizeLevel } from './cpu-levels.js';
@@ -153,10 +154,23 @@ function prepare(size, wrap = false) {
         }
         return list;
     });
-    const prep = { lines, windowCount: windows.length, cellWindows: cellWindows.map(list => Int32Array.from(list)), near };
+    // 逆引き：石を置いた点が、どの点・方向（slot）の8マスの何番目かと、その桁の重み。盤の外の分は、はじめから「ふさがり」
+    const users = Array.from({ length: n }, () => []);
+    const outside = new Int16Array(n * 4);
+    for (let slot = 0; slot < n * 4; slot++) {
+        for (let k = 0; k < 8; k++) {
+            const s = lines[slot * 8 + k];
+            if (s < 0) outside[slot] += 2 * POW[k];
+            else users[s].push(slot, POW[k]);
+        }
+    }
+    const prep = { users: users.map(list => Int16Array.from(list)), outside, windowCount: windows.length, cellWindows: cellWindows.map(list => Int32Array.from(list)), near };
     PREP.set(key, prep);
     return prep;
 }
+
+// 形の数を数える作業用（使い回す）
+const COUNTS = new Int8Array(8);
 
 // 5マスの枠の値（同じ色だけが k 個入った枠）
 const WINDOW_VALUE = [0, 2, 14, 90, 650, 50000];
@@ -172,6 +186,8 @@ export class Position {
         this.board = Int8Array.from(board);
         this.counts = [null, new Int8Array(this.prep.windowCount), new Int8Array(this.prep.windowCount)];
         this.nearCount = new Int16Array(size * size);
+        // 色ごとの、点・方向の8マスの組の番号（0 空き・1 自分・2 ふさがり）
+        this.codes = [null, Int16Array.from(this.prep.outside), Int16Array.from(this.prep.outside)];
         this.score = 0;           // 黒から見た枠の値の合計
         this.stones = 0;
         const original = this.board;
@@ -196,7 +212,19 @@ export class Position {
             this.counts[BLACK][w]++;
             this.counts[WHITE][w]++;
         }
+        this.mark(sq, 2, 2);
         this.board[sq] = HOLE;
+    }
+
+    // sq の中身が変わった分だけ、まわりの組の番号を直す（黒から見た値と、白から見た値の増減）
+    mark(sq, black, white) {
+        const users = this.prep.users[sq];
+        const first = this.codes[BLACK];
+        const second = this.codes[WHITE];
+        for (let i = 0; i < users.length; i += 2) {
+            first[users[i]] += black * users[i + 1];
+            second[users[i]] += white * users[i + 1];
+        }
     }
 
     place(sq, color) {
@@ -206,6 +234,8 @@ export class Position {
             this.score += this.windowValue(w);
         }
         for (const s of this.prep.near[sq]) this.nearCount[s]++;
+        if (color === BLACK) this.mark(sq, 1, 2);
+        else this.mark(sq, 2, 1);
         this.board[sq] = color;
         this.stones++;
     }
@@ -218,21 +248,15 @@ export class Position {
             this.score += this.windowValue(w);
         }
         for (const s of this.prep.near[sq]) this.nearCount[s]--;
+        if (color === BLACK) this.mark(sq, -1, -2);
+        else this.mark(sq, -2, -1);
         this.board[sq] = EMPTY;
         this.stones--;
     }
 
     // sq に color を置いたときの、方向 d の形
     shape(sq, color, d) {
-        const { lines } = this.prep;
-        const base = (sq * 4 + d) * 8;
-        let index = 0;
-        for (let k = 0; k < 8; k++) {
-            const s = lines[base + k];
-            const v = s < 0 ? 2 : this.board[s] === EMPTY ? 0 : this.board[s] === color ? 1 : 2;
-            index += v * POW[k];
-        }
-        const result = SHAPE_TABLE[index];
+        const result = SHAPE_TABLE[this.codes[color][sq * 4 + d]];
         return this.caro && result >= S.FOUR ? this.caroShape(sq, color, d, result) : result;
     }
 
@@ -294,7 +318,7 @@ export class Position {
 
     // sq に color を置いたときの値（4方向の形をまとめる）
     value(sq, color) {
-        const counts = [0, 0, 0, 0, 0, 0, 0, 0];
+        const counts = COUNTS.fill(0);
         for (let d = 0; d < 4; d++) counts[this.shape(sq, color, d)]++;
         if (this.renju && color === BLACK && this.foulAt(sq, counts)) return 0;
         return pointValue(counts);
@@ -372,7 +396,7 @@ export function findVcf(pos, color, depth, budget = { left: 4000 }) {
     for (const sq of pos.candidates()) {
         let four = false;
         let win = false;
-        const counts = [0, 0, 0, 0, 0, 0, 0, 0];
+        const counts = COUNTS.fill(0);
         for (let d = 0; d < 4; d++) {
             const s = pos.shape(sq, color, d);
             counts[s]++;
