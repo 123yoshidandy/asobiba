@@ -161,6 +161,26 @@ function tableIndex(size, type, rel, file) {
     return (7 - row) * 8 + Math.round(file * 7 / (size - 1));
 }
 
+// 駒の位置の表の添え字を、盤の大きさ・色ごとに先に作っておく（[色][種類 × 128 + マス]）
+const tableIndexes = new Map();
+function indexesOf(size) {
+    let found = tableIndexes.get(size);
+    if (found) return found;
+    found = [new Int8Array(8 * 128), new Int8Array(8 * 128)];
+    for (let type = PAWN; type <= KING; type++) {
+        for (let rank = 0; rank < size; rank++) {
+            for (let file = 0; file < size; file++) {
+                const at = type * 128 + rank * 16 + file;
+                found[0][at] = tableIndex(size, type, rank, file);
+                found[1][at] = tableIndex(size, type, size - 1 - rank, file);
+            }
+        }
+    }
+    tableIndexes.set(size, found);
+    return found;
+}
+const shapeSquares = new Uint8Array(64);   // 形を見る駒（ポーンとルーク）のマス
+
 // 王の競走：王が進んだ段の点と、次の段で進める升の数
 const RACE_BONUS = [0, 70, 160, 270, 400, 560, 760, 1100];
 function raceScore(pos, color) {
@@ -219,6 +239,10 @@ export function evaluate(pos) {
     pawnMin.fill(8);
     pawnCount[0].fill(0);
     pawnCount[1].fill(0);
+    const indexes = indexesOf(size);
+    const indexW = indexes[0];
+    const indexB = indexes[1];
+    let shapes = 0;
     for (let sq = 0; sq < 128; sq++) {
         if (sq & 0x88) {
             sq += 7;
@@ -230,8 +254,9 @@ export function evaluate(pos) {
         const rank = sq >> 4;
         const file = sq & 7;
         phase += PHASE[type];
+        if (type === PAWN || type === ROOK) shapeSquares[shapes++] = sq;
         if (p < 8) {
-            const idx = tableIndex(size, type, rank, file);
+            const idx = indexW[type * 128 + sq];
             mgW += VALUE[type] + PST_MG[type][idx];
             egW += VALUE_EG[type] + PST_EG[type][idx];
             if (type === PAWN) {
@@ -243,7 +268,7 @@ export function evaluate(pos) {
                 if (type === BISHOP) bishopsW++;
             }
         } else {
-            const idx = tableIndex(size, type, size - 1 - rank, file);
+            const idx = indexB[type * 128 + sq];
             mgB += VALUE[type] + PST_MG[type][idx];
             egB += VALUE_EG[type] + PST_EG[type][idx];
             if (type === PAWN) {
@@ -269,13 +294,9 @@ export function evaluate(pos) {
     }
 
     // ポーンの形（二重・孤立・通ったポーン）とルークの列
-    for (let sq = 0; sq < 128; sq++) {
-        if (sq & 0x88) {
-            sq += 7;
-            continue;
-        }
+    for (let i = 0; i < shapes; i++) {
+        const sq = shapeSquares[i];
         const p = b[sq];
-        if (!p) continue;
         const type = p & 7;
         const rank = sq >> 4;
         const file = sq & 7;

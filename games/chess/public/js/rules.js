@@ -124,6 +124,14 @@ export const sqName = (sq) => 'abcdefgh'[sq & 7] + ((sq >> 4) + 1);
 export const sqOf = (name) => (name.charCodeAt(1) - 49) * 16 + (name.charCodeAt(0) - 97);
 export const isSquareName = (name) => typeof name === 'string' && /^[a-h][1-8]$/.test(name);
 
+// クイーンのほかの成り先（作り直さないように、先に並べておく）
+const UNDER = {
+    normal: [ROOK, BISHOP, KNIGHT],
+    small: [ROOK, KNIGHT],               // 6×6（ビショップがない）
+    anti: [ROOK, BISHOP, KNIGHT, KING],
+    antiSmall: [ROOK, KNIGHT, KING]
+};
+
 const KNIGHT_D = [33, 31, 18, 14, -33, -31, -18, -14];
 const KING_D = [1, -1, 16, -16, 17, 15, -17, -15];
 const BISHOP_D = [17, 15, -17, -15];
@@ -484,9 +492,7 @@ export class Position {
         const lastRank = us === WHITE ? this.size - 1 : 0;
         // クイーンのほかの成り先（負けたほうが勝ちでは、王にも成れる）
         // 6×6 はビショップがないので、ビショップにも成れない
-        const minor = this.size === 6 ? [KNIGHT] : [BISHOP, KNIGHT];
-        const others = this.anti ? [ROOK, ...minor, KING] : [ROOK, ...minor];
-        const underPromote = (from, to) => { for (const type of others) out.push(encodeMove(from, to, type)); };
+        const others = this.anti ? (this.size === 6 ? UNDER.antiSmall : UNDER.anti) : (this.size === 6 ? UNDER.small : UNDER.normal);
         for (let from = 0; from < 128; from++) {
             if (!onBoard(from)) {
                 from += 7;
@@ -501,21 +507,21 @@ export class Position {
                 if (inside[one] && !b[one] && one !== duck) {
                     if (promotes) {
                         out.push(encodeMove(from, one, QUEEN));
-                        if (!capturesOnly) underPromote(from, one);
+                        if (!capturesOnly) for (let i = 0; i < others.length; i++) out.push(encodeMove(from, one, others[i]));
                     } else if (!capturesOnly) {
                         out.push(encodeMove(from, one));
                         const two = one + forward;
                         if ((from >> 4) === startRank && !b[two] && two !== duck) out.push(encodeMove(from, two, 0, FLAG_DOUBLE));
                     }
                 }
-                for (const side of [-1, 1]) {
+                for (let side = -1; side <= 1; side += 2) {
                     const to = one + side;
                     if (!inside[to] || to === duck) continue;
                     const target = b[to];
                     if (target && colorOf(target) === them) {
                         if (promotes) {
                             out.push(encodeMove(from, to, QUEEN));
-                            if (!capturesOnly) underPromote(from, to);
+                            if (!capturesOnly) for (let i = 0; i < others.length; i++) out.push(encodeMove(from, to, others[i]));
                         } else {
                             out.push(encodeMove(from, to));
                         }

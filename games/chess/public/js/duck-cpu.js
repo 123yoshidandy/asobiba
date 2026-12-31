@@ -26,34 +26,72 @@ export function positionOfView(view) {
 
 const victimOf = (pos, m) => (moveFlag(m) === FLAG_CASTLE ? 0 : moveFlag(m) === FLAG_EP ? PAWN : pos.board[moveTo(m)] & 7);
 const capturesKing = (pos, moves) => moves.find(m => victimOf(pos, m) === KING);
-const order = (pos, moves) => moves
-    .map(m => ({ m, key: victimOf(pos, m) ? VALUE[victimOf(pos, m)] * 10 - VALUE[pos.board[moveFrom(m)] & 7] / 100 : movePromo(m) ? 900 : 0 }))
-    .sort((a, b) => b.key - a.key)
-    .map(x => x.m);
+// 取る手（価値の高い駒を、価値の低い駒で）・成る手の順。同じ点は並びのまま
+const order = (pos, moves) => {
+    const sorted = new Array(moves.length);
+    const keys = new Float64Array(moves.length);
+    for (let i = 0; i < moves.length; i++) {
+        const m = moves[i];
+        const victim = victimOf(pos, m);
+        const key = victim ? VALUE[victim] * 10 - VALUE[pos.board[moveFrom(m)] & 7] / 100 : movePromo(m) ? 900 : 0;
+        let j = i;
+        while (j > 0 && keys[j - 1] < key) {
+            sorted[j] = sorted[j - 1];
+            keys[j] = keys[j - 1];
+            j--;
+        }
+        sorted[j] = m;
+        keys[j] = key;
+    }
+    return sorted;
+};
+
+// アヒルの候補の重み（呼ぶたびに作り直さず、使い回す）
+const weight = new Float64Array(128);
+const touched = new Uint8Array(128);
+let touchedCount = 0;
+const replies = [];
+function addWeight(pos, previous, sq, value) {
+    if (!pos.inside[sq] || pos.board[sq] || sq === previous) return;
+    if (weight[sq] === 0) touched[touchedCount++] = sq;
+    weight[sq] += value;
+}
 
 // アヒルの置き場所の候補（良さそうな順に count 個まで）。pos は指したあと（手番は相手）。previous は今の升（置けない）
 export function duckChoices(pos, previous, count) {
     pos.duck = -1;
-    const replies = pos.generate([]);
+    replies.length = 0;
+    pos.generate(replies);
     pos.duck = previous;
-    const weight = new Map();
-    const free = (sq) => !!pos.inside[sq] && !pos.board[sq] && sq !== previous;
-    const add = (sq, value) => { if (free(sq)) weight.set(sq, (weight.get(sq) ?? 0) + value); };
-    for (const m of replies) {
+    touchedCount = 0;
+    for (let n = 0; n < replies.length; n++) {
+        const m = replies[n];
         const from = moveFrom(m);
         const to = moveTo(m);
         const piece = pos.board[from] & 7;
         const victim = victimOf(pos, m);
         const value = victim === KING ? 100000 : victim ? VALUE[victim] : movePromo(m) ? 800 : 1;
-        if (!victim) add(to, value);
+        if (!victim) addWeight(pos, previous, to, value);
         if (piece === KNIGHT || moveFlag(m) === FLAG_CASTLE) continue;
         const dr = (to >> 4) - (from >> 4);
         const df = (to & 7) - (from & 7);
         const step = Math.sign(dr) * 16 + Math.sign(df);
-        for (let sq = from + step, i = 1; i < Math.max(Math.abs(dr), Math.abs(df)); sq += step, i++) add(sq, value);
+        for (let sq = from + step, i = 1; i < Math.max(Math.abs(dr), Math.abs(df)); sq += step, i++) addWeight(pos, previous, sq, value);
     }
-    const out = [...weight].sort((a, b) => b[1] - a[1] || a[0] - b[0]).slice(0, count).map(([sq]) => sq);
-    for (let sq = 0; out.length < 1 && sq < 128; sq++) if (free(sq)) out.push(sq);
+    let out;
+    if (count === 1) {
+        // 読みの中では1つだけ要るので、並べ替えずに一番重いマス（同じならマスの番号が小さい方）を探す
+        let best = -1;
+        for (let i = 0; i < touchedCount; i++) {
+            const sq = touched[i];
+            if (best < 0 || weight[sq] > weight[best] || (weight[sq] === weight[best] && sq < best)) best = sq;
+        }
+        out = best < 0 ? [] : [best];
+    } else {
+        out = Array.from(touched.subarray(0, touchedCount)).sort((a, b) => weight[b] - weight[a] || a - b).slice(0, count);
+    }
+    for (let i = 0; i < touchedCount; i++) weight[touched[i]] = 0;
+    for (let sq = 0; out.length < 1 && sq < 128; sq++) if (pos.inside[sq] && !pos.board[sq] && sq !== previous) out.push(sq);
     return out;
 }
 

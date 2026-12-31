@@ -6,6 +6,8 @@ import { search, evaluate, MATE } from '../public/js/engine.js';
 import { Position } from '../public/js/rules.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
 import { newGame, play } from './helpers.js';
+import { duckChoices } from '../public/js/duck-cpu.js';
+import { createHash } from 'node:crypto';
 
 const viewOf = (fen, seat = null) => {
     const game = newGame([false, false], { fen });
@@ -202,4 +204,27 @@ describe('CPU どうしの対戦', () => {
         expect(r.stuck).toBe(0);
         expect(r.winsA).toBe(2);
     }, MATCH_TIMEOUT);
+});
+
+describe('手の並び・評価・アヒルの候補の固定', () => {
+    it('決まった局面の手の並び・評価・アヒルの候補が変わらない（計算を速くしても同じ）', () => {
+        const hash = createHash('sha1');
+        for (const options of [{}, { drops: true }, { ducks: true }, { double: true }]) {
+            const pos = new Position(undefined, options);
+            for (let ply = 0; ply < 80; ply++) {
+                const moves = pos.generate([]);
+                hash.update(JSON.stringify([moves, pos.generate([], true), evaluate(pos)]));
+                if (options.ducks) hash.update(JSON.stringify([duckChoices(pos, pos.duck, 1), duckChoices(pos, pos.duck, 4)]));
+                const legal = options.ducks ? moves : moves.filter((m) => {
+                    if (!pos.make(m)) return false;
+                    pos.unmake();
+                    return true;
+                });
+                if (!legal.length || pos.kings.some((k, c) => !(pos.board[k] && pos.board[k] >> 3 === c))) break;
+                pos.makeUnchecked(legal[(ply * 7) % legal.length]);
+                if (options.ducks) pos.duck = duckChoices(pos, pos.duck, 1)[0];
+            }
+        }
+        expect(hash.digest('hex')).toBe('0470416ec9003dbbe7d1341711814a21ba25459a');
+    });
 });
