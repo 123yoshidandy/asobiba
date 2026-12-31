@@ -170,20 +170,23 @@ export function tilesLost(s, seat, from, to) {
 // ---- 得点 ----
 
 // 自分の家の集落（隣り合う家のかたまり）。cells の各マスに集落の番号を付ける
+// 番号の置き場は使い回す（得点は CPU の読みで何度も数える）。次に呼ぶまでのあいだ読む
+const GROUP = new Int16Array(CELLS);
 function settlements(s, seat, houses) {
-    const id = new Map();
+    const id = GROUP;
+    for (const cell of houses) id[cell] = -1;
     const sizes = [];
     for (const start of houses) {
-        if (id.has(start)) continue;
+        if (id[start] >= 0) continue;
         const k = sizes.length;
         let size = 0;
         const stack = [start];
-        id.set(start, k);
+        id[start] = k;
         while (stack.length) {
             const cell = stack.pop();
             size++;
             for (const n of NEIGHBORS[cell]) {
-                if (s.owner[n] === seat && !id.has(n)) { id.set(n, k); stack.push(n); }
+                if (s.owner[n] === seat && id[n] < 0) { id[n] = k; stack.push(n); }
             }
         }
         sizes.push(size);
@@ -196,7 +199,7 @@ function merchantsPoints(s, seat, info, houses, groups) {
     const linked = new Set();
     const bySettlement = groups.sizes.map(() => new Set());
     for (const cell of houses) {
-        for (const n of NEIGHBORS[cell]) if (info.special[n]) bySettlement[groups.id.get(cell)].add(n);
+        for (const n of NEIGHBORS[cell]) if (info.special[n]) bySettlement[groups.id[cell]].add(n);
     }
     // 1つの場所を通して2つの集落がつながる。場所と集落の間で、つながりをまとめる
     const parent = new Map();
@@ -233,21 +236,31 @@ function lordsPoints(seat, counts) {
 }
 
 // 1人分の得点の内訳。counts（sectorCounts）を渡すと、作り直さずに使う
-export function scorePlayer(s, seat, counts = sectorCounts(s)) {
+// houses（housesOf）も渡すと、作り直さずに使う
+export function scorePlayer(s, seat, counts = sectorCounts(s), houses = housesOf(s, seat)) {
     const info = staticInfo(s.terrain);
-    const houses = housesOf(s, seat);
-    const groups = settlements(s, seat, houses);
-    const rows = new Map();
-    houses.forEach(cell => rows.set(rowOf(cell), (rows.get(rowOf(cell)) ?? 0) + 1));
+    // 集落と行の数は、それを使うカードがあるときに、はじめて数える
+    let found = null;
+    const groupsOf = () => (found ??= settlements(s, seat, houses));
+    // 行ごとの家の数（houses はマスの番号の順なので、同じ行は続けて並ぶ）
+    const rowStats = () => {
+        let size = 0, most = 0, run = 0, last = -1;
+        for (const cell of houses) {
+            const row = rowOf(cell);
+            if (row !== last) { size++; run = 0; last = row; }
+            if (++run > most) most = run;
+        }
+        return { size, most };
+    };
     const castles = info.castles.filter(c => NEIGHBORS[c].some(n => s.owner[n] === seat)).length * CASTLE_POINTS;
     const card = (id) => {
         switch (id) {
             case 'fishermen': return houses.filter(c => s.terrain[c] !== 'W' && info.adjWater[c]).length;
-            case 'merchants': return merchantsPoints(s, seat, info, houses, groups);
-            case 'discoverers': return rows.size;
-            case 'hermits': return groups.sizes.length;
-            case 'citizens': return Math.floor(Math.max(0, ...groups.sizes) / 2);
-            case 'knights': return 2 * Math.max(0, ...rows.values());
+            case 'merchants': return merchantsPoints(s, seat, info, houses, groupsOf());
+            case 'discoverers': return rowStats().size;
+            case 'hermits': return groupsOf().sizes.length;
+            case 'citizens': return Math.floor(Math.max(0, ...groupsOf().sizes) / 2);
+            case 'knights': return 2 * rowStats().most;
             case 'lords': return lordsPoints(seat, counts);
             case 'farmers': return 3 * Math.min(...counts[seat]);
             case 'workers': return houses.filter(c => info.adjSpecial[c]).length;

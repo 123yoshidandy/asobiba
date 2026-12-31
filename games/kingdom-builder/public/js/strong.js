@@ -8,9 +8,9 @@
  */
 
 import { LOCATIONS, BUILDABLE, CARDS_PER_TERRAIN } from './boards.js';
-import { NEIGHBORS } from './hex.js';
+import { CELLS, NEIGHBORS, sectorOf } from './hex.js';
 import { MANDATORY } from './game.js';
-import { buildTargets, tileTargets, terrainTargets, moveSources, usableTiles, scorePlayer, sectorCounts, staticInfo } from './rules.js';
+import { buildTargets, tileTargets, terrainTargets, moveSources, usableTiles, scorePlayer, staticInfo } from './rules.js';
 
 const TILE = 1.2;        // 建てるタイル1枚の、残りの手番1回あたりの値打ち（動かすタイルは半分）
 const TILE_MAX = 7;
@@ -57,26 +57,45 @@ export function chooseStrong(view) {
 
     const nextTo = (cell) => NEIGHBORS[cell].some(n => work.owner[n] === seat);
 
+    // 読みの間に何度も呼ぶので、置き場は使い回す
+    const openSeen = new Int32Array(CELLS);
+    const reachSeen = new Int32Array(CELLS);
+    const buildable = new Set(BUILDABLE);
+    let visit = 0;
+
     function evaluate() {
-        let value = scorePlayer(work, seat, sectorCounts(work)).total;
-        for (const t of me.tiles) value += tileWorth(t.type);
-        const open = new Set();
-        for (let c = 0; c < work.owner.length; c++) {
-            if (work.owner[c] !== seat) continue;
-            for (const n of NEIGHBORS[c]) if (work.owner[n] === -1) open.add(n);
+        // 区画ごとの家の数と、自分の家の並びを、盤を1回なめて出す
+        const counts = work.players.map(() => [0, 0, 0, 0]);
+        const houses = [];
+        for (let c = 0; c < CELLS; c++) {
+            const who = work.owner[c];
+            if (who < 0) continue;
+            counts[who][sectorOf(c)]++;
+            if (who === seat) houses.push(c);
         }
+        let value = scorePlayer(work, seat, counts, houses).total;
+        for (const t of me.tiles) value += tileWorth(t.type);
+        visit++;
         const beside = new Set();
-        const reach = new Set();
-        for (const n of open) {
-            beside.add(work.terrain[n]);
-            if (!BUILDABLE.includes(work.terrain[n])) continue;
-            for (const m of NEIGHBORS[n]) {
-                if (!info.special[m] || nextTo(m)) continue;
-                if (work.terrain[m] === 'K' || work.locations.find(l => l.cell === m).tiles > 0) reach.add(m);
+        let reach = 0;
+        for (const c of houses) {
+            for (const n of NEIGHBORS[c]) {
+                if (work.owner[n] !== -1 || openSeen[n] === visit) continue;
+                openSeen[n] = visit;
+                const terrain = work.terrain[n];
+                beside.add(terrain);
+                if (!buildable.has(terrain)) continue;
+                for (const m of NEIGHBORS[n]) {
+                    if (!info.special[m] || reachSeen[m] === visit || nextTo(m)) continue;
+                    if (work.terrain[m] === 'K' || work.locations.find(l => l.cell === m).tiles > 0) {
+                        reachSeen[m] = visit;
+                        reach++;
+                    }
+                }
             }
         }
         for (const [t, p] of odds) if (!beside.has(t)) value += FREE * later * p;
-        return value + NEAR * later * Math.min(4, reach.size);
+        return value + NEAR * later * Math.min(4, reach);
     }
 
     const nearSpot = (cell) => {
