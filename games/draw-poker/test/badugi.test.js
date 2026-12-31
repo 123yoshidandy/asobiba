@@ -1,8 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import Game, { evaluate, BADUGI_HAND } from '../public/js/game.js';
+import Game, { evaluate, bestBadugi, BADUGI_HAND, DECK } from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
-import { runCpuStep, badugiDiscard, strength, PROFILES } from '../public/js/cpu-player.js';
+import { runCpuStep, badugiDiscard, badugiCode, badugiBestMask, badugiKeepMask, badugiPower, strength, PROFILES } from '../public/js/cpu-player.js';
 import definition from '../server/src/game-definition.js';
+import { createRandom } from '../public/js/random.js';
 
 const players = n => Array.from({ length: n }, (_, i) => ({ name: `p${i}`, isCPU: true }));
 
@@ -24,6 +25,22 @@ describe('バドゥーギ', () => {
         const values = order.slice(0, 4).map(hand => strength(hand, 'badugi'));
         expect([...values].sort((a, b) => b - a)).toEqual(values);
         expect(badugiDiscard(['KS', '2H', '3D', '4D'], 3).sort()).toEqual(['4D', 'KS']);
+    });
+
+    it('CPU の読みで使う速い版は、元の調べ方と同じ組・強さ・捨て方になる', () => {
+        const random = createRandom(11);
+        for (let n = 0; n < 3000; n++) {
+            const pool = [...DECK];
+            const hand = Array.from({ length: BADUGI_HAND }, () => pool.splice(Math.floor(random() * pool.length), 1)[0]);
+            const codes = hand.map(badugiCode);
+            const mask = badugiBestMask(codes);
+            expect(hand.filter((_, i) => mask & (1 << i))).toEqual(bestBadugi(hand).cards);
+            expect(badugiPower(mask)).toBe(strength(hand, 'badugi'));
+            for (const left of [1, 2, 3]) {
+                const keep = badugiKeepMask(codes, left);
+                expect(hand.filter((_, i) => !(keep & (1 << i)))).toEqual(badugiDiscard(hand, left));
+            }
+        }
     });
 
     it('4枚で始まり、交換3回とベット4回。単位は後半が大きい', () => {

@@ -239,27 +239,93 @@ export function badugiDiscard(hand, left) {
     return hand.filter(c => !keep.includes(c));
 }
 
+// ---- つよいの読みで使う、速い版（bestBadugi・badugiDiscard と同じ答えを、配列や Set を作らずに出す） ----
+
+// 札を番号にする：上の位が数（A は 0、K は 12）、下の2ビットがマーク
+export const badugiCode = (card) => ((lowValue(card) - 1) << 2) | SUITS.indexOf(card[1]);
+
+// 数の組（13ビット）ごとの、組の良さ（bestBadugi の score と同じ）と強さ（strength と同じ）。最初に使うときに作る
+let badugiTables = null;
+function buildBadugiTables() {
+    const score = new Int32Array(1 << 13);
+    const power = new Float64Array(1 << 13);
+    for (let bits = 1; bits < 1 << 13; bits++) {
+        const values = [];
+        for (let v = 13; v >= 1; v--) if (bits & (1 << (v - 1))) values.push(v);
+        if (values.length > BADUGI_HAND) continue;
+        let s = values.length;
+        for (let i = 0; i < BADUGI_HAND; i++) s = s * 15 + (i < values.length ? 14 - values[i] : 0);
+        score[bits] = s;
+        power[bits] = badugiStrength({ tiebreak: values });
+    }
+    return { score, power };
+}
+
+// 札の組（位置のビット）ごとの、使っている数とマーク（重なりがあれば数は 0）
+const setRanks = new Int32Array(1 << BADUGI_HAND);
+const setSuits = new Int32Array(1 << BADUGI_HAND);
+
+// いちばん強い組を調べる。返すのは、組の位置のビット。数の組は setRanks に残る
+export function badugiBestMask(codes) {
+    const { score } = badugiTables ??= buildBadugiTables();
+    let best = 0, top = 0;
+    for (let i = 0, mask = 1; i < BADUGI_HAND; i++) {
+        const rank = 1 << (codes[i] >> 2), suit = 1 << (codes[i] & 3);
+        // i 番目の札を、これまでの組のそれぞれに足す（mask の小さい順になる。同じ良さなら、先の組を残す）
+        for (let rest = 0; rest < 1 << i; rest++, mask++) {
+            const ok = (rest === 0 || setRanks[rest] !== 0) && !(setRanks[rest] & rank) && !(setSuits[rest] & suit);
+            setRanks[mask] = ok ? setRanks[rest] | rank : 0;
+            setSuits[mask] = ok ? setSuits[rest] | suit : 0;
+            if (ok && score[setRanks[mask]] > top) {
+                top = score[setRanks[mask]];
+                best = mask;
+            }
+        }
+    }
+    return best;
+}
+
+export const badugiPower = (mask) => badugiTables.power[setRanks[mask]];
+
+// badugiDiscard と同じ決まりで、残す札の位置のビットを返す
+export function badugiKeepMask(codes, left) {
+    const best = badugiBestMask(codes);
+    const ranks = setRanks[best];
+    if (best === (1 << BADUGI_HAND) - 1 && ranks < 1 << PAT_TOP[left]) return best;
+    let keep = 0;
+    for (let i = 0; i < BADUGI_HAND; i++) if (best & (1 << i) && (codes[i] >> 2) < KEEP_TOP[left]) keep |= 1 << i;
+    return keep;
+}
+
 // つよい：残し方を全部試し、残りの交換まで引いてみて、勝つ確率の平均がいちばん高いものを選ぶ
 function planBadugi(hand, random, samples, left, n) {
-    const pool = deckFor('none').filter(card => !hand.includes(card));
+    const pool = deckFor('none').filter(card => !hand.includes(card)).map(badugiCode);
     const masks = Array.from({ length: 1 << BADUGI_HAND }, (_, mask) => mask).sort((a, b) => popcount(b) - popcount(a));
     const keeps = masks.map(mask => hand.filter((_, i) => mask & (1 << i)));
+    const codes = keeps.map(keep => keep.map(badugiCode));
     const wins = masks.map(() => 0);
     const need = BADUGI_HAND * left;
+    const cards = new Int32Array(BADUGI_HAND);
     for (let s = 0; s < samples; s++) {
         for (let i = 0; i < need; i++) {
             const j = i + Math.floor(random() * (pool.length - i));
-            [pool[i], pool[j]] = [pool[j], pool[i]];
+            const card = pool[i];
+            pool[i] = pool[j];
+            pool[j] = card;
         }
-        keeps.forEach((keep, k) => {
-            let used = BADUGI_HAND - keep.length;
-            let cards = [...keep, ...pool.slice(0, used)];
+        for (let k = 0; k < codes.length; k++) {
+            const keep = codes[k];
+            let used = 0;
+            for (let i = 0; i < BADUGI_HAND; i++) cards[i] = i < keep.length ? keep[i] : pool[used++];
             for (let rest = left - 1; rest > 0; rest--) {
-                const out = badugiDiscard(cards, rest);
-                cards = [...cards.filter(c => !out.includes(c)), ...pool.slice(used, used += out.length)];
+                // 残す札を前に詰めて（順はそのまま）、足りない分を引く
+                const mask = badugiKeepMask(cards, rest);
+                let size = 0;
+                for (let i = 0; i < BADUGI_HAND; i++) if (mask & (1 << i)) cards[size++] = cards[i];
+                while (size < BADUGI_HAND) cards[size++] = pool[used++];
             }
-            wins[k] += beat(strength(cards, 'badugi'), BADUGI_MU[BADUGI_DRAWS], 0.16) ** n;
-        });
+            wins[k] += beat(badugiPower(badugiBestMask(cards)), BADUGI_MU[BADUGI_DRAWS], 0.16) ** n;
+        }
     }
     let best = 0;
     wins.forEach((win, k) => { if (win > wins[best] + 1e-9) best = k; });
