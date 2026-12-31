@@ -11,7 +11,8 @@
  * - normal（ふつう）は、ポットオッズと手の強さで判断する。相手は「ふつうの手」とみなす（何枚替えたかや賭け方は読まない）。判断に少し揺れがある
  *   交換は、ペアなどを残す決まりきったやり方
  * - strong（つよい）は、ふつうに加えて、相手が何枚替えたか・賭けてきたかから相手の手を読み、交換は見込みを数えて決める。
- *   ときどきブラフ（弱い手での賭け）とスロー（強い手で、わざと控えめに見せる）を使う。ヒントは、ブラフとスローを使わない
+ *   よく上げる席の賭けや、替えないことが多い席の「そのまま」は軽く読み、めったに上げない席の賭けは強く読む（全員に見える記録だけを使う）。
+ *   ときどきブラフ（弱い手での賭け）とスロー（強い手で、わざと控えめに見せる）を使う。ヒントは、ブラフもスローも打ち方の記録も使わない
  */
 
 import { BADUGI_DRAWS, BADUGI_HAND, HAND_SIZE, SUITS, bestBadugi, deckFor, evaluate, isWild, lowValue, maxDraw, rankValue, ruleKey, sortCards } from './game.js';
@@ -44,6 +45,7 @@ function cpuRandom(seed, moves, seat) {
 
 export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
     const view = createGameView(game, seat, { since: game.logTotal, events: false });
+    if (profile.model) view.habits = game.habits;
     return decide(view, cpuRandom(game.options.seed, game.commands.length, seat), profile);
 }
 
@@ -274,6 +276,32 @@ const BADUGI_MU = [0.5, 0.66, 0.76, 0.83];
 const CHECK_DROP = 0.1;
 export const MU_AFTER_DRAW = { 0: 0.97, 1: 0.8, 2: 0.78, 3: 0.7, 4: 0.66 };
 
+// 相手の癖の読み（全員に見える記録 view.habits から出す。記録がないか、回数が少ないうちは、決まりどおりに読む）
+// pat：1枚も替えない割合が patBase を超える席は、替えないことを強さのしるしとして軽く見る
+// raise：よく上げる席の賭けは軽く見る。shown：上げて開いた手の強さの平均に、shownWeight 回分の決まりの読みを足して混ぜる
+export const READ = { minDraws: 3, patPrior: 0.01, patWeight: 4, patBase: 0.1, minTurns: 12, raiseFrom: 0.55, raiseSpan: 0.25, tightFrom: 0.25, tightSpan: 0.15, tightMu: 0.9, minShown: 2, shownWeight: 3 };
+
+export function patTrust(habit, t = READ) {
+    if (!habit || habit.draws < t.minDraws) return 1;
+    const rate = (habit.pats + t.patPrior * t.patWeight) / (habit.draws + t.patWeight);
+    return Math.min(1, t.patBase / rate);
+}
+
+export function raiseTrust(habit, t = READ) {
+    if (!habit || habit.turns < t.minTurns) return 1;
+    return clamp(1 - (habit.raises / habit.turns - t.raiseFrom) / t.raiseSpan, 0, 1);
+}
+
+// 賭けてきた相手の強さの平均の見込み。mu は交換の枚数からの見込み、boosted は決まりの読みで強めた値
+function bettorMu(habit, mu, boosted, key, t = READ) {
+    let read = mu + (boosted - mu) * raiseTrust(habit, t);
+    // めったに上げない席の賭けは、その分だけ強く見る
+    if (habit && habit.turns >= t.minTurns) read += Math.max(0, t.tightMu - read) * clamp((t.tightFrom - habit.raises / habit.turns) / t.tightSpan, 0, 1);
+    if (!habit || habit.shown.length < t.minShown) return read;
+    const sum = habit.shown.reduce((total, hand) => total + strength(hand, key), 0);
+    return clamp((read * t.shownWeight + sum) / (t.shownWeight + habit.shown.length), 0.3, 0.98);
+}
+
 // 相手の人数（降りていない人）
 const opponentsOf = (view) => view.players.filter(p => p.id !== view.you && p.inHand);
 
@@ -283,10 +311,12 @@ export function equityOf(view, s, model) {
     if (view.rules.badugi) return badugiEquity(view, s, model);
     const drawn = view.phase === 'bet2';
     return opponentsOf(view).reduce((eq, p) => {
+        const habit = view.habits?.[p.id];
         let mu = drawn && model ? (MU_AFTER_DRAW[p.drew ?? 3] ?? MU_GENERIC) : drawn ? MU_GENERIC : 0.5;
+        if (drawn && model && p.drew === 0) mu = 0.5 + (mu - 0.5) * patTrust(habit);
         let w = drawn && model ? Math.min(mu, 1 - mu, 0.4) + 0.08 : drawn ? W_GENERIC : 0.5;
         if (model && view.current > 0 && p.street > 0) {
-            mu = Math.min(0.98, mu + 0.05 + 0.05 * view.raises); // 賭けてきた相手は、強めに見る
+            mu = bettorMu(habit, mu, Math.min(0.98, mu + 0.05 + 0.05 * view.raises), ruleKey(view.rules)); // 賭けてきた相手は、強めに見る（よく上げる席は軽く）
             w = Math.min(mu, 1 - mu, 0.4) + 0.08;
         } else if (model && drawn && view.current === 0 && p.acted) {
             mu = Math.max(0.3, mu - CHECK_DROP); // 先にチェックした相手は、弱めに見る
@@ -356,7 +386,10 @@ function oddsBet(view, equity, profile) {
     const fair = 1 / (n + 1);
     if (legal.call !== null) {
         const odds = legal.call / (view.pot + legal.call);
-        if (equity < odds * (profile.foldFactor ?? 1)) return 'fold';
+        // 早めに降りる分は、よく上げる席が賭けているときは小さくする
+        const bettors = opponentsOf(view).filter(p => p.street > 0);
+        const trust = bettors.length ? Math.max(...bettors.map(p => raiseTrust(view.habits?.[p.id]))) : 1;
+        if (equity < odds * (1 + ((profile.foldFactor ?? 1) - 1) * trust)) return 'fold';
         return equity > fair + (profile.raiseMargin ?? 0.15) ? 'aggressive' : 'passive';
     }
     return equity > fair + (profile.betMargin ?? 0.08) ? 'aggressive' : 'passive';

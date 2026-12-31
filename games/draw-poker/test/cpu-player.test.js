@@ -1,14 +1,39 @@
 import { describe, it, expect } from 'vitest';
-import { evaluate } from '../public/js/game.js';
+import Game, { evaluate } from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
 import {
-    PROFILES, LEVELS, normalizeLevel, chooseCpuCommand, decide, cpuActors, strength, strengthOf, planDraw, ruleDiscard, topPercent, equityOf
+    PROFILES, LEVELS, normalizeLevel, chooseCpuCommand, decide, cpuActors, strength, strengthOf, planDraw, ruleDiscard, topPercent, equityOf, patTrust, raiseTrust
 } from '../public/js/cpu-player.js';
 import { createRandom } from '../public/js/random.js';
 import { runMatches, mean } from '../scripts/cpu-match.mjs';
 import { makeGame, setup, run } from './helpers.js';
 
 const cards = (text) => text.split(' ');
+
+describe('打ち方の記録', () => {
+    it('よく上げる席・よく替えない席は軽く読む。回数が少ないうちは変えない', () => {
+        expect(raiseTrust(undefined)).toBe(1);
+        expect(raiseTrust({ turns: 5, raises: 5 })).toBe(1);
+        expect(raiseTrust({ turns: 100, raises: 45 })).toBe(1);
+        expect(raiseTrust({ turns: 100, raises: 90 })).toBe(0);
+        expect(patTrust({ draws: 1, pats: 1 })).toBe(1);
+        expect(patTrust({ draws: 40, pats: 1 })).toBe(1);
+        expect(patTrust({ draws: 40, pats: 40 })).toBeLessThan(0.2);
+    });
+
+    it('操作の記録から作り直しても同じ値になり、ビューと保存には入らない', () => {
+        const game = makeGame(12, {}, 3);
+        for (let i = 0; i < 60 && !game.isOver(); i++) {
+            const seat = game.actors()[0];
+            game.applyCommand(seat, chooseCpuCommand(game, seat, PROFILES.normal));
+        }
+        const saved = game.persist();
+        expect(Game.replay(saved.players, saved.options, saved.commands).habits).toEqual(game.habits);
+        expect(game.habits.reduce((sum, h) => sum + h.turns + h.draws, 0)).toBe(game.commands.length);
+        expect(createGameView(game, 0)).not.toHaveProperty('habits');
+        expect(saved).not.toHaveProperty('habits');
+    });
+});
 
 describe('CPU の強さの選び方', () => {
     it('画面で選ぶのは3段階', () => {
