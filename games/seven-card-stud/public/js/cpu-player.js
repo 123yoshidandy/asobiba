@@ -11,7 +11,8 @@
  * - normal（ふつう）は、相手の表向きの札（ペアが見えているか・高い札が並ぶか）と、ポットオッズで判断する。自分の手には、これから来る札の伸びも少し見込む。判断に少し揺れがある
  * - strong（つよい）は、見えている札（自分の札・全員の表の札・降りた人の表の札）を除いた残りから、相手の伏せ札と、これから配られる札を何十回も引いて、
  *   最後に勝てる割合を数える。賭けてきた相手は、強い伏せ札を持っていると読んで、引き直しで強い側を選ぶ。
- *   ときどきブラフ（弱い手で、強そうな表の札を見せて賭ける）を使う。ヒントは、ブラフを使わない
+ *   よく上げる席や、上げて見せた手が弱かった席の賭けは軽く読む（trustIn。全員に見える記録だけを使う）。
+ *   ときどきブラフ（弱い手で、強そうな表の札を見せて賭ける）を使う。ヒントは、ブラフも賭け方の記録も使わない
  */
 
 import { DECK, CARDS_EACH, evaluateBest, evaluateLow, evaluatorFor, lowValue, rankValue, suitOf } from './game.js';
@@ -44,6 +45,7 @@ function cpuRandom(seed, moves, seat) {
 
 export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
     const view = createGameView(game, seat, { since: game.logTotal, events: false });
+    if (profile.model) view.habits = game.habits;
     return decide(view, cpuRandom(game.options.seed, game.commands.length, seat), profile);
 }
 
@@ -175,8 +177,19 @@ export function visibleEquity(view) {
     }, 1);
 }
 
+// 相手の賭けを、強い手のしるしとしてどれだけ信じるか（0〜1）。全員に見える記録（view.habits）から出す。記録がなければ 1
+// よく上げる席、上げて見せた手が弱かった席ほど小さくする。回数が少ないうちは、ふつうの打ち方の割合（prior）に寄せるので 1 のまま
+export const TRUST = { minTurns: 12, raise: 0.35, raiseWeight: 12, raiseFrom: 0.42, raiseSpan: 0.22, weak: 0.3, weakWeight: 6, weakFrom: 0.45, weakSpan: 0.3 };
+export function trustIn(habit, t = TRUST) {
+    if (!habit || habit.turns < t.minTurns) return 1;
+    const raise = (habit.raises + t.raise * t.raiseWeight) / (habit.turns + t.raiseWeight);
+    const weak = (habit.weak + t.weak * t.weakWeight) / (habit.shows + t.weakWeight);
+    return clamp(1 - (raise - t.raiseFrom) / t.raiseSpan, 0, 1) * clamp(1 - (weak - t.weakFrom) / t.weakSpan, 0, 1);
+}
+
 // つよい：見えない札（相手の伏せ札・これから配られる札）を引いて、最後に勝てる割合を数える
 // 賭けてきた相手（bets が多い）は、伏せ札を何通りか引いたうちの、強い手の側を選ぶ（強いから賭けてきた、と読む）
+// ただし、よく上げる席の賭けは、その分だけ軽く見る（trustIn）
 export function monteCarloEquity(view, random, samples, model = true) {
     const mine = ownCards(view);
     const foes = opponentsOf(view);
@@ -186,6 +199,7 @@ export function monteCarloEquity(view, random, samples, model = true) {
     view.players.forEach(p => p.up.forEach(c => seen.add(c)));
     const base = DECK.filter(card => !seen.has(card));
     const pool = new Array(base.length);
+    const trust = foes.map(p => trustIn(view.habits?.[p.id]));
     let wins = 0;
     for (let t = 0; t < samples; t++) {
         for (let i = 0; i < base.length; i++) pool[i] = base[i];
@@ -198,8 +212,10 @@ export function monteCarloEquity(view, random, samples, model = true) {
             return card;
         };
         const giveBack = (card) => { pool[left++] = card; };
-        const finals = foes.map(p => {
-            const tries = model ? 1 + Math.min(3, p.bets) : 1;
+        const finals = foes.map((p, f) => {
+            // 引き直しの回数が半端になるときは、その割合で1回多く引く
+            const read = model ? Math.min(3, p.bets) * trust[f] : 0;
+            const tries = 1 + Math.floor(read) + (read % 1 && random() < read % 1 ? 1 : 0);
             let hole = null;
             let holeScore = -1;
             for (let k = 0; k < tries; k++) {

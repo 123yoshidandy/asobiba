@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { createGameView } from '../public/js/game-view.js';
+import Game from '../public/js/game.js';
 import {
-    PROFILES, LEVELS, normalizeLevel, chooseCpuCommand, decide, plan, cpuActors, runCpuStep, madeStrength, topPercent, visibleEquity, monteCarloEquity
+    PROFILES, LEVELS, normalizeLevel, chooseCpuCommand, decide, plan, cpuActors, runCpuStep, madeStrength, topPercent, visibleEquity, monteCarloEquity, trustIn
 } from '../public/js/cpu-player.js';
 import { createRandom } from '../public/js/random.js';
 import { runMatches, mean } from '../scripts/cpu-match.mjs';
@@ -82,6 +83,25 @@ describe('勝つ確率', () => {
         expect(visibleEquity(pair)).toBeLessThan(visibleEquity(calm));
         const strong = fakeView({ street: 5, down: 'AS AD AH', players: [{ up: 'AC 7C 4D' }, { up: '2S 7D 5C' }] });
         expect(visibleEquity(strong)).toBeGreaterThan(visibleEquity(calm));
+    });
+});
+
+describe('賭け方の記録', () => {
+    it('よく上げて、弱い手を見せた席の賭けは軽く読む。回数が少ないうちは変えない', () => {
+        expect(trustIn(undefined)).toBe(1);
+        expect(trustIn({ turns: 3, raises: 3, shows: 1, weak: 1 })).toBe(1);
+        expect(trustIn({ turns: 100, raises: 30, shows: 10, weak: 3 })).toBe(1);
+        expect(trustIn({ turns: 100, raises: 70, shows: 20, weak: 12 })).toBeLessThan(0.2);
+    });
+
+    it('操作の記録から作り直しても同じ値になり、ビューと保存には入らない', () => {
+        const game = makeGame(12, { level: 'strong' }, 3);
+        for (let i = 0; i < 60 && !game.isOver(); i++) runCpuStep(game, game.turn, PROFILES.normal);
+        const saved = game.persist();
+        expect(Game.replay(saved.players, saved.options, saved.commands).habits).toEqual(game.habits);
+        expect(game.habits.reduce((sum, h) => sum + h.turns, 0)).toBe(game.commands.length);
+        expect(createGameView(game, 0)).not.toHaveProperty('habits');
+        expect(saved).not.toHaveProperty('habits');
     });
 });
 

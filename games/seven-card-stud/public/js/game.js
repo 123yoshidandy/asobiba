@@ -373,6 +373,9 @@ export default class Game {
         this.lastHand = null;    // 直前のハンドの結果（全員に見せてよい分だけ）
         this.winners = [];
         this.result = null;      // 終わったら { standings: [{ seat, rank, chips }] }
+        // 席ごとの賭け方の記録（全員に見えることだけ：動いた回数・上げた回数・上げて見せ合いになった手の数と、そのうち弱かった数）
+        // 保存の形には入れない（操作の記録から再現するときに、同じ値になる）。ビューにも入れず、CPU の読みだけが使う
+        this.habits = players.map(() => ({ turns: 0, raises: 0, shows: 0, weak: 0 }));
         this.commands = [];
         this.logs = [];
         this.logDropped = 0;     // 上限で前から捨てた行の数
@@ -426,6 +429,9 @@ export default class Game {
         if (playerId !== this.turn) return this.fail('あなたの番ではありません');
         const handler = { fold: this.fold, check: this.check, call: this.call, bet: this.bet, raise: this.raise }[command.type];
         if (!handler.call(this, playerId, command)) return false;
+        const habit = this.habits[playerId];
+        habit.turns++;
+        if (command.type === 'bet' || command.type === 'raise') habit.raises++;
         const recorded = { type: command.type };
         COMMAND_FIELDS[command.type].forEach(key => { recorded[key] = command[key]; });
         this.commands.push({ playerId, command: recorded });
@@ -674,6 +680,14 @@ export default class Game {
             return { seat: p.id, down: [...p.down], up: [...p.up], best: bestFive([...p.down, ...p.up], this.razz).cards, category: ev.category, name: ev.name, label: ev.label };
         });
         const winners = [...new Set(potResults.flatMap(r => r.winners))];
+        // このハンドで上げた人が開いた手は、賭けに見合っていたか（10のペアより弱ければ、弱かったと数える。ラズは数えない）
+        if (!this.razz) {
+            contenders.filter(p => p.bets > 0).forEach(p => {
+                const ev = evals.get(p.id);
+                this.habits[p.id].shows++;
+                if (ev.category === 0 || (ev.category === 1 && ev.tiebreak[0] < 10)) this.habits[p.id].weak++;
+            });
+        }
         this.emit({ type: 'showdown', shown, pots: potResults, payouts });
         shown.forEach(s => this.log(`${this.players[s.seat].name}：${[...s.down, ...s.up].map(cardText).join(' ')}（${s.label}）`));
         Object.entries(payouts).forEach(([i, amount]) => this.log(`${this.players[i].name}：${amount}枚を取る`));
