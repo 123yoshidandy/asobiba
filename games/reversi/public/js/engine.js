@@ -3,6 +3,7 @@
  * 速さのため、盤を縁つきの (n+2)×(n+2)（8×8 なら 10×10）で持ち、置く・戻すを石の山（stack）で行う
  * 盤の大きさ n は、盤の長さから決める（6・8・10）
  * 0 空き／1 黒／2 白／3 縁
+ * 8×8 までの四角の盤の中盤は、石の有無を 1行8ビット（4行で1語）にまとめた形でも持ち（置く・戻すたびに直す）、置ける所と見立てをまとめて数える
  *
  * - 中盤：アルファベータ法（ネガマックス）。点はマスの重みの表＋置ける数（着手可能数）の差＋角まわり
  * - 終盤：残りの空きが決めた数以下なら、最後まで読み切って石の差を出す（置けるマスの少ない順に試す）
@@ -71,7 +72,21 @@ function geoOf(n, gravity = false) {
     // 試す順：重みの大きいマスから（枝刈りが効く）
     const order = table.map((w, sq) => [w, sq]).sort((a, b) => b[0] - a[0]).map(([, sq]) => toIdx(sq));
     const dirs = hex ? [-stride - 1, -stride, -1, 1, stride, stride + 1] : [-stride - 1, -stride, -stride + 1, -1, 1, stride - 1, stride, stride + 1];
-    geo = { n, cells, stride, dirs, toIdx, toSq, weight, corners, order, below: gravity ? stride : 0 };
+    // order の順の、ビットの位置（行 × 8 ＋ 列）
+    const spot = Uint8Array.from(order, idx => { const sq = toSq(idx); return Math.floor(sq / n) * 8 + (sq % n); });
+    // 8×8 までの盤（六角は 9×9 なので含まない）で使う：添字ごとのビットの位置と、行ごとの「石の並び → 重みの合計」
+    const packed = n <= 8;
+    const bitOf = new Uint8Array(stride * stride);
+    const rowWeight = new Int32Array(packed ? n * 256 : 0);
+    if (packed) {
+        table.forEach((w, sq) => { bitOf[toIdx(sq)] = Math.floor(sq / n) * 8 + (sq % n); });
+        for (let r = 0; r < n; r++) {
+            for (let byte = 0; byte < 1 << n; byte++) {
+                for (let c = 0; c < n; c++) if (byte & (1 << c)) rowWeight[r * 256 + byte] += table[r * n + c];
+            }
+        }
+    }
+    geo = { n, cells, stride, dirs, toIdx, toSq, weight, corners, order, spot, packed, bitOf, rowWeight, below: gravity ? stride : 0 };
     GEOS.set(key, geo);
     return geo;
 }
@@ -126,6 +141,160 @@ function mobility(b, me, opp, geo) {
     return n;
 }
 
+// me の置ける数 − opp の置ける数（mobility の差と同じ値を、盤を1回なめて出す）
+function mobilityDiff(b, me, opp, geo) {
+    const { order, dirs, below, cells } = geo;
+    const count = dirs.length;
+    let diff = 0;
+    for (let k = 0; k < cells; k++) {
+        const idx = order[k];
+        if (b[idx] !== 0 || (below && b[idx + below] === 0)) continue;
+        let mine = false;
+        let theirs = false;
+        for (let d = 0; d < count; d++) {
+            const dir = dirs[d];
+            let i = idx + dir;
+            const first = b[i];
+            if (first === opp) {
+                if (mine) continue;
+                do i += dir; while (b[i] === opp);
+                if ((b[i] & 3) === me) { mine = true; if (theirs) break; }
+            } else if (first === me) {
+                if (theirs) continue;
+                do i += dir; while (b[i] === me);
+                if ((b[i] & 3) === opp) { theirs = true; if (mine) break; }
+            }
+        }
+        if (mine) diff++;
+        if (theirs) diff--;
+    }
+    return diff;
+}
+
+const popcount = (x) => {
+    x -= (x >>> 1) & 0x55555555;
+    x = (x & 0x33333333) + ((x >>> 2) & 0x33333333);
+    return Math.imul((x + (x >>> 4)) & 0x0F0F0F0F, 0x01010101) >>> 24;
+};
+
+// 置けるマスの2語（bitMoves の結果）
+let movesLo = 0;
+let movesHi = 0;
+
+// 自分の石（own）から、相手の石（foe。返せるもの）を1つ以上はさんで、空き（empty）に届くマスを、8方向ぶん movesLo・movesHi に出す
+function bitMoves(ownLo, ownHi, foeLo, foeHi, emptyLo, emptyHi) {
+    movesLo = 0;
+    movesHi = 0;
+    // ビットの番号が増える向きと減る向き。mask は、左右の端を回り込んだ分を消す
+    up(1, 0xFEFEFEFE, ownLo, ownHi, foeLo, foeHi, emptyLo, emptyHi);
+    up(7, 0x7F7F7F7F, ownLo, ownHi, foeLo, foeHi, emptyLo, emptyHi);
+    up(8, -1, ownLo, ownHi, foeLo, foeHi, emptyLo, emptyHi);
+    up(9, 0xFEFEFEFE, ownLo, ownHi, foeLo, foeHi, emptyLo, emptyHi);
+    down(1, 0x7F7F7F7F, ownLo, ownHi, foeLo, foeHi, emptyLo, emptyHi);
+    down(7, 0xFEFEFEFE, ownLo, ownHi, foeLo, foeHi, emptyLo, emptyHi);
+    down(8, -1, ownLo, ownHi, foeLo, foeHi, emptyLo, emptyHi);
+    down(9, 0x7F7F7F7F, ownLo, ownHi, foeLo, foeHi, emptyLo, emptyHi);
+}
+
+function up(k, mask, ownLo, ownHi, foeLo, foeHi, emptyLo, emptyHi) {
+    let lo = (ownLo << k) & mask & foeLo;
+    let hi = ((ownHi << k) | (ownLo >>> (32 - k))) & mask & foeHi;
+    if (!(lo | hi)) return;
+    for (;;) {
+        const nextLo = lo | ((lo << k) & mask & foeLo);
+        const nextHi = hi | (((hi << k) | (lo >>> (32 - k))) & mask & foeHi);
+        if (nextLo === lo && nextHi === hi) break;
+        lo = nextLo;
+        hi = nextHi;
+    }
+    movesLo |= (lo << k) & mask & emptyLo;
+    movesHi |= ((hi << k) | (lo >>> (32 - k))) & mask & emptyHi;
+}
+
+function down(k, mask, ownLo, ownHi, foeLo, foeHi, emptyLo, emptyHi) {
+    let lo = ((ownLo >>> k) | (ownHi << (32 - k))) & mask & foeLo;
+    let hi = (ownHi >>> k) & mask & foeHi;
+    if (!(lo | hi)) return;
+    for (;;) {
+        const nextLo = lo | (((lo >>> k) | (hi << (32 - k))) & mask & foeLo);
+        const nextHi = hi | ((hi >>> k) & mask & foeHi);
+        if (nextLo === lo && nextHi === hi) break;
+        lo = nextLo;
+        hi = nextHi;
+    }
+    movesLo |= ((lo >>> k) | (hi << (32 - k))) & mask & emptyLo;
+    movesHi |= (hi >>> k) & mask & emptyHi;
+}
+
+// ビットの形の盤：[黒の色の石, 白の色の石, 返せる黒, 返せる白, 空き] を2語ずつ。planes は evaluate の作業用
+const planes = new Int32Array(10);
+
+function pack(b, geo, out) {
+    const { order, spot } = geo;
+    out.fill(0);
+    for (let k = 0, cells = geo.cells; k < cells; k++) {
+        const s = b[order[k]];
+        const word = spot[k] >> 5, bit = 1 << (spot[k] & 31);
+        if (s === 0) out[8 + word] |= bit;
+        else if (s !== 3) {
+            const color = s & 3;
+            out[(color - 1) * 2 + word] |= bit;
+            if (s === color) out[4 + (color - 1) * 2 + word] |= bit;
+        }
+    }
+    return out;
+}
+
+// color の置けるマスを movesLo・movesHi に出す。重力があれば、下（次の行）が空いていないマスだけ
+function legalBits(bits, color, below) {
+    const mine = (color - 1) * 2, theirs = 2 - mine;
+    let emptyLo = bits[8], emptyHi = bits[9];
+    if (below) {
+        const underLo = (emptyLo >>> 8) | (emptyHi << 24);
+        const underHi = emptyHi >>> 8;
+        emptyLo &= ~underLo;
+        emptyHi &= ~underHi;
+    }
+    bitMoves(bits[mine], bits[mine + 1], bits[4 + theirs], bits[5 + theirs], emptyLo, emptyHi);
+}
+
+// 角が埋まっていれば、その隣の重みは消す（足しすぎた分を戻す）
+function cornerAdjust(b, me, opp, geo) {
+    const { corners, weight } = geo;
+    let score = 0;
+    for (let g = 0; g < corners.length; g++) {
+        const group = corners[g];
+        if (!b[group[0]]) continue;
+        for (let j = 1; j < group.length; j++) {
+            const idx = group[j];
+            const s = b[idx];
+            if (s === 3) continue;
+            const color = s & 3;
+            if (color === me) score -= weight[idx];
+            else if (color === opp) score += weight[idx];
+        }
+    }
+    return score;
+}
+
+// ビットの形から出す見立て（evaluate と同じ値）
+function packedScore(b, bits, me, opp, geo, misere) {
+    const { rowWeight, n, below } = geo;
+    const mine = (me - 1) * 2, theirs = (opp - 1) * 2;
+    let score = cornerAdjust(b, me, opp, geo);
+    const mineLo = bits[mine], mineHi = bits[mine + 1], theirLo = bits[theirs], theirHi = bits[theirs + 1];
+    for (let r = 0; r < n; r++) {
+        const shift = (r & 3) * 8;
+        score += rowWeight[r * 256 + (((r < 4 ? mineLo : mineHi) >>> shift) & 255)] - rowWeight[r * 256 + (((r < 4 ? theirLo : theirHi) >>> shift) & 255)];
+    }
+    legalBits(bits, me, below);
+    let moves = popcount(movesLo) + popcount(movesHi);
+    legalBits(bits, opp, below);
+    moves -= popcount(movesLo) + popcount(movesHi);
+    if (misere) return -score / 2 - 4 * (popcount(mineLo) + popcount(mineHi) - popcount(theirLo) - popcount(theirHi)) + 6 * moves;
+    return score + 8 * moves;
+}
+
 function discDiff(b, me, geo) {
     let d = 0;
     for (let k = 0; k < geo.cells; k++) {
@@ -140,28 +309,23 @@ function discDiff(b, me, geo) {
 // 置ける数の差だけは同じ向きに数える（選べる手が多いほど、石を増やす手を避けられる）
 export function evaluate(b, me, opp, n = DEFAULT_SIZE, misere = false, gravity = false) {
     const geo = geoOf(n, gravity);
-    const { order, weight, corners } = geo;
+    if (geo.packed) return packedScore(b, pack(b, geo, planes), me, opp, geo, misere);
+    const { order, weight } = geo;
     let score = 0;
     let discs = 0;
-    for (let k = 0; k < geo.cells; k++) {
+    for (let k = 0, cells = geo.cells; k < cells; k++) {
         const idx = order[k];
         const s = b[idx];
-        if ((s & 3) === me && s !== 3) { score += weight[idx]; discs++; }
-        else if ((s & 3) === opp && s !== 3) { score -= weight[idx]; discs--; }
+        if (s === 0 || s === 3) continue;  // 空きと、縁・穴
+        const color = s & 3;
+        if (color === me) { score += weight[idx]; discs++; }
+        else if (color === opp) { score -= weight[idx]; discs--; }
     }
-    // 角が埋まっていれば、その隣の重みは消す（足しすぎた分を戻す）
-    for (let g = 0; g < corners.length; g++) {
-        const [corner, ...near] = corners[g];
-        if (!b[corner]) continue;
-        for (const idx of near) {
-            if ((b[idx] & 3) === me && b[idx] !== 3) score -= weight[idx];
-            else if ((b[idx] & 3) === opp && b[idx] !== 3) score += weight[idx];
-        }
-    }
-    const mobilityDiff = mobility(b, me, opp, geo) - mobility(b, opp, me, geo);
-    if (misere) return -score / 2 - 4 * discs + 6 * mobilityDiff;
-    if (n === HEX_SIZE) return score + discs + HEX_MOBILITY * mobilityDiff;
-    return score + 8 * mobilityDiff;
+    score += cornerAdjust(b, me, opp, geo);
+    const moves = mobilityDiff(b, me, opp, geo);
+    if (misere) return -score / 2 - 4 * discs + 6 * moves;
+    if (n === HEX_SIZE) return score + discs + HEX_MOBILITY * moves;
+    return score + 8 * moves;
 }
 
 const ABORT = Symbol('abort');
@@ -173,6 +337,38 @@ class Searcher {
         this.geo = geo;
         this.misere = misere;
         this.stack = new Int16Array(geo.cells * geo.cells);
+        this.bits = geo.packed ? new Int32Array(10) : null;
+    }
+
+    // 中盤の読みを始める前に、盤をビットの形に写す
+    load(b) {
+        if (this.bits) pack(b, this.geo, this.bits);
+    }
+
+    // idx に me が置いて stack の top から count 枚を返した分を、ビットの形に写す（もう一度呼ぶと戻る）
+    flip(idx, me, top, count) {
+        const { bits, stack } = this;
+        const { bitOf } = this.geo;
+        let lo = 0, hi = 0;
+        for (let k = top; k < top + count; k++) {
+            const spot = bitOf[stack[k]];
+            if (spot < 32) lo |= 1 << spot;
+            else hi |= 1 << (spot - 32);
+        }
+        const spot = bitOf[idx];
+        const placedLo = spot < 32 ? 1 << spot : 0;
+        const placedHi = spot < 32 ? 0 : 1 << (spot - 32);
+        const mine = (me - 1) * 2, theirs = 2 - mine;
+        bits[mine] ^= lo | placedLo;
+        bits[mine + 1] ^= hi | placedHi;
+        bits[4 + mine] ^= lo | placedLo;
+        bits[5 + mine] ^= hi | placedHi;
+        bits[theirs] ^= lo;
+        bits[theirs + 1] ^= hi;
+        bits[4 + theirs] ^= lo;
+        bits[5 + theirs] ^= hi;
+        bits[8] ^= placedLo;
+        bits[9] ^= placedHi;
     }
 
     tick() {
@@ -193,17 +389,29 @@ class Searcher {
     // 中盤の読み
     midgame(b, me, opp, depth, alpha, beta, passed, top) {
         this.tick();
-        const { geo } = this;
-        if (depth === 0) return evaluate(b, me, opp, geo.n, this.misere, geo.below > 0);
+        const { geo, bits } = this;
+        if (depth === 0) return bits ? packedScore(b, bits, me, opp, geo, this.misere) : evaluate(b, me, opp, geo.n, this.misere, geo.below > 0);
         let best = -Infinity;
         let moved = false;
+        // ビットの形があれば、置けるマスを先にまとめて出し、ほかは試さない
+        let legalLo = 0, legalHi = 0;
+        if (bits) {
+            legalBits(bits, me, geo.below);
+            legalLo = movesLo;
+            legalHi = movesHi;
+        }
         for (let k = 0; k < geo.cells; k++) {
             const idx = geo.order[k];
-            if (b[idx] !== 0 || (geo.below && b[idx + geo.below] === 0)) continue;
+            if (bits) {
+                const spot = geo.spot[k];
+                if (!((spot < 32 ? legalLo >>> spot : legalHi >>> (spot - 32)) & 1)) continue;
+            } else if (b[idx] !== 0 || (geo.below && b[idx + geo.below] === 0)) continue;
             const n = doMove(b, idx, me, opp, this.stack, top, geo.dirs);
             if (!n) continue;
             moved = true;
+            if (bits) this.flip(idx, me, top, n);
             const v = -this.midgame(b, opp, me, depth - 1, -beta, -alpha, false, top + n);
+            if (bits) this.flip(idx, me, top, n);
             undoMove(b, idx, opp, this.stack, top, n);
             if (v > best) best = v;
             if (v > alpha) alpha = v;
@@ -306,6 +514,7 @@ export function analyze(board, color, opt) {
         try {
             scored = order.map(({ idx }) => {
                 const n = doMove(b, idx, me, opp, s.stack, 0, geo.dirs);
+                s.load(b);
                 const v = -s.midgame(b, opp, me, d - 1, -Infinity, -alpha + (opt.margin ?? 1), false, n);
                 undoMove(b, idx, opp, s.stack, 0, n);
                 if (v > alpha) alpha = v;
