@@ -20,7 +20,10 @@ const finalValue = (board, seat, pits) => {
 const makeFrame = () => ({
     board: new Uint8Array(32),     // この手番の局面（長さは size まで使う）
     next: new Uint8Array(32),      // 1手まいた先
-    probe: new Uint8Array(32),     // 手の順を決めるために、まいてみる場所
+    // 手の順を決めるためにまいた結果（穴ごと。読むときは、まき直さずに使う。コンカクとオワリだけ）
+    probes: Array.from({ length: 8 }, () => new Uint8Array(32)),
+    over: new Uint8Array(8),
+    extra: new Uint8Array(8),
     moves: new Int8Array(16),
     ranks: new Int32Array(16)
 });
@@ -51,6 +54,48 @@ function evaluate(board, seat, variant, pits, half) {
 
 // まいた結果
 const sown = { over: false, extra: false, captured: 0 };
+
+// ordered で並べた手 pit の結果を next に入れる（まいてあれば写し、なければまく）
+function play(frame, board, next, size, seat, pit, variant, half) {
+    if (variant !== 'oware' && variant !== 'congkak') return sow(board, next, size, seat, pit, variant, half);
+    const k = pit - seat * (size / 2);
+    const probe = frame.probes[k];
+    for (let i = 0; i < size; i++) next[i] = probe[i];
+    sown.over = frame.over[k] === 1;
+    sown.extra = frame.extra[k] === 1;
+}
+
+// コンカク：拾う直前の盤と穴を覚えて、同じものが出たら（ずっと繰り返すので）手を終える
+// 盤の和の形の値（石を入れるたびに足すだけで直せる）で探し、当たったら盤そのものを比べる。拾うのは、多くても RELAY_LIMIT / 2 回
+const WEIGHTS = Int32Array.from({ length: 32 }, (_, i) => Math.imul(i + 1, 0x9E3779B1) ^ Math.imul(i * i + 7, 0x85EBCA6B));
+const SLOTS = 1024;
+const slotTurn = new Int32Array(SLOTS);    // どのまき方で使ったか
+const slotEntry = new Int16Array(SLOTS);
+const entryHash = new Int32Array(RELAY_LIMIT);
+const entryBoard = new Uint8Array(RELAY_LIMIT * 32);
+const entryAt = new Uint8Array(RELAY_LIMIT);
+let turnId = 0;
+let entries = 0;
+
+// (next, at) が前にも出ていれば true。はじめてなら覚える
+function repeated(next, size, at, sum) {
+    const hash = (sum ^ Math.imul(at + 1, 0x27D4EB2F)) | 0;
+    let slot = (hash ^ (hash >>> 16)) & (SLOTS - 1);
+    for (; slotTurn[slot] === turnId; slot = (slot + 1) & (SLOTS - 1)) {
+        const e = slotEntry[slot];
+        if (entryHash[e] !== hash || entryAt[e] !== at) continue;
+        let i = 0;
+        while (i < size && entryBoard[e * 32 + i] === next[i]) i++;
+        if (i === size) return true;
+    }
+    slotTurn[slot] = turnId;
+    slotEntry[slot] = entries;
+    entryHash[entries] = hash;
+    entryAt[entries] = at;
+    for (let i = 0; i < size; i++) entryBoard[entries * 32 + i] = next[i];
+    entries++;
+    return false;
+}
 
 // board の seat の穴 pit をまいて、next に書く（rules.js の applyMove と同じ盤・終わり・もう一度・取った数になる）
 function sow(board, next, size, seat, pit, variant, half) {
@@ -108,22 +153,29 @@ function sow(board, next, size, seat, pit, variant, half) {
     }
     const relay = variant === 'congkak';
     let count = 0;
-    let seen = null;   // 拾う直前の盤と穴。同じなら、ずっと繰り返す
+    let sum = 0;       // 盤の和の形の値（コンカクの繰り返しを調べる）
+    let fresh = true;
     for (;;) {
         while (hand > 0) {
-            at = (at + 1) % size;
+            if (++at === size) at = 0;
             if (at === theirs) continue;
             next[at]++;
+            sum = (sum + WEIGHTS[at]) | 0;
             count++;
             hand--;
         }
         if (!relay || at === mine || next[at] < 2 || count >= RELAY_LIMIT) break;
-        let key = String.fromCharCode(at);
-        for (let i = 0; i < size; i++) key += String.fromCharCode(next[i]);
-        seen ??= new Set();
-        if (seen.has(key)) break;
-        seen.add(key);
+        if (fresh) {
+            // はじめて拾うときに、そこまでの盤の値を出す
+            fresh = false;
+            turnId++;
+            entries = 0;
+            sum = 0;
+            for (let i = 0; i < size; i++) sum = (sum + Math.imul(next[i], WEIGHTS[i])) | 0;
+        }
+        if (repeated(next, size, at, sum)) break;
         hand = next[at];
+        sum = (sum - Math.imul(hand, WEIGHTS[at])) | 0;
         next[at] = 0;
     }
     const own = seat * (pits + 1);
@@ -153,19 +205,24 @@ function sow(board, next, size, seat, pit, variant, half) {
 function ordered(frame, board, size, seat, variant, half) {
     const pits = (size - 2) / 2;
     const store = storeOf(seat, pits);
-    const { moves, ranks, probe } = frame;
+    const { moves, ranks } = frame;
     const base = seat * (pits + 1);
     const hungry = variant === 'oware' && side(board, 1 - seat, pits) === 0;
     let length = 0;
     for (let pit = base; pit < base + pits; pit++) {
         if (!(board[pit] > 0) || (hungry && board[pit] < pits - pit % (pits + 1))) continue;
         let rank;
-        if (variant === 'oware') {
+        const k = pit - base;
+        const probe = frame.probes[k];
+        if (variant === 'oware' || variant === 'congkak') {
             sow(board, probe, size, seat, pit, variant, half);
+            frame.over[k] = sown.over ? 1 : 0;
+            frame.extra[k] = sown.extra ? 1 : 0;
+        }
+        if (variant === 'oware') {
             rank = sown.captured * 100 + board[pit];
         } else if (variant === 'congkak') {
             // コンカクは拾い直しで行き先が変わるので、まいた結果で順を決める
-            sow(board, probe, size, seat, pit, variant, half);
             rank = (sown.extra ? 1000 : 0) + probe[store] - board[store];
         } else {
             const distance = (store - pit + size) % size;
@@ -224,7 +281,7 @@ export function analyze(board, seat, opt = {}) {
         let best = maximizing ? -Infinity : Infinity;
         const next = frames[ply + 1].board;
         for (let i = 0; i < length; i++) {
-            sow(b, next, size, mover, frame.moves[i], variant, half);
+            play(frame, b, next, size, mover, frame.moves[i], variant, half);
             let value;
             if (sown.over) value = finalValue(next, seat, pits);
             else value = search(ply + 1, sown.extra ? mover : 1 - mover, depth - 1, alpha, beta);
@@ -250,7 +307,7 @@ export function analyze(board, seat, opt = {}) {
         const next = frames[1].board;
         for (let i = 0; i < length; i++) {
             const pit = root.moves[i];
-            sow(root.board, next, size, seat, pit, variant, half);
+            play(root, root.board, next, size, seat, pit, variant, half);
             let value;
             if (sown.over) value = finalValue(next, seat, pits);
             else value = search(1, sown.extra ? seat : 1 - seat, depth - 1, -Infinity, Infinity);
