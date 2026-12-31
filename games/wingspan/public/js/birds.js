@@ -211,7 +211,11 @@ export const isFlocking = (bird) => ['tuckDraw', 'tuckFood', 'tuckEgg', 'discard
 export const foodCount = (bird) => (bird.cost.or ? 1 : bird.cost.items.length);
 
 // プレイヤーの場の鳥を [{ bird, slot, habitat }] にする
-export const boardBirds = (player) => HABITATS.flatMap(h => player.board[h].map(slot => ({ bird: birdOf(slot.bird), slot, habitat: h })));
+export const boardBirds = (player) => {
+    const list = [];
+    for (const h of HABITATS) for (const slot of player.board[h]) list.push({ bird: birdOf(slot.bird), slot, habitat: h });
+    return list;
+};
 
 // ---- ボーナスカード ----
 // count：数えるもの。tiers：[最小の数, 点] を大きい方から。per：1つあたりの点

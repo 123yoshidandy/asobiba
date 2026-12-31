@@ -35,6 +35,9 @@ export const PROFILES = {
     random: { random: true }
 };
 
+// オンライン対戦のサーバー用。人の番になるまで CPU の手を続けて計算するので、試し打ちの回数を減らす
+export const ONLINE_PROFILES = { ...PROFILES, strong: { ...PROFILES.strong, rollout: { ...PROFILES.strong.rollout, n: 3 } } };
+
 export const LEVELS = { easy: 'やさしい', normal: 'ふつう', strong: 'つよい' };
 
 // 旧い強さの名前（hard・expert・practice など）を今の3つに読み替える。保存・部屋の復元・画面の選択で使う

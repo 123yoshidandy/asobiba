@@ -8,7 +8,7 @@
 
 import Game, { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
-import { runCpuStep, cpuActors, normalizeLevel, PROFILES } from '../../public/js/cpu-player.js';
+import { runCpuStep, cpuActors, normalizeLevel, ONLINE_PROFILES } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 import { levelSettings } from 'netplay-kit/server/level-settings.js';
 
@@ -58,7 +58,7 @@ export default level.remember({
     // 準備は全員が同時に選ぶ。そのあとは選択待ちの人が1人ずつ。CPU の番なら進める
     cpu: {
         needsStep: (game) => cpuActors(game).length > 0,
-        step: (game) => runCpuStep(game, cpuActors(game)[0], PROFILES[game.cpuLevel]),
+        step: (game) => runCpuStep(game, cpuActors(game)[0], ONLINE_PROFILES[game.cpuLevel]),
         progress: (game) => game.commands.length
     },
 
