@@ -18,8 +18,8 @@
 
 import Game from './game.js';
 import { createRandom, shuffle } from './random.js';
-import { CARDS, POKEMON, MODES, ROLES, buildDeck, leaderBonus } from './data.js';
-import { createGameView } from './game-view.js';
+import { CARDS, POKEMON, MODES, ROLES, buildDeck, leaderBonus, rolesFor } from './data.js';
+import { createGameView, isRoleVisible } from './game-view.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
 export const EASY_SENSIBLE = 0.15; // やさしい CPU が、ふつうと同じ判断をする割合
@@ -49,14 +49,14 @@ function fullInference(view, level) {
     return (LEVELS[level]?.inference ?? true) || view.players.filter(p => p.alive).length <= 3;
 }
 
-export function suspicions(view, level = 'normal') {
+// memo：試し打ちの中で使い回す、行動の数え途中（rolloutTurn が1回ごとに作る）。試し打ちの行動の一覧は、始まりの memo.base 件が同じ
+export function suspicions(view, level = 'normal', memo = null) {
     const full = fullInference(view, level);
-    const s = view.players.map(() => 0);
     const known = view.players.map(p => p.role);
     const fixed = i => known[i] !== null;
     const leader = view.leader;
     const scoreOf = i => clamp(fixed(i) ? ROLE_SCORE[known[i]] : s[i], -3, 3);
-    view.acts.forEach(act => {
+    const count = (act) => {
         const a = act.from;
         if (fixed(a) && a !== view.you) return;
         const b = act.to;
@@ -83,16 +83,36 @@ export function suspicions(view, level = 'normal') {
                 if (a !== leader) s[a] -= full ? 0.8 : 0.4;
                 break;
         }
-    });
+    };
+    let s;
+    let from = 0;
+    if (memo) {
+        // 数え方は、自分の席・見えている役割・全部から推理するかで決まる
+        const key = `${view.you}|${full}|${known.join()}`;
+        let done = memo.scores.get(key);
+        if (!done) {
+            s = view.players.map(() => 0);
+            for (let k = 0; k < memo.base; k++) count(view.acts[k]);
+            memo.scores.set(key, done = s);
+        }
+        // この試し打ちで数えた分があれば、その続きから足す
+        let now = memo.live.get(key);
+        if (!now) memo.live.set(key, now = { n: memo.base, s: done.slice() });
+        s = now.s;
+        from = now.n;
+        now.n = view.acts.length;
+    } else s = view.players.map(() => 0);
+    for (let k = from; k < view.acts.length; k++) count(view.acts[k]);
+    if (memo) s = s.slice(); // このあと値を丸めるので、数え途中は残して写しを使う
     view.players.forEach((p, i) => { s[i] = fixed(i) ? ROLE_SCORE[known[i]] : clamp(s[i], -10, 10); });
     return s;
 }
 
 // 自分から見て、各人をどれだけ倒したいか（＋：倒したい、−：守りたい）
-export function hostilities(view, level = 'normal') {
+export function hostilities(view, level = 'normal', memo = null) {
     const me = view.you;
     const myRole = view.players[me].role;
-    const s = suspicions(view, level);
+    const s = suspicions(view, level, memo);
     const alive = view.players.filter(p => p.alive);
     const unknown = i => view.players[i].role === null;
     // まだ分からない役割の残り（配った役割から、見えている役割を引く）
@@ -114,7 +134,7 @@ export function hostilities(view, level = 'normal') {
             case 'trainer': return p.role === 'leader' ? -10 : -s[i];
             case 'challenger':
                 // ふつうの挑戦者は、序盤は潜む（リーダーをまだ攻撃しておらず、リーダーの HP に余裕があるうちは、攻撃で正体を明かさない）
-                if (p.role === 'leader') return lurking(view, level) ? 0.1 : 8;
+                if (p.role === 'leader') return lurking(view, level, memo) ? 0.1 : 8;
                 if (unknown(i) && pool.challenger === 0 && (LEVELS[level]?.inference ?? true)) return 1 + Math.max(0, s[i]);
                 return s[i] * 0.8 + 0.2;
             case 'rocket': {
@@ -131,13 +151,24 @@ export function hostilities(view, level = 'normal') {
 }
 
 // 挑戦者が潜んでいるか：まだリーダーを攻撃しておらず、リーダーの HP が 4 以上で、2 巡目まで
-export function lurking(view, level = 'normal') {
-    if (!(LEVELS[level]?.inference ?? true) || !view.turn) return false;
+export function lurking(view, level = 'normal', memo = null) {
+    if (!(LEVELS[level]?.inference ?? true) || !view.turn || view.turn.number > view.players.length * 2) return false;
     const me = view.you;
+    const attacked = a => a.from === me && a.to === view.leader && a.type === 'attack';
+    let from = 0;
+    if (memo) {
+        let done = memo.exposed.get(me);
+        if (done === undefined) {
+            done = false;
+            for (let k = 0; k < memo.base && !done; k++) done = attacked(view.acts[k]);
+            memo.exposed.set(me, done);
+        }
+        if (done) return false;
+        from = memo.base;
+    }
+    for (let k = from; k < view.acts.length; k++) if (attacked(view.acts[k])) return false;
     const leader = view.players[view.leader];
-    const exposed = view.acts.some(a => a.from === me && a.to === view.leader && a.type === 'attack');
-    const hp = leader.pokemon.filter(m => !m.fainted).reduce((sum, m) => sum + m.hp, 0);
-    return !exposed && hp >= 4 && view.turn.number <= view.players.length * 2;
+    return leader.pokemon.reduce((sum, m) => sum + (m.fainted ? 0 : m.hp), 0) >= 4;
 }
 
 // ---------- 評価 ----------
@@ -253,8 +284,9 @@ function decide(view, level, conf, random) {
         const picks = [...view.offers].sort((a, b) => monValue(b, view.mode) - monValue(a, view.mode)).slice(0, view.pick);
         return { type: 'choose', picks };
     }
-    const host = hostilities(view, level);
-    if (view.prompt) return respond(view, host, conf, random);
+    // 答え待ちで敵意を使うのは、救助を聞かれたときだけ
+    if (view.prompt) return respond(view, view.prompt.kind === 'rescue' ? hostilities(view, level, conf.memo) : null, conf, random);
+    const host = hostilities(view, level, conf.memo);
     const command = decideTurn(view, host, conf, random);
     return conf.rollout ? rolloutTurn(view, level, conf.rollout, command, random) : command;
 }
@@ -352,13 +384,39 @@ function turnCandidates(view) {
 }
 
 // 全員が、試し打ちをしないつよいの判断で、終わりまで打つ
-function playOut(sim, me, until = Infinity) {
-    const conf = { ...LEVELS.strong, rollout: null };
+const NO_ACTS = [];
+
+// 試し打ちのビュー。行動の一覧は長いので、写さずにそのまま見せる（CPU は読むだけ）
+// 答え待ちの番は、答えを決めるのに使う項目だけを作る（createGameView の同じ名前の項目と同じ値）
+function simView(sim, seat) {
+    const pr = sim.prompt;
+    if (pr) {
+        return {
+            you: seat, mode: sim.mode, phase: sim.phase, leader: sim.leader, roleList: rolesFor(sim.players.length), turn: sim.turn,
+            players: sim.players.map(p => ({
+                id: p.id, alive: p.alive, role: isRoleVisible(sim, seat, p.id) ? p.role : null, handCount: p.hand.length, battle: p.battle,
+                pokemon: p.pokemon.map(m => ({ id: m.id, hp: m.hp, maxHp: m.maxHp, status: m.status, fainted: m.fainted, item: m.item !== null ? sim.cards[m.item].key : null }))
+            })),
+            hand: sim.players[seat].hand.map(id => sim.cards[id]),
+            myAction: true, prompt: { ...pr }, options: null, acts: sim.acts, logTotal: sim.logTotal,
+            cardRefs: pr.kind === 'pick' ? pr.cards.map(id => sim.cards[id]) : null
+        };
+    }
+    const acts = sim.acts;
+    sim.acts = NO_ACTS;
+    const view = createGameView(sim, seat, { since: Infinity, brief: true });
+    sim.acts = acts;
+    view.acts = acts;
+    return view;
+}
+
+function playOut(sim, me, memo, until = Infinity) {
+    const conf = { ...LEVELS.strong, rollout: null, memo: { ...memo, live: new Map() } };
     let early = null;
     for (let k = 0; k < 600 && !sim.isOver(); k++) {
         if (early === null && sim.turn.number >= until) early = teamShare(sim, me);
         const seat = sim.actors()[0];
-        const view = createGameView(sim, seat, { since: Infinity, brief: true });
+        const view = simView(sim, seat);
         const command = decide(view, 'strong', conf, sim.random);
         if (command && step(sim, seat, command)) continue;
         if (!fallbackCommands(sim, seat).some(c => step(sim, seat, c))) break;
@@ -405,6 +463,7 @@ function rolloutTurn(view, level, o, prior, random) {
     const guesses = roleGuesses(view, level, o.belief);
     const seed = Math.floor(random() * 2 ** 31);
     const score = e => (e.n ? e.wins / e.n : 0) + e.bonus;
+    const memo = { base: view.acts.length, scores: new Map(), exposed: new Map() };
     let sample = 0;
     let budget = o.budget;
     // 全部を少しずつ試し、良いものに絞って試し足す
@@ -415,7 +474,7 @@ function rolloutTurn(view, level, o, prior, random) {
             for (const entry of entries) {
                 const sim = imagine(view, guesses, (seed + sample * 7919) >>> 0);
                 if (!step(sim, view.you, entry.command)) continue;
-                const share = playOut(sim, view.you, view.turn.number + view.players.length);
+                const share = playOut(sim, view.you, memo, view.turn.number + view.players.length);
                 const won = sim.winners.includes(view.you) ? 1 : 0;
                 entry.n++;
                 entry.wins += won * (1 - o.shape) + share * o.shape;
