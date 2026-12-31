@@ -75,6 +75,18 @@ describe('CPU', () => {
         expect(total[0]).toBeGreaterThan(total[1] * 1.5);
     });
 
+    it('つよいは、重みを持たないつよいに勝ち越す（2人戦、席を入れ替えて、決まったシード）', () => {
+        const plain = { ...PROFILES.strong, weights: undefined };
+        let wins = 0;
+        for (let i = 0; i < 8; i++) {
+            const me = i % 2;
+            const game = new Game(players(2, true), { seed: 100 + Math.floor(i / 2), short: true });
+            while (!game.isOver() && runCpuStep(game, game.current, game.current === me ? PROFILES.strong : plain));
+            if (game.winners.includes(me)) wins++;
+        }
+        expect(wins).toBeGreaterThanOrEqual(5);
+    });
+
     it('ふつう < つよい（2人戦、席を入れ替えて、決まったシード）', () => {
         const r = runMatches({ games: 40, profiles: ['strong', 'normal'], seedBase: 1 });
         expect(r.finished).toBe(40);

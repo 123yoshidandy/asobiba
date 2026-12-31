@@ -2,6 +2,7 @@
  * CPU
  * 手番では、手札の各カードの使い方を候補として挙げ、盤面の写しで試して、局面の評価がいちばん上がるものを選ぶ
  * 建築家は、行ける道の端にある「建てたい都市」へ植民者を寄せてから、払える範囲で値打ちの高い都市に建てる
+ * 「つよい」は、評価の重みがほかと違う（STRONG_WEIGHTS）
  *
  * 見えない情報は使わない：評価は自分の持ち物・盤面・公開されている捨て札だけで行う（市場の山札の並びや、ほかの人の手札は見ない）
  * ゲームの乱数は使わない（揺れは局面から作った別の乱数で付ける）。CPU の判断は記録されないので、再現がずれないように
@@ -13,12 +14,18 @@ import { scorePlayer } from './scoring.js';
 import { createRandom } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
+// 評価の重み。need：使う予定の品、reach：建てたい都市への近さ、colonist：植民者1体、buildMoney：建てる費用の1枚、kind：持っているカードの種類ごとの足し引き
+const BASE_WEIGHTS = { need: 1.3, reach: 0.35, colonist: 9, buildMoney: 0.9, kind: {} };
+// 「つよい」の重み（自己対戦で選んだ値）。植民者と近さを軽くし、ディプロマトゥスを高く、職人を低く見る
+const STRONG_WEIGHTS = { need: 1.15, reach: 0.2, colonist: 3, buildMoney: 1.2, kind: { diplomat: 5, craftsman: -5 } };
+const weightsOf = (profile) => profile.weights ?? BASE_WEIGHTS;
+
 // noise：候補の評価に足す揺れの大きさ。lookahead：建築家の寄せ方で、まだ払えない都市も目指すか
 // sensible：やさしいが、ふつうの手を打つ割合（残りは通る手からでたらめに選ぶ）
 export const PROFILES = {
     easy: { noise: 0.6, trades: true, diplomat: true, lookahead: true, sensible: 0.12 },
     normal: { noise: 5, trades: true, diplomat: true, lookahead: true }, // 揺れを大きくし、ときどき次善の手を選ぶ（つよいとの差をつける）
-    strong: { noise: 0, trades: true, diplomat: true, lookahead: true }
+    strong: { noise: 0, trades: true, diplomat: true, lookahead: true, weights: STRONG_WEIGHTS }
 };
 // ヒント（CPU の強さによらない。揺れの小さい前のふつうと同じ）
 const HINT_PROFILE = { noise: 0.6, trades: true, diplomat: true, lookahead: true };
@@ -72,24 +79,25 @@ function progress(game) {
 
 // その人から見た局面の値打ち
 // t：進み具合。手を比べるときは、打つ前の局面の値に固定する（自分が建てただけで重みが変わらないように）
-export function evaluate(game, seat, t = progress(game)) {
+export function evaluate(game, seat, t = progress(game), w = BASE_WEIGHTS) {
     const p = game.players[seat];
     const score = scorePlayer(game, seat).total;
     // 品は、これから建てる・植民者を置くのに要る分を高く、余る分を低く見る
-    const want = wantedGoods(game, seat);
-    const goodsValue = GOODS.reduce((sum, g) => sum + (Math.min(p.goods[g], want[g]) * 1.3 + Math.max(0, p.goods[g] - want[g]) * 0.45) * PRICE[g], 0);
+    const want = wantedGoods(game, seat, w);
+    const goodsValue = GOODS.reduce((sum, g) => sum + (Math.min(p.goods[g], want[g]) * w.need + Math.max(0, p.goods[g] - want[g]) * 0.45) * PRICE[g], 0);
     const myCities = CITIES.filter(c => game.houses[c.id].includes(seat));
     // 家は、生産の元と、これからの得点の元
     const houseValue = myCities.reduce((sum, c) => sum + 16 + PRICE[game.cityGoods[c.id]] * 1.5, 0);
     const colonists = game.colonists.filter(c => c.owner === seat && game.onBoard(c)).length;
     // 植民者の行き先：数歩先までの、建てたい都市への近さ
-    const info = cityGains(game, seat);
+    const info = cityGains(game, seat, w);
     const reach = game.colonists.filter(c => c.owner === seat && game.onBoard(c)).reduce((sum, c) => sum + potential(info, c), 0);
     const cards = p.hand.length + p.discard.length;
     // お金はためすぎても使い道がないので、25 を超えた分は低く見る
     const money = Math.min(p.money, 25) + Math.max(0, p.money - 25) * 0.5;
-    const economy = money + goodsValue + houseValue + colonists * 9 + reach * 0.35 + cards * 7 + p.hand.length * 1.2;
-    return score * (0.35 + 1.4 * t) + economy * (1.25 - t);
+    const economy = money + goodsValue + houseValue + colonists * w.colonist + reach * w.reach + cards * 7 + p.hand.length * 1.2;
+    const kinds = [...p.hand, ...p.discard].reduce((sum, id) => sum + (w.kind[CARD_TYPES[game.cards[id].type].kind] ?? 0), 0);
+    return score * (0.35 + 1.4 * t) + (economy + kinds) * (1.25 - t);
 }
 
 // ---- 手番：カードを選ぶ ----
@@ -99,7 +107,8 @@ function chooseCommand(game, seat, profile) {
     if (profile.sensible !== undefined && random() >= profile.sensible) return randomCommand(game, seat, profile, random);
     const { sensible, ...sim } = profile; // 評価で試す続き（建築家）は、でたらめにしない
     const t = progress(game);
-    const before = evaluate(game, seat, t);
+    const w = weightsOf(profile);
+    const before = evaluate(game, seat, t, w);
     let best = null;
     let bestValue = -Infinity;
     candidates(game, seat, profile).forEach(command => {
@@ -110,7 +119,7 @@ function chooseCommand(game, seat, profile) {
         while (copy.phase === 'architect' && copy.current === seat && guard++ < 60) {
             if (!copy.applyCommand(seat, architectStep(copy, seat, sim))) copy.applyCommand(seat, { type: 'finish' });
         }
-        const value = evaluate(copy, seat, t) - before + adjust(game, seat, command) + (random() - 0.5) * profile.noise * 2;
+        const value = evaluate(copy, seat, t, w) - before + adjust(game, seat, command) + (random() - 0.5) * profile.noise * 2;
         if (value > bestValue) {
             bestValue = value;
             best = command;
@@ -215,7 +224,7 @@ function actionCandidates(game, seat, typeId, profile) {
             return tradeCandidates(game, seat, type, profile);
         case 'senator':
         case 'consul':
-            return buyCandidates(game, seat, type.kind === 'senator');
+            return buyCandidates(game, seat, type.kind === 'senator', weightsOf(profile));
         case 'colonist':
             return colonistCandidates(game, seat);
         default:
@@ -224,9 +233,9 @@ function actionCandidates(game, seat, typeId, profile) {
 }
 
 // 欲しい品：近くの建てたい都市の費用と、植民者の分
-function wantedGoods(game, seat) {
+function wantedGoods(game, seat, w) {
     const want = Object.fromEntries(GOODS.map(g => [g, 0]));
-    const targets = targetCities(game, seat).slice(0, 3);
+    const targets = targetCities(game, seat, w).slice(0, 3);
     targets.forEach(city => {
         const { goods } = game.buildCost(city);
         Object.entries(goods).forEach(([g, n]) => { want[g] += n; });
@@ -243,7 +252,7 @@ function wantedGoods(game, seat) {
 function tradeCandidates(game, seat, type, profile) {
     const p = game.players[seat];
     const list = [{ trades: [] }];
-    const want = wantedGoods(game, seat);
+    const want = wantedGoods(game, seat, weightsOf(profile));
     const money = p.money + (type.money ?? 3);
     const free = STORE_SIZE - game.storeUsed(p);
     // 余っている品を売る
@@ -296,9 +305,9 @@ function payWild(goodsLeft, count, want) {
     return paid;
 }
 
-function buyCandidates(game, seat, senator) {
+function buyCandidates(game, seat, senator, w) {
     const p = game.players[seat];
-    const want = wantedGoods(game, seat);
+    const want = wantedGoods(game, seat, w);
     const slots = game.display.map((id, slot) => (id === null ? null : slot)).filter(s => s !== null);
     const tryBuy = (chosen) => {
         const left = { ...p.goods };
@@ -384,14 +393,14 @@ function cityWorth(game, seat, city) {
 }
 
 // 建てる費用まで含めた差し引きの値打ち
-function buildGain(game, seat, city) {
+function buildGain(game, seat, city, w) {
     const { money } = game.buildCost(city);
-    return cityWorth(game, seat, city) - money * 0.9;
+    return cityWorth(game, seat, city) - money * w.buildMoney;
 }
 
 // これから建てたい都市：植民者から数歩で届く都市のうち、値打ちの高い順（払えるかは問わない）
-function targetCities(game, seat) {
-    const info = cityGains(game, seat);
+function targetCities(game, seat, w) {
+    const info = cityGains(game, seat, w);
     const best = {};
     game.colonists.filter(c => c.owner === seat && game.onBoard(c)).forEach(c => {
         const starts = c.road !== null ? [[c.road, 0]] : ROADS.filter(r => r.kind === c.kind && (r.a === c.city || r.b === c.city)).map(r => [r.id, 1]);
@@ -411,12 +420,12 @@ function targetCities(game, seat) {
 }
 
 // 都市ごとの、建てて得になる値打ちと払えるか（局面ごとに1回だけ作る）
-function cityGains(game, seat) {
+function cityGains(game, seat, w) {
     const p = game.players[seat];
     const gains = {};
     CITIES.forEach(c => {
         if (game.houses[c.id].includes(seat)) return;
-        const gain = buildGain(game, seat, c.id);
+        const gain = buildGain(game, seat, c.id, w);
         if (gain > 0) gains[c.id] = { gain, affordable: game.canPay(p, game.buildCost(c.id)) };
     });
     return { gains, occupied: new Set(game.colonists.filter(c => c.road !== null).map(c => c.road)) };
@@ -449,7 +458,7 @@ export function architectStep(game, seat, profile = PROFILES.normal) {
     // 払える都市のうち、得になるものを高い順に建てる
     const options = game.buildableCities(seat)
         .filter(city => game.canPay(p, game.buildCost(city)) && game.housesLeft(seat) > 0)
-        .map(city => ({ city, gain: buildGain(game, seat, city) }))
+        .map(city => ({ city, gain: buildGain(game, seat, city, weightsOf(profile)) }))
         .filter(x => x.gain > 0)
         .sort((a, b) => b.gain - a.gain);
     if (options.length) return { type: 'build', city: options[0].city };
@@ -498,7 +507,7 @@ function bestMove(game, seat, profile) {
     const mine = game.colonists.filter(c => c.owner === seat && game.onBoard(c));
     let best = null;
     let bestGain = 0.5;
-    const info = cityGains(game, seat);
+    const info = cityGains(game, seat, weightsOf(profile));
     mine.forEach(c => {
         const here = c.road !== null ? roadValue(info, c.road, !profile.lookahead) : 0;
         const herePotential = potential(info, c);
