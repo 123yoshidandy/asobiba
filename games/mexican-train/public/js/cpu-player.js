@@ -336,11 +336,20 @@ function searchChicken(view, moves, random) {
 // own・follow・lone：打ち進める間の手で、自分の列・続けられる牌・続かないダブルに足し引きする値。out・first：出し切った・その局でいちばん点が少ないときの加点
 export const TRAIN_SEARCH = { playouts: 1500, batch: 16, keep: 0.6, maxSamples: 400, prior: 0.5, noise: 3, own: 2, follow: 3, lone: 6, out: 10, first: 20 };
 
+// 打ち進める間は、牌を TILES の番号で扱う（目・点の表を引くだけにする）
+const TILE_INDEX = new Map(TILES.map((tile, i) => [tile, i]));
+const LOW = Uint8Array.from(TILES, tile => pipsOf(tile)[0]);
+const HIGH = Uint8Array.from(TILES, tile => pipsOf(tile)[1]);
+const POINTS = Uint8Array.from(TILES, pointsOf);
+const WEIGHT = Uint8Array.from(TILES, weightOf);
+const PIP_COUNT = new Uint8Array(MAX_PIP + 1);
+const toIndexes = (tiles) => tiles.map(tile => TILE_INDEX.get(tile));
+
 function trainMove(state, seat) {
     const hand = state.hands[seat];
-    const count = new Array(MAX_PIP + 1).fill(0);
+    const count = PIP_COUNT.fill(0);
     for (const tile of hand) {
-        const [a, b] = pipsOf(tile);
+        const a = LOW[tile], b = HIGH[tile];
         count[a]++;
         if (b !== a) count[b]++;
     }
@@ -352,11 +361,11 @@ function trainMove(state, seat) {
         if (!count[from]) continue;
         const own = train.id === seat ? TRAIN_SEARCH.own : 0;
         for (const tile of hand) {
-            const [a, b] = pipsOf(tile);
+            const a = LOW[tile], b = HIGH[tile];
             if (a !== from && b !== from) continue;
             const end = from === a ? b : a;
             const follow = count[end] - (a === end || b === end ? 1 : 0);
-            const value = weightOf(tile) + own + (follow ? TRAIN_SEARCH.follow : a === b ? -TRAIN_SEARCH.lone : 0) + state.random() * TRAIN_SEARCH.noise;
+            const value = WEIGHT[tile] + own + (follow ? TRAIN_SEARCH.follow : a === b ? -TRAIN_SEARCH.lone : 0) + state.random() * TRAIN_SEARCH.noise;
             if (value > bestValue) {
                 best = { tile, train };
                 bestValue = value;
@@ -370,7 +379,7 @@ function trainMove(state, seat) {
 function applyTrain(state, seat, tile, train) {
     const hand = state.hands[seat];
     hand.splice(hand.indexOf(tile), 1);
-    const [a, b] = pipsOf(tile);
+    const a = LOW[tile], b = HIGH[tile];
     train.end = a === train.end ? b : a;
     if (train.id === seat) train.marker = false;
     state.openDouble = a === b ? train.id : null;
@@ -397,13 +406,23 @@ function playoutTrain(state, you, turn) {
         }
         passes = 0;
         applyTrain(state, turn, move.tile, move.train);
-        if (!isDouble(move.tile)) turn = (turn + 1) % n;
+        if (LOW[move.tile] !== HIGH[move.tile]) turn = (turn + 1) % n;
     }
-    const points = state.hands.map(handPoints);
-    const others = points.filter((_, i) => i !== you);
-    const low = Math.min(...others);
-    const bonus = (state.hands[you].length === 0 ? TRAIN_SEARCH.out : 0) + TRAIN_SEARCH.first * (points[you] < low ? 1 : points[you] === low ? 0.5 : 0);
-    return others.reduce((a, b) => a + b, 0) / (n - 1) - points[you] + bonus;
+    let mine = 0;
+    let others = 0;
+    let low = Infinity;
+    for (let i = 0; i < n; i++) {
+        let points = 0;
+        for (const tile of state.hands[i]) points += POINTS[tile];
+        if (i === you) {
+            mine = points;
+        } else {
+            others += points;
+            if (points < low) low = points;
+        }
+    }
+    const bonus = (state.hands[you].length === 0 ? TRAIN_SEARCH.out : 0) + TRAIN_SEARCH.first * (mine < low ? 1 : mine === low ? 0.5 : 0);
+    return others / (n - 1) - mine + bonus;
 }
 
 function searchTrain(view, moves, random) {
@@ -412,20 +431,21 @@ function searchTrain(view, moves, random) {
     const hidden = TILES.filter(tile => !seen.has(tile));
     const ctx = contextOf(view);
     // 配り直しを batch 回ずつ進め、そのたびに見込みの低い手を落として、残りの手に回数を寄せる
-    let alive = moves.map((move, i) => ({ move, i, prior: TRAIN_SEARCH.prior * planValue(ctx, move), total: 0 }));
+    let alive = moves.map((move, i) => ({ move, i, tile: TILE_INDEX.get(move.tile), prior: TRAIN_SEARCH.prior * planValue(ctx, move), total: 0 }));
     const score = (c, n) => c.prior + c.total / n;
     let used = 0;
     let dealt = 0;
     while (used < TRAIN_SEARCH.playouts && dealt < TRAIN_SEARCH.maxSamples) {
         for (let s = 0; s < TRAIN_SEARCH.batch; s++) {
-            const deal = dealHidden(view, hidden, random);
+            const cards = dealHidden(view, hidden, random);
+            const deal = { hands: cards.hands.map(toIndexes), boneyard: toIndexes(cards.boneyard) };
             for (const c of alive) {
                 const state = {
-                    hands: deal.hands.map(h => [...h]), boneyard: [...deal.boneyard], openDouble: view.openDouble, random,
+                    hands: deal.hands.map(h => h.slice()), boneyard: deal.boneyard.slice(), openDouble: view.openDouble, random,
                     trains: view.trains.map(t => ({ id: t.id, end: t.end, marker: t.marker }))
                 };
-                applyTrain(state, view.you, c.move.tile, state.trains.find(t => t.id === c.move.train));
-                c.total += playoutTrain(state, view.you, isDouble(c.move.tile) ? view.you : (view.you + 1) % view.players.length);
+                applyTrain(state, view.you, c.tile, state.trains.find(t => t.id === c.move.train));
+                c.total += playoutTrain(state, view.you, LOW[c.tile] === HIGH[c.tile] ? view.you : (view.you + 1) % view.players.length);
             }
         }
         dealt += TRAIN_SEARCH.batch;
