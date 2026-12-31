@@ -1733,3 +1733,14 @@ dialog button:focus { outline: none; }
 
 /* 読み上げだけに使う欄 */
 .sr-only { position: fixed; left: 0; top: 0; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* 中央の帯の指示は3行まで。「決定」などのボタンが出ている間は、ボタンの左の幅をすべて使って折り返す */
+.status { -webkit-line-clamp: 3; }
+.midline:has(#prompt-done:not([hidden])) { grid-template-columns: minmax(0, 64px) minmax(0, 1fr) max-content; }
+.midline:has(#prompt-done:not([hidden])) .status { line-height: 1.1; }
+.midline:has(#prompt-done:not([hidden])) > .stadium:empty { display: none; }
+.midline:has(#prompt-done:not([hidden])) > .stadium:empty + .status { grid-column: 1 / 3; }
+/* スタジアムの名前も並ぶときは、すき間と字を詰める */
+.midline:has(#prompt-done:not([hidden])):has(> .stadium:not(:empty)) { column-gap: 4px; }
+.midline:has(#prompt-done:not([hidden])) > .stadium:not(:empty) + .status { font-size: 11px; }
+.midline:has(#prompt-done:not([hidden])):has(> .stadium:not(:empty)) .midline-actions .btn { padding-left: 8px; padding-right: 8px; }
