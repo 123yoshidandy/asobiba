@@ -39,8 +39,14 @@ function geoOf(length) {
     const centerOf = (c) => [4, 2, 1, 0][Math.min(3, Math.ceil(Math.abs(c - (cols - 1) / 2)))];
     // 試す列：真ん中から（同じ距離なら左から）
     const order = Array.from({ length: cols }, (_, c) => c).sort((a, b) => Math.abs(a - (cols - 1) / 2) - Math.abs(b - (cols - 1) / 2) || a - b);
+    // マスごとの、そのマスを通る窓の番号（読みで点を差分で出すのに使う）
+    const through = Array.from({ length: cells }, () => []);
+    list.forEach((sq, i) => through[sq].push(i >> 2));
+    const cellStart = new Int16Array(cells + 1);
+    through.forEach((ids, sq) => { cellStart[sq + 1] = cellStart[sq] + ids.length; });
     geo = {
-        cols, rows, cells, order,
+        cols, rows, cells, order, cellStart,
+        cellWindows: Int16Array.from(through.flat()),
         windows: Int8Array.from(list),
         windowCount: list.length / 4,
         center: Int8Array.from({ length: cells }, (_, sq) => centerOf(sq % cols))
@@ -51,6 +57,14 @@ function geoOf(length) {
 
 // 窓のコマの数ごとの点（自分だけが n 個）
 const WINDOW_SCORE = [0, 1, 5, 25];
+
+// 窓の中身を「赤の数＋黄の数×5」の番号にしたときの、赤から見た点（両方ある窓は 0）。4つそろう手は読みの中で先に勝ちにするので使わない
+const CODE_SCORE = Int16Array.from({ length: 25 }, (_, code) => {
+    const red = code % 5;
+    const yellow = (code - red) / 5;
+    if (red && yellow) return 0;
+    return red ? WINDOW_SCORE[red] ?? 0 : -(WINDOW_SCORE[yellow] ?? 0);
+});
 
 export function toBoard(board) {
     return Int8Array.from(board);
@@ -120,6 +134,68 @@ class Searcher {
         }
         this.nodes = 0;
         this.limit = limit;
+        // 窓ごとの中身の番号と、赤から見た局面の点。コマを置く・戻すたびに、通る窓だけを直す（evaluate と同じ値になる）
+        this.codes = new Uint8Array(this.geo.windowCount);
+        this.score = 0;
+        for (let sq = 0; sq < this.geo.cells; sq++) if (this.b[sq]) this.place(sq, this.b[sq]);
+    }
+
+    // sq に color のコマを置いた分だけ、窓と点を直す。4つそろったら true
+    place(sq, color) {
+        const { cellStart, cellWindows, center } = this.geo;
+        const { codes } = this;
+        const step = color === 1 ? 1 : 5;
+        const four = step * 4;
+        let delta = color === 1 ? center[sq] : -center[sq];
+        let won = false;
+        for (let k = cellStart[sq], end = cellStart[sq + 1]; k < end; k++) {
+            const w = cellWindows[k];
+            const code = codes[w];
+            const next = code + step;
+            codes[w] = next;
+            delta += CODE_SCORE[next] - CODE_SCORE[code];
+            if (next === four) won = true;
+        }
+        this.score += delta;
+        return won;
+    }
+
+    remove(sq, color) {
+        const { cellStart, cellWindows, center } = this.geo;
+        const { codes } = this;
+        const step = color === 1 ? 1 : 5;
+        let delta = color === 1 ? -center[sq] : center[sq];
+        for (let k = cellStart[sq], end = cellStart[sq + 1]; k < end; k++) {
+            const w = cellWindows[k];
+            const code = codes[w];
+            const next = code - step;
+            codes[w] = next;
+            delta += CODE_SCORE[next] - CODE_SCORE[code];
+        }
+        this.score += delta;
+    }
+
+    // いまの局面の、me から見た点（evaluate と同じ）
+    standing(me) {
+        const score = me === 1 ? this.score : -this.score;
+        return this.misere ? -score : score;
+    }
+
+    // 読みの葉の1手：盤を書き換えずに、sq に me を置いた点（me から見た値）を出す。4つそろうなら null
+    peek(sq, me) {
+        const { cellStart, cellWindows, center } = this.geo;
+        const { codes } = this;
+        const step = me === 1 ? 1 : 5;
+        const four = step * 4;
+        let delta = me === 1 ? center[sq] : -center[sq];
+        for (let k = cellStart[sq], end = cellStart[sq + 1]; k < end; k++) {
+            const code = codes[cellWindows[k]];
+            const next = code + step;
+            if (next === four) return null;
+            delta += CODE_SCORE[next] - CODE_SCORE[code];
+        }
+        const score = me === 1 ? this.score + delta : -(this.score + delta);
+        return this.misere ? -score : score;
     }
 
     // 4つ並べる手の点：ふつうは勝ち（早いほど高い）、ミゼールは負け（早いほど低い）
@@ -131,23 +207,33 @@ class Searcher {
         if (++this.nodes > this.limit) throw ABORT;
     }
 
-    // 手番 me（相手 opp）の点。left は盤の空きの数
+    // 手番 me（相手 opp）の点。left は盤の空きの数。コマは b に書かず、列の高さと窓の中身だけを進める
     search(me, opp, depth, alpha, beta, left) {
         this.tick();
         if (left === 0) return 0;
-        if (depth === 0) return evaluate(this.b, me, opp, this.misere);
-        const { b, h } = this;
+        if (depth === 0) return this.standing(me);
+        const { h } = this;
         const { cols, rows, order } = this.geo;
         let best = -Infinity;
         for (let k = 0; k < cols; k++) {
             const col = order[k];
             if (h[col] >= rows) continue;
             const idx = (rows - 1 - h[col]) * cols + col;
-            b[idx] = me;
-            h[col]++;
-            const v = winsAt(b, idx, me, cols, rows) ? this.lineScore(depth) : -this.search(opp, me, depth - 1, -beta, -alpha, left - 1);
-            h[col]--;
-            b[idx] = 0;
+            let v;
+            if (depth === 1) {
+                // 葉は、呼び出さずにここで数える（局面の数え方は同じ）
+                v = this.peek(idx, me);
+                if (v === null) v = this.lineScore(depth);
+                else {
+                    this.tick();
+                    if (left === 1) v = 0;
+                }
+            } else {
+                h[col]++;
+                v = this.place(idx, me) ? this.lineScore(depth) : -this.search(opp, me, depth - 1, -beta, -alpha, left - 1);
+                this.remove(idx, me);
+                h[col]--;
+            }
             if (v > best) best = v;
             if (v > alpha) alpha = v;
             if (alpha >= beta) break;
@@ -155,20 +241,15 @@ class Searcher {
         return best;
     }
 
-    // 根の1手（col を落として、そのあとを depth 手読む）の点
+    // 根の1手（col を落として、そのあとを depth 手読む）の点。打ち切り（ABORT）のあとは、この読みを使い回さない
     rootScore(col, me, opp, depth, alpha, beta, left) {
-        const { b, h } = this;
+        const { h } = this;
         const { cols, rows } = this.geo;
         const idx = (rows - 1 - h[col]) * cols + col;
-        b[idx] = me;
         h[col]++;
-        let v;
-        try {
-            v = winsAt(b, idx, me, cols, rows) ? this.lineScore(depth) : -this.search(opp, me, depth - 1, -beta, -alpha, left - 1);
-        } finally {
-            h[col]--;
-            b[idx] = 0;
-        }
+        const v = this.place(idx, me) ? this.lineScore(depth) : -this.search(opp, me, depth - 1, -beta, -alpha, left - 1);
+        this.remove(idx, me);
+        h[col]--;
         return v;
     }
 }
@@ -226,7 +307,7 @@ export function analyze(board42, color, opt) {
             reached = d;
         } catch (error) {
             if (error !== ABORT) throw error;
-            // 途中の読みは捨てる（盤は rootScore が戻している）
+            // 途中の読みは捨てる（この読みの盤の状態は、このあと使わない）
             break;
         }
         if (scored.some(x => x.score > WIN / 2) || scored.every(x => x.score < -WIN / 2)) break;
