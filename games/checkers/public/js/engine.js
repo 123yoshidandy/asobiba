@@ -67,7 +67,7 @@ function geo(size) {
             if (r >= lo && r <= lo + 3 && c >= lo && c <= lo + 3) CENTER[sq] = 3;
         }
     }
-    g = { size, cells, N1, N2, ROW, COL, PLAY, CENTER, KING_ROW: [0, 0, size - 1] };
+    g = { size, cells, N1, N2, ROW, COL, PLAY, CENTER, KING_ROW: [0, 0, size - 1], values: [null, null] };
     geos.set(size, g);
     return g;
 }
@@ -132,23 +132,59 @@ class Searcher {
         if (!extended && depth > 0) this.emit(origin, sq, depth, false);
     }
 
-    // color の手を base から並べ、数を返す。取る手があれば取る手だけで、isJump を立てる
-    gen(b, color, base) {
-        const { N1, ROW, KING_ROW, PLAY } = this.g;
+    // sq の駒に、取る手がありそうか（とんで来る王は、調べずに読ませる）
+    mayJump(b, color, piece, sq) {
+        if (this.flying && KING[piece] === 1) return true;
+        const { N1, N2 } = this.g;
+        const hi = DIR_HI[piece];
+        for (let d = DIR_LO[piece]; d < hi; d++) {
+            const land = N2[sq * 4 + d];
+            if (land < 0 || b[land] !== 0) continue;
+            const po = b[N1[sq * 4 + d]];
+            if (po !== 0 && COLOR[po] !== color) return true;
+        }
+        return false;
+    }
+
+    // color の取る手を base から並べ、数を返す
+    genJumps(b, color, base) {
+        const { PLAY } = this.g;
         this.count = 0;
         this.base = base;
         for (let i = 0; i < PLAY.length; i++) {
             const sq = PLAY[i];
             const piece = b[sq];
-            if (COLOR[piece] !== color) continue;
+            if (COLOR[piece] !== color || !this.mayJump(b, color, piece, sq)) continue;
             b[sq] = 0;
             this.jumpFrom(b, color, piece, sq, sq, 0);
             b[sq] = piece;
         }
-        if (this.count > 0) {
+        return this.count;
+    }
+
+    // 取らない手が1つでもあるか
+    canStep(b, color) {
+        const { N1, PLAY } = this.g;
+        for (let i = 0; i < PLAY.length; i++) {
+            const sq = PLAY[i];
+            const piece = b[sq];
+            if (COLOR[piece] !== color) continue;
+            const hi = DIR_HI[piece];
+            for (let d = DIR_LO[piece]; d < hi; d++) {
+                const to = N1[sq * 4 + d];
+                if (to >= 0 && b[to] === 0) return true;
+            }
+        }
+        return false;
+    }
+
+    // color の手を base から並べ、数を返す。取る手があれば取る手だけで、isJump を立てる
+    gen(b, color, base) {
+        if (this.genJumps(b, color, base) > 0) {
             this.isJump = true;
             return this.count;
         }
+        const { N1, ROW, KING_ROW, PLAY } = this.g;
         this.isJump = false;
         for (let i = 0; i < PLAY.length; i++) {
             const sq = PLAY[i];
@@ -211,11 +247,18 @@ class Searcher {
     search(b, color, depth, alpha, beta, ply) {
         if (++this.nodes > this.limit) throw ABORT;
         const base = ply * this.maxMoves * REC;
-        const n = this.gen(b, color, base);
-        const jump = this.isJump;
+        let n;
+        if (depth <= 0) {
+            // 深さが尽きたら、取る手だけを並べる。なければ、動けるかだけを確かめて点を付ける
+            n = this.genJumps(b, color, base);
+            if (n === 0) {
+                if (this.canStep(b, color)) return evaluate(b, color, this.misere, this.flying);
+                return this.misere ? WIN - ply : -WIN + ply;
+            }
+        } else n = this.gen(b, color, base);
         // 動かせない側は、ふつうは負け。逆ルールでは勝ち
         if (n === 0) return this.misere ? WIN - ply : -WIN + ply;
-        if ((depth <= 0 && !jump) || ply >= MAX_PLY - 2) return evaluate(b, color, this.misere, this.flying);
+        if (ply >= MAX_PLY - 2) return evaluate(b, color, this.misere, this.flying);
         const order = n > 1 ? this.sortMoves(base, n, ply) : null;
         let best = -Infinity;
         for (let i = 0; i < n; i++) {
@@ -246,31 +289,52 @@ class Searcher {
     }
 }
 
+// 駒の種類とマスごとの点（赤から見た値。白の駒は負）。盤の大きさ・王の動きごとに1回だけ作る
+function valuesOf(g, flying) {
+    const at = flying ? 1 : 0;
+    if (g.values[at]) return g.values[at];
+    const { size, cells, ROW, COL, PLAY, CENTER } = g;
+    const values = new Int16Array(5 * cells);
+    for (let p = 1; p <= 4; p++) {
+        const own = COLOR[p];
+        for (const sq of PLAY) {
+            let value;
+            if (KING[p]) {
+                value = (flying ? 300 : 160) + CENTER[sq] * 2;
+            } else {
+                const r = ROW[sq];
+                const advance = own === 1 ? size - 1 - r : r;
+                value = 100 + advance * 3 + CENTER[sq];
+                if (advance === size - 2) value += 10;       // あと1歩でキング
+                if (advance === 0) value += 5;        // 自陣の最後の段を守る駒
+                if (COL[sq] === 0 || COL[sq] === size - 1) value -= 2;
+            }
+            values[p * cells + sq] = own === 1 ? value : -value;
+        }
+    }
+    g.values[at] = values;
+    return values;
+}
+
 // color の手番から見た局面の点（駒の価値の差）。逆ルールは、駒が少ない方がよいので、価値の差の符号を逆にする
 export function evaluate(b, color, misere = false, flying = false) {
-    const { size, ROW, COL, PLAY, CENTER } = geo(sizeOf(b));
+    const g = geo(sizeOf(b));
+    const { ROW, COL, PLAY } = g;
+    const values = valuesOf(g, flying);
     let score = 0;
-    let mine = 0;
-    let theirs = 0;
+    let reds = 0;
+    let whites = 0;
     for (let i = 0; i < PLAY.length; i++) {
         const sq = PLAY[i];
         const p = b[sq];
         if (!p) continue;
-        const own = COLOR[p];
-        let value;
-        if (KING[p]) {
-            value = (flying ? 300 : 160) + CENTER[sq] * 2;
-        } else {
-            const r = ROW[sq];
-            const advance = own === 1 ? size - 1 - r : r;
-            value = 100 + advance * 3 + CENTER[sq];
-            if (advance === size - 2) value += 10;       // あと1歩でキング
-            if (advance === 0) value += 5;        // 自陣の最後の段を守る駒
-            if (COL[sq] === 0 || COL[sq] === size - 1) value -= 2;
-        }
-        if (own === color) { score += value; mine++; }
-        else { score -= value; theirs++; }
+        score += values[p * g.cells + sq];
+        if (p & 1) reds++;
+        else whites++;
     }
+    const mine = color === 1 ? reds : whites;
+    const theirs = color === 1 ? whites : reds;
+    if (color !== 1) score = -score;
     if (misere) return -score;
     // 駒が少ない終盤で優勢なら、相手の駒へ近づく（逃げ回られて引き分けになるのを減らす）
     if (mine + theirs <= 8 && mine !== theirs) {

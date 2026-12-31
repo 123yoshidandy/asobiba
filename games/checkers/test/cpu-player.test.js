@@ -7,6 +7,7 @@ import { legalMoves, applyMove, initialBoard, sqName, RED, WHITE } from '../publ
 import { createRandom } from '../public/js/random.js';
 import { playMatch, runMatches } from '../scripts/cpu-match.mjs';
 import { boardFrom, gameFrom } from './helpers.js';
+import { createHash } from 'node:crypto';
 
 // 手を指さずに読むだけの確認用：盤から、赤の手番のビューを作る
 const viewOf = (board, current = 0) => createGameView(gameFrom(board, { current }), current);
@@ -151,5 +152,22 @@ describe('CPU の1手', () => {
         const game = new Game([{ name: 'a' }, { name: 'b' }]);
         const view = JSON.parse(JSON.stringify(createGameView(game, 0)));
         CPU_LEVELS.forEach(level => expect(decide(view, level).type).toBe('move'));
+    });
+});
+
+describe('読みの結果の固定', () => {
+    it('決まった局面の手の点・深さ・局面の数が変わらない（計算を速くしても同じ）', () => {
+        const hash = createHash('sha1');
+        for (const options of [{ size: 8 }, { size: 10 }, { size: 8, flying: true }, { size: 10, misere: true }]) {
+            const game = new Game([{ name: 'A', isCPU: false }, { name: 'B', isCPU: false }], options);
+            for (let ply = 0; ply < 60 && !game.isOver(); ply++) {
+                const color = 1 + (ply % 2);
+                const { moves, scored, depth, nodes } = analyze(game.board, color, { depth: 3, maxDepth: 8, nodeLimit: 1500, ...options });
+                hash.update(JSON.stringify([scored, depth, nodes]));
+                const move = moves[(ply * 7) % moves.length];
+                game.applyCommand(game.current, { type: 'move', path: [...move.path] });
+            }
+        }
+        expect(hash.digest('hex')).toBe('2e35dc0b05746662399b0454c196b19722b8ba60');
     });
 });
