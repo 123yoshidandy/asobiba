@@ -101,10 +101,15 @@ export function rollout(st) {
     while (!st.over) {
         const seat = st.turn;
         const legal = legalOf(st, seat);
-        stepCard(st, seat, pickCard(st, seat, legal));
+        stepCard(st, seat, st.eager?.[seat] ? pickEager(st, legal) : pickCard(st, seat, legal));
         nodes++;
     }
     return nodes;
+}
+
+// 強い札を惜しまない席の打ち方（模擬の中だけ。公開の出し方からそう見えた席に使う）
+function pickEager(st, legal) {
+    return maxBy(legal, c => st.tab.str[c] * 100 + PTS[c]);
 }
 
 // ---- 決まった打ち方（模擬の中の全員と、ふつうの CPU が使う） ----
@@ -233,7 +238,7 @@ function pickNull(st, seat, legal) {
  * voids：席ごとの「持っていないスート」（0〜4 の番号の配列）。矛盾なく配れなければ、空きの制約をゆるめて配る
  * 返す値：{ hands: 席ごとの手札（slots の席だけ）, skat }
  */
-export function determinize({ unseen, slots, skatCount, voids, tab, random }) {
+export function determinize({ unseen, slots, skatCount, voids, caps = {}, tab, random }) {
     const cards = unseen.slice();
     const all = [...slots.map(s => ({ ...s })), ...(skatCount > 0 ? [{ seat: -1, count: skatCount }] : [])];
     for (let attempt = 0; attempt < 24; attempt++) {
@@ -243,7 +248,9 @@ export function determinize({ unseen, slots, skatCount, voids, tab, random }) {
             [cards[i], cards[j]] = [cards[j], cards[i]];
         }
         const strict = attempt < 23;
-        const allowed = (c, slot) => slot.seat === -1 || !strict || !(voids[slot.seat] ?? []).includes(tab.eff[c]);
+        const capped = attempt < 16;     // 上限（見立て）は、空きスートより先にゆるめる
+        const allowed = (c, slot) => slot.seat === -1 || !strict || (!(voids[slot.seat] ?? []).includes(tab.eff[c])
+            && !(capped && tab.str[c] > (caps[slot.seat]?.[tab.eff[c]] ?? Infinity)));
         const order = strict
             ? cards.map(c => ({ c, n: all.filter(s => allowed(c, s)).length })).sort((a, b) => a.n - b.n).map(x => x.c)
             : cards;

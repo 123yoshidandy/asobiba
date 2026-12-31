@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import Game, { DECK, BID_VALUES } from '../public/js/game.js';
+import Game, { DECK, BID_VALUES, tallyWaste } from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
 import { chooseCpuCommand, runCpuStep, cpuActors, normalizeLevel, LEVELS, PROFILES, suggest } from '../public/js/cpu-player.js';
 import { makeState, rollout, pickCard, determinize, chooseDiscard, toIdx, IDX, tableOf, legalOf } from '../public/js/cpu-search.js';
@@ -140,5 +140,31 @@ describe('CPU', () => {
         const a = runMatches({ games: 60, profiles: ['normal', 'easy', 'easy'] });
         expect(a.finished).toBe(60);
         expect(a.wins[0] / a.finished).toBeGreaterThan(0.6);
+    });
+});
+
+describe('出し方の見立て', () => {
+    it('上限を決めた席には、それより強い同じスートの札を配らない', () => {
+        const tab = tableOf('G');
+        const unseen = DECK.map((_, i) => i).slice(0, 22);
+        const e = tab.eff[unseen[0]];
+        const random = createRandom(1);
+        for (let k = 0; k < 20; k++) {
+            const { hands } = determinize({ unseen, slots: [{ seat: 1, count: 10 }, { seat: 2, count: 10 }], skatCount: 2, voids: {}, caps: { 1: { [e]: 2 } }, tab, random });
+            expect(hands[1].filter(c => tab.eff[c] === e && tab.str[c] > 2)).toEqual([]);
+        }
+    });
+
+    const empty = () => [0, 1, 2].map(() => ({ chances: 0, wastes: 0 }));
+    // 席1・2が守り。1トリック目は宣言者（席0）が取り、2トリック目は同じスートの残りを出す
+    const plays = (first) => [
+        { seat: 0, card: 'AS' }, { seat: 1, card: first }, { seat: 2, card: '8S' },
+        { seat: 0, card: 'TS' }, { seat: 1, card: first === 'KS' ? '7S' : 'KS' }, { seat: 2, card: '9S' }
+    ];
+
+    it('取れないトリックで強いほうを先に出すと数える。ヌルは数えない', () => {
+        expect(tallyWaste(empty(), plays('KS'), 0, 'G')[1]).toEqual({ chances: 1, wastes: 1 });
+        expect(tallyWaste(empty(), plays('7S'), 0, 'G')[1]).toEqual({ chances: 1, wastes: 0 });
+        expect(tallyWaste(empty(), plays('KS'), 0, 'N')[1]).toEqual({ chances: 0, wastes: 0 });
     });
 });

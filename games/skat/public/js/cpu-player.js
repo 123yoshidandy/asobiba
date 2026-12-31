@@ -11,7 +11,7 @@
  * - ヒント（suggest）は、選んだ強さに関係なく「つよい」の決め方を使う
  */
 
-import { GAME_TYPES, BID_VALUES, DECK, PLAYERS, nextBid, minGameValue, sumPoints } from './game.js';
+import { GAME_TYPES, BID_VALUES, DECK, PLAYERS, nextBid, minGameValue, sumPoints, tallyWaste } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom, hashSeed } from './random.js';
 import { createNormalizeLevel } from './cpu-levels.js';
@@ -53,6 +53,7 @@ function cpuRandom(game, seat) {
 
 export function chooseCpuCommand(game, seat, profile = PROFILES.normal) {
     const view = createGameView(game, seat, { since: game.logTotal, events: false });
+    view.habits = game.habits;
     const random = cpuRandom(game, seat);
     profile = resolve(profile, random);
     switch (view.phase) {
@@ -249,6 +250,28 @@ function decidePlay(view, seat, profile, random) {
     return DECK[pickCard(st, seat, toIdx(legal))];
 }
 
+// 取れないトリックでも強い札を出してしまう席（公開の出し方からの見立て。回数が少ないうちは、そう見なさない）
+// 自分の席は見立てない（ヒントでも、このあとはよい打ち方をする前提で読む）。ヌルは強い札の意味が逆なので使わない
+const EAGER = { chances: 6, rate: 0.8 };
+function eagerSeats(view, seat) {
+    if (view.gameType === 'N') return view.habits.map(() => false);
+    const habits = view.habits.map(h => ({ ...h }));
+    tallyWaste(habits, view.plays, view.declarer, view.gameType);
+    return habits.map((h, i) => i !== seat && h.chances >= EAGER.chances && h.wastes >= h.chances * EAGER.rate);
+}
+
+// 強い札を惜しまない席は、出した札より強い同じスートの札を持っていないと見る（席ごと・スートごとの強さの上限）
+function capsOf(ctx, eager) {
+    const caps = {};
+    for (const { seat, card } of ctx.plays) {
+        if (!eager[seat]) continue;
+        const e = ctx.tab.eff[card];
+        caps[seat] ??= {};
+        caps[seat][e] = Math.min(caps[seat][e] ?? Infinity, ctx.tab.str[card]);
+    }
+    return caps;
+}
+
 // 見えない札を配り直して、候補の札ごとに最後まで模擬し、平均の一番よかった札を選ぶ
 function pimc(view, seat, ctx, profile, random) {
     const legal = toIdx(view.legal);
@@ -257,10 +280,12 @@ function pimc(view, seat, ctx, profile, random) {
     const samples = Math.max(4, Math.min(profile.playSamples, Math.floor(profile.budget / (legal.length * remaining))));
     const decl = view.players[ctx.declarer];
     const total = legal.map(() => 0);
+    const eager = eagerSeats(view, seat);
+    const caps = capsOf(ctx, eager);
     for (let s = 0; s < samples; s++) {
         const deal = determinize({
             unseen: ctx.unseen, slots: ctx.others.map((o, i) => ({ seat: o, count: ctx.counts[i] })),
-            skatCount: ctx.skatCount, voids: ctx.voids, tab: ctx.tab, random
+            skatCount: ctx.skatCount, voids: ctx.voids, caps, tab: ctx.tab, random
         });
         const hands = [[], [], []];
         hands[seat] = ctx.myHand;
@@ -270,6 +295,7 @@ function pimc(view, seat, ctx, profile, random) {
             game: ctx.game, declarer: ctx.declarer, hands, leader: seat, trick: ctx.trick, played: ctx.plays.map(p => p.card),
             declPts: decl.points, declWins: decl.wins, skatPts, skatKnown: ctx.known
         });
+        base.eager = eager;
         legal.forEach((card, i) => {
             const st = cloneState(base);
             stepCard(st, seat, card);

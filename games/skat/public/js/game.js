@@ -91,6 +91,28 @@ export function sortHand(cards, game = null) {
     });
 }
 
+/**
+ * 出した札の順から、席ごとの出し方を数えて habits に足す。
+ * 自分の側が取れなかったトリックで出した札のうち、あとで同じスートの札も出したもの（＝選べた）が chances、
+ * そのうち、あとの札より強いほうを先に出していたものが wastes。ヌルは数えない
+ */
+export function tallyWaste(habits, plays, declarer, game) {
+    if (game === 'N') return habits;
+    for (let i = 0; i + PLAYERS <= plays.length; i += PLAYERS) {
+        const trick = plays.slice(i, i + PLAYERS);
+        const winner = trickWinner(trick, game);
+        trick.forEach(({ seat, card }, j) => {
+            if ((seat === declarer) === (winner === declarer)) return;
+            const suit = effSuit(card, game);
+            const later = plays.slice(i + j + 1).filter(p => p.seat === seat && effSuit(p.card, game) === suit);
+            if (later.length === 0) return;
+            habits[seat].chances++;
+            if (later.every(p => strength(p.card, game) < strength(card, game))) habits[seat].wastes++;
+        });
+    }
+    return habits;
+}
+
 // トリックを取る人：切り札があれば一番強い切り札、なければ最初のスートの一番強い札
 export function trickWinner(trick, game) {
     const lead = effSuit(trick[0].card, game);
@@ -198,6 +220,8 @@ export default class Game {
         this.trickNo = 0;
         this.plays = [];             // 出した札の順 [{ seat, card }]（トリックの区切りは3枚ごと。ヌルで早く終わるときだけ最後が欠ける）
         this.winners = [];
+        // 席ごとの「取れないトリックで、強いほうの札を出した」回数（公開の出し方だけから数える。CPU の見立て用で、保存にもビューにも入れない）
+        this.habits = this.players.map(() => ({ chances: 0, wastes: 0 }));
         this.commands = [];
         this.logs = [];
         this.logDropped = 0;     // 上限で前から捨てた行の数
@@ -465,6 +489,7 @@ export default class Game {
         let skat = [...this.skat];
         if (!allPass) {
             const declarer = this.declarer;
+            tallyWaste(this.habits, this.plays, declarer, this.gameType);
             const points = sumPoints(this.players[declarer].taken) + sumPoints(this.discarded);
             const tricks = this.players[declarer].wins;
             result = scoreDeal({ game: this.gameType, hand: this.isHand, bid: this.bidValue, spitzenCount: spitzen(this.spitzenCards).count, points, tricks });
