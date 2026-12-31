@@ -4,6 +4,7 @@ import { decide, runCpuStep, cpuActors, solve, chances, firstPlayerWinRate, hold
 import { runMatches } from '../scripts/cpu-match.mjs';
 import { players, snapshot } from './helpers.js';
 import { createRandom } from '../public/js/random.js';
+import { createHash } from 'node:crypto';
 
 const state = (turnPoints, extra = {}) => ({ phase: 'play', variant: 'classic', target: 100, turnPoints, score: 0, best: 0, ...extra });
 const fixed = () => 0.5;
@@ -128,5 +129,13 @@ describe('CPU の強さ', () => {
         const r = runMatches({ games: 300, profiles: ['strong', 'normal'], seedBase: 500, variant: 'classic' });
         expect(r.stuck).toBe(0);
         expect(r.wins[0]).toBeGreaterThan(r.wins[1] * 1.3);
+    });
+});
+
+describe('勝つ確率の表の固定', () => {
+    it('表の値が1ビットも変わらない（計算を速くしても同じ）', () => {
+        const hash = createHash('sha1');
+        for (const variant of ['intro', 'classic', 'big']) hash.update(new Uint8Array(solve(variant, 50).P.buffer));
+        expect(hash.digest('hex')).toBe('73395f9e288bb4aebbcee5050881fb898cdb45d1');
     });
 });

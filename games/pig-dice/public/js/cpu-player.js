@@ -6,7 +6,7 @@
  *   - 止めれば、相手の番で 1 − P(j, i + k, 0)。振れば、1が出る・スネークアイ・点が入る、の確率で重みを付けた値。大きいほうを選ぶ
  *   - 手番が交互に回って循環するので、全部の状態を何度か掃き直して（価値反復）、値が動かなくなるまで繰り返す
  *   - 相手が複数のとき（3〜4人）は、一番持ち点の高い相手と1対1で戦うものとして求める（厳密な最適ではないが、勝ちに一番近い相手が競争相手）
- *   - 目標・変種ごとに1回だけ計算して使い回す（ピッグ100点で 0.5 秒ほど）
+ *   - 目標・変種ごとに1回だけ計算して使い回す（ピッグ100点で 0.2 秒ほど）
  * - ふつう：1回振って増える点の期待値と、1が出て失う点の期待値がつり合う点（ピッグは20点）の6割（ピッグは12点）で止める。目標に届くなら止める。つり合う点どおりに止めても最善にほぼ並ぶので、少し早めにしている
  * - やさしい：1手ごとに 85% は「でたらめ」（振るか止めるかが無作為）。残り 15% だけ、ふつうと同じ
  */
@@ -90,24 +90,31 @@ export function solve(variant, target) {
     const out = outcomesOf(id);
     const P = new Float64Array(T * T * T).fill(0.5);
     const sol = { variant: id, T, out, P, sweeps: 0 };
-    // 持ち点 a・相手 b・ターンの点 c で、自分の番の勝つ確率（a + c が目標以上なら止めて勝ち）
-    const get = (a, b, c) => (a + c >= T ? 1 : P[(a * T + b) * T + c]);
+    // いちばん回数の多い所なので、表を直接引く（足す順は chances と同じ）
+    const probs = Float64Array.from(out.scores, s => s.prob);
+    const points = Int32Array.from(out.scores, s => s.points);
+    const count = probs.length;
+    const { bust, snake } = out;
     for (let sweep = 0; sweep < SWEEP_LIMIT; sweep++) {
         let change = 0;
         for (let i = 0; i < T; i++) {
             for (let j = 0; j < T; j++) {
-                const lose = 1 - get(j, i, 0);               // 1が出る：ターンの点を失い、相手の番
-                const reset = 1 - get(j, 0, 0);              // スネークアイ：持ち点も 0 に戻り、相手の番
-                const base = out.bust * lose + out.snake * reset;
-                for (let k = T - i - 1; k >= 0; k--) {
+                const lose = 1 - P[(j * T + i) * T];         // 1が出る：ターンの点を失い、相手の番
+                const reset = 1 - P[j * T * T];              // スネークアイ：持ち点も 0 に戻り、相手の番
+                const base = bust * lose + snake * reset;
+                const row = (i * T + j) * T;
+                const rest = T - i;                          // ターンの点がこれ以上なら、止めて勝ち
+                for (let k = rest - 1; k >= 0; k--) {
                     let roll = base;
-                    for (const s of out.scores) roll += s.prob * get(i, j, k + s.points);
-                    const hold = k > 0 ? 1 - get(j, i + k, 0) : 0;
-                    const value = Math.max(roll, hold);
-                    const at = (i * T + j) * T + k;
-                    const d = Math.abs(value - P[at]);
+                    for (let n = 0; n < count; n++) {
+                        const c = k + points[n];
+                        roll += c < rest ? probs[n] * P[row + c] : probs[n];
+                    }
+                    const hold = k > 0 ? 1 - P[(j * T + i + k) * T] : 0;
+                    const value = roll > hold ? roll : hold;
+                    const d = value > P[row + k] ? value - P[row + k] : P[row + k] - value;
                     if (d > change) change = d;
-                    P[at] = value;
+                    P[row + k] = value;
                 }
             }
         }
