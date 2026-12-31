@@ -39,7 +39,7 @@ function digest(rules, seed, level) {
 
 describe('版6', () => {
     it('版6の対戦は、版7を入れる前と同じ結果になる（つよい CPU の手も同じ）', () => {
-        expect(RULES_VERSION).toBe(7);
+        expect(RULES_VERSION).toBe(8);
         for (const [name, hash] of Object.entries(BEFORE6)) {
             const [level, seed] = name.split('/');
             expect(`${name} ${digest(6, Number(seed), level)}`).toBe(`${name} ${hash}`);

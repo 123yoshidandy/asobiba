@@ -6,6 +6,7 @@
  * - strong（つよい）：ルールを使わず、行動の候補をすべて比べる（与えるダメージ・たおせる見込み・動いた先で受ける反撃の見込み）。
  *   版3では、上の候補を相手の返しのあとまで進めて比べる（searchAction）。ジムめぐりと版1・版2は、1手だけを見る（bestAction）
  *   版7では、同じポケモン・技・相手でも、受けるダメージがはっきり小さい行き先があれば、それも進めて比べる（リーグ戦の相手を除く）
+ *   版8では、残りHPの判定で負けたまま終盤になると、待たずに仕掛ける（pushOf。ジムめぐり・リーグ戦と、ファクトリー序盤の相手を除く）
  * 版2（game.ver）の strong は、追加効果・状態異常をかける技・能力を上げる技・回復・まもる・地形も点にする
  * 版3の strong は、特性・持ち物を入れたダメージで比べる（traits.js の strike）
  * ヒント（suggest）は strong と同じ考え方で、その席の次の1手を返す。状態は変えない
@@ -17,7 +18,7 @@ import { SPECIES, TEAM_SIZE, MOVE_SLOTS, MOVES, EFFECTS, DEFAULT_RULES, DEFAULT_
 import { accuracy, ROLL_MIN } from './damage.js';
 import { strike, accuracyOf, pickItems, effectChance } from './traits.js';
 import {
-    reachable, attackOptions, distanceField, enemiesOf, unitsOf, dist, key, tieKey,
+    reachable, attackOptions, distanceField, enemiesOf, unitsOf, dist, key, tieKey, hpScore,
     verOf, terrainAt, rangeOf, movOf, expectedOf, isAttack, isSelfMove, selfUsable, immuneTo
 } from './rules.js';
 import { createNormalizeLevel } from './cpu-levels.js';
@@ -136,6 +137,18 @@ function selfValue(s, seat, threats, u, m, c) {
     return near ? 24 - risk * 30 : 0;
 }
 
+// 版8：30ターンの判定が近く、今判定したら負けのときの、仕掛ける度合い（0〜1）。同点と勝ちは、待ってよい
+// 決着の多くは8ターン前後までに付くので、そこから上げはじめ、判定（30ターン）まで余裕のある16ターンめで最大にする
+// 盤から分かるターン数と残りHPだけで決めるので、再現・途中からの続き・オンラインで同じ値になる
+export const PUSH_FROM = 8;
+export const PUSH_FULL = 16;
+export function pushOf(s, seat) {
+    // ジムめぐりとリーグ戦は、相手の手（相手が読む自分の返しも含む）を変えないので、使わない
+    if (verOf(s) < 8 || s.options.gym || s.options.league !== undefined || (s.players[seat].isCPU && s.options.ai === 'one')) return 0;
+    if (hpScore(s, seat) - hpScore(s, 1 - seat) > -1e-9) return 0; // 判定（game.js の endPhase）で負けていなければ、今のまま
+    return Math.max(0, Math.min(1, (s.round - PUSH_FROM) / (PUSH_FULL - PUSH_FROM)));
+}
+
 // 強い手：まだ動いていないポケモンと、その行動の候補をすべて比べて、いちばんよいものを返す
 // list を渡すと、比べた手をすべて積む（先を読むときの候補にする）
 export function bestAction(s, seat, list = null) {
@@ -144,6 +157,9 @@ export function bestAction(s, seat, list = null) {
     const threats = threatMap(s, seat);
     const fields = new Map();
     let top = null;
+    // 版8：仕掛けるときは、受けるダメージを軽く見て、能力上げとまもるをやめる
+    const push = pushOf(s, seat);
+    const wary = 1 - push * 0.7;
     own.forEach((u, i) => {
         if (u.fainted || u.acted) return;
         const cells = reachable(s, seat, i);
@@ -164,14 +180,14 @@ export function bestAction(s, seat, list = null) {
                 const { status } = MOVES[moveId];
                 if (t.status || immuneTo(t.types, status, moveId) || wasted(t, status, ver) || (t.item === 'lum' && !t.itemUsed)) continue;
                 const value = statusValue(t, status) * accuracyOf(s, u, t, moveId) / 100;
-                consider(8 + value - danger(s, seat, threats, u, o.to) * 30 - o.steps * 0.1, o.to, o.move, o.target);
+                consider(8 + value - danger(s, seat, threats, u, o.to) * 30 * wary - o.steps * 0.1, o.to, o.move, o.target);
                 continue;
             }
             // こうかがない攻撃は選ばない（ちょすい・ちくでんは相手が回復する）。ばけのかわは、はがすために当てる
             if (o.exp <= 0 && !strike(s, seat, u, t, moveId, 1, o.to).veil) continue;
             const ko = koChance(s, seat, u, t, moveId, o.to);
             const frac = Math.min(o.exp, t.hp) / t.maxHp;
-            let score = 10 + frac * 100 + ko * 80 - danger(s, seat, threats, u, o.to, ko >= 0.5 ? o.target : null) * 30 - o.steps * 0.1;
+            let score = 10 + frac * 100 + ko * 80 - danger(s, seat, threats, u, o.to, ko >= 0.5 ? o.target : null) * 30 * wary - o.steps * 0.1;
             if (ver >= 2) {
                 score += effectValue(u, t, moveId, ver) * (ver >= 3 ? accuracyOf(s, u, t, moveId) : accuracy(moveId, ver)) / 100 * (1 - ko);
                 if (u.ability !== 'magicguard') score -= (EFFECTS[moveId]?.recoil ?? 0) * Math.min(o.exp, t.hp) / u.maxHp * 60;
@@ -190,7 +206,7 @@ export function bestAction(s, seat, list = null) {
             u.moves.forEach((moveId, m) => {
                 if (!isSelfMove(moveId) || !selfUsable(s, u, moveId)) return;
                 for (const c of cells.values()) {
-                    const value = selfValue(s, seat, threats, u, m, c);
+                    const value = selfValue(s, seat, threats, u, m, c) * (MOVES[moveId].heal ? 1 : 1 - push);
                     if (value > 0) consider(value - c.steps * 0.1, c, m, null);
                 }
             });
@@ -203,7 +219,7 @@ export function bestAction(s, seat, list = null) {
         const field = fields.get(fieldKey);
         for (const c of cells.values()) {
             const cover = ver >= 2 && terrainAt(s, c) ? 0.5 : 0; // 草むらや高台は、少しだけ好む
-            const score = -field[key(c)] * 3 - danger(s, seat, threats, u, c) * 10 - c.steps * 0.1 + cover;
+            const score = -field[key(c)] * 3 - danger(s, seat, threats, u, c) * 10 * (1 - push) - c.steps * 0.1 + cover;
             consider(score, c, null, null);
         }
     });
@@ -260,20 +276,30 @@ export function playOut(s, seat, command) {
 }
 
 // 局面の点（seat から見て）。残っている数と残り HP、状態異常、能力の変化
-export function evaluate(game, seat) {
-    if (game.result) return game.result.winner === null ? 0 : game.result.winner === seat ? 100 : -100;
+// push（版8。pushOf）が大きいほど、残っている数より残りHPの割合（判定で比べるもの）と、近づくことを重く見る
+export function evaluate(game, seat, push = 0) {
     let total = 0;
+    if (game.result) {
+        const { winner, reason } = game.result;
+        if (winner === null) return 0;
+        if (winner === seat) return 100;
+        // 仕掛けているときは、全員たおされる負けも時間切れの負けも同じ負けなので、逃げ回る手より低くしすぎない
+        if (!push || reason !== 'ko') return -100;
+        total = -100 * (1 - push);
+    }
     game.sides.forEach((side, at) => {
         const sign = at === seat ? 1 : -1;
         for (const u of side.units) {
             if (u.fainted) continue;
             const stages = Object.values(u.stages).reduce((a, b) => a + b, 0);
-            total += sign * (1 + u.hp / u.maxHp - (STATUS_COST[u.status] ?? 0) + stages * 0.05 + (u.veil ? 0.2 : 0));
+            total += sign * (1 - push * 0.75 + u.hp / u.maxHp - (STATUS_COST[u.status] ?? 0) + stages * 0.05 * (1 - push) + (u.veil ? 0.2 : 0));
         }
     });
     // 同じなら、近づいているほうを取る（逃げ合いにしない）
     const foes = unitsOf(game, 1 - seat).filter(f => !f.fainted);
-    for (const u of unitsOf(game, seat)) if (!u.fainted && foes.length) total -= Math.min(...foes.map(f => dist(u, f))) * 0.003;
+    for (const u of unitsOf(game, seat)) if (!u.fainted && foes.length) total -= Math.min(...foes.map(f => dist(u, f))) * (0.003 + push * 0.05);
+    // 判定で上回る形にできる手は、はっきり上にする
+    if (push) total += push * 2 * Math.sign(hpScore(game, seat) - hpScore(game, 1 - seat));
     return total;
 }
 
@@ -285,6 +311,7 @@ export function searchAction(s, seat, candidates = SEARCH_CANDIDATES) {
     // リーグ戦の相手は、難しくなりすぎるので、前の版の読みのままにする（ヒントなど、自分の側は新しい読み）
     const wider = verOf(s) >= 7 && !(s.options.league && s.players[seat].isCPU);
     const threats = wider ? threatMap(s, seat) : null;
+    const push = pushOf(s, seat);
     const seen = new Map(); // 技の組 → 最初の行き先で受けそうなダメージ（もう足さないなら null）
     let best = null;
     for (const { command } of list) {
@@ -293,10 +320,11 @@ export function searchAction(s, seat, candidates = SEARCH_CANDIDATES) {
         if (!seen.has(id)) seen.set(id, risk);
         else {
             const first = seen.get(id);
-            if (first === null || risk > first - SAFER_BY) continue;
+            // 版8で仕掛けるときは、攻撃しない手の安全な行き先は読まない（離れて待つ手に戻ってしまう）
+            if (first === null || risk > first - SAFER_BY || (push && command.move === null)) continue;
             seen.set(id, null);
         }
-        const score = evaluate(playOut(s, seat, command), seat);
+        const score = evaluate(playOut(s, seat, command), seat, push);
         // 同じ点なら、1手だけを見て上だった手
         if (!best || score > best.score + 1e-9) best = { score, command };
         if (seen.size >= candidates) break;

@@ -8,7 +8,7 @@
 import Game from './game.js';
 import { MOVES, STATUSES } from './data.js';
 import { planTactics, dist } from './rules.js';
-import { searchAction, playOut, copyOf, evaluate, applyTo } from './cpu-player.js';
+import { searchAction, playOut, copyOf, evaluate, applyTo, pushOf } from './cpu-player.js';
 
 export const MAX_PICKS = 3;
 // これより小さい差は取り上げない（1匹の値は、残っていて1、残り HP で最大1を足す）
@@ -96,7 +96,8 @@ export function* analyze(record, seat = 0) {
             checked++;
             const best = searchAction(game, seat);
             if (best && !sameAction(best, action)) {
-                const loss = evaluate(playOut(game, seat, best), seat) - evaluate(playOut(game, seat, action), seat);
+                const push = pushOf(game, seat); // おすすめの手と同じ点の付け方で比べる
+                const loss = evaluate(playOut(game, seat, best), seat, push) - evaluate(playOut(game, seat, action), seat, push);
                 if (loss >= MIN_LOSS) judged = { index, turn: round, loss, gap: balance(game, seat), actual: action, best, actualText: moveText(game, seat, action), bestText: moveText(game, seat, best), auto: command.type === 'auto' };
             }
         }
