@@ -19,9 +19,16 @@ export const SUIT_NAMES = { pink: '桃', yellow: '黄', blue: '青', green: '緑
 
 // カードの id：'pink5'、'rocket4' など
 export const cardId = (suit, rank) => `${suit}${rank}`;
+// 読んだ結果は覚えておく（CPU の読みで何度も呼ぶ）。返すものは書き換えない
+const PARSED = new Map();
 export const parseCard = id => {
-    const m = /^([a-z]+)(\d)$/.exec(id);
-    return { suit: m[1], rank: Number(m[2]) };
+    let card = PARSED.get(id);
+    if (!card) {
+        const m = /^([a-z]+)(\d)$/.exec(id);
+        card = Object.freeze({ suit: m[1], rank: Number(m[2]) });
+        PARSED.set(id, card);
+    }
+    return card;
 };
 export const ALL_CARDS = [
     ...SUITS.flatMap(suit => [1, 2, 3, 4, 5, 6, 7, 8, 9].map(rank => cardId(suit, rank))),
