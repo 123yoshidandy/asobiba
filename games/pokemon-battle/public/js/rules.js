@@ -62,8 +62,8 @@ function reachableWet(s, u, blocks, foes, move) {
     const swim = needsSwim(u);
     const seen = new Map([[key(u), { x: u.x, y: u.y, steps: 0 }]]);
     const queue = [seen.get(key(u))];
-    while (queue.length) {
-        const c = queue.shift();
+    for (let head = 0; head < queue.length; head++) {
+        const c = queue[head];
         for (const [dx, dy] of DIRS) {
             const x = c.x + dx;
             const y = c.y + dy;
@@ -123,8 +123,8 @@ export function reachable(s, seat, i) {
     }
     const seen = new Map([[key(u), { x: u.x, y: u.y, steps: 0 }]]);
     const queue = [{ x: u.x, y: u.y, steps: 0 }];
-    while (queue.length) {
-        const c = queue.shift();
+    for (let head = 0; head < queue.length; head++) {
+        const c = queue[head];
         if (c.steps >= move) continue;
         for (const [dx, dy] of DIRS) {
             const x = c.x + dx;
@@ -148,8 +148,8 @@ export function distanceField(s, from, mover = null) {
     const d = new Array(W * H).fill(Infinity);
     d[key(from)] = 0;
     const queue = [from];
-    while (queue.length) {
-        const c = queue.shift();
+    for (let head = 0; head < queue.length; head++) {
+        const c = queue[head];
         for (const [dx, dy] of DIRS) {
             const x = c.x + dx;
             const y = c.y + dy;

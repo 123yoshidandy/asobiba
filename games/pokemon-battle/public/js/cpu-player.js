@@ -14,7 +14,7 @@
  */
 
 import { createRandom, shuffle } from './random.js';
-import { SPECIES, TEAM_SIZE, MOVE_SLOTS, MOVES, EFFECTS, DEFAULT_RULES, DEFAULT_RULES2, speciesOf } from './data.js';
+import { W, H, SPECIES, TEAM_SIZE, MOVE_SLOTS, MOVES, EFFECTS, DEFAULT_RULES, DEFAULT_RULES2, speciesOf } from './data.js';
 import { accuracy, ROLL_MIN } from './damage.js';
 import { strike, accuracyOf, pickItems, effectChance } from './traits.js';
 import {
@@ -52,44 +52,70 @@ export function isCpuTurn(game) {
     return game.actors().some(s => game.players[s].isCPU);
 }
 
-// 相手のポケモンが、次のフェイズで技を届かせられるマス（技ごと）
+// 相手のポケモンが、次のフェイズで技を届かせられるマス（技ごと。盤のマスの番号で引く表）
 function threatMap(s, seat) {
-    return enemiesOf(s, seat).map(e => {
+    const list = enemiesOf(s, seat).map(e => {
         const cells = reachable(s, 1 - seat, e.i);
+        const byRange = new Map(); // 射程が同じ技は、同じ表を使う
         const perMove = e.u.moves.map(moveId => {
-            const set = new Set();
-            if (!isAttack(moveId)) return set;
+            if (!isAttack(moveId)) return null;
+            const base = MOVES[moveId].range;
+            let table = byRange.get(base);
+            if (table) return table;
+            byRange.set(base, table = new Uint8Array(W * H));
             for (const c of cells.values()) {
                 const range = rangeOf(s, moveId, c);
-                for (let dx = -range; dx <= range; dx++) {
-                    for (let dy = -(range - Math.abs(dx)); dy <= range - Math.abs(dx); dy++) set.add((c.y + dy) * 100 + (c.x + dx));
+                const top = Math.max(-range, -c.y);
+                const bottom = Math.min(range, H - 1 - c.y);
+                for (let dy = top; dy <= bottom; dy++) {
+                    const rest = range - Math.abs(dy);
+                    const right = Math.min(W - 1, c.x + rest);
+                    for (let x = Math.max(0, c.x - rest); x <= right; x++) table[(c.y + dy) * W + x] = 1;
                 }
             }
-            return set;
+            return table;
         });
         return { e, perMove };
     });
+    list.memo = new Map(); // ポケモン → マスの番号 → 相手ごとのダメージ（この局面の間は変わらない）
+    return list;
 }
 
 // マス c に立った u が、次の相手のフェイズで受けそうなダメージの割合（skip の相手は数えない）
 function danger(s, seat, threats, u, c, skip = null) {
-    const there = verOf(s) >= 2 && (u.x !== c.x || u.y !== c.y) ? { ...u, x: c.x, y: c.y } : u;
-    let total = 0;
-    for (const { e, perMove } of threats) {
-        if (e.i === skip) continue;
-        let top = 0;
-        e.u.moves.forEach((moveId, m) => {
-            if (perMove[m].has(c.y * 100 + c.x)) top = Math.max(top, expectedOf(s, 1 - seat, e.u, there, moveId));
-        });
-        total += top;
+    let byCell = threats.memo.get(u);
+    if (!byCell) threats.memo.set(u, byCell = new Array(W * H));
+    const cell = c.y * W + c.x;
+    let tops = byCell[cell];
+    if (!tops) {
+        // 写しを作らず、いったんそのマスに置いて調べて戻す
+        const { x, y } = u;
+        if (verOf(s) >= 2) {
+            u.x = c.x;
+            u.y = c.y;
+        }
+        tops = byCell[cell] = new Array(threats.length);
+        for (let j = 0; j < threats.length; j++) {
+            const { e, perMove } = threats[j];
+            let top = 0;
+            for (let m = 0; m < perMove.length; m++) {
+                if (perMove[m]?.[cell]) top = Math.max(top, expectedOf(s, 1 - seat, e.u, u, e.u.moves[m]));
+            }
+            tops[j] = top;
+        }
+        u.x = x;
+        u.y = y;
     }
+    let total = 0;
+    for (let j = 0; j < threats.length; j++) if (threats[j].e.i !== skip) total += tops[j];
     return Math.min(1.5, total / Math.max(1, u.hp));
 }
 
 // たおせる見込み（乱数の下限でもたおせるなら命中率、上限ならその半分）
 function koChance(s, seat, u, t, moveId, at) {
-    const low = strike(s, seat, u, t, moveId, ROLL_MIN, at).damage;
     const high = strike(s, seat, u, t, moveId, 1, at).damage;
+    if (high < t.hp) return 0; // 上限でも届かなければ、下限は調べない
+    const low = strike(s, seat, u, t, moveId, ROLL_MIN, at).damage;
     const acc = accuracyOf(s, u, t, moveId) / 100;
     return low >= t.hp ? acc : high >= t.hp ? acc * 0.5 : 0;
 }
@@ -164,6 +190,8 @@ export function bestAction(s, seat, list = null) {
         if (u.fainted || u.acted) return;
         const cells = reachable(s, seat, i);
         const consider = (score, to, move, target) => {
+            // 候補を集めないときは、点で負けた手の比べ合わせを作らない
+            if (!list && top && -score > top.tie[0]) return;
             const tie = [-score, i, tieKey(s, seat, to), move ?? -1, target ?? -1];
             const best = !top || less(tie, top.tie);
             if (!best && !list) return;
@@ -212,6 +240,8 @@ export function bestAction(s, seat, list = null) {
             });
         }
         // 攻撃できないとき：相手へ近づきつつ、反撃の少ないマスへ
+        // 移動だけの手の点は 0.5（地形の好み）を超えないので、候補を集めないときは、それより上の手があれば調べない
+        if (!list && top && -top.tie[0] > 0.5) return;
         const target = enemiesOf(s, seat).reduce((a, b) => (dist(u, b.u) < dist(u, a.u) ? b : a), enemiesOf(s, seat)[0]);
         if (!target) return;
         const fieldKey = `${target.i}:${ver >= 2 && !u.types.includes('water') && !u.types.includes('flying')}`;
