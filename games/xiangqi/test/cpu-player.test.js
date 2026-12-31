@@ -5,6 +5,8 @@ import { analyze, evaluate, WIN, MATE } from '../public/js/engine.js';
 import { RED, BLACK, KING, ROOK, HORSE, PAWN, CANNON, startBoard } from '../public/js/rules.js';
 import { playMatch, runMatches } from '../scripts/cpu-match.mjs';
 import { boardOf, sq, gameWith } from './helpers.js';
+import Game from '../public/js/game.js';
+import { createHash } from 'node:crypto';
 
 const viewOf = (board, current = 0) => createGameView(gameWith(board, { current }), current);
 
@@ -164,5 +166,20 @@ describe('ヒント用の suggest', () => {
     it('人の番でなければ null', () => {
         const game = gameWith(startBoard());
         expect(suggest(game, 1)).toBeNull();
+    });
+});
+
+describe('読みの結果の固定', () => {
+    it('決まった局面の手の点・深さ・局面の数が変わらない（計算を速くしても同じ）', () => {
+        const hash = createHash('sha1');
+        const game = new Game([{ name: 'A', isCPU: false }, { name: 'B', isCPU: false }], {});
+        for (let ply = 0; ply < 60 && !game.isOver(); ply++) {
+            const { scored, depth, nodes } = analyze(game.board, ply % 2, { nodes: 2000, maxDepth: 5 });
+            if (!scored.length) break;
+            hash.update(JSON.stringify([scored, depth, nodes]));
+            const move = scored[(ply * 7) % scored.length];
+            game.applyCommand(game.actors()[0], { type: 'move', from: move.from, to: move.to });
+        }
+        expect(hash.digest('hex')).toBe('9a2da34279e162e8ba9027cbcc9ce7df51a625de');
     });
 });

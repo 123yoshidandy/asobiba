@@ -8,7 +8,7 @@
  *   葉では取る手だけをさらに読む（静止探索）。動ける手がなければ詰み（負け）
  */
 
-import { RED, KING, ADVISOR, ELEPHANT, HORSE, ROOK, CANNON, PAWN, CELLS, COLS, pseudoMovesFrom, inCheck } from './rules.js';
+import { RED, KING, ADVISOR, ELEPHANT, HORSE, ROOK, CANNON, PAWN, CELLS, COLS, pseudoMovesFrom, captureTargets, inCheck, kingSquare } from './rules.js';
 
 export const MATE = 100000;
 export const WIN = MATE - 1000;     // これより大きい（小さい）点は、詰みが見えている
@@ -96,23 +96,48 @@ const encode = (from, to) => from * 128 + to;
 const fromOf = (m) => m >> 7;
 const toOf = (m) => m & 127;
 
-const targets = [];   // 作業用（駒1つの動き先）
+// 将のマス×マス：1 は将と同じ行か列、2 は将の斜め隣（馬の足・象の目になる所）
+const LINE = new Uint8Array(CELLS * CELLS);
+for (let k = 0; k < CELLS; k++) {
+    for (let sq = 0; sq < CELLS; sq++) {
+        const dr = Math.abs(rowOf(sq) - rowOf(k));
+        const dc = Math.abs(colOf(sq) - colOf(k));
+        LINE[k * CELLS + sq] = !dr || !dc ? 1 : dr === 1 && dc === 1 ? 2 : 0;
+    }
+}
+// 王手でないとき、この手で自分の将が危なくなることはないと、盤を見ずに言えるか
+// （将の行・列に出入りせず、将の斜め隣から駒がどかなければ、相手の利きは増えない）
+const harmless = (ks, from, to) => !LINE[ks * CELLS + from] && LINE[ks * CELLS + to] !== 1;
 
-function generate(board, side, capturesOnly, ctx, ttMove) {
-    const moves = [];
-    const scores = [];
+const targets = [];   // 作業用（駒1つの動き先）
+const captures = new Int16Array(32);   // 作業用（駒1つの取り先）
+const MAX_MOVES = 256;
+const buffers = [];   // 読む深さごとの手の置き場（作り直さずに使い回す）
+
+// 手を moves に点の高い順で書き、数を返す（ply は置き場の番号）
+function generate(board, side, capturesOnly, ctx, ttMove, ply) {
+    const buffer = buffers[ply] ??= { moves: new Int32Array(MAX_MOVES), scores: new Int32Array(MAX_MOVES), count: 0 };
+    const { moves, scores } = buffer;
+    let count = 0;
     const hidden = ctx?.hidden ?? null;
     const frozen = ctx?.frozen;
     for (let from = 0; from < CELLS; from++) {
         const p = board[from];
         if (!p || (p >> 3) !== side) continue;
         if (frozen?.[from]) continue;   // 裏から動いた駒は、中身が分からないので先は読まない
-        targets.length = 0;
-        pseudoMovesFrom(board, from, targets, hidden);
-        for (let k = 0; k < targets.length; k++) {
-            const to = targets[k];
+        let found;
+        let size;
+        if (capturesOnly) {
+            size = captureTargets(board, from, captures, hidden);
+            found = captures;
+        } else {
+            targets.length = 0;
+            found = pseudoMovesFrom(board, from, targets, hidden);
+            size = found.length;
+        }
+        for (let k = 0; k < size; k++) {
+            const to = found[k];
             const victim = board[to];
-            if (capturesOnly && !victim) continue;
             const move = encode(from, to);
             // 並べ替えの点：前の反復の最善手 > 取る手（価値の高い駒を、安い駒で） > 履歴の高い静かな手
             let s;
@@ -120,9 +145,7 @@ function generate(board, side, capturesOnly, ctx, ttMove) {
             else if (victim) s = 1e6 + ORDER_VALUE[victim & 7] * 16 - (p & 7);
             else s = ctx ? ctx.history[from * CELLS + to] : 0;
             // 点の高い順に差し込む（同じ点は、作った順。手の数は高々 100 ほど）
-            let j = moves.length - 1;
-            moves.push(move);
-            scores.push(s);
+            let j = count++ - 1;
             while (j >= 0 && scores[j] < s) {
                 moves[j + 1] = moves[j];
                 scores[j + 1] = scores[j];
@@ -132,7 +155,8 @@ function generate(board, side, capturesOnly, ctx, ttMove) {
             scores[j + 1] = s;
         }
     }
-    return moves;
+    buffer.count = count;
+    return buffer;
 }
 
 // 盤を1手進め、戻すための関数を返す（伏せ駒の印も動かす）
@@ -164,12 +188,28 @@ function quiesce(board, side, alpha, beta, ply, ctx) {
     if (stand >= beta) return stand;
     if (ply >= MAX_PLY) return stand;
     if (stand > alpha) alpha = stand;
-    for (const m of generate(board, side, true, ctx.hidden ? ctx : null, 0)) {
-        const undo = make(board, fromOf(m), toOf(m), ctx);
-        let score;
-        if (inCheck(board, side, Boolean(ctx.hidden))) score = null;
-        else score = -quiesce(board, 1 - side, -beta, -alpha, ply + 1, ctx);
-        undo();
+    const { moves, count } = generate(board, side, true, ctx.hidden ? ctx : null, 0, ply);
+    const ks = count ? kingSquare(board, side) : -1;
+    const safeNow = count > 1 && ks >= 0 && !inCheck(board, side, Boolean(ctx.hidden));
+    for (let i = 0; i < count; i++) {
+        const m = moves[i];
+        const from = fromOf(m);
+        const to = toOf(m);
+        let score = null;
+        if (ctx.hidden) {
+            const undo = make(board, from, to, ctx);
+            if ((safeNow && harmless(ks, from, to)) || !inCheck(board, side, true)) score = -quiesce(board, 1 - side, -beta, -alpha, ply + 1, ctx);
+            undo();
+        } else {
+            // 伏せ駒がなければ、ここで直接動かして戻す
+            const moving = board[from];
+            const taken = board[to];
+            board[to] = moving;
+            board[from] = 0;
+            if ((safeNow && harmless(ks, from, to)) || !inCheck(board, side, false)) score = -quiesce(board, 1 - side, -beta, -alpha, ply + 1, ctx);
+            board[from] = moving;
+            board[to] = taken;
+        }
         if (score === null) continue;
         if (score >= beta) return score;
         if (score > alpha) alpha = score;
@@ -188,17 +228,30 @@ function search(board, side, depth, alpha, beta, ply, ctx) {
     ctx.nodes++;
     let best = -INF;
     let legal = 0;
-    for (const m of generate(board, side, false, ctx, 0)) {
+    const { moves, count } = generate(board, side, false, ctx, 0, ply);
+    const ks = kingSquare(board, side);
+    const safeNow = !checked && ks >= 0;
+    for (let i = 0; i < count; i++) {
+        const m = moves[i];
         const from = fromOf(m);
         const to = toOf(m);
+        const moving = board[from];
         const taken = board[to];
-        const undo = make(board, from, to, ctx);
+        const undo = ctx.hidden ? make(board, from, to, ctx) : null;
+        if (!undo) {
+            board[to] = moving;
+            board[from] = 0;
+        }
         let score = null;
-        if (!inCheck(board, side, Boolean(ctx.hidden))) {
+        if ((safeNow && harmless(ks, from, to)) || !inCheck(board, side, Boolean(ctx.hidden))) {
             legal++;
             score = -search(board, 1 - side, depth - 1, -beta, -alpha, ply + 1, ctx);
         }
-        undo();
+        if (undo) undo();
+        else {
+            board[from] = moving;
+            board[to] = taken;
+        }
         if (score === null) continue;
         if (ctx.aborted) return 0;
         if (score > best) best = score;
@@ -215,7 +268,8 @@ function search(board, side, depth, alpha, beta, ply, ctx) {
 // 根（いまの局面）の、指せる手の一覧（並べ替え済み）
 function rootMoves(board, side, ctx, first) {
     const list = [];
-    for (const m of generate(board, side, false, ctx, first)) {
+    const { moves, count } = generate(board, side, false, ctx, first, 0);
+    for (const m of moves.slice(0, count)) {
         const undo = make(board, fromOf(m), toOf(m), ctx);
         if (!inCheck(board, side, Boolean(ctx.hidden))) list.push(m);
         undo();

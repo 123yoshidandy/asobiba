@@ -207,6 +207,72 @@ export function pseudoMovesFrom(board, from, out, hidden = null) {
     return out;
 }
 
+// pseudoMovesFrom のうち、相手の駒がある行き先だけを、同じ順で out の先頭から書き、数を返す（CPU の読み用）
+export function captureTargets(board, from, out, hidden = null) {
+    const p = board[from];
+    const side = p >> 3;
+    let n = 0;
+    switch (p & 7) {
+        case KING:
+        case ADVISOR: {
+            const list = (p & 7) === KING ? KING_MOVES[from] : hidden && !hidden[from] ? FREE_ADVISOR_MOVES[from] : ADVISOR_MOVES[from];
+            for (let i = 0; i < list.length; i++) {
+                const to = list[i];
+                if (board[to] && (board[to] >> 3) !== side) out[n++] = to;
+            }
+            break;
+        }
+        case ELEPHANT: {
+            const list = ELEPHANT_MOVES[from];
+            for (let i = 0; i < list.length; i++) {
+                const { eye, to } = list[i];
+                if (!board[to] || (board[to] >> 3) === side || board[eye]) continue;
+                if ((!hidden || hidden[from]) && (side === RED ? to < 45 : to >= 45)) continue;
+                out[n++] = to;
+            }
+            break;
+        }
+        case HORSE: {
+            const list = HORSE_MOVES[from];
+            for (let i = 0; i < list.length; i++) {
+                const { leg, to } = list[i];
+                if (board[to] && (board[to] >> 3) !== side && !board[leg]) out[n++] = to;
+            }
+            break;
+        }
+        case ROOK:
+        case CANNON: {
+            const cannon = (p & 7) === CANNON;
+            const rays = RAYS[from];
+            for (let d = 0; d < 4; d++) {
+                const ray = rays[d];
+                let i = 0;
+                while (i < ray.length && !board[ray[i]]) i++;
+                // 炮は、1つ目の駒を台にして、その先の駒を取る
+                if (cannon) {
+                    i++;
+                    while (i < ray.length && !board[ray[i]]) i++;
+                }
+                if (i < ray.length && (board[ray[i]] >> 3) !== side) out[n++] = ray[i];
+            }
+            break;
+        }
+        case PAWN: {
+            const r = rowOf(from);
+            const c = colOf(from);
+            const ahead = from + forwardStep(side);
+            if (ahead >= 0 && ahead < CELLS && board[ahead] && (board[ahead] >> 3) !== side) out[n++] = ahead;
+            if (crossedRiver(side, r)) {
+                if (c > 0 && board[from - 1] && (board[from - 1] >> 3) !== side) out[n++] = from - 1;
+                if (c < COLS - 1 && board[from + 1] && (board[from + 1] >> 3) !== side) out[n++] = from + 1;
+            }
+            break;
+        }
+        default:
+    }
+    return n;
+}
+
 // 九宮のマス（上の行から。[RED の側, BLACK の側]）。CPU の読みが何度も引くので、作り置きする
 const PALACE_CELLS = [[7, 8, 9], [0, 1, 2]].map(rows => rows.flatMap(r => [3, 4, 5].map(c => cellOf(r, c))));
 
