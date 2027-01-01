@@ -14,6 +14,7 @@ import { mountLevelNote } from './cpu-levels.js';
 
 mountLevelNote(globalThis.document?.querySelector?.('#level'));
 
+const CONFIRM_GUARD_MS = 450; // 確かめに替わった直後の、指やマウスの押し直しは受け付けない（キーボードと読み上げは通す）
 const DELAY = 650;
 
 export default class UI extends BaseUI {
@@ -47,20 +48,24 @@ export default class UI extends BaseUI {
         });
         $('shop').addEventListener('click', (e) => {
             const b = e.target.closest('button[data-size]');
-            if (b) this.confirmed({ type: 'buy', size: Number(b.dataset.size) });
+            if (b) this.confirmed({ type: 'buy', size: Number(b.dataset.size) }, e.detail);
         });
-        $('pass').addEventListener('click', () => {
+        $('pass').addEventListener('click', (e) => {
             // できる手が残っていなければ、確かめずに終える
             if (this.myTurn && !this.view.actions.some(a => a.type !== 'pass')) this.send({ type: 'pass' });
-            else this.confirmed({ type: 'pass' });
+            else this.confirmed({ type: 'pass' }, e.detail);
         });
     }
 
     // 最初の配置・仕入れ・番を終える：1回目は下見、同じものをもう一度押すと決まる
-    confirmed(command) {
+    confirmed(command, detail = 0) {
         if (!this.myTurn) return;
         const key = `${command.type}:${command.cell ?? command.size ?? ''}`;
-        if (this.pending?.key === key) return this.send(command);
+        if (this.pending?.key === key) {
+            if (detail > 0 && performance.now() < this.guardUntil) return;
+            return this.send(command);
+        }
+        this.guardUntil = performance.now() + CONFIRM_GUARD_MS;
         this.pending = { key, ...command };
         this.seeding = false;
         this.hint = [];
