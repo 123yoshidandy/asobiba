@@ -36,7 +36,7 @@ export const COMMAND_FIELDS = {
     pickup: [],
     collect: [],
     calm: [],
-    navigate: ['who', 'path'],
+    navigate: ['who', 'path', 'carry'],
     water: ['to'],
     give: ['to', 'card'],
     gear: ['card', 'at', 'carry'],
@@ -186,6 +186,16 @@ export default class Game {
         return adjacent(from, this.diagonal(seat)).filter(pos => this.canEnter(seat, pos));
     }
 
+    // 航海士が仲間 seat を、マス from から1マスぶん動かせる先。掘り出したトンネルどうしも1マスと数える
+    // carried：登山家が仲間を連れているとき（自分の手番のトンネルと同じく、連れてはトンネルを通れない）
+    navTargets(seat, from, carried = false) {
+        const out = this.stepTargets(seat, from);
+        const open = (t) => t && t.kind === 'tunnel' && t.revealed && t.sand < BLOCKED;
+        if (carried || !open(this.tileAt(from))) return out;
+        for (let pos = 0; pos < CELLS; pos++) if (pos !== from && !out.includes(pos) && open(this.tileAt(pos))) out.push(pos);
+        return out;
+    }
+
     // 砂を取り除ける・吹き飛ばせるマス（自分のマスと、となり。探検家は斜めも）
     reach(seat) {
         const pos = this.playerPos(seat);
@@ -332,9 +342,15 @@ export default class Game {
         const path = c.path;
         if (!Array.isArray(path) || path.length < 1 || path.length > 3 || !path.every(isPos)) return '動かす道が正しくありません';
         if (!this.canLeave(c.who)) return 'その仲間は砂に埋もれていて動けません';
+        const carried = c.carry !== undefined;
+        if (carried) {
+            if (q.role !== 'climber') return '仲間を連れて行けるのは登山家だけです';
+            const r = this.players[c.carry];
+            if (!isInt(c.carry) || !r || c.carry === c.who || r.tile !== q.tile) return '連れて行く仲間が正しくありません';
+        }
         let from = this.playerPos(c.who);
         for (const step of path) {
-            if (!adjacent(from, this.diagonal(c.who)).includes(step) || !this.canEnter(c.who, step)) return '通れない道です';
+            if (!this.navTargets(c.who, from, carried).includes(step)) return '通れない道です';
             from = step;
         }
         return null;
@@ -456,7 +472,9 @@ export default class Game {
             case 'navigate': {
                 const q = this.players[c.who];
                 q.tile = this.grid[c.path.at(-1)];
-                this.log(`${me.name}が${q.name}を${c.path.length}マス動かしました`);
+                const carried = c.carry !== undefined ? this.players[c.carry] : null;
+                if (carried) carried.tile = q.tile;
+                this.log(`${me.name}が${q.name}を${c.path.length}マス動かしました${carried ? `（${carried.name}も一緒）` : ''}`);
                 this.emit({ type: 'move', seat: c.who, to: c.path.at(-1) });
                 break;
             }

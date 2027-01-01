@@ -252,6 +252,35 @@ describe('役割', () => {
         expect(game.applyCommand(0, { type: 'navigate', who: 1, path: [4, 9, 14, 19] })).toBe(false);
     });
 
+    it('航海士は仲間をトンネル経由でも動かせる（1マスと数える）', () => {
+        const game = setup(['navigator', 'explorer']);
+        const a = placeKind(game, 'tunnel', 11);
+        const b = placeKind(game, 'tunnel', 0, t => t.id !== a.id);
+        moveTo(game, 1, 11);
+        expect(game.applyCommand(0, { type: 'navigate', who: 1, path: [0] })).toBe(false);
+        a.revealed = true;
+        b.revealed = true;
+        expect(game.applyCommand(0, { type: 'navigate', who: 1, path: [0, 1, 2, 3] })).toBe(false);
+        expect(game.applyCommand(0, { type: 'navigate', who: 1, path: [0, 1, 2] })).toBe(true);
+        expect(game.playerPos(1)).toBe(2);
+    });
+
+    it('航海士は登山家を動かすとき、同じタイルの1人を一緒に運べる（トンネルは通れない）', () => {
+        const game = setup(['navigator', 'climber', 'explorer']);
+        const a = placeKind(game, 'tunnel', 11);
+        const b = placeKind(game, 'tunnel', 0, t => t.id !== a.id);
+        a.revealed = true;
+        b.revealed = true;
+        game.players.forEach((_, i) => moveTo(game, i, 11));
+        expect(game.applyCommand(0, { type: 'navigate', who: 2, path: [6], carry: 1 })).toBe(false);
+        expect(game.applyCommand(0, { type: 'navigate', who: 1, path: [6], carry: 1 })).toBe(false);
+        expect(game.applyCommand(0, { type: 'navigate', who: 1, path: [0], carry: 2 })).toBe(false);
+        game.tileAt(6).sand = 3;
+        expect(game.applyCommand(0, { type: 'navigate', who: 1, path: [6], carry: 0 })).toBe(true);
+        expect([game.playerPos(0), game.playerPos(1), game.playerPos(2)]).toEqual([6, 6, 11]);
+        expect(game.commands.at(-1).command).toEqual({ type: 'navigate', who: 1, path: [6], carry: 0 });
+    });
+
     it('水運びは掘り出した井戸で水をくみ、となりの仲間にも渡せる', () => {
         const game = setup(['waterCarrier', 'navigator']);
         placeKind(game, 'water', 11).revealed = true;

@@ -265,7 +265,12 @@ function tasks(game, seat, route) {
     if (me.role === 'navigator' && found === PARTS.length && pad && pad.revealed) {
         game.players.forEach(q => {
             if (q.id === seat || q.tile === pad.id) return;
-            const path = shortPath(game, q.id, game.posOf(pad.id), 3);
+            const goal = game.posOf(pad.id);
+            // 登山家なら、同じタイルの仲間も一緒に運ぶ（2人ぶんなので少し高く見る）
+            const mate = q.role === 'climber' ? game.players.find(r => r.id !== q.id && r.tile === q.tile) : undefined;
+            const together = mate && shortPath(game, q.id, goal, 3, true);
+            if (together) list.push({ kind: 'navigate', pos: route.start, value: 110, cost: 1, final: { type: 'navigate', who: q.id, path: together, carry: mate.id }, here: true });
+            const path = shortPath(game, q.id, goal, 3);
             if (path) list.push({ kind: 'navigate', pos: route.start, value: 100, cost: 1, final: { type: 'navigate', who: q.id, path }, here: true });
         });
     }
@@ -297,15 +302,15 @@ function shelterDistances(game, seat, tunnels) {
     return dist;
 }
 
-// 仲間 seat を、移動の決まりで target まで limit マス以内で運ぶ道（なければ null）
-function shortPath(game, seat, target, limit) {
+// 仲間 seat を、移動の決まりで target まで limit マス以内で運ぶ道（なければ null）。carried：仲間を連れる
+function shortPath(game, seat, target, limit, carried = false) {
     if (!game.canLeave(seat)) return null;
     const start = game.playerPos(seat);
     const prev = new Map([[start, -1]]);
     let frontier = [start];
     for (let d = 0; d < limit && frontier.length; d++) {
         const next = [];
-        frontier.forEach(u => game.stepTargets(seat, u).forEach(p => {
+        frontier.forEach(u => game.navTargets(seat, u, carried).forEach(p => {
             if (prev.has(p)) return;
             prev.set(p, u);
             next.push(p);

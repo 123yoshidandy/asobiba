@@ -120,19 +120,23 @@ const reachOf = (v, seat) => {
 };
 const isTunnel = (c) => c && c.revealed && c.kind === 'tunnel' && c.sand < BLOCKED;
 
-// 仲間 seat が、移動の決まりで limit マス以内に行けるマスと、その道
-function pathsWithin(v, seat, limit) {
+// 仲間 seat が、移動の決まりで limit マス以内に行けるマスと、その道。掘り出したトンネルどうしも1マス（仲間を連れるときは通れない）
+function pathsWithin(v, seat, limit, carried = false) {
     const start = posOfSeat(v, seat);
     const prev = new Map([[start, -1]]);
     if (!canLeave(v, seat)) return new Map();
     let frontier = [start];
     for (let d = 0; d < limit && frontier.length; d++) {
         const next = [];
-        frontier.forEach(u => adjacent(u, isDiag(v, seat)).forEach(p => {
-            if (prev.has(p) || !canEnter(v, seat, p)) return;
-            prev.set(p, u);
-            next.push(p);
-        }));
+        frontier.forEach(u => {
+            const steps = adjacent(u, isDiag(v, seat)).filter(p => canEnter(v, seat, p));
+            if (!carried && isTunnel(cellAt(v, u))) v.cells.forEach((c, p) => { if (isTunnel(c)) steps.push(p); });
+            steps.forEach(p => {
+                if (prev.has(p)) return;
+                prev.set(p, u);
+                next.push(p);
+            });
+        });
         frontier = next;
     }
     const paths = new Map();
@@ -710,20 +714,34 @@ export default class UI {
             items: others.map(q => ({
                 label: `${q.name}（${ROLE_BY_KEY[q.role].name}）`,
                 run: () => {
-                    const paths = pathsWithin(this.view, q.id, 3);
-                    if (!paths.size) {
-                        music.play('error');
-                        this.toast(`${q.name}は動けません`);
-                        return;
-                    }
-                    this.setPick({
-                        text: `${q.name}を動かす先`,
-                        cells: [...paths.keys()],
-                        onPick: (pos) => this.send(seat, { type: 'navigate', who: q.id, path: paths.get(pos) })
+                    const mates = q.role === 'climber' ? this.view.players.filter(r => r.id !== q.id && r.pos === q.pos) : [];
+                    if (!mates.length) return this.pickNavigate(q);
+                    this.openSheet({
+                        kind: 'carry',
+                        title: '一緒に連れて行く仲間',
+                        items: [{ label: `${q.name}だけ動かす`, primary: true, run: () => this.pickNavigate(q) },
+                            ...mates.map(r => ({ label: `${r.name}を連れて動かす`, run: () => this.pickNavigate(q, r) }))],
+                        close: 'やめる'
                     });
                 }
             })),
             close: 'やめる'
+        });
+    }
+
+    // 航海士が動かす先を選ぶ。mate は登山家が連れて行く仲間
+    pickNavigate(q, mate = null) {
+        const seat = this.view.current;
+        const paths = pathsWithin(this.view, q.id, 3, !!mate);
+        if (!paths.size) {
+            music.play('error');
+            this.toast(`${q.name}は動けません`);
+            return;
+        }
+        this.setPick({
+            text: mate ? `${q.name}と${mate.name}を動かす先` : `${q.name}を動かす先`,
+            cells: [...paths.keys()],
+            onPick: (pos) => this.send(seat, { type: 'navigate', who: q.id, path: paths.get(pos), ...(mate ? { carry: mate.id } : {}) })
         });
     }
 
@@ -827,7 +845,7 @@ export default class UI {
             case 'pickup': return '部品を拾う';
             case 'collect': return '井戸で水をくむ';
             case 'calm': return '嵐を静める';
-            case 'navigate': return `${v.players[c.who].name}を動かす`;
+            case 'navigate': return `${v.players[c.who].name}を動かす${c.carry !== undefined ? `（${v.players[c.carry].name}も一緒）` : ''}`;
             case 'water': return `${v.players[c.to].name}に水を渡す`;
             case 'give': return '装備を渡す';
             case 'gear': return `${GEAR_BY_KEY[v.players[seat].gear.find(g => g.card === c.card)?.kind]?.name ?? '装備'}を使う`;

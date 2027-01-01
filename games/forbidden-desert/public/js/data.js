@@ -55,7 +55,7 @@ export const ROLES = [
     { key: 'climber', name: '登山家', water: 3, color: '#7a5c3e', text: 'ふさがったタイルにも出入りできる。移動のとき、同じタイルの仲間を1人連れて行ける。同じタイルにいる仲間も、ふさがったタイルから出られる' },
     { key: 'explorer', name: '探検家', water: 4, color: '#3d8c5a', text: '移動・砂の除去・砂の吹き飛ばしを、斜めにもできる' },
     { key: 'meteorologist', name: '気象学者', water: 4, color: '#5a6fc8', text: '1行動で、手番の終わりに引く嵐のカードを1枚減らせる' },
-    { key: 'navigator', name: '航海士', water: 4, color: '#c8a23d', text: '1行動で、ほかの仲間1人を3マスまで動かせる（その仲間の移動の決まりで）' },
+    { key: 'navigator', name: '航海士', water: 4, color: '#c8a23d', text: '1行動で、ほかの仲間1人を3マスまで動かせる（その仲間の移動の決まりで。トンネルどうしも1マス）。登山家を動かすときは、同じタイルの1人を連れて行ける（連れるときはトンネルを通れない）' },
     { key: 'waterCarrier', name: '水運び', water: 5, color: '#3d8fc8', text: '掘り出した井戸で、1行動で水を2つくめる。となりのタイルの仲間にも水を渡せる' }
 ];
 export const ROLE_BY_KEY = Object.fromEntries(ROLES.map(r => [r.key, r]));
