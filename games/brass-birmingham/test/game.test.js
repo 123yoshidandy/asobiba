@@ -390,3 +390,52 @@ describe('変な値の操作（産業・つながりの名前）', () => {
         expect(snapshot(game)).toBe(before);
     });
 });
+
+describe('決まりの版（支払いと場所のワイルド）', () => {
+    // 持ち金 £1。製鉄所（£5）は、市場へ移す鉄の売上を当てにしないと払えない
+    const ironSetup = (game) => {
+        const [card] = setTurn(game, 0, [locCard('coalbrookdale'), indCard('cotton')]);
+        place(game, { 'coalbrookdale:2': { owner: 1, industry: 'coal', level: 1, cubes: 2 } });
+        game.state.ironMarket = 0;
+        game.state.players[0].money = 1;
+        return { type: 'build', card: card.id, slot: 'coalbrookdale:1', industry: 'iron' };
+    };
+    const farm = (game, card) => {
+        setTurn(game, 0, [card, indCard('cotton')]);
+        return { type: 'build', card: card.id, slot: 'farm1:0', industry: 'brewery' };
+    };
+    const wildLoc = { id: 'wl', kind: 'wildLoc' };
+    const old = () => new Game(players(3), { seed: 1, rules: 1 });
+
+    it('支払いは、市場の売上を受け取る前に払い切る', () => {
+        const game = makeGame();
+        const command = ironSetup(game);
+        const before = snapshot(game);
+        expect(game.applyCommand(0, command)).toBe(false);
+        expect(game.lastError).toBe('お金が足りません');
+        expect(snapshot(game)).toBe(before);
+        game.state.players[0].money = 5;
+        apply(game, 0, command);
+        expect(game.state.players[0].money).toBeGreaterThan(0);
+    });
+
+    it('場所のワイルドは農場に使えない。産業のカードと産業のワイルドは使える', () => {
+        const game = makeGame();
+        expect(game.applyCommand(0, farm(game, wildLoc))).toBe(false);
+        expect(game.applyCommand(0, farm(game, { id: 'wi', kind: 'wildInd' }))).toBe(true);
+        const other = makeGame();
+        expect(other.applyCommand(0, farm(other, indCard('brewery')))).toBe(true);
+    });
+
+    it('版のない記録は、前の決まりのまま再生して続けられる', () => {
+        const a = old();
+        apply(a, 0, ironSetup(a));
+        const b = old();
+        apply(b, 0, farm(b, wildLoc));
+        const fresh = makeGame();
+        expect(fresh.persist().options).toEqual({ seed: 1, rules: 2 });
+        const replayed = Game.replay(players(3), { seed: 1 }, []);
+        expect(replayed.persist().options).toEqual({ seed: 1 });
+        expect(replayed.state.rules).toBeUndefined();
+    });
+});

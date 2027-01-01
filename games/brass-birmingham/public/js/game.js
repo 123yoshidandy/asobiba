@@ -14,6 +14,9 @@ export { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS };
 
 const MAX_LOGS = 400;
 
+// 決まりの版。2 から、建設の支払いに市場の売上を当てにできず、場所のワイルドは農場に使えない。版のない保存・部屋は 1 で再現する
+export const RULES = 2;
+
 // 記録する項目だけを残す（オンラインで余計なものを送られても、記録が膨らまないように）
 function sanitize(command) {
     const fields = COMMAND_FIELDS[command.type];
@@ -32,14 +35,15 @@ function sanitize(command) {
 }
 
 export default class Game {
-    // players: [{ name, isCPU }]、options: { seed }
+    // players: [{ name, isCPU }]、options: { seed, rules }
     constructor(players, options = {}) {
         if (!Array.isArray(players) || players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) {
             throw new Error(`人数は ${MIN_PLAYERS}〜${MAX_PLAYERS} 人です`);
         }
         this.setup = players.map(p => ({ name: String(p.name ?? ''), isCPU: !!p.isCPU }));
-        this.options = { seed: (options.seed ?? createSeed()) >>> 0 };
-        this.state = createState(this.setup, this.options.seed);
+        const rules = options.rules ?? RULES;
+        this.options = { seed: (options.seed ?? createSeed()) >>> 0, ...(rules >= 2 ? { rules } : {}) };
+        this.state = createState(this.setup, this.options.seed, rules);
         this.commands = [];
         this.logs = [];
         this.seq = 0;
@@ -48,7 +52,7 @@ export default class Game {
     }
 
     static replay(players, options, commands) {
-        const game = new Game(players, options);
+        const game = new Game(players, { ...options, rules: options.rules ?? 1 });
         for (const { seat, command } of commands) {
             if (!game.applyCommand(seat, command)) throw new Error(`記録を再現できません：${game.lastError}`);
         }

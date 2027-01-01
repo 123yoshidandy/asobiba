@@ -133,9 +133,11 @@ export function buildDeck(numPlayers) {
 export const WILD_LOC = { id: 'wl', kind: 'wildLoc' };
 export const WILD_IND = { id: 'wi', kind: 'wildInd' };
 
-export function createState(players, seed) {
+// rules：決まりの版（2 以上のときだけ state.rules に持つ）
+export function createState(players, seed, rules = 1) {
     const numPlayers = players.length;
     const state = {
+        ...(rules >= 2 ? { rules } : {}),
         numPlayers,
         rng: seed >>> 0,
         era: 'canal',
@@ -290,7 +292,8 @@ const handCard = (player, id) => player.hand.find(c => c.id === id) ?? fail('そ
 
 export function canBuildWithCard(state, seat, card, loc, industry, net) {
     if (card.kind === 'loc') return card.loc === loc;
-    if (card.kind === 'wildLoc') return true;
+    // 場所のワイルドは、農場の醸造所には使えない
+    if (card.kind === 'wildLoc') return !(state.rules >= 2 && LOCATIONS[loc].farm);
     const inNet = inNetwork(state, seat, loc, net);
     if (card.kind === 'ind') return card.industries.includes(industry) && inNet;
     return inNet; // wildInd
@@ -343,6 +346,8 @@ function doBuild(state, seat, { card, slot, industry }, out) {
     pay(state, seat, td.cost);
     takeCoal(state, seat, [loc], td.coal, out);
     takeIron(state, seat, td.iron, out);
+    // タイルを置く前に払い切る（市場へ移した分のお金は、置いたあとで受け取る）
+    if (state.rules >= 2 && player.money < 0) fail('お金が足りません');
     player.mat[industry][level - 1]--;
     const replaced = state.board[slot];
     const resource = INDUSTRIES[industry].resource;
