@@ -41,7 +41,18 @@ export const LINES = (() => {
 
 export const createState = () => ({ cells: Array(SIZE * SIZE).fill(0), turn: 1, winner: 0, reason: null });
 
-export const winningLine = (state, mark) => LINES.find(line => line.every(pt => state.cells[pt] === mark)) ?? null;
+// 勝ちの判定と点は CPU の読みが何度も呼ぶので、線のマスを1つの並びにしておく
+const LINE_CELLS = Uint8Array.from(LINES.flat());
+const EDGES = [...new Set(PUSHES.map(c => c.from))];
+
+export function winningLine(state, mark) {
+    const { cells } = state;
+    for (let k = 0; k < LINE_CELLS.length; k += SIZE) {
+        if (cells[LINE_CELLS[k]] === mark && cells[LINE_CELLS[k + 1]] === mark && cells[LINE_CELLS[k + 2]] === mark
+            && cells[LINE_CELLS[k + 3]] === mark && cells[LINE_CELLS[k + 4]] === mark) return LINES[k / SIZE];
+    }
+    return null;
+}
 
 const canTake = (state, pt) => state.cells[pt] === 0 || state.cells[pt] === state.turn;
 
@@ -59,9 +70,8 @@ export function applyTo(state, { from, to }) {
     const { turn } = state;
     const cells = state.cells.slice();
     // to から from へ向かって、駒を1つずつずらす
-    const [fx, fy] = xy(from);
-    const [tx, ty] = xy(to);
-    const step = fy === ty ? Math.sign(tx - fx) : Math.sign(ty - fy) * SIZE;
+    const across = Math.floor(from / SIZE) === Math.floor(to / SIZE);
+    const step = (to > from ? 1 : -1) * (across ? 1 : SIZE);
     for (let pt = from; pt !== to; pt += step) cells[pt] = cells[pt + step];
     cells[to] = turn;
     const next = { cells, turn: 3 - turn, winner: 0, reason: null };
@@ -71,7 +81,7 @@ export function applyTo(state, { from, to }) {
     } else if (winningLine(next, turn)) {
         next.winner = turn;
         next.reason = 'line';
-    } else if (!legalCommands(next).length) {
+    } else if (!EDGES.some(pt => canTake(next, pt))) {
         next.winner = turn;
         next.reason = 'blocked';
     }
@@ -86,18 +96,22 @@ export const describe = (state, { from, to }) => `${ptName(from)}を抜いて${p
 const WEIGHT = [0, 1, 6, 28, 120, 0];
 
 export function evaluate(state, color) {
+    const { cells } = state;
     let score = 0;
-    for (const line of LINES) {
+    for (let k = 0; k < LINE_CELLS.length; k += SIZE) {
         let mine = 0;
         let theirs = 0;
-        for (const pt of line) {
-            const v = state.cells[pt];
+        for (let i = k; i < k + SIZE; i++) {
+            const v = cells[LINE_CELLS[i]];
             if (v === color) mine++;
             else if (v) theirs++;
         }
         if (!theirs) score += WEIGHT[mine];
         else if (!mine) score -= WEIGHT[theirs];
     }
-    for (const v of state.cells) if (v) score += v === color ? 2 : -2;
+    for (let pt = 0; pt < cells.length; pt++) {
+        const v = cells[pt];
+        if (v) score += v === color ? 2 : -2;
+    }
     return score;
 }
