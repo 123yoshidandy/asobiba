@@ -343,7 +343,12 @@ function randomDecide(view, seat, random) {
             if (view.deckCount > 0) options.push({ type: 'drawDeck' }, { type: 'drawDeck' });
             return options.length ? pick(options) : { type: 'drawDeck' };
         }
-        case 'keep': return { type: 'keep', card: pick(view.drawn), pile: pick([0, 1]) };
+        case 'keep': {
+            const card = pick(view.drawn);
+            const pile = pick([0, 1]);
+            const empty = [0, 1].filter(i => view.discards[i].count === 0);
+            return { type: 'keep', card, pile: empty.length === 1 ? empty[0] : pile };   // 空の山があれば、そこにしか置けない
+        }
         case 'crab':
             if (view.crab.pile === null) {
                 const piles = [0, 1].filter(i => view.discards[i].count > 0);

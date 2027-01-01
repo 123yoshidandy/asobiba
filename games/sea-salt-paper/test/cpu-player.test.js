@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { runCpuStep, chooseCpuCommand, isCpuTurn, simpleCommands, normalizeLevel, SEARCH } from '../public/js/cpu-player.js';
+import { runCpuStep, chooseCpuCommand, isCpuTurn, simpleCommands, normalizeLevel, decide, PROFILES, SEARCH } from '../public/js/cpu-player.js';
+import { createGameView } from '../public/js/game-view.js';
 import { createRandom } from '../public/js/random.js';
 import { players, snapshot, pick } from './helpers.js';
 import { runMatches } from '../scripts/cpu-match.mjs';
@@ -113,6 +114,19 @@ describe('CPU', () => {
                     + game.players.reduce((s, p) => s + p.hand.length + p.duos.flat().length, 0);
                 expect(total).toBe(58);
             }
+        }
+    });
+});
+
+describe('やさしい CPU の、残りを置く山', () => {
+    it('片方の山が空なら、空の山に置く', () => {
+        for (const [empty, roll] of [[0, 0.99], [1, 0.2]]) {
+            const game = new Game([{ name: 'A', isCPU: true, cpuLevel: 'easy' }, { name: 'B', isCPU: true }], { seed: 1, startPlayer: 0 });
+            game.applyCommand(0, { type: 'drawDeck' });
+            game.discards[empty] = [];
+            const command = decide(createGameView(game, 0), 0, () => roll, PROFILES.easy);
+            expect(command.pile).toBe(empty);
+            expect(game.applyCommand(0, command)).toBe(true);
         }
     });
 });
