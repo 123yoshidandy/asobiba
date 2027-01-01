@@ -630,3 +630,11 @@ button:disabled { cursor: default; }
     .stat b { margin-right: 1px; }
     .stat.lvl { padding: 3px 0; }
 }
+
+/* 小さい縦画面（320x568）：四隅の人の欄の名前と、村の長い名前が切れないように詰める */
+@media (max-width: 360px) and (orientation: portrait) {
+    .monk-panel { padding-left: 1px; padding-right: 1px; }
+    .mp-head { gap: 1px; }
+    .mp-head .monk-svg { width: 14px; height: 14px; }
+    .board .tile .t-name { letter-spacing: -.1em; }
+}
