@@ -434,8 +434,8 @@ dialog.sheet::backdrop { background: rgba(6, 9, 14, .6); }
     #screen-title .title-inner > .title-links { grid-column: 2; grid-row: 7; margin: 0; }
 }
 
-/* 高さの低い横持ち（568x320）：左に盤、右に目標・人の欄・操作。手数の20個は7列3段にして、押す所を44px以上にする */
-@media (orientation: landscape) and (max-height: 340px) {
+/* 低い横持ち（568x320・667x375・844x390）：左に盤、右に目標・人の欄・操作。手数の20個は7列3段にして、押す所を44px以上にする */
+@media (orientation: landscape) and (max-height: 400px) {
     #topbar .icon-btn { width: 44px; height: 44px; }
     #play { --board: 244px; display: grid; grid-template-columns: var(--board) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 3px 4px; align-items: start; padding: 0 3px 3px; }
     #play > .board-wrap { grid-column: 1; grid-row: 1 / -1; align-self: center; }
@@ -454,4 +454,15 @@ dialog.sheet::backdrop { background: rgba(6, 9, 14, .6); }
     .controls:has(> .numpad) .controls-note { grid-column: 1 / -1; grid-row: 3; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .numpad .num { min-height: 44px; }
     .controls-note.big { padding-top: 6px; }
+}
+
+/* 667x375・844x390：盤を高さいっぱいにし、人の欄は2列で名前を上の段に出す。収まらないときは操作の欄の中で送る */
+@media (orientation: landscape) and (min-height: 341px) and (max-height: 400px) {
+    #play { --board: min(calc(100dvh - 50px - env(safe-area-inset-bottom)), 50vw); column-gap: 8px; }
+    #play > .status { min-height: 36px; }
+    #side .players { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); flex: 0 0 auto; }
+    #side .player { flex-wrap: wrap; align-content: center; min-height: 36px; padding: 1px 6px; line-height: 1.2; }
+    #side .player .pname { flex: 1 1 100%; }
+    #side .player .bid, .trial-count { white-space: nowrap; }
+    #side .controls { overflow-y: auto; touch-action: pan-y; }
 }
