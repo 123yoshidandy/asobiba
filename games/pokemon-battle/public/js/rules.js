@@ -48,6 +48,24 @@ export const isAttack = (moveId) => MOVES[moveId].cat !== 'st';
 // まもるは、続けて使えない
 export const selfUsable = (s, u, moveId) => isSelfMove(moveId) && !(MOVES[moveId].protect && u.protectRound > 0 && u.protectRound >= s.round - 1);
 
+// 能力の段階の上限（すばやさは移動に効くので狭い）
+export const stageLimit = (k) => (k === 'spe' ? 2 : 6);
+
+// 使っても何も変わらない回復技・積み技の理由。効くなら null（使うことはできる）
+export function wastedReason(u, moveId) {
+    const { heal, boost } = MOVES[moveId];
+    if (!heal && !boost) return null;
+    const full = u.hp >= u.maxHp;
+    const maxed = !!boost && Object.entries(boost).every(([k, n]) => u.stages[k] * Math.sign(n) >= stageLimit(k));
+    if ((heal && !full) || (boost && !maxed)) return null;
+    // 能力が上限でも、使うとこのフェイズの終わりに戻らない
+    if (!heal) return '能力は上限。戻るのは防げる';
+    return boost ? 'HPも能力も上限' : 'HPは満タンなので、効かない';
+}
+
+// シンクロで、かけた側にも同じ状態異常がかかるか
+export const syncsBack = (t, by, status) => t.ability === 'synchronize' && !by.fainted && canInflict(by, status);
+
 // 状態異常がかからない相手か（でんじはは、じめんにも効かない）
 export function immuneTo(types, status, moveId = null) {
     if (moveId === 'thunderwave' && types.includes('ground')) return true;
@@ -102,6 +120,7 @@ export function forecast(s, seat, i, m, target) {
         ko: !isAttack(moveId) ? null : low.damage >= t.hp ? 'sure' : high >= t.hp ? 'maybe' : null,
         guarded: !!t.guard,
         ...statusBlock(t, moveId),
+        ...(ver >= 3 ? syncNote(u, t, moveId) : {}),
         ...(noExtra ? { extra: false } : {})
     };
 }
@@ -113,6 +132,13 @@ function statusBlock(t, moveId) {
     if (t.status) return { blocked: '相手はもう状態異常なので、効かない' };
     if (immuneTo(t.types, status, moveId)) return { blocked: 'このタイプの相手には効かない' };
     return t.item === 'lum' && !t.itemUsed ? { blocked: '相手のラムのみで、すぐ治る' } : {};
+}
+
+// 状態異常の技がシンクロで返るときの見込み
+function syncNote(u, t, moveId) {
+    const { status } = MOVES[moveId];
+    if (!status || t.guard || !canInflict(t, status, moveId) || !syncsBack(t, u, status)) return {};
+    return { mirror: status, ...(u.item === 'lum' && !u.itemUsed ? { mirrorCured: true } : {}) };
 }
 
 // 動けるマス（自分のマスを含む）。味方は通り抜けられるが、止まれない。敵と岩は通れない

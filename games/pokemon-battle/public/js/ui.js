@@ -10,7 +10,7 @@ import {
     W, H, TYPES, MOVES, SPECIES, SPECIES_IDS, CONDITIONS2, ACTIONS5, MAX_RULES, MOVE_SLOTS2, TEAM_SIZE,
     TERRAINS, RULES_VERSION, poolOf, statsOf, moveRangeOf
 } from './data.js';
-import { reachable, targetsFrom, key, dist, rangeOf, movOf, terrainAt, forecast, isSelfMove, selfUsable, verOf } from './rules.js';
+import { reachable, targetsFrom, key, dist, rangeOf, movOf, terrainAt, forecast, isSelfMove, selfUsable, verOf, wastedReason } from './rules.js';
 import { effectText, moveNumbers, forecastText, conditionText, traitText, unitMarks, judgeText, hpShares } from './describe.js';
 import { ABILITIES, ABILITY_OF, ITEMS } from './traits.js';
 import { planAttack, rivalAttacks } from './game-view.js';
@@ -1429,7 +1429,7 @@ export default class UI {
                 <h3>技（${MOVE_SLOTS2}つ。外してから選ぶ）</h3><div class="moves">${moves}</div>
                 <h3>持ち物</h3><div class="moves">${items}</div>
                 <h3>戦術ルール（上から順に評価）</h3><div class="rules">${rules}</div>
-                <p class="ucond">「${ACTIONS5.ko}」「${ACTIONS5.weakness}」は、狙える敵がいなければ次の行に進みます。</p>`,
+                <p class="ucond">「${ACTIONS5.ko}」「${ACTIONS5.weakness}」は、狙える敵がいなければ次の行に進みます。条件の「たおせる」は当たれば必ず、行動の「たおせる」は見込みの真ん中で判断します。</p>`,
             items: [
                 { label: '決定', primary: true, run: () => this.commitSlot() },
                 { label: 'やめる', run: () => this.closeSheet() }
@@ -1957,7 +1957,8 @@ export default class UI {
                 info = `<p class="status aim">${MOVES[moveId].name} → ${t.name}（HP ${t.hp}）。もう一度押すと決定</p>`
                     + lines.map(line => `<p class="forecast">${line}</p>`).join('');
             } else if (self) {
-                info = unitInfo(u, true) + `<p class="status aim">${MOVES[chosen].name}：${effectText(chosen, u)}</p>`;
+                const wasted = wastedReason(u, chosen);
+                info = unitInfo(u, true) + `<p class="status aim">${MOVES[chosen].name}：${wasted || effectText(chosen, u)}</p>`;
             } else {
                 const land = terrainAt(v, this.sel.to);
                 info = unitInfo(u, true) + (chosen ? `<p class="ucond">${effectText(chosen, u) || '追加効果なし'}</p>` : condition(u))

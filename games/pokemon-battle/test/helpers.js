@@ -33,3 +33,12 @@ export const snapshot = (game) => JSON.stringify({
     sides: game.sides, teams: game.teams, current: game.current, round: game.round, phase: game.phase,
     result: game.result, commands: game.commands, logs: game.logs
 });
+
+// 版を増やす前の結果と比べるとき用に、あとから足した「能力が戻った」の行だけを記録に残さない
+export function muteFaded(game) {
+    const log = game.log;
+    game.log = function (text, ...rest) {
+        if (!/の能力が戻った$/.test(text)) log.call(this, text, ...rest);
+    };
+    return game;
+}

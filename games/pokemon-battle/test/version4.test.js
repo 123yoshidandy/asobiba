@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
+import { muteFaded } from './helpers.js';
 import { chooseCommand } from '../public/js/cpu-player.js';
 import { tieKey, key } from '../public/js/rules.js';
 import { strike } from '../public/js/traits.js';
@@ -45,7 +46,7 @@ const BEFORE = {
 };
 
 function digest(rules, seed, level) {
-    const game = new Game([{ name: 'A', isCPU: true }, { name: 'B', isCPU: true }], { seed, rules, level });
+    const game = muteFaded(new Game([{ name: 'A', isCPU: true }, { name: 'B', isCPU: true }], { seed, rules, level }));
     for (let n = 0; n < 1000 && !game.isOver(); n++) {
         const seat = game.actors()[0];
         if (!game.applyCommand(seat, chooseCommand(game, seat))) throw new Error(game.lastError);

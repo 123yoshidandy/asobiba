@@ -31,7 +31,7 @@ import {
 } from './data.js';
 import { calcDamage, ROLL_MIN, ROLL_MAX } from './damage.js';
 import { ABILITIES, ABILITY_OF, ITEMS, strike, accuracyOf, effectChance } from './traits.js';
-import { reachable, key, dist, unitsOf, planTactics, hpScore, alive, rangeOf, isSelfMove, selfUsable, canInflict } from './rules.js';
+import { reachable, key, dist, unitsOf, planTactics, hpScore, alive, rangeOf, isSelfMove, selfUsable, canInflict, stageLimit, syncsBack } from './rules.js';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 2;
@@ -352,7 +352,7 @@ export default class Game {
     changeStages(u, boost) {
         const texts = [];
         for (const [k, n] of Object.entries(boost)) {
-            const limit = k === 'spe' ? 2 : 6;
+            const limit = stageLimit(k);
             const next = Math.max(-limit, Math.min(limit, u.stages[k] + n));
             if (next === u.stages[k]) continue;
             u.stages[k] = next;
@@ -368,7 +368,7 @@ export default class Game {
         t.status = status;
         t.toxic = 0;
         t.frozen = 0;
-        if (by && t.ability === 'synchronize' && !by.fainted && this.inflict(by, status, null, notes)) {
+        if (by && syncsBack(t, by, status) && this.inflict(by, status, null, notes)) {
             notes.push(`${t.name} の${ABILITIES.synchronize.name}で ${by.name} も ${STATUSES[status].name}`);
         }
         if (t.item === 'lum' && !t.itemUsed) {
@@ -541,10 +541,15 @@ export default class Game {
 
     // 版2：フェイズの終わりに、能力の変化が1段階ずつ元に戻る（このフェイズに自分で上げたばかりなら、まだ戻らない）
     fadeStages(seat) {
+        const back = [];
         this.sides[seat].units.forEach(u => {
-            if (!u.fresh) for (const k of Object.keys(u.stages)) u.stages[k] -= Math.sign(u.stages[k]);
+            if (!u.fresh) {
+                if (!u.fainted && Object.values(u.stages).some(n => n !== 0)) back.push(u.name);
+                for (const k of Object.keys(u.stages)) u.stages[k] -= Math.sign(u.stages[k]);
+            }
             u.fresh = false;
         });
+        if (back.length) this.log(`${back.join('・')} の能力が戻った`, seat);
     }
 
     // 版2：フェイズの始め。まもるを解き、こおりとまひで動けないポケモンは行動ずみにする

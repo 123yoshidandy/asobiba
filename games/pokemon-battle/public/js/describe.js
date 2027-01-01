@@ -45,7 +45,11 @@ const effLabel = (eff) => (eff === 0 ? 'こうかなし' : eff > 1 ? `ばつぐ�
 // 攻撃の前の見込み（rules.js の forecast）を、2行の文にする
 export function forecastText(moveId, f, user) {
     if (f.guarded) return ['相手はまもっている（効かない）'];
-    if (MOVES[moveId].cat === 'st') return f.blocked ? [f.blocked] : [`命中${f.acc}%`, effectText(moveId)];
+    if (MOVES[moveId].cat === 'st') {
+        const text = f.blocked ? [f.blocked] : [`命中${f.acc}%`, effectText(moveId)];
+        if (f.mirror) text[text.length - 1] += `・自分も${STATUSES[f.mirror].name}になる${f.mirrorCured ? '（ラムのみですぐ治る）' : ''}`;
+        return text;
+    }
     const ko = f.ko === 'sure' ? '当たればたおせる' : f.ko === 'maybe' ? '乱数しだいでたおせる' : 'たおせない';
     const first = [`予想 ${f.low}〜${f.high}`, `命中${f.acc}%`, effLabel(f.eff), ...(f.stab ? ['タイプ一致'] : [])].join('・');
     const effect = EFFECTS[moveId]?.sure || f.extra === false ? '' : effectText(moveId, user);

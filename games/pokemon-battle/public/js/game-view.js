@@ -41,6 +41,9 @@ export function createGameView(game, seat, { since = 0 } = {}) {
     };
 }
 
+// フェイズの終わりに能力が戻った行
+const FADED = /の能力が戻った$/;
+
 // 自分が最後に何かしたあとの、相手の攻撃の行（古いビューの行には unit・target がないので出ない）
 // 相手のルールの番号は出さない
 export function rivalAttacks(view) {
@@ -48,7 +51,7 @@ export function rivalAttacks(view) {
     for (let i = view.logs.length - 1; i >= 0; i--) {
         const log = view.logs[i];
         if (log.text.startsWith('ターン ') || log.seat === null) continue;
-        if (log.target === undefined && PHASE_START.test(log.text)) continue;
+        if (log.target === undefined && (PHASE_START.test(log.text) || FADED.test(log.text))) continue;
         if (log.seat === view.you) break;
         if (log.target !== undefined) lines.push({ unit: log.unit, target: log.target, text: log.text.replace(RULE_TAG, '') });
     }
