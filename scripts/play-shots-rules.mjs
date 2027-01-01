@@ -290,7 +290,23 @@ const behindSave = () => ({
     tick: 1760, names: ['やさしい', 'つよい'], level: 'offense'
 });
 
+// スピリット・アイランド：idle は自分に使える力がなく、ほかの精霊を待つところ。four は4人で遅い力を使うところ（ほかの席も人にして、勝手に進まないようにする）
+const SPIRIT_SAVES = {
+    idle: { seed: 2, spirits: ["river","earth"], commands: [[1,"growth",{"option":1}],[1,"deck",{"deck":"minor"}],[1,"pick",{"card":"omen"}],[1,"presence",{"track":"energy","land":15}],[1,"play",{"cards":["guard"]}],[0,"growth",{"option":1}],[0,"presence",{"track":"energy","land":4}],[0,"presence",{"track":"cards","land":7}],[0,"play",{"cards":["flash","bounty"]}],[0,"power",{"power":"c:flash","land":4}],[1,"power",{"power":"c:guard","land":12}],[0,"power",{"power":"i:flooding","land":7,"dest":4}],[0,"power",{"power":"c:bounty","land":4}],[1,"growth",{"option":1}],[1,"deck",{"deck":"minor"}],[1,"pick",{"card":"howl"}],[1,"presence",{"track":"cards","land":15}],[1,"play",{"cards":["stillness","howl"]}],[0,"growth",{"option":0}],[0,"deck",{"deck":"minor"}],[0,"pick",{"card":"sink"}],[0,"play",{"cards":["bounty","sink"]}]] },
+    four: { seed: 3, spirits: ["river","earth","lightning","shadows"], commands: [[3,"growth",{"option":1}],[3,"deck",{"deck":"minor"}],[3,"pick",{"card":"tongue"}],[3,"presence",{"track":"cards","land":27}],[3,"play",{"cards":["concealing"]}],[2,"growth",{"option":1}],[2,"presence",{"track":"energy","land":20}],[2,"presence",{"track":"energy","land":19}],[2,"play",{"cards":["shatter"]}],[1,"growth",{"option":1}],[1,"deck",{"deck":"minor"}],[1,"pick",{"card":"tremor"}],[1,"presence",{"track":"energy","land":15}],[1,"play",{"cards":["tremor"]}],[0,"growth",{"option":1}],[0,"presence",{"track":"energy","land":5}],[0,"presence",{"track":"cards","land":19}],[0,"play",{"cards":["vigor","bounty"]}],[3,"power",{"power":"c:concealing","land":27}],[2,"power",{"power":"c:shatter","land":31}],[1,"power",{"power":"c:tremor","land":12}],[0,"power",{"power":"c:vigor","spirit":2}],[0,"power",{"power":"i:flooding","land":4,"dest":1}],[0,"power",{"power":"c:bounty","land":4}],[3,"growth",{"option":2}],[3,"presence",{"track":"cards","land":20}],[3,"play",{"cards":["mantle","favors","crops"]}],[2,"growth",{"option":1}],[2,"presence",{"track":"energy","land":31}],[2,"presence",{"track":"energy","land":28}],[2,"play",{"cards":["harbingers","storm"]}],[1,"growth",{"option":1}],[1,"deck",{"deck":"minor"}],[1,"pick",{"card":"mist"}],[1,"presence",{"track":"cards","land":15}],[1,"play",{"cards":["guard","fruitful"]}],[0,"growth",{"option":0}],[0,"deck",{"deck":"minor"}],[0,"pick",{"card":"poison"}],[0,"play",{"cards":["flash","poison"]}],[3,"power",{"power":"i:darkness","land":29}],[2,"power",{"power":"c:storm","land":19}],[2,"power",{"power":"c:harbingers","land":27,"dest":24}],[0,"power",{"power":"c:flash","land":19}]] }
+};
+const spiritSave = ({ seed, spirits, commands }) => ({
+    players: spirits.map((_, i) => ({ name: i ? `仲間${i}` : 'あなた', isCPU: false })),
+    options: { seed, level: 'normal', spirits, rules: 2 },
+    commands: unpack(commands).map(({ playerId, command }) => ({ seat: playerId, command })),
+    mode: 'team'
+});
+
 export const SCREENS = {
+    'spirit-island': [
+        { scene: '使える力がなく、ほかの精霊を待つ', name: 'idle', restart: true, store: { 'spirit-island.save': spiritSave(SPIRIT_SAVES.idle) }, click: '#resume' },
+        { scene: '4人：遅い力を使う', name: 'four', restart: true, store: { 'spirit-island.save': spiritSave(SPIRIT_SAVES.four) }, click: '#resume' }
+    ],
     'star-realms': starScenes(),
     'forbidden-desert': [
         ...desertScenes(),
