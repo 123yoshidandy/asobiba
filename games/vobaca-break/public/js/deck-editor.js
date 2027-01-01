@@ -9,7 +9,7 @@ import { cardHtml } from './art.js';
 import { artHtml } from './card-art.js';
 import { createRandom, createSeed } from './random.js';
 import { DECK_SIZE, MAX_NAME_LENGTH, breakdown, deckProblems, eventsOf, fillDeck, presetCards, teamName, totalOf } from './deck-rules.js';
-import { MAX_DECKS } from './deck-store.js';
+import { DECKS_KEY, MAX_DECKS } from './deck-store.js';
 
 const LONG_PRESS_MS = 450;
 const MOVE_LIMIT = 8;   // これより指が動いたら、長押しではなくスクロール
@@ -163,9 +163,14 @@ export function createDeckEditor({ store, onClose = () => {} }) {
         if (next) cards[no] = next;
         else delete cards[no];
         store.update(deckId, { cards });
-        note = store.saved() ? '' : 'この端末には保存できません';
+        note = saveNote();
         paintCounts();
     }
+
+    const saveNote = () => {
+        if (store.gone(deckId)) return '別のタブで消されたデッキです';
+        return store.saved() ? '' : 'この端末には保存できません';
+    };
 
     // ---- 重ねて出す（札の説明・内訳） ----
 
@@ -201,11 +206,12 @@ export function createDeckEditor({ store, onClose = () => {} }) {
     // ---- 操作 ----
 
     function show(id = null) {
-        deckId = id;
+        store.reload();
+        deckId = store.get(id) ? id : null;
         confirmId = null;
         note = '';
         hideOver();
-        if (id) renderEdit();
+        if (deckId) renderEdit();
         else renderList();
     }
 
@@ -229,7 +235,7 @@ export function createDeckEditor({ store, onClose = () => {} }) {
         case 'preset': return show(store.add({ name: DECKS[el.dataset.key].short, cards: presetCards(el.dataset.key) })?.id);
         case 'copy': {
             const from = store.get(id);
-            store.add({ name: from.name, cards: from.cards });
+            if (from) store.add({ name: from.name, cards: from.cards });
             return renderList();
         }
         case 'remove':
@@ -276,6 +282,13 @@ export function createDeckEditor({ store, onClose = () => {} }) {
     }
 
     return {
+        // ほかのタブでデッキが保存された。編集中の画面は変えない
+        sync(event) {
+            if (event.key !== null && event.key !== DECKS_KEY) return;
+            const editing = dialog?.open ? deckId : null;
+            store.reload(editing);
+            if (dialog?.open && !editing) renderList();
+        },
         open() {
             if (!dialog) build();
             show();

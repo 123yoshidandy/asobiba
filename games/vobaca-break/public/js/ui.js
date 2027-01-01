@@ -4,7 +4,7 @@
  */
 
 import { MIN_PLAYERS, MAX_PLAYERS, OPTIONS, SETTING_VALUES } from './game.js';
-import { createDeckStore } from './deck-store.js';
+import { createDeckStore, DECKS_KEY } from './deck-store.js';
 import { createDeckEditor } from './deck-editor.js';
 import { createDeckPicker } from './deck-pick.js';
 import { deckChoices, deckOptions, isDeckChoice } from './deck-choice.js';
@@ -70,8 +70,7 @@ export default class UI {
         this.editor = createDeckEditor({
             store: deckStore,
             onClose: () => {
-                // 消した・使えなくなったデッキを選んでいたら、もとに戻す
-                OPTIONS.forEach(o => { if (!isDeckChoice(this.settings[o.key], deckStore)) this.settings[o.key] = o.default; });
+                this.dropMissingDecks();
                 saveJson(SETTINGS_KEY, this.settings);
                 this.renderSetup();
                 this.picker.refresh();
@@ -82,6 +81,14 @@ export default class UI {
             send: (command) => this.send(command),
             openEditor: () => this.editor.open(),
             leave: () => this.online.leave()   // 確かめは選ぶ画面の中でする（部屋の窓は、この画面の後ろになる）
+        });
+        // ほかのタブで保存されたデッキを読み直す
+        globalThis.addEventListener?.('storage', (event) => {
+            if (event.key !== null && event.key !== DECKS_KEY) return; // 対局の途中の保存などでは、選ぶ欄を描き直さない
+            this.editor.sync(event);
+            this.dropMissingDecks();
+            this.renderSetup();
+            this.picker.refresh();
         });
         this.bindStatic();
         $('#title-art').innerHTML = Board.titleArt();
@@ -253,6 +260,11 @@ export default class UI {
         document.addEventListener('contextmenu', event => {
             if (!event.target.closest('input, textarea')) event.preventDefault();
         });
+    }
+
+    // 消した・使えなくなったデッキを選んでいたら、もとに戻す
+    dropMissingDecks() {
+        OPTIONS.forEach(o => { if (!isDeckChoice(this.settings[o.key], deckStore)) this.settings[o.key] = o.default; });
     }
 
     // デッキは自作が10個まで増えるので、選択の欄にする
