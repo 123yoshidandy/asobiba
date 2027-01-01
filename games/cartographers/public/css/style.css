@@ -582,3 +582,9 @@ dialog .buttons { display: flex; justify-content: center; gap: 12px; flex: none;
     .edict .letter { grid-column: 1; grid-row: 2; line-height: 18px; }
     .edict b { grid-column: 2; grid-row: 2; line-height: 18px; }
 }
+
+/* 幅390前後：勅令の名前は2行まで出す */
+@media (min-width: 361px) and (max-width: 430px) and (orientation: portrait) {
+    .edict { height: auto; min-height: 44px; }
+    .edict .ename { white-space: normal; text-overflow: clip; line-height: 13px; }
+}
