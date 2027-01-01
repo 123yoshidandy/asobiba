@@ -462,3 +462,17 @@ body.landscape .me-head { width: calc(var(--q) * 9 + 2px); }
 /* 押す範囲を、見た目を変えずに広げる */
 .ring-row { position: relative; }
 .ring-row::after { content: ''; position: absolute; inset: -8px 0; }
+
+/* 背の低い横持ち：左に時間の盤・相手・店、右に自分のキルトと、その横に操作を置く（大きさは main.js の fitLayout） */
+@media (orientation: landscape) and (max-height: 340px) {
+    #topbar .icon-btn { width: 44px; height: 44px; }
+    #topbar .status { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: normal; line-height: 1.2; font-size: 11px; }
+    body.landscape #play { gap: 8px; padding: 0 8px 4px; }
+    body.landscape #left { gap: 8px; }
+    .ring-row { height: 28px; gap: 4px; }
+    body.landscape #right { display: grid; grid-template-columns: auto 72px; grid-template-areas: "head head" "quilt ctl"; column-gap: 8px; row-gap: 2px; padding: 2px; }
+    body.landscape .me-head { grid-area: head; width: 100%; }
+    #quilt { grid-area: quilt; }
+    #controls { grid-area: ctl; flex-direction: column; height: auto; gap: 6px; text-align: center; }
+    #controls .btn { padding: 6px 8px; }
+}

@@ -550,11 +550,19 @@ function renderLog(view) {
 function fitLayout(view) {
     const width = window.innerWidth;
     const height = window.innerHeight;
-    const landscape = width > height && width >= 600;
+    // 背の低い横持ちは、幅が狭くても横並びにする（style.css の max-height: 340px と合わせる）
+    const short = width > height && height <= 340;
+    const landscape = width > height && (width >= 600 || short);
     document.body.classList.toggle('landscape', landscape);
     const root = document.documentElement.style;
     let tb, m, c, q;
-    if (!landscape) {
+    if (short) {
+        tb = 90;
+        m = 6;
+        c = 8;
+        // 左の列・操作の列・すき間の分を引いた幅と、上の帯と見出しを引いた高さ
+        q = Math.min((height - 86) / 9, (width - 344) / 9);
+    } else if (!landscape) {
         const w = Math.min(width, 560) - 16;
         tb = height < 620 ? 92 : 124;
         m = height < 620 ? 7 : 9;
