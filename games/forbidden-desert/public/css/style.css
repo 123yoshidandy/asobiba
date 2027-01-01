@@ -468,16 +468,20 @@ a.link { display: inline-flex; align-items: center; }
         display: grid;
         max-width: 760px;
         margin: 0 auto;
-        grid-template-columns: min(calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 55vw) minmax(0, 1fr);
+        grid-template-columns: min(calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 50vw) minmax(0, 1fr);
         grid-template-rows: auto auto auto auto 1fr auto;
     }
     .game > * { grid-column: 2; min-width: 0; }
     .game > .board-wrap { grid-column: 1; grid-row: 1 / -1; padding: 6px; }
     .game > .topbar { grid-row: 1; }
     .game > .topbar .icon-btn { width: 34px; }
+    .game .status .pawn { display: none; }
     .game > .meters { grid-row: 2; flex-wrap: wrap; height: auto; row-gap: 4px; }
     .game > .news { grid-row: 3; }
     .game > .team { grid-row: 4; }
+    /* 5人は2段にして、水と装備の数が欄で切れないようにする */
+    .game > .team.many { flex-wrap: wrap; height: auto; }
+    .game > .team.many .member { flex: 1 1 30%; height: 40px; }
     .game > .pick-banner { grid-row: 5; align-self: end; position: static; margin: 0 6px; }
     .game > .dock { grid-row: 6; }
 }
