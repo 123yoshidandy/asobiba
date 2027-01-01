@@ -150,3 +150,12 @@ dialog h2:focus-visible { outline: none; }
     .controls:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; align-self: stretch; width: 124px; margin: 0; padding: 8px 4px 8px 8px; }
     .controls > button { min-width: 44px; padding: 0 2px; white-space: nowrap; }
 }
+
+/* 幅の狭い縦画面（320）：帯のボタンと間隔を詰め、点と残りの数を全部読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar:has(> #home) { flex-wrap: nowrap; gap: 2px; padding-left: 4px; padding-right: 4px; }
+    .topbar:has(> #home) > .icon-btn { flex: none; width: 32px; min-width: 32px; }
+    .topbar:has(> #home) > .info { flex: 1 1 0; min-width: 0; margin: 0; padding: 0; }
+    .info .score { max-width: 100%; font-size: 15px; }
+    .info .counts { display: flex; flex-wrap: wrap; justify-content: center; max-width: 100%; font-size: 11px; line-height: 1.2; white-space: normal; text-align: center; }
+}
