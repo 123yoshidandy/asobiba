@@ -23,6 +23,9 @@ import {
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 4;
+// 決まりの版。保存と部屋は操作の記録から作り直すので、版のない記録は版1（直す前の決まり）のまま遊ぶ
+// 版2：占い「やり直し」は、カラスで置いた分も数えて、6つ目を置いたら使えない
+export const RULES = 2;
 const MAX_LOGS = 300;
 const MAX_EVENTS = 300;
 const POT_END = LAST_SPACE - 1; // 置けるいちばん外のマス（その次が最後のマス）
@@ -41,7 +44,8 @@ export default class Game {
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は${MIN_PLAYERS}〜${MAX_PLAYERS}人です`);
         const seed = (options.seed ?? createSeed()) >>> 0;
-        this.options = { seed };
+        this.rules = options.rules ?? RULES;
+        this.options = { seed, ...(this.rules >= 2 ? { rules: this.rules } : {}) };
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({
             id, name: String(p.name ?? `プレイヤー${id + 1}`), isCPU: !!p.isCPU,
@@ -89,7 +93,7 @@ export default class Game {
     applyCommand(playerId, command) {
         this.lastError = null;
         if (this.phase === 'end') return this.fail('ゲームは終わっています');
-        const p = this.players[playerId];
+        const p = Number.isInteger(playerId) ? this.players[playerId] : undefined;
         if (!p) return this.fail('参加していません');
         if (!command || typeof command !== 'object') return this.fail('操作が正しくありません');
         if (!Object.hasOwn(COMMAND_FIELDS, command.type)) return this.fail('今はその操作はできません');
@@ -239,6 +243,7 @@ export default class Game {
         const chosen = index >= 0 ? pending.chips[index] : null;
         p.bag.push(...pending.chips.filter((_, i) => i !== index));
         p.brew.pending = null;
+        if (chosen && this.rules >= 2 && p.pot.length >= 5) p.brew.passedFive = true;
         if (chosen) this.place(p, chosen, { from: pending.kind });
         if (pending.kind === 'safety' && !p.brew.done) this.finishBrew(p);
         return true;
@@ -657,7 +662,7 @@ export default class Game {
 
     // 操作の記録から同じゲームを作り直す
     static replay(players, options, commands) {
-        const game = new Game(players, options);
+        const game = new Game(players, { ...options, rules: options.rules ?? 1 });
         commands.forEach(({ playerId, command }, index) => {
             if (!game.applyCommand(playerId, command)) {
                 throw new Error(`操作 ${index} を再現できませんでした: ${game.lastError}`);

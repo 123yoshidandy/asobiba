@@ -326,6 +326,31 @@ describe('占いカード', () => {
         expect(game.applyCommand(0, { type: 'restart' })).toBe(false);
     });
 
+    it('やり直し：カラスで6つ目を置いたら使えない（版1の記録は今までどおり）', () => {
+        const six = (rules) => {
+            const game = restartWith(makeGame(2), 'second');
+            game.rules = rules;
+            stack(game, 0, ['W1', 'G1', 'O1', 'W1', 'B1', 'W2']);
+            act(game, 0, 'draw', 'draw', 'draw', 'draw', 'draw', { type: 'pick', index: 0 });
+            expect(game.players[0].pot.length).toBe(6);
+            return game.applyCommand(0, { type: 'restart' });
+        };
+        expect(six(2)).toBe(false);
+        expect(six(1)).toBe(true);
+    });
+
+    it('やり直し：5つ目のカラスで何も置かなければ使える', () => {
+        const game = restartWith(makeGame(2), 'second');
+        stack(game, 0, ['W1', 'G1', 'O1', 'W1', 'B1', 'W2']);
+        act(game, 0, 'draw', 'draw', 'draw', 'draw', 'draw', { type: 'pick', index: -1 }, 'restart');
+        expect(game.players[0].pot).toEqual([]);
+    });
+
+    it('席が番号でない操作は、例外にせず断る', () => {
+        const game = brewing(2);
+        ['toString', '__proto__', 0.5].forEach(seat => expect(game.applyCommand(seat, { type: 'draw' })).toBe(false));
+    });
+
     it('念のため：止めたら5つまで引き、1つを置ける', () => {
         const game = restartWith(makeGame(2), 'safety');
         stack(game, 0, ['O1', 'B4', 'W1', 'R2']);
