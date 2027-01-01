@@ -450,3 +450,11 @@ button.recommended { box-shadow: 0 0 0 2px #7fe8ff, 0 0 12px rgba(127, 232, 255,
     .topbar:has(> #home) { flex-wrap: wrap; justify-content: flex-end; gap: 2px; height: auto; }
     .topbar:has(> #home) > .icon-btn { flex: none; width: 32px; min-width: 32px; }
 }
+
+/* 高さの低い横持ち（568x320）の家並み：軒数は中央の上、建てた数は点数の右に置いて重ならないようにする */
+@media (orientation: landscape) and (max-height: 340px) {
+    .estate:has(.estate-count) .estate-size { align-self: center; padding-left: 0; }
+    .estate:has(.estate-count) b { align-self: flex-start; padding-left: 2px; }
+    .estate-count { top: 14px; right: 1px; font-size: 11px; }
+    .estate-size { font-size: 11px; }
+}
