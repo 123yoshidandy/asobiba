@@ -164,3 +164,11 @@ dialog h2:focus-visible { outline: none; }
 @media (orientation: landscape) and (max-height: 400px) {
     .field { min-width: 0; }
 }
+
+/* 小さい縦画面（320x568）：帯のボタンを詰めて、案内を1行で読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar { gap: 2px; }
+    .topbar .icon-btn { width: 32px; }
+    .score { font-size: 17px; }
+    .counts, #status { font-size: 11px; }
+}
