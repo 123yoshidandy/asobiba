@@ -420,3 +420,44 @@ describe('短い設定', () => {
         expect('short' in game.persist().options).toBe(false);
     });
 });
+
+describe('終わりの星と残りの戦闘', () => {
+    // 2か所へ仕掛け、1つ目の戦闘の星が6つ目になる局面
+    const setup = (rules) => {
+        const game = twoPlayers();
+        if (rules) game.rules = rules;
+        clearUnits(game, 0);
+        clearUnits(game, 1);
+        const char = put(game, 0, 'char', hexAt(6, 2));
+        const mech = put(game, 0, 'mech', hexAt(6, 4));
+        const worker = put(game, 0, 'worker', hexAt(6, 4));
+        put(game, 1, 'char', hexAt(6, 3));
+        put(game, 1, 'mech', hexAt(5, 4));
+        game.res[hexAt(6, 4)].metal = 2;
+        game.players[0].stars = { upgrade: true, mech: true, build: true, enlist: true, workers: true };
+        game.applyCommand(0, { type: 'section', index: MOVE });
+        expect(game.applyCommand(0, { type: 'move', moves: [{ unit: char.id, to: hexAt(6, 3) }, { unit: mech.id, to: hexAt(5, 4), workers: [worker.id], carry: true }] }), game.lastError).toBe(true);
+        const first = game.combat.hex;
+        game.players[0].power = 7;
+        expect(game.applyCommand(0, { type: 'combat', power: 7, cards: [] })).toBe(true);
+        expect(game.applyCommand(1, { type: 'combat', power: 0, cards: [] })).toBe(true);
+        return { game, char, mech, worker, first };
+    };
+
+    it('まだ始めていない戦闘は取り消し、部隊と資源は元の領地へ戻る', () => {
+        const { game, char, mech, worker, first } = setup();
+        expect(game.phase).toBe('end');
+        const [stay, back] = first === hexAt(6, 3) ? [[char], [mech, worker]] : [[mech, worker], [char]];
+        stay.forEach(u => expect(game.units.find(x => x.id === u.id).hex).toBe(first));
+        back.forEach(u => expect(game.units.find(x => x.id === u.id).hex).toBe(u === char ? hexAt(6, 2) : hexAt(6, 4)));
+        if (first === hexAt(6, 3)) expect([game.res[hexAt(6, 4)].metal, game.res[hexAt(5, 4)].metal]).toEqual([2, 0]);
+        expect(controllerOf(game.boardState(), first === hexAt(6, 3) ? hexAt(5, 4) : hexAt(6, 3))).toBe(1);
+    });
+
+    it('版2の記録は、残りの部隊を戻さない', () => {
+        const { game } = setup(2);
+        expect(game.phase).toBe('end');
+        expect(game.units.filter(u => u.hex === hexAt(6, 3) || u.hex === hexAt(5, 4)).some(u => u.seat === 0)).toBe(true);
+        expect(controllerOf(game.boardState(), game.combat.hex)).toBeNull();
+    });
+});

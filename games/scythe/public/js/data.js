@@ -55,8 +55,8 @@ export const ONE_TIME = {
 export const STRUCTURES = {
     mine: { name: '鉱山', text: '自分にとってトンネルになる' },
     mill: { name: '風車', text: '生産で、この領地が1つ多く生む（労働者がいなくても選べる）' },
-    armory: { name: '武器庫', text: 'この建物があった区画の上段を選ぶたびに、力+1' },
-    monument: { name: '記念碑', text: 'この建物があった区画の上段を選ぶたびに、人気+1' }
+    armory: { name: '武器庫', text: 'この建物があった区画の上段を行うたびに、力+1' },
+    monument: { name: '記念碑', text: 'この建物があった区画の上段を行うたびに、人気+1' }
 };
 
 export const MECH_ABILITIES = {

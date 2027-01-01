@@ -139,9 +139,9 @@ describe('版のない記録', () => {
         expect(summary(game)).toEqual(expected);
     });
 
-    it('新しい対局は版2で、記録にも版が残る', () => {
+    it('新しい対局は版3で、記録にも版が残る', () => {
         const game = new Game(saved.players, { seed: saved.options.seed });
-        expect(game.persist().options.rules).toBe(2);
-        expect(Game.replay(saved.players, game.persist().options, []).options.rules).toBe(2);
+        expect(game.persist().options.rules).toBe(3);
+        expect(Game.replay(saved.players, game.persist().options, []).options.rules).toBe(3);
     });
 });

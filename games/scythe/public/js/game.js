@@ -17,7 +17,7 @@ import {
 import {
     WORKERS_MAX, POWER_MAX, POPULARITY_MAX, hexOf, isBoard, isFighter, unitsAt, structureAt, workersOnBoard,
     hasAbility, controllerOf, controlledHexes, resourceTotals, reachable, scoreOf, OBJECTIVES, STRUCTURE_BONUSES, terrainName,
-    RULES, isOldRules
+    RULES, isOldRules, cancelsCombats
 } from './rules.js';
 import { createSeed, nextRandom } from './random.js';
 
@@ -374,18 +374,26 @@ export default class Game {
 
     afterCommand() {
         if (this.phase === 'end') return;
-        const finished = () => this.players.find(p => p.starCount >= this.starsToEnd);
         // 版1は、次の人の目標を先に公開していた
         if (isOldRules(this.rules)) this.checkObjectives(this.turn);
+        this.checkTurnStars();
+        const winner = this.finisher();
+        if (winner) this.endGame(`${winner.name}が${this.starsToEnd}つ目の星を置きました`);
+        else if (this.turnCount >= MAX_TURNS) this.endGame('手番の上限に達しました');
+    }
+
+    // 終わりの星を置いた人（いなければ undefined）
+    finisher() {
+        return this.players.find(p => p.starCount >= this.starsToEnd);
+    }
+
+    checkTurnStars() {
         this.checkStars();
         // 終わりの星が置かれていたら、手番が移った次の人の目標は公開しない
-        if (!finished()) {
+        if (!this.finisher()) {
             this.checkObjectives(this.turn);
             this.checkStars();
         }
-        const winner = finished();
-        if (winner) this.endGame(`${winner.name}が${this.starsToEnd}つ目の星を置きました`);
-        else if (this.turnCount >= MAX_TURNS) this.endGame('手番の上限に達しました');
     }
 
     // { type: 'section', index }：区画を選ぶ（0〜3。工場カードがあれば 4）
@@ -576,10 +584,12 @@ export default class Game {
         }
         // 受け付ける。資源は、運ぶと決めた移動の順に、元の領地から全部運ぶ
         const p = this.players[seat];
+        const origins = [];
         plan.forEach(m => {
             const unit = this.units.find(u => u.id === m.unit);
             unit.hex = m.to;
             m.workers.forEach(id => { this.units.find(u => u.id === id).hex = m.to; });
+            origins.push({ unit: m.unit, from: m.from, to: m.to, workers: [...m.workers], carried: m.carry ? { ...this.res[m.from] } : null });
             if (m.carry) {
                 RESOURCES.forEach(r => {
                     this.res[m.to][r] += this.res[m.from][r];
@@ -588,6 +598,8 @@ export default class Game {
             }
             if (m.kind === 'char') this.charMove = m.to;
         });
+        // 戦闘を取り消すときに戻せるように、この行動の移動を覚える
+        if (cancelsCombats(this.rules)) this.moveFrom = origins;
         this.log(`${p.name}が${plan.map(m => `${this.unitName(m.kind)}を${this.placeName(m.to)}へ`).join('、')}動かしました`);
         this.emit({ type: 'move', seat, moves: plan.map(m => ({ unit: m.unit, from: m.from, to: m.to, workers: m.workers })) });
         return true;
@@ -726,7 +738,36 @@ export default class Game {
             choices: { [attacker]: choices[attacker], [defender]: choices[defender] }, totals: { [attacker]: a, [defender]: d }, star, popularity
         });
         this.combat = null;
-        this.nextCombat();
+        if (cancelsCombats(this.rules) && this.combatQueue.length > 0 && this.endsHere()) this.cancelCombats();
+        else this.nextCombat();
+    }
+
+    // 次の戦闘を始める前に、終わりの星がそろうか。そろうときだけ、星を置く
+    endsHere() {
+        const trial = this.clone();
+        trial.checkTurnStars();
+        if (!trial.finisher()) return false;
+        this.checkTurnStars();
+        return true;
+    }
+
+    // まだ始めていない戦闘を取り消し、その領地へ動いた部隊（運んだ労働者と資源も）を元の領地へ戻す
+    cancelCombats() {
+        const seat = this.turn;
+        const hexes = new Set(this.combatQueue);
+        this.combatQueue = [];
+        const back = (this.moveFrom ?? []).filter(m => hexes.has(m.to)).reverse();
+        back.forEach(m => {
+            [m.unit, ...m.workers].forEach(id => { this.units.find(u => u.id === id).hex = m.from; });
+            if (m.carried) {
+                RESOURCES.forEach(r => {
+                    this.res[m.to][r] -= m.carried[r];
+                    this.res[m.from][r] += m.carried[r];
+                });
+            }
+        });
+        this.log(`${this.starsToEnd}つ目の星で終わるので、まだ始めていない戦闘は取り消し、${this.players[seat].name}の部隊は元の領地へ戻りました`);
+        this.emit({ type: 'move', seat, moves: back.map(m => ({ unit: m.unit, from: m.to, to: m.from, workers: m.workers })) });
     }
 
     // 戦闘のあと：指導者が遭遇の印か工場に着いていれば、それを行う
