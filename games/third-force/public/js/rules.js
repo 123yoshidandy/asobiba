@@ -9,7 +9,7 @@
  */
 
 import { normalizeBoost } from './boost.js';
-import { ARMS, ARM_TYPES, WIDTH, HEIGHT, FIRE_RANGE, OVERLAP, TICKS_PER_SECOND, canHit, BAND, bandsOf, costOf } from './arms.js';
+import { ARMS, ARM_TYPES, WIDTH, HEIGHT, FIRE_RANGE, OVERLAP, TICKS_PER_SECOND, canHit, BAND, bandsOf, costOf, atExit } from './arms.js';
 
 export const MAX_RULES = 12;
 export const MAX_CONDS = 2;
@@ -235,7 +235,7 @@ function test(cond, env, ctx) {
     }
 }
 
-const occupied = (arms, y) => arms.some((a) => Math.abs(a.x) <= OVERLAP && Math.abs(a.y - y) <= OVERLAP);
+const occupied = (arms, y) => arms.some((a) => atExit(a, 0, y));
 
 function positionOf(at, env, ctx) {
     if (at in POSITION_Y) return POSITION_Y[at];

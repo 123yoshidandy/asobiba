@@ -12,7 +12,7 @@
  * B の視点は、評価のときに盤面を 180 度回して作る（x → 200 - x、y → 100 - y）。状態は書き換えない
  */
 
-import { ARMS, WIDTH, HEIGHT, OVERLAP, FIRE_RANGE, MAX_TICKS, START_LIFE, START_MONEY, INCOME, RAIDERS, canHit, BAND, bandsOf } from './arms.js';
+import { ARMS, WIDTH, HEIGHT, OVERLAP, FIRE_RANGE, MAX_TICKS, START_LIFE, START_MONEY, INCOME, RAIDERS, canHit, BAND, bandsOf, atExit } from './arms.js';
 import { armOrders, decideSpawns } from './rules.js';
 import { createRandom, hashSeed } from './random.js';
 import { specOf } from './boost.js';
@@ -66,7 +66,7 @@ function spawn(battle, side, type, y, line) {
     const spec = specOf(type, battle.tactics[side].boost); // 兵器の強化（振っていなければ表の値）
     const x = side === 0 ? 0 : WIDTH;
     if (s.money < spec.cost) return false;
-    if (s.arms.some((a) => Math.abs(a.x - x) <= OVERLAP && Math.abs(a.y - y) <= OVERLAP)) return false;
+    if (s.arms.some((a) => atExit(a, x, y))) return false;
     s.money -= spec.cost;
     s.arms.push({
         id: battle.nextId++, side, type, x, y,

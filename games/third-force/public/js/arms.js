@@ -7,6 +7,8 @@ export const WIDTH = 200;
 export const HEIGHT = 100;
 export const FIRE_RANGE = 10;      // 撃てる縦の幅（|dy| がこれ以下）
 export const OVERLAP = 5;          // 味方と重なるとみなす距離
+// 出口（exitX, y）が arm でふさがっているか。端より後ろへ下がった兵器は、ふさがない（出撃・ルール・指揮で同じ判定を使う）
+export const atExit = (arm, exitX, y) => Math.abs(arm.x - exitX) <= OVERLAP && Math.abs(arm.y - y) <= OVERLAP;
 export const MAX_TICKS = 5000;     // 打ち切りの tick
 export const TICKS_PER_SECOND = 60;
 export const START_LIFE = 1000;

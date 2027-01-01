@@ -4,7 +4,7 @@
  * 同じシード・同じ戦術・同じ列なら、いつも同じ対戦になる。手伝い（help）を入れると、出撃ルールも一緒に動く
  */
 
-import { ARMS, ARM_TYPES, HEIGHT, OVERLAP, MAX_TICKS, costOf } from './arms.js';
+import { ARMS, ARM_TYPES, HEIGHT, OVERLAP, MAX_TICKS, costOf, atExit } from './arms.js';
 import { createBattle } from './battle.js';
 import { armOrders, decideSpawns, normalizeTactic } from './rules.js';
 
@@ -37,8 +37,7 @@ export function createCommandBattle({ seed, tactics, manual, engine }) {
             if (t !== time) continue;
             spawns.push([y, type]);
             // 頼んだあとに味方が出口へ下がってくると出せない（お金は減らない）。画面で知らせるために控えるだけ
-            const near = (ay) => Math.abs(ay - y) <= OVERLAP;
-            if (mine.arms.some((a) => a.x <= OVERLAP && near(a.y))) (battle.dropped ??= []).push({ t, type });
+            if (mine.arms.some((a) => atExit(a, 0, y))) (battle.dropped ??= []).push({ t, type });
             // 手伝いの出撃に回すお金は、出せなかったときも引いて数える（変えると、前の記録の再生が変わる）
             if (money >= ARMS[type].cost) money -= ARMS[type].cost;
         }
@@ -69,7 +68,7 @@ export function orderSpawn(battle, manual, type, y) {
     const money = spendable(battle, manual);
     if (money < ARMS[type].cost) return { ok: false, reason: `お金が足りない（あと ${ARMS[type].cost - money}）` };
     const near = (ay) => Math.abs(ay - y) <= OVERLAP;
-    if (battle.sides[0].arms.some((a) => a.x <= OVERLAP && near(a.y)) || pending.some((i) => near(i.y))) {
+    if (battle.sides[0].arms.some((a) => atExit(a, 0, y)) || pending.some((i) => near(i.y))) {
         return { ok: false, reason: 'そこは味方でふさがっている' };
     }
     manual.inputs.push({ t, type, y });

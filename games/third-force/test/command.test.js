@@ -3,6 +3,7 @@ import { createCommandBattle, orderSpawn, normalizeManual, spendable } from '../
 import { step, advanceTo, hashBattle } from '../public/js/battle.js';
 import { observe, summarize } from '../public/js/report.js';
 import { ARMS, costOf } from '../public/js/arms.js';
+import { defaultArms, normalizeTactic } from '../public/js/rules.js';
 import { BUILTIN } from '../public/js/cpu-tactics.js';
 
 const tactics = [BUILTIN.sample, BUILTIN.random];
@@ -29,6 +30,22 @@ describe('指揮の対戦', () => {
         const battle = finish(make({ help: false, inputs: [] }));
         expect(battle.sides[0].stats.spawned).toBe(0);
         expect(battle.sides[1].stats.spawned).toBeGreaterThan(0);
+    });
+
+    it('端より後ろへ下がった味方は、出口をふさがない', () => {
+        const arms = defaultArms();
+        arms.infantry = { advance: 'home', keepFrom: 'ground', keepDist: 80, retreat: { empty: false, noTarget: false, lowLife: 0 } };
+        const own = normalizeTactic({ name: 'me', arms, rules: [{ when: [], act: { k: 'save' } }] });
+        const foe = normalizeTactic({ name: 'foe', rules: [{ when: [], act: { k: 'spawn', unit: 'infantry', at: 'middle' } }] });
+        const manual = { help: false, inputs: [] };
+        const battle = createCommandBattle({ seed: 1, tactics: [own, foe], manual });
+        orderSpawn(battle, manual, 'infantry', 50);
+        advanceTo(battle, 405);
+        expect(battle.sides[0].arms[0].x).toBeLessThan(-5);
+        expect(orderSpawn(battle, manual, 'infantry', Math.round(battle.sides[0].arms[0].y))).toEqual({ ok: true });
+        advanceTo(battle, 409);
+        expect(battle.sides[0].stats.spawned).toBe(2);
+        expect(battle.dropped).toBeUndefined();
     });
 
     it('手伝いを入れると、出撃ルールが動く', () => {
