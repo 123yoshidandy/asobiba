@@ -108,7 +108,57 @@ const onlyInside = (list) => list.filter(sq => FIVE_INSIDE[sq]);
 const FIVE_STEPS = STEPS.map(types => types.map(squares => squares.map(onlyInside)));
 const FIVE_RAYS = RAYS.map(types => types.map(squares => squares.map(rays => rays.map(onlyInside).filter(ray => ray.length))));
 
-const GOLD_LIKE = new Set([KI, TO, NY, NK, NG]);
+// 利きの判定は CPU の読みがいちばん多く呼ぶので、升から8方向へ延びる線ごとに「どの種類の駒が利くか」を先に表にする
+// adjacent：線の1升目にいる駒が利く種類のビット、slide：線の上で最初に当たった駒が利く種類のビット
+const bit = (...types) => types.reduce((m, t) => m | 1 << t, 0);
+const GOLD_BITS = bit(KI, TO, NY, NK, NG);
+const attackTables = new Map();   // 盤の大きさ（動きの表）ごと
+function attackTableOf(steps, rays) {
+    let table = attackTables.get(steps);
+    if (table) return table;
+    const cells = [];
+    const lines = [];     // 升*2+by ごとの線の範囲
+    const lineFrom = new Int16Array(81 * 2 + 1);
+    const cellFrom = [0];
+    const adjacent = [];
+    const slide = [];
+    const jumps = [];
+    for (let sq = 0; sq < 81; sq++) {
+        for (const by of [SENTE, GOTE]) {
+            const opp = by ^ 1;
+            // 8方向の線は、飛車と角の線
+            for (const ray of [...rays[opp][HI][sq], ...rays[opp][KA][sq]]) {
+                const first = ray[0];
+                let near = 0;
+                let far = 0;
+                if (steps[opp][FU][sq].includes(first)) near |= bit(FU);
+                if (steps[opp][GI][sq].includes(first)) near |= bit(GI);
+                if (steps[opp][KI][sq].includes(first)) near |= GOLD_BITS;
+                if (steps[opp][OU][sq].includes(first)) near |= bit(OU, UM, RY);
+                if (rays[opp][KY][sq].some(r => r[0] === first)) far |= bit(KY);
+                if (rays[opp][KA][sq].some(r => r[0] === first)) far |= bit(KA, UM);
+                if (rays[opp][HI][sq].some(r => r[0] === first)) far |= bit(HI, RY);
+                cells.push(...ray);
+                cellFrom.push(cells.length);
+                adjacent.push(near);
+                slide.push(far);
+            }
+            lineFrom[sq * 2 + by + 1] = adjacent.length;
+            const knights = steps[opp][KE][sq];
+            jumps.push([knights[0] ?? -1, knights[1] ?? -1]);
+        }
+    }
+    table = {
+        lineFrom,
+        cellFrom: Int16Array.from(cellFrom),
+        cells: Uint8Array.from(cells),
+        adjacent: Int32Array.from(adjacent),
+        slide: Int32Array.from(slide),
+        jumps: Int8Array.from(jumps.flat())
+    };
+    attackTables.set(steps, table);
+    return table;
+}
 
 // 真後ろ（指す側から見て1段手前）の升。盤の外は -1
 export const behindOf = (side, sq) => {
@@ -206,6 +256,8 @@ export class Position {
         this.size = size;
         this.steps = size === FIVE ? FIVE_STEPS : STEPS;
         this.rays = size === FIVE ? FIVE_RAYS : RAYS;
+        // 表は列挙されない持ち方にする（局面の比較や複製に混ざらないように）
+        Object.defineProperty(this, 'attacks', { value: attackTableOf(this.steps, this.rays), writable: true, configurable: true });
     }
 
     // 5×5 の最初の局面（玉・金・銀・角・飛と歩が1枚ずつ）
@@ -445,41 +497,19 @@ export class Position {
         if (sq < 0) return false;
         if (this.annan) return this.attackedAnnan(sq, by);
         const b = this.board;
-        const opp = by ^ 1;
-        const base = by * 16;
-        const STEPS = this.steps;
-        const RAYS = this.rays;
-        for (const x of STEPS[opp][FU][sq]) if (b[x] === base + FU) return true;
-        for (const x of STEPS[opp][KE][sq]) if (b[x] === base + KE) return true;
-        for (const x of STEPS[opp][GI][sq]) if (b[x] === base + GI) return true;
-        for (const x of STEPS[opp][KI][sq]) {
-            const p = b[x];
-            if (p && sideOf(p) === by && GOLD_LIKE.has(typeOf(p))) return true;
-        }
-        for (const x of STEPS[opp][OU][sq]) {
-            const p = b[x];
-            if (p === base + OU || p === base + UM || p === base + RY) return true;
-        }
-        for (const ray of RAYS[opp][KY][sq]) {
-            for (const x of ray) {
-                if (!b[x]) continue;
-                if (b[x] === base + KY) return true;
-                break;
-            }
-        }
-        for (const ray of RAYS[opp][KA][sq]) {
-            for (const x of ray) {
-                const p = b[x];
+        const { lineFrom, cellFrom, cells, adjacent, slide, jumps } = this.attacks;
+        const knight = by * 16 + KE;
+        const at = sq * 2 + by;
+        const first = jumps[at * 2];
+        const second = jumps[at * 2 + 1];
+        if (first >= 0 && b[first] === knight) return true;
+        if (second >= 0 && b[second] === knight) return true;
+        for (let line = lineFrom[at], last = lineFrom[at + 1]; line < last; line++) {
+            const start = cellFrom[line];
+            for (let i = start, end = cellFrom[line + 1]; i < end; i++) {
+                const p = b[cells[i]];
                 if (!p) continue;
-                if (p === base + KA || p === base + UM) return true;
-                break;
-            }
-        }
-        for (const ray of RAYS[opp][HI][sq]) {
-            for (const x of ray) {
-                const p = b[x];
-                if (!p) continue;
-                if (p === base + HI || p === base + RY) return true;
+                if (p >> 4 === by && ((slide[line] | (i === start ? adjacent[line] : 0)) >> (p & 15) & 1)) return true;
                 break;
             }
         }

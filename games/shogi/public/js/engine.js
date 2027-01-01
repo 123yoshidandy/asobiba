@@ -22,8 +22,12 @@ export const HAND_VALUE = [0, 110, 320, 380, 540, 600, 920, 1080];
 const ATTACK = [0, 3, 4, 8, 10, 12, 6, 6, 0, 12, 12, 12, 12, 0, 14, 14];
 const DEFEND = [0, 0, 0, 0, 14, 16, 0, 0, 0, 8, 8, 8, 10, 0, 6, 4];
 
-const DIST = Array.from({ length: 81 }, (_, a) => Array.from({ length: 81 }, (_, b) =>
-    Math.max(Math.abs(Math.floor(a / SIZE) - Math.floor(b / SIZE)), Math.abs((a % SIZE) - (b % SIZE)))));
+// 升どうしの距離（a*81+b）
+const DIST = Uint8Array.from({ length: 81 * 81 }, (_, i) => {
+    const a = Math.floor(i / 81);
+    const b = i % 81;
+    return Math.max(Math.abs(Math.floor(a / SIZE) - Math.floor(b / SIZE)), Math.abs((a % SIZE) - (b % SIZE)));
+});
 
 // 京都将棋は指すたびに裏返るので、駒の価値は表と裏の平均。持ち駒は面を選んで打てるので、少し高くする
 const KYOTO_VALUE = VALUE.slice(0, 10).map((v, t) => (t && t !== OU ? (v + VALUE[KYOTO_FLIP[t]]) / 2 : v));
@@ -58,8 +62,8 @@ export function evaluate(pos) {
             const enemy = side === SENTE ? k1 : k0;
             const own = side === SENTE ? k0 : k1;
             v = values[type];
-            if (enemy >= 0) v += attack[type] * Math.max(0, 5 - DIST[sq][enemy]);
-            if (own >= 0) v += defend[type] * Math.max(0, 3 - DIST[sq][own]);
+            if (enemy >= 0) v += attack[type] * Math.max(0, 5 - DIST[sq * 81 + enemy]);
+            if (own >= 0) v += defend[type] * Math.max(0, 3 - DIST[sq * 81 + own]);
         }
         score += side === SENTE ? v : -v;
     }
@@ -118,10 +122,22 @@ class Searcher {
         return s + this.history[from * 81 + to];
     }
 
+    // 点の大きい順に並べ替える（同じ点は、作った順）。moves をそのまま並べ替えて返す
     sortMoves(moves, ttMove, ply) {
-        const keyed = moves.map(m => [this.orderScore(m, ttMove, ply), m]);
-        keyed.sort((a, b) => b[0] - a[0]);
-        return keyed.map(x => x[1]);
+        const keys = new Array(moves.length);
+        for (let i = 0; i < moves.length; i++) {
+            const m = moves[i];
+            const s = this.orderScore(m, ttMove, ply);
+            let j = i - 1;
+            while (j >= 0 && keys[j] < s) {
+                keys[j + 1] = keys[j];
+                moves[j + 1] = moves[j];
+                j--;
+            }
+            keys[j + 1] = s;
+            moves[j + 1] = m;
+        }
+        return moves;
     }
 
     negamax(depth, alpha, beta, ply) {

@@ -64,6 +64,25 @@ for (const side of [SENTE, GOTE]) {
     }
 }
 
+// 利きの判定は CPU の読みが何度も呼ぶので、升と利かせる側ごとに、駒の種類をまとめて1つの並びにしておく
+// NEAR[sq*2+by]：[升, 駒, 升, 駒, …]、FAR[sq*2+by]：[駒, 線の升の並び]
+const NEAR = [];
+const FAR = [];
+for (let sq = 0; sq < 81; sq++) {
+    for (const by of [SENTE, GOTE]) {
+        const near = [];
+        const far = [];
+        // 逆の側の動きをたどると、sq へ利く駒の升になる
+        for (let type = 1; type < 16; type++) {
+            const piece = pieceOf(by, type);
+            for (const x of STEPS[by ^ 1][type][sq]) near.push(x, piece);
+            for (const ray of RAYS[by ^ 1][type][sq]) far.push({ piece, ray });
+        }
+        NEAR.push(Int8Array.from(near));
+        FAR.push(far);
+    }
+}
+
 // board[sq] の駒の利き（味方のいる升も入る）
 export function toriAttacks(board, sq) {
     const p = board[sq];
@@ -81,7 +100,12 @@ export function toriAttacks(board, sq) {
 const ownRow = (side, sq) => (side === SENTE ? rowOf(sq) : TORI - 1 - rowOf(sq));   // 自分から見て一番奥が 0
 export const inToriZone = (side, sq) => ownRow(side, sq) < 2;
 export const lastRank = (side, sq) => ownRow(side, sq) === 0;
-export const swallowsInFile = (board, side, sq) => board.filter((p, at) => p === pieceOf(side, SWALLOW) && colOf(at) === colOf(sq)).length;
+export function swallowsInFile(board, side, sq) {
+    const swallow = pieceOf(side, SWALLOW);
+    let count = 0;
+    for (let at = colOf(sq); at < board.length; at += SIZE) if (board[at] === swallow) count++;
+    return count;
+}
 
 export class ToriPosition extends Position {
     constructor() {
@@ -133,17 +157,16 @@ export class ToriPosition extends Position {
     attacked(sq, by) {
         if (sq < 0) return false;
         const b = this.board;
-        const opp = by ^ 1;
-        // 逆の側の動きをたどると、sq へ利く駒の升になる
-        for (let type = 1; type < 16; type++) {
-            const piece = pieceOf(by, type);
-            for (const x of STEPS[opp][type][sq]) if (b[x] === piece) return true;
-            for (const ray of RAYS[opp][type][sq]) {
-                for (const x of ray) {
-                    if (!b[x]) continue;
-                    if (b[x] === piece) return true;
-                    break;
-                }
+        const near = NEAR[sq * 2 + by];
+        for (let i = 0; i < near.length; i += 2) if (b[near[i]] === near[i + 1]) return true;
+        const far = FAR[sq * 2 + by];
+        for (let k = 0; k < far.length; k++) {
+            const { piece, ray } = far[k];
+            for (let i = 0; i < ray.length; i++) {
+                const p = b[ray[i]];
+                if (!p) continue;
+                if (p === piece) return true;
+                break;
             }
         }
         return false;
