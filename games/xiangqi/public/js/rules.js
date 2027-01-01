@@ -284,18 +284,36 @@ export function kingSquare(board, side) {
     return -1;
 }
 
+// 王手の判定は CPU の読みが何度も呼ぶので、向きのマスと馬の利き元を、数の並びにしておく
+// RAY_FROM[マス * 4 + 向き] から RAY_FROM[その次] の手前までが、その向きのマス（近い順）
+const RAY_FROM = new Int16Array(CELLS * 4 + 1);
+const RAY_CELLS = Uint8Array.from(RAYS.flatMap((rays, sq) => rays.flatMap((ray, d) => {
+    RAY_FROM[sq * 4 + d + 1] = ray.length;
+    return ray;
+})));
+for (let i = 1; i < RAY_FROM.length; i++) RAY_FROM[i] += RAY_FROM[i - 1];
+// HORSES[HORSE_FROM[将のマス]] から次の手前まで：馬のマス * 128 + 足のマス
+const HORSE_FROM = new Int16Array(CELLS + 1);
+const HORSES = Int16Array.from(HORSE_ATTACKERS.flatMap((list, sq) => {
+    HORSE_FROM[sq + 1] = HORSE_FROM[sq] + list.length;
+    return list.map(({ from, leg }) => from * 128 + leg);
+}));
+
 // side の将が王手（相手の駒に取られる状態。2つの将の向き合いも含む）か
 // free：伏せ駒の遊び方（表の仕・相も将を狙える。伏せ駒の仕・相は、相手の九宮に届かない）
 export function inCheck(board, side, free = false) {
-    const ks = kingSquare(board, side);
+    return attacked(board, side, kingSquare(board, side), free);
+}
+
+// inCheck の、将のマス ks が分かっているとき用（将がなければ -1）
+export function attacked(board, side, ks, free = false) {
     if (ks < 0) return true;
     const enemy = 1 - side;
     // 車・将の向き合い（縦だけ）・炮
-    const rays = RAYS[ks];
     for (let d = 0; d < 4; d++) {
         let screen = false;
-        for (const to of rays[d]) {
-            const q = board[to];
+        for (let i = RAY_FROM[ks * 4 + d], end = RAY_FROM[ks * 4 + d + 1]; i < end; i++) {
+            const q = board[RAY_CELLS[i]];
             if (!q) continue;
             if (!screen) {
                 if ((q >> 3) === enemy) {
@@ -311,7 +329,7 @@ export function inCheck(board, side, free = false) {
     }
     // 馬（足が空いているとき）
     const horse = piece(HORSE, enemy);
-    for (const { from, leg } of HORSE_ATTACKERS[ks]) if (board[from] === horse && !board[leg]) return true;
+    for (let i = HORSE_FROM[ks], end = HORSE_FROM[ks + 1]; i < end; i++) if (board[HORSES[i] >> 7] === horse && !board[HORSES[i] & 127]) return true;
     if (free) {
         const advisor = piece(ADVISOR, enemy);
         for (const from of FREE_ADVISOR_MOVES[ks]) if (board[from] === advisor) return true;

@@ -8,7 +8,7 @@
  *   葉では取る手だけをさらに読む（静止探索）。動ける手がなければ詰み（負け）
  */
 
-import { RED, KING, ADVISOR, ELEPHANT, HORSE, ROOK, CANNON, PAWN, CELLS, COLS, pseudoMovesFrom, captureTargets, inCheck, kingSquare } from './rules.js';
+import { RED, KING, ADVISOR, ELEPHANT, HORSE, ROOK, CANNON, PAWN, CELLS, COLS, pseudoMovesFrom, captureTargets, inCheck, attacked, kingSquare } from './rules.js';
 
 export const MATE = 100000;
 export const WIN = MATE - 1000;     // これより大きい（小さい）点は、詰みが見えている
@@ -91,6 +91,63 @@ export function evaluate(board, side, ctx = null) {
     return total;
 }
 
+// ---- 読みの中で差分で持つもの ----
+// occ：側ごとの駒のあるマスのビット（1側3語）。駒のないマスを見ずに、マスの小さい順に駒を回る
+// score：伏せ駒がないときの、赤から見た評価（手番の分を除く）。kings は将のマス
+
+// from の駒が to へ動く（taken は取られる駒）。ビットの反転なので、同じ呼び出しで元に戻る
+function flip(occ, moving, taken, from, to) {
+    const own = (moving >> 3) * 3;
+    occ[own + (from >> 5)] ^= 1 << (from & 31);
+    occ[own + (to >> 5)] ^= 1 << (to & 31);
+    if (taken) occ[(taken >> 3) * 3 + (to >> 5)] ^= 1 << (to & 31);
+}
+
+// 赤から見た、駒1つの点
+function term(kingCells, p, sq) {
+    const owner = p >> 3;
+    const ek = kingCells[1 - owner];
+    const v = BASE[p * CELLS + sq] + (ek < 0 ? 0 : NEAR[ek * CELLS + sq] * NEAR_WEIGHT[p & 7]);
+    return owner === RED ? v : -v;
+}
+
+// 盤の全部を数え直す
+function recount(board, ctx) {
+    const { occ, kings: kingCells } = ctx;
+    kingCells[0] = kingSquare(board, 0);
+    kingCells[1] = kingSquare(board, 1);
+    occ.fill(0);
+    let score = 0;
+    for (let sq = 0; sq < CELLS; sq++) {
+        const p = board[sq];
+        if (!p) continue;
+        occ[(p >> 3) * 3 + (sq >> 5)] |= 1 << (sq & 31);
+        score += term(kingCells, p, sq);
+    }
+    ctx.score = score;
+}
+
+// 伏せ駒がないときの、指した後の評価の更新（board は指した後の盤）。戻すときは、前の score と kings を入れ直す
+function advance(board, ctx, moving, taken, from, to) {
+    if ((moving & 7) === KING || (taken & 7) === KING) {
+        // 将が動くと、相手の駒の近さの点がすべて変わるので、数え直す
+        const kingCells = ctx.kings;
+        kingCells[0] = kingSquare(board, 0);
+        kingCells[1] = kingSquare(board, 1);
+        let score = 0;
+        for (let w = 0; w < 6; w++) {
+            for (let m = ctx.occ[w]; m; m &= m - 1) {
+                const sq = (w % 3) * 32 + 31 - Math.clz32(m & -m);
+                score += term(kingCells, board[sq], sq);
+            }
+        }
+        ctx.score = score;
+        return;
+    }
+    const kingCells = ctx.kings;
+    ctx.score += term(kingCells, moving, to) - term(kingCells, moving, from) - (taken ? term(kingCells, taken, to) : 0);
+}
+
 // 手は from * 128 + to の整数で持つ
 const encode = (from, to) => from * 128 + to;
 const fromOf = (m) => m >> 7;
@@ -121,9 +178,9 @@ function generate(board, side, capturesOnly, ctx, ttMove, ply) {
     let count = 0;
     const hidden = ctx?.hidden ?? null;
     const frozen = ctx?.frozen;
-    for (let from = 0; from < CELLS; from++) {
+    for (let w = 0; w < 3; w++) for (let bits = ctx.occ[side * 3 + w]; bits; bits &= bits - 1) {
+        const from = w * 32 + 31 - Math.clz32(bits & -bits);
         const p = board[from];
-        if (!p || (p >> 3) !== side) continue;
         if (frozen?.[from]) continue;   // 裏から動いた駒は、中身が分からないので先は読まない
         let found;
         let size;
@@ -143,7 +200,7 @@ function generate(board, side, capturesOnly, ctx, ttMove, ply) {
             let s;
             if (move === ttMove) s = 1e9;
             else if (victim) s = 1e6 + ORDER_VALUE[victim & 7] * 16 - (p & 7);
-            else s = ctx ? ctx.history[from * CELLS + to] : 0;
+            else s = ctx.history[from * CELLS + to];
             // 点の高い順に差し込む（同じ点は、作った順。手の数は高々 100 ほど）
             let j = count++ - 1;
             while (j >= 0 && scores[j] < s) {
@@ -165,11 +222,20 @@ function make(board, from, to, ctx) {
     const taken = board[to];
     board[to] = moving;
     board[from] = 0;
-    const { hidden, frozen } = ctx;
+    const { hidden, frozen, occ } = ctx;
+    flip(occ, moving, taken, from, to);
     if (!hidden) {
+        const { score } = ctx;
+        const red = ctx.kings[0];
+        const black = ctx.kings[1];
+        advance(board, ctx, moving, taken, from, to);
         return () => {
             board[from] = moving;
             board[to] = taken;
+            flip(occ, moving, taken, from, to);
+            ctx.score = score;
+            ctx.kings[0] = red;
+            ctx.kings[1] = black;
         };
     }
     const before = [hidden[from], hidden[to], frozen[from], frozen[to]];
@@ -178,17 +244,18 @@ function make(board, from, to, ctx) {
     return () => {
         board[from] = moving;
         board[to] = taken;
+        flip(occ, moving, taken, from, to);
         [hidden[from], hidden[to], frozen[from], frozen[to]] = before;
     };
 }
 
 function quiesce(board, side, alpha, beta, ply, ctx) {
     ctx.nodes++;
-    const stand = evaluate(board, side, ctx);
+    const stand = ctx.hidden ? evaluate(board, side, ctx) : side === RED ? 6 + ctx.score : 6 - ctx.score;
     if (stand >= beta) return stand;
     if (ply >= MAX_PLY) return stand;
     if (stand > alpha) alpha = stand;
-    const { moves, count } = generate(board, side, true, ctx.hidden ? ctx : null, 0, ply);
+    const { moves, count } = generate(board, side, true, ctx, 0, ply);
     const ks = count ? kingSquare(board, side) : -1;
     const safeNow = count > 1 && ks >= 0 && !inCheck(board, side, Boolean(ctx.hidden));
     for (let i = 0; i < count; i++) {
@@ -206,7 +273,18 @@ function quiesce(board, side, alpha, beta, ply, ctx) {
             const taken = board[to];
             board[to] = moving;
             board[from] = 0;
-            if ((safeNow && harmless(ks, from, to)) || !inCheck(board, side, false)) score = -quiesce(board, 1 - side, -beta, -alpha, ply + 1, ctx);
+            if ((safeNow && harmless(ks, from, to)) || !attacked(board, side, (moving & 7) === KING ? to : ctx.kings[side])) {
+                const before = ctx.score;
+                const red = ctx.kings[0];
+                const black = ctx.kings[1];
+                flip(ctx.occ, moving, taken, from, to);
+                advance(board, ctx, moving, taken, from, to);
+                score = -quiesce(board, 1 - side, -beta, -alpha, ply + 1, ctx);
+                flip(ctx.occ, moving, taken, from, to);
+                ctx.score = before;
+                ctx.kings[0] = red;
+                ctx.kings[1] = black;
+            }
             board[from] = moving;
             board[to] = taken;
         }
@@ -243,9 +321,21 @@ function search(board, side, depth, alpha, beta, ply, ctx) {
             board[from] = 0;
         }
         let score = null;
-        if ((safeNow && harmless(ks, from, to)) || !inCheck(board, side, Boolean(ctx.hidden))) {
+        if ((safeNow && harmless(ks, from, to)) || !(ctx.hidden ? inCheck(board, side, true) : attacked(board, side, (moving & 7) === KING ? to : ctx.kings[side]))) {
             legal++;
-            score = -search(board, 1 - side, depth - 1, -beta, -alpha, ply + 1, ctx);
+            if (undo) score = -search(board, 1 - side, depth - 1, -beta, -alpha, ply + 1, ctx);
+            else {
+                const before = ctx.score;
+                const red = ctx.kings[0];
+                const black = ctx.kings[1];
+                flip(ctx.occ, moving, taken, from, to);
+                advance(board, ctx, moving, taken, from, to);
+                score = -search(board, 1 - side, depth - 1, -beta, -alpha, ply + 1, ctx);
+                flip(ctx.occ, moving, taken, from, to);
+                ctx.score = before;
+                ctx.kings[0] = red;
+                ctx.kings[1] = black;
+            }
         }
         if (undo) undo();
         else {
@@ -287,12 +377,13 @@ function rootMoves(board, side, ctx, first) {
  */
 export function analyze(board, side, { depth = 2, nodes = 0, maxDepth = 8, hidden = null, expected = null } = {}) {
     const work = [...board];
-    const ctx = { nodes: 0, limit: 0, aborted: false, history: new Int32Array(CELLS * CELLS), hidden: null, frozen: null, expected };
+    const ctx = { nodes: 0, limit: 0, aborted: false, occ: new Int32Array(6), kings: new Int8Array(2), score: 0, history: new Int32Array(CELLS * CELLS), hidden: null, frozen: null, expected };
     if (hidden) {
         ctx.hidden = new Uint8Array(CELLS);
         for (const sq of hidden) ctx.hidden[sq] = 1;
         ctx.frozen = new Uint8Array(CELLS);
     }
+    recount(work, ctx);
     let moves = rootMoves(work, side, ctx, 0);
     if (!moves.length) return { scored: [], depth: 0, nodes: 0 };
     const play = (m, d, alpha, beta) => {
