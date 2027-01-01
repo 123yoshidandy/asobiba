@@ -498,3 +498,18 @@ dialog h2:focus-visible { outline: none; }
 @media (orientation: landscape) and (max-height: 500px) {
     .zoom { flex-direction: row; right: 4px; top: 4px; }
 }
+
+/* 高さの低い横向き（568x320）：支配を出した勢力の欄は、絵を省いて「支配」と種類を2段にする（横に並べると切れる） */
+@media (orientation: landscape) and (max-height: 340px) {
+    .score-chip:has(small) { flex-direction: column; justify-content: center; align-items: center; gap: 0; padding: 0 2px; line-height: 1.2; white-space: nowrap; }
+    .score-chip:has(small) .emblem { display: none; }
+    .score-chip:has(small) b, .score-chip:has(small) small { font-size: 11px; }
+}
+/* 幅の狭い縦画面（320）：支配が出たら、点の欄を帯の2段目に移す（1段だと欄が狭く、字が重なる） */
+@media (max-width: 360px) {
+    .topbar:has(.score-chip small) { flex-wrap: wrap; height: auto; row-gap: 3px; justify-content: flex-end; }
+    .topbar:has(.score-chip small) #home { margin-right: auto; }
+    .topbar:has(.score-chip small) .scores { order: 1; flex-basis: 100%; }
+    .score-chip:has(small) { white-space: nowrap; }
+    .score-chip:has(small) small { font-size: 11px; }
+}
