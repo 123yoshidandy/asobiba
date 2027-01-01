@@ -506,3 +506,67 @@ describe('短い設定', () => {
         expect('short' in game.persist().options).toBe(false);
     });
 });
+
+describe('手札のカードで足りるようになる場面（ルールの版2）', () => {
+    // 今の番の人を、場所の番号順の盤で動かす前にする
+    const scene = (fields, rules) => {
+        const game = new Game(players(3), { seed: 1, layout: 'order', ...(rules ? { rules } : {}) });
+        clearSpecial(game);
+        const seat = game.turn;
+        const p = turnOf(game, seat, fields);
+        return { game, seat, p };
+    };
+
+    it('通行料は、家族の帰還の3リラで足りるなら、支払いの前で止まる。払わずに終えることもできる', () => {
+        const { game, seat, p } = scene({ lira: 0, cards: ['family'], family: 2, merchant: 7 });
+        game.players[(seat + 1) % 3].merchant = 6;
+        act(game, seat, { type: 'move', to: 6 });
+        expect(game.step.stage).toBe('pay');
+        const other = game.clone();
+        act(other, seat, { type: 'pay', accept: false });
+        expect(other.turn).not.toBe(seat);
+        act(game, seat, { type: 'bonus', card: 'family', reward: 'lira' });
+        act(game, seat, { type: 'pay', accept: true });
+        expect(p.lira).toBe(1);
+        expect(game.step.stage).toBe('action');
+    });
+
+    it('宝石商は、家族の帰還を足せば買えるなら、行動できる', () => {
+        const { game, seat, p } = scene({ lira: 13, cards: ['family'], family: 2, merchant: 15 });
+        expect(game.gemPrice).toBe(14);
+        act(game, seat, { type: 'move', to: 16 });
+        expect(game.step.stage).toBe('action');
+        act(game, seat, { type: 'bonus', card: 'family', reward: 'lira' });
+        act(game, seat, { type: 'act' });
+        expect(p.rubies).toBe(1);
+    });
+
+    it('「2回」のカードは、5リラや品物1つを足せば使えるなら、行動のあとで止まる', () => {
+        const gem = scene({ lira: 25, cards: ['gem2', 'lira5'], merchant: 15 });
+        act(gem.game, gem.seat, { type: 'move', to: 16 });
+        act(gem.game, gem.seat, { type: 'act' });
+        expect(gem.game.step.stage).toBe('after');
+        expect(gem.game.applyCommand(gem.seat, { type: 'bonus', card: 'gem2' })).toBe(false);
+        act(gem.game, gem.seat, { type: 'bonus', card: 'lira5' });
+        act(gem.game, gem.seat, { type: 'bonus', card: 'gem2' });
+        expect(gem.p.rubies).toBe(2);
+
+        // 3人の宮殿は5マス（宝石・布・香辛料・果物・好きな品物）。2回目は6マスで、残りに好きな品物が1つ足りない
+        const sultan = scene({ goods: { blue: 3, red: 3, green: 2, yellow: 2 }, ext: 1, cards: ['sultan2', 'good'], merchant: 14 });
+        act(sultan.game, sultan.seat, { type: 'move', to: 13 });
+        act(sultan.game, sultan.seat, { type: 'act', any: ['red'] });
+        expect(sultan.game.step.stage).toBe('after');
+        act(sultan.game, sultan.seat, { type: 'bonus', card: 'good', good: 'red' });
+        act(sultan.game, sultan.seat, { type: 'bonus', card: 'sultan2' });
+        expect(sultan.p.rubies).toBe(2);
+    });
+
+    it('版のない記録は、これまでどおり、支払えなければ番が終わる', () => {
+        const old = scene({ lira: 0, cards: ['family'], family: 2, merchant: 7 }, 1);
+        old.game.players[(old.seat + 1) % 3].merchant = 6;
+        act(old.game, old.seat, { type: 'move', to: 6 });
+        expect(old.game.turn).not.toBe(old.seat);
+        expect(Game.replay(players(3), { seed: 1 }, []).rules).toBe(1);
+        expect(makeGame().persist().options.rules).toBe(2);
+    });
+});

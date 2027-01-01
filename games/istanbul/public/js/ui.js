@@ -4,7 +4,7 @@
  * 盤の場所をタップして行き先を選び、行動の選択は下の操作の欄か、下から出るシートで答える。長押しで場所の説明を出す
  */
 
-import { MIN_PLAYERS, MAX_PLAYERS, distance, capacityOf, autoSultanAny, canActAt, postRewards, demandOf, marketPay, blackMarketJewels } from './game.js';
+import { MIN_PLAYERS, MAX_PLAYERS, distance, capacityOf, autoSultanAny, canActAt, postRewards, demandOf, marketPay, blackMarketJewels, canCover } from './game.js';
 import {
     PLACES, GOODS, GOOD_NAMES, BONUS_CARDS, TILE_NAMES, TILE_TEXTS, MOSQUE_TILES, LAYOUT_NAMES, FOUNTAIN, POLICE,
     GEM_MAX, EXTENSION_COST, MAX_EXTENSIONS, SMALL_PAY, LARGE_PAY
@@ -466,7 +466,7 @@ export default class UI {
                     targets.set(place, { type: 'move', to: place });
                 }
             });
-        } else if (stage === 'action' && view.step.actPlace === POLICE && view.step.via === 'merchant') {
+        } else if (stage === 'action' && view.step.actPlace === POLICE && view.step.via === 'merchant' && this.me().family === POLICE) {
             view.layout.forEach(place => { if (place !== POLICE) targets.set(place, { type: 'act', to: place }); });
         }
         return targets;
@@ -510,8 +510,9 @@ export default class UI {
         if (has) assistants.splice(assistants.indexOf(place), 1);
         else assistants.push(place);
         const can = (has || me.stack > 0)
-            && (toll <= me.lira || me.cards.includes('lira5'))
-            && canActAt({ ...me, lira: Math.max(0, me.lira - toll), assistants }, place, 'merchant', view);
+            && (view.rules >= 2 ? canCover(me, { lira: toll }) : toll <= me.lira || me.cards.includes('lira5'))
+            // 通行料を引いた残りで見る（ルール2は、手札で足す分をまとめて数える）
+            && canActAt({ ...me, lira: view.rules >= 2 ? me.lira - toll : Math.max(0, me.lira - toll), assistants }, place, 'merchant', view);
         return can ? '' : '<span class="t-noact">行動×</span>';
     }
 
@@ -758,7 +759,7 @@ export default class UI {
             }
             case 'pay': {
                 const cost = step.payCost;
-                this.setPrompt(`ほかの商人に<b>${cost}リラ</b>払って行動しますか`, [
+                this.setPrompt(`ほかの商人に<b>${cost}リラ</b>払って行動しますか${me.lira < cost ? this.coverHint({ lira: cost }) : ''}`, [
                     { label: `${cost}リラ払う`, cls: 'primary', disabled: me.lira < cost, command: { type: 'pay', accept: true }, onClick: () => this.send({ type: 'pay', accept: true }) },
                     { label: '払わずに番を終える', command: { type: 'pay', accept: false }, onClick: () => this.send({ type: 'pay', accept: false }) }
                 ]);
@@ -798,10 +799,12 @@ export default class UI {
             }
             case 'after': {
                 const names = { sultan2: '宮殿でもう1回', post2: '郵便局でもう1回', gem2: '宝石商でもう1回' };
-                const buttons = Object.entries(names).filter(([card]) => me.cards.includes(card) && this.doubleUsable(card))
-                    .map(([card, label]) => ({ label, cls: 'primary', command: { type: 'bonus', card }, onClick: () => this.send({ type: 'bonus', card }) }));
+                const cards = Object.keys(names).filter(card => me.cards.includes(card) && this.doubleUsable(card));
+                // 足りない分を手札で足せば使えるカードは、足すまで押せない
+                const lacks = cards.map(card => this.doubleNeed(card)).filter(Boolean);
+                const buttons = cards.map(card => ({ label: names[card], cls: 'primary', disabled: !!this.doubleNeed(card), command: { type: 'bonus', card }, onClick: () => this.send({ type: 'bonus', card }) }));
                 buttons.push({ label: '次へ', command: { type: 'end' }, onClick: () => this.send({ type: 'end' }) });
-                this.setPrompt('カードで、もう1回行動できます', buttons);
+                this.setPrompt(`カードで、もう1回行動できます${lacks.length ? this.coverHint(lacks[0]) : ''}`, buttons);
                 return;
             }
             case 'encounter': this.encounterPrompt(); return;
@@ -832,6 +835,21 @@ export default class UI {
         return [...mine.reverse(), ...rest.reverse()].slice(0, 3).join(' ／ ');
     }
 
+    // 手札のカードを使えば足りるときの案内（ルール2）
+    coverHint(need) {
+        return this.view.rules >= 2 && canCover(this.me(), need) ? ' <span class="why">手札のカードで足せます</span>' : '';
+    }
+
+    // 「もう1回」に、今は足りないもの（足りていれば null）
+    doubleNeed(card) {
+        const view = this.view;
+        const me = this.me();
+        if (card === 'gem2') return me.lira < view.gemPrice ? { lira: view.gemPrice } : null;
+        if (card !== 'sultan2') return null;
+        const need = view.sultanNeed;
+        return need && GOODS.every(g => me.goods[g] >= need[g]) && autoSultanAny(me.goods, need) ? null : { goods: need ?? {}, any: need?.any };
+    }
+
     doubleUsable(card) {
         const view = this.view;
         return { sultan2: 13, post2: 5, gem2: 16 }[card] === view.step.actPlace && view.step.via === 'merchant';
@@ -847,9 +865,10 @@ export default class UI {
         const head = `<b>${PLACES[place].name}</b>${view.step.via === 'family' ? '（家族で）' : ''}：`;
         const why = (text) => (text ? ` <span class="why">${text}</span>` : '');
         const lira = (cost) => (me.lira < cost ? `あと${cost - me.lira}リラ足りません` : '');
+        const cover = (cost) => (me.lira < cost ? this.coverHint({ lira: cost }) : '');
         switch (place) {
             case 1:
-                this.setPrompt(`${head}7リラで広げると、品物ごとに${cap + 1}つまで積めます${me.ext === MAX_EXTENSIONS - 1 ? '（ルビーも）' : ''}${why(me.ext >= MAX_EXTENSIONS ? 'これ以上は広げられません' : lira(EXTENSION_COST))}`, [
+                this.setPrompt(`${head}7リラで広げると、品物ごとに${cap + 1}つまで積めます${me.ext === MAX_EXTENSIONS - 1 ? '（ルビーも）' : ''}${why(me.ext >= MAX_EXTENSIONS ? 'これ以上は広げられません' : lira(EXTENSION_COST))}${me.ext < MAX_EXTENSIONS ? cover(EXTENSION_COST) : ''}`, [
                     { label: '広げる', cls: 'primary', disabled: me.lira < EXTENSION_COST || me.ext >= MAX_EXTENSIONS, command: { type: 'act' }, onClick: () => act() }, skip]);
                 return;
             case 2: case 3: case 4: {
@@ -871,8 +890,8 @@ export default class UI {
                 return;
             case 8: this.setPrompt(`${head}サイコロを振って宝石、そのあと品物を1つ`, [{ label: 'サイコロを振る', cls: 'primary', command: { type: 'act' }, onClick: () => act() }, skip]); return;
             case 9: this.setPrompt(`${head}数を決めてサイコロを振ります`, [{ label: '賭ける', cls: 'primary', match: c => c.bet !== undefined, onClick: () => this.openTeaSheet() }, skip]); return;
-            case 10: case 11: this.setPrompt(`${head}需要の品物を売ります`, [{ label: '売る', cls: 'primary', match: c => c.sell !== undefined, onClick: () => this.openMarketSheet(place) }, skip]); return;
-            case 12: this.setPrompt(`${head}家族を送る場所を、盤から選んでください`, [skip]); return;
+            case 10: case 11: this.setPrompt(`${head}需要の品物を売ります${view.rules >= 2 && me.cards.includes('good') ? ' <span class="why">手札の「品物1つ」で品物を足せます</span>' : ''}`, [{ label: '売る', cls: 'primary', match: c => c.sell !== undefined, onClick: () => this.openMarketSheet(place) }, skip]); return;
+            case 12: this.setPrompt(`${head}${me.family === POLICE ? '家族を送る場所を、盤から選んでください' : '手札の「家族の帰還」を使うと、家族を送れます'}`, [skip]); return;
             case 13: {
                 const need = view.sultanNeed;
                 const picks = need && GOODS.every(g => me.goods[g] >= need[g]) ? autoSultanAny(me.goods, need) : null;
@@ -880,7 +899,7 @@ export default class UI {
                 const reason = !need ? '宮殿のルビーはもうありません' : picks ? '' : lack.length ? `不足：${lack.join('・')}` : '好きな品物が足りません';
                 // 「好きな品物」の払い方を選べるときは、窓で決める
                 const choose = picks && need.any > 0 && GOODS.filter(g => me.goods[g] > need[g]).length >= 2;
-                this.setPrompt(`${head}品物を納めてルビーを1つもらいます${why(reason)}`, [{ label: '納める', cls: 'primary', disabled: !picks, command: { type: 'act' }, onClick: () => (choose ? this.openSultanSheet() : act()) }, skip]);
+                this.setPrompt(`${head}品物を納めてルビーを1つもらいます${why(reason)}${need && !picks ? this.coverHint({ goods: need, any: need.any }) : ''}`, [{ label: '納める', cls: 'primary', disabled: !picks, command: { type: 'act' }, onClick: () => (choose ? this.openSultanSheet() : act()) }, skip]);
                 return;
             }
             case 14: case 15: {
@@ -895,11 +914,13 @@ export default class UI {
                     return text ? [`${TILE_NAMES[c]}は${text}`] : [];
                 });
                 buttons.push(skip);
-                this.setPrompt(`${head}タイルを取って、その品物を1つ払います${why(reasons.join('・'))}`, buttons);
+                const short = MOSQUE_TILES[place].find(c => !me.tiles.includes(c) && view.mosqueTiles[c][0] > me.goods[c]
+                    && canCover(me, { goods: { [c]: view.mosqueTiles[c][0] } }));
+                this.setPrompt(`${head}タイルを取って、その品物を1つ払います${why(reasons.join('・'))}${short ? this.coverHint({ goods: { [short]: view.mosqueTiles[short][0] } }) : ''}`, buttons);
                 return;
             }
             case 16:
-                this.setPrompt(`${head}${view.gemPrice}リラでルビーを買います${why(view.gemPrice > GEM_MAX ? '売り切れです' : lira(view.gemPrice))}`, [
+                this.setPrompt(`${head}${view.gemPrice}リラでルビーを買います${why(view.gemPrice > GEM_MAX ? '売り切れです' : lira(view.gemPrice))}${view.gemPrice > GEM_MAX ? '' : cover(view.gemPrice)}`, [
                     { label: '買う', cls: 'primary', disabled: view.gemPrice > GEM_MAX || me.lira < view.gemPrice, command: { type: 'act' }, onClick: () => act() }, skip]);
                 return;
             default: this.setPrompt(head, [skip]);

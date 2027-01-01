@@ -11,7 +11,7 @@
 
 import { createRandom, shuffle } from './random.js';
 import { GOODS, POLICE, MOSQUE_TILES, GEM_MAX, MAX_EXTENSIONS, EXTENSION_COST } from './data.js';
-import { distance, capacityOf, ownsCard, sultanNeed, demandOf, blackMarketJewels } from './game.js';
+import { distance, capacityOf, ownsCard, sultanNeed, autoSultanAny, canCover, demandOf, blackMarketJewels } from './game.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
 export const EASY_SENSIBLE = 0.15; // やさしい CPU が、ふつうと同じ判断をする割合
@@ -253,10 +253,59 @@ function ruleAction(game, seat) {
     }
 }
 
+// 今の場面で払うもの（手札で補えるように止まったときに使う）
+function neededNow(game, p) {
+    const { stage, actPlace, payCost } = game.step;
+    const sultan = () => {
+        const need = sultanNeed(game.sultanCount);
+        return need && { goods: need, any: need.any };
+    };
+    if (stage === 'pay') return { lira: payCost };
+    if (stage === 'after') {
+        if (game.canDouble(p, 'sultan2', { withCards: true })) return sultan();
+        return game.canDouble(p, 'gem2', { withCards: true }) ? { lira: game.gemPrice } : null;
+    }
+    if (stage !== 'action') return null;
+    switch (actPlace) {
+        case 1: return p.ext < MAX_EXTENSIONS ? { lira: EXTENSION_COST } : null;
+        case 12: return { family: true };
+        case 13: return sultan();
+        case 14: case 15: {
+            const goods = MOSQUE_TILES[actPlace]
+                .filter(c => !p.tiles.includes(c) && game.mosqueTiles[c].length > 0)
+                .map(c => ({ goods: { [c]: game.mosqueTiles[c][0] } }));
+            return goods.find(need => canCover(p, need)) ?? null;
+        }
+        case 16: return { lira: game.gemPrice };
+        default: return null;
+    }
+}
+
+// 足りない分を補うカードを使う手（ルール2）。足りているか、補えなければ null
+function coverCard(game, seat) {
+    if (game.rules < 2) return null;
+    const p = game.players[seat];
+    const need = neededNow(game, p);
+    if (!need) return null;
+    const family = ownsCard(p, 'family') && p.family !== POLICE;
+    const giveFamily = { type: 'bonus', card: 'family', reward: 'lira' };
+    if (need.family) return family ? giveFamily : null;
+    if (!canCover(p, need)) return null;
+    if (need.lira !== undefined) {
+        if (p.lira >= need.lira) return null;
+        return ownsCard(p, 'lira5') ? { type: 'bonus', card: 'lira5' } : giveFamily;
+    }
+    const short = GOODS.find(g => p.goods[g] < (need.goods[g] ?? 0));
+    if (!short && (!need.any || autoSultanAny(p.goods, need.goods))) return null;
+    return { type: 'bonus', card: 'good', good: short ?? GOODS.find(g => p.goods[g] < capacityOf(p)) };
+}
+
 // 行動以外の段階の決まった手
 function rulePolicy(game, seat) {
     const p = game.players[seat];
     const step = game.step;
+    const cover = coverCard(game, seat);
+    if (cover) return cover;
     switch (step.stage) {
         case 'pay': return { type: 'pay', accept: p.lira >= step.payCost };
         case 'action': return ruleAction(game, seat);
@@ -409,7 +458,7 @@ function decide(game, seat, profile) {
         }
         return rulePolicy(game, seat);
     }
-    const chore = housekeeping(game, seat);
+    const chore = coverCard(game, seat) ?? housekeeping(game, seat);
     if (chore) return chore;
     if (stage === 'move' || stage === 'pay' || stage === 'action') {
         const options = stage === 'move' ? moveOptions(game, seat)

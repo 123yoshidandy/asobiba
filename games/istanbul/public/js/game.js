@@ -29,6 +29,9 @@ import {
 } from './data.js';
 
 export { MIN_PLAYERS, MAX_PLAYERS };
+// ルールの版。版のない保存・部屋は 1 として再現する
+// 2：手札のカードで足りるようになるなら、支払い・行動・「2回」のカードの前で止めて選べるようにする
+export const RULES = 2;
 const MAX_LOGS = 300;
 const MAX_EVENTS = 100;
 
@@ -59,7 +62,7 @@ const STAGE_OF = {
 };
 
 // 状態として写す項目（CPU の先読みで使う）
-const STATE_KEYS = ['options', 'rngState', 'layout', 'players', 'startSeat', 'deck', 'discard', 'demand', 'post',
+const STATE_KEYS = ['rules', 'options', 'rngState', 'layout', 'players', 'startSeat', 'deck', 'discard', 'demand', 'post',
     'gemPrice', 'sultanCount', 'mosqueTiles', 'mosqueRubies', 'governor', 'smuggler', 'neutrals', 'turn', 'round',
     'step', 'phase', 'endTriggered', 'winners', 'finalResults', 'eventSeq'];
 
@@ -102,13 +105,40 @@ export function autoSultanAny(goods, need) {
     return picks;
 }
 
+// 手札のカードでこの番に足せるリラ。家族の帰還（3リラ）は、家族が外にいるときの1回分だけ
+export function cardLira(p) {
+    const five = Array.isArray(p.cards) ? p.cards.filter(card => card === 'lira5').length : 0;
+    return five * 5 + (ownsCard(p, 'family') && p.family !== POLICE ? 3 : 0);
+}
+
+// 手札のカードを使えば（今のままでも）、リラと品物を払えるか。goods は品物ごと、any は好きな品物の数
+// 支払い・行動・「2回」のカードの判断は、すべてここを通す（ルール2）
+export function canCover(p, { lira = 0, goods = {}, any = 0 }) {
+    if (lira > 0 && p.lira + cardLira(p) < lira) return false;
+    const cap = capacityOf(p);
+    let missing = 0;
+    let spare = 0;
+    let room = 0;
+    for (const g of GOODS) {
+        const need = goods[g] ?? 0;
+        if (need > cap) return false;
+        missing += Math.max(0, need - p.goods[g]);
+        spare += Math.max(0, p.goods[g] - need);
+        room += cap - Math.max(need, p.goods[g]);
+    }
+    const anyMissing = Math.max(0, any - spare);
+    const cards = Array.isArray(p.cards) ? p.cards.filter(card => card === 'good').length : 0;
+    return missing + anyMissing <= cards && anyMissing <= room;
+}
+
 // その場所で今、行動できるか。手元のカードで足りるようになるかもしれないときは、できるとみなす。画面も同じ判定を使う
-// state は { demand: { small, large }, sultanCount, mosqueTiles, gemPrice }（ビューも同じ形を持つ）
+// state は { rules, demand: { small, large }, sultanCount, mosqueTiles, gemPrice }（ビューも同じ形を持つ）
 export function canActAt(p, place, via, state) {
+    const cards = state.rules >= 2;
     const helped = ownsCard(p, 'lira5') || ownsCard(p, 'good');
     const cap = capacityOf(p);
     switch (place) {
-        case 1: return p.ext < MAX_EXTENSIONS && (p.lira >= EXTENSION_COST || helped);
+        case 1: return p.ext < MAX_EXTENSIONS && (cards ? canCover(p, { lira: EXTENSION_COST }) : p.lira >= EXTENSION_COST || helped);
         case 2: case 3: case 4: {
             const good = PLACES[place].good;
             return p.goods[good] < cap || (p.tiles.includes('green') && GOODS.some(g => p.goods[g] < cap));
@@ -117,18 +147,19 @@ export function canActAt(p, place, via, state) {
         case 10: case 11: {
             const demand = demandOf(place, state.demand[place === 10 ? 'large' : 'small']);
             const any = place === 11 && ownsCard(p, 'market');
-            return GOODS.some(g => p.goods[g] > 0 && (any || demand[g] > 0)) || helped;
+            return GOODS.some(g => p.goods[g] > 0 && (any || demand[g] > 0)) || (cards ? ownsCard(p, 'good') : helped);
         }
-        case 12: return via === 'merchant' && p.family === POLICE;
+        case 12: return via === 'merchant' && (p.family === POLICE || (cards && ownsCard(p, 'family')));
         case 13: {
             const need = sultanNeed(state.sultanCount);
             if (!need) return false;
+            if (cards) return canCover(p, { goods: need, any: need.any });
             return helped || (GOODS.every(g => p.goods[g] >= need[g]) && autoSultanAny(p.goods, need) !== null);
         }
         case 14: case 15:
             return MOSQUE_TILES[place].some(c => !p.tiles.includes(c) && state.mosqueTiles[c].length > 0
-                && (p.goods[c] >= state.mosqueTiles[c][0] || helped));
-        case 16: return state.gemPrice <= GEM_MAX && (p.lira >= state.gemPrice || helped);
+                && (cards ? canCover(p, { goods: { [c]: state.mosqueTiles[c][0] } }) : p.goods[c] >= state.mosqueTiles[c][0] || helped));
+        case 16: return state.gemPrice <= GEM_MAX && (cards ? canCover(p, { lira: state.gemPrice }) : p.lira >= state.gemPrice || helped);
         default: return true;
     }
 }
@@ -156,7 +187,8 @@ export default class Game {
         const seed = (options.seed ?? createSeed()) >>> 0;
         const layoutKey = ['short', 'order', 'random'].includes(options.layout) ? options.layout : 'short';
         // short は短いときだけ持つ（ない古い保存は、ふつう）
-        this.options = { seed, layout: layoutKey, ...(options.short === true ? { short: true } : {}) };
+        this.rules = options.rules ?? RULES;
+        this.options = { seed, layout: layoutKey, ...(options.short === true ? { short: true } : {}), ...(this.rules >= 2 ? { rules: this.rules } : {}) };
         this.rngState = seed;
         this.commands = [];
         this.logs = [];
@@ -253,21 +285,26 @@ export default class Game {
     // その場所で今、行動できるか（できないときは飛ばす）
     canAct(p, place, via = 'merchant') {
         return canActAt(p, place, via, {
+            rules: this.rules,
             demand: { small: this.demand.small[0], large: this.demand.large[0] },
             sultanCount: this.sultanCount, mosqueTiles: this.mosqueTiles, gemPrice: this.gemPrice
         });
     }
 
-    // 「もう1回」のカードを、今使えるか
-    canDouble(p, card) {
+    // 「もう1回」のカードを、今使えるか。withCards は、ほかの手札で足せば使えるかまで見る（ルール2で、行動のあとに止める判断）
+    canDouble(p, card, { withCards = false } = {}) {
         const step = this.step;
         if (!step || !step.acted || step.via !== 'merchant' || !ownsCard(p, card)) return false;
         if (card === 'sultan2') {
             const need = sultanNeed(this.sultanCount);
-            return step.actPlace === 13 && !!need && GOODS.every(g => p.goods[g] >= need[g]) && autoSultanAny(p.goods, need) !== null;
+            if (step.actPlace !== 13 || !need) return false;
+            return withCards ? canCover(p, { goods: need, any: need.any }) : GOODS.every(g => p.goods[g] >= need[g]) && autoSultanAny(p.goods, need) !== null;
         }
         if (card === 'post2') return step.actPlace === 5;
-        if (card === 'gem2') return step.actPlace === 16 && this.gemPrice <= GEM_MAX && p.lira >= this.gemPrice;
+        if (card === 'gem2') {
+            if (step.actPlace !== 16 || this.gemPrice > GEM_MAX) return false;
+            return withCards ? canCover(p, { lira: this.gemPrice }) : p.lira >= this.gemPrice;
+        }
         return false;
     }
 
@@ -350,7 +387,8 @@ export default class Game {
         // ほかの商人への支払い
         const cost = this.othersAt(p.id, to) * 2;
         if (cost > 0) {
-            if (p.lira < cost && !ownsCard(p, 'lira5')) {
+            const covered = this.rules >= 2 ? canCover(p, { lira: cost }) : p.lira >= cost || ownsCard(p, 'lira5');
+            if (!covered) {
                 this.log(`${p.name}はほかの商人に${cost}リラを払えないので、番が終わります`);
                 this.endTurn();
                 return true;
@@ -704,7 +742,8 @@ export default class Game {
     afterAction() {
         const p = this.current();
         this.step.acted = true;
-        if (['sultan2', 'post2', 'gem2'].some(card => this.canDouble(p, card))) this.step.stage = 'after';
+        const withCards = this.rules >= 2;
+        if (['sultan2', 'post2', 'gem2'].some(card => this.canDouble(p, card, { withCards }))) this.step.stage = 'after';
         else this.beginEncounters();
     }
 
@@ -995,7 +1034,7 @@ export default class Game {
 
     // 操作の記録から同じゲームを作り直す
     static replay(players, options, commands) {
-        const game = new Game(players, options);
+        const game = new Game(players, { ...options, rules: options.rules ?? 1 });
         commands.forEach(({ playerId, command }, index) => {
             if (!game.applyCommand(playerId, command)) {
                 throw new Error(`操作 ${index} を再現できませんでした: ${game.lastError}`);

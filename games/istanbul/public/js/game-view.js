@@ -12,6 +12,7 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
     const step = game.step ?? {};
     return {
         you: seat,
+        rules: game.rules,
         layout: [...game.layout],
         players: game.players.map(p => ({
             id: p.id,
