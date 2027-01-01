@@ -445,3 +445,10 @@ dialog h2:focus-visible { outline: none; }
 @media (orientation: landscape) and (max-height: 520px) {
     .title-art { display: none; }
 }
+
+/* よくある縦長の画面（390x844）：相手の名前が切れないように詰める */
+@media (min-width: 361px) and (max-width: 430px) and (orientation: portrait) {
+    .player { gap: 3px; padding: 0 3px; }
+    .p-name { font-size: 12px; }
+    .player .status { width: 11px; }
+}
