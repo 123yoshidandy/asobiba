@@ -477,3 +477,11 @@ dialog h2:focus-visible { outline: none; }
     .hand .card:not(.event):not(:has(> .art.ready)) .k-motif { display: none; }
     .hand .card:not(:has(> .art.ready)) .k-school, .card.event:not(:has(> .art.ready)) .k-school { display: none; }
 }
+
+/* 低い横画面（667x375 など）：自分の欄（学校・手札・山）まで送らずに見えるようにする。
+   右の手札が長いと盤の段が引き伸ばされるので、余りは下の段で受ける */
+@media (orientation: landscape) and (min-height: 341px) and (max-height: 400px) {
+    #screen-game:not([hidden]) { gap: 3px; }
+    .table { grid-template-rows: repeat(5, auto) 1fr; row-gap: 4px; }
+    .hand { grid-row: 1 / -1; }
+}
