@@ -433,3 +433,25 @@ dialog.sheet::backdrop { background: rgba(6, 9, 14, .6); }
     #screen-title .title-buttons > :is(#start-button, #resume-button, #online-button) { flex: 1 1 auto; width: auto; min-width: 0; padding-left: 8px; padding-right: 8px; white-space: nowrap; }
     #screen-title .title-inner > .title-links { grid-column: 2; grid-row: 7; margin: 0; }
 }
+
+/* 高さの低い横持ち（568x320）：左に盤、右に目標・人の欄・操作。手数の20個は7列3段にして、押す所を44px以上にする */
+@media (orientation: landscape) and (max-height: 340px) {
+    #topbar .icon-btn { width: 44px; height: 44px; }
+    #play { --board: 244px; display: grid; grid-template-columns: var(--board) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 3px 4px; align-items: start; padding: 0 3px 3px; }
+    #play > .board-wrap { grid-column: 1; grid-row: 1 / -1; align-self: center; }
+    #play > .status { grid-column: 2; grid-row: 1; width: 100%; min-height: 32px; }
+    #play > #side { grid-column: 2; grid-row: 2; width: 100%; gap: 3px; align-self: stretch; }
+    .players { flex: 0 0 30px; }
+    .controls { flex: 1 1 auto; min-height: 0; gap: 3px; }
+    .controls .btn { min-height: 44px; }
+    .row.tools .btn.tool { min-height: 44px; }
+    .controls:has(> .numpad) { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: start; gap: 2px 4px; }
+    .controls:has(> .numpad) > .row.tools { grid-column: 1; grid-row: 1; gap: 4px; min-width: 0; }
+    .controls:has(> .numpad) > .row.tools .btn.tool { padding: 4px 7px; }
+    .controls:has(> .numpad) > .row:last-child { display: contents; }
+    .controls:has(> .numpad) .btn.small { grid-column: 2; grid-row: 1; padding: 4px 8px; font-size: 13px; }
+    .controls:has(> .numpad) > .numpad { grid-column: 1 / -1; grid-row: 2; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; }
+    .controls:has(> .numpad) .controls-note { grid-column: 1 / -1; grid-row: 3; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .numpad .num { min-height: 44px; }
+    .controls-note.big { padding-top: 6px; }
+}
