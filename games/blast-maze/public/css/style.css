@@ -152,8 +152,8 @@ dialog h2:focus-visible { outline: none; }
 .pic-panel { border-radius: 8px; overflow: hidden; line-height: 0; }
 .pic-canvas { display: block; max-width: 100%; height: auto; }
 
-/* 低い横画面（568x320 など）では、左に向き、中央に迷路、右に帯のボタンと「置く」を置いて、画面の中に収める */
-@media (orientation: landscape) and (max-height: 340px) {
+/* 低い横画面（568x320・667x375 など）では、左に向き、中央に迷路、右に帯のボタンと「置く」を置いて、画面の中に収める */
+@media (orientation: landscape) and (max-height: 400px) {
     #screen-game:not([hidden]) { display: grid; grid-template-columns: auto minmax(0, 1fr) 150px; grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "pad field top" "pad field bomb"; }
     .pad { grid-area: pad; align-self: end; margin: 0 4px 8px 8px; }
     .field { grid-area: field; min-width: 0; }
