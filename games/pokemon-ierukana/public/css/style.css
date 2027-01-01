@@ -751,3 +751,11 @@ details.gen[open] .gen-title::before {
 /* 薄い文字を読めるようにする */
 .card.hidden-card .card-body { color: #7c8799; }
 .card-no { color: #64748b; }
+
+/* 小さい縦画面（320x568）：帯のボタンを詰めて、案内を読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .header { gap: 2px; }
+    .header-buttons { gap: 1px; }
+    .header .icon-button { width: 32px; }
+    .mode-label { font-size: 12px; }
+}
