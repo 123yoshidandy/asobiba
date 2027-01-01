@@ -327,12 +327,15 @@ export default class UI {
     }
 
     // 1回目は説明を出し、同じものをもう一度押したら true
-    confirm(key, message) {
+    confirm(key, message, detail = 0) {
         if (this.armed === key) {
+            // 二度押しで、確かめを飛ばさない（キーボードと読み上げは detail が 0）
+            if (detail > 0 && performance.now() < this.confirmGuardUntil) return false;
             this.armed = null;
             return true;
         }
         this.armed = key;
+        this.confirmGuardUntil = performance.now() + 450;
         this.render();
         this.toast(message);
         return false;
@@ -439,7 +442,7 @@ export default class UI {
         if (tile === null || tile === undefined) return;
         if (this.sel.buy) {
             if (depot !== -1 && !knowledgeOf(this.me()).has(6)) return this.toast(`買えるのは黒の区域だけです。${tileText(tile)}`);
-            if (!this.confirm(`buy:${depot}:${slot}:${tile}`, `${tileText(tile)}（もう一度押すと買う）`)) return;
+            if (!this.confirm(`buy:${depot}:${slot}:${tile}`, `${tileText(tile)}（もう一度押すと買う）`, event.detail)) return;
             return this.withDiscard(discard => this.send({ type: 'buy', depot, slot, ...discard }));
         }
         if (!this.myTurn()) return this.toast(tileText(tile));
@@ -449,7 +452,7 @@ export default class UI {
         const options = this.dieOptions('take', depot + 1);
         if (!options.length) return this.toast(`${this.dieProblem('take', depot + 1)}。${tileText(tile)}`);
         const cost = options[0].cost ? `労働者${options[0].cost}。` : '';
-        if (!this.confirm(`take:${depot}:${slot}:${tile}:${options[0].die}`, `${tileText(tile)}（${cost}もう一度押すと取る）`)) return;
+        if (!this.confirm(`take:${depot}:${slot}:${tile}:${options[0].die}`, `${tileText(tile)}（${cost}もう一度押すと取る）`, event.detail)) return;
         this.withDiscard(discard => this.send({ type: 'take', die: options[0].die, depot, slot, ...discard }));
     }
 
@@ -504,7 +507,7 @@ export default class UI {
             const count = this.me().goods[goods];
             const cost = options[0].cost ? `・労働者${options[0].cost}` : '';
             const points = count * SELL_POINTS[this.view.players.length];
-            if (!this.confirm(`sell:${goods}:${count}:${options[0].die}`, `${GOODS[goods].name}を売る：${count}枚で+${points}点${cost}（もう一度押すと売る）`)) return;
+            if (!this.confirm(`sell:${goods}:${count}:${options[0].die}`, `${GOODS[goods].name}を売る：${count}枚で+${points}点${cost}（もう一度押すと売る）`, event.detail)) return;
             this.send({ type: 'sell', die: options[0].die, goods });
         }
     }
