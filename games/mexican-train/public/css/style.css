@@ -459,3 +459,10 @@ dialog h2:focus-visible { outline: none; }
 .seat.active { border-color: var(--gold); }
 .seat-name { overflow: hidden; text-overflow: ellipsis; }
 .seat small { color: var(--muted); }
+
+/* 小さい縦画面（320x568）：帯のボタンを詰めて、案内を読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar { gap: 2px; }
+    .topbar .icon-btn { width: 32px; padding: 0; }
+    .turn-info { margin: 0; padding-left: 2px; padding-right: 2px; font-size: 12px; }
+}
