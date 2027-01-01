@@ -606,3 +606,21 @@ ul.plain { margin: 0; padding-left: 4px; list-style: none; font-size: 13px; line
     .sp-name { font-size: 11px; line-height: 1.1; letter-spacing: -.3px; }
     .sp-gain { line-height: 1.1; }
 }
+
+/* 高さの低い横持ち（568x320）：左の上に争いの札、下に盤。右に相手2列・自分・手札・操作を収める。押す所は44px以上 */
+@media (orientation: landscape) and (max-height: 340px) {
+    #screen-game:not([hidden]) { grid-template-columns: minmax(0, 1fr) 288px; grid-template-rows: 44px auto auto auto minmax(0, 1fr); gap: 3px 6px; padding: 3px 6px 4px; }
+    #screen-game > .bar { height: 44px; min-height: 0; }
+    .bar .icon-btn { width: 44px; height: 44px; }
+    #conflict { grid-area: 2 / 1 / 3 / 2; align-self: start; height: 44px; min-width: 0; z-index: 1; }
+    #board { grid-area: 2 / 1 / -1 / 2; margin-top: 47px; }
+    #players { grid-area: 2 / 2; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; }
+    #me { grid-area: 3 / 2; min-width: 0; }
+    #hand { grid-area: 4 / 2; min-width: 0; }
+    #actions { grid-area: 5 / 2; align-self: start; min-width: 0; height: 52px; padding: 3px 5px; }
+    .pl { flex-wrap: wrap; align-content: center; gap: 0 5px; height: 44px; line-height: 1.3; }
+    .me-row { height: 44px; gap: 5px; }
+    .me-row .chip { height: 44px; border-radius: 10px; }
+    .sp { min-height: 44px; }
+    #screen-game > .fs-card.fs-float { grid-area: 3 / 1 / -1 / 2; align-self: end; position: relative; z-index: 5; margin: 0; }
+}
