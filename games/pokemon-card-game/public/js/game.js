@@ -2484,6 +2484,13 @@ export default class Game {
         return list;
     }
 
+    // 効果の関数が抱えた物（ポケモン・プレイヤー・カード）を、この盤面の物にする（あとから動く関数は、抱えた物を必ずこれに通す）
+    //   対戦そのものでは同じ物が返る。CPU の先読みの写し（origins に、元の物との対応表がある）では、写した物が返る
+    local(value) {
+        for (const origin of this.origins ?? []) value = origin.get(value) ?? value;
+        return value;
+    }
+
     ownPokemon(player, pokemonId) {
         return this.inPlay(player).find(pokemon => pokemon.id === pokemonId) ?? null;
     }

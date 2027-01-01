@@ -300,7 +300,7 @@ function rolloutValue(game, me, command, k) {
 
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
 
-function cloneGame(game, seed) {
+export function cloneGame(game, seed) {
     const memo = new Map();
     const copy = Object.create(Object.getPrototypeOf(game));
     memo.set(game, copy);
@@ -309,9 +309,10 @@ function cloneGame(game, seed) {
     const hooks = game.liveHooks ? null : new Set();
     for (const key of Object.keys(game)) {
         if (key === 'logs' || key === 'commands' || key === 'events') copy[key] = [];
-        else if (key !== 'random' && key !== 'liveHooks') copy[key] = cloneValue(game[key], memo, hooks);
+        else if (key !== 'random' && key !== 'liveHooks' && key !== 'origins') copy[key] = cloneValue(game[key], memo, hooks);
     }
     copy.liveHooks = hooks ?? game.liveHooks;
+    copy.origins = [...(game.origins ?? []), memo]; // 効果の関数が抱えた元の物から、写した物を引く（game.local）
     const random = createRandom(seed);
     copy.randomUsed = 0;
     copy.random = () => {

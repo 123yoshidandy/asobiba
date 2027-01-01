@@ -106,10 +106,12 @@ const shield = (name, from) => ({
 const delayed = (name, run) => ({
     after: ctx => {
         const due = ctx.game.turn + 1;
+        const { opponent } = ctx;
         onDefender(ctx, name, due, (is, target) => ({
             onTurnEnd: g => {
-                if (g.turn !== due || !g.inPlay(ctx.opponent).includes(target) || !is(g, target)) return;
-                run(g, target);
+                const pokemon = g.local(target);
+                if (g.turn !== due || !g.inPlay(g.local(opponent)).includes(pokemon) || !is(g, pokemon)) return;
+                run(g, pokemon);
             }
         }));
     }
