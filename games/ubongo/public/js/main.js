@@ -890,18 +890,22 @@ function disarmHint() {
     app.hintArmed = null;
 }
 
-function giveUp() {
+const CONFIRM_GUARD_MS = 450; // 確かめに替わった直後の、指やマウスの押し直しは受け付けない（キーボードと読み上げは通す）
+
+function giveUp(detail = 0) {
     const view = app.view;
     if (!canPlay(view)) return;
     const button = $('#give-up');
     if (!app.giveUpArmed) {
         button.textContent = '本当に？';
+        app.giveUpGuardUntil = performance.now() + CONFIRM_GUARD_MS;
         app.giveUpArmed = setTimeout(() => {
             app.giveUpArmed = null;
             renderControls(app.view);
         }, 2500);
         return;
     }
+    if (detail > 0 && performance.now() < app.giveUpGuardUntil) return;
     clearTimeout(app.giveUpArmed);
     app.giveUpArmed = null;
     music.play('cancel');
@@ -1105,7 +1109,7 @@ function init() {
         if (action === 'help') openDialog($('#help'));
         if (action === 'flip') flipSelected();
         if (action === 'hint') showHint();
-        if (action === 'give-up') giveUp();
+        if (action === 'give-up') giveUp(event.detail);
         if (action === 'log') showLog();
         if (action === 'result' && app.resultExtra) showResult(app.view, app.resultExtra);
         if (action === 'replay') startReplay();
