@@ -286,3 +286,8 @@ dialog h2:focus-visible { outline: none; }
     .dpad { grid-template-columns: repeat(3, 48px); padding: 0 4px; }
     .pad-btn { height: 56px; }
 }
+
+/* 低い横画面（667x375 など）でも、中央の盤が縮んで、左右の欄が画面に収まるようにする */
+@media (orientation: landscape) and (max-height: 400px) {
+    .field { min-width: 0; }
+}
