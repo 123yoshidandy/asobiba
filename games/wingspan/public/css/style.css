@@ -524,3 +524,19 @@ button.recommended, .card.recommended { box-shadow: 0 0 0 2px #7fe8ff, 0 0 12px 
     .opp { line-height: 11px; }
     .opp-name, .opp-score { line-height: 13px; }
 }
+
+/* 横向き：案内は左の盤の上だけに置き、右の列（相手・場・手札・下の欄）を上から詰めて、下の欄が画面の外に出ないようにする */
+@media (orientation: landscape) and (max-height: 520px) {
+    .game-screen > .fs-card { grid-area: 3 / 1 / 4 / 2; }
+    .game-screen:has(> .fs-card) > .board { grid-area: 4 / 1 / -1 / 2; }
+    /* 終局のあとは、隠れた案内の場所取りをやめる */
+    .game-screen:has(#again-board) > .fs-card { display: none; }
+    .game-screen:has(#again-board) > .board { grid-area: 3 / 1 / -1 / 2; }
+}
+@media (orientation: landscape) and (max-height: 360px) {
+    .game-screen:not([hidden]) { row-gap: 2px; padding-top: 0; padding-bottom: 2px; }
+    .game-screen .shared { min-height: 66px; }
+    .game-screen .mine { height: 28px; }
+    .game-screen .hand { min-height: 72px; }
+    .game-screen .prompt { height: 44px; }
+}
