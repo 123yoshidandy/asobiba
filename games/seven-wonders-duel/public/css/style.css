@@ -727,3 +727,19 @@ dialog h2:focus-visible { outline: none; }
     .board-info .token { width: 28px; height: 28px; --ico: 18px; }
     .status .last, .status .last span { white-space: normal; overflow-wrap: anywhere; }
 }
+/* 狭い縦向き：進歩のしるしが4つ以上のときは、重ねずに帯の次の行に置く */
+@media (orientation: portrait) and (max-width: 440px) {
+    .bar:has(.board-tokens > :nth-child(4)) { flex-wrap: wrap; justify-content: flex-end; height: auto; }
+    .bar:has(.board-tokens > :nth-child(4)) > #home { margin-right: auto; }
+    .bar:has(.board-tokens > :nth-child(4)) > .board-info { order: 1; flex: 1 1 100%; justify-content: center; gap: 6px; overflow: visible; }
+    .bar:has(.board-tokens > :nth-child(4)) .board-tokens { gap: 0; }
+    .bar:has(.board-tokens > :nth-child(4)) .tok-btn { width: 40px; height: 40px; margin-left: 0; place-content: center; }
+    .bar:has(.board-tokens > :nth-child(4)) .tok-btn::after { inset: -2px 0; }
+    .bar:has(.board-tokens > :nth-child(4)) .token { width: 30px; height: 30px; --ico: 19px; }
+    .bar:has(.board-tokens > :nth-child(4)) .discard-btn { height: 40px; padding: 0 8px; }
+}
+/* 縦向き：下の知らせは折り返して切れないようにする */
+@media (orientation: portrait) {
+    .status { height: auto; min-height: 34px; padding-top: 2px; padding-bottom: 2px; }
+    .status .last, .status .last span { white-space: normal; overflow-wrap: anywhere; }
+}
