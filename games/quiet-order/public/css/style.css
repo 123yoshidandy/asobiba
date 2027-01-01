@@ -248,3 +248,10 @@ dialog h2:focus-visible { outline: none; }
     .pile-card { width: 70px; height: 90px; font-size: 36px; }
 }
 .segment button { white-space: nowrap; }
+
+/* 小さい縦画面（320x568）：帯のボタンを詰めて、案内を読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar { gap: 2px; }
+    .topbar .icon-btn { width: 32px; padding: 0; }
+    .mode-info { padding-left: 2px; padding-right: 2px; font-size: 12px; }
+}
