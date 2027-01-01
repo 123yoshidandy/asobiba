@@ -10,7 +10,7 @@ import {
     W, H, TYPES, MOVES, SPECIES, SPECIES_IDS, CONDITIONS2, ACTIONS5, MAX_RULES, MOVE_SLOTS2, TEAM_SIZE,
     TERRAINS, RULES_VERSION, poolOf, statsOf, moveRangeOf
 } from './data.js';
-import { reachable, targetsFrom, key, dist, rangeOf, movOf, terrainAt, forecast, isSelfMove, selfUsable, verOf, wastedReason } from './rules.js';
+import { reachable, targetsFrom, key, dist, rangeOf, movOf, terrainAt, forecast, isSelfMove, selfUsable, verOf, wastedReason, deadRules } from './rules.js';
 import { effectText, moveNumbers, forecastText, conditionText, traitText, unitMarks, judgeText, hpShares } from './describe.js';
 import { ABILITIES, ABILITY_OF, ITEMS } from './traits.js';
 import { planAttack, rivalAttacks } from './game-view.js';
@@ -1465,9 +1465,10 @@ export default class UI {
         }).join('');
         const ability = ABILITIES[ABILITY_OF[e.id]];
         const select = (name, map, value, i, none) => `<select data-rule="${i}" data-field="${name}" aria-label="ルール${i + 1}の${name === 'cond' ? '条件' : '行動'}">${none ? '<option value="">（なし）</option>' : ''}${Object.entries(map).map(([k, v]) => `<option value="${k}"${k === value ? ' selected' : ''}>${v}</option>`).join('')}</select>`;
+        const dead = deadRules(e.rules);
         const rules = Array.from({ length: MAX_RULES }, (_, i) => {
             const r = e.rules[i];
-            return `<div class="rule-row"><span class="rule-no">${'①②③'[i]}</span>${select('cond', CONDITIONS2, r?.cond ?? '', i, true)}${r ? select('act', ACTIONS5, r.act, i, false) : '<span class="rule-off">—</span>'}</div>`;
+            return `<div class="rule-row"><span class="rule-no">${'①②③'[i]}</span>${select('cond', CONDITIONS2, r?.cond ?? '', i, true)}${r ? select('act', ACTIONS5, r.act, i, false) : '<span class="rule-off">—</span>'}</div>${dead[i] ? '<p class="ucond">上の行で必ず決まるので、この行は働きません</p>' : ''}`;
         }).join('');
         this.openSheet({
             kind: 'slot',
@@ -1510,7 +1511,7 @@ export default class UI {
             if (!s) return;
             const i = Number(s.dataset.rule);
             if (s.dataset.field === 'cond') {
-                if (!s.value) e.rules.splice(i);
+                if (!s.value) e.rules.splice(i, 1); // 外すのは選んだ行だけ。下の行は上に詰める
                 else if (e.rules[i]) e.rules[i].cond = s.value;
                 else e.rules.push({ cond: s.value, act: 'nearest' });
             } else {

@@ -4,7 +4,7 @@
  * マスは { x, y }。距離は縦横の歩数（マンハッタン距離）
  */
 
-import { W, H, MOVES, EFFECTS, LOW_HP, STATUSES, PARALYZE_SLOW } from './data.js';
+import { W, H, MOVES, EFFECTS, LOW_HP, STATUSES, PARALYZE_SLOW, SKIPPABLE } from './data.js';
 import { ROLL_MIN, ROLL_MAX, ROLL_TOP } from './damage.js';
 import { strike, accuracyOf } from './traits.js';
 
@@ -366,6 +366,12 @@ export function planTactics(s, seat, i, rules = unitsOf(s, seat)[i].rules ?? [])
         if (plan) return { ...plan, rule: n };
     }
     return { ...planAction(s, seat, i, 'nearest', cells, all), rule: null };
+}
+
+// 絶対に働かない行：上に「常時」で必ず手が決まる行（飛ばされない行動）があるもの。行ごとに true / false
+export function deadRules(rules) {
+    const cut = rules.findIndex(r => r.cond === 'always' && !SKIPPABLE.includes(r.act));
+    return rules.map((r, i) => cut >= 0 && i > cut);
 }
 
 // 決着の判定用：残りHPの割合の合計
