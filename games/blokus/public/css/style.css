@@ -472,3 +472,10 @@ dialog h2:focus-visible { outline: none; }
 @media (max-width: 340px) {
     .tray { height: auto; min-height: 84px; }
 }
+
+/* 高さの低い横持ち（568x320）：状態の欄は色の印の下に字を折り返し、知らせは盤に重ねず右の列に出す */
+@media (orientation: landscape) and (max-height: 340px) {
+    .status { flex-direction: column; justify-content: center; gap: 2px; padding: 0 2px; font-size: 11px; line-height: 1.2; white-space: normal; text-align: center; }
+    .status .dot { width: 10px; height: 10px; }
+    .toast { top: 48px !important; bottom: auto !important; left: 75%; max-width: 47vw; }
+}
