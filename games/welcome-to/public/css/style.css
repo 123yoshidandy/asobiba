@@ -458,3 +458,9 @@ button.recommended { box-shadow: 0 0 0 2px #7fe8ff, 0 0 12px rgba(127, 232, 255,
     .estate-count { top: 14px; right: 1px; font-size: 11px; }
     .estate-size { font-size: 11px; }
 }
+
+/* 小さい縦画面（320x568）：不動産屋の欄は、軒数を左に寄せて「×」と重ねない */
+@media (max-width: 360px) and (orientation: portrait) {
+    .estate-size { align-self: flex-start; margin-left: 4px; font-size: 11px; }
+    .estate-count { font-size: 11px; }
+}
