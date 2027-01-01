@@ -37,7 +37,7 @@ let view = null; // 遊んでいる盤
 
 const button = (text, onClick, className = 'secondary') => {
     const node = el('button', { type: 'button', class: className, text });
-    node.addEventListener('click', () => { music.play('select'); onClick(node); });
+    node.addEventListener('click', (event) => { music.play('select'); onClick(node, event); });
     return node;
 };
 
@@ -78,8 +78,10 @@ function showList(message = '') {
             }
         });
         let armed = false;
-        const remove = button('消す', (node) => {
-            if (!armed) { armed = true; node.textContent = 'もう一度で消す'; return; }
+        let guardUntil = 0; // 確かめに替わった直後の、指やマウスの押し直しは受け付けない（キーボードと読み上げは通す）
+        const remove = button('消す', (node, event) => {
+            if (!armed) { armed = true; guardUntil = performance.now() + 450; node.textContent = 'もう一度で消す'; return; }
+            if (event.detail > 0 && performance.now() < guardUntil) return;
             saveStages(loadStages().filter(other => other.code !== item.code));
             showList(`面${i + 1}を消しました`);
         });
