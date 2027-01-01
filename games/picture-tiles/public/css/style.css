@@ -169,3 +169,10 @@ button.tile { cursor: pointer; }
     .board .seats { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
     .seats .tile.mini { --tw: 20px; --th: 24px; }
 }
+
+/* 小さい縦画面（320x568）：帯のボタンを詰めて、案内を読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar { gap: 2px; }
+    .topbar .icon-btn { width: 32px; padding: 0; }
+    .mode-info { padding-left: 2px; padding-right: 2px; font-size: 12px; line-height: 1.2; white-space: normal; text-align: center; }
+}
