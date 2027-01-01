@@ -469,3 +469,9 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 @media (orientation: landscape) and (max-height: 340px) {
     .toast { top: 2px; bottom: auto; left: 33%; max-width: 60vw; }
 }
+
+/* 幅390前後：長い都市名を切らない */
+@media (min-width: 361px) and (max-width: 430px) and (orientation: portrait) {
+    .hand .card.long { padding: 0 2px; font-size: 11px; letter-spacing: -.6px; }
+    .hand .card.long::before { margin-right: 1px; }
+}
