@@ -54,6 +54,11 @@ export default {
             if (!command || typeof command !== 'object' || !Object.hasOwn(COMMAND_FIELDS, command.type)) {
                 return reject('今はその操作はできません');
             }
+            // チャレンジ・通す・ブロックは、画面に出ていた場面（seen = 手番の番号:場面）を添えて届く。先に進んでいたら、次の場面に当てずに断る
+            // 添えない古い画面は、そのまま受ける
+            if (['allow', 'challenge', 'block'].includes(command.type) && command.seen !== undefined && command.seen !== `${game.turnNumber}:${game.phase}`) {
+                return reject('宣言が先に進みました');
+            }
             if (!game.applyCommand(seat, command)) return reject(game.lastError ?? '今はその操作はできません');
         }
     },

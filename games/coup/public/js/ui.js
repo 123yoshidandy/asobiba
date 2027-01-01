@@ -261,8 +261,10 @@ export default class UI {
             // キーボード（detail が 0）は、二度押しにならないので待たせない
             if (answer && event.detail > 0 && performance.now() < this.answerGuardUntil) return;
             if (action) return this.chooseAction(action);
-            if (answer === 'block') return this.send({ type: 'block', role });
-            if (answer) this.send({ type: answer });
+            // seen は、どの場面への返事か（オンラインで、遅れて届いた返事が次の宣言に当たらないように）
+            const seen = answer && `${this.view.turnNumber}:${this.view.phase}`;
+            if (answer === 'block') return this.send({ type: 'block', role, seen });
+            if (answer) this.send({ type: answer, seen });
         });
         // Esc や「戻る」で閉じたら、まだ答える番なら開き直す（答えを送って閉じたときは除く）
         $('#exchange').addEventListener('close', () => {
