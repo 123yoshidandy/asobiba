@@ -402,3 +402,11 @@ dialog h2:focus-visible { outline: none; }
     .res-row .res-left { grid-area: 2 / 2; justify-self: center; }
     .res-row .res-left br { display: none; }
 }
+
+/* 幅の狭い縦画面（320px）：発電所の札を少し高くして、都市の数と燃料の数が重ならないようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .market { height: 48px; }
+    .mine { height: 48px; }
+    .plant, .mine .plant { height: 46px; }
+    .plant .cities { top: 17px; line-height: 12px; }
+}
