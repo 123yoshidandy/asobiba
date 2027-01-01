@@ -1745,3 +1745,6 @@ dialog button:focus { outline: none; }
 .midline:has(#prompt-done:not([hidden])):has(> .stadium:not(:empty)) { column-gap: 4px; }
 .midline:has(#prompt-done:not([hidden])) > .stadium:not(:empty) + .status { font-size: 11px; }
 .midline:has(#prompt-done:not([hidden])):has(> .stadium:not(:empty)) .midline-actions .btn { padding-left: 8px; padding-right: 8px; }
+
+/* 選ぶボタンは、背の低い横向きでも指で押せる高さにする */
+.choose-options .btn { min-height: 44px; }
