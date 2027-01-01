@@ -8,7 +8,7 @@
 import { applyCommand, createGame, holdBody, MAX_X, nextAnimal, replay, step, towerTop, DT } from './game.js';
 import { ANIMALS } from './animals.js';
 import { createBody } from './physics.js';
-import { chooseMove, think } from './cpu-player.js';
+import { think } from './cpu-player.js';
 import { createNormalizeLevel, CPU_LEVEL_LABELS, mountLevelNote } from './cpu-levels.js';
 import { COLORS, drawAnimal, drawStage, label, toCm } from './render.js';
 import { renderHelpPictures } from './help-pictures.js';
@@ -55,6 +55,7 @@ export default class UI {
         this.resumeLeft = 0;
         this.hinted = false;
         this.cpuTimer = 0;
+        this.hintTimer = 0;
         this.resultTimer = 0;
         this.acc = 0;
         this.last = 0;
@@ -155,6 +156,7 @@ export default class UI {
     stopAll() {
         this.stopLoop();
         clearTimeout(this.cpuTimer);
+        clearTimeout(this.hintTimer);
         clearTimeout(this.resultTimer);
         this.cpuTimer = 0;
         this.resultTimer = 0;
@@ -462,13 +464,29 @@ export default class UI {
         this.render();
     }
 
+    // 候補を1つ試すごとに画面へ制御を返す（まとめて読むと、画面が止まる）
     hint() {
         if (this.race || !this.canAct()) return;
-        const move = chooseMove(this.game, 'strong');
-        this.hold = { x: move.x, r: move.r };
-        this.hinted = true;
-        music.play('select');
-        this.updateHud();
+        const game = this.game;
+        const count = game.log.length;
+        const held = this.hold;
+        const { x, r } = held;
+        const search = think(game, 'strong');
+        const next = () => {
+            // 読んでいる間に置いた・動かした・回した・止めたときは、おすすめを出さない
+            if (this.game !== game || game.log.length !== count || this.hold !== held || held.x !== x || held.r !== r || !this.canAct()) return;
+            const result = search.next();
+            if (!result.done) {
+                this.hintTimer = setTimeout(next, 0);
+                return;
+            }
+            this.hold = { x: result.value.x, r: result.value.r };
+            this.hinted = true;
+            music.play('select');
+            this.updateHud();
+        };
+        clearTimeout(this.hintTimer);
+        next();
     }
 
     // ---------- 一時停止・ダイアログ ----------

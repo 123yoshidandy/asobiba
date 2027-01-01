@@ -68,3 +68,20 @@ describe('落として積む', () => {
         for (const b of game.bodies) expect([b.vx, b.vy, b.w]).toEqual([0, 0, 0]);
     });
 });
+
+describe('物理の結果', () => {
+    it('同じ操作なら、積み上がった位置と向きは、いつも同じ値になる（記録の再現が変わらない）', () => {
+        const game = createGame({ mode: 'two', seed: 8 });
+        for (const [x, r] of [[0, 0], [18, 6], [-18, 12]]) {
+            expect(applyCommand(game, { type: 'drop', x, r })).toBe(true);
+            settle(game);
+        }
+        expect(game.over).toEqual({ loser: 0 });
+        expect(game.height).toBe(121.00854869605591);
+        expect(game.bodies.map(b => [b.x, b.y, b.c, b.s])).toEqual([
+            [-3.024167811044611, 26.74468076264104, 0.9950433200040925, 0.09944240199851016],
+            [93.53160871505214, 32.717715592401824, 0.597055999454916, -0.8021995596576273],
+            [-167.62422714552622, -45.03129561780932, -0.9791698885625648, 0.203042678598305]
+        ]);
+    });
+});

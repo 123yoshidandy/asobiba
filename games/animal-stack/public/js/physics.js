@@ -59,24 +59,38 @@ export function makeShape(polygons) {
 }
 
 // 物の今の位置での頂点と、面の外向きの向き
+// 毎刻み呼ぶので、配列を作る回数を抑えて書く。world は毎回作り直す（局面の写しと共有するため、中身は書き換えない）
 export function place(body) {
     const { c, s, x, y } = body;
-    body.world = body.shape.parts.map(part => {
-        const v = part.map(([px, py]) => [x + c * px - s * py, y + s * px + c * py]);
+    const parts = body.shape.parts;
+    const world = new Array(parts.length);
+    for (let k = 0; k < parts.length; k++) {
+        const part = parts[k];
+        const count = part.length;
+        const v = new Array(count);
+        const n = new Array(count);
         let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-        const n = v.map((a, i) => {
-            const b = v[(i + 1) % v.length];
+        for (let i = 0; i < count; i++) {
+            const px = part[i][0], py = part[i][1];
+            const wx = x + c * px - s * py;
+            const wy = y + s * px + c * py;
+            v[i] = [wx, wy];
+            if (wx < minX) minX = wx;
+            if (wx > maxX) maxX = wx;
+            if (wy < minY) minY = wy;
+            if (wy > maxY) maxY = wy;
+        }
+        for (let i = 0; i < count; i++) {
+            const a = v[i];
+            const b = v[i + 1 === count ? 0 : i + 1];
             const ex = b[0] - a[0];
             const ey = b[1] - a[1];
             const len = Math.sqrt(ex * ex + ey * ey);
-            if (a[0] < minX) minX = a[0];
-            if (a[0] > maxX) maxX = a[0];
-            if (a[1] < minY) minY = a[1];
-            if (a[1] > maxY) maxY = a[1];
-            return [ey / len, -ex / len];
-        });
-        return { v, n, minX, minY, maxX, maxY };
-    });
+            n[i] = [ey / len, -ex / len];
+        }
+        world[k] = { v, n, minX, minY, maxX, maxY };
+    }
+    body.world = world;
     return body;
 }
 
@@ -145,7 +159,7 @@ export function collide(a, b) {
     const found = [];
     for (const p of points) {
         const sep = (p.x - v1[0]) * nx + (p.y - v1[1]) * ny;
-        if (sep <= MARGIN) found.push({ x: p.x - nx * sep / 2, y: p.y - ny * sep / 2, sep, id: `${flip ? 'b' : 'a'}${edge}.${p.id}` });
+        if (sep <= MARGIN) found.push({ x: p.x - nx * sep / 2, y: p.y - ny * sep / 2, sep, id: ((flip ? 16 : 0) + edge) * 64 + p.id });
     }
     if (!found.length) return null;
     return { nx: flip ? -nx : nx, ny: flip ? -ny : ny, points: found };
@@ -177,7 +191,9 @@ export function stepWorld(ground, bodies, cache) {
                     if (A.maxX + MARGIN < B.minX || B.maxX + MARGIN < A.minX || A.maxY + MARGIN < B.minY || B.maxY + MARGIN < A.minY) continue;
                     const hit = collide(A, B);
                     if (!hit) continue;
-                    for (const p of hit.points) contacts.push({ a, b, nx: hit.nx, ny: hit.ny, p, key: `${i},${j},${pa},${pb},${p.id}` });
+                    // 鍵：組（i・j・多角形2つ）と接点の番号を1つの数にする
+                    const pair = ((((i + 1) * 128 + j) * 8 + pa) * 8 + pb) * 2048;
+                    for (const p of hit.points) contacts.push({ a, b, nx: hit.nx, ny: hit.ny, p, key: pair + p.id, rax: 0, ray: 0, rbx: 0, rby: 0, mn: 0, mt: 0, bias: 0, jn: 0, jt: 0 });
                 }
             }
         }
@@ -202,30 +218,30 @@ export function stepWorld(ground, bodies, cache) {
         c.mt = 1 / (a.im + b.im + rt1 * rt1 * a.ii + rt2 * rt2 * b.ii);
         c.bias = BETA / DT * Math.max(0, -p.sep - SLOP);
         const old = cache.get(c.key);
-        c.jn = old ? old[0] : 0;
-        c.jt = old ? old[1] : 0;
+        c.jn = old ? old.jn : 0;
+        c.jt = old ? old.jt : 0;
     }
     for (const c of contacts) apply(c, c.jn * c.nx - c.jt * c.ny, c.jn * c.ny + c.jt * c.nx);
-    const relative = (c) => [
-        c.b.vx - c.b.w * c.rby - c.a.vx + c.a.w * c.ray,
-        c.b.vy + c.b.w * c.rbx - c.a.vy - c.a.w * c.rax
-    ];
     for (let n = 0; n < ITERATIONS; n++) {
         for (const c of contacts) {
-            let [vx, vy] = relative(c);
+            // 接点での相対の速さ（b から見た a との差）
+            const { a, b } = c;
+            let vx = b.vx - b.w * c.rby - a.vx + a.w * c.ray;
+            let vy = b.vy + b.w * c.rbx - a.vy - a.w * c.rax;
             const tx = -c.ny, ty = c.nx;
             const limit = FRICTION * c.jn;
             const jt = Math.max(-limit, Math.min(limit, c.jt - (vx * tx + vy * ty) * c.mt));
             apply(c, (jt - c.jt) * tx, (jt - c.jt) * ty);
             c.jt = jt;
-            [vx, vy] = relative(c);
+            vx = b.vx - b.w * c.rby - a.vx + a.w * c.ray;
+            vy = b.vy + b.w * c.rbx - a.vy - a.w * c.rax;
             const jn = Math.max(0, c.jn + (c.bias - (vx * c.nx + vy * c.ny)) * c.mn);
             apply(c, (jn - c.jn) * c.nx, (jn - c.jn) * c.ny);
             c.jn = jn;
         }
     }
     cache.clear();
-    for (const c of contacts) cache.set(c.key, [c.jn, c.jt]);
+    for (const c of contacts) cache.set(c.key, c);
     for (const b of bodies) {
         const speed = Math.sqrt(b.vx * b.vx + b.vy * b.vy);
         if (speed > MAX_SPEED) {
