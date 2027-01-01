@@ -487,8 +487,8 @@ dialog h2:focus-visible { outline: none; }
     .topbar:has(> #home) > .round-info .dir { font-size: 11px; }
 }
 
-/* 高さの低い横持ち（568x320）の相手の欄：名前と点の段と、印と手札の枚数の段に分けて、右にはみ出さないようにする */
-@media (orientation: landscape) and (max-height: 340px) {
+/* 高さの低い横持ち（568x320・667x375）の相手の欄：名前と点の段と、印と手札の枚数の段に分けて、右にはみ出さないようにする */
+@media (orientation: landscape) and (max-height: 400px) {
     .side { gap: 1px; padding-top: 2px; padding-bottom: 2px; }
     .y-line { height: 16px; }
     .opps .side { padding-top: 2px; padding-bottom: 2px; }
