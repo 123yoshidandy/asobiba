@@ -293,6 +293,9 @@ export function choosePlacement(game) {
     for (const s of options) {
         let score = 0;
         if (game.buddhaAt[s]) score += g.incarnation ? -5 : 100;
+        // このあと満杯を確かめるので、手番の僧のボードの最後の空きは避ける
+        else if (game.queueThen === 'check' && boardOf(s) === game.current && game.players[game.current].alive
+            && [0, 1, 2].filter(k => game.slots[game.current * 3 + k]).length === 2) score -= 50;
         const front = LINES[s][0];
         const dist = alive.length ? Math.min(...alive.map(p => tileDistance(p.tile, front))) : 0;
         score -= dist * 2;

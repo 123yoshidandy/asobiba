@@ -439,3 +439,33 @@ describe('記録からの再現', () => {
         expect(() => Game.replay(saved.players, saved.options, [{ seat: 3, command: { type: 'pass' } }])).toThrow();
     });
 });
+
+describe('呼ばれた幽霊と、満杯の確かめの順', () => {
+    // 赤の僧の陰で千の顔が仲間を呼ぶ。summoned が呼ばれ、arrival がそのあとに来る
+    const next = (summoned, others, rules) => {
+        const game = yangOf(makeGame(), 3);
+        if (rules) game.rules = rules;
+        put(game, 0, GHOSTS.find(g => g.incarnation && g.key === 'thousand').id);
+        others.forEach((name, i) => put(game, i + 1, name));
+        game.deck = [game.incarnation, ghost('砂かけ'), ghost(summoned)];
+        expect(game.applyCommand(3, { type: 'pass' }), game.lastError).toBe(true);
+        return game;
+    };
+
+    it('呼ばれた幽霊でボードが埋まれば、気を1つ失う', () => {
+        const game = next('鬼火', ['火吹き童子']);
+        expect(game.players[0].qi).toBe(3);
+    });
+
+    it('版1の記録は、今までどおり気を失わない', () => {
+        const game = next('鬼火', ['火吹き童子'], 1);
+        expect(game.players[0].qi).toBe(4);
+    });
+
+    it('呼ばれた幽霊の置き場を選び終えるまで、次の幽霊は引かない', () => {
+        const game = next('鬼火', []);
+        expect([game.phase, game.queue.length, game.deck.length]).toEqual(['place', 1, 2]);
+        expect(game.applyCommand(0, { type: 'place', slot: 1 })).toBe(true);
+        expect(game.deck.length).toBe(1);
+    });
+});

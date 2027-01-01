@@ -17,6 +17,9 @@ import {
     GHOSTS, INCARNATIONS, REGULAR_GHOSTS, LINES, SLOTS, FACING, CENTER, boardOf, ghostOf, tileDistance
 } from './data.js';
 
+// 決まりの版。保存と部屋は操作の記録から作り直すので、版のない記録は版1（直す前の決まり）のまま遊ぶ
+// 版2：陰の段階で呼ばれた幽霊は、ボードの満杯を確かめる前に置く
+export const RULES = 2;
 export const MIN_PLAYERS = 1;
 export const MAX_PLAYERS = 4;
 
@@ -77,7 +80,8 @@ export default class Game {
     constructor(players, options = {}) {
         const level = Object.hasOwn(LEVELS, options.level) ? options.level : 'normal';
         const seed = Number.isInteger(options.seed) ? options.seed >>> 0 : createSeed();
-        this.options = { seed, level };
+        this.rules = options.rules ?? RULES;
+        this.options = { seed, level, ...(this.rules >= 2 ? { rules: this.rules } : {}) };
         this.random = createRandom(seed);
         const spec = LEVELS[level];
         const list = players.slice(0, MONKS);
@@ -117,7 +121,7 @@ export default class Game {
         this.dice = null;                          // 除霊で振った出目
         this.lastRoll = null;                      // 最後に振ったダイス（画面の表示用）{ kind, faces, seat }
         this.queue = [];                           // 置く場所を決める幽霊
-        this.queueThen = null;                     // 置き終えたら：'yang' 陽の段階へ・'end' 手番を終える
+        this.queueThen = null;                     // 置き終えたら：'check' 満杯の確かめと新しい幽霊・'yang' 陽の段階へ・'end' 手番を終える
         this.result = null;
         this.commands = [];
         this.logs = [];
@@ -128,7 +132,7 @@ export default class Game {
     }
 
     static replay(players, options, commands) {
-        const game = new Game(players, options);
+        const game = new Game(players, { ...options, rules: options.rules ?? 1 });
         for (const { seat, command } of commands) {
             if (!game.applyCommand(seat, command)) throw new Error(`記録を再現できません: ${JSON.stringify(command)}（${game.lastError}）`);
         }
@@ -529,6 +533,16 @@ export default class Game {
             }
         }
         if (this.result) return;
+        // 版1は、呼ばれた幽霊を置く前に満杯を確かめていた
+        if (this.rules >= 2) {
+            this.queueThen = 'check';
+            this.processQueue();
+        } else this.arrival();
+    }
+
+    // 陰の段階の続き：ボードの満杯を確かめて、幽霊が1体来る
+    arrival() {
+        const p = this.players[this.current];
         // ボードが埋まっていれば、気を1つ失う
         if (p.alive && [0, 1, 2].every(k => this.slots[this.current * 3 + k])) {
             this.loseQi(p, 1, 'ボードが幽霊で埋まっていた');
@@ -645,7 +659,9 @@ export default class Game {
         if (this.result) return;
         const then = this.queueThen;
         this.queueThen = null;
-        if (then === 'yang') {
+        if (then === 'check') {
+            this.arrival();
+        } else if (then === 'yang') {
             if (this.players[this.current].alive) this.phase = 'yang';
             else this.endTurn();
         } else {
