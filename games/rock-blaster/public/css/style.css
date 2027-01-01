@@ -143,3 +143,11 @@ dialog h2:focus-visible { outline: none; }
 @media (orientation: landscape) and (max-height: 520px) {
     .race-hud { width: 130px; align-self: flex-start; padding-top: 8px; }
 }
+
+/* 小さい縦画面（320x568）：帯のボタンを詰めて、案内を読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar { gap: 2px; }
+    .topbar .icon-btn { width: 32px; padding: 0; }
+    .score { font-size: 17px; }
+    .counts, #status { font-size: 11px; line-height: 1.15; white-space: normal; text-align: center; }
+}
