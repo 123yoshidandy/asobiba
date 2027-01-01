@@ -333,3 +333,11 @@ dialog h2:focus-visible { outline: none; }
 .topbar:has(> .end-btn:not([hidden])) { gap: 4px; }
 .topbar:has(> .end-btn:not([hidden])) > #hint { display: none; }
 .score .points { font-size: 18px; line-height: 1.1; white-space: nowrap; }
+
+/* 幅の狭い縦画面（320）：帯のボタンと間隔を詰め、案内は2行まで折って全部読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar:has(> #home) { flex-wrap: nowrap; gap: 2px; }
+    .topbar:has(> #home) > .icon-btn { flex: none; width: 32px; min-width: 32px; }
+    .topbar:has(> #home) > .turn-info { flex: 1 1 0; min-width: 0; height: auto; margin: 0; padding-left: 2px; padding-right: 2px; overflow: hidden; font-size: 12px; display: flex; flex-wrap: wrap; align-items: center; align-content: center; justify-content: center; column-gap: 4px; row-gap: 0; line-height: 1.15; white-space: normal; text-overflow: clip; text-align: center; }
+    .topbar:has(> #home) > .end-btn { flex: none; min-width: 0; padding: 0 3px; font-size: 11px; }
+}
