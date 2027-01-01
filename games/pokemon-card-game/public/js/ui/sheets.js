@@ -69,9 +69,12 @@ export function showPrompt(dialog, prompt, { onAnswer, onPeek, onDetail }) {
         dialog.innerHTML = `<div class="sheet-body"><h2 class="prompt-title">${escapeHtml(prompt.title)}</h2>${prompt.card ? `<div class="detail">${cardDetail(prompt.card)}</div>` : ''}</div>
             <div class="sheet-actions">${peek}<button type="button" class="btn btn-secondary" data-answer="no">いいえ</button><button type="button" class="btn btn-primary" data-answer="yes">はい</button></div>`;
     } else if (prompt.type === 'choose') {
-        dialog.innerHTML = `<div class="sheet-body"><h2 class="prompt-title">${escapeHtml(prompt.title)}</h2>
-            <div class="choose-options">${prompt.options.map((option, index) => `<button type="button" class="btn btn-primary" data-option="${index}">${escapeHtml(option)}</button>`).join('')}</div></div>
-            <div class="sheet-actions">${peek}</div>`;
+        // 2つ以上選べるときは、押して選び（もう一度押すと外れる）、「決定」で答える。1つのときは、押すと決まる
+        const multi = prompt.max > 1;
+        const count = prompt.min === prompt.max ? `${prompt.max}つ` : `${prompt.min ? `${prompt.min}〜` : ''}${prompt.max}つまで`;
+        dialog.innerHTML = `<div class="sheet-body"><h2 class="prompt-title">${escapeHtml(prompt.title)}${multi ? `<span class="prompt-count">${count}</span>` : ''}</h2>
+            <div class="choose-options">${prompt.options.map((option, index) => `<button type="button" class="btn btn-primary" data-option="${index}"${multi ? ' aria-pressed="false"' : ''}>${escapeHtml(option)}</button>`).join('')}</div></div>
+            <div class="sheet-actions">${peek}${multi ? '<button type="button" class="btn btn-primary" data-submit>決定</button>' : ''}</div>`;
     } else {
         const count = prompt.min === prompt.max ? `${prompt.max}枚` : `${prompt.min ? `${prompt.min}〜` : ''}${prompt.max}枚まで`;
         dialog.innerHTML = `<div class="sheet-body"><h2 class="prompt-title">${escapeHtml(prompt.title)}<span class="prompt-count">${count}</span></h2>
@@ -88,6 +91,14 @@ export function showPrompt(dialog, prompt, { onAnswer, onPeek, onDetail }) {
             const badge = button.querySelector('.pick-picked');
             if (badge) badge.textContent = picked ? `${picked}枚` : '';
         });
+        if (prompt.type === 'choose' && submit) {
+            dialog.querySelectorAll('[data-option]').forEach(button => {
+                const on = selected.has(Number(button.dataset.option));
+                button.classList.toggle('selected', on);
+                button.setAttribute('aria-pressed', String(on));
+            });
+            submit.textContent = `決定（${selected.size}/${prompt.max}）`;
+        }
         if (submit) submit.disabled = selected.size < prompt.min || selected.size > prompt.max
             || (prompt.need !== undefined && !paysExactly(prompt.units, [...selected], prompt.need));
     };
@@ -108,7 +119,14 @@ export function showPrompt(dialog, prompt, { onAnswer, onPeek, onDetail }) {
         } else if (target.dataset.answer) {
             onAnswer(target.dataset.answer === 'yes');
         } else if (target.dataset.option !== undefined) {
-            onAnswer([Number(target.dataset.option)]);
+            const index = Number(target.dataset.option);
+            if (prompt.max === 1) {
+                onAnswer([index]);
+                return;
+            }
+            if (selected.has(index)) selected.delete(index);
+            else if (selected.size < prompt.max) selected.add(index);
+            refresh();
         } else if (target.dataset.submit !== undefined) {
             onAnswer([...selected].sort((a, b) => a - b));
         }
