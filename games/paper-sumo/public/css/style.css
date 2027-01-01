@@ -142,8 +142,8 @@ dialog h2:focus-visible { outline: none; }
 .pic-panel { border-radius: 8px; overflow: hidden; line-height: 0; }
 .pic-canvas { display: block; max-width: 100%; height: auto; }
 
-/* 低い横画面（568x320 など）では、土俵を縮められるようにして、両側の操作の欄を画面の中に収める */
-@media (orientation: landscape) and (max-height: 340px) {
+/* 低い横画面（568x320・667x375 など）では、土俵を縮められるようにして、両側の操作の欄を画面の中に収める */
+@media (orientation: landscape) and (max-height: 400px) {
     .topbar { width: 150px; }
     .topbar .icon-btn { width: 44px; height: 44px; }
     .field { min-width: 0; }
