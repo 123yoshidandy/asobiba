@@ -570,7 +570,7 @@ export default class UI {
     renderTop() {
         const s = this.state;
         const rows = JOB_COSTS.length;
-        $('#round-info').innerHTML = `<b>ラウンド${s.round}</b><span>求人 ${Math.min(s.job.row + 1, rows)}/${rows}段${s.end.by !== null ? '・最後の手番' : ''}</span>`;
+        $('#round-info').innerHTML = `<b>ラウンド${s.round}</b><span>求人 ${Math.min(s.job.row + 1, rows)}/${rows}段${s.end.by !== null ? '<em>・最後の手番</em>' : ''}</span>`;
     }
 
     renderPlayers() {

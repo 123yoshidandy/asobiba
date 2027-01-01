@@ -535,3 +535,8 @@ dialog h2 { margin: 0; font-size: 18px; color: var(--accent); outline: none; }
 /* 押す範囲を、見た目を変えずに広げる */
 .topbar .icon-btn { position: relative; }
 .topbar .icon-btn::after { content: ''; position: absolute; inset: -3px -1.5px; }
+
+/* 求人の段の行は、狭いときは「最後の手番」を次の行に送り、ボタンに重ねない */
+.round-info { line-height: 1.05; overflow: hidden; }
+.round-info span { white-space: normal; }
+.round-info em { display: inline-block; font-style: normal; white-space: nowrap; }
