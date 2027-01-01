@@ -338,3 +338,11 @@ dialog h2:focus-visible { outline: none; }
     .topbar { width: auto; flex-wrap: wrap; }
     .bottom { align-self: end; }
 }
+
+/* 高さの低い横持ち（568x320）のサイコロ：幅が狭いので、色の名前と状態を2行に分ける */
+@media (orientation: landscape) and (max-height: 340px) {
+    .dice { gap: 3px; }
+    .die small { font-size: 11px; line-height: 1.2; text-align: center; }
+    .die .d-sep { display: none; }
+    .die .d-state { display: block; }
+}

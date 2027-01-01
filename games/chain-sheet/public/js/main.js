@@ -182,8 +182,9 @@ function render() {
         const usable = myTurn(view) && !view.pending && view.choices.includes(die) && view.moves.some((move) => move.die === die);
         const place = view.picked.includes(die) ? '選んだ' : view.tray.includes(die) ? '盆' : view.rolled.includes(die) ? '' : '未';
         const sum = die === 'blue' ? `和${view.dice.blue + view.dice.white}` : '';
+        const state = place && place !== '未' ? place : sum;
         return `<button type="button" class="die ${die}${usable ? ' usable' : ''}${app.die === die ? ' selected' : ''}${place === '未' ? ' idle' : ''}" data-die="${die}"`
-            + ` aria-label="${DIE_NAMES[die]}の${view.dice[die]}"${usable ? '' : ' aria-disabled="true"'}>${dieFace(view.dice[die])}<small>${DIE_NAMES[die]}${place && place !== '未' ? `・${place}` : sum ? `・${sum}` : ''}</small></button>`;
+            + ` aria-label="${DIE_NAMES[die]}の${view.dice[die]}"${usable ? '' : ' aria-disabled="true"'}>${dieFace(view.dice[die])}<small>${DIE_NAMES[die]}${state ? `<span class="d-sep">・</span><span class="d-state">${state}</span>` : ''}</small></button>`;
     }).join('');
 
     const turn = myTurn(view) && !view.pending;
