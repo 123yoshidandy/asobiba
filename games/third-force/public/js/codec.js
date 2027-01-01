@@ -31,7 +31,12 @@ function toBase64Url(bytes) {
 
 function fromBase64Url(code) {
     if (typeof code !== 'string' || code.length === 0 || code.length > MAX_CODE_LENGTH || !/^[A-Za-z0-9_-]+$/.test(code)) throw new Error('共有コードの形が正しくありません');
-    const text = atob(code.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (code.length % 4)) % 4));
+    let text;
+    try {
+        text = atob(code.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (code.length % 4)) % 4));
+    } catch {
+        throw new Error('共有コードの形が正しくありません'); // 文字数が半端なとき（ブラウザの例外は英語なので差し替える）
+    }
     return Uint8Array.from(text, (c) => c.charCodeAt(0));
 }
 
@@ -107,7 +112,13 @@ function readTactic(r) {
     const format = r.byte();
     if (format !== TACTIC_FORMAT && format !== BOOSTED_FORMAT) throw new Error('この版では読めない共有コードです');
     const nameLength = r.upto(MAX_NAME_LENGTH * 4);
-    const name = new TextDecoder('utf-8', { fatal: true }).decode(r.bytes(nameLength));
+    const nameBytes = r.bytes(nameLength);
+    let name;
+    try {
+        name = new TextDecoder('utf-8', { fatal: true }).decode(nameBytes);
+    } catch {
+        throw new Error('共有コードの名前が読めません');
+    }
     const ruleCount = r.upto(MAX_RULES);
     const rules = [];
     for (let i = 0; i < ruleCount; i++) {

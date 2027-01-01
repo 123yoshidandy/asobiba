@@ -27,6 +27,13 @@ describe('共有コード', () => {
         expect(decodeRecord(encodeRecord(record))).toEqual(record);
     });
 
+    it('名前の部分や長さがこわれたコードも、日本語の知らせにする', () => {
+        const bytes = Buffer.from(encodeTactic(BUILTIN.sample), 'base64url');
+        bytes[2] = 0xff; // 名前の先頭
+        expect(() => decodeTactic(bytes.toString('base64url'))).toThrow('共有コードの名前が読めません');
+        expect(() => decodeTactic('AAAAA')).toThrow('共有コードの形が正しくありません');
+    });
+
     it('壊れた・余分な・範囲の外のコードは読まない', () => {
         const code = encodeTactic(BUILTIN.sample);
         expect(() => decodeTactic(code.slice(0, -3))).toThrow();
