@@ -471,7 +471,7 @@ dialog h2:focus-visible { outline: none; }
 }
 
 /* 高さの低い横持ち（568x320）：3つのボタンを右の列の幅に収める */
-@media (orientation: landscape) and (max-height: 340px) {
+@media (orientation: landscape) and (max-height: 400px) {
     .actions { gap: 6px; }
     .actions .btn { flex: 1 1 0; min-width: 0; padding: 0 4px; }
 }
