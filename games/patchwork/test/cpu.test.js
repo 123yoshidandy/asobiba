@@ -6,10 +6,10 @@ import { snapshot, quiltFrom } from './helpers.js';
 
 const CPUS = () => [{ name: 'C1', isCPU: true }, { name: 'C2', isCPU: true }];
 
-// a の強さと b の強さで、席を入れ替えながら games 回打たせ、a の勝ち数（引き分けは半分）を返す
-function wins(a, b, games) {
+// a の強さと b の強さで、席を入れ替えながら from 局目から games 回打たせ、a の勝率（引き分けは半分）を返す
+function wins(a, b, games, from = 0) {
     let total = 0;
-    for (let i = 0; i < games; i++) {
+    for (let i = from; i < from + games; i++) {
         const styles = i % 2 === 0 ? [a, b] : [b, a];
         const game = new Game(CPUS(), { seed: 1000 + i * 7919 });
         for (let steps = 0; isCpuTurn(game) && steps < 400; steps++) runCpuStep(game, CPU_STYLES[styles[game.current]]);
@@ -21,10 +21,16 @@ function wins(a, b, games) {
 }
 
 describe('CPU', () => {
-    it('強さの順：やさしい < ふつう < つよい', () => {
+    it('強さの順：やさしい < ふつう', () => {
         expect(wins('easy', 'normal', 100)).toBeLessThan(0.15);
-        expect(wins('strong', 'normal', 40)).toBeGreaterThan(0.85);
     }, 60000);
+
+    // つよいは先まで読んで時間がかかるので、40局を10局ずつに分ける
+    for (const from of [0, 10, 20, 30]) {
+        it(`強さの順：ふつう < つよい（${from + 1}〜${from + 10}局目）`, () => {
+            expect(wins('strong', 'normal', 10, from)).toBeGreaterThan(0.85);
+        }, 60000);
+    }
 
     it('normalizeLevel：旧い id を読み替える', () => {
         expect(['hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong']);
