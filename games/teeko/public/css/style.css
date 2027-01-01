@@ -315,3 +315,11 @@ dialog h2:focus-visible { outline: none; }
 
 /* 低い画面では絵を小さくして、開始ボタンまで収める */
 @media (max-height: 663px) and (orientation: portrait) { .mini.big { --mw: min(270px, 30dvh, calc(100vw - 48px)); } }
+
+/* 小さい縦画面（320x568）：駒の数が「‹」「›」に重ならないように詰める */
+@media (max-width: 360px) and (orientation: portrait) {
+    .players { gap: 4px; }
+    .player { gap: 3px; padding: 0 2px; }
+    .player .stone { width: 16px; height: 16px; }
+    .player .stock { font-size: 11px; letter-spacing: 0; }
+}
