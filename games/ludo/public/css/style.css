@@ -380,3 +380,12 @@ dialog h2:focus-visible { outline: none; }
     .actions .btn { height: 48px; min-width: 0; padding: 0 6px; font-size: 16px; }
     .aim { font-size: 12px; line-height: 1.35; }
 }
+
+/* 幅の狭い画面（320px）：番の行を上の帯の2段目にして字を切らさず、人の欄の印をはみ出させない */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar { flex-wrap: wrap; justify-content: space-between; height: auto; row-gap: 2px; }
+    .turn-info { order: 10; flex: 1 1 100%; height: 20px; line-height: 20px; }
+    .panel { padding: 0 4px; }
+    .goal-pips { gap: 3px; }
+    .goal-pips i { width: 11px; }
+}
