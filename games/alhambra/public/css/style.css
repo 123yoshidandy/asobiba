@@ -619,3 +619,13 @@ dialog .buttons { display: flex; justify-content: center; gap: 12px; flex: none;
 /* 相手の手：欄の高さは変えずに、自分の番より後の行を重ねて出す */
 .act-log.since { display: flex; flex-direction: column; justify-content: center; font-size: 12px; line-height: 15px; }
 .act-log.since > span { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* 小さい縦画面（320x568）：帯の人の欄は、名前・点・枚数を縦に3段にする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar { gap: 3px; }
+    .topbar .icon-btn { width: 32px; }
+    .players .pchip { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; justify-items: center; padding: 0 1px; text-align: center; }
+    .players .pchip .pname { max-width: 100%; font-size: 11px; line-height: 12px; }
+    .players .pchip b { line-height: 14px; }
+    .players .pchip .psub { font-size: 11px; line-height: 12px; }
+}
