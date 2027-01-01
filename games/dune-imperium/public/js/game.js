@@ -30,6 +30,10 @@ import { nextRandom } from './random.js';
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 4;
 
+// 決まりの版。保存と部屋は「設定＋操作の記録」から作り直すので、版のない記録は版1のまま最後まで遊べるようにする
+// 版2：置く前に使った策略で得た部隊も、この番に得た部隊として紛争に送れる
+export const RULES = 2;
+
 // 操作の種類と、記録に残す項目
 export const COMMAND_FIELDS = {
     agent: ['card', 'space'],
@@ -64,8 +68,9 @@ export default class Game {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数が合いません');
         this.setup = players.map(p => ({ name: p.name, isCPU: !!p.isCPU, cpuLevel: p.cpuLevel ?? null }));
         const leaders = Array.isArray(options.leaders) ? options.leaders.slice(0, players.length).map(l => (LEADER_BY_ID[l] ? l : null)) : null;
-        // short は短いときだけ持つ（ない古い保存は、ふつう）
-        this.options = { seed: (options.seed ?? 1) >>> 0, ...(leaders ? { leaders } : {}), ...(options.short === true ? { short: true } : {}) };
+        // short は短いときだけ持つ（ない古い保存は、ふつう）。rules は版2から持つ
+        const rules = options.rules ?? RULES;
+        this.options = { seed: (options.seed ?? 1) >>> 0, ...(leaders ? { leaders } : {}), ...(options.short === true ? { short: true } : {}), ...(rules >= 2 ? { rules } : {}) };
         this.winVp = this.options.short ? SHORT_WIN_VP : WIN_VP;
         this.rngState = this.options.seed;
         this.commands = [];
@@ -128,7 +133,7 @@ export default class Game {
     }
 
     static replay(players, options, commands) {
-        const game = new Game(players, options);
+        const game = new Game(players, { ...options, rules: options.rules ?? 1 });
         commands.forEach(({ playerId, command }, i) => {
             if (!game.applyCommand(playerId, command)) throw new Error(`記録の ${i} 番目を再現できません: ${game.lastError}`);
         });
@@ -338,7 +343,8 @@ export default class Game {
         const card = CARD_BY_ID[id];
         p.played.push(id);
         p.agentsLeft--;
-        p.recruited = 0;
+        // この番に得た部隊は、番の終わり（endTurn）とラウンドの初め（startRound）に0に戻る
+        if (!(this.options.rules >= 2)) p.recruited = 0;
         (this.occupied[spaceId] ??= []).push(seat);
         Object.entries(cost).forEach(([k, n]) => { p[k] -= n; });
         this.log(`${p.name}は「${card.name}」で${space.name}へ${Object.keys(cost).length && Object.values(cost).some(Boolean) ? `（${costText(cost)}を払った）` : ''}`, seat);

@@ -92,6 +92,30 @@ describe('エージェントを置く', () => {
         expect(game.current).toBe(1);
     });
 
+    it('置く前に使った策略の部隊も、この番に得た部隊として送れる（版のない記録は前のまま）', () => {
+        const options = game => {
+            setHand(game, 0, ['diplomacy']);
+            game.players[0].intrigue = ['levy'];
+            run(game, [[0, { type: 'plot', index: 0 }], [0, agent(0, 'hardy')]]);
+            return game.pending.options;
+        };
+        expect(options(newGame(3))).toEqual([0, 1, 2, 3, 4, 5, 6]);
+        const old = Game.replay(players(3), { seed: 1 }, []);
+        old.firstPlayer = 0;
+        old.current = 0;
+        expect(old.options.rules).toBeUndefined();
+        expect(options(old)).toEqual([0, 1, 2, 3, 4]);
+    });
+
+    it('公開のあとに得た部隊は、次の自分の番に数えない', () => {
+        const game = newGame(3);
+        game.players[0].intrigue = ['levy'];
+        run(game, [[0, { type: 'reveal' }], [0, { type: 'plot', index: 0 }]]);
+        expect(game.players[0].recruited).toBe(2);
+        run(game, [[0, { type: 'done' }]]);
+        expect(game.players[0].recruited).toBe(0);
+    });
+
     it('影響力2で1点、4で褒美と同盟（1点）。追い越されると同盟は移る', () => {
         const game = newGame(3, { leaders: ['paul', 'leto', 'helena'] });
         game.changeInfluence(0, 'guild', 1);

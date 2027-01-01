@@ -148,7 +148,7 @@ export function placementValue(game, seat, { card, space }) {
     if (s.control && game.control[space] === seat) v += valueOf(game, seat, [s.control], ctx);
     if (s.combat) {
         const level = CONFLICT_BY_ID[game.conflict]?.level ?? 1;
-        const troops = (s.effects.find(e => e.troops)?.troops ?? 0) + Math.min(2, p.garrison);
+        const troops = (s.effects.find(e => e.troops)?.troops ?? 0) + Math.min(2 + (game.options.rules >= 2 ? p.recruited : 0), p.garrison);
         v += Math.min(troops, 4) * (0.3 + 0.35 * level) * (level === 1 ? tune.early ?? 1 : 1);
     }
     if (tune.deny) v += tune.deny * denyValue(game, seat, space);
