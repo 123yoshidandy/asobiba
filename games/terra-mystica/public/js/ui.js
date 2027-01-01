@@ -417,15 +417,21 @@ export default class UI {
 
     // 資源が足りなければ交換の手順を付けて送る
     sendPaid(command, cost) {
-        const plan = paymentPlan(this.sim, this.you, cost ?? {}) ?? [];
+        const plan = this.planFor(cost) ?? [];
         this.closeSheet();
         return this.send(...plan, command);
+    }
+
+    // 交換の手順。鋤のあとの住居（版 2）は、待ちを残すかどうかと同じ決め方にする
+    planFor(cost) {
+        if (this.sim.options.rules >= 2 && this.myWaiting()?.kind === 'spades') return this.sim.conversionPlan(this.you, cost ?? {});
+        return paymentPlan(this.sim, this.you, cost ?? {});
     }
 
     // 払えるか（交換で補えるか）。{ ok, plan }
     affordable(cost) {
         if (this.sim.canPay(this.you, cost ?? {})) return { ok: true, plan: [] };
-        const plan = paymentPlan(this.sim, this.you, cost ?? {});
+        const plan = this.planFor(cost);
         return plan ? { ok: true, plan } : { ok: false, plan: null };
     }
 

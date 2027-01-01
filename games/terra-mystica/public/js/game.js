@@ -20,6 +20,9 @@ import {
 import { HEXES, ADJ, LAND, RIVER_DIST, hexDistance, BRIDGE_KEYS, bridgeKey, wheelDistance, stepToward } from './map.js';
 import { createSeed, createRandom, shuffle } from './random.js';
 
+// ルールの版。版のない保存・部屋・記録は 1（鋤のあとの住居は、交換しないと払えないときは待たずに終える）
+export const RULES = 2;
+
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 5;
 const MAX_LOGS = 300;
@@ -81,7 +84,8 @@ export default class Game {
         const random = createRandom(seed);
         // 勢力は別の乱数で選ぶ（記録には選んだ勢力が入るので、再現のときに本体の乱数の進みがずれないように）
         const factions = pickFactions(players.length, options.factions ?? [], createRandom((seed ^ 0x5BD1E995) >>> 0));
-        this.options = { seed, factions: [...factions] };
+        const rules = options.rules ?? RULES;
+        this.options = { seed, factions: [...factions], ...(rules >= 2 ? { rules } : {}) };
         this.commands = [];
         this.lastError = null;
         const scoreTiles = (() => {
@@ -809,7 +813,47 @@ export default class Game {
 
     pendingBuildTargets(q) {
         if (!q.canBuild || q.built) return [];
-        return q.transformed.filter(hex => this.checkDwelling(q.seat, hex, { needReach: false }).ok);
+        return q.transformed.filter(hex => this.checkPendingDwelling(q.seat, hex));
+    }
+
+    // 鋤のあとに住居を建てられるか。版 2 は、交換で補えば払えるときも含める
+    checkPendingDwelling(seat, hex) {
+        const c = this.checkDwelling(seat, hex, { needReach: false });
+        if (c.ok) return true;
+        return this.options.rules >= 2 && !!c.cost && this.conversionPlan(seat, c.cost) !== null;
+    }
+
+    // 職人とコインの費用を払うための交換の手順（そのまま払えるなら空。補えなければ null）
+    conversionPlan(seat, cost) {
+        if (this.canPay(seat, cost)) return [];
+        if (Object.entries(cost).some(([k, v]) => v > 0 && k !== 'W' && k !== 'C')) return null;
+        const p = this.players[seat];
+        const { W, C, P } = p.res;
+        const [, bowl2, bowl3] = p.power;
+        let power = bowl3 + Math.floor(bowl2 / 2);
+        // 職人は、司祭、魔力の順に補う
+        const shortW = Math.max(0, (cost.W ?? 0) - W);
+        const priestW = Math.min(P, shortW);
+        const powerW = shortW - priestW;
+        if (3 * powerW > power) return null;
+        power -= 3 * powerW;
+        // コインは、魔力、余った職人、余った司祭（職人にしてから）、錬金術師の勝利点の順
+        let rest = Math.max(0, (cost.C ?? 0) - C);
+        const take = (max) => { const n = Math.min(rest, max); rest -= n; return n; };
+        const powerC = take(power);
+        const workerC = take(Math.max(0, W - (cost.W ?? 0)));
+        const priestC = take(P - priestW);
+        const vpC = p.faction === 'alchemists' ? take(p.res.VP) : 0;
+        if (rest > 0) return null;
+        const plan = [];
+        const add = (kind, n) => { if (n > 0) plan.push({ type: 'convert', kind, n }); };
+        add('burn', 3 * powerW + powerC - bowl3);
+        add('PW>W', powerW);
+        add('P>W', priestW + priestC);
+        add('PW>C', powerC);
+        add('W>C', workerC + priestC);
+        add('VP>C', vpC);
+        return plan;
     }
 
     // ---- 手番の行動 ----
@@ -1400,7 +1444,7 @@ export default class Game {
             }
             if (this.pendingBuildTargets(w).includes(hex)) {
                 const c = this.checkDwelling(seat, hex, { needReach: false });
-                out.push({ command: { type: 'build', hex }, label: '住居を建てる', cost: c.cost });
+                out.push({ command: { type: 'build', hex }, label: '住居を建てる', cost: c.cost, ...(c.ok ? {} : { ok: false }) });
             }
             return out;
         }
@@ -1442,7 +1486,7 @@ export default class Game {
 
     // 操作の記録から同じゲームを作り直す
     static replay(players, options, commands) {
-        const game = new Game(players, options);
+        const game = new Game(players, { ...options, rules: options.rules ?? 1 });
         commands.forEach(({ playerId, command }, index) => {
             if (!game.applyCommand(playerId, command)) {
                 throw new Error(`操作 ${index} を再現できませんでした: ${game.lastError}`);

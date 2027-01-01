@@ -3,6 +3,7 @@ import Game from '../public/js/game.js';
 import { HEXES, ADJ, LAND, RIVER_DIST, BRIDGE_PAIRS, wheelDistance, stepToward } from '../public/js/map.js';
 import { TERRAINS, FACTIONS } from '../public/js/data.js';
 import { makeGame, quickSetup, put, clearBoard, turnTo, snapshot, act, hexOf, players } from './helpers.js';
+import { runCpuStep } from '../public/js/cpu-player.js';
 
 const landNeighbor = (hex) => ADJ[hex].find(n => HEXES[n].land);
 
@@ -320,5 +321,51 @@ describe('変な値の操作（交換の名前）', () => {
         const before = snapshot(game);
         for (const kind of ['__proto__', 'constructor', 'toString']) expect(game.applyCommand(seat, { type: 'convert', kind })).toBe(false);
         expect(snapshot(game)).toBe(before);
+    });
+});
+
+describe('鋤のあとの住居を交換して建てる', () => {
+    // 職人1・コイン1と3つ目の器の魔力1（住居には足りないコインを、交換で補える）
+    const ready = (options = {}) => {
+        const game = quickSetup(new Game(players(2, true), { seed: 1, factions: ['auren', 'witches'], ...options }));
+        turnTo(game, 0);
+        const p = game.players[0];
+        p.bonus = 'BON1';
+        p.res = { ...p.res, W: 1, C: 1, P: 0 };
+        p.power = [0, 0, 1];
+        act(game, 0, { type: 'special', id: 'BON1' });
+        const hex = LAND.find(h => {
+            const t = game.checkTransform(0, h, { free: 1, full: false });
+            return t.ok && t.to === game.home(0) && !t.extra;
+        });
+        act(game, 0, { type: 'transform', hex, full: false });
+        return { game, hex };
+    };
+
+    it('交換すれば払える間は建設を待ち、交換して建てられる。建てずにも終われる', () => {
+        const { game, hex } = ready();
+        expect(game.waiting()).toMatchObject({ kind: 'spades', seat: 0 });
+        expect(game.applyCommand(0, { type: 'build', hex })).toBe(false);
+        const done = game.clone();
+        act(done, 0, { type: 'done' });
+        expect(done.waiting()?.kind).not.toBe('spades');
+        act(game, 0, { type: 'convert', kind: 'PW>C', n: 1 });
+        act(game, 0, { type: 'build', hex });
+        expect(game.state.hexes[hex].building).toBe('D');
+    });
+
+    it('CPU は、待ちの間に交換して建てる', () => {
+        const { game, hex } = ready();
+        expect(runCpuStep(game, 0)).toBe(true);
+        expect(game.state.hexes[hex].building).toBe('D');
+    });
+
+    it('版のない保存は、今までどおり建設を待たない', () => {
+        const { game } = ready({ rules: 1 });
+        expect(game.waiting()?.kind).not.toBe('spades');
+        expect(game.options.rules).toBeUndefined();
+        const fresh = new Game(players(2), { seed: 3 });
+        expect(fresh.options.rules).toBe(2);
+        expect(Game.replay(players(2), { seed: 3 }, []).options.rules).toBeUndefined();
     });
 });

@@ -291,7 +291,7 @@ function chooseSpades(game, seat, w) {
                 const ownNear = ADJ[hex].filter(n => s.hexes[n].owner === seat).length;
                 const others = ADJ[hex].filter(n => s.hexes[n].building && s.hexes[n].owner !== seat).length;
                 score = (becomesHome ? 6 : 1) + ownNear * 1.5 + others * 0.8;
-                if (becomesHome && w.canBuild && !w.built && after.checkDwelling(seat, hex, { needReach: false }).ok) score += 8;
+                if (becomesHome && w.canBuild && !w.built && after.checkPendingDwelling(seat, hex)) score += 8;
                 if (c.full) score -= 2;
                 const cost = opt.cost ?? {};
                 score -= (cost.W ?? 0) * 0.6 + (cost.P ?? 0) * 1.2;
@@ -302,7 +302,13 @@ function chooseSpades(game, seat, w) {
             }
         });
     });
-    return [best ?? { type: 'done' }];
+    if (!best) return [{ type: 'done' }];
+    // 建てる費用が足りなければ、交換してから建てる（版 2）
+    if (best.type === 'build') {
+        const cost = game.checkDwelling(seat, best.hex, { needReach: false }).cost;
+        return [...game.conversionPlan(seat, cost), best];
+    }
+    return [best];
 }
 
 // ---- 手番の行動 ----
