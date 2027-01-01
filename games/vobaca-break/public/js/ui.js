@@ -26,6 +26,7 @@ mountLevelNote(globalThis.document?.querySelector?.('#setup-rows'));
 const GAME = 'vobaca-break';
 const SETTINGS_KEY = 'vobaca-break.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
+const GUARD_MS = 450; // 場面が進んだ直後の、指やマウスの押し直しは受けない（二度押しで次の操作を押さない）
 const deckStore = createDeckStore();   // 組む画面・設定・持ち込みで同じものを使う
 
 const $ = (selector) => document.querySelector(selector);
@@ -245,12 +246,17 @@ export default class UI {
             if (!el || el.disabled) return;
             if (el.dataset.end === 'result') return $('#result').showModal();
             if (el.dataset.end === 'again') return $('#again').click();
-            if (el.dataset.cmd) return this.send(JSON.parse(el.dataset.cmd));
+            if (el.dataset.cmd) {
+                if (event.detail > 0 && performance.now() < this.guardUntil) return undefined;
+                return this.send(JSON.parse(el.dataset.cmd));
+            }
             if (el.dataset.tap === 'zoom') return this.showCards(Board.zoomDialog(Number(el.dataset.code)));
             if (el.dataset.tap === 'pile') return this.showPile(Number(el.dataset.seat), el.dataset.area);
             // 自分で選び直したら、おすすめの表示は消す（案内が見えるように）
             this.hint = null;
             Board.onTap(el, this.context());
+            // 同じ所が「ロストする」に替わるので、二度押しで確かめを飛ばさない
+            if (el.dataset.tap === 'giveup') this.guardUntil = performance.now() + GUARD_MS;
             music.play('select');
             return this.render();
         };
@@ -291,7 +297,8 @@ export default class UI {
         this.hint = null;
         this.sel = {};
         this.reveal.clear(); // 次の操作に進んだら、出ている札は閉じる
-        this.controller.send(command);
+        // seen は、どの場面の操作か（オンラインで、遅れて届いた操作が次の場面に当たらないように）。デッキは両者が同時に送るので添えない
+        this.controller.send(this.controller.isOnline && command.type !== 'deck' ? { ...command, seen: this.view.steps } : command);
     }
 
     showHint() {
@@ -313,6 +320,7 @@ export default class UI {
         this.view = view;
         this.collectLogs();
         this.recordLocalResult(view);
+        if (before?.steps !== view.steps) this.guardUntil = performance.now() + GUARD_MS;
         // 局面が進んだら、選んでいた札を外す
         if (before && before.logCount !== view.logCount) this.sel = {};
         if (this.hint && this.hint.at !== view.logCount) this.hint = null;

@@ -47,6 +47,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
         }),
         plays: game.plays,
         logs: game.logs.slice(Math.max(0, since - game.logDropped)),
-        logCount: game.logTotal
+        logCount: game.logTotal,
+        steps: game.commands.length
     });
 }
