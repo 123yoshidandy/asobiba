@@ -573,3 +573,13 @@ button.chip::after { content: ''; position: absolute; inset: -6px 0; }
     .status .round { font-size: 11px; }
     .status .who { font-size: 13px; }
 }
+
+/* 幅390前後：建物とクエストの名前は2行まで、費用は折り返す */
+@media (min-width: 361px) and (max-width: 430px) and (orientation: portrait) and (min-height: 700px) {
+    .tile-name { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.15; text-align: center; }
+    .tile.forsale { gap: 0; }
+    .tile.forsale .tile-gain { flex-wrap: wrap; row-gap: 0; white-space: normal; line-height: 1.1; }
+    .qc { height: auto; min-height: 68px; }
+    .qc .qn { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+    .qc .qreq { flex-wrap: wrap; row-gap: 0; }
+}
