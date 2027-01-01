@@ -615,3 +615,8 @@ button:disabled { cursor: default; }
     .board .tile .t-name { font-size: clamp(11px, calc(var(--cell) * .16), 13px); }
     .board .ghost .g-name { font-size: clamp(11px, calc(var(--cell) * .145), 12px); }
 }
+
+/* 高さの低い横持ち（568x320）の知らせ：盤の札に重ねず、右の列の空いた所に出す */
+@media (orientation: landscape) and (max-height: 340px) {
+    .toast { top: 66px !important; bottom: auto !important; left: 78%; max-width: 43vw; }
+}
