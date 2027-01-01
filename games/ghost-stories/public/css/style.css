@@ -620,3 +620,13 @@ button:disabled { cursor: default; }
 @media (orientation: landscape) and (max-height: 340px) {
     .toast { top: 66px !important; bottom: auto !important; left: 78%; max-width: 43vw; }
 }
+
+/* 小さい縦画面（320x568）：帯のボタンを詰めて、案内を1行で読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar { gap: 2px; padding-left: 4px; padding-right: 2px; }
+    .topbar .icon-btn { width: 32px; padding: 0; }
+    .stats { gap: 2px; }
+    .stat { font-size: 11px; padding: 3px 3px; }
+    .stat b { margin-right: 1px; }
+    .stat.lvl { padding: 3px 0; }
+}
