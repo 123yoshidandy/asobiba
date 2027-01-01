@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createState, applyTo, legalCommands, stoneAt, countOf, isDark, boardsOf } from '../public/js/rules.js';
+import { createState, applyTo, legalCommands, stoneAt, countOf, isDark, boardsOf, hasLegal } from '../public/js/rules.js';
 
 const bits = (...pts) => pts.reduce((m, p) => m | 1 << p, 0);
 const state = (black, white) => ({ ...createState(), b: [black, white] });
@@ -43,5 +43,19 @@ describe('Shobuの決まり', () => {
         expect(legalCommands(two).some(c => c.board2 === 3 && c.dir === UP)).toBe(false);
         const own = state([0, 0, bits(13), bits(13, 9)], [bits(0), bits(0), bits(0), bits(0)]);
         expect(legalCommands(own).some(c => c.board === 2 && c.board2 === 3 && c.from2 === 13 && c.dir === UP)).toBe(false);
+    });
+});
+
+describe('打てる手があるか', () => {
+    it('hasLegal は、合法手が1つでもあるときだけ true', () => {
+        let now = createState();
+        for (let i = 0; i < 60 && !now.winner; i++) {
+            const list = legalCommands(now);
+            for (const c of list) {
+                const next = applyTo(now, c);
+                expect(hasLegal(next)).toBe(legalCommands(next).length > 0);
+            }
+            now = applyTo(now, list[(i * 7) % list.length]);
+        }
     });
 });

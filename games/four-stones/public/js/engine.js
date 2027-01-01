@@ -22,11 +22,13 @@ export function analyze(state, opt) {
         if (++nodes > limit) throw ABORT;
         const color = node.turn;
         if (depth <= 0) return evaluate(node, color);
-        const list = legalCommands(node);
-        if (!list.length) return evaluate(node, color);
-        // 相手の石を押す手から読むと、枝を早く切れる
-        const pushes = (c) => (pushOf(node, color, c.board2, c.from2, c.dir, c.dist) ? 1 : 0);
-        list.sort((a, b) => pushes(b) - pushes(a));
+        const all = legalCommands(node);
+        if (!all.length) return evaluate(node, color);
+        // 相手の石を押す手から読むと、枝を早く切れる（それぞれの中の順は変えない）
+        const list = [];
+        const quiet = [];
+        for (const c of all) (pushOf(node, color, c.board2, c.from2, c.dir, c.dist) ? list : quiet).push(c);
+        for (const c of quiet) list.push(c);
         let best = -Infinity;
         for (const command of list) {
             const v = value(applyTo(node, command), color, depth - 1, alpha, beta, ply + 1);

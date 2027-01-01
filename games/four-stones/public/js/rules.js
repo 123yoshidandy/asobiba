@@ -48,26 +48,35 @@ export function createState() {
     return { b: [[0xF000, 0xF000, 0xF000, 0xF000], [0x000F, 0x000F, 0x000F, 0x000F]], turn: 1, winner: 0, reason: null };
 }
 
-// 1つ目の動き：通り道に石がない
-function canPassive(state, board, from, dir, dist) {
-    const occupied = state.b[0][board] | state.b[1][board];
-    const ray = RAY[from][dir];
-    for (let i = 0; i < dist; i++) if (ray[i] < 0 || has(occupied, ray[i])) return false;
-    return true;
+// PATH[pt * 16 + dir * 2 + dist - 1]：通るマスのビット（盤の外に出るなら -1）、BEYOND：その先のマス（盤の外は -1）
+const PATH = new Int32Array(16 * 16);
+const BEYOND = new Int8Array(16 * 16);
+for (let pt = 0; pt < 16; pt++) {
+    for (let dir = 0; dir < 8; dir++) {
+        for (let dist = 1; dist <= 2; dist++) {
+            const ray = RAY[pt][dir];
+            const path = ray.slice(0, dist);
+            PATH[pt * 16 + dir * 2 + dist - 1] = path.some(p => p < 0) ? -1 : path.reduce((m, p) => m | 1 << p, 0);
+            BEYOND[pt * 16 + dir * 2 + dist - 1] = ray[dist];
+        }
+    }
+}
+
+// 1つ目の動き：通り道に石がない（way は dir * 2 + dist - 1）
+function canPassive(occupied, from, way) {
+    const path = PATH[from * 16 + way];
+    return path >= 0 && (occupied & path) === 0;
 }
 
 // 2つ目の動き：通り道に自分の石がなく、相手の石は1つまで。押した先は、空きか盤の外
-function canPush(state, color, board, from, dir, dist) {
-    const own = state.b[color - 1][board];
-    const opp = state.b[2 - color][board];
-    const ray = RAY[from][dir];
-    let pushed = 0;
-    for (let i = 0; i < dist; i++) {
-        if (ray[i] < 0 || has(own, ray[i])) return false;
-        if (has(opp, ray[i])) pushed++;
-    }
-    if (pushed > 1) return false;
-    return !(pushed && ray[dist] >= 0 && has(own | opp, ray[dist]));
+function canPush(own, opp, from, way) {
+    const path = PATH[from * 16 + way];
+    if (path < 0 || (own & path) !== 0) return false;
+    const pushed = opp & path;
+    if (!pushed) return true;
+    if (pushed & (pushed - 1)) return false;
+    const end = BEYOND[from * 16 + way];
+    return end < 0 || !has(own | opp, end);
 }
 
 // 2つ目の動きで相手の石を押すなら { at（いまの場所）, to（押した先。盤の外は -1） }
@@ -88,13 +97,17 @@ export function legalCommands(state) {
     const list = [];
     if (state.winner) return list;
     const color = state.turn;
-    const stones = state.b[color - 1].map(stonesOf);
+    const own = state.b[color - 1];
+    const opp = state.b[2 - color];
+    const stones = own.map(stonesOf);
     for (let dir = 0; dir < 8; dir++) {
         for (let dist = 1; dist <= 2; dist++) {
-            const pushes = [0, 1, 2, 3].map(k => stones[k].filter(from => canPush(state, color, k, from, dir, dist)));
+            const way = dir * 2 + dist - 1;
+            const pushes = [0, 1, 2, 3].map(k => stones[k].filter(from => canPush(own[k], opp[k], from, way)));
             for (const board of boardsOf(color)) {
+                const occupied = own[board] | opp[board];
                 for (const from of stones[board]) {
-                    if (!canPassive(state, board, from, dir, dist)) continue;
+                    if (!canPassive(occupied, from, way)) continue;
                     for (let board2 = 0; board2 < 4; board2++) {
                         if (isDark(board2) === isDark(board)) continue;
                         for (const from2 of pushes[board2]) list.push({ type: 'move', board, from, dir, dist, board2, from2 });
@@ -104,6 +117,29 @@ export function legalCommands(state) {
         }
     }
     return list;
+}
+
+// 打てる手が1つでもあるか（legalCommands(state).length > 0 と同じ。見つけたらすぐ返す）
+export function hasLegal(state) {
+    if (state.winner) return false;
+    const color = state.turn;
+    const own = state.b[color - 1];
+    const opp = state.b[2 - color];
+    for (let way = 0; way < 16; way++) {
+        for (const board of boardsOf(color)) {
+            const occupied = own[board] | opp[board];
+            let passive = false;
+            for (let m = own[board]; m && !passive; m &= m - 1) passive = canPassive(occupied, 31 - Math.clz32(m & -m), way);
+            if (!passive) continue;
+            for (let board2 = 0; board2 < 4; board2++) {
+                if (isDark(board2) === isDark(board)) continue;
+                for (let m = own[board2]; m; m &= m - 1) {
+                    if (canPush(own[board2], opp[board2], 31 - Math.clz32(m & -m), way)) return true;
+                }
+            }
+        }
+    }
+    return false;
 }
 
 export function commandError(state, command) {
@@ -130,7 +166,7 @@ export function applyTo(state, command) {
         next.reason = 'wipe';
     } else {
         next.turn = 3 - turn;
-        if (!legalCommands(next).length) {
+        if (!hasLegal(next)) {
             next.winner = turn;
             next.reason = 'blocked';
         }
