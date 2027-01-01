@@ -247,35 +247,109 @@ export function kingSquare(board, side) {
     return -1;
 }
 
+// 王手の判定と取る手は CPU の読みが何度も呼ぶので、線と利き元を数の並びにしておく
+// LINE_FROM[マス] 番の線から LINE_FROM[マス + 1] 番の手前までが、そのマスから出る線（縦横、続けて宮の斜め）
+// 線 i のマスは LINE_CELLS[CELL_FROM[i]] から LINE_CELLS[CELL_FROM[i + 1]] の手前まで（近い順）
+const LINE_FROM = new Int16Array(CELLS + 1);
+const ALL_LINES = [];
+for (let sq = 0; sq < CELLS; sq++) {
+    ALL_LINES.push(...RAYS[sq], ...DIAG_RAYS[sq]);
+    LINE_FROM[sq + 1] = ALL_LINES.length;
+}
+const CELL_FROM = new Int16Array(ALL_LINES.length + 1);
+ALL_LINES.forEach((ray, i) => { CELL_FROM[i + 1] = CELL_FROM[i] + ray.length; });
+const LINE_CELLS = Uint8Array.from(ALL_LINES.flat());
+
 // side の王が王手（相手の駒に取られる状態）か。王どうしの向かい合いは含まない（facing で見る）
 export function inCheck(board, side) {
-    const ks = kingSquare(board, side);
+    return attacked(board, side, kingSquare(board, side));
+}
+
+// inCheck の、王のマス ks が分かっているとき用（王がなければ -1）
+export function attacked(board, side, ks) {
     if (ks < 0) return true;
     const enemy = 1 - side;
-    for (const rays of [RAYS[ks], DIAG_RAYS[ks]]) {
-        for (const ray of rays) {
-            let screen = false;
-            for (const sq of ray) {
-                const q = board[sq];
-                if (!q) continue;
-                if (!screen) {
-                    if ((q >> 3) === enemy && (q & 7) === CHARIOT) return true;
-                    if ((q & 7) === CANNON) break;
-                    screen = true;
-                } else {
-                    if ((q >> 3) === enemy && (q & 7) === CANNON) return true;
-                    break;
-                }
+    for (let line = LINE_FROM[ks], last = LINE_FROM[ks + 1]; line < last; line++) {
+        let screen = false;
+        for (let i = CELL_FROM[line], end = CELL_FROM[line + 1]; i < end; i++) {
+            const q = board[LINE_CELLS[i]];
+            if (!q) continue;
+            if (!screen) {
+                if ((q >> 3) === enemy && (q & 7) === CHARIOT) return true;
+                if ((q & 7) === CANNON) break;
+                screen = true;
+            } else {
+                if ((q >> 3) === enemy && (q & 7) === CANNON) return true;
+                break;
             }
         }
     }
     const horse = piece(HORSE, enemy);
-    for (const { from, leg } of HORSE_ATTACKERS[ks]) if (board[from] === horse && !board[leg]) return true;
+    const horses = HORSE_ATTACKERS[ks];
+    for (let i = 0; i < horses.length; i++) if (board[horses[i].from] === horse && !board[horses[i].leg]) return true;
     const elephant = piece(ELEPHANT, enemy);
-    for (const { from, leg, mid } of ELEPHANT_ATTACKERS[ks]) if (board[from] === elephant && !board[leg] && !board[mid]) return true;
+    const elephants = ELEPHANT_ATTACKERS[ks];
+    for (let i = 0; i < elephants.length; i++) if (board[elephants[i].from] === elephant && !board[elephants[i].leg] && !board[elephants[i].mid]) return true;
     const pawn = piece(PAWN, enemy);
-    for (const from of PAWN_ATTACKERS[enemy][ks]) if (board[from] === pawn) return true;
+    const pawns = PAWN_ATTACKERS[enemy][ks];
+    for (let i = 0; i < pawns.length; i++) if (board[pawns[i]] === pawn) return true;
     return false;
+}
+
+// pseudoMovesFrom のうち、相手の駒がある行き先だけを、同じ順で out の先頭から書き、数を返す（CPU の読み用）
+export function captureTargets(board, from, out) {
+    const p = board[from];
+    const side = p >> 3;
+    let n = 0;
+    switch (p & 7) {
+        case KING:
+        case GUARD:
+        case PAWN: {
+            const list = (p & 7) === PAWN ? PAWN_MOVES[side][from] : STEPS[from];
+            for (let i = 0; i < list.length; i++) {
+                const to = list[i];
+                if (board[to] && (board[to] >> 3) !== side) out[n++] = to;
+            }
+            break;
+        }
+        case HORSE: {
+            const list = HORSE_MOVES[from];
+            for (let i = 0; i < list.length; i++) {
+                const { leg, to } = list[i];
+                if (board[to] && (board[to] >> 3) !== side && !board[leg]) out[n++] = to;
+            }
+            break;
+        }
+        case ELEPHANT: {
+            const list = ELEPHANT_MOVES[from];
+            for (let i = 0; i < list.length; i++) {
+                const { leg, mid, to } = list[i];
+                if (board[to] && (board[to] >> 3) !== side && !board[leg] && !board[mid]) out[n++] = to;
+            }
+            break;
+        }
+        case CHARIOT:
+        case CANNON: {
+            const cannon = (p & 7) === CANNON;
+            for (let line = LINE_FROM[from], last = LINE_FROM[from + 1]; line < last; line++) {
+                let i = CELL_FROM[line];
+                const end = CELL_FROM[line + 1];
+                while (i < end && !board[LINE_CELLS[i]]) i++;
+                // 砲は、1つ目の駒（砲は除く）を台にして、その先の砲でない駒を取る
+                if (cannon) {
+                    if (i >= end || (board[LINE_CELLS[i]] & 7) === CANNON) continue;
+                    i++;
+                    while (i < end && !board[LINE_CELLS[i]]) i++;
+                }
+                if (i >= end) continue;
+                const to = LINE_CELLS[i];
+                if ((board[to] >> 3) !== side && !(cannon && (board[to] & 7) === CANNON)) out[n++] = to;
+            }
+            break;
+        }
+        default:
+    }
+    return n;
 }
 
 // 両方の王が、間に駒がないまま同じ筋で向かい合っているか
