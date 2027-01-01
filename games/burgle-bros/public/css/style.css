@@ -355,3 +355,29 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 
 /* 終局のあと：操作の欄に「結果」と「もう一度」（欄の高さは変えない） */
 #end-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+/* マスの下の左に印（済・開・ダイス）があるときは、部屋の名前を上へ寄せて重ならないようにする */
+.tile:has(> .badge:not(.down), > .dice) { padding-bottom: 13px; }
+
+/* 横向き：建物を左に大きく置き、状態・仲間・ボタンは右の列へ。お知らせは建物に重ねず右の列に出す */
+@media (orientation: landscape) and (max-height: 500px) {
+    #app:has(> #screen-game:not([hidden])) { max-width: 932px; }
+    .game:not([hidden]) {
+        --bw: min(calc(100dvh - 46px - env(safe-area-inset-top) - env(safe-area-inset-bottom)), 54vw);
+        display: grid;
+        grid-template-columns: var(--bw) minmax(0, 1fr);
+        grid-template-rows: 42px auto auto minmax(0, 1fr) auto;
+    }
+    .game > * { min-width: 0; min-height: 0; }
+    .game > .topbar { grid-column: 1 / -1; grid-row: 1; }
+    .game > .board { grid-column: 1; grid-row: 2 / -1; }
+    .game > .status { grid-column: 2; grid-row: 2; }
+    .game > .pick-bar { grid-column: 2; grid-row: 3; position: static; margin: 0 6px 2px; }
+    .game > .team { grid-column: 2; grid-row: 4; overflow-y: auto; touch-action: pan-y; }
+    .game > .dock { grid-column: 2; grid-row: 5; height: auto; }
+    .game .actions { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 44px; height: auto; }
+    .game .assist { width: 44px; }
+    .game .news { left: calc(100% + 6px); top: 0; transform: none; width: max-content; max-width: calc(min(100vw, 932px) - var(--bw) - 18px); }
+    .toast { left: auto; right: 8px; bottom: 112px; transform: none; max-width: 40vw; }
+    .toast.show { transform: none; }
+}
