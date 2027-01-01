@@ -6,6 +6,7 @@
 import { WIDTH, HEIGHT } from './arms.js';
 import { armImage, SIDE_COLORS } from './art.js';
 import * as Motion from './motion/motion.js';
+import { drawnAt } from './board-pos.js';
 
 const UNIT = 11;         // 兵器の絵の大きさ（盤面の座標で）
 const MARGIN = 5;        // 盤面の上下の余白（端の兵器の絵が切れないように）
@@ -69,6 +70,20 @@ export function createBoard(canvas) {
         return mySide;
     }
 
+    // 端より後ろへ下がっている印（下がった向きの三角2つ。左右の余白 MARGIN に収める）。dir は画面の左が -1、右が 1
+    function drawBehindMark(sx, sy, dir, size) {
+        ctx.fillStyle = '#fff3b0';
+        for (const at of [0, 0.24]) {
+            const x = sx + dir * size * at;
+            const y = sy - size * 0.38;
+            ctx.beginPath();
+            ctx.moveTo(x + dir * size * 0.2, y);
+            ctx.lineTo(x, y - size * 0.14);
+            ctx.lineTo(x, y + size * 0.14);
+            ctx.fill();
+        }
+    }
+
     function draw(battle, { mySide = 0 } = {}) {
         if (!width) resize();
         const flip = mySide === 1;
@@ -81,7 +96,8 @@ export function createBoard(canvas) {
             for (const s of battle.sides) {
                 for (const arm of s.arms) {
                     if (arm.onAir !== air) continue;
-                    const [sx, sy] = toScreen(arm.x, arm.y, flip);
+                    const { x: drawX, behind } = drawnAt(arm.x);
+                    const [sx, sy] = toScreen(drawX, arm.y, flip);
                     const facingLeft = (arm.side === 0) === flip;
                     if (air) {
                         ctx.fillStyle = 'rgba(0,0,0,.25)';
@@ -96,7 +112,10 @@ export function createBoard(canvas) {
                     const popT = popMs > 0 ? Math.min(1, (performance.now() - seenAt) / popMs) : 1;
                     const unitSize = size * (popT >= 1 ? 1 : 0.45 + 0.55 * (1 - (1 - popT) ** 3));
                     const image = armImage(arm.type, colorOf(arm.side), facingLeft);
+                    if (behind) ctx.globalAlpha = 0.65;
                     if (image.complete) ctx.drawImage(image, sx - unitSize / 2, sy - unitSize / 2 - (air ? size * 0.15 : 0), unitSize, unitSize);
+                    ctx.globalAlpha = 1;
+                    if (behind) drawBehindMark(sx, sy, flip ? -behind : behind, size);
                     if (arm.life < arm.maxLife) {
                         const w = size * 0.8;
                         ctx.fillStyle = 'rgba(0,0,0,.5)';
@@ -112,8 +131,8 @@ export function createBoard(canvas) {
         for (const shot of battle.shots) {
             const age = battle.time - shot.t;
             if (age > SHOT_TICKS) continue;
-            const [x1, y1] = toScreen(shot.x1, shot.y1, flip);
-            const [x2, y2] = toScreen(shot.x2, shot.y2, flip);
+            const [x1, y1] = toScreen(drawnAt(shot.x1).x, shot.y1, flip);
+            const [x2, y2] = toScreen(drawnAt(shot.x2).x, shot.y2, flip);
             ctx.globalAlpha = 1 - age / (SHOT_TICKS + 1);
             ctx.strokeStyle = colorOf(shot.side) === 0 ? '#cfe6ff' : '#ffd9cf';
             ctx.lineWidth = Math.max(1, scale * 0.6);
