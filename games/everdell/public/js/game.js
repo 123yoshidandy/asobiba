@@ -324,13 +324,15 @@ export default class Game {
         return this.workersAt(`card-${c.uid}`).length === 0;
     }
 
-    // その街にカードを足せるか（枠とユニーク）
-    cityAccepts(p, id) {
+    // その街にカードを足せるか（枠とユニーク）。leaving は、その出し方で先に街から出るカード（枠はそれを除いて数える）
+    cityAccepts(p, id, leaving = null) {
         if (isUnique(id, this.rules) && this.has(p, id)) return false;
         if (id === 'wanderer') return true;
         if (id === 'ruins') return p.city.some(c => isConstruction(c.id) && this.free(c));
-        if ((id === 'wife' && this.unpaired(p, 'husband')) || (id === 'husband' && this.unpaired(p, 'wife'))) return true;
-        return this.slotsUsed(p) < CITY_LIMIT;
+        // 夫婦の片方が出ると、残りは組でなくなる（枠は空かない）
+        const after = leaving ? { city: p.city.filter(c => c !== leaving).map(c => (c.uid === leaving.paired ? { ...c, paired: null } : c)) } : p;
+        if ((id === 'wife' && this.unpaired(after, 'husband')) || (id === 'husband' && this.unpaired(after, 'wife'))) return true;
+        return this.slotsUsed(after) < CITY_LIMIT;
     }
 
     // カードを出せる街（道化は相手の街、ほかは自分の街）
@@ -371,35 +373,43 @@ export default class Game {
         return own ?? p.city.find(c => c.id === 'everTree' && !c.occupied) ?? null;
     }
 
-    // 地下牢に入れる住民（点数がいちばん低く、ワーカーのいないもの）
+    // 地下牢に入れる住民（ワーカーがいなくて、入れると出すカードが置けるもののうち、点数がいちばん低いもの）
     prisonerFor(p, playing) {
         const dungeon = this.has(p, 'dungeon');
         if (!dungeon || dungeon.under.length >= (this.has(p, 'ranger') ? 2 : 1)) return null;
-        const list = p.city.filter(c => isCritter(c.id) && this.free(c) && c.id !== playing);
+        // 道化は相手の街に置くので、自分の街の枠は見ない
+        const list = p.city.filter(c => isCritter(c.id) && this.free(c) && c.id !== playing && (playing === 'fool' || this.cityAccepts(p, playing, c)));
         return list.sort((a, b) => card(a.id).points - card(b.id).points)[0] ?? null;
     }
 
     // そのカードの出し方の一覧 [{ method, cost, target, host?, prisoner? }]
     methodsFor(p, id) {
-        const targets = this.targetsFor(p, id);
-        if (targets.length === 0) return [];
         const def = card(id);
+        return this.waysFor(p, id).flatMap(({ method, targets, reduce, berryOnly, ...extra }) => {
+            const cost = method === 'occupy' ? emptyRes() : this.payment(p, def.cost, { reduce, berryOnly });
+            return cost ? targets.map(t => ({ method, cost, ...(id === 'fool' ? { target: t } : {}), ...extra })) : [];
+        });
+    }
+
+    // 街に置ける出し方（払えるかは見ない）。クレーン・宿の主人・地下牢は、街から出るカードの枠が空く
+    waysFor(p, id) {
+        const def = card(id);
+        const direct = this.targetsFor(p, id);
+        const leaving = (c) => (id === 'fool' ? direct : this.cityAccepts(p, id, c) ? [p.id] : []);
         const out = [];
-        const add = (method, cost, extra = {}) => {
-            if (!cost) return;
-            targets.forEach(t => out.push({ method, cost, ...(id === 'fool' ? { target: t } : {}), ...extra }));
-        };
-        add('pay', this.payment(p, def.cost));
+        const add = (method, targets, extra = {}) => { if (targets.length) out.push({ method, targets, ...extra }); };
+        add('pay', direct);
         if (def.kind === 'critter') {
             const host = this.occupyHost(p, id);
-            if (host) add('occupy', emptyRes(), { host: host.uid });
-            if (this.has(p, 'innkeeper') && id !== 'innkeeper') add('innkeeper', this.payment(p, def.cost, { reduce: 3, berryOnly: true }));
+            if (host) add('occupy', direct, { host: host.uid });
+            const innkeeper = id !== 'innkeeper' && this.has(p, 'innkeeper');
+            if (innkeeper) add('innkeeper', leaving(innkeeper), { reduce: 3, berryOnly: true });
         } else if (this.has(p, 'crane') && resTotal(def.cost) > 0) {
-            add('crane', this.payment(p, def.cost, { reduce: 3 }));
+            add('crane', leaving(this.has(p, 'crane')), { reduce: 3 });
         }
         if (resTotal(def.cost) > 0) {
             const prisoner = this.prisonerFor(p, id);
-            if (prisoner) add('dungeon', this.payment(p, def.cost, { reduce: 3 }), { prisoner: prisoner.uid });
+            if (prisoner) add('dungeon', leaving(prisoner), { reduce: 3, prisoner: prisoner.uid });
         }
         return out;
     }
@@ -408,7 +418,7 @@ export default class Game {
     playBlockReason(p, id) {
         if (this.methodsFor(p, id).length > 0) return null;
         const def = card(id);
-        if (this.targetsFor(p, id).length === 0) {
+        if (this.waysFor(p, id).length === 0) {
             if (id === 'fool') return '相手の街に置けません';
             if (isUnique(id, this.rules) && this.has(p, id)) return '同じユニークなカードが街にあります';
             if (id === 'ruins') return '捨てる建造物がありません';
@@ -434,7 +444,7 @@ export default class Game {
         if (!list || !Number.isInteger(index) || !list[index]) return 'そのカードはありません';
         const id = list[index];
         const options = this.methodsFor(p, id);
-        if (options.length === 0) return this.targetsFor(p, id).length === 0 ? '街に置けません' : '資源が足りません';
+        if (options.length === 0) return this.waysFor(p, id).length === 0 ? '街に置けません' : '資源が足りません';
         const option = options.find(o => o.method === method && (id !== 'fool' || o.target === target));
         if (!option) return 'その出し方はできません';
         return { ...option, source, index, id };
