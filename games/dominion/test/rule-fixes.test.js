@@ -346,3 +346,34 @@ describe('脇に置き直した札と、神風で取り除いた山', () => {
         }).not.toThrow();
     });
 });
+
+describe('戻す山がないカード', () => {
+    it('避難所の共同墓地は、蝶の習性で戻せず、何も獲得しない', () => {
+        const game = createGame(['a', 'b'], DEFAULT_KINGDOM, { landscapes: ['way_of_the_butterfly'] });
+        const player = game.getCurrentPlayer();
+        const [card] = makeCards(['NECROPOLIS']);
+        player.playArea = [card];
+        expect(game.returnToSupply(player, card)).toBe(false);
+        expect(player.playArea).toEqual([card]);
+    });
+
+    it('版4までは、これまでどおり取り除く', () => {
+        const game = createGame(['a', 'b'], DEFAULT_KINGDOM, { rules: 4 });
+        const player = game.getCurrentPlayer();
+        const [card] = makeCards(['NECROPOLIS']);
+        player.playArea = [card];
+        expect(game.returnToSupply(player, card)).toBe(true);
+        expect(player.playArea).toEqual([]);
+    });
+
+    it('分捕り品は、分捕り品の山の上に戻る', () => {
+        const game = createGame(['a', 'b'], ['jewelled_egg', ...DEFAULT_KINGDOM.slice(0, 9)]);
+        const player = game.getCurrentPlayer();
+        const left = game.nonSupply.loot;
+        const [card] = makeCards(['STAFF']);
+        player.playArea = [card];
+        expect(game.returnToSupply(player, card)).toBe(true);
+        expect(game.lootPile[0]).toBe('staff');
+        expect(game.nonSupply.loot).toBe(left + 1);
+    });
+});

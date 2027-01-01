@@ -5,6 +5,7 @@
 import Card from './card.js';
 import Player from './player.js';
 import { ALL_CARDS, BASIC_CARDS, CARD_TYPES, CARD_SETS, KINGDOM_CARDS, REWARD_CARD_IDS, RUINS_CARD_IDS, getKingdomCardIds } from './card-data.js';
+import { LOOT_CARD_IDS } from './card-data-plunder.js';
 import { selectBalanced } from './kingdom-balance.js';
 import { createRandom, createSeed } from './random.js';
 import { putBackInAnyOrder } from './card-helpers.js';
@@ -93,7 +94,8 @@ const TREASURE_PLAY_LAST = ['horn_of_plenty', 'bank', 'crucible', 'pendant'];
 // 2：役人を受けた人が、戻す勝利点カードを選ぶ
 // 3：家臣の捨て札の効果、役人・巾着切り・凶兆の公開、宝の地図の廃棄、笏の対象、そり・物見やぐら、追放、狩人の選択、出資の印、待ち伏せで分かれた山を廃棄
 // 4：記録庫・地下聖堂で手札に取った札を、別の効果で脇に置き直したあとにもう一度取って、札が増えないようにした
-export const RULES_VERSION = 4;
+// 5：戻す山がないカード（避難所・家宝・取り除かれた山など）は「山に戻す」効果で戻らず、その場に残る。分捕り品は分捕り品の山の上に戻る
+export const RULES_VERSION = 5;
 
 class Game {
     // cardSets は王国カードを選ぶセット。kingdom を渡すとその王国カードで遊ぶ
@@ -1011,9 +1013,15 @@ class Game {
 
     // カードを山に戻す（交易商で銀貨と交換するとき・狂人・略奪品など）。中身の混ざった山には一番上に戻す
     returnToSupply(player, card) {
-        if (!player.removeCard(card)) return false;
         const pileId = this.pileOf[card.id] ?? card.id;
-        if (this.supply[pileId] !== undefined) {
+        const latest = this.options.rules >= 5;
+        const loot = latest && this.nonSupply.loot !== undefined && LOOT_CARD_IDS.includes(card.id);
+        if (latest && !loot && this.supply[pileId] === undefined && this.nonSupply[pileId] === undefined) return false;
+        if (!player.removeCard(card)) return false;
+        if (loot) {
+            this.lootPile.unshift(card.id);
+            this.nonSupply.loot = this.lootPile.length;
+        } else if (this.supply[pileId] !== undefined) {
             this.supply[pileId]++;
             if (this.pileCards[pileId]) this.pileCards[pileId].unshift(card.id);
         } else if (this.nonSupply[pileId] !== undefined) {
