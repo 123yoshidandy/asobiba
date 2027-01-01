@@ -65,6 +65,9 @@ export const COMMAND_FIELDS = {
 // 参加者が送れる操作（timeout は、時間が来たときに進行の側が足す）
 export const PLAYER_COMMANDS = ['fold', 'check', 'call', 'raise', 'allin', 'ready', 'discard'];
 
+// 操作した場面の印（配りの番号・場の札の枚数・今の賭け金の額）。オンラインで、遅れて届いた操作が次の場面に当たらないように使う
+export const sceneOf = ({ handNo, board, currentBet }) => `${handNo}:${board.length}:${currentBet}`;
+
 // 遊び方の名前（ふつうは空）。画面と記録で使う
 export const variantText = ({ holeCards, shortDeck }) => [holeCards === 4 ? '手札4枚' : '', holeCards === 3 ? 'パイナップル' : '', shortDeck ? '短い山札' : ''].filter(Boolean).join('・');
 // options や view から、役の決まりを作る

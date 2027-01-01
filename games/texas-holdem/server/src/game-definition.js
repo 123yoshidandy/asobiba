@@ -11,7 +11,7 @@
  * （ベットなら、チェックできればチェック、なければフォールド。ハンドの結果の「次へ」なら、押したことにする）
  */
 
-import Game, { MIN_PLAYERS, MAX_PLAYERS, PLAYER_COMMANDS, TURN_MS, READY_MS, normalizeHands, KNOCKOUT_CHOICES } from '../../public/js/game.js';
+import Game, { MIN_PLAYERS, MAX_PLAYERS, PLAYER_COMMANDS, TURN_MS, READY_MS, normalizeHands, KNOCKOUT_CHOICES, sceneOf } from '../../public/js/game.js';
 import { createGameView } from '../../public/js/game-view.js';
 import { runCpuStep, cpuActors, normalizeLevel, PROFILES } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
@@ -67,6 +67,9 @@ export default {
             if (!command || typeof command !== 'object' || !PLAYER_COMMANDS.includes(command.type)) {
                 return reject('今はその操作はできません');
             }
+            // 操作は、画面に出ていた場面の印（seen）を添えて届く。先に場面が進んでいたら、次の場面に当てずに断る
+            // 印を添えない古い画面は、そのまま受ける
+            if (command.seen !== undefined && command.seen !== sceneOf(game)) return reject('場面が先に進みました');
             if (!game.applyCommand(seat, { ...command, at: now() })) return reject(game.lastError ?? '今はその操作はできません');
         }
     },

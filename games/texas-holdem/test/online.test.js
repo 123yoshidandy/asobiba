@@ -3,7 +3,7 @@ import { testOnline } from 'test-kit/online.js';
 import { createTestServer } from 'netplay-kit/server/testing.js';
 import definition from '../server/src/game-definition.js';
 import { suggest } from '../public/js/cpu-player.js';
-import { TURN_MS } from '../public/js/game.js';
+import { TURN_MS, sceneOf } from '../public/js/game.js';
 
 testOnline({ definition, suggest, humans: 3 });
 
@@ -84,5 +84,47 @@ describe('オンライン対戦（テキサスホールデム）', () => {
             game = await gameOf(server, clients);
             expect(game.handNo === 2 || game.isOver()).toBe(true);
         }
+    });
+
+    it('時間切れのあとに届いた操作は、次の場面に当てずに断る', async () => {
+        const { server, clients } = await startRoom(2, 0);
+        const error = (seat) => clients[seat].last('error')?.message;
+        const call = async () => {
+            const game = await gameOf(server, clients);
+            await send(clients[game.turn], { type: 'call', seen: sceneOf(game) });
+        };
+        await call(); // 先に動く人が合わせる（残りはビッグブラインドの番）
+        let game = await gameOf(server, clients);
+        const seat = game.turn;
+        const seen = sceneOf(game);
+        server.clock.now += TURN_MS + 1; // 時間切れ（チェック）で、フロップが開く
+        await send(clients[seat], { type: 'check', seen });
+        expect(error(seat)).toBe('場面が先に進みました');
+        game = await gameOf(server, clients);
+        expect(game.street).toBe('flop');
+        expect(game.commands.filter(c => c.command.type === 'check')).toHaveLength(0);
+        // 今の場面の印を添えれば通り、印は記録に残らない
+        const mover = game.turn;
+        await send(clients[mover], { type: 'check', seen: sceneOf(game) });
+        game = await gameOf(server, clients);
+        expect(game.commands.at(-1)).toEqual({ playerId: mover, command: { type: 'check', at: server.clock.now } });
+        // 印を添えない古い画面は、そのまま受ける
+        await send(clients[game.turn], { type: 'check' });
+        expect((await gameOf(server, clients)).street).toBe('turn');
+    });
+
+    it('同じ段階でも、賭け金の額が上がったあとに届いた前の操作は断る', async () => {
+        const { server, clients } = await startRoom(2, 0);
+        let game = await gameOf(server, clients);
+        const seat = game.turn;
+        const before = sceneOf(game);
+        await send(clients[seat], { type: 'raise', amount: game.limits(seat).minTo, seen: before });
+        game = await gameOf(server, clients);
+        await send(clients[game.turn], { type: 'raise', amount: game.limits(game.turn).minTo, seen: sceneOf(game) });
+        await send(clients[seat], { type: 'fold', seen: before });
+        expect(clients[seat].last('error').message).toBe('場面が先に進みました');
+        game = await gameOf(server, clients);
+        expect(game.players[seat].folded).toBe(false);
+        expect(game.turn).toBe(seat);
     });
 });

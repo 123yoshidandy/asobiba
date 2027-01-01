@@ -7,7 +7,7 @@
  * ほかの人の席は、自分の次の席から順に、上に並べる
  */
 
-import { MIN_PLAYERS, MAX_PLAYERS, HANDS_CHOICES, DEFAULT_HANDS, READY_MS, STREET_NAMES, normalizeHands, KNOCKOUT_CHOICES, splitResult, endNote, variantText, handRules } from './game.js';
+import { MIN_PLAYERS, MAX_PLAYERS, HANDS_CHOICES, DEFAULT_HANDS, READY_MS, STREET_NAMES, normalizeHands, KNOCKOUT_CHOICES, splitResult, endNote, variantText, handRules, sceneOf } from './game.js';
 import { LEVELS, normalizeLevel, advise } from './cpu-player.js';
 import { estimateEquity, evaluateHand, describeHand, holeText } from './hand.js';
 import { createRandom } from './random.js';
@@ -421,11 +421,13 @@ export default class UI {
     }
 
     act(type) {
+        // seen は、どの場面への操作か（オンラインで、遅れて届いた操作が次の場面に当たらないように）
+        const seen = this.view && sceneOf(this.view);
         if (type === 'ready') {
             if (!this.canReady()) return;
             this.hint = null;
             music.play('select');
-            this.controller?.send({ type: 'ready' });
+            this.controller?.send({ type: 'ready', seen });
             return;
         }
         if (type === 'discard') {
@@ -434,7 +436,7 @@ export default class UI {
             this.pick = null;
             this.hint = null;
             music.play('place');
-            this.controller?.send({ type: 'discard', card });
+            this.controller?.send({ type: 'discard', card, seen });
             return;
         }
         if (!this.canAct()) return;
@@ -445,9 +447,9 @@ export default class UI {
         else music.play('place');
         if (type === 'raise') {
             const to = this.raiseTo ?? lim.minTo;
-            this.controller?.send(to >= lim.maxTo ? { type: 'allin' } : { type: 'raise', amount: to });
+            this.controller?.send(to >= lim.maxTo ? { type: 'allin', seen } : { type: 'raise', amount: to, seen });
         } else {
-            this.controller?.send({ type });
+            this.controller?.send({ type, seen });
         }
     }
 
