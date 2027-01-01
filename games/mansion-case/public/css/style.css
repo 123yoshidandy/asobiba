@@ -296,3 +296,8 @@ dialog h2:focus-visible { outline: none; }
     .topbar .icon-btn { width: 32px; padding: 0; }
     .mode-info { padding-left: 0; padding-right: 0; }
 }
+
+/* 幅390前後：答えの札は名前が入る幅にする */
+@media (min-width: 361px) and (max-width: 430px) and (orientation: portrait) {
+    .solution .hand .chip { flex: 0 0 auto; min-width: 68px; }
+}
