@@ -625,7 +625,7 @@ class UI {
             if (twoPlayers) title = `${this.nameOf(v.winner)}（${SIDE_NAME[side]}）の勝ち`;
             else if (v.winner === v.you) title = 'あなたの勝ち';
             else title = this.controller?.isOnline ? `${this.nameOf(v.winner)}の勝ち` : 'CPU の勝ち';
-            why = v.winReason === 'resign' ? `${this.nameOf(1 - v.winner)}の投了`
+            why = v.winReason === 'resign' ? `${escapeHtml(this.nameOf(1 - v.winner))}の投了`
                 : v.pieces[1 - v.winner] === 0 ? '相手の駒を全部取った' : '相手が動けなくなった';
             $('#result-text').innerHTML = `<span class="score">${pieceSvg(side)}${why}</span>`;
         }
