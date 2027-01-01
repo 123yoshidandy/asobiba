@@ -216,7 +216,7 @@ export default class UI extends Shell {
         if (!shown.includes(players[0])) shown[RANK_ROWS - 1] = players[0];
         shown.forEach((p, i) => {
             const row = $(`rank${i}`);
-            this.setText(`rank${i}`, `${order.indexOf(p) + 1}位 ${rules.nameOf(p.seat)} ${pct(p.area)}`);
+            this.setText(`rank${i}`, `${rules.rankOf(this.state, p.seat)}位 ${rules.nameOf(p.seat)} ${pct(p.area)}`);
             row.parentElement.style.setProperty('--mark', PLAYER_COLORS[p.seat]);
             row.parentElement.classList.toggle('you', p.seat === 0);
         });
