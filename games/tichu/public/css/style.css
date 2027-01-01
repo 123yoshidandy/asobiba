@@ -379,3 +379,31 @@ dialog h2:focus-visible { outline: none; }
 .topbar { height: auto; min-height: 34px; }
 .scoreboard > .goal { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
 .seat:not(.me) .seat-head { flex-wrap: wrap; }
+
+/* 高さの低い横持ち：左に卓（相手と味方を上に並べ、下に場）、右に自分の列・手札・組の候補・ボタン */
+@media (orientation: landscape) and (max-height: 340px) {
+    #app { max-width: 720px; }
+    #screen-game:not([hidden]) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 330px;
+        grid-template-rows: auto auto minmax(0, 1fr) 44px 46px;
+        gap: 3px 8px;
+        padding: 4px 8px;
+    }
+    #screen-game > .topbar { grid-area: 1 / 1 / 2 / -1; }
+    .topbar .icon-btn { position: relative; }
+    .topbar .icon-btn::after { content: ''; position: absolute; inset: -5px -3px; }
+    #screen-game > .table { grid-area: 2 / 1 / 6 / 2; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: auto minmax(0, 1fr); }
+    .seat.left { grid-column: 1; grid-row: 1; align-self: stretch; }
+    .seat.top { grid-column: 2; grid-row: 1; }
+    .seat.right { grid-column: 3; grid-row: 1; align-self: stretch; }
+    .center { grid-column: 1 / -1; grid-row: 2; }
+    #screen-game > .seat.me { grid-area: 2 / 2; height: auto; min-height: 30px; min-width: 0; }
+    .seat.me .tichu-btn { position: relative; }
+    .seat.me .tichu-btn::after { content: ''; position: absolute; inset: -8px -4px; }
+    #screen-game > .hand { grid-area: 3 / 2; height: 100%; min-height: 0; }
+    #screen-game > .candidates { grid-area: 4 / 2; height: auto; min-width: 0; }
+    .chip { height: 44px; min-width: 44px; border-radius: 22px; }
+    #screen-game > .actions { grid-area: 5 / 2; height: auto; min-width: 0; }
+    .wish-rank { height: 44px; }
+}
