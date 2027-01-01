@@ -561,3 +561,15 @@ button.chip::after { content: ''; position: absolute; inset: -6px 0; }
     .players .pl { padding: 0 3px; overflow: hidden; }
     .pl-top, .pl-bottom { gap: 2px; }
 }
+
+/* 高さの低い横持ち（568x320）：はじめの案内は右の欄の上に出す（左下だと、盤の押す所を覆う） */
+@media (orientation: landscape) and (max-height: 340px) {
+    #screen-game .fs-card.fs-float { left: auto; right: 6px; top: 42px; bottom: auto; width: 294px; }
+}
+
+/* 幅320：上の帯は、ラウンドと番を2段にする（横に並べると「あなたの番」が切れる） */
+@media (max-width: 360px) {
+    .status { flex-direction: column; align-items: stretch; justify-content: center; gap: 0; line-height: 1.25; }
+    .status .round { font-size: 11px; }
+    .status .who { font-size: 13px; }
+}
