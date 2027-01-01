@@ -304,3 +304,13 @@ dialog h2:focus-visible { outline: none; }
 /* オンラインの残り時間と全員の結果（出ていないときは場所を取らない） */
 .race-hud { flex: none; width: 100%; padding: 0 8px 4px; --sr-accent: var(--accent); --sr-chip: var(--panel); }
 .race-hud:not(:has(.solo-race-hud:not([hidden]))) { display: none; }
+
+/* 高さの低い横持ち（568x320）の上の帯：遊び方と難しさの名前は、切らずに2行に折る */
+@media (orientation: landscape) and (max-height: 340px) {
+    .mode-label { max-width: 100%; white-space: normal; overflow: visible; font-size: 11px; line-height: 1.2; text-align: center; word-break: keep-all; }
+}
+
+/* 低い横持ち（568x320・667x375）：いちばん長いカギ（20字＝2行）が、46px のカギの欄に収まる行の高さにする */
+@media (orientation: landscape) and (max-height: 520px) {
+    .clue-main { line-height: 1.12; }
+}
