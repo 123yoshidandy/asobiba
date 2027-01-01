@@ -94,6 +94,7 @@ export function effectLines(e) {
     if (e.city) lines.push('都市を置く');
     if (e.greenery) lines.push(e.greenery.onOceanSpace ? '緑地を海洋のマスに置く' : '緑地を置く');
     if (e.tile) lines.push(`${e.tile.type === 'special' ? 'このカードのタイル' : { city: '都市', ocean: '海洋' }[e.tile.type]}を${e.tile.on === 'city' ? '' : `${TILE_ON[e.tile.on]}に`}置く`);
+    if (e.tile?.on === 'mining') lines.push('そのマスの鋼鉄かチタンの生産 +1');
     if (e.productionAfter) lines.push(`そのあと生産：${prodText(e.productionAfter)}`);
     if (e.decreaseAnyProduction) lines.push(`だれかの${RES_SHORT[e.decreaseAnyProduction.resource]}の生産 -${e.decreaseAnyProduction.count}`);
     if (e.removeAnyPlants) lines.push(`だれかの植物を ${e.removeAnyPlants} まで取り除く`);
