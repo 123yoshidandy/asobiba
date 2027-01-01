@@ -579,6 +579,8 @@ button.chip::after { content: ''; position: absolute; inset: -6px 0; }
     .tile-name { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.15; text-align: center; }
     .tile.forsale { gap: 0; }
     .tile.forsale .tile-gain { flex-wrap: wrap; row-gap: 0; white-space: normal; line-height: 1.1; }
+    /* 札の列（宿・自分の手元）も札の高さに合わせて伸ばし、盤の下の空きを使う */
+    .qrow { height: auto; min-height: 68px; }
     .qc { height: auto; min-height: 68px; }
     .qc .qn { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
     .qc .qreq { flex-wrap: wrap; row-gap: 0; }
