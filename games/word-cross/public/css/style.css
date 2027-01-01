@@ -314,3 +314,9 @@ dialog h2:focus-visible { outline: none; }
 @media (orientation: landscape) and (max-height: 520px) {
     .clue-main { line-height: 1.12; }
 }
+
+/* 高さの低い横持ち（568x320）：「カギ一覧」の4字がボタンに収まるように、余白を詰めて幅を少し広げる */
+@media (orientation: landscape) and (max-height: 340px) {
+    .tool { padding: 0; }
+    #clues { flex-grow: 1.2; }
+}
