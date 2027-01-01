@@ -437,3 +437,10 @@ dialog h2:focus-visible { outline: none; }
 @media (max-width: 360px) and (orientation: portrait) {
     .bar:has(> .end-btn:not([hidden])) > #hint { display: none; }
 }
+
+/* 小さい縦画面（320x568）：終局の帯はボタンと間隔を詰めて、状況の文の幅を空ける */
+@media (max-width: 360px) and (orientation: portrait) {
+    :is(.bar, .topbar):has(> .end-btn:not([hidden])) { gap: 2px; }
+    :is(.bar, .topbar):has(> .end-btn:not([hidden])) .icon-btn { width: 32px; }
+    .btn.end-btn { padding: 0 3px; font-size: 11px; }
+}
