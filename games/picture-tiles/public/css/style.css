@@ -163,3 +163,9 @@ button.tile { cursor: pointer; }
 .pic-row { display: flex; align-items: center; gap: 4px; }
 .pic .tile.mini { --tw: 26px; --th: 32px; }
 .pic-row { gap: 2px; }
+
+/* 高さの低い横持ち（568x320）：席は1列に並べて小さな牌にし、下の場とボタンの高さを残す */
+@media (orientation: landscape) and (max-height: 340px) {
+    .board .seats { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+    .seats .tile.mini { --tw: 20px; --th: 24px; }
+}
