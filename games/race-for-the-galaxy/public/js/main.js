@@ -11,7 +11,7 @@ import Game, { MIN_PLAYERS, MAX_PLAYERS } from './game.js';
 import { createSaveSlot, notifyBrokenSave, saveStartSettings, loadStartSettings, guardStart } from './safe-storage.js';
 import { normalizeLevel } from './cpu-player.js';
 import { cardOf, GOOD_NAMES, TRADE_VALUE } from './cards.js';
-import { ACTION_NAMES, PHASE_NAMES, HAND_LIMIT, TABLEAU_END } from './game.js';
+import { ACTION_NAMES, PHASE_NAMES, phaseLabel, HAND_LIMIT, TABLEAU_END } from './game.js';
 import { fullText, shortText, kindText, powerText } from './card-text.js';
 import { actionIcon, chipIcon, swordIcon, titleArt, describeEvent, ACTION_BONUS, ACTION_SHORT, GOOD_COLORS } from './art.js';
 import { createSeed } from './random.js';
@@ -373,7 +373,7 @@ function render() {
 }
 
 function renderStatus() {
-    const phase = view.phase === 'action' ? '行動を選ぶ' : view.phase === 'start' ? '準備' : view.phase === 'roundEnd' ? 'ラウンドの終わり' : view.phase === 'end' ? '終了' : PHASE_NAMES[view.phase];
+    const phase = view.phase === 'action' ? '行動を選ぶ' : view.phase === 'start' ? '準備' : view.phase === 'roundEnd' ? 'ラウンドの終わり' : view.phase === 'end' ? '終了' : phaseLabel(view.phase, view.rules);
     const last = view.phase !== 'end' && view.round ? endReason() : '';
     $('status').textContent = (view.round ? `R${view.round}・${phase}` : phase) + (last ? `　最後のラウンド（${last}）` : '');
     $('pool').innerHTML = `${chipIcon}${Math.max(0, view.pool)}`;
@@ -649,6 +649,16 @@ function renderExplore() {
 
 // ---------- 行動の公開 ----------
 
+// 公開した行動から、行う段階を順に並べる
+function revealPhases(actions) {
+    const phaseOf = { explore5: 'explore', explore1: 'explore', develop: 'develop', develop2: 'develop2', settle: 'settle', settle2: 'settle2', trade: 'consume', vp2: 'consume', produce: 'produce' };
+    const order = ['探索', '開発', '入植', '消費', '生産'];
+    const names = [...new Set(actions.flat().map(a => PHASE_NAMES[phaseOf[a]]))].sort((a, b) => order.indexOf(a) - order.indexOf(b));
+    if (!(view.rules >= 2)) return names;
+    const twice = ['develop', 'settle'].filter(a => actions.some(acts => acts.includes(a) && acts.includes(`${a}2`))).map(a => PHASE_NAMES[a]);
+    return names.map(n => (twice.includes(n) ? `${n}（2回）` : n));
+}
+
 function checkReveal() {
     const fresh = view.events.filter(e => e.seq > seenSeq);
     seenSeq = view.eventSeq;
@@ -656,8 +666,7 @@ function checkReveal() {
     if (!reveal) return;
     $('reveal-title').textContent = `ラウンド${reveal.round}の行動`;
     $('reveal-body').innerHTML = reveal.actions.map((acts, i) => `<div class="reveal-row ${i === view.seat ? 'me' : ''}"><span class="rv-name">${esc(nameOf(i))}</span>${acts.map(a => `<span class="rv-act">${actionIcon(a)}${ACTION_NAMES[a]}</span>`).join('')}</div>`).join('')
-        + `<div class="rv-phases">この順に行う：${[...new Set(reveal.actions.flat().map(a => PHASE_NAMES[{ explore5: 'explore', explore1: 'explore', develop: 'develop', develop2: 'develop2', settle: 'settle', settle2: 'settle2', trade: 'consume', vp2: 'consume', produce: 'produce' }[a]]))]
-            .sort((a, b) => ['探索', '開発', '入植', '消費', '生産'].indexOf(a) - ['探索', '開発', '入植', '消費', '生産'].indexOf(b)).join(' → ')}</div>`;
+        + `<div class="rv-phases">この順に行う：${revealPhases(reveal.actions).join(' → ')}</div>`;
     if ($('explore-dialog').open) $('explore-dialog').close();
     openDialog('reveal-dialog');
     clearTimeout(revealTimer);

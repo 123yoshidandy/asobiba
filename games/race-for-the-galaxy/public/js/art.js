@@ -4,7 +4,7 @@
 
 import { cardOf, GOOD_NAMES } from './cards.js';
 import { currentUser } from './netplay/user-stats.js';
-import { ACTION_NAMES, PHASE_NAMES } from './game.js';
+import { ACTION_NAMES, phaseLabel } from './game.js';
 
 export const GOOD_COLORS = { novelty: '#62b6ef', rare: '#b07a45', gene: '#4cbf6b', alien: '#efcf3f' };
 
@@ -53,7 +53,7 @@ export function describeEvent(e, view) {
     switch (e.type) {
         case 'round': return `― ラウンド${e.round} ―`;
         case 'reveal': return e.actions.map((a, i) => `${name(i)}：${a.map(x => ACTION_NAMES[x]).join('・')}`).join('　');
-        case 'phase': return `【${PHASE_NAMES[e.phase]}】`;
+        case 'phase': return `【${phaseLabel(e.phase, view.rules)}】`;
         case 'explore': return `${name(e.seat)}は${e.draw}枚引いて${e.keep}枚残す`;
         case 'develop': return `${name(e.seat)}が${card(e.card)}を開発（${e.paid}枚払う）`;
         case 'settle': return `${name(e.seat)}が${card(e.card)}に入植（${e.military ? '軍事力で' : `${e.paid}枚払う`}${e.used.length ? `、${e.used.map(card).join('')}を使う` : ''}）`;

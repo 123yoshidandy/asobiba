@@ -27,6 +27,9 @@ export const HAND_LIMIT = 10;
 export const TABLEAU_END = 12;
 export const CHIPS_PER_PLAYER = 12;
 
+// ルールの版。版のない保存・部屋・記録は 1（2 人の上級で、2 枚目だけを選んでも段階と特典が 1 枚目と別になる）
+export const RULES = 2;
+
 export const ACTIONS = ['explore5', 'explore1', 'develop', 'develop2', 'settle', 'settle2', 'trade', 'vp2', 'produce'];
 export const ACTION_NAMES = {
     explore5: '探索 +5', explore1: '探索 +1+1', develop: '開発', develop2: '開発（2枚目）', settle: '入植', settle2: '入植（2枚目）',
@@ -45,6 +48,9 @@ export const PHASE_ORDER = [
 export const PHASE_NAMES = { explore: '探索', develop: '開発', develop2: '開発', settle: '入植', settle2: '入植', consume: '消費', produce: '生産' };
 const PHASE_NUMBER = { explore: 1, develop: 2, develop2: 2, settle: 3, settle2: 3, consume: 4, produce: 5 };
 
+// 画面と記録に出す段階の名前
+export const phaseLabel = (phase, rules) => (rules >= 2 && (phase === 'develop2' || phase === 'settle2') ? `${PHASE_NAMES[phase]}（2回目）` : PHASE_NAMES[phase]);
+
 const GOOD_CODE = { NOVELTY: 'novelty', RARE: 'rare', GENE: 'gene', ALIEN: 'alien' };
 const has = (power, code) => power.code.includes(code);
 
@@ -53,7 +59,9 @@ export default class Game {
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`${MIN_PLAYERS}〜${MAX_PLAYERS}人で遊びます`);
         const seed = options.seed ?? createSeed();
-        this.options = { ...options, seed, advanced: !!options.advanced && players.length === 2 };
+        const advanced = !!options.advanced && players.length === 2;
+        const { rules = RULES, ...rest } = options;
+        this.options = { ...rest, seed, advanced, ...(advanced && rules >= 2 ? { rules } : {}) };
         this.random = createRandom(seed);
         this.players = players.map((p, id) => ({ id, name: p.name, isCPU: !!p.isCPU, hand: [], tableau: [], goods: [], chips: 0 }));
         this.pool = CHIPS_PER_PLAYER * players.length;
@@ -74,7 +82,7 @@ export default class Game {
     }
 
     static replay(players, options, commands) {
-        const game = new Game(players, options);
+        const game = new Game(players, { ...options, rules: options.rules ?? 1 });
         for (const { seat, command } of commands) {
             if (!game.applyCommand(seat, command)) throw new Error(`記録を再現できません：${game.lastError}`);
         }
@@ -147,6 +155,15 @@ export default class Game {
         return this.chosen[seat]?.includes(action) ?? false;
     }
 
+    // 開発・入植の段階で、席に行動の特典があるか。second はその段階の 2 回目
+    // 版 2：1 回目はどちらかのカードを選んだ人、2 回目は 2 枚とも選んだ人に付く
+    hasBonus(seat, action, second = false) {
+        const other = `${action}2`;
+        if (!(this.options.rules >= 2)) return this.chose(seat, second ? other : action);
+        if (second) return this.chose(seat, action) && this.chose(seat, other);
+        return this.chose(seat, action) || this.chose(seat, other);
+    }
+
     // ---------- 力 ----------
 
     powers(seat, phase) {
@@ -185,7 +202,7 @@ export default class Game {
     developCost(seat, id, phase = this.phase) {
         let cost = cardOf(id).cost;
         for (const { power } of this.powers(seat, 2)) if (has(power, 'REDUCE')) cost -= power.value;
-        if (this.chose(seat, phase === 'develop2' ? 'develop2' : 'develop')) cost -= 1;
+        if (this.hasBonus(seat, 'develop', phase === 'develop2')) cost -= 1;
         return Math.max(0, cost);
     }
 
@@ -402,8 +419,17 @@ export default class Game {
         this.revealed = true;
         this.emit({ type: 'reveal', actions: this.chosen.map(a => [...a]) });
         const all = new Set(this.chosen.flat());
-        this.phases = PHASE_ORDER.filter(p => p.actions.some(a => all.has(a))).map(p => p.phase);
+        this.phases = PHASE_ORDER.filter(p => this.runsPhase(p, all)).map(p => p.phase);
         this.nextPhase();
+    }
+
+    // その段階を行うか。版 2 の開発・入植は、どちらのカードでも 1 回。1 人が 2 枚とも選んだときだけ 2 回
+    runsPhase({ phase, actions }, all) {
+        if (this.options.rules >= 2) {
+            if (phase === 'develop' || phase === 'settle') return all.has(phase) || all.has(`${phase}2`);
+            if (phase === 'develop2' || phase === 'settle2') return this.chosen.some((c, seat) => this.hasBonus(seat, phase.slice(0, -1), true));
+        }
+        return actions.some(a => all.has(a));
     }
 
     nextPhase() {
@@ -443,7 +469,7 @@ export default class Game {
     beginDevelop() {
         this.players.forEach((p, seat) => {
             for (const { card, power } of this.powers(seat, 2)) if (has(power, 'DRAW') && !has(power, 'DRAW_AFTER')) this.drawFor(seat, power.value, card);
-            this.pending[seat] = { kind: 'develop', bonus: this.chose(seat, this.phase === 'develop2' ? 'develop2' : 'develop') };
+            this.pending[seat] = { kind: 'develop', bonus: this.hasBonus(seat, 'develop', this.phase === 'develop2') };
         });
     }
 
@@ -461,7 +487,7 @@ export default class Game {
 
     beginSettle() {
         this.players.forEach((p, seat) => {
-            this.pending[seat] = { kind: 'settle', bonus: this.chose(seat, this.phase === 'settle2' ? 'settle2' : 'settle') };
+            this.pending[seat] = { kind: 'settle', bonus: this.hasBonus(seat, 'settle', this.phase === 'settle2') };
         });
     }
 
@@ -477,7 +503,7 @@ export default class Game {
             const military = cardOf(c.card).flags?.includes('military') && !c.payMilitary;
             this.emit({ type: 'settle', seat, card: c.card, paid: (c.pay ?? []).length, military, used: [...(c.tactics ?? []), ...(c.colonyShip ? [c.colonyShip] : [])] });
             for (const { card, power } of this.powers(seat, 3)) if (has(power, 'DRAW_AFTER')) this.drawFor(seat, power.value, card);
-            if (this.chose(seat, this.phase === 'settle2' ? 'settle2' : 'settle')) this.drawFor(seat, 1, 'settleBonus');
+            if (this.hasBonus(seat, 'settle', this.phase === 'settle2')) this.drawFor(seat, 1, 'settleBonus');
         });
     }
 

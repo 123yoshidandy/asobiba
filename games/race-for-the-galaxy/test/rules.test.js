@@ -301,6 +301,49 @@ describe('2 人の上級ルール', () => {
         expect(game.phases).toEqual(['develop', 'develop2', 'produce']);
     });
 
+    const bonuses = game => game.pending.map(d => d?.bonus);
+    const pass = (game, type) => [0, 1].forEach(seat => ok(game, seat, { type, card: null, pay: [] }));
+    const pick = (a, b, options = {}) => {
+        const game = newGame(2, { advanced: true, ...options });
+        skipStart(game);
+        choose(game, [a, b]);
+        return game;
+    };
+
+    it('1 枚ずつなら、どちらのカードでも段階は 1 回で、選んだ全員に特典が付く', () => {
+        const game = pick(['develop2', 'produce'], ['develop', 'settle2']);
+        expect(game.phase).toBe('develop');
+        expect(game.phases).toEqual(['settle', 'produce']);
+        expect(bonuses(game)).toEqual([true, true]);
+        pass(game, 'develop');
+        expect(game.phase).toBe('settle');
+        expect(bonuses(game)).toEqual([false, true]);
+    });
+
+    it('1 人が 2 枚とも選ぶと段階は 2 回で、1 枚だけの相手の特典は 1 回目だけ', () => {
+        const game = pick(['settle', 'settle2'], ['settle2', 'produce']);
+        expect(game.phases).toEqual(['settle2', 'produce']);
+        expect(bonuses(game)).toEqual([true, true]);
+        pass(game, 'settle');
+        expect(game.phase).toBe('settle2');
+        expect(bonuses(game)).toEqual([true, false]);
+        setHand(game, 1, ['gemWorld', 'spaceMarines', 'investmentCredits']);
+        const pay = game.players[1].hand.slice(1, 1 + game.settleCost(1, 'gemWorld'));
+        ok(game, 0, { type: 'settle', card: null, pay: [] });
+        ok(game, 1, { type: 'settle', card: 'gemWorld', pay });
+        expect(game.events.filter(e => e.reason === 'settleBonus')).toEqual([]);
+    });
+
+    it('版のない記録は、前の決まりのまま再生する', () => {
+        const now = pick(['develop', 'produce'], ['develop2', 'settle']);
+        expect(now.options.rules).toBe(2);
+        expect(now.phases).toEqual(['settle', 'produce']);
+        const { rules, ...saved } = now.options;
+        const old = Game.replay(players(2), saved, now.commands);
+        expect(old.options.rules).toBeUndefined();
+        expect(old.phases).toEqual(['develop2', 'settle', 'produce']);
+    });
+
     it('3 人以上では上級ルールにならない', () => {
         expect(newGame(3, { advanced: true }).options.advanced).toBe(false);
     });

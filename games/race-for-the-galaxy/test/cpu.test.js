@@ -54,6 +54,19 @@ describe('CPU', () => {
         expect(game.choices[0].pay.length).toBe(2);
     });
 
+    it('2 人の上級ルールでは、開発・入植の 2 枚目だけを選ばない', () => {
+        for (let seed = 1; seed <= 60; seed++) {
+            const game = new Game(cpus(2), { seed, advanced: true });
+            skipStart(game);
+            for (const level of Object.values(LEVELS).filter(l => !l.random)) {
+                const { actions } = chooseCommand(createGameView(game, 0), level);
+                for (const a of ['develop', 'settle']) {
+                    if (actions.includes(`${a}2`)) expect(actions).toContain(a);
+                }
+            }
+        }
+    });
+
     it('旧い強さの id を、やさしい・ふつう・つよいに読み替える', () => {
         expect(['easy', 'normal', 'strong'].map(normalizeLevel)).toEqual(['easy', 'normal', 'strong']);
         expect(['hard', 'expert', 'master'].map(normalizeLevel)).toEqual(['strong', 'strong', 'strong']);

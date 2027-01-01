@@ -14,6 +14,7 @@ export function createGameView(game, seat, { since = null } = {}) {
         phase: game.phase,
         round: game.round,
         advanced: game.options.advanced,
+        ...(game.options.rules ? { rules: game.options.rules } : {}),
         deckCount: game.deck.length,
         discardCount: game.discardPile.length,
         pool: game.pool,

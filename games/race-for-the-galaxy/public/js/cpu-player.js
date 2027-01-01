@@ -146,7 +146,10 @@ function chooseActions(view, cfg, random) {
     }
     for (const a of Object.keys(scores)) scores[a] = scores[a] * cfg.plan + (random() - 0.5) * cfg.actionNoise * 2;
     const ranked = Object.keys(scores).sort((a, b) => scores[b] - scores[a]);
-    return ranked.slice(0, view.decision.count);
+    const picked = ranked.slice(0, view.decision.count);
+    // 版 2 では、2 枚目だけを選ぶのは 1 枚目を選ぶのと同じなので、1 枚目にそろえる
+    if (view.rules >= 2) return picked.map(a => ((a === 'develop2' || a === 'settle2') && !picked.includes(a.slice(0, -1)) ? a.slice(0, -1) : a));
+    return picked;
 }
 
 function chooseConsume(view, d, cfg, random) {
