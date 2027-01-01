@@ -670,3 +670,26 @@ dialog h2:focus-visible { outline: none; }
 
 /* 最後の巡で地区が8枚を超えても、相手の欄で全部見えるように、札を細くする */
 .op-city .chip { flex: 0 1 15px; min-width: 9px; }
+
+/* 高さの低い横持ち（568x320）：左に相手と場、右に自分の地区・手札・操作の2列にして、スクロールなしで収める */
+@media (orientation: landscape) and (max-height: 340px) {
+    #app { max-width: 720px; }
+    #screen-game:not([hidden]) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 240px;
+        grid-template-rows: 40px auto minmax(0, 1fr);
+        gap: 6px 8px;
+    }
+    #screen-game > .bar { grid-area: 1 / 1 / 2 / -1; }
+    #screen-game > .opponents { grid-area: 2 / 1; grid-auto-rows: 44px; gap: 4px; align-content: start; }
+    #screen-game > .stage { grid-area: 3 / 1; justify-content: safe center; gap: 2px; padding: 2px 4px; }
+    #screen-game > .me { grid-area: 2 / 2 / 4 / 3; align-self: start; }
+    #screen-game > .hand { grid-area: 2 / 2 / 4 / 3; align-self: start; margin-top: 78px; min-width: 0; }
+    #screen-game > .actions { grid-area: 2 / 2 / 4 / 3; align-self: end; }
+    .opponent { gap: 2px; padding: 3px 6px; }
+    .tr .tr-name, .tr .tr-owner { font-size: 11px; }
+    .st-title { gap: 6px; font-size: 13px; }
+    /* 相手が4人までは場が高いので、役割の札を折り返して押しやすい幅にする */
+    #screen-game:not(:has(> .opponents > :nth-child(5))) .pick-row { flex-wrap: wrap; gap: 4px; }
+    #screen-game:not(:has(> .opponents > :nth-child(5))) .pick-row .card { --w: min(44px, calc((100cqh - 30px) * .375)); }
+}
