@@ -625,3 +625,9 @@ dialog h2 { margin: 0; font-size: 18px; color: var(--brass); outline: none; disp
     .card-sub { font-size: 11px; }
     .card-sub .ind-badge { font-size: 11px; }
 }
+
+/* 幅390前後：手札の都市名と産業名は2行まで出す */
+@media (min-width: 361px) and (max-width: 430px) and (orientation: portrait) and (min-height: 700px) {
+    .hand .card { height: 42px; padding: 1px 3px; }
+    .hand .card-title { white-space: normal; font-size: 11px; letter-spacing: -.3px; line-height: 12px; }
+}
