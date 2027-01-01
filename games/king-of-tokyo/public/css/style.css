@@ -434,3 +434,10 @@ dialog.sheet { margin-bottom: max(12px, env(safe-area-inset-bottom)); }
     .topbar .icon-button { width: 32px; }
     .status { min-width: 0; font-size: 12px; line-height: 1.25; white-space: normal; }
 }
+
+/* 小さい縦画面（320x568）：下の段のボタンは、字を折らずに1行に収める */
+@media (max-width: 360px) and (orientation: portrait) {
+    .actions .btn-row { gap: 4px; }
+    .actions .btn-row > * { min-width: 0; padding-left: 2px; padding-right: 2px; white-space: nowrap; }
+    .actions .btn-row .hint-button { padding-left: 6px; padding-right: 6px; font-size: 12px; }
+}
