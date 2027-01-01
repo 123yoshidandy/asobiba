@@ -306,7 +306,8 @@ export default class UI {
             music.play('error');
             return;
         }
-        this.controller?.send({ type });
+        // seen は、どの回の結果を見て「次へ」を押したか（オンラインで、遅れて届いた「次へ」が次の回の結果を飛ばさないように）
+        this.controller?.send(type === 'next' ? { type, seen: this.view.round } : { type });
         this.renderActions(); // 再生の途中に押したときも、すぐボタンを片付ける
     }
 

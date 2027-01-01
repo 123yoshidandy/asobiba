@@ -70,6 +70,9 @@ export default {
             if (!command || typeof command !== 'object' || !CLIENT_COMMANDS.includes(command.type)) {
                 return reject('今はその操作はできません');
             }
+            // 「次へ」は、画面に出ていた結果の回の番号（seen）を添えて届く。先に回が進んでいたら、次の回の結果を飛ばさないように、何もせず今の状態を返す
+            // 番号を添えない古い画面は、そのまま受ける
+            if (command.type === 'next' && command.seen !== undefined && command.seen !== game.round) return;
             if (!game.applyCommand(seat, command, elapsed(game, now()))) return reject(game.lastError ?? '今はその操作はできません');
         }
     },
