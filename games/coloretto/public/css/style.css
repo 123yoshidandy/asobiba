@@ -391,3 +391,13 @@ dialog h2:focus-visible { outline: none; }
 .act-log.since { display: flex; flex-direction: column; justify-content: center; font-size: 12px; line-height: 15px; }
 .act-log.since > span { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .act-log.since + .btn { flex: none; }
+
+/* 幅の狭い縦画面（320）：帯のボタンと間隔を詰め、ラウンドと山の枚数を全部読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar:has(> #home) { flex-wrap: nowrap; gap: 2px; }
+    .topbar:has(> #home) > .icon-btn { flex: none; width: 32px; min-width: 32px; }
+    .topbar:has(> #home) > .round-box { flex: 1 1 0; min-width: 0; align-items: center; overflow: hidden; }
+    .round-info { font-size: 12px; }
+    .deck { font-size: 12px; gap: 2px; }
+    .last-badge { margin-left: 2px; padding: 0 3px; }
+}
