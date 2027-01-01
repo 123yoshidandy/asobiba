@@ -293,3 +293,11 @@ main { height: 100%; }
     .topbar { gap: 4px; }
     .topbar .icon-button { width: 36px; }
 }
+
+/* 小さい縦画面（320x568）：帯のボタンを詰めて、案内を1行で読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar { gap: 2px; }
+    .topbar .icon-button { width: 32px; }
+    .status { gap: 3px; padding-left: 0; font-size: 11px; }
+    .clock { font-size: 14px; }
+}
