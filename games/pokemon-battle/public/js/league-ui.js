@@ -17,6 +17,7 @@ export default class LeagueScreen {
     constructor(ui) {
         this.ui = ui;
         this.run = null;
+        this.seen = null;   // このタブが最後に読み書きした、保存の中身
         $('gym-list').addEventListener('click', event => {
             const row = event.target.closest('[data-league]');
             if (!row || row.disabled) return;
@@ -29,20 +30,34 @@ export default class LeagueScreen {
         });
         $('league-body').addEventListener('click', event => {
             const b = event.target.closest('[data-pos]');
-            if (!b || ui.guarded(event)) return;
+            if (!b || ui.guarded(event) || this.stale()) return;
             ui.tapBoard(Number(b.dataset.pos), $('league-body'), (x, y) => {
                 const next = League.reorderLeague(this.run, x, y);
                 if (!next) return;
-                this.run = next;
-                League.saveLeague(next);
+                this.keep(next);
             }, () => this.render(true));
         });
         $('league-buttons').addEventListener('click', event => {
             const b = event.target.closest('[data-do]');
-            if (!b || b.disabled || ui.guarded(event)) return;
+            if (!b || b.disabled || ui.guarded(event) || this.stale()) return;
             music.play('select');
             this.act(b.dataset.do);
         });
+    }
+
+    keep(run) {
+        this.run = run;
+        League.saveLeague(run);
+        this.seen = JSON.stringify(League.loadLeague());
+    }
+
+    // ほかのタブで挑戦が進んでいたら、古い画面の操作で上書きせずに読み直す
+    stale() {
+        if (JSON.stringify(League.loadLeague()) === this.seen) return false;
+        this.ui.moving = null;
+        this.show();
+        this.ui.toast('ほかのタブで進んだので、読み直しました');
+        return true;
     }
 
     // ジムめぐりの一覧に足した形。開いていれば上、まだなら下に置く
@@ -56,6 +71,7 @@ export default class LeagueScreen {
         const ui = this.ui;
         ui.leaveGame();
         this.run = League.isLeagueOpen() ? League.loadLeague() : null;
+        this.seen = JSON.stringify(League.loadLeague());
         // 対戦の途中なら、そのまま続きの盤に戻る
         if (this.run?.phase === 'battle') return this.startBattle({ ...this.run.battle });
         ui.moving = null;
@@ -106,8 +122,8 @@ export default class LeagueScreen {
             items: [
                 { label: 'やめる', primary: true, run: () => {
                     ui.closeSheet();
-                    this.run = { ...this.run, phase: 'over', quit: true };
-                    League.saveLeague(this.run);
+                    if (this.stale()) return;
+                    this.keep({ ...this.run, phase: 'over', quit: true });
                     this.render();
                 } },
                 { label: '続ける', run: () => ui.closeSheet() }
@@ -119,8 +135,7 @@ export default class LeagueScreen {
     start() {
         const run = League.newLeague(createSeed(), this.ui.team, League.loadLeagueBest().wins);
         if (!run) return;
-        this.run = run;
-        League.saveLeague(run);
+        this.keep(run);
         this.render();
     }
 
@@ -163,7 +178,7 @@ export default class LeagueScreen {
             html: `<p class="sheet-text">${END_REASONS[v.result.reason]}（${v.round}ターン）</p>${judgeText(v) ? `<p class="sheet-text">${judgeText(v).replace(/[&<>]/g, '')}</p>` : ''}${lines.map(line => `<p class="sheet-text">${line}</p>`).join('')}${lost ? turningBox : ''}${rows}`,
             items: [
                 ...(run?.phase === 'over' ? [
-                    { label: 'もう一度挑む', primary: true, run: () => { this.show(); this.start(); } },
+                    { label: 'もう一度挑む', primary: true, run: () => { this.show(); if (this.run?.phase === 'over') this.start(); } },
                     { label: '編成を直す', run: () => this.edit() }
                 ] : [{ label: next ? '次の相手へ' : 'リーグ戦へ', primary: true, run: () => this.show() }]),
                 { label: 'ホーム', id: 'result-home', run: () => ui.showTitle() },

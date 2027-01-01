@@ -559,14 +559,13 @@ export default class UI {
         });
         $('factory-body').addEventListener('click', event => {
             const b = event.target.closest('button');
-            if (!b || b.disabled || this.guarded(event)) return;
+            if (!b || b.disabled || this.guarded(event) || this.staleRun()) return;
             const { pick, own, foe, pos } = b.dataset;
             if (pos !== undefined) {
                 return this.tapBoard(Number(pos), $('factory-body'), (x, y) => {
                     const next = Factory.reorder(this.run, x, y);
                     if (!next) return;
-                    this.run = next;
-                    Factory.saveRun(next);
+                    this.keepRun(next);
                 }, () => this.renderFactory(true));
             }
             music.play('select');
@@ -584,15 +583,30 @@ export default class UI {
         });
         $('factory-buttons').addEventListener('click', event => {
             const b = event.target.closest('[data-do]');
-            if (!b || b.disabled || this.guarded(event)) return;
+            if (!b || b.disabled || this.guarded(event) || this.staleRun()) return;
             music.play('select');
             this.factoryDo(b.dataset.do);
         });
     }
 
+    keepRun(run) {
+        this.run = run;
+        Factory.saveRun(run);
+        this.runSeen = JSON.stringify(Factory.loadRun());
+    }
+
+    // ほかのタブで挑戦が進んでいたら、古い画面の操作で上書きせずに読み直す
+    staleRun() {
+        if (JSON.stringify(Factory.loadRun()) === this.runSeen) return false;
+        this.showFactory();
+        this.toast('ほかのタブで進んだので、読み直しました');
+        return true;
+    }
+
     showFactory() {
         this.leaveGame();
         this.run = Factory.loadRun();
+        this.runSeen = JSON.stringify(this.run);
         // 対戦の途中なら、そのまま続きの盤に戻る（選び直しや、やり直しはできない）
         if (this.run?.phase === 'battle') return this.startFactoryBattle({ ...this.run.battle });
         this.picks = [];
@@ -649,6 +663,7 @@ export default class UI {
                 items: [
                     { label: 'やめる', primary: true, run: () => {
                         this.closeSheet();
+                        if (this.staleRun()) return;
                         this.setRun({ ...this.run, phase: 'over' });
                         Factory.recordLongest(this.run, false);
                     } },
@@ -666,11 +681,10 @@ export default class UI {
     }
 
     setRun(run) {
-        this.run = run;
         this.moving = null;
         this.picks = [];
         this.trade = { own: null, foe: null };
-        Factory.saveRun(run);
+        this.keepRun(run);
         this.renderFactory();
     }
 
@@ -2029,7 +2043,7 @@ export default class UI {
         }
         // 終局のあと：結果を閉じたあとも開き直せるように、「結果」と「もう一度」を出す
         if (v.result) actions = this.controller.puzzle ? `<button type="button" class="act" data-act="result">結果</button>${this.puzzleButtons()}`
-            : `<button type="button" class="act" data-act="result">結果</button>${this.controller?.lobby?.spectator ? '' : `<button type="button" class="act" data-act="again">${this.controller?.league ? 'リーグ戦へ' : 'もう一度'}</button>`}`;
+            : `<button type="button" class="act" data-act="result">結果</button>${this.controller?.lobby?.spectator ? '' : `<button type="button" class="act" data-act="again">${this.controller?.league ? 'リーグ戦へ' : this.controller?.factory ? 'ファクトリーへ' : 'もう一度'}</button>`}`;
         // 押すものが入れ替わったら、少しの間だけ押し直しを受けない
         const buttons = (actions.match(/data-act="\w+"/g) ?? []).join();
         if (buttons !== this.shownButtons) this.guardUntil = performance.now() + GUARD_MS;

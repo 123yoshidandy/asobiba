@@ -114,7 +114,10 @@ export function battleSetup(run, name) {
 // 対戦中の記録を残し、決着していれば次の段階へ（1回だけ）
 export function settle(run, record, result) {
     if (run?.phase !== 'battle' && run?.phase !== 'ready') return null;
-    if (record.options.factory !== run.streak + 1) return null;
+    const n = run.streak + 1;
+    if (record.options.factory !== n) return null;
+    // やめた挑戦の対戦が、ほかのタブに残っていても、新しい挑戦には数えない
+    if (record.options.seed !== undefined && record.options.seed !== mix(run.seed, n + 5000)) return null;
     if (!result) return { ...run, phase: 'battle', battle: record };
     const fought = record.commands?.find(c => c.seat === 1 && c.command?.type === 'team')?.command.team;
     return result.winner === 0
