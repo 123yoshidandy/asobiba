@@ -43,11 +43,11 @@ const amountKey = el => `${el.closest('.pl')?.dataset.seat ?? 'me'}:${[...el.clo
 // 盤面に並べる順（4列）。会館の売り物は会館の後ろ、建てた建物は最後に並べる
 const BOARD_ORDER = ['castle', 'shop', 'tower', 'field', 'tavern', 'plinth', 'inn0', 'inn1', 'inn2', 'harbor0', 'harbor1', 'harbor2', 'builders'];
 const SPACE_GAIN = {
-    castle: '先手番・陰謀1',
+    castle: '<span>先手番<span class="sep">・</span>陰謀1</span>',
     builders: '建てる',
-    inn0: 'クエスト・<i class="cb g"></i>2',
-    inn1: 'クエスト・陰謀1',
-    inn2: '入替・クエスト',
+    inn0: '<span>クエスト<span class="sep">・</span></span><i class="cb g"></i>2',
+    inn1: '<span>クエスト<span class="sep">・</span>陰謀1</span>',
+    inn2: '<span>入替<span class="sep">・</span>クエスト</span>',
     harbor0: '陰謀を使う',
     harbor1: '陰謀を使う',
     harbor2: '陰謀を使う'

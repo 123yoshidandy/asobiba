@@ -585,3 +585,16 @@ button.chip::after { content: ''; position: absolute; inset: -6px 0; }
     .qc .qn { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
     .qc .qreq { flex-wrap: wrap; row-gap: 0; }
 }
+
+/* 幅320と低い横持ち：マスの効果と札の費用の数字が右で切れないように、間隔と余白を詰める */
+@media (max-width: 360px) and (orientation: portrait), (orientation: landscape) and (max-height: 400px) {
+    .tile { padding-left: 1px; padding-right: 1px; }
+    .tile-gain { letter-spacing: -.4px; font-feature-settings: "palt"; gap: 0 1px; --cb: 8px; }
+    .tile-gain .sep { margin: 0 -.12em; }
+    .tile .cost { padding-right: 2px; margin-right: 0; }
+    .qc { padding-left: 2px; padding-right: 1px; }
+    .qc .qreq { --cb: 8px; gap: 0 1px; }
+    .qc .qreq .amt { gap: 0; }
+    /* 5種類いる札 */
+    .qc .qreq:has(.amt:nth-child(5)) { --cb: 7px; gap: 0 .5px; letter-spacing: -.3px; }
+}
