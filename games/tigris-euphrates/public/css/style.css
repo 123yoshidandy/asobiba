@@ -422,3 +422,13 @@ dialog h2:focus-visible { outline: none; }
     #screen-title > :not(.title-bar, .setup) { grid-column: 1; justify-self: center; min-width: 0; margin: 4px 0 0; text-align: center; }
     #screen-title > .setup { grid-column: 2; grid-row: 1 / -1; align-self: start; width: 100%; max-width: none; margin: 0; gap: 4px; }
 }
+
+/* 幅の狭い縦画面（320）：帯のボタンを詰め、手番の下に宝物と袋の数を出す */
+@media (max-width: 360px) and (orientation: portrait) {
+    .bar { gap: 2px; }
+    .bar > .icon-btn { flex: none; width: 32px; min-width: 32px; }
+    .bar > .end-btn { flex: none; min-width: 0; padding: 0 2px; font-size: 11px; }
+    .bar > .status { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; padding-left: 0; font-size: 12px; line-height: 1.15; }
+    .bar .status .who { flex-wrap: wrap; max-width: 100%; gap: 0 3px; white-space: normal; }
+    .bar .status .counts { gap: 5px; font-size: 11px; }
+}
