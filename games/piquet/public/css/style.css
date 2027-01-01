@@ -476,3 +476,12 @@ ul.log-list { padding-left: 0; list-style: none; }
 .deal-table th, .deal-table td { padding: 2px 10px; border-bottom: 1px solid var(--panel-line); }
 .deal-table th:first-child, .deal-table td:first-child { text-align: left; }
 .deal-table th { color: var(--muted); font-weight: 500; }
+
+/* 小さい縦画面（320x568）：帯のボタンを詰めて、案内を読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar { gap: 2px; }
+    .topbar .icon-btn { width: 32px; padding: 0; }
+    .round-info { padding-left: 2px; padding-right: 2px; font-size: 12px; }
+    .round-info .dir { margin-left: 2px; font-size: 11px; }
+    .goal { font-size: 11px; line-height: 1.2; white-space: normal; }
+}
