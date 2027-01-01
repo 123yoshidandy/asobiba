@@ -411,3 +411,10 @@ dialog h2:focus-visible { outline: none; }
     #screen-game .act > * { min-height: 44px; }
     #screen-game .act .icon-btn { width: 44px; height: 44px; }
 }
+
+/* 667x375 などでも、手番と袋の数をボタンの下の段に出す */
+@media (orientation: landscape) and (min-height: 341px) and (max-height: 400px) {
+    #screen-game > .bar { flex-wrap: wrap; height: auto; justify-content: space-between; gap: 0; }
+    #screen-game > .bar .icon-btn { width: 44px; height: 44px; }
+    #screen-game .bar .status { order: 10; flex: 1 1 100%; height: 18px; justify-content: center; padding: 0; }
+}
