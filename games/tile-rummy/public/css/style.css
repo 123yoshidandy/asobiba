@@ -454,3 +454,25 @@ dialog h2:focus-visible { outline: none; }
 /* 押す範囲を、見た目を変えずに広げる */
 .sort-btn { position: relative; }
 .sort-btn::after { content: ''; position: absolute; inset: -6px -4px; }
+
+/* 高さの低い横持ち（568x320）：右の列は300pxにして、手札を44px角で6列4段（24枚まで一度に見える）、下に44pxのボタン */
+@media (orientation: landscape) and (max-height: 340px) {
+    #screen-game:not([hidden]) {
+        grid-template-columns: minmax(0, 1fr) 300px;
+        grid-template-rows: 44px auto minmax(0, 1fr) auto;
+        gap: 4px 8px;
+        padding: 4px 6px;
+    }
+    .topbar { height: 44px; gap: 4px; }
+    .topbar .icon-btn { width: 44px; height: 44px; }
+    .hand { min-height: 0; align-self: stretch; justify-content: center; gap: 4px; padding: 6px 2px 2px; }
+    .hand, .hand .tile { --tw: 44px; --th: 44px; }
+    .me { height: 44px; gap: 5px; padding: 0 6px; }
+    .sort-btn { height: 44px; border-radius: 10px; }
+    .sort-btn::after { inset: 0; }
+    .actions { height: 64px; gap: 2px; min-width: 0; }
+    .act-label { min-height: 18px; font-size: 12px; }
+    .act-label.last { font-size: 11px; }
+    .act-buttons { width: 100%; gap: 6px; }
+    .act-buttons .btn, .act-buttons .btn.primary { flex: 1 1 0; min-width: 0; height: 44px; padding: 0 4px; font-size: 14px; }
+}
