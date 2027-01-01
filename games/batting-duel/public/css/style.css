@@ -142,8 +142,8 @@ dialog h2:focus-visible { outline: none; }
 .pic-cap { flex: 1 1 100%; font-size: 13px; line-height: 1.7; }
 .pic-canvas { display: block; max-width: 100%; height: auto; }
 
-/* 低い横画面（568x320 など）では、球種を左の欄に2×2で並べ、球場を縮められるようにする */
-@media (orientation: landscape) and (max-height: 340px) {
+/* 低い横画面（568x320・667x375 など）では、球種を左の欄に2×2で並べ、球場を縮められるようにする */
+@media (orientation: landscape) and (max-height: 400px) {
     .topbar { width: 150px; padding: 6px 2px; }
     .topbar .icon-btn { width: 44px; height: 44px; }
     .field { min-width: 0; }
