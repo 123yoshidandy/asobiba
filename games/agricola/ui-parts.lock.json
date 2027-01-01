@@ -2,7 +2,7 @@
   "version": "0.2.0",
   "dir": "public/js",
   "files": {
-    "public/js/first-steps.js": "a29ec822eea04bf3880621839ab835c38d11e6a24fb308ee44d347212c14c362",
+    "public/js/first-steps.js": "dfc8e1c0e43c44487e2a820152fdf6f5adc0ef6c54ae53a34754f08a4828b051",
     "public/js/anim.js": "bb7a55b5fb75dad911ffb39aa00e06c9dec230700ec6eb64e79219bee64be667"
   }
 }
