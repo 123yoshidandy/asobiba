@@ -545,3 +545,10 @@ button.link {
     .toast { position: fixed; top: 108px; bottom: auto; left: 82%; width: max-content; max-width: 34vw; white-space: normal; border-radius: 10px; }
     .region-info:not([hidden]) ~ .toast { bottom: auto; }
 }
+
+/* 幅の狭い縦画面（320）：下の欄の余白を詰め、手番の案内は2行に折って全部読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .actions { gap: 4px; }
+    .actions .primary { min-width: 76px; }
+    .status-line { padding-left: 4px; border-left-width: 3px; font-size: 12px; line-height: 1.25; white-space: normal; text-overflow: clip; }
+}
