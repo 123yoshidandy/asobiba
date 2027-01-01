@@ -24,6 +24,7 @@ mountLevelNote(globalThis.document?.querySelector?.('#setup-rows'));
 const GAME = 'union-arena';
 const SETTINGS_KEY = 'union-arena.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
+const GUARD_MS = 450; // 場面が進んだ直後の、指やマウスの押し直しは受けない（二度押しで次の操作を押さない）
 
 const $ = (selector) => document.querySelector(selector);
 const deckOptions = () => DECKS.map((deck) => ({ value: deck.id, label: deck.name }));
@@ -261,13 +262,17 @@ export default class UI {
         if (el.dataset.end === 'again') return $('#again').click();
         const entry = Board.buttonsFor(this.context())[Number(el.dataset.button)];
         if (!entry || !this.canAct()) return undefined;
+        if (entry.command && event.detail > 0 && performance.now() < this.guardUntil) return undefined;
         this.reveal.clear();   // 次の操作に進んだら、出ている札は閉じる
         this.hint = null;
-        if (entry.swap) this.sel.swap = entry.swap;
-        else if (entry.keep) delete this.sel.swap;
+        if (entry.swap) {
+            this.sel.swap = entry.swap;
+            this.guardUntil = performance.now() + GUARD_MS; // 同じ所が「外す」に替わる
+        } else if (entry.keep) delete this.sel.swap;
         else {
             this.sel = {};
-            return this.controller.send(entry.command);
+            // seen は、どの場面の操作か（オンラインで、遅れて届いた操作が次の場面に当たらないように）
+            return this.controller.send(this.controller.isOnline ? { ...entry.command, seen: this.view.steps } : entry.command);
         }
         return this.render();
     }
@@ -301,6 +306,7 @@ export default class UI {
         this.view = view;
         this.collectLogs();
         this.recordLocalResult(view);
+        if (before?.steps !== view.steps) this.guardUntil = performance.now() + GUARD_MS;
         // 局面が進んだら、選んでいた札を外す
         if (before && before.steps !== view.steps) this.sel = {};
         if (this.hint && this.hint.at !== view.steps) this.hint = null;

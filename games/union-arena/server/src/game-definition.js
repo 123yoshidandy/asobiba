@@ -90,6 +90,9 @@ export function createDefinition(data) {
             command({ game, seat, message, reject }) {
                 const command = cleanCommand(message?.command);
                 if (!command) return reject('今はその操作はできません');
+                // 操作は、画面に出ていた場面の印（seen）を添えて届く。先に場面が進んでいたら、次の場面に当てずに断る
+                // 印を添えない古い画面は、そのまま受ける
+                if (message.command.seen !== undefined && message.command.seen !== game.commands.length) return reject('場面が先に進みました');
                 if (!game.applyCommand(seat, command)) return reject(game.lastError ?? '今はその操作はできません');
                 return undefined;
             }

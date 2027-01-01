@@ -277,6 +277,7 @@ export function message(ctx) {
     if (!can) return `<b>${who(view.pending ? view.pending.player : view.turn)}</b>が考えています`;
     const { pending } = view;
     if (pending) {
+        if (pending.kind === 'block' && !legalOf(view, cards).some((action) => action.uid !== undefined)) return 'ブロックできるキャラがいないので、そのまま受けます';
         const texts = {
             mulligan: '引き直しは1回だけ。手札を全部入れ替えます',
             discard: `手札が多いので、${pending.count}枚を選んで外します`,
@@ -291,11 +292,13 @@ export function message(ctx) {
         return texts[pending.kind] ?? '効果の対象を選びます';
     }
     const movers = movable(view, cards);
+    const list = legalOf(view, cards);
+    const has = (...types) => list.some((action) => types.includes(action.type));
     const texts = {
         start: movers.length ? '移す札を選ぶか、次へ進みます' : '引き終えたら、次へ進みます',
-        move: 'フロントへ移す札を選びます',
-        main: '手札を押して出します。札を押すと説明が出ます',
-        attack: 'アタックするキャラを選びます'
+        move: movers.length ? 'フロントへ移す札を選びます' : '移せる札はありません。メインへ進みます',
+        main: has('play', 'activate') ? '手札を押して出します。札を押すと説明が出ます' : '今は出せる札がありません。アタックへ進みます',
+        attack: has('attack') ? 'アタックするキャラを選びます' : 'アタックできるキャラはいません。番を終えます'
     };
     return texts[view.phase] ?? '';
 }
