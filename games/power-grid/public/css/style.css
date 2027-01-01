@@ -417,3 +417,9 @@ dialog h2:focus-visible { outline: none; }
     .mine .plant .num { font-size: 14px; }
     .mine .plant .stored { top: 17px; line-height: 12px; }
 }
+
+/* 幅の狭い縦画面（320px）：自分の札は、都市の数を上に置き、持っている資源を燃料の数の上に分ける */
+@media (max-width: 360px) and (orientation: portrait) {
+    .mine .plant .cities { top: 3px; }
+    .mine .plant .stored { top: 17px; line-height: 12px; }
+}
