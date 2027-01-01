@@ -602,3 +602,8 @@ button:disabled { opacity: .4; pointer-events: none; }
     .rv-mon .mon-art.small { --size: 20px; }
     .rv-mon-name { font-size: 11px; letter-spacing: -.04em; }
 }
+
+/* 小さい縦画面（320x568）：自分の欄の状態と持ち物は、入りきらなければ折り返す */
+@media (max-width: 360px) and (orientation: portrait) {
+    .me-chips { flex-wrap: wrap; height: auto; min-height: 16px; gap: 2px 4px; }
+}
