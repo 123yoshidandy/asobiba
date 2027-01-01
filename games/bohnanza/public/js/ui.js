@@ -556,7 +556,9 @@ export default class UI {
         if (v.phase === 'plantTraded' && me.toPlant.length) {
             const card = me.toPlant[Math.min(this.pick, me.toPlant.length - 1)];
             const stuck = !legalFieldsFor(me.fields, card).length;
-            el.innerHTML = `<span class="desc">${BEANS[card].name}を植える${stuck ? '（畑を売るか買って空ける）' : ''}</span>`;
+            // 3つ目の畑は、買えるとき（4〜5人で、まだ2つで、金が足りる）だけ勧める
+            const canBuy = v.canBuyField && me.fields.length < 3 && me.coins >= FIELD_PRICE;
+            el.innerHTML = `<span class="desc">${BEANS[card].name}を植える${stuck ? `（畑を売る${canBuy ? 'か買う' : ''}と植えられます）` : ''}</span>`;
             return;
         }
         el.innerHTML = news;
