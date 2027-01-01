@@ -464,3 +464,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 
 /* 上限を超えて9枚になったときは、3段目を送って見る */
 .hand { overflow-y: auto; touch-action: pan-y; align-content: safe center; min-height: 0; }
+
+/* 高さの低い横持ち（568x320）の知らせ：地図の都市に重ねにくいように、上の帯の数の所に出す */
+@media (orientation: landscape) and (max-height: 340px) {
+    .toast { top: 2px; bottom: auto; left: 33%; max-width: 60vw; }
+}
