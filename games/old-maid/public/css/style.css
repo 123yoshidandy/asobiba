@@ -447,3 +447,27 @@ dialog h2:focus-visible { outline: none; }
 .fan.rows { flex-wrap: wrap; row-gap: 7px; max-height: calc(var(--ch) * 2 + 46px); overflow-y: auto; touch-action: pan-y; }
 .fan > .row-break { flex-basis: 100%; height: 0; }
 .fan > .row-break + .card { margin-left: 0; }
+
+/* 高さの低い横持ち（340px 以下）：左右の列からはみ出さないように、札とボタンを小さくする */
+@media (orientation: landscape) and (max-height: 340px) {
+    #screen-game:not([hidden]) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 8px; row-gap: 4px; padding: 4px 8px; }
+    .seats { gap: 4px; min-width: 0; }
+    .seat { gap: 1px; padding: 3px 4px; }
+    .s-info { flex-wrap: wrap; height: auto; min-height: 20px; column-gap: 3px; }
+    .count { white-space: nowrap; }
+    .role, .place { font-size: 11px; line-height: 14px; }
+    #screen-game > .stage { min-width: 0; gap: 2px; justify-content: safe center; overflow-y: auto; touch-action: pan-y; }
+    .target-hand, .target-hand > .card { --cw: min(44px, 16cqw); }
+    .target-hand { flex: none; min-height: 78px; }
+    .target-hand.rows { max-height: 132px; }
+    .pile { min-height: 36px; padding: 2px 10px; }
+    .pile .card { --cw: 26px; --ch: 34px; }
+    .pile-cards { height: 34px; }
+    #screen-game > .hand { --cw: min(44px, 16cqw); min-width: 0; min-height: 0; max-height: 100%; }
+    .hand > .card { --cw: min(44px, 16cqw); }
+    .actions { min-width: 0; gap: 6px; height: 48px; }
+    .actions .btn { min-width: 0; padding: 0 12px; }
+    .actions .btn.primary { min-width: 76px; }
+    .act-gap { max-width: 8px; }
+    .act-label { min-width: 0; font-size: 13px; }
+}
