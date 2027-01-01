@@ -262,3 +262,8 @@ dialog h2:focus-visible { outline: none; }
 .more-settings summary { display: block; max-width: 330px; margin: 0 auto; padding: 6px 12px; border-radius: 8px; color: var(--muted); font-size: 14px; font-weight: 800; line-height: 20px; text-align: center; cursor: pointer; }
 .more-settings summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .more-body { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 8px; }
+
+/* 高さの低い横持ち（568x320）：番の案内は2行まで折り返す。1行のときも2行分の高さを取り、欄が動かないようにする */
+@media (orientation: landscape) and (max-height: 340px) {
+    .status { white-space: pre-line; height: 3em; min-height: 3em; text-overflow: clip; }
+}
