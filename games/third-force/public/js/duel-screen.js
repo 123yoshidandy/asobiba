@@ -13,7 +13,7 @@ const DOUBLE_TAP_MS = 450; // 結果が出た直後のタップは数えない
 
 /** deps: { tactic(), options(), pick(value), edit(相手, 戻る画面), saved(相手), save(相手), share(自分の戦術), watch(対戦), leave(戻る画面), sound(name) } */
 export function createDuelScreen({ tactic, options, pick, edit, saved, save, share, watch, leave, sound }) {
-    let state = null; // { foe, back, mine, games, justSaved, full }
+    let state = null; // { foe, back, mine, games, justSaved, full, failed }
     let shownAt = 0;
 
     function show() {
@@ -26,8 +26,8 @@ export function createDuelScreen({ tactic, options, pick, edit, saved, save, sha
     function saveButton() {
         const done = saved(state.foe);
         // 知らせ（toast）は窓の下に隠れるので、保存できないことはボタンに出す
-        const label = state.justSaved ? '保存しました' : done ? '保存済み' : state.full ? `保存は${MAX_SAVED}個まで` : '相手の戦術を保存';
-        return `<button type="button" class="tertiary" data-duel="save"${done || state.full ? ' disabled' : ''}>${label}</button>`;
+        const label = state.failed ? '保存できません（一覧の「共有」で控えて）' : state.justSaved ? '保存しました' : done ? '保存済み' : state.full ? `保存は${MAX_SAVED}個まで` : '相手の戦術を保存';
+        return `<button type="button" class="tertiary" data-duel="save"${done || state.full || state.failed ? ' disabled' : ''}>${label}</button>`;
     }
 
     // 相手と同じ中身（名前だけ違う）の戦術は、返事にしない
@@ -62,7 +62,7 @@ export function createDuelScreen({ tactic, options, pick, edit, saved, save, sha
 
     // 受け取った画面や、エディタから戻ったとき
     function open(foe, back) {
-        state = { foe, back, mine: null, games: null, justSaved: false, full: false };
+        state = { foe, back, mine: null, games: null, justSaved: false, full: false, failed: false };
         renderSetup();
         show();
     }
@@ -102,7 +102,9 @@ export function createDuelScreen({ tactic, options, pick, edit, saved, save, sha
             renderResult();
             show();
         } else if (action === 'save') {
-            if (save(state.foe)) state.justSaved = true;
+            const result = save(state.foe); // true 保存した・false 上限・'failed' 書けなかった
+            if (result === 'failed') state.failed = true;
+            else if (result) state.justSaved = true;
             else state.full = true;
             // 開いている方を描き直す
             if ($('duel-buttons').innerHTML.includes('data-duel="go"')) renderSetup();

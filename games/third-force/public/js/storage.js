@@ -10,6 +10,7 @@
  */
 
 import { normalizeTactic } from './rules.js';
+import { sameTactic } from './edit-state.js';
 
 export const KEYS = { rulesets: 'thirdforce.rulesets', settings: 'thirdforce.settings', save: 'thirdforce.save', draft: 'thirdforce.draft', league: 'thirdforce.league' };
 export const MAX_SAVED = 20;
@@ -18,8 +19,9 @@ export const store = {
     load(key) {
         try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
     },
+    // 書けたら true。書けなくても例外は出さない（保存できなくても遊べる）
     save(key, value) {
-        try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* 保存できなくても遊べる */ }
+        try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; }
     },
     // 途中の保存（続きから）：書けないときは消してから書き直し、だめなら消したままにする（古い局面から再開させない）
     saveResume(key, value) {
@@ -66,7 +68,52 @@ export function loadRulesets() {
     return out.slice(0, MAX_SAVED);
 }
 
-export const saveRulesets = (list) => store.save(KEYS.rulesets, list.slice(0, MAX_SAVED));
+/**
+ * 戦術の一覧を書く道は、ここ1か所。書く直前に保存先を読み直し、この窓がした変更だけを当てる（ほかの窓の分を消さない）
+ * 返り値は { status: 'ok'（書けた）・'failed'（書けなかった。変更は list に残り、次に書くときに当て直す）・'full'（上限で足せない。何も変えない）, list, id }
+ */
+export function createRulesetStore() {
+    let unsaved = []; // 書けなかった変更
+    const read = () => unsaved.reduce((list, apply) => apply(list), loadRulesets());
+    function write(apply, id) {
+        const list = apply(read());
+        const ok = store.save(KEYS.rulesets, list);
+        unsaved = ok ? [] : [...unsaved, apply];
+        return { status: ok ? 'ok' : 'failed', list, id };
+    }
+    const full = (id) => ({ status: 'full', list: read(), id });
+    return {
+        read,
+        hasUnsaved: () => unsaved.length > 0,
+        add(tactic, id = newId()) {
+            if (read().length >= MAX_SAVED) return full(id);
+            return write((list) => (list.length >= MAX_SAVED || list.some((r) => r.id === id) ? list : [...list, { id, tactic }]), id);
+        },
+        // id の戦術を書き換える（なければ足す）。base はこの窓が知っている書き換え前の中身。
+        // ほかの窓が先に直していたら、その分は「（別）」の名前で後ろに残す（上限で残せなければ、この窓の分だけ）
+        put(id, tactic, base = null) {
+            const list = read();
+            if (!list.some((r) => r.id === id)) return this.add(tactic, id);
+            const copyId = newId();
+            return write((now) => {
+                const entry = now.find((r) => r.id === id);
+                if (!entry) return now.length >= MAX_SAVED ? now : [...now, { id, tactic }];
+                const next = now.map((r) => (r === entry ? { id, tactic } : r));
+                const theirs = base && !sameTactic(entry.tactic, base) && !sameTactic(entry.tactic, tactic);
+                if (!theirs || now.length >= MAX_SAVED || now.some((r) => r.id === copyId)) return next;
+                return [...next, { id: copyId, tactic: { ...entry.tactic, name: `${entry.tactic.name.slice(0, 13)}（別）` } }];
+            }, id);
+        },
+        remove: (id) => write((list) => list.filter((r) => r.id !== id), id)
+    };
+}
+
+// タイトルの選択などの設定は、この窓が変えた項目だけを書く。返り値は、次に比べる控え（書けなければ前のまま）
+export function saveSettingsChanges(now, before) {
+    const changed = Object.fromEntries(Object.entries(now).filter(([key, value]) => before[key] !== value));
+    if (Object.keys(changed).length === 0) return before;
+    return store.save(KEYS.settings, { ...store.load(KEYS.settings), ...changed }) ? { ...now } : before;
+}
 
 export const newId = () => `t${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
 

@@ -23,7 +23,7 @@ import { createDuelScreen } from './duel-screen.js';
 import { createStreakScreen } from './streak-screen.js';
 import { streakOpen, loadStreak } from './streak.js';
 import { runInWorker } from './worker-run.js';
-import { findRef, resumedRef, isUntouched, needsSaveToFight, pendingDraft, SHARED_REF } from './edit-state.js';
+import { findRef, resumedRef, isUntouched, needsSaveToFight, pendingDraft, sameTactic, SHARED_REF } from './edit-state.js';
 import { contentOf } from './card.js';
 import { loadMinLines } from './min-lines.js';
 import { createWorkScreen } from './work-screen.js';
@@ -35,7 +35,7 @@ import { createHintScreen } from './hint-screen.js';
 import { createCommandScreen, foeOf, foeIdOf } from './command-screen.js';
 import { markResult } from './command-marks.js';
 import { createCommandBattle, normalizeManual } from './command.js';
-import { KEYS, store, loadRulesets, saveRulesets, newId, MAX_SAVED, migrateSave, loadResume, draftRecord, draftOrigin } from './storage.js';
+import { KEYS, store, createRulesetStore, saveSettingsChanges, MAX_SAVED, migrateSave, loadResume, draftRecord, draftOrigin } from './storage.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
@@ -52,11 +52,13 @@ const levelLabel = (id) => CPU_LEVELS.find((l) => l.id === normalizeLevel(id))?.
 const SAVE_EVERY_TICKS = 120;
 const SETTLE_DRAW_MS = 600; // 止めたあと・決着のあと、動きが収まるまで描く長さ
 
-let rulesets = loadRulesets();
+const shelf = createRulesetStore(); // 保存した戦術の一覧を読み書きする所
+let rulesets = shelf.read();
 // 初めての人の相手は「やさしい」。「ふつう」は最初の戦術と同じ中身で、必ず引き分けになるため
 let settings = { tactic: 'b:sample', level: 'random', ...store.load(KEYS.settings) };
 settings.level = normalizeLevel(settings.level);
 if (settings.tactic?.startsWith('b:')) settings.tactic = `b:${cpuId(settings.tactic.slice(2))}`;
+let savedSettings = { ...settings }; // この窓が変えた項目を見分ける控え
 let editing = null;   // エディタで開いている { id（保存前は null） }
 let viewSpeed = 1;    // 観る対戦の速さ（指揮の速さとは別）
 let learning = null;   // 手ほどきでエディタ・対戦を開いているときの、課の id
@@ -83,13 +85,31 @@ const editor = createEditor({
 // ---------- 小さな道具 ----------
 
 let toastTimer = null;
-function toast(text) {
-    const el = $('toast');
+const toastEl = $('toast'); // 窓の中へ移すことがあるので、最初に控える
+function toast(text, ms = 2600, host = document.body) {
+    const el = toastEl;
+    if (el.parentElement !== host) host.append(el);
     el.textContent = text;
     el.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { el.hidden = true; }, 2600);
+    toastTimer = setTimeout(() => { el.hidden = true; }, ms);
 }
+
+// 一覧が書けなかった知らせ。このあと開く窓の下に隠れないように、少し待って、開いている窓の中に出す
+const SAVE_FAILED = '保存できませんでした。閉じる前に、戦術の一覧の「共有」でリンクを控えてください';
+function warnSaveFailed() {
+    setTimeout(() => toast(SAVE_FAILED, 6000, document.querySelector('dialog[open]') ?? document.body), 0);
+}
+
+// 一覧を書いた結果を、画面の側に移す
+function took(result) {
+    rulesets = result.list;
+    if (result.status === 'failed') warnSaveFailed();
+    return result.status;
+}
+const fullToast = () => { toast(`保存できるのは ${MAX_SAVED} までです`); music.play('error'); };
+// 書けなかった分があるときは、下書きを残す（端末に残る控えになる）
+const dropDraft = () => { if (!shelf.hasUnsaved()) store.remove(KEYS.draft); };
 
 const BASE_SCENES = ['title', 'tactics', 'league', 'card', 'stages', 'streak'];
 // どこから直しに来たかの印を消す
@@ -124,7 +144,7 @@ const tacticRef = (ref) => {
     return rulesets.find((r) => r.id === ref)?.tactic ?? null;
 };
 const myTactic = () => tacticRef(settings.tactic) ?? builtinTactic('sample');
-const saveSettings = () => store.save(KEYS.settings, settings);
+const saveSettings = () => { savedSettings = saveSettingsChanges(settings, savedSettings); };
 
 function tacticOptions(selected) {
     const own = rulesets.map((r) => `<option value="${r.id}"${r.id === selected ? ' selected' : ''}>${esc(r.tactic.name)}</option>`).join('');
@@ -397,6 +417,7 @@ function playRecord(record, mode = 'replay', names = null) {
 }
 
 function resume() {
+    rulesets = shelf.read();
     const save = loadResume();
     if (save?.kind === 'command') {
         try {
@@ -484,6 +505,7 @@ function arm(button) {
 
 function renderTactics() {
     disarm();
+    rulesets = shelf.read();
     $('open-card').hidden = Object.keys(loadProgress()).length < 3; // 通信簿は、相手が増えてから
     $('tactic-list').innerHTML = rulesets.map((r) => `<li class="tactic-card" data-id="${r.id}">
         <div class="info"><b>${esc(r.tactic.name)}</b><span>${r.tactic.rules.length}行・編成${r.tactic.formations.length}</span></div>
@@ -503,16 +525,20 @@ function onTacticsClick(event) {
     const builtin = card.dataset.builtin;
     const act = button.dataset.act;
     // 書きかけを保存すると entry の中身が変わるので、中身は保存のあとで読む
-    if (act === 'edit' && entry && keepDraft()) openEditor(entry.tactic, entry.id);
+    if (act === 'edit' && entry && keepDraft()) {
+        const now = rulesets.find((r) => r.id === entry.id); // ほかの窓で消されていれば、一覧を描き直すだけ
+        if (now) openEditor(now.tactic, now.id);
+        else renderTactics();
+    }
     if (act === 'copy' && builtin && keepDraft()) {
         openEditor({ ...builtinTactic(builtin), name: `${BUILTIN[builtin].name}の写し` }, null);
         editing.ref = `b:${builtin}`;
     }
     if (act === 'dup' && entry) {
-        rulesets.push({ id: newId(), tactic: { ...structuredClone(entry.tactic), name: `${entry.tactic.name}の写し`.slice(0, 16) } });
-        saveRulesets(rulesets);
+        const status = took(shelf.add({ ...structuredClone(entry.tactic), name: `${entry.tactic.name}の写し`.slice(0, 16) }));
         renderTactics();
-        music.play('place');
+        if (status === 'full') fullToast();
+        else music.play('place');
     }
     if (act === 'share') shareTactic(entry ? entry.tactic : builtinTactic(builtin));
     if (act === 'trash' && entry) {
@@ -523,12 +549,11 @@ function onTacticsClick(event) {
         }
         if (event.detail > 0 && performance.now() - armed.at < DOUBLE_TAP_MS) return;
         if (store.load(KEYS.draft)?.id === entry.id) store.remove(KEYS.draft);
-        rulesets = rulesets.filter((r) => r !== entry);
-        saveRulesets(rulesets);
+        const status = took(shelf.remove(entry.id));
         if (settings.tactic === entry.id) { settings.tactic = 'b:sample'; saveSettings(); }
         renderTactics();
         music.play('cancel');
-        toast(`「${entry.tactic.name}」を消しました`);
+        if (status === 'ok') toast(`「${entry.tactic.name}」を消しました`);
     }
 }
 
@@ -553,20 +578,19 @@ function keepDraft() {
     // 戦術を直している最中の下書きは、今の戦術のもの（手ほどきは下書きを書かないので、残っている分を見る）
     if (editing && !learning && !$('screen-editor').hidden) return true;
     migrateSave();
+    rulesets = shelf.read();
     const left = pendingDraft(store.load(KEYS.draft), rulesets, [...builtinRefs(), ...recordRefs()]);
     if (!left) return true;
     const entry = rulesets.find((r) => r.id === left.id);
-    if (!entry && rulesets.length >= MAX_SAVED) {
+    const status = took(entry ? shelf.put(entry.id, left.tactic, entry.tactic) : shelf.add(left.tactic));
+    if (status === 'full') {
         if (!window.confirm(`保存が ${MAX_SAVED} 個いっぱいで、書きかけの「${left.tactic.name}」を保存できません。書きかけを消して開きますか？`)) return false;
         store.remove(KEYS.draft);
         return true;
     }
-    if (entry) entry.tactic = left.tactic;
-    else rulesets.push({ id: newId(), tactic: left.tactic });
-    saveRulesets(rulesets);
-    store.remove(KEYS.draft);
+    dropDraft();
     if (!$('screen-tactics').hidden) renderTactics();
-    toast('書きかけを保存しました');
+    if (status === 'ok') toast('書きかけを保存しました');
     return true;
 }
 
@@ -584,19 +608,24 @@ function openEditor(tactic, id, stageId = challenging, lessonId = null, fromLeag
     $('challenge').textContent = stageId || rivalShare || fromStreak ? '挑む' : '対戦';
     $('editor-back').setAttribute('aria-label', rivalShare ? '挑戦状へ' : fromStreak ? '連破へ' : fromCard ? '通信簿へ' : stageId ? '勝ち抜きへ' : fromLeague ? '総当たりへ' : '戦術の一覧へ');
     editor.open(tactic);
-    editing = { id, ref: id, opened: structuredClone(editor.draft) };
+    editing = { id, ref: id, opened: structuredClone(editor.draft), base: rulesets.find((r) => r.id === id)?.tactic ?? null };
     $('trial-result').hidden = true;
     showScene('editor');
     saveDraft();
 }
 
 const builtinRefs = () => BUILTIN_LIST.map((l) => ({ id: `b:${l.id}`, tactic: builtinTactic(l.id) }));
-const untouched = () => isUntouched(editing, editor.draft, rulesets);
+// 開いている自分の戦術が、ほかの窓で消されて、こちらでは変えていない。出るだけなら保存しない（生き返らせない）
+const removedElsewhere = () => Boolean(editing?.ref) && !/^[brs]:/.test(editing.ref) && !rulesets.some((r) => r.id === editing.ref) && sameTactic(editing.opened, editor.draft);
+const untouched = () => isUntouched(editing, editor.draft, rulesets) || removedElsewhere();
 const recordRefs = () => Object.entries(loadMinLines()).map(([id, v]) => ({ id: `r:${id}`, tactic: v.tactic }));
 
 // 出るときの保存。開いたときから変えていなければ、何も保存しない
 // 記録・共有の戦術（保存していないもの）で戦うときは、変えていなくても保存する
-const commitEditor = (fight = false) => (untouched() && !(fight && needsSaveToFight(editing.ref))) || saveEditor({ quiet: true });
+const commitEditor = (fight = false) => {
+    rulesets = shelf.read();
+    return (untouched() && !(fight && (needsSaveToFight(editing.ref) || removedElsewhere()))) || saveEditor({ quiet: true });
+};
 
 // 「対戦」「挑む」は、変えていなければ開いた元の戦術で戦う
 function useSource() {
@@ -637,24 +666,22 @@ function saveEditor({ quiet = false } = {}) {
         music.play('error');
         return false;
     }
-    const entry = rulesets.find((r) => r.id === editing.id);
-    if (entry) entry.tactic = tactic;
-    else {
-        if (rulesets.length >= MAX_SAVED) {
-            toast(`保存できるのは ${MAX_SAVED} までです`);
-            music.play('error');
-            return false;
-        }
-        editing.id = newId();
-        rulesets.push({ id: editing.id, tactic });
+    // ほかの窓で消された戦術は、新しい戦術として保存する
+    const known = shelf.read().some((r) => r.id === editing.id);
+    const result = known ? shelf.put(editing.id, tactic, editing.base) : shelf.add(tactic);
+    const status = took(result);
+    if (status === 'full') {
+        fullToast();
+        return false;
     }
-    saveRulesets(rulesets);
+    editing.id = result.id;
+    editing.base = tactic;
     settings.tactic = editing.id;
     saveSettings();
     saveDraft();
     editing.ref = editing.id;
     editing.opened = structuredClone(editor.draft);
-    if (!quiet) { toast('保存しました'); music.play('place'); }
+    if (!quiet && status === 'ok') { toast('保存しました'); music.play('place'); }
     return true;
 }
 
@@ -667,6 +694,7 @@ function leaveEditor() {
         return;
     }
     // 上限まで保存してあると、新しい戦術は保存できない。続けてもう一度押したら、保存せずに閉じる
+    rulesets = shelf.read();
     const full = !untouched() && rulesets.length >= MAX_SAVED && !rulesets.some((r) => r.id === editing.id);
     if (full && !(performance.now() - editing.warnedAt < 5000)) {
         editing.warnedAt = performance.now();
@@ -676,7 +704,8 @@ function leaveEditor() {
     }
     if (!full && !commitEditor()) return;
     if (rivalShare) { backToDuel(); return; }
-    store.remove(KEYS.draft);
+    if (full) store.remove(KEYS.draft); // 保存せずに閉じる
+    else dropDraft();
     editing = null;
     showScene(fromStreak ? 'streak' : fromCard ? 'card' : challenging ? 'stages' : editorFromLeague ? 'league' : 'tactics');
     music.play('cancel');
@@ -687,7 +716,7 @@ function backToStage() {
     if (!commitEditor(true)) return;
     useSource();
     const id = challenging;
-    store.remove(KEYS.draft);
+    dropDraft();
     editing = null;
     showScene('stages');
     stages.openIntro(id);
@@ -698,7 +727,7 @@ function backToStage() {
 function backToStreak() {
     if (!commitEditor(true)) return;
     useSource();
-    store.remove(KEYS.draft);
+    dropDraft();
     editing = null;
     showScene('streak');
     streak.start();
@@ -707,7 +736,7 @@ function backToStreak() {
 // 挑戦状から直しに来たとき：受け取った画面に戻って、挑戦状の窓を開き直す（保存は呼ぶ側）
 function backToDuel() {
     const foe = rivalShare;
-    store.remove(KEYS.draft);
+    dropDraft();
     editing = null;
     showScene(shareBack);
     duelScreen.open(foe, shareBack);
@@ -730,7 +759,7 @@ function fightRival() {
     if (!commitEditor(true)) return;
     useSource();
     const level = rivalLevel ?? settings.level;
-    store.remove(KEYS.draft);
+    dropDraft();
     editing = null;
     music.play('select');
     startCpu(level);
@@ -742,7 +771,7 @@ function editForStage(tactic, stageId, bind = false) {
     if (!keepDraft()) return false;
     binding = bind === true;
     rivalShare = null;
-    openSource(entry?.tactic ?? tactic, stageId);
+    openSource(rulesets.find((r) => r.id === entry?.id)?.tactic ?? tactic, stageId);
     return true;
 }
 
@@ -838,16 +867,14 @@ function importFromHash() {
                 if (!b) return;
                 dialog.close();
                 if (b.dataset.import === 'save') {
-                    if (rulesets.length >= MAX_SAVED) { toast(`保存できるのは ${MAX_SAVED} までです`); return; }
-                    const id = newId();
-                    rulesets.push({ id, tactic });
-                    saveRulesets(rulesets);
-                    settings.tactic = id;
+                    const result = shelf.add(tactic);
+                    const status = took(result);
+                    if (status === 'full') { fullToast(); return; }
+                    settings.tactic = result.id;
                     saveSettings();
                     renderTitle();
                     if (!$('screen-tactics').hidden) renderTactics();
-                    toast('保存しました。タイトルの「戦術」で選べます');
-                    music.play('place');
+                    if (status === 'ok') { toast('保存しました。タイトルの「戦術」で選べます'); music.play('place'); }
                 } else if (b.dataset.import === 'edit') {
                     // 直している途中なら、先に保存する（保存できなければ、そのまま直し続ける）
                     if (!$('screen-editor').hidden && editing && !learning && !commitEditor()) return;
@@ -886,7 +913,7 @@ function clearForImport() {
     let back = BASE_SCENES.includes(current) ? current : 'title';
     if (current === 'editor' && editing) {
         if (learning) lessons.keep(learning, editor.draft);
-        else if (commitEditor()) store.remove(KEYS.draft);
+        else if (commitEditor()) dropDraft();
         editing = null;
     }
     document.querySelectorAll('dialog[open]').forEach((d) => d.close());
@@ -914,11 +941,11 @@ const duelScreen = createDuelScreen({
     saved: (foe) => rulesets.some((r) => contentOf(r.tactic) === contentOf(foe)),
     // 受け取った戦術を一覧に入れる。選んでいる自分の戦術は変えない
     save: (foe) => {
-        if (rulesets.length >= MAX_SAVED) { toast(`保存できるのは ${MAX_SAVED} までです`); music.play('error'); return false; }
-        rulesets.push({ id: newId(), tactic: structuredClone(foe) });
-        saveRulesets(rulesets);
+        const status = took(shelf.add(structuredClone(foe)));
+        if (status === 'full') { fullToast(); return false; }
         if (!$('screen-tactics').hidden) renderTactics();
         if (!$('screen-title').hidden) renderTitle();
+        if (status === 'failed') return 'failed';
         music.play('place');
         return true;
     },
@@ -1017,8 +1044,8 @@ const league = createLeagueScreen({
     rulesets: () => rulesets,
     watch: (options) => startBattle({ ...options, mode: 'replay', origin: 'league' }),
     edit: (tactic, id) => {
-        const entry = rulesets.find((r) => r.id === id);
         if (!keepDraft()) return;
+        const entry = rulesets.find((r) => r.id === id);
         openEditor(entry?.tactic ?? tactic, id, null, null, true);
         music.play('select');
     },
@@ -1113,18 +1140,20 @@ const lessons = createLessonScreen({
 // 作った戦術を「自分の戦術」に保存して、勝ち抜きの1人目へ
 function finishLessons(tactic) {
     const mine = { ...structuredClone(tactic), name: '手ほどきの戦術' };
-    let entry = rulesets.find((r) => JSON.stringify(r.tactic) === JSON.stringify(mine));
-    if (!entry && rulesets.length < MAX_SAVED) {
-        entry = { id: newId(), tactic: mine };
-        rulesets.push(entry);
-        saveRulesets(rulesets);
+    rulesets = shelf.read();
+    let id = rulesets.find((r) => JSON.stringify(r.tactic) === JSON.stringify(mine))?.id;
+    let status = 'ok';
+    if (!id) {
+        const result = shelf.add(mine);
+        status = took(result);
+        if (status !== 'full') id = result.id;
     }
-    if (entry) { settings.tactic = entry.id; saveSettings(); }
+    if (id) { settings.tactic = id; saveSettings(); }
     stopBattle();
     run = null;
     showScene('stages');
     stages.openIntro('wave');
-    toast(entry ? '「手ほどきの戦術」を保存しました' : `自分の戦術が${MAX_SAVED}個あるので、保存していません`);
+    if (status !== 'failed') toast(id ? '「手ほどきの戦術」を保存しました' : `自分の戦術が${MAX_SAVED}個あるので、保存していません`);
 }
 
 // 遊び方・勝ち抜きの一覧・タイトルから、手ほどきを開く
@@ -1207,6 +1236,14 @@ function setup() {
     $('open-league').addEventListener('click', () => { showScene('league'); music.play('select'); });
     $('league-back').addEventListener('click', () => { showScene('tactics'); music.play('cancel'); });
     $('tactics-back').addEventListener('click', () => { showScene('title'); music.play('cancel'); });
+    // ほかの窓が一覧を書いたら読み直す。エディタや対戦の画面は、そのままにする
+    window.addEventListener('storage', (event) => {
+        if (event.key !== null && event.key !== KEYS.rulesets) return;
+        rulesets = shelf.read();
+        if (settings.tactic && !tacticRef(settings.tactic)) settings.tactic = savedSettings.tactic = 'b:sample';
+        if (!$('screen-tactics').hidden) renderTactics();
+        else if (!$('screen-title').hidden) renderTitle();
+    });
     $('new-tactic').addEventListener('click', () => {
         if (!keepDraft()) return;
         if (rulesets.length >= MAX_SAVED) { toast(`保存できるのは ${MAX_SAVED} までです`); music.play('error'); return; }

@@ -509,6 +509,8 @@ export function loadProgress() {
 export function recordStage(progress, id, stars) {
     if (!stageById(id) || !(stars > (progress[id] ?? 0))) return progress;
     const next = { ...progress, [id]: Math.min(3, stars) };
+    // ほかの窓で進めた分を消さないように、書く直前の保存と合わせる
+    for (const [key, n] of Object.entries(loadProgress())) next[key] = Math.max(n, next[key] ?? 0);
     saveJson(PROGRESS_KEY, { v: 1, stars: next });
     return next;
 }
