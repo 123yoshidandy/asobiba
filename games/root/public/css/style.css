@@ -494,3 +494,7 @@ dialog h2:focus-visible { outline: none; }
 @media (orientation: landscape) and (max-height: 340px) {
     #screen-game:not([hidden]) > .ticker { display: none; }
 }
+/* 高さの低い横向き：＋−は地図の右上の隅に横に並べ、空き地に重ねない */
+@media (orientation: landscape) and (max-height: 500px) {
+    .zoom { flex-direction: row; right: 4px; top: 4px; }
+}
