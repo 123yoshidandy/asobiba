@@ -20,13 +20,17 @@ import {
 export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 7;
 const EVENT_KEEP = 200;
+// 決まりの版。2 から、バビロン B の7枚目は、自分の手に残した札（1 は、隣から回ってきた残り札）。版のない保存・部屋は 1 で再現する
+export const RULES = 2;
 
 export default class Game {
     // players: [{ name, isCPU }] / options: { seed, sides: 'A' | 'B' | 'random', cpuLevel }
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error(`人数は ${MIN_PLAYERS}〜${MAX_PLAYERS} 人です`);
         const seed = (options.seed ?? createSeed()) >>> 0;
-        this.options = { sides: 'A', ...options, seed };
+        this.rules = options.rules ?? RULES;
+        const { rules, ...rest } = options;
+        this.options = { sides: 'A', ...rest, seed, ...(this.rules >= 2 ? { rules: this.rules } : {}) };
         this.random = createRandom(seed);
         const wonders = shuffle([...WONDERS], this.random).slice(0, players.length);
         this.players = players.map((p, id) => ({ id, name: p.name, isCPU: !!p.isCPU }));
@@ -45,7 +49,7 @@ export default class Game {
     }
 
     static replay(players, options, commands) {
-        const game = new Game(players, options);
+        const game = new Game(players, { ...options, rules: options.rules ?? 1 });
         commands.forEach(({ seat, command }, i) => {
             if (!game.applyCommand(seat, command)) throw new Error(`記録の ${i} 番目の操作を再現できません：${game.lastError}`);
         });
@@ -224,7 +228,7 @@ export default class Game {
         income.forEach((coins, seat) => { this.cities[seat].coins += coins; });
         this.addEvent({ type: 'reveal', choices: reveal, income });
         this.pending = {};
-        // 6 手番目：残りの 1 枚を隣に渡してから捨てる（バビロン B の人は 7 枚目を使える）
+        // 6 手番目：残りの 1 枚は捨てる（バビロン B の人は手元に残して、続けて 7 枚目として使う）
         // ハリカルナッソスは、この手番に捨てられたカード（7 枚目を含む）からも選べる（ルールブックの説明）
         if (!this.lastCardTurn && this.turn === 6) this.discardLastCards();
         this.specialQueue = discardBuilders;
@@ -232,7 +236,8 @@ export default class Game {
     }
 
     discardLastCards() {
-        this.passHands();
+        // 版 1 は、隣に渡してから捨てていた（バビロン B の7枚目が、隣の残り札になる）
+        if (this.rules < 2) this.passHands();
         this.players.forEach(p => {
             if (!hasEffect(this.cities[p.id], 'playLast')) this.discardPile.push(...this.hands[p.id].splice(0));
         });

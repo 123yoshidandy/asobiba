@@ -158,11 +158,21 @@ describe('不思議の特別な力', () => {
         [0, 1, 2].forEach(s => game.applyCommand(s, discard(game.hands[s][0])));
         expect(game.turn).toBe(7);
         expect(game.waiting).toEqual([0]);
-        // 席 0 は右隣（席 1）から質屋を受け取っている
-        expect(game.hands[0]).toEqual(['pawnshop#4']);
-        expect(game.applyCommand(0, build('pawnshop#4'))).toBe(true);
-        expect(game.cities[0].built).toContain('pawnshop#4');
+        // 手元に残った劇場を使う。ほかの人の残りは捨て札
+        expect(game.hands[0]).toEqual(['theater#3']);
+        expect([...game.discardPile].sort()).toEqual(['altar#3', 'baths#3', 'pawnshop#4', 'stockade#3', 'tavern#4']);
+        expect(game.applyCommand(0, build('theater#3'))).toBe(true);
+        expect(game.cities[0].built).toContain('theater#3');
         expect(game.age).toBe(2);
+    });
+
+    it('版のない保存・部屋は、前の決まり（7枚目は隣の残り札）で再現する', () => {
+        const game = new Game(players(3), { seed: 1 });
+        expect(game.options.rules).toBe(2);
+        const old = Game.replay(players(3), { seed: 1, sides: 'A' }, []);
+        expect(old.rules).toBe(1);
+        expect(old.options).toEqual({ seed: 1, sides: 'A' });
+        expect(Game.replay(players(3), game.options, []).rules).toBe(2);
     });
 });
 

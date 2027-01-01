@@ -22,7 +22,8 @@ export default class LocalGameController {
         this.listeners = listeners;
         this.level = normalizeLevel(setup.level);
         this.cpuDelay = setup.cpuDelay ?? CPU_STEP_DELAY_MS;
-        this.game = setup.commands?.length
+        // 保存の再開（commands がある）は、1手も打っていなくても、その保存の版で再現する
+        this.game = setup.commands
             ? Game.replay(setup.players, setup.options, setup.commands)
             : new Game(setup.players, setup.options);
         this.humanSeat = this.game.players.findIndex(p => !p.isCPU);
