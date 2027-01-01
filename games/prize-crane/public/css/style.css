@@ -154,3 +154,10 @@ dialog h2:focus-visible { outline: none; }
 .fig-cap { max-width: 100%; font-size: 13px; line-height: 1.55; text-align: center; }
 .fig-group { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .fig-note { font-size: 11px; line-height: 1.4; text-align: center; }
+
+/* 高さの低い横持ち（568x320）：台の枠線の分で横にはみ出さないようにする */
+@media (orientation: landscape) and (max-height: 340px) {
+    #screen-game:not([hidden]) { grid-template-columns: minmax(0, 1fr) minmax(260px, 40%); }
+    #screen-game .field { min-width: 0; }
+    #board { border: 0; box-shadow: 0 0 0 1px var(--panel-line); }
+}
