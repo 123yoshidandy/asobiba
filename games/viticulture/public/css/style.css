@@ -600,3 +600,9 @@ button.recommended { box-shadow: 0 0 0 2px #7fe8ff, 0 0 12px rgba(127, 232, 255,
 
 /* 建物が多くて1段に入らないときは、2段目に出す */
 .me .structs { height: auto; min-height: 16px; }
+
+/* 幅390前後：行動の説明は2行まで出して、★のぶんを切らない */
+@media (min-width: 361px) and (max-width: 430px) and (orientation: portrait) and (min-height: 700px) {
+    .t-text { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+    .t-text em { white-space: nowrap; }
+}
