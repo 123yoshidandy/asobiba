@@ -590,3 +590,15 @@ button:disabled { opacity: .4; pointer-events: none; }
     .deck-info { gap: 2px; font-size: 12px; }
     .weather { font-size: 14px; }
 }
+
+/* 小さい縦画面（320x568）：相手の欄の名前が読めるように詰め、帯の行の高さをそろえる */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar .turn-info, .topbar .deck-info, .topbar .weather { line-height: 16px; }
+    .rival { padding-left: 1px; padding-right: 1px; }
+    .rv-head { gap: 2px; font-size: 11px; }
+    .rv-head .role-badge { width: 16px; height: 16px; font-size: 11px; }
+    .rv-hp { font-size: 14px; padding: 0; }
+    .rv-mon { gap: 2px; }
+    .rv-mon .mon-art.small { --size: 20px; }
+    .rv-mon-name { font-size: 11px; letter-spacing: -.04em; }
+}
