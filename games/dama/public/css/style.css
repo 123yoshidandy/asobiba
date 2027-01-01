@@ -304,3 +304,8 @@ dialog.sheet.small { width: min(340px, calc(100% - 20px)); }
 @media (orientation: landscape) and (max-height: 340px) {
     .status { white-space: pre-line; height: 3em; min-height: 3em; text-overflow: clip; }
 }
+
+/* 667x375 などでも、手番の案内を2行に折る（高さは2行ぶんで固定し、盤を動かさない） */
+@media (orientation: landscape) and (min-height: 341px) and (max-height: 400px) {
+    .status { white-space: pre-line; height: 3em; min-height: 3em; text-overflow: clip; }
+}
