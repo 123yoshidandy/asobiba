@@ -26,7 +26,7 @@
 
 import {
     CARDS, DECKS, DECK_NAME, STRUCTURE, STRUCTURES, ACTION, ACTIONS, actionTasks, WAKE_ROWS, MAMAS, PAPAS,
-    FIELD_MAX, START_WORKERS, MAX_WORKERS, HAND_LIMIT, MAX_RESIDUAL, MIN_VP, MAX_VP, RULES, isOldRules, WIN_VP, SHORT_WIN_VP, WINE_MIN, WINE_NAME,
+    FIELD_MAX, START_WORKERS, MAX_WORKERS, HAND_LIMIT, MAX_RESIDUAL, MIN_VP, MAX_VP, RULES, isOldRules, isStrictVisitor, WIN_VP, SHORT_WIN_VP, WINE_MIN, WINE_NAME,
     grapePrice, vineValue, cardTitle
 } from './cards.js';
 import { createSeed, nextRandom } from './random.js';
@@ -501,21 +501,21 @@ export default class Game {
                 return;
             }
             case 'build': {
-                const options = this.buildOptions(seat, task);
+                const options = this.narrow(seat, task, this.buildOptions(seat, task));
                 if (!options.length) return;
-                this.ask(seat, 'build', task, '建物を建てる', this.withSkip(options, task));
+                this.ask(seat, 'build', task, '建物を建てる', this.withSkip(options, task, seat));
                 return;
             }
             case 'harvest': {
-                const options = this.harvestOptions(seat);
+                const options = this.narrow(seat, task, this.harvestOptions(seat));
                 if (!options.length) return;
-                this.ask(seat, 'harvest', task, `畑を収穫する${task.n > 1 ? `（あと${task.n}つまで）` : ''}`, this.withSkip(options, task));
+                this.ask(seat, 'harvest', task, `畑を収穫する${task.n > 1 ? `（あと${task.n}つまで）` : ''}`, this.withSkip(options, task, seat));
                 return;
             }
             case 'make': {
-                const options = this.makeOptions(seat);
+                const options = this.narrow(seat, task, this.makeOptions(seat));
                 if (!options.length) return;
-                this.ask(seat, 'make', task, `ワインを造る${task.n > 1 ? `（あと${task.n}つまで）` : ''}`, this.withSkip(options, task));
+                this.ask(seat, 'make', task, `ワインを造る${task.n > 1 ? `（あと${task.n}つまで）` : ''}`, this.withSkip(options, task, seat));
                 return;
             }
             case 'fill': {
@@ -565,7 +565,7 @@ export default class Game {
                 this.log(`${p.name}：ワインを${task.times}回熟成させた`);
                 return;
             case 'ageOne': {
-                const options = this.wineOptions(seat, 1).filter(o => this.ageTarget(p, o.kind, o.value) !== null);
+                const options = this.narrow(seat, task, this.ageOptions(seat));
                 if (!options.length) return;
                 this.ask(seat, 'ageOne', task, 'ワインを1つ熟成させる', options);
                 return;
@@ -698,7 +698,8 @@ export default class Game {
             }
             case 'visitorEffect': {
                 const card = CARDS[task.card];
-                const options = card.options.filter(o => this.tasksFeasible(seat, o.tasks)).map(o => ({ label: o.label, tasks: o.tasks.map(fromVisitor) }));
+                const options = card.options.map(o => ({ label: o.label, tasks: this.cardTasks(o.tasks) }))
+                    .filter(o => this.tasksFeasible(seat, o.tasks)).map(o => ({ label: o.label, tasks: o.tasks.map(fromVisitor) }));
                 if (options.length === 1 && card.options.length === 1) this.pushTasks(seat, options[0].tasks);
                 else if (options.length) this.ask(seat, 'tasks', task, card.name, options);
                 return;
@@ -711,9 +712,11 @@ export default class Game {
         }
     }
 
-    // 「〜まで」の手順は、1つ目のあとか、なくてもよい手順なら「終わる」を足す
-    withSkip(options, task) {
-        return task.started || task.opt ? [...options, { label: task.started ? 'これで終わる' : 'しない', skip: true }] : options;
+    // 「〜まで」の手順は、1つ目のあとか、なくてもよい手順なら「終わる」を足す（残りがもうできないときは足さない）
+    withSkip(options, task, seat) {
+        if (!task.started && !task.opt) return options;
+        if (this.isStrict(task) && !this.finishable(seat, this.visitorRest(seat))) return options;
+        return [...options, { label: task.started ? 'これで終わる' : 'しない', skip: true }];
     }
 
     // 残りの回数を1つ減らして、同じ手順を次に積む
@@ -1038,6 +1041,89 @@ export default class Game {
 
     // ---- できるかの判定（状態を変えない） ----
 
+    // ---- 訪問者カードを最後まで行えるか（版3から） ----
+
+    isStrict(task) {
+        return isStrictVisitor(this.rules) && task.from === 'visitor';
+    }
+
+    // 版2までの「しなくてもよい」手順を、版に合わせた形にする
+    cardTasks(tasks) {
+        return isStrictVisitor(this.rules) ? tasks : tasks.map(t => (t.optBefore3 ? { ...t, opt: true } : t));
+    }
+
+    // いま行っている訪問者カードの、残りの手順
+    visitorRest(seat) {
+        return this.queue.filter(t => t.seat === seat && t.from === 'visitor');
+    }
+
+    // 残りの手順ができなくなる選び方を除く
+    narrow(seat, task, options) {
+        if (!this.isStrict(task)) return options;
+        const rest = this.visitorRest(seat);
+        return options.filter(o => this.completesAfter(seat, task, o, rest));
+    }
+
+    // 手順の並びを、選び方しだいで最後まで行えるか
+    finishable(seat, tasks, exclude = null) {
+        if (!tasks.length) return true;
+        const [task, ...rest] = tasks;
+        if (task.opt) return this.finishable(seat, rest, exclude);
+        // 注文カードがなければ、途中で何を造っても果たせない（注文を引く手順と、注文を果たす手順を続けて行うカードはない）
+        if (tasks.some(t => t.op === 'fill' && !t.opt) && !this.players[seat].hand.some(id => CARDS[id].deck === 'order')) return false;
+        if (task.started) {
+            if (this.finishable(seat, rest, exclude)) return true;
+        } else if (tasks.filter(t => t.op === 'build' && !t.opt).length < 2 // 建物は1つずつしか建てられないので、2つ建てるときは先まで試す
+            && rest.every(t => t.opt || t.started || this.taskFeasible(seat, t, exclude))) {
+            return this.taskFeasible(seat, task, exclude);
+        }
+        const choices = this.choicesFor(seat, task);
+        if (!choices) return this.taskFeasible(seat, task, exclude) && this.finishable(seat, rest, exclude);
+        return choices.some(o => this.completesAfter(seat, task, o, rest, exclude));
+    }
+
+    // あとの手順に影響する手順の選択肢（ほかの手順は null）
+    choicesFor(seat, task) {
+        switch (task.op) {
+            case 'build': return this.buildOptions(seat, task);
+            case 'harvest': return this.harvestOptions(seat);
+            case 'make': return this.makeOptions(seat);
+            case 'ageOne': return this.ageOptions(seat);
+            default: return null;
+        }
+    }
+
+    // option を選んだとして、残りを行えるか。調べるあいだだけ持ち物を書き換えて戻す
+    completesAfter(seat, task, option, rest, exclude = null) {
+        const p = this.players[seat];
+        const { lira, structures, crush, cellar } = p;
+        const field = task.op === 'harvest' ? p.fields[option.field] : null;
+        if (task.op === 'build') {
+            p.lira = lira - option.price;
+            p.structures = [...structures, option.id];
+        } else if (field) {
+            p.crush = { red: [...crush.red], white: [...crush.white] };
+            ['red', 'white'].forEach(color => {
+                const value = field.vines.reduce((s, id) => s + CARDS[id][color], 0);
+                if (value > 0) this.placeGrape(p, color, value);
+            });
+            field.harvested = true;
+        } else if (task.op === 'make') {
+            p.crush = { red: [...crush.red], white: [...crush.white] };
+            ['red', 'white'].forEach(color => option[color].forEach(v => p.crush[color].splice(p.crush[color].indexOf(v), 1)));
+            p.cellar = { ...cellar, [option.kind]: [...cellar[option.kind], option.value] };
+        } else if (task.op === 'ageOne') {
+            const list = [...cellar[option.kind]];
+            list[list.indexOf(option.value)] = this.ageTarget(p, option.kind, option.value);
+            p.cellar = { ...cellar, [option.kind]: list };
+        }
+        const more = task.n > 1 && (task.op === 'harvest' || task.op === 'make');
+        const ok = this.finishable(seat, more ? [{ ...task, n: task.n - 1, started: true }, ...rest] : rest, exclude);
+        Object.assign(p, { lira, structures, crush, cellar });
+        if (field) field.harvested = false;
+        return ok;
+    }
+
     // 手順の並びを今の状態で始められるか（なくてもよい手順 opt は数えない）
     tasksFeasible(seat, tasks, exclude = null) {
         const p = this.players[seat];
@@ -1045,6 +1131,7 @@ export default class Game {
         const loss = tasks.reduce((s, t) => s + (t.op === 'vp' && t.n < 0 ? -t.n : 0), 0);
         const old = isOldRules(this.rules);
         if (p.lira < pay || (!old && p.vp - loss < MIN_VP)) return false;
+        if (isStrictVisitor(this.rules)) return this.finishable(seat, tasks, exclude);
         return tasks.every((t, i) => t.opt || this.taskFeasible(seat, t, exclude) || (!old && this.feasibleAfter(seat, tasks.slice(0, i), t, exclude)));
     }
 
@@ -1101,7 +1188,10 @@ export default class Game {
                 const next = this.nextCellar(p);
                 return !!next && p.lira >= this.cellarPrice(task, next);
             }
-            case 'ageOne': return this.wineOptions(seat, 1).some(o => this.ageTarget(p, o.kind, o.value) !== null);
+            case 'ageOne': return this.ageOptions(seat).length > 0;
+            // 版3から：置けるブドウがないなら、もらえない
+            case 'gainGrape': return !isStrictVisitor(this.rules)
+                || task.colors.every(color => Array.from({ length: task.value }, (_, i) => i + 1).some(v => !p.crush[color].includes(v)));
             case 'discardCards': return hand.filter(id => !task.filter || ['summer', 'winter'].includes(CARDS[id].deck)).length >= task.n;
             case 'discardHand': return hand.length > 0;
             case 'discardWine': return this.wineOptions(seat, task.min).length > 0;
@@ -1117,7 +1207,7 @@ export default class Game {
 
     // 訪問者カードを、効果のどれか1つを行える形で出せるか
     visitorPlayable(seat, id) {
-        return CARDS[id].options.some(o => this.tasksFeasible(seat, o.tasks, id));
+        return CARDS[id].options.some(o => this.tasksFeasible(seat, this.cardTasks(o.tasks), id));
     }
 
     condition(seat, cond) {
@@ -1152,6 +1242,11 @@ export default class Game {
         let v = Math.min(sum, cellarCap(p));
         while (v >= lo && p.cellar[kind].includes(v)) v--;
         return v >= lo ? v : null;
+    }
+
+    ageOptions(seat) {
+        const p = this.players[seat];
+        return this.wineOptions(seat, 1).filter(o => this.ageTarget(p, o.kind, o.value) !== null);
     }
 
     // ワインを1つ熟成させた先の価値（上げられなければ null）

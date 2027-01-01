@@ -57,6 +57,7 @@ export const STRUCTURE = Object.fromEntries(STRUCTURES.map(s => [s.id, s]));
 // ---- 訪問者カード ----
 
 // options：選べる効果（1つなら選ばずに行う）。tasks：行う手順
+// optBefore3：版2までは、しなくてもよかった手順（版3からは必ず行う）
 const T = {
     lira: (n) => ({ op: 'lira', n }),
     vp: (n) => ({ op: 'vp', n }),
@@ -113,13 +114,13 @@ export const SUMMER_VISITORS = [
         name: '開拓者', options: [
             opt('建物を3リラ引きで建てる', T.build({ discount: 3 })),
             opt('ブドウを2本まで植える', T.plant(2)),
-            opt('1点失って、両方', T.vp(-1), T.build({ discount: 3 }), T.plant(2, { opt: true }))
+            opt('1点失って、両方', T.vp(-1), T.build({ discount: 3 }), T.plant(2, { optBefore3: true }))
         ]
     },
     { name: '職人', options: [opt('3リラ', T.lira(3)), opt('建物を1リラ引きで建てる', T.build({ discount: 1 })), opt('ブドウを2本まで植える', T.plant(2))] },
-    { name: '石工', options: [opt('8リラ払って、建物を2つ建てる', T.lira(-8), T.build({ free: true }), T.build({ free: true, opt: true }))] },
+    { name: '石工', options: [opt('8リラ払って、建物を2つ建てる', T.lira(-8), T.build({ free: true }), T.build({ free: true, optBefore3: true }))] },
     { name: '出資者', options: [opt('ブドウのカードを2枚引く', T.draw('vine', 2)), opt('3リラ', T.lira(3)), opt('1点失って、両方', T.vp(-1), T.draw('vine', 2), T.lira(3))] },
-    { name: '監督', options: [opt('建物を建てて、ブドウを1本植える（価値4のブドウなら1点）', T.build(), T.plant(1, { opt: true }), { op: 'ifCond', cond: 'planted4', tasks: [T.vp(1)] })] },
+    { name: '監督', options: [opt('建物を建てて、ブドウを1本植える（価値4のブドウなら1点）', T.build(), T.plant(1, { optBefore3: true }), { op: 'ifCond', cond: 'planted4', tasks: [T.vp(1)] })] },
     { name: '輸入業者', options: [opt('訪問者カードを3枚引く', T.drawVisitor(3))] },
     { name: '農学者', options: [opt('ブドウを1本植える。その畑のブドウが3種類以上になったら2点', T.plant(1), { op: 'ifCond', cond: 'field3types', tasks: [T.vp(2)] })] },
     { name: '物々交換屋', options: [opt('カードを2枚捨てて、4種類のカードを1枚ずつ引く', { op: 'discardCards', n: 2 }, T.draw('vine'), T.draw('order'), T.draw('summer'), T.draw('winter'))] }
@@ -148,20 +149,20 @@ export const WINTER_VISITORS = [
         ]
     },
     { name: '教授', options: [opt('2リラ払って、人を1人増やす', T.train(2)), opt('人が6人なら2点', { op: 'ifCond', cond: 'workers6', req: true, tasks: [T.vp(2)] })] },
-    { name: '名ワイン職人', options: [opt('地下室を2リラ引きで1段広げて、1点', { op: 'upgradeCellar', discount: 2 }, T.vp(1)), opt('ワインを1つ熟成させて、注文を1つ果たす', { op: 'ageOne', opt: true }, T.fill(0))] },
+    { name: '名ワイン職人', options: [opt('地下室を2リラ引きで1段広げて、1点', { op: 'upgradeCellar', discount: 2 }, T.vp(1)), opt('ワインを1つ熟成させて、注文を1つ果たす', { op: 'ageOne', optBefore3: true }, T.fill(0))] },
     { name: '無免許の醸造学者', options: [opt('地下室のワインをすべて2回熟成させる', { op: 'age', times: 2 }), opt('1点失って、地下室をただで1段広げる', T.vp(-1), { op: 'upgradeCellar', price: 0 })] },
     { name: '販売促進係', options: [opt('ブドウを1つ捨てて、1点と残りの収入+1', { op: 'discardGrape' }, T.vp(1), T.residual(1)), opt('ワインを1つ捨てて、1点と残りの収入+1', { op: 'discardWine', min: 1 }, T.vp(1), T.residual(1))] },
     {
         name: '収穫の名人', options: [
             opt('畑を1つ収穫して、ブドウのカードを1枚引く', T.harvest(1), T.draw('vine')),
-            opt('畑を1つ収穫して、1リラでくびきを建てる', T.harvest(1), T.build({ only: 'yoke', price: 1, opt: true }))
+            opt('畑を1つ収穫して、1リラでくびきを建てる', T.harvest(1), T.build({ only: 'yoke', price: 1, optBefore3: true }))
         ]
     },
     {
         name: '何でも屋', options: [
             opt('畑を1つ収穫して、ワインを2つまで造る', T.harvest(1), T.make(2)),
             opt('畑を1つ収穫して、注文を1つ果たす', T.harvest(1), T.fill(0)),
-            opt('ワインを2つまで造って、注文を1つ果たす', T.make(2), { ...T.fill(0), opt: true })
+            opt('ワインを2つまで造って、注文を1つ果たす', T.make(2), { ...T.fill(0), optBefore3: true })
         ]
     },
     {
@@ -307,8 +308,10 @@ export const MAX_WORKERS = 6;      // 大きいワーカーを含めて6人ま�
 export const HAND_LIMIT = 7;
 // 決まりの版。保存と部屋は「設定＋操作の記録」から作り直すので、決まりを直すと途中の対局が再現できなくなる
 // 版のない記録は版1（直す前の決まり）のまま最後まで遊べるようにする。結果が変わる直しは、版で分けて足すこと
-export const RULES = 2;
-export const isOldRules = (rules) => !(rules >= RULES);
+// 版3：訪問者カードは、書いてあることがすべてできるときだけ出せる（「〜まで」は1つ以上）。後半ができなくなる選び方は出さない
+export const RULES = 3;
+export const isOldRules = (rules) => !(rules >= 2);
+export const isStrictVisitor = (rules) => rules >= 3;
 export const MIN_VP = -5;   // 点の表の下の端（これより下がる支払いはできない）
 export const MAX_VP = 25;   // 点の表の上の端
 export const MAX_RESIDUAL = 5;

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { newGame, toSummer, vine, visitor, order, setHand } from './helpers.js';
-import { CARDS, STRUCTURE } from '../public/js/cards.js';
+import { newGame, toSummer, vine, visitor, order, setHand, place, choose } from './helpers.js';
+import { CARDS, STRUCTURE, RULES } from '../public/js/cards.js';
 import { readFileSync } from 'node:fs';
 import Game from '../public/js/game.js';
 
@@ -165,9 +165,60 @@ describe('版のない記録', () => {
         expect(summary(game)).toEqual(expected);
     });
 
-    it('新しい対局は版2で、記録にも版が残る', () => {
+    it('新しい対局は今の版で、記録にも版が残る', () => {
         const game = new Game(saved.players, { seed: saved.options.seed });
-        expect(game.persist().options.rules).toBe(2);
-        expect(Game.replay(saved.players, game.persist().options, []).options.rules).toBe(2);
+        expect(game.persist().options.rules).toBe(RULES);
+        expect(Game.replay(saved.players, game.persist().options, []).options.rules).toBe(RULES);
+    });
+});
+
+describe('訪問者カードは、書いてあることがすべてできるように進む', () => {
+    // 席0が夏の訪問者を1枚出して、効果を選ぶ
+    function playSummer(game, name, label) {
+        expect(place(game, 0, 'summerVisitor')).toBe(true);
+        choose(game, name);
+        if (label) choose(game, label);
+    }
+    const labels = (game) => game.pending.options.map(o => o.label);
+
+    it('請負人の「建てて、植える」は、植えられるようになる建物だけを選べる', () => {
+        const { game, p } = seat0();
+        setHand(game, 0, [visitor('請負人'), vine('pinot')]);
+        p.lira = 10;
+        playSummer(game, '請負人', '建物を建てて');
+        expect(labels(game)).toEqual(['ブドウ棚（2リラ）']);
+    });
+
+    it('収穫して造るカードは、造れるようになる畑だけを選べる', () => {
+        const { game, p } = seat0();
+        game.season = 'winter';
+        setHand(game, 0, [visitor('何でも屋')]);
+        p.fields[0].vines = [vine('sangiovese')];
+        p.fields[1].vines = [vine('malvasia')];
+        p.crush = { red: [1], white: [] };
+        p.cellar.red = [1];
+        expect(place(game, 0, 'winterVisitor')).toBe(true);
+        choose(game, '何でも屋');
+        choose(game, 'ワインを2つまで造る');
+        expect(labels(game).some(l => l.includes('白1'))).toBe(true);
+        expect(labels(game).some(l => l.includes('赤1'))).toBe(false);
+    });
+
+    it('石工は、建てられる建物が2つないと出せない', () => {
+        const { game, p } = seat0();
+        p.lira = 20;
+        p.structures = ['trellis', 'irrigation', 'yoke', 'windmill', 'cottage', 'tasting', 'medium'];
+        expect(game.tasksFeasible(0, tasksOf('石工'))).toBe(false);
+        p.structures.pop();
+        expect(game.tasksFeasible(0, tasksOf('石工'))).toBe(true);
+    });
+
+    it('版2の記録では、前の決まりのまま選べる', () => {
+        const { game, p } = seat0();
+        game.rules = 2;
+        setHand(game, 0, [visitor('請負人'), vine('pinot')]);
+        p.lira = 10;
+        playSummer(game, '請負人', '建物を建てて');
+        expect(labels(game).length).toBeGreaterThan(1);
     });
 });
