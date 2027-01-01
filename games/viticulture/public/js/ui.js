@@ -377,7 +377,7 @@ export default class UI {
             const button = event.target.closest('button[data-act]');
             if (!button || !this.view) return;
             const act = button.dataset.act;
-            if (act === 'pass') return this.tapPass();
+            if (act === 'pass') return this.tapPass(event.detail);
             this.armed = null;
             if (act === 'grande') {
                 this.grandeMode = !this.grandeMode;
@@ -423,13 +423,15 @@ export default class UI {
     }
 
     // ワーカーが残るパスは、2回押して決める
-    tapPass() {
+    tapPass(detail = 0) {
         const view = this.view;
         const key = `pass:${view.commandCount}`;
         if (this.workersLeft(view.players[view.you]) > 0 && this.armed !== key) {
             this.armed = key;
+            this.passGuardUntil = performance.now() + GUARD_MS; // 二度押しで、確かめを飛ばさない
             return this.render();
         }
+        if (this.armed === key && detail > 0 && performance.now() < this.passGuardUntil) return;
         this.armed = null;
         this.send({ type: 'pass' });
     }
