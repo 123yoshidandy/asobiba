@@ -462,3 +462,9 @@ dialog .buttons { flex: none; display: flex; justify-content: center; gap: 12px;
     .bar .icon-btn { width: 32px; padding: 0; }
     .stage { font-size: 15px; letter-spacing: 0; }
 }
+
+/* 幅の狭い縦画面（320）：宿場の名前は2行に折って全部読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .bar { gap: 2px; }
+    .bar > .stage { font-size: 12px; line-height: 1.2; letter-spacing: 0; white-space: normal; text-overflow: clip; }
+}
