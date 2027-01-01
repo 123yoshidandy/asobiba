@@ -360,3 +360,45 @@ dialog h2:focus-visible { outline: none; }
     .phase { height: auto; min-height: 80px; gap: 2px; padding: 2px 6px; }
     .phase .hint { font-size: 12px; line-height: 1.25; }
 }
+
+/* 高さの低い横持ち（568x320）：左に人の欄と地図、右に市場・操作・自分の発電所。操作のボタンは44pxにして、スクロールなしで収める */
+@media (orientation: landscape) and (max-height: 340px) {
+    #app { max-width: 720px; }
+    #screen-game:not([hidden]) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 320px;
+        grid-template-rows: 34px auto minmax(0, 1fr);
+        grid-template-areas: "bar bar" "players panel" "map panel";
+        gap: 3px 8px;
+        padding: 3px 6px;
+    }
+    .bar { grid-area: bar; height: 34px; }
+    .players { grid-area: players; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px; }
+    .pl { height: 30px; }
+    .pl-top, .pl-bottom { height: 13px; line-height: 13px; }
+    .map-wrap { grid-area: map; }
+    .panel { grid-area: panel; min-height: 0; justify-content: flex-start; }
+    .market { height: 50px; gap: 2px; }
+    .plant { width: 32px; height: 46px; padding: 1px 2px; }
+    .plant .num { font-size: 15px; }
+    .plant .cities { font-size: 11px; }
+    .mine { height: 50px; }
+    .phase { flex: 1 1 0; height: auto; min-height: 0; padding: 3px 5px; gap: 2px; }
+    .phase .row { flex-wrap: wrap; gap: 4px 6px; }
+    .phase .hint { font-size: 12px; line-height: 1.3; }
+    .phase .btn { height: 44px; padding: 0 10px; font-size: 14px; }
+    .stepper { flex: 1 0 100%; justify-content: center; }
+    .step { width: 44px; height: 44px; }
+    .stepper .amount { flex: 0 0 56px; }
+    /* 資源は1種を1ます：左右に−と＋、間に名前と数、下に残りと次の値段 */
+    .res-grid { gap: 2px 6px; }
+    .res-row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; grid-template-rows: 22px 22px; align-items: center; gap: 0; height: 44px; }
+    .res-row .step { width: 44px; height: 44px; grid-row: 1 / 3; }
+    .res-row .step[data-d="-1"] { grid-column: 1; }
+    .res-row .step[data-d="1"] { grid-column: 3; }
+    .res-row > svg { grid-area: 1 / 2; justify-self: start; width: 13px; height: 13px; }
+    .res-row .res-name { grid-area: 1 / 2; justify-self: start; margin-left: 14px; }
+    .res-row .res-n { grid-area: 1 / 2; justify-self: end; }
+    .res-row .res-left { grid-area: 2 / 2; justify-self: center; }
+    .res-row .res-left br { display: none; }
+}
