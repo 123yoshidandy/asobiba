@@ -48,6 +48,17 @@ const HOUSE_NAME = { wood: '木の家', clay: 'レンガの家', stone: '石の�
 const RES_ORDER = ['wood', 'clay', 'reed', 'stone', 'grain', 'veg'];
 
 const $ = (selector) => document.querySelector(selector);
+
+// 選んだ部屋のうち、今の家から順に建てられるもの（送る順に並べる）。後から選んだ部屋に支えられる部屋も残す
+function supportedRooms(farm, rooms) {
+    const kept = [];
+    for (let i = 0; i < rooms.length; i++) {
+        const next = rooms.find(c => canRoom(farm, c, kept));
+        if (next === undefined) break;
+        kept.push(next);
+    }
+    return kept;
+}
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const costHtml = (cost) => Object.entries(cost).filter(([, n]) => n > 0).map(([k, n]) => amountHtml(k, n)).join('');
 const goodsHtml = (goods) => Object.entries(goods).filter(([, n]) => n > 0).map(([k, n]) => amountHtml(k, n)).join('');
@@ -377,7 +388,7 @@ export default class UI {
             else this.toast('畑は、空いたマス（2つ目からは畑の隣）に作ります');
         } else if (s.mode === 'build') {
             if (s.tool === 'room') {
-                if (s.rooms.includes(c)) s.rooms = s.rooms.filter(x => x !== c).filter((x, i, list) => canRoom(farm, x, list.slice(0, i)));
+                if (s.rooms.includes(c)) s.rooms = supportedRooms(farm, s.rooms.filter(x => x !== c));
                 else if (canRoom(farm, c, s.single ? [] : s.rooms) && !s.stables.includes(c)) s.rooms = s.single ? [c] : [...s.rooms, c];
                 else this.toast('部屋は、今の部屋の隣の空いたマスに建てます');
             } else if (s.stables.includes(c)) {
