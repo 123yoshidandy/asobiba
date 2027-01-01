@@ -332,3 +332,16 @@ dialog h2:focus-visible { outline: none; }
 .setup-choice small { font-size: 11px; opacity: .85; }
 .controls.choosing > :not(.setup-choice) { display: none; }
 @media (orientation: landscape) and (max-height: 520px) { .setup-choice { flex-direction: row; gap: 6px; } .setup-choice .btn { flex: 1; height: 46px; font-size: 13px; } }
+
+/* 低い横画面（568x320 など）では、下の3つのボタンを1段にして、案内と操作が重ならないようにする */
+@media (orientation: landscape) and (max-height: 340px) {
+    .topbar, .topbar:has(> .end-btn:not([hidden])) { gap: 3px; }
+    .turn-info { font-size: 11px; line-height: 1.2; white-space: normal; }
+    .status { line-height: 1.25; }
+    .controls { gap: 4px; }
+    .curl-switch button { height: 44px; }
+    .meters { gap: 2px; }
+    .control-buttons { flex-wrap: nowrap; gap: 4px; }
+    .control-buttons .btn { min-width: 0; height: 44px; }
+    .control-buttons #skip { flex: 0 0 64px; height: 44px; padding: 0 2px; font-size: 12px; }
+}
