@@ -179,13 +179,23 @@ describe('2か所を組にしたヒント', () => {
     const small = { first: 4, parents: 2, budget: 8, keep: 2 };
 
     it('2つの直しを返し、確かめで勝ちが増える。同じ入力なら同じ勧め', () => {
-        const result = finish(advisePair(idle, idle, null, small));
+        const foe = STAGES.find((s) => s.id === 'edge').tactic;
+        const result = finish(advisePair(idle, foe, null, small));
         expect(result.status).toBe('found');
         expect(result.change.kind).toBe('pair');
         expect(result.change.changes).toHaveLength(2);
         expect(result.change.tactic).toEqual(result.change.changes[1].tactic);
         expect(result.after.wins).toBeGreaterThan(result.before.wins);
-        expect(finish(advisePair(idle, idle, null, small))).toEqual(result);
+        expect(finish(advisePair(idle, foe, null, small))).toEqual(result);
+    });
+
+    it('片方がまったく働かない組は、働くほうの1か所だけを勧める', () => {
+        // 相手が何も出さないので、組の「対空ミサイルで迎える行」は一度も働かない
+        const result = finish(advisePair(idle, idle, null, small));
+        expect(result.status).toBe('found');
+        expect(result.change.changes).toBeUndefined();
+        expect(result.change.detail).toBe('20%の確率で → 歩兵をランダムな高さに');
+        expect(result.after.wins).toBe(HINT_SEEDS.check.length);
     });
 
     it('試す数は決めた数まで', () => {

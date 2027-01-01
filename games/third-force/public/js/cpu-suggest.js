@@ -267,6 +267,7 @@ const family = (c) => `${c.kind}:${c.arm ?? c.tactic.rules.map((r) => r.act.unit
 /**
  * 2か所を組にした直しを探す。返り値と yield は advise と同じで、change は { kind: 'pair', tactic, changes: [1つ目, 2つ目], line, arm }
  * 選ぶのには HINT_SEEDS.search だけを使い、HINT_SEEDS.check で勝ちの数が増えたときだけ勧める
+ * 片方を外しても確かめの戦いがまったく同じになるなら、その直しは働いていないので、残りの1か所だけを勧める（change は advise と同じ形）
  */
 export function* advisePair(tactic, opponent, condition = null, limits = PAIR_LIMITS) {
     const base = normalizeTactic(tactic);
@@ -331,13 +332,34 @@ export function* advisePair(tactic, opponent, condition = null, limits = PAIR_LI
     const before = { wins: 0, losses: 0, draws: 0 };
     const after = { wins: 0, losses: 0, draws: 0 };
     const count = (tally, r) => { tally[r.winner === 0 ? 'wins' : r.winner === null ? 'draws' : 'losses']++; };
+    const both = [];
     for (const seed of HINT_SEEDS.check) {
         count(before, yield* play(base, seed));
-        count(after, yield* play(best.second.tactic, seed));
+        both.push(yield* play(best.second.tactic, seed));
+        count(after, both.at(-1));
     }
     if (after.wins <= before.wins) return { status: 'none', games };
+    for (const single of withoutOneOfPair(best, list)) {
+        let same = 0;
+        while (same < games) {
+            const r = yield* play(single.tactic, HINT_SEEDS.check[same]);
+            if (r.winner !== both[same].winner || r.diff !== both[same].diff) break;
+            same++;
+        }
+        if (same === games) return { status: 'found', change: single, before, after, games };
+    }
     const { line, arm, tactic: fixed } = best.second;
     return { status: 'found', change: { kind: 'pair', tactic: fixed, changes: [best.first, best.second], line, arm }, before, after, games };
+}
+
+// 2か所の組から片方を外した直し（1か所の候補の形）。2つ目を外すのは1つ目そのまま、1つ目を外せるのは足した行のとき
+function withoutOneOfPair({ first, second }, singles) {
+    if (first.kind !== 'add') return [first];
+    const row = JSON.stringify(first.tactic.rules[first.line]);
+    const at = second.tactic.rules.findIndex((rule) => JSON.stringify(rule) === row);
+    if (at < 0) return [first];
+    const rest = JSON.stringify(normalizeTactic({ ...second.tactic, rules: second.tactic.rules.filter((_, i) => i !== at) }));
+    return [first, ...singles.filter((c) => JSON.stringify(c.tactic) === rest)];
 }
 
 // 勧めた時の戦術・相手・しばりの条件。どれかが変わっていたら、その勧めは入れない

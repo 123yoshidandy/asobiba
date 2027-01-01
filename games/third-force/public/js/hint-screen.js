@@ -134,7 +134,7 @@ export function createHintScreen({ editor, rival, condition, toast, sound }) {
             const { change, before, after, games } = result;
             slot.put(change, adviceKey(tactic, opponent, cond));
             pending = { text: (change.changes ?? [change]).map((c) => c.text).join('、続けて '), before };
-            finish(`${doneHtml(done)}<p class="import-text">「${esc(name)}」を相手に、${done.length ? '次に' : ''}直すなら${pair ? 'この2か所（まとめて入れます）' : 'ここ'}：</p>
+            finish(`${doneHtml(done)}<p class="import-text">「${esc(name)}」を相手に、${done.length ? '次に' : ''}直すなら${change.changes ? 'この2か所（まとめて入れます）' : 'ここ'}：</p>
                 ${changeHtml(change)}
                 ${recordHtml(games, first, before, after)}
                 <p class="note">本番とは別の戦いで確かめた成績です。</p>`, true, after.wins < games);
