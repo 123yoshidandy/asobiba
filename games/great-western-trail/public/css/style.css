@@ -540,3 +540,17 @@ dialog h2 { margin: 0; font-size: 18px; color: var(--accent); outline: none; }
 .round-info { line-height: 1.05; overflow: hidden; }
 .round-info span { white-space: normal; }
 .round-info em { display: inline-block; font-style: normal; white-space: nowrap; }
+
+/* 高さの低い横持ち（568x320）：上の帯はボタンで幅が埋まるので、ラウンドと求人の段を下の行に1行で出す。
+   帯は2行ぶんに広げ、右の列（人の欄・選択肢）の位置は変えない */
+@media (orientation: landscape) and (max-height: 340px) {
+    #screen-game:not([hidden]) {
+        grid-template-rows: 40px 14px 30px minmax(0, 1fr);
+        grid-template-areas: "topbar players" "topbar panel" "tabs panel" "view panel";
+    }
+    .topbar { height: auto; flex-wrap: wrap; align-content: center; row-gap: 1px; }
+    .topbar #home { margin-right: auto; }
+    .topbar .round-info { order: 1; flex: 0 0 100%; flex-direction: row; align-items: baseline; gap: 6px; line-height: 14px; }
+    .topbar .round-info b { font-size: 12px; }
+    .topbar .round-info span { font-size: 11px; white-space: nowrap; }
+}
