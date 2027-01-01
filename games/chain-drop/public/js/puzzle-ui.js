@@ -64,11 +64,24 @@ export default class PuzzleView {
     step(dir) {
         const length = PUZZLES[this.level].length;
         this.progress.n[this.level] = (this.index + dir + length) % length;
-        this.persist();
+        this.persist({ level: this.level });
         this.ui.applySettings();
     }
 
-    persist() { save('puzzle', this.progress); }
+    // ほかのタブの分を消さないように、書く直前に読み直す。解いた印は足し合わせ、
+    // 問題の番号（level）と解きかけ（key）は、この画面でいま変えた1つだけを書く
+    persist({ level, key } = {}) {
+        const raw = load('puzzle');
+        const next = normalizeProgress(raw ?? this.progress);
+        this.progress.solved = [...new Set([...next.solved, ...this.progress.solved])];
+        next.solved = this.progress.solved;
+        if (level) next.n[level] = this.progress.n[level];
+        if (key) {
+            if (this.progress.moves[key]) next.moves[key] = this.progress.moves[key];
+            else delete next.moves[key];
+        }
+        save('puzzle', next);
+    }
 
     open() {
         this.stopSteps();
@@ -171,7 +184,7 @@ export default class PuzzleView {
             if (!this.progress.solved.includes(this.key)) this.progress.solved.push(this.key);
             sendPuzzleResult(this.key);
         } else this.progress.moves[this.key] = moves;
-        this.persist();
+        this.persist({ key: this.key });
         this.move = startMove();
         music.play('drop');
         this.frames = this.ui.reduceMotion.matches ? null : result.steps.slice();
@@ -207,7 +220,7 @@ export default class PuzzleView {
         this.state = playPuzzle(this.problem, moves);
         if (moves.length) this.progress.moves[this.key] = moves;
         else delete this.progress.moves[this.key];
-        this.persist();
+        this.persist({ key: this.key });
         this.move = startMove();
         this.update();
     }
