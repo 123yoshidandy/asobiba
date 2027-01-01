@@ -277,3 +277,9 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     .game .bar .btn.small { height: 44px; }
     .toast { left: auto; right: 8px; bottom: calc(112px + env(safe-area-inset-bottom)); transform: none; max-width: 40vw; }
 }
+
+/* 小さい縦画面（320x568）：下の段の手番は、ボタンの上の段に1行で出す */
+@media (max-width: 360px) and (orientation: portrait) {
+    .game .bar { flex-wrap: wrap; justify-content: flex-end; align-content: center; height: 66px; row-gap: 2px; padding-top: 2px; padding-bottom: 2px; }
+    .game .bar .turn-text { flex: 0 0 100%; line-height: 20px; }
+}
