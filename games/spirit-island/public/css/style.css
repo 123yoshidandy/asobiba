@@ -692,3 +692,10 @@ button {
     .game .cards { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
     .game .bar .icon-btn { width: 44px; height: 44px; }
 }
+
+/* 幅の狭い縦画面（320）：帯のボタンを詰め、札の並びを2段にして全部出す */
+@media (max-width: 360px) and (orientation: portrait) {
+    .bar .icon-btn { width: 32px; }
+    .bar > .status { flex-wrap: wrap; align-content: center; gap: 2px 3px; }
+    .bar .chip { gap: 2px; padding: 0 4px; font-size: 11px; line-height: 17px; }
+}
