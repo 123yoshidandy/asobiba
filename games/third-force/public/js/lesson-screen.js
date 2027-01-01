@@ -41,6 +41,11 @@ export function createLessonScreen({ edit, play, finish, leave, sound }) {
         edit(drafts.get(id) ?? lesson.start, id);
     }
 
+    // 戦いが決着したとき（結果の窓を出す前）。合格は、画面を離れても残るように、ここで記録する
+    function settle(id, winner) {
+        if (winner === 0) markDone(id);
+    }
+
     // エディタで直した戦術で、決まったシードの対戦を流す
     function challenge(id, tactic) {
         const lesson = lessonById(id);
@@ -92,7 +97,7 @@ export function createLessonScreen({ edit, play, finish, leave, sound }) {
     $('lesson-result-list').addEventListener('click', () => { $('lesson-result-dialog').close(); leave(); open(); });
 
     return {
-        open, start, challenge, showResult,
+        open, start, challenge, settle, showResult,
         keep: (id, tactic) => drafts.set(id, tactic),
         // 始めの戦術から直してあるか（直していなければ、「最初に戻す」は確かめない）
         edited(id, tactic) {

@@ -69,6 +69,22 @@ describe('タイトルの手ほどきの入口', () => {
     });
 });
 
+describe('合格の記録', () => {
+    it('決着した時点で、勝ったときだけ記録する（結果の窓を待たない）', () => {
+        const data = new Map();
+        globalThis.localStorage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, String(v)), removeItem: (k) => data.delete(k) };
+        globalThis.document = { getElementById: () => ({ addEventListener() {} }) };
+        const screen = createLessonScreen({});
+        delete globalThis.document;
+        screen.settle(LESSONS[0].id, 1);
+        expect(loadDone()).toEqual([]);
+        screen.settle(LESSONS[0].id, 0);
+        screen.settle(LESSONS[0].id, 0);
+        expect(loadDone()).toEqual([LESSONS[0].id]);
+        delete globalThis.localStorage;
+    });
+});
+
 describe('「最初に戻す」を確かめるかどうか', () => {
     it('始めの戦術のままなら進みなし、直してあれば進みあり', () => {
         globalThis.document = { getElementById: () => ({ addEventListener() {} }) };

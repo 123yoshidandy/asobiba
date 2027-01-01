@@ -312,6 +312,9 @@ function finishBattle() {
         store.remove(KEYS.save);
         if (run.stage) stages.keepNext(run.stage);
     }
+    // 記録は決着した時点で済ませる（遅らせるのは結果の窓だけ。出る前に画面を離れても残る）
+    if (run.stage) stages.settle(run.stage);
+    if (run.lesson) lessons.settle(run.lesson, run.battle.winner);
     const s = summaryOf(run.battle);
     const { mySide, mode } = run;
     if (mode === 'command') $('skip').hidden = false; // 「結果を見る」で開き直せるようにする（盤の大きさは変えない）

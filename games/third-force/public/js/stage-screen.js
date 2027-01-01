@@ -190,26 +190,41 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
         dialog.scrollTop = 0;
     }
 
-    function showSeries(state) {
-        forget(state);
-        const stage = stageOf(state);
+    // 3戦の結果を記録する。同じ3戦は1回だけ（結果を開き直しても増えない）
+    function commit(state) {
         const { series, tactic } = state;
-        const first = !progress[stage.id];
+        if (series.committed) return;
+        series.committed = true;
+        const stage = stageOf(state);
         const before = progress;
+        series.first = !before[stage.id];
         // しばり挑戦は、星と勝ち抜きの保存を変えない
         if (!state.bind) progress = recordStage(progress, stage.id, series.stars);
         else if (series.cleared) recordChallenge(stage.id);
         // 節目の文は、この3戦で初めて届いたときに出す（結果を開き直しても残るように、series に覚える）
-        series.notice ??= state.bind ? '' : !allCleared(before) && allCleared(progress) ? `${STAGES.length}人を全員突破！これで勝ち抜きは制覇です。次は、しばり挑戦・★3・最少の行数に挑めます`
+        series.notice = state.bind ? '' : !allCleared(before) && allCleared(progress) ? `${STAGES.length}人を全員突破！これで勝ち抜きは制覇です。次は、しばり挑戦・★3・最少の行数に挑めます`
             : !upperOpen(before) && upperOpen(progress) ? `${BASE_COUNT}人を全員突破！上級編が開きました` : '';
-        // 最少の行数は、本番の3戦に全勝したときだけ（今の版の対戦）。結果を開き直しても同じ文を出す
-        if (!state.bind && series.sweep && series.engine === ENGINE_VERSION) series.min ??= recordMinLines(stage.id, tactic);
+        // 最少の行数は、本番の3戦に全勝したときだけ（今の版の対戦）
+        if (!state.bind && series.sweep && series.engine === ENGINE_VERSION) series.min = recordMinLines(stage.id, tactic);
+        // 突破できなかった回数は、しばり挑戦は数えない
+        if (!state.bind) series.fails = countFailures(failures, stage.id, series.cleared);
+    }
+
+    // 戦いが決着したとき（結果の窓を出す前）。最後の戦いなら、画面を離れても残るように、ここで記録する
+    function settle(state) {
+        if (!state.replay && !state.back && state.index >= state.series.games.length - 1) commit(state);
+    }
+
+    function showSeries(state) {
+        forget(state);
+        commit(state);
+        const stage = stageOf(state);
+        const { series, tactic } = state;
+        const { first } = series;
         const best = state.bind ? null : loadMinLines()[stage.id];
         const fewest = series.min ? `<p class="stage-notice">最少の行数を${series.min.before ? `更新：${series.min.before}行 → ` : '記録：'}${series.min.n}行</p>`
             : best ? `<p class="note">この相手に全勝した最少の行数：${best.n}行</p>` : '';
         renderList(); // 窓の後ろの一覧も、今の星に合わせる
-        // 3戦ごとに1回だけ数える（結果を開き直しても増えない）。しばり挑戦は数えない
-        if (!state.bind) series.fails ??= countFailures(failures, stage.id, series.cleared);
         const tip = series.fails >= 2 ? '<p class="note">ヒントは1回で1か所。何度でも使えます</p>' : '';
         $('stage-result-title').textContent = state.bind ? (series.cleared ? 'しばり達成！' : 'しばり失敗') : series.cleared ? '突破！' : '突破ならず';
         $('stage-result-title').classList.toggle('win', series.cleared);
@@ -307,5 +322,5 @@ export function createStageScreen({ play, showScene, myTactic, options, pick, ed
     });
     $('stage-result-list').addEventListener('click', () => { if (shown) forget(shown); close(); showScene('stages'); });
 
-    return { label, renderList, openIntro, showResult, resume, keepNext, close };
+    return { label, renderList, openIntro, showResult, resume, keepNext, settle, close };
 }

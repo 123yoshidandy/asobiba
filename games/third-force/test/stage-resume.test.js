@@ -1,7 +1,9 @@
 // 勝ち抜きの3戦の合間の保存。画面の代わりを渡して確かめる
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createStageScreen } from '../public/js/stage-screen.js';
-import { stageById } from '../public/js/stages.js';
+import { stageById, loadProgress, PROGRESS_KEY } from '../public/js/stages.js';
+import { decodeTactic } from '../public/js/codec.js';
+import { SOLUTIONS } from './stage-solutions.js';
 import { KEYS, store } from '../public/js/storage.js';
 import { builtinTactic } from '../public/js/cpu-tactics.js';
 import { ENGINE_VERSION } from '../public/js/battle.js';
@@ -16,13 +18,13 @@ describe('勝ち抜きの3戦の合間', () => {
         return {
             innerHTML: '', textContent: '', hidden: false, scrollTop: 0, open: false, classList: { toggle() {} },
             addEventListener: (type, fn) => { listeners[type] = fn; },
-            showModal() { this.open = true; }, close() { this.open = false; },
+            showModal() { this.open = true; }, close() { this.open = false; }, querySelector: () => null,
             go(go) { listeners.click({ detail: 0, target: { closest: () => ({ dataset: { go } }) } }); }
         };
     };
     const $ = (id) => nodes.get(id) ?? nodes.set(id, element()).get(id);
     const stage = stageById('wave');
-    const tactic = builtinTactic('sample');
+    const tactic = decodeTactic(SOLUTIONS.wave); // 3戦全勝する戦術
     const record = (index) => ({ engine: ENGINE_VERSION, seed: stage.seeds[index], tactics: [tactic, stage.tactic] });
     const start = (index) => {
         expect(screen.resume({ id: 'wave', index }, record(index), 0)).toBe(true);
@@ -55,6 +57,18 @@ describe('勝ち抜きの3戦の合間', () => {
         screen.keepNext(start(2));
         screen.keepNext({ ...start(0), replay: true });
         expect(store.load(KEYS.save)).toBeNull();
+    });
+
+    it('星は、最後の戦いが決着した時点で記録し、結果を開いても二重に記録しない', () => {
+        screen.settle(start(0));
+        expect(loadProgress()).toEqual({});
+        const state = start(2);
+        screen.settle(state);
+        expect(loadProgress()).toEqual({ wave: 3 });
+        expect(data.has(PROGRESS_KEY)).toBe(true);
+        data.delete(PROGRESS_KEY);
+        screen.showResult(state);
+        expect(data.has(PROGRESS_KEY)).toBe(false);
     });
 
     it('合間の窓で「戦術を直す」を押すと消し、ほかの対戦の保存は残す', () => {
