@@ -386,3 +386,13 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     .game .news { top: auto; bottom: 98px; }
     .game:has(.team > :nth-child(3)) .news { left: 50%; top: 4px; bottom: auto; transform: translateX(-50%); max-width: 90%; }
 }
+
+/* 幅320：4人で階の印が付いても、上の帯のホームが右にはみ出さないように詰める */
+@media (max-width: 360px) {
+    .topbar { gap: 2px; padding-left: 4px; padding-right: 4px; }
+    .topbar .meter { gap: 2px; padding: 0 2px; }
+    .topbar .meter b { margin-left: 0; }
+    /* 3階建ては階のボタンが1つ多いので、ボタンの幅も詰める */
+    .topbar:has(.fl:nth-child(3)) .icon-btn { width: 28px; }
+    .topbar:has(.fl:nth-child(3)) .fl { min-width: 28px; }
+}
