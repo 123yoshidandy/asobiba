@@ -397,3 +397,16 @@ dialog h2:focus-visible { outline: none; }
 #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { order: -1; box-sizing: border-box; flex: 0 0 auto; align-self: center; justify-self: center; grid-column: 1 / -1; width: 328px; max-width: 100%; min-height: 44px; }
 #screen-title :has(> :is(#resume, #resume-button, #continue):is(.primary, .btn-primary):not([hidden], .hidden)) > :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn, #start-round) { flex: 1 1 auto; align-self: auto; justify-self: stretch; grid-column: auto; width: auto; }
 @media (max-height: 500px) { #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { width: 200px; } }
+
+/* 高さの低い横持ち（568x320）：盤を少し小さくして右の列を広げ、上のボタンを1段にして、行動タイルと「決定」を画面に収める */
+@media (orientation: landscape) and (max-height: 340px) {
+    #screen-game:not([hidden]) { grid-template-columns: 280px minmax(0, 1fr); gap: 3px 6px; padding: 4px 3px; }
+    #screen-game > .bar { gap: 0; row-gap: 2px; }
+    #screen-game > .bar .icon-btn { width: 44px; height: 44px; }
+    #screen-game .bar .status { height: 20px; }
+    #screen-game .tokens { gap: 4px; }
+    .token { font-size: 11px; padding: 0; }
+    .act { height: 44px; }
+    .act .btn { height: 44px; }
+    .btn.end-btn { height: 44px; }
+}
