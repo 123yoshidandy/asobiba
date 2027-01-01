@@ -501,3 +501,10 @@ dialog h2:focus-visible { outline: none; }
 .end-actions .btn { flex: none; width: auto; margin: 0; white-space: nowrap; }
 .end-box { display: flex; flex: 1; }
 .end-box:empty { display: none; }
+
+/* 小さい縦画面（320x568）：下の3つのボタンと2枚のカードが右へ出ないように、列を画面の幅に収める */
+@media (max-width: 360px) and (orientation: portrait) {
+    #screen-game:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
+    .tray-row { gap: 6px; }
+    .tray-row .btn { min-width: 0; padding-left: 4px; padding-right: 4px; }
+}
