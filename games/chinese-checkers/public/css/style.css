@@ -284,3 +284,10 @@ dialog h2:focus-visible { outline: none; }
     .side > .rv-row > .rv-btn { justify-self: end; }
     .side > .rv-row > .rv-btn[data-review="1"] { justify-self: start; }
 }
+
+/* 小さい縦画面（320x568）：終局の帯は、ボタンを詰めて右へ出ないようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    :is(.bar, .topbar):has(> .end-btn:not([hidden])) { gap: 3px; }
+    :is(.bar, .topbar):has(> .end-btn:not([hidden])) .icon-btn { width: 32px; }
+    .btn.end-btn { padding: 0 6px; }
+}
