@@ -403,3 +403,8 @@ dialog h2:focus-visible { outline: none; }
     .topbar:has(> #home) > :is(.match-info, .turn-info) { flex: 1 1 0; min-width: 80px; margin: 0; padding-left: 2px; padding-right: 2px; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
     .topbar:has(> #home) > :is(.match-info, .turn-info) > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 }
+
+/* 高さの低い横持ち（568x320）の知らせ：盤に重ねず、右の列の空いた所に出す */
+@media (orientation: landscape) and (max-height: 340px) {
+    .toast { top: 100px; bottom: auto; left: 78%; max-width: 40vw; }
+}
