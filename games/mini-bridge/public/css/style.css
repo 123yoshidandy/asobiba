@@ -489,3 +489,8 @@ dialog h2:focus-visible { outline: none; }
     .status .score, .status .trump { gap: 4px; }
     .status .team { padding: 2px 4px; }
 }
+
+/* よくある縦長の画面（390x844）：下の欄を高くして「出す」を画面に収め、案内を手札から離す */
+@media (min-width: 361px) and (max-width: 430px) and (orientation: portrait) and (min-height: 700px) {
+    .actions { height: 84px; margin-top: 4px; }
+}
