@@ -454,6 +454,56 @@ describe('終わりの星と残りの戦闘', () => {
         expect(controllerOf(game.boardState(), first === hexAt(6, 3) ? hexAt(5, 4) : hexAt(6, 3))).toBe(1);
     });
 
+    // 移動したときに、人気の星が6つ目になる局面
+    const byMove = (rules) => {
+        const game = twoPlayers();
+        if (rules) game.rules = rules;
+        clearUnits(game, 0);
+        clearUnits(game, 1);
+        const char = put(game, 0, 'char', hexAt(6, 2));
+        put(game, 1, 'char', hexAt(6, 3));
+        game.players[0].stars = { upgrade: true, mech: true, build: true, enlist: true, workers: true };
+        game.applyCommand(0, { type: 'section', index: MOVE });
+        game.players[0].popularity = 18;
+        expect(game.applyCommand(0, { type: 'move', moves: [{ unit: char.id, to: hexAt(6, 3) }] }), game.lastError).toBe(true);
+        return { game, char };
+    };
+
+    it('移動そのもので終わるときは、戦闘を始めずに部隊を戻す', () => {
+        const { game, char } = byMove();
+        expect(game.phase).toBe('end');
+        expect(game.combat).toBeNull();
+        expect(game.units.find(x => x.id === char.id).hex).toBe(hexAt(6, 2));
+        expect(game.events.some(e => e.type === 'combat-start')).toBe(false);
+    });
+
+    it('戦闘の前の偵察で目標がそろって終わるときも、部隊を戻す', () => {
+        const game = twoPlayers();
+        clearUnits(game, 0);
+        clearUnits(game, 1);
+        const char = put(game, 0, 'char', hexAt(6, 2));
+        put(game, 1, 'char', hexAt(6, 3));
+        const p = game.players[0];
+        p.faction = 'crimea';
+        p.mechs[FACTIONS.crimea.mechs.indexOf('scout')] = true;
+        p.stars = { upgrade: true, mech: true, build: true, enlist: true, workers: true };
+        p.objectives = [10];
+        p.cards = [2, 2, 2, 2];
+        p.power = 8;
+        game.players[1].cards = [5];
+        game.applyCommand(0, { type: 'section', index: MOVE });
+        expect(game.applyCommand(0, { type: 'move', moves: [{ unit: char.id, to: hexAt(6, 3) }] }), game.lastError).toBe(true);
+        expect(game.phase).toBe('end');
+        expect(game.combat).toBeNull();
+        expect(game.units.find(x => x.id === char.id).hex).toBe(hexAt(6, 2));
+    });
+
+    it('版3の記録は、移動で終わっても戦闘の相手の領地に残る', () => {
+        const { game, char } = byMove(3);
+        expect(game.phase).toBe('end');
+        expect(game.units.find(x => x.id === char.id).hex).toBe(hexAt(6, 3));
+    });
+
     it('版2の記録は、残りの部隊を戻さない', () => {
         const { game } = setup(2);
         expect(game.phase).toBe('end');

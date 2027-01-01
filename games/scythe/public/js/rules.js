@@ -13,9 +13,11 @@ import { MAP, FACTIONS, RESOURCES, isRiver, TERRAINS } from './data.js';
 // 決まりの版。保存と部屋は「設定＋操作の記録」から作り直すので、決まりを直すと途中の対局が再現できなくなる
 // 版のない記録は版1（直す前の決まり）のまま最後まで遊べるようにする。結果が変わる直しは、版で分けて足すこと
 // 版3：戦闘の星で終わるとき、まだ始めていない戦闘を取り消し、そこへ動いた部隊を元の領地へ戻す
-export const RULES = 3;
+// 版4：移動そのもの（目標の達成）で終わりの星がそろうときは、戦闘を1つも始めず、同じように部隊を戻す
+export const RULES = 4;
 export const isOldRules = (rules) => !(rules >= 2);
 export const cancelsCombats = (rules) => rules >= 3;
+export const cancelsUnstartedCombats = (rules) => rules >= 4;
 
 export const WORKERS_MAX = 8;
 export const POWER_MAX = 16;

@@ -17,7 +17,7 @@ import {
 import {
     WORKERS_MAX, POWER_MAX, POPULARITY_MAX, hexOf, isBoard, isFighter, unitsAt, structureAt, workersOnBoard,
     hasAbility, controllerOf, controlledHexes, resourceTotals, reachable, scoreOf, OBJECTIVES, STRUCTURE_BONUSES, terrainName,
-    RULES, isOldRules, cancelsCombats
+    RULES, isOldRules, cancelsCombats, cancelsUnstartedCombats
 } from './rules.js';
 import { createSeed, nextRandom } from './random.js';
 
@@ -648,7 +648,19 @@ export default class Game {
             const hex = this.combatQueue.shift();
             const enemy = unitsAt(this, hex).find(u => u.seat !== seat && isFighter(u));
             if (!enemy || !unitsAt(this, hex).some(u => u.seat === seat && isFighter(u))) continue;
+            // 移動そのもので終わりの星がそろうときは、戦闘を始めない
+            if (cancelsUnstartedCombats(this.rules) && this.endsHere()) {
+                this.combatQueue.unshift(hex);
+                this.cancelCombats();
+                return;
+            }
             this.startCombat(hex, seat, enemy.seat);
+            // 戦闘の前の能力（偵察）で目標がそろうこともある。数字を出す前なので、同じように取り消す
+            if (cancelsUnstartedCombats(this.rules) && this.endsHere()) {
+                this.combat = null;
+                this.combatQueue.unshift(hex);
+                this.cancelCombats();
+            }
             return;
         }
         this.combat = null;
