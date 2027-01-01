@@ -337,3 +337,10 @@ dialog h2:focus-visible { outline: none; }
 @media (max-width: 374px) {
     .topbar { gap: 3px; }
 }
+
+/* 小さい縦画面（320x568）：帯のボタンを詰めて、案内を1行で読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar { gap: 1px; }
+    .topbar .icon-btn { width: 32px; padding: 0; }
+    .turn-info { font-size: 12px; }
+}
