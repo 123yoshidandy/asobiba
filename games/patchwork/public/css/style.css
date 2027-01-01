@@ -476,3 +476,8 @@ body.landscape .me-head { width: calc(var(--q) * 9 + 2px); }
     #controls { grid-area: ctl; flex-direction: column; height: auto; gap: 6px; text-align: center; }
     #controls .btn { padding: 6px 8px; }
 }
+
+/* 667x375 などでも、手番と相手の直前の動きを2行まで出す（ボタンより低いので、帯の高さは変わらない） */
+@media (orientation: landscape) and (min-height: 341px) and (max-height: 400px) {
+    #topbar .status { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; line-height: 1.2; font-size: 12px; }
+}
