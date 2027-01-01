@@ -453,7 +453,7 @@ function chooseFences(ctx, wood) {
         let best = null;
         pastureCandidates(farm).forEach(cells => {
             const r = addPastures(farm, [cells]);
-            if (r.error || r.newFences > left) return;
+            if (r.error || r.newFences > left || losesAnimals(me, r.farm)) return;
             const count = farm.pastures.length;
             const points = SCORE.pastures(count + 1) - SCORE.pastures(count);
             const capacity = pastureCapacity(r.farm, cells);
@@ -471,11 +471,14 @@ function chooseFences(ctx, wood) {
     return chosen.length ? { pastures: chosen, value: total } : null;
 }
 
+// 囲うと、今いる動物が入りきらなくなる（柵のない厩をまとめて囲ったときなど）
+const losesAnimals = (me, farm) => fits(me.farm, me.animals) && !fits(farm, me.animals);
+
 function cheapestFence(me) {
     let best = null;
     pastureCandidates(me.farm).forEach(cells => {
         const r = addPastures(me.farm, [cells]);
-        if (!r.error && r.newFences <= me.res.wood && (!best || r.newFences < best.n)) best = { cells, n: r.newFences };
+        if (!r.error && r.newFences <= me.res.wood && !losesAnimals(me, r.farm) && (!best || r.newFences < best.n)) best = { cells, n: r.newFences };
     });
     return best?.cells ?? null;
 }

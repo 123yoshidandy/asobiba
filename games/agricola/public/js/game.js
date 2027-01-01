@@ -30,6 +30,9 @@ export const MIN_PLAYERS = 1;
 export const MAX_PLAYERS = 5;
 const MAX_LOGS = 500;
 const MAX_EVENTS = 60;
+// 決まりの版。保存と部屋は「設定＋操作の記録」から作り直すので、版のない記録は版1（前の決まり）のまま再生する
+// 版2：柵で動物が入りきらなくなったら、残す数を選ぶ
+export const RULES = 2;
 const HOUSE_NAME = { wood: '木の家', clay: 'レンガの家', stone: '石の家' };
 
 export const COMMAND_FIELDS = {
@@ -48,7 +51,8 @@ export default class Game {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数は1〜5人です');
         const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
-        this.options = { seed };
+        this.rules = options.rules ?? RULES;
+        this.options = { seed, ...(this.rules >= 2 ? { rules: this.rules } : {}) };
         const n = players.length;
         this.solo = n === 1;
         this.startPlayer = Math.floor(this.random() * n);
@@ -547,6 +551,8 @@ export default class Game {
             run: () => {
                 p.res.wood -= result.newFences;
                 p.farm.pastures = result.farm.pastures;
+                // 牧場を分けたり、柵のない厩を囲ったりすると、入る数が減ることがある
+                if (this.rules >= 2 && !fits(p.farm, p.animals)) this.pending = { kind: 'keep', seat: p.id, animals: { ...p.animals } };
             }
         };
     }
@@ -718,7 +724,7 @@ export default class Game {
     }
 
     static replay(players, options, commands) {
-        const game = new Game(players, options);
+        const game = new Game(players, { ...options, rules: options.rules ?? 1 });
         commands.forEach(({ playerId, command }, index) => {
             if (!game.applyCommand(playerId, command)) {
                 throw new Error(`操作 ${index} を再現できませんでした: ${game.lastError}`);

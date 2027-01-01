@@ -389,3 +389,30 @@ describe('5人の行動カード', () => {
         expect(game.players[0].members).toBe(3);
     });
 });
+
+describe('柵で動物が入りきらなくなったとき', () => {
+    // 厩2つに1頭ずつと、家に1頭。2つの厩を1つの牧場に囲うと、1種類しか入れず1頭あふれる
+    function ready() {
+        const game = withSpace(newGame(2, 3), 'fences');
+        const p = game.players[0];
+        p.farm.stables = [0, 1];
+        p.animals = { sheep: 1, boar: 1, cattle: 1 };
+        setRes(game, 0, { wood: 6 });
+        return { game, p };
+    }
+
+    it('残す数を選んでから、次の人の番になる', () => {
+        const { game, p } = ready();
+        run(game, [[0, { type: 'act', space: 'fences', pastures: [[0, 1]] }]]);
+        expect(game.pending).toEqual({ kind: 'keep', seat: 0, animals: { sheep: 1, boar: 1, cattle: 1 } });
+        run(game, [[0, { type: 'keep', animals: { sheep: 0, boar: 1, cattle: 1 } }]]);
+        expect(p.animals).toEqual({ sheep: 0, boar: 1, cattle: 1 });
+        expect([game.pending, game.current]).toEqual([null, 1]);
+    });
+
+    it('版のない記録は、前の決まりのまま', () => {
+        const game = new Game([{ name: 'a' }, { name: 'b' }], { seed: 3, rules: 1 });
+        expect(game.persist().options).toEqual({ seed: 3 });
+        expect(Game.replay(game.persist().players, { seed: 3 }, []).rules).toBe(1);
+    });
+});
