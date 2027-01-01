@@ -20,7 +20,7 @@ import { gameConfig, resolveFile, startChrome, settle, call } from './layout-che
 import { SIZES, findRect, START_WORDS } from './layout-check-rules.mjs';
 import { findSave, buildSave, titleSizes } from './end-check-rules.mjs';
 import { LEVELS, RESUME, FINAL, RESULT, NEXT_TEXT, STORAGE_EXPR, simulate, prepare, visibleExpr, clickExpr } from './end-check.mjs';
-import { RATIOS, SCREENS, parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, changedItems, newMarks, needsSecondPress, hintNote, simulationNote, SHEET, sheetPages, PORTAL, cardProblems, screenSmallNote, motionNote, motionProblems, REVEAL_SELECTOR, REVEAL_SELECTORS, REVEAL_KINDS, REVEAL_LEVEL, revealKind, revealLabel, revealSummary, tapProblems } from './play-shots-rules.mjs';
+import { RATIOS, SCREENS, parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, clippedTexts, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, changedItems, newMarks, needsSecondPress, hintNote, simulationNote, SHEET, sheetPages, PORTAL, cardProblems, screenSmallNote, motionNote, motionProblems, REVEAL_SELECTOR, REVEAL_SELECTORS, REVEAL_KINDS, REVEAL_LEVEL, revealKind, revealLabel, revealSummary, tapProblems } from './play-shots-rules.mjs';
 import { LOSE_LIMIT_MS, LOSE_CHUNK_MS, loseInput, pointIn, fakeClock } from './play-shots-lose.mjs';
 import { measureSmallText, smallTextSummary, SMALL_TEXT_PX } from './layout-measure.mjs';
 import { listGames, publicDirOf } from './lib/games.mjs';
@@ -246,7 +246,29 @@ function measureScreen({ width, height, pageScrolls = false }) {
             left: el.getBoundingClientRect().left, textLeft: Math.min(...inner.map((t) => t.r.left))
         });
     }
-    return { scrollWidth: document.documentElement.scrollWidth, buttons, rects, barTexts, boxes, seenTexts, buttonRects, icons };
+    // 帯と番の表示の外で、切り取る親を持つ文字（切れているかは clippedTexts で決める）
+    const outer = [];
+    const all = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
+    for (let node = all.nextNode(); node && outer.length < 2000; node = all.nextNode()) {
+        const el = node.parentElement;
+        if (!node.textContent.trim() || !el || el.closest('svg') || el.closest(`${BARS}, ${STATUS}`) || !visible(el)) continue;
+        const clips = [];
+        for (let n = el; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+            const style = getComputedStyle(n);
+            if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
+            const r = n.getBoundingClientRect();
+            // 「…」は、余白の内側で切れる
+            const pad = (side) => (style.textOverflow === 'ellipsis' ? parseFloat(style[`padding${side}`]) + parseFloat(style[`border${side}Width`]) : 0);
+            clips.push({ x: style.overflowX, y: style.overflowY, left: r.left + pad('Left'), right: r.right - pad('Right'), top: r.top, bottom: r.bottom });
+        }
+        if (clips.length === 0) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        for (const { left, right, top, bottom, width: w, height: h } of range.getClientRects()) {
+            if (w > 0 && h > 0) outer.push({ text: long(el.textContent), left, right, top, bottom, clips });
+        }
+    }
+    return { scrollWidth: document.documentElement.scrollWidth, buttons, rects, barTexts, boxes, seenTexts, buttonRects, icons, outer };
 }
 
 // 重なりの候補（overlapPairs の返り値）のうち、両方の文字が見えているものだけを true にする
@@ -680,7 +702,7 @@ async function shootGame(chrome, baseUrl, game, out, viewport = null) {
     let sessionId = null;
     const shoot = async (scene, name, note, found = []) => {
         await evaluate(call(settle, 3000));
-        const { rects, barTexts, boxes, seenTexts, buttonRects, icons, ...measured } = await evaluate(call(measureScreen, size));
+        const { rects, barTexts, boxes, seenTexts, buttonRects, icons, outer, ...measured } = await evaluate(call(measureScreen, size));
         measured.outside = barOutside(barTexts);
         measured.cut = cutTexts(boxes);
         measured.covered = barOverButtons(seenTexts, buttonRects);
@@ -691,7 +713,7 @@ async function shootGame(chrome, baseUrl, game, out, viewport = null) {
         const { data } = await captureScreen(chrome, sessionId);
         const image = `${game}-${name}${tag}.png`;
         writeFileSync(join(out, image), Buffer.from(data, 'base64'));
-        add(scene, note, { image, problems: [...found, ...describeProblems(measured, size), ...takeErrors()] });
+        add(scene, note, { image, problems: [...found, ...describeProblems(measured, size), ...takeErrors()], clipped: clippedTexts(outer) });
     };
     // 開いたまま撮り、窓が閉じられるなら、閉じた盤も撮る
     const shootBoth = async (scene, name, note) => {
@@ -1209,8 +1231,10 @@ async function shootScenes(chrome, baseUrl, game, out, scenes, lobbyServer, view
             if (before) await before(page);
             const shot = async (scene, name, note, { measure = null, clip = null, found = [] } = {}) => {
                 const problems = [...found];
+                let clipped = [];
                 if (measure) {
-                    const { rects, barTexts, boxes, seenTexts, buttonRects, icons, ...measured } = await page.evaluate(call(measureScreen, measure));
+                    const { rects, barTexts, boxes, seenTexts, buttonRects, icons, outer, ...measured } = await page.evaluate(call(measureScreen, measure));
+                    clipped = clippedTexts(outer);
                     measured.outside = barOutside(barTexts);
                     measured.cut = cutTexts(boxes);
                     measured.covered = barOverButtons(seenTexts, buttonRects);
@@ -1225,7 +1249,7 @@ async function shootScenes(chrome, baseUrl, game, out, scenes, lobbyServer, view
                     const { data } = await captureScreen(chrome, page.sessionId);
                     writeFileSync(join(out, image), Buffer.from(data, 'base64'));
                 } else await page.capture(join(out, image), clip);
-                add(scene, note, { image, problems: [...problems, ...page.takeErrors()] });
+                add(scene, note, { image, problems: [...problems, ...page.takeErrors()], clipped });
             };
             await work(page, { add, shot, size: pageSize });
         } catch (error) {

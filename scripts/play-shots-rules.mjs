@@ -815,6 +815,37 @@ export function cutTexts(boxes) {
     return uniqueItems(found.filter((b) => !found.some((other) => other !== b && other.path.includes(b.el))));
 }
 
+const CLIP_SLACK = 2;    // 帯の外の字は、箱からこれ（px）より出れば切れているとする
+const CLIP_SHORT = 4;    // これより短い文と数字は、切れると見分けがつかないので先に並べる
+
+// 帯の外の文字の矩形（{ text, left, right, top, bottom, clips }）から、切れている文を選ぶ。
+// clips は、内側から順の切り取る親（{ x, y, left, right, top, bottom }。x・y は overflow の値）。
+// 横は端が出ていれば、縦は行の中ほどが外にあれば（line-clamp で消えた行）切れている。送れる向きは、そこから外を見ない
+export function clippedTexts(items) {
+    const cut = (item, axis, from, to) => {
+        for (const clip of item.clips) {
+            if (['auto', 'scroll'].includes(clip[axis])) return false;
+            if (!['hidden', 'clip'].includes(clip[axis])) continue;
+            if (axis === 'x') {
+                // 丸ごと外にある字は、わざと送り出した札などなので数えない
+                if (item[to] <= clip[from] || item[from] >= clip[to]) continue;
+                if (clip[from] - item[from] > CLIP_SLACK || item[to] - clip[to] > CLIP_SLACK) return true;
+            } else {
+                const middle = (item.top + item.bottom) / 2;
+                if (middle < clip.top || middle > clip.bottom) return true;
+            }
+        }
+        return false;
+    };
+    // 読み上げ専用の要素（1px に縮めたもの）と、畳んだ欄の中は除く
+    const shrunk = (item) => item.clips.some((c) => c.right - c.left <= 1 || c.bottom - c.top <= 1);
+    const found = items.filter((item) => !shrunk(item) && (cut(item, 'x', 'left', 'right') || cut(item, 'y', 'top', 'bottom')));
+    const first = (text) => ([...text].length <= CLIP_SHORT || /^[\d\s+\-×:./,%]+$/.test(text) ? 0 : 1);
+    return [...new Set(found.map((item) => item.text))].sort((a, b) => first(a) - first(b));
+}
+
+const CLIP_LIMIT = 10;   // 1場面で書き出す件数
+
 const SQUASHED = 0.8;  // 帯の絵だけのボタンの幅が、真ん中の値のこの割合より細ければ拾う
 
 // 上の帯の、絵だけのボタン（{ label, width }）から、ほかより細くつぶれているものの名前を選ぶ
@@ -986,12 +1017,21 @@ export function sheetPages(count) {
     });
 }
 
-// 結果の表。rows は { game, scene, image, problems: [文], note }
+// 帯の外の切れた字は、数が多いので表に混ぜず、下の節に参考として出す（表として読まれないよう、箇条書きにする）
+function clippedSection(rows) {
+    const found = rows.filter((r) => r.clipped?.length);
+    if (found.length === 0) return [];
+    const list = (texts) => `${texts.slice(0, CLIP_LIMIT).map((t) => `「${t}」`).join('、')}${texts.length > CLIP_LIMIT ? ` ほか${texts.length - CLIP_LIMIT}件` : ''}`;
+    return ['', '## 参考：帯の外の切れた字', '', ...found.map((r) => `- ${r.game}　${r.scene}　盤の字が切れる：${list(r.clipped)}`)];
+}
+
+// 結果の表。rows は { game, scene, image, problems: [文], note, clipped: [文] }
 export function formatShots(rows) {
     const cell = (text) => String(text).replaceAll('|', '／').replace(/\s+/g, ' ');
     const missed = rows.filter((r) => r.note?.startsWith('撮れない')).length;
     return ['## 対局の途中と終局の画面', '', ...(missed ? [`撮れない場面：${missed} 件`, ''] : []), '| ゲーム | 場面 | 画像 | 問題 | 備考 |', '|---|---|---|---|---|',
-        ...rows.map((r) => `| ${[r.game, r.scene, r.image || '-', r.problems?.join(' / ') || '-', r.note || '-'].map(cell).join(' | ')} |`)].join('\n');
+        ...rows.map((r) => `| ${[r.game, r.scene, r.image || '-', r.problems?.join(' / ') || '-', r.note || '-'].map(cell).join(' | ')} |`),
+        ...clippedSection(rows)].join('\n');
 }
 
 // 動きを止めて撮ったときの備考と問題。moved は止めた動きごとの最終位置との差（px）、tapped は途中で押す前と後の位置の差（押さない場面は null）

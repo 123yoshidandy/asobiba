@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, changedItems, newMarks, needsSecondPress, hintNote, simulationNote, sheetPages, cardProblems, screenSmallNote, parseSizes, revealKind, revealLabel, revealSummary, motionNote, motionProblems, vobacaSave, unionSave, TURNING_SAVES, tapProblems } from './play-shots-rules.mjs';
+import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, clippedTexts, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, changedItems, newMarks, needsSecondPress, hintNote, simulationNote, sheetPages, cardProblems, screenSmallNote, parseSizes, revealKind, revealLabel, revealSummary, motionNote, motionProblems, vobacaSave, unionSave, TURNING_SAVES, tapProblems } from './play-shots-rules.mjs';
 import { buildSave } from './end-check-rules.mjs';
 import { shootScreens } from './play-shots.mjs';
 import { fakeClock, loseInput, pointIn, LOSE_INPUTS } from './play-shots-lose.mjs';
@@ -375,4 +375,36 @@ test('lose の押し方：決めていないゲームは何もしない。位置
     assert.equal(loseInput('hedgehog-road'), null);
     assert.equal(loseInput('pinball'), LOSE_INPUTS.pinball);
     assert.deepEqual(pointIn({ left: 10, top: 20, width: 100, height: 200 }, [0.5, 0.25]), { x: 60, y: 70 });
+});
+
+const clip = (more = {}) => ({ x: 'hidden', y: 'hidden', left: 0, right: 50, top: 0, bottom: 20, ...more });
+const word = (text, more = {}) => ({ text, left: 0, right: 60, top: 2, bottom: 18, clips: [clip()], ...more });
+
+test('帯の外の字は、端が 2px より出るか、行の中ほどが外にあるものを拾う', () => {
+    assert.deepEqual(clippedTexts([word('ビンゴの名手')]), ['ビンゴの名手']);
+    assert.deepEqual(clippedTexts([word('収まる', { right: 52 })]), []);
+    // 行の高さより字の箱が少し大きいだけのもの
+    assert.deepEqual(clippedTexts([word('行', { right: 40, top: -3, bottom: 23 })]), []);
+    // line-clamp で消えた行
+    assert.deepEqual(clippedTexts([word('3行目の説明文', { right: 40, top: 22, bottom: 38 })]), ['3行目の説明文']);
+    // 内側の親は収まっていても、外側の欄の端で欠ける
+    assert.deepEqual(clippedTexts([word('CPU2', { clips: [clip({ right: 100 }), clip()] })]), ['CPU2']);
+});
+
+test('送れる欄の中、読み上げ専用の要素、丸ごと横の外にある字は拾わない', () => {
+    assert.deepEqual(clippedTexts([word('送れる', { clips: [clip({ x: 'auto', y: 'auto' }), clip()] })]), []);
+    assert.deepEqual(clippedTexts([word('読み上げ', { clips: [clip({ right: 1, bottom: 1 })] })]), []);
+    assert.deepEqual(clippedTexts([word('次の札', { left: 60, right: 90 })]), []);
+});
+
+test('同じ文は1回にまとめ、短い文と数字を先に並べる', () => {
+    assert.deepEqual(clippedTexts([word('長い長い説明の文'), word('CPU2'), word('長い長い説明の文'), word('12 / 345')]), ['CPU2', '12 / 345', '長い長い説明の文']);
+});
+
+test('切れた字は、表の列を変えずに、下の節に10件まで出す', () => {
+    const rows = [{ game: 'bingo', scene: '50%', image: 'a.png', clipped: Array.from({ length: 12 }, (_, i) => `名${i}`) }, { game: 'x', scene: 's', clipped: [] }];
+    const text = formatShots(rows);
+    assert.match(text, /\| bingo \| 50% \| a\.png \| - \| - \|/);
+    assert.match(text, /## 参考：帯の外の切れた字\n\n- bingo　50%　盤の字が切れる：「名0」.*「名9」 ほか2件$/);
+    assert.ok(!formatShots([rows[1]]).includes('参考'));
 });
