@@ -358,3 +358,11 @@ dialog h2:focus-visible { outline: none; }
     .actions:has(> .stepper) > .btn { flex: 1 1 0; }
     .stepper .step { width: 44px; height: 44px; }
 }
+
+/* 小さい縦画面（320x568）：帯のボタンを詰め、状況は2行に折る */
+@media (max-width: 360px) and (orientation: portrait) {
+    .bar { gap: 2px; }
+    .bar .icon-btn { width: 32px; padding: 0; }
+    .status { flex-wrap: wrap; align-content: center; gap: 0 3px; height: 34px; padding-left: 0; font-size: 12px; line-height: 16px; }
+    .status .round { padding: 0 3px; font-size: 11px; }
+}
