@@ -432,3 +432,8 @@ dialog h2:focus-visible { outline: none; }
     .bar .status .who { flex-wrap: wrap; max-width: 100%; gap: 0 3px; white-space: normal; }
     .bar .status .counts { gap: 5px; font-size: 11px; }
 }
+
+/* 小さい縦画面（320x568）：終局のあとは使わないヒントを隠して、終わりの状況を読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .bar:has(> .end-btn:not([hidden])) > #hint { display: none; }
+}
