@@ -9,6 +9,8 @@ import { MOVES, STAB, GRASS_ACC, EFFECTS, effectiveness } from './data.js';
 
 export const ROLL_MIN = 0.85;
 export const ROLL_MAX = 1;
+// 実際に出る乱数の一番大きい値（乱数は 1 未満で、刻みは 1/2^32）。見込みの上限に使う
+export const ROLL_TOP = ROLL_MIN + (1 - 2 ** -32) * (ROLL_MAX - ROLL_MIN);
 const AVERAGE_ROLL = (ROLL_MIN + ROLL_MAX) / 2;
 
 export const K1 = 0.4;

@@ -31,7 +31,7 @@ import {
 } from './data.js';
 import { calcDamage, ROLL_MIN, ROLL_MAX } from './damage.js';
 import { ABILITIES, ABILITY_OF, ITEMS, strike, accuracyOf, effectChance } from './traits.js';
-import { reachable, key, dist, unitsOf, planTactics, hpScore, alive, rangeOf, isSelfMove, selfUsable, immuneTo } from './rules.js';
+import { reachable, key, dist, unitsOf, planTactics, hpScore, alive, rangeOf, isSelfMove, selfUsable, canInflict } from './rules.js';
 
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 2;
@@ -364,7 +364,7 @@ export default class Game {
     // 状態異常にする。かかったら true
     // notes を渡すと、版3の特性・持ち物が効いたことを書き足す。by はかけた側
     inflict(t, status, moveId, notes = [], by = null) {
-        if (t.status || immuneTo(t.types, status, moveId)) return false;
+        if (!canInflict(t, status, moveId)) return false;
         t.status = status;
         t.toxic = 0;
         t.frozen = 0;

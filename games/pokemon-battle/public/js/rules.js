@@ -4,8 +4,8 @@
  * マスは { x, y }。距離は縦横の歩数（マンハッタン距離）
  */
 
-import { W, H, MOVES, LOW_HP, STATUSES, PARALYZE_SLOW } from './data.js';
-import { ROLL_MIN, ROLL_MAX } from './damage.js';
+import { W, H, MOVES, EFFECTS, LOW_HP, STATUSES, PARALYZE_SLOW } from './data.js';
+import { ROLL_MIN, ROLL_MAX, ROLL_TOP } from './damage.js';
 import { strike, accuracyOf } from './traits.js';
 
 export const dist = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
@@ -79,6 +79,9 @@ function reachableWet(s, u, blocks, foes, move) {
     return seen;
 }
 
+// 状態異常がかけられる相手か（もう状態異常なら、かからない）
+export const canInflict = (t, status, moveId = null) => !t.status && !immuneTo(t.types, status, moveId);
+
 // 攻撃の前に見せる見込み。low・high は当たったときのダメージ、acc は命中率
 export function forecast(s, seat, i, m, target) {
     const ver = verOf(s);
@@ -86,8 +89,11 @@ export function forecast(s, seat, i, m, target) {
     const t = unitsOf(s, 1 - seat)[target];
     const moveId = u.moves[m];
     const low = strike(s, seat, u, t, moveId, ROLL_MIN);
-    const top = strike(s, seat, u, t, moveId, ROLL_MAX);
+    const top = strike(s, seat, u, t, moveId, ROLL_TOP);
     const high = top.damage;
+    // ダメージがないか、相手にかけられない状態異常なら、追加効果（反動も）は起きない
+    const added = EFFECTS[moveId];
+    const noExtra = !!added && (high === 0 || (!!added.status && !canInflict(t, added.status, moveId)));
     return {
         low: low.damage, high, eff: low.eff,
         acc: Math.round(accuracyOf(s, u, t, moveId)),
@@ -95,7 +101,8 @@ export function forecast(s, seat, i, m, target) {
         ...(ver >= 3 ? { tags: top.tags } : {}),
         ko: !isAttack(moveId) ? null : low.damage >= t.hp ? 'sure' : high >= t.hp ? 'maybe' : null,
         guarded: !!t.guard,
-        ...statusBlock(t, moveId)
+        ...statusBlock(t, moveId),
+        ...(noExtra ? { extra: false } : {})
     };
 }
 

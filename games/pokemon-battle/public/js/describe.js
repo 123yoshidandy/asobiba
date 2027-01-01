@@ -20,7 +20,7 @@ const stageText = (boost) => Object.entries(boost).map(([k, n]) => `${STAGE_NAME
 // 追加効果（なければ空）。user は技を使うポケモン（分かるときだけ渡す。特性で確率が変わる）
 export function effectText(moveId, user) {
     const move = MOVES[moveId];
-    if (move.boost) return `自分の${stageText(move.boost)}（毎ターン1ずつ戻る）`;
+    if (move.boost) return `自分の${stageText(move.boost)}（毎ターン1ずつ戻る。使ったフェイズは、下がった分も戻らない）`;
     if (move.heal) return 'HPを半分回復';
     if (move.protect) return '次の自分の番まで技を受けない（続けて使えない）';
     if (move.status) return `相手を${STATUSES[move.status].name}にする`;
@@ -48,7 +48,7 @@ export function forecastText(moveId, f, user) {
     if (MOVES[moveId].cat === 'st') return f.blocked ? [f.blocked] : [`命中${f.acc}%`, effectText(moveId)];
     const ko = f.ko === 'sure' ? '当たればたおせる' : f.ko === 'maybe' ? '乱数しだいでたおせる' : 'たおせない';
     const first = [`予想 ${f.low}〜${f.high}`, `命中${f.acc}%`, effLabel(f.eff), ...(f.stab ? ['タイプ一致'] : [])].join('・');
-    const effect = EFFECTS[moveId]?.sure ? '' : effectText(moveId, user);
+    const effect = EFFECTS[moveId]?.sure || f.extra === false ? '' : effectText(moveId, user);
     return [first, [ko, effect, ...(f.tags?.length ? [`${f.tags.join('・')}こみ`] : [])].filter(Boolean).join('・')];
 }
 

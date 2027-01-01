@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
 import { SPECIES } from '../public/js/data.js';
 import { forecast, dist, planTactics } from '../public/js/rules.js';
+import { ROLL_TOP } from '../public/js/damage.js';
+import { strike } from '../public/js/traits.js';
 import { forecastText, effectText } from '../public/js/describe.js';
 import { effectChance } from '../public/js/traits.js';
 import { createGameView, planAttack, rivalAttacks } from '../public/js/game-view.js';
@@ -75,6 +77,41 @@ describe('版6の戦術ルール', () => {
 
     it('ばけのかわは、はがしにいく', () => {
         expect(plan(6, 'mimikyu').move === null).toBe(false);
+    });
+});
+
+describe('見込みと説明は、実際の動きに合わせる', () => {
+    it('能力を上げたフェイズは、下がった能力も戻らない', () => {
+        const game = duel('excadrill', null, 'blastoise');
+        const u = game.sides[0].units[0];
+        u.stages.def = -1;
+        const move = u.moves.indexOf('swordsdance');
+        expect(game.applyCommand(0, { type: 'act', unit: 0, to: { x: u.x, y: u.y }, move, target: null }), game.lastError).toBe(true);
+        expect(u.stages).toMatchObject({ atk: 2, def: -1 });
+        expect(effectText('swordsdance')).toContain('下がった分も戻らない');
+    });
+
+    it('起きない追加効果は、見込みに出さない', () => {
+        const game = duel('charizard', ['flamethrower', 'airslash', 'fireblast', 'roost'], 'arcanine');
+        const text = () => forecastText('flamethrower', forecast(game, 0, 0, 0, 0))[1];
+        expect(text()).not.toContain('やけど');
+        game.sides[1].units[0].types = ['normal'];
+        expect(text()).toContain('10%でやけど');
+        game.sides[1].units[0].status = 'par';
+        expect(text()).not.toContain('やけど');
+    });
+
+    it('予想の上限は、実際に出る最大', () => {
+        const game = duel('pikachu', ['irontail', 'thunderbolt', 'thunder', 'thunderwave'], 'golem');
+        const [u] = game.sides[0].units;
+        const [t] = game.sides[1].units;
+        u.ability = t.ability = null;
+        t.hp = t.maxHp - 1;
+        const f = forecast(game, 0, 0, 0, 0);
+        expect(f.high).toBe(strike(game, 0, u, t, 'irontail', ROLL_TOP).damage);
+        expect(f.high).toBe(strike(game, 0, u, t, 'irontail', 1).damage - 1);
+        t.hp = f.high + 1;
+        expect(forecast(game, 0, 0, 0, 0).ko).toBe(null);
     });
 });
 
