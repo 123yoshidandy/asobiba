@@ -499,6 +499,8 @@ function fitLayout(view) {
 
 // ===== 入力 =====
 
+const CONFIRM_GUARD_MS = 450; // 確かめに替わった直後の、指やマウスの押し直しは受け付けない（キーボードと読み上げは通す）
+
 function onPlayClick(event) {
     const view = app.view;
     if (!view || !app.controller) return;
@@ -507,9 +509,13 @@ function onPlayClick(event) {
     if (!myTurn(view)) return;
     const sel = app.selection;
     if ((action === 'play' || action === 'discard') && sel) {
-        if (app.armed === action) return app.controller.send({ type: action, order: sel.order });
+        if (app.armed === action) {
+            if (event.detail > 0 && performance.now() < app.guardUntil) return;
+            return app.controller.send({ type: action, order: sel.order });
+        }
         music.play('select');
         app.armed = action;
+        app.guardUntil = performance.now() + CONFIRM_GUARD_MS;
         return render(view);
     }
     if ((action === 'clue-color' || action === 'clue-rank') && sel) {
