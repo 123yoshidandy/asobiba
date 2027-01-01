@@ -46,10 +46,17 @@ function viewRandom(view) {
     return createRandom(viewSeed(view));
 }
 
+// 札の組ごとに変わらない値は、1回だけ作る（試し打ちで何度も引く。[通常, 追加の役] の順）
+const DECK_COUNTS = [false, true].map(premium => {
+    const counts = (premium ? ALL_CARDS : CARDS).map(() => 0);
+    deckCards(premium).forEach(c => { counts[c.value] = c.count; });
+    return counts;
+});
+const GUESSES = [false, true].map(premium => [GUARD, BISHOP].map(card => guessNumbers(card, premium)));
+
 // 見えていないカードの枚数（札の id ごと）
 export function unseenCounts(view) {
-    const counts = (view.premium ? ALL_CARDS : CARDS).map(() => 0);
-    deckCards(view.premium).forEach(c => { counts[c.value] = c.count; });
+    const counts = [...DECK_COUNTS[view.premium ? 1 : 0]];
     const take = v => { counts[v] = Math.max(0, counts[v] - 1); };
     view.hand.forEach(take);
     view.faceUp.forEach(take);
@@ -93,18 +100,43 @@ export function scoreCandidates(view, cfg = LEVELS.normal, random = viewRandom(v
     const alive = view.players.filter(p => !p.out);
     const eliminateValue = alive.length === 2 ? 1.6 : 1.0; // 2 人なら脱落させればラウンドの勝ち
     const num = card => numberOf(card, view.premium);
-    // 分布から、数が条件に合う確率を足す
-    const chance = (d, test) => d.reduce((s, p, v) => s + (p > 0 && test(num(v), v) ? p : 0), 0);
-    const expectedNumber = d => d.reduce((s, p, v) => s + (p > 0 ? p * num(v) : 0), 0);
+    // 分布から、数が mine より小さい・大きい確率を足す
+    const chanceBelow = (d, mine) => {
+        let sum = 0;
+        for (let v = 0; v < d.length; v++) if (d[v] > 0 && num(v) < mine) sum += d[v];
+        return sum;
+    };
+    const chanceAbove = (d, mine) => {
+        let sum = 0;
+        for (let v = 0; v < d.length; v++) if (d[v] > 0 && num(v) > mine) sum += d[v];
+        return sum;
+    };
+    const expectedNumber = d => {
+        let sum = 0;
+        for (let v = 0; v < d.length; v++) if (d[v] > 0) sum += d[v] * num(v);
+        return sum;
+    };
+    // 言える数のうち、いちばんありそうなもの（数ごとの確率は、分布を1回回って足す）
+    const byNumber = [];
     const bestNumber = (card, d) => {
+        byNumber.length = 0;
+        for (let v = 0; v < d.length; v++) {
+            if (!(d[v] > 0) || (card === GUARD && v === ASSASSIN)) continue;
+            const n = num(v);
+            byNumber[n] = (byNumber[n] ?? 0) + d[v];
+        }
+        const guesses = GUESSES[view.premium ? 1 : 0][card === GUARD ? 0 : 1];
         let best = null;
-        guessNumbers(card, view.premium).forEach(n => {
-            const p = chance(d, (x, v) => x === n && !(card === GUARD && v === ASSASSIN));
+        for (const n of guesses) {
+            const p = byNumber[n] ?? 0;
             if (!best || p > best.p) best = { n, p };
-        });
+        }
         return best;
     };
-    const dists = Object.fromEntries(view.players.map(p => [p.id, handDistribution(view, p, counts, random() < cfg.forget)]));
+    // 手札を忘れるかの乱数は全員の分を先に引き、分布は選ぶ相手の分だけ作る
+    const forgets = view.players.map(() => random() < cfg.forget);
+    const dists = [];
+    const distOf = seat => (dists[seat] ??= handDistribution(view, view.players[seat], counts, forgets[seat]));
     // 道化などで見られたのは、前から持っている方（手札の先頭）
     const exposedOld = view.exposedTo.length > 0;
     const candidates = [];
@@ -139,14 +171,14 @@ export function scoreCandidates(view, cfg = LEVELS.normal, random = viewRandom(v
                 let value = keep + 0.15 * unknown;
                 if (card === CARDINAL && pair.includes(me)) {
                     const other = pair.find(s => s !== me);
-                    value = keepValue(expectedNumber(dists[other]), view, true) - 0.05;
+                    value = keepValue(expectedNumber(distOf(other)), view, true) - 0.05;
                 }
                 push(command, value);
             });
             return;
         }
         targets.forEach(target => {
-            const d = dists[target];
+            const d = distOf(target);
             if (card === GUARD) {
                 // 兵士以外で、一番ありそうな数を言う
                 const guess = bestNumber(card, d);
@@ -158,8 +190,8 @@ export function scoreCandidates(view, cfg = LEVELS.normal, random = viewRandom(v
                 push({ ...base, target }, keep + (view.players[target].known === null ? 0.22 : 0));
             } else if (card === BARON || card === DOWAGER) {
                 const mine = num(remaining);
-                const lower = chance(d, x => x < mine);
-                const higher = chance(d, x => x > mine);
+                const lower = chanceBelow(d, mine);
+                const higher = chanceAbove(d, mine);
                 const [win, lose] = card === BARON ? [lower, higher] : [higher, lower];
                 push({ ...base, target }, keep + win * eliminateValue - lose * 1.3);
             } else if (card === PRINCE) {
