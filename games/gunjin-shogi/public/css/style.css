@@ -303,3 +303,10 @@ dialog h2:focus-visible { outline: none; }
     #screen-game .info-row, #screen-game .rv-row, #screen-game .setup-actions { grid-column: 2; min-width: 0; }
     #screen-game .setup-actions { align-self: start; }
 }
+
+/* 小さい縦画面（320x568）：帯のボタンを詰めて、案内を1行で読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .bar { gap: 2px; }
+    .bar .icon-btn { width: 32px; padding: 0; }
+    .status { gap: 4px; padding-left: 0; font-size: 13px; }
+}
