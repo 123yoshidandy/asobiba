@@ -255,3 +255,25 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     #screen-game .topbar > .icons { margin-left: auto; gap: 2px; }
     #screen-game .topbar .icon-btn { width: 32px; min-width: 32px; }
 }
+
+/* 横向き：建物を左に大きく置き、仲間・行動の選び・下の欄は右の列へ */
+@media (orientation: landscape) and (max-height: 500px) {
+    #app:has(> #screen-game:not([hidden])) { max-width: 932px; }
+    .game:not([hidden]) {
+        display: grid;
+        grid-template-columns: min(calc((100dvh - 54px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) * 1.25), 55vw) minmax(0, 1fr);
+        grid-template-rows: 40px auto minmax(0, 1fr) auto;
+        column-gap: 6px;
+    }
+    .game > * { min-width: 0; min-height: 0; }
+    .game > .topbar { grid-column: 1 / -1; grid-row: 1; }
+    .game > .board-wrap { grid-column: 1; grid-row: 2 / -1; }
+    .game > .team { grid-column: 2; grid-row: 2; flex-wrap: wrap; height: auto; overflow: visible; }
+    .game > .options { grid-column: 2; grid-row: 3; flex-wrap: wrap; align-content: flex-start; height: auto; overflow-y: auto; touch-action: pan-y; }
+    .game .options .opt { height: 44px; }
+    .game > .bar { grid-column: 2; grid-row: 4; flex-wrap: wrap; height: auto; justify-content: flex-end; }
+    .game .bar .turn-text { flex: 1 0 100%; }
+    .game .bar .icon-btn { width: 44px; height: 44px; }
+    .game .bar .btn.small { height: 44px; }
+    .toast { left: auto; right: 8px; bottom: calc(112px + env(safe-area-inset-bottom)); transform: none; max-width: 40vw; }
+}
