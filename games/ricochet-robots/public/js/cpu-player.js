@@ -40,10 +40,13 @@ export const LEVEL_NAMES = { easy: 'やさしい', normal: 'ふつう', strong: 
 const plans = new Map();
 const PLAN_LIMIT = 100;
 
+// CPU が最短手を探すときに試す局面の数の上限。手元の端末で待たせないよう、ヒントや1人の練習（solver.js の既定）より少なくする
+export const CPU_BUDGET = 1_800_000;
+
 // 今の目標の最短の手順（目標を見せたときのロボットの位置から）
-export function solveRound(game) {
+export function solveRound(game, options) {
     const round = game.round;
-    return solve(game.board.walls, round.startRobots, round.target, round.cell);
+    return solve(game.board.walls, round.startRobots, round.target, round.cell, options);
 }
 
 // CPU の計画：{ solution, steps: [{ at, count }], passAt }
@@ -55,7 +58,7 @@ export function cpuPlan(game, seat) {
     const level = CPU_LEVELS[levelKey];
     const random = createRandom(mixSeed(game.options.seed, round.number, round.target, seat + 1, LEVEL_KEYS.indexOf(levelKey)));
     const between = ([low, high]) => low + (high - low) * random();
-    const solution = solveRound(game);
+    const solution = solveRound(game, { budget: CPU_BUDGET });
     let plan;
     if (!solution || solution.count > level.giveUp || random() < level.miss) {
         plan = { solution, steps: [], passAt: Math.round(round.revealAt + between(level.giveUpAfter)) };

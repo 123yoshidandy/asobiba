@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Game, { RESULT_MS } from '../public/js/game.js';
-import { cpuPlan, runDue, nextEvent } from '../public/js/cpu-player.js';
+import { cpuPlan, runDue, nextEvent, solveRound, CPU_BUDGET } from '../public/js/cpu-player.js';
+import { DEFAULT_BUDGET } from '../public/js/solver.js';
 import { normalizeLevel, LEVEL_KEYS } from '../public/js/game.js';
 
 const cpuGame = (level, seed = 5) => new Game([{ name: 'A' }, { name: 'C', isCPU: true }], { seed, targets: 5, level, startAt: 0 });
@@ -17,6 +18,15 @@ describe('CPU', () => {
         const b = cpuGame('normal');
         expect(cpuPlan(a, 1).steps).toEqual(cpuPlan(b, 1).steps);
         expect(a.deck).toEqual(b.deck);
+    });
+
+    it('CPU は、ヒントより少ない局面の数で最短の手順を探す', () => {
+        expect(CPU_BUDGET).toBeLessThan(DEFAULT_BUDGET);
+        const game = cpuGame('strong');
+        expect(cpuPlan(game, 1).solution).toEqual(solveRound(game, { budget: CPU_BUDGET }));
+        // 打ち切りが足りなければ解けない。そのあとも、前に見つけた答えを使い回せる
+        expect(solveRound(game, { budget: 1 })).toBeNull();
+        expect(solveRound(game)).toBe(cpuPlan(game, 1).solution);
     });
 
     it('強いほど早く、最短を見つけやすい（多くの目標で比べる）', () => {
