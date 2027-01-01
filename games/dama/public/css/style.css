@@ -299,3 +299,8 @@ dialog.sheet.small { width: min(340px, calc(100% - 20px)); }
     .bar:has(> #home) { flex-wrap: wrap; justify-content: flex-end; gap: 2px; height: auto; }
     .bar:has(> #home) > .icon-btn { flex: none; width: 32px; min-width: 32px; }
 }
+
+/* 高さの低い横持ち（568x320）：番の案内は2行まで折り返す。1行のときも2行分の高さを取り、欄が動かないようにする */
+@media (orientation: landscape) and (max-height: 340px) {
+    .status { white-space: pre-line; height: 3em; min-height: 3em; text-overflow: clip; }
+}
