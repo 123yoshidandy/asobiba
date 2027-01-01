@@ -389,3 +389,8 @@ dialog h2:focus-visible { outline: none; }
     .goal-pips { gap: 3px; }
     .goal-pips i { width: 11px; }
 }
+
+/* 高さの低い横持ち（568x320）の知らせ：盤に重ねず、右の列の案内の所に出す */
+@media (orientation: landscape) and (max-height: 340px) {
+    .toast { top: 106px !important; bottom: auto !important; left: 78%; max-width: 40vw; }
+}
