@@ -31,6 +31,8 @@ export const PLAYOUTS = {
     normal: { 9: 2000, 13: 1500, 19: 1500 },
     strong: { 9: 7000, 13: 5000, 19: 4000 }
 };
+// オンラインのペア碁は、人の番になるまで CPU の手を続けて計算するので、つよいの試し打ちを減らす（ふつうより多いまま）
+export const ONLINE_PAIR_PLAYOUTS = { ...PLAYOUTS, strong: { 9: 5000, 13: 2600, 19: 2000 } };
 // やさしいが、無作為ではなく読んで指す割合
 const EASY_SENSIBLE = 0.12;
 // 旧い強さの id（保存した設定・遊びかけの対局・部屋の保存）を今の3段階に読み替える。知らない id は ふつう
@@ -68,9 +70,11 @@ const thinkMs = (view) => {
     return budget === null ? MAX_MS : Math.max(10, Math.min(MAX_MS, Math.floor(budget * THINK_SHARE)));
 };
 
-export function think(view, level = 'normal') {
+// online：オンライン対戦のサーバーから呼ぶとき
+export function think(view, level = 'normal', { online = false } = {}) {
     const size = view.size;
-    const playouts = PLAYOUTS[normalizeLevel(level)][size];
+    const table = online && view.options.pair ? ONLINE_PAIR_PLAYOUTS : PLAYOUTS;
+    const playouts = table[normalizeLevel(level)][size];
     const late = view.moveNumber >= size * size * 0.45;
     return search({
         board: view.board, size, toPlay: view.toPlay, ko: view.ko, komi: view.options.komi, placed: view.placed,
@@ -154,7 +158,7 @@ function decidePhantom(view, level) {
     return best === null ? anywhere() : { type: 'move', sq: best };
 }
 
-export function decide(view, level = 'normal') {
+export function decide(view, level = 'normal', { online = false } = {}) {
     level = normalizeLevel(level);
     if (view.over) return null;
     if (view.phase === 'scoring') return view.agreed[view.you] ? null : { type: 'confirm' };
@@ -175,7 +179,7 @@ export function decide(view, level = 'normal') {
         const sq = randomMove(view);
         return sq === null ? { type: 'pass' } : { type: 'move', sq };
     }
-    const result = think(view, level);
+    const result = think(view, level, { online });
     const humanMate = view.pair && view.pair.members[view.you].some(member => !member.isCPU);
     if (!capture && !humanMate && RESIGN_LEVELS.includes(level) && view.moveNumber > size * size * 0.4 && result.winrate < RESIGN_RATE) return { type: 'resign' };
     if (result.move < 0) return { type: 'pass' };
@@ -191,14 +195,14 @@ export function decide(view, level = 'normal') {
 // CPU の番なら1つ進める。進めたら true
 // elapsed：持ち時間があるとき、この手番に CPU がかけた時間（考える前までの分。考えた時間は足して記録する）
 // 時間を使い切っていたら、時間切れで終える（死に石を決める段階は時計が止まっている）
-export function runCpuStep(game, { elapsed = 0 } = {}) {
+export function runCpuStep(game, { elapsed = 0, online = false } = {}) {
     const seat = cpuSeat(game);
     if (seat === undefined) return false;
     const view = createGameView(game, seat);
     const started = Date.now();
     let command = null;
     try {
-        command = decide(view, game.players[seat].cpuLevel ?? 'normal');
+        command = decide(view, game.players[seat].cpuLevel ?? 'normal', { online });
     } catch (error) {
         console.error(error);
     }

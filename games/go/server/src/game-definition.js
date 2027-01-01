@@ -139,7 +139,7 @@ export default {
         // 考えた時間も CPU の時計で使い、人の手番はそのあとから数える
         step: (game, { now = 0 } = {}) => {
             const started = Date.now();
-            const moved = runCpuStep(game, { elapsed: now - (game.turnStartedAt ?? now) });
+            const moved = runCpuStep(game, { elapsed: now - (game.turnStartedAt ?? now), online: true });
             game.turnStartedAt = now + (Date.now() - started);
             return moved;
         },
