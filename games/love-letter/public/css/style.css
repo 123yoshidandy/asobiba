@@ -423,3 +423,11 @@ button.link { border: none; background: none; color: var(--muted); text-decorati
 .choices[data-many] .chip { max-width: 7em; padding: 4px 9px; font-size: 12px; }
 .guess-item > b { font-size: 20px; }
 .mark .shield-icon { width: 14px; height: 14px; stroke: #fff; }
+
+/* 小さい縦画面（320x568）：帯のボタンを詰めて、案内を1行で読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar { gap: 2px; }
+    .topbar .icon-button { width: 32px; }
+    .round-info { font-size: 13px; }
+    .round-info small { font-size: 11px; }
+}
