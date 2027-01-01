@@ -522,3 +522,11 @@ dialog h2:focus-visible { outline: none; }
 /* たずねる相手のボタンは、長い名前のほうを縮めて、全員分を画面の中に収める */
 .actions [data-target] { flex: 0 1 auto; min-width: 0; padding: 0 6px; }
 .actions [data-target] .bn { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+
+/* 高さの低い横持ち（568x320）の相手の欄：枚数は折らない。横に入らない字は下の行へ送る */
+@media (orientation: landscape) and (max-height: 340px) {
+    .seat { padding-left: 5px; padding-right: 5px; }
+    .s-info { flex-wrap: wrap; height: auto; min-height: 20px; column-gap: 3px; }
+    .s-info .mini-back { display: none; }
+    .s-info > span { white-space: nowrap; }
+}
