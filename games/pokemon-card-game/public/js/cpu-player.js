@@ -51,7 +51,7 @@ const ROLLOUT_CANDIDATES = 12; // 進めて比べる候補の数
 export const CPU_STYLES = Object.freeze({
     easy: Object.freeze({ tuning: DEFAULT_TUNING, easy: true }),
     normal: Object.freeze({ tuning: DEFAULT_TUNING, easy: false }),
-    strong: Object.freeze({ tuning: Object.freeze({ ...DEFAULT_TUNING, rollout: 4, keep: 3, sims: 24, z: 1, guard: 2000 }), easy: false })
+    strong: Object.freeze({ tuning: Object.freeze({ ...DEFAULT_TUNING, rollout: 3, keep: 2, sims: 16, z: 1, guard: 2000 }), easy: false })
 });
 const EASY_USUAL = 0.15;  // やさしい：手番の操作で、ふつうの手を選ぶ割合
 const EASY_FINISH = 0.3;  // やさしい：残りの準備をやめて、ワザか番を終えるに進む割合
