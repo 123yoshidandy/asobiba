@@ -119,7 +119,7 @@ export const ABILITY_EFFECTS = {
                     game.promptCards({
                         player,
                         cards: energies,
-                        min: 0,
+                        min: game.followsCardPickup ? 1 : 0,
                         max,
                         title: 'このポケモンにつける基本エネルギーを選ぶ（4枚まで）',
                         purpose: 'energy-retrieval',
@@ -152,7 +152,7 @@ export const ABILITY_EFFECTS = {
             game.promptCards({
                 player,
                 cards: items,
-                min: 0,
+                min: Math.min(game.followsCardPickup ? 1 : 0, max),
                 max,
                 title: '手札に加えるグッズを選ぶ（2枚まで）',
                 purpose: 'discard-to-hand',
@@ -214,7 +214,7 @@ export const ABILITY_EFFECTS = {
             game.promptCards({
                 player,
                 cards: energies,
-                min: 0,
+                min: Math.min(game.followsCardPickup ? 1 : 0, n),
                 max: n,
                 title: 'つける水エネルギーを選ぶ（3枚まで）',
                 purpose: 'energy-retrieval',
@@ -264,7 +264,7 @@ export const ABILITY_EFFECTS = {
                 game.promptCards({
                     player,
                     cards,
-                    min: 0,
+                    min: game.followsCardPickup ? 1 : 0,
                     max: Math.min(2, cards.length),
                     title: '手札に加えるカードをトラッシュから選ぶ（2枚まで）',
                     purpose: 'search-card',
@@ -288,7 +288,7 @@ export const ABILITY_EFFECTS = {
             game.promptCards({
                 player,
                 cards,
-                min: 0,
+                min: game.followsCardPickup ? 1 : 0,
                 max: n,
                 title: 'ベンチに出すポケモンをトラッシュから選ぶ（2枚まで）',
                 purpose: 'bench-pokemon',

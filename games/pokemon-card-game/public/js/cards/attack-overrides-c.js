@@ -213,7 +213,7 @@ const search = (ctx, filter, max, title, done, purpose = 'search-card') =>
 // トラッシュから条件に合うカードを max 枚まで選ぶ
 function fromDiscard(ctx, filter, max, title, done, purpose = 'search-card') {
     const { game, player } = ctx;
-    pickCards(ctx, player.discard.filter(inst => filter(game.cardOf(inst)) && !game.isDiscardLocked(inst)), { max, title, purpose }, done);
+    pickCards(ctx, player.discard.filter(inst => filter(game.cardOf(inst)) && !game.isDiscardLocked(inst)), { min: game.followsCardPickup ? 1 : 0, max, title, purpose }, done);
 }
 
 function toHandFromDiscard(ctx, filter, max, title) {
@@ -465,7 +465,7 @@ export const TEXT_ATTACKS = {
         after: ctx => {
             const { game, player } = ctx;
             const candidates = player.discard.filter(inst => ['なぞの化石', 'めずらしい化石'].includes(game.cardName(inst)));
-            pickCards(ctx, candidates, { max: 4, title: '山札にもどす化石を選ぶ' }, selected => {
+            pickCards(ctx, candidates, { min: game.followsCardPickup ? 1 : 0, max: 4, title: '山札にもどす化石を選ぶ' }, selected => {
                 selected.forEach(inst => game.moveCard(player.discard, player.deck, inst));
                 if (selected.length) {
                     game.log(`山札にもどしたカード：${namesOf(game, selected)}`);

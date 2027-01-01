@@ -827,7 +827,7 @@ export const ABILITY_EFFECTS = {
             game.promptCards({
                 player,
                 cards: candidates,
-                min: 0,
+                min: Math.min(game.followsCardPickup ? 1 : 0, candidates.length),
                 max: Math.min(2, candidates.length),
                 title: '手札に加える「ペパーのサンドウィッチ」を2枚まで選ぶ',
                 purpose: 'discard-to-hand',

@@ -82,6 +82,22 @@ const searchToHand = (game, player, filter, max, title, reveal = true) =>
 function attachEach(game, player, cards, filter = () => true, fromHand = false) {
     if (cards.length) game.attachAnyWay(player, cards, filter, 'attach-energy-target', { fromHand });
 }
+// names の名前のカードを、それぞれ1枚まで、順に選んで手札に加える（版8から：合わせて1枚は選ぶ）
+function takeOneEach(game, player, names, taken = 0) {
+    const [name, ...rest] = names;
+    if (!name) return;
+    const has = wanted => player.discard.some(inst => named(game.cardName(inst), wanted) && !game.isDiscardLocked(inst));
+    const next = count => takeOneEach(game, player, rest, count);
+    if (!has(name)) {
+        next(taken);
+        return;
+    }
+    const least = game.followsCardPickup && taken === 0 && !rest.some(has) ? 1 : 0;
+    takeFrom(game, player, 'discard', card => named(card.name, name), 1, cards => {
+        game.addToHand(player, cards, { reveal: true });
+        game.runNext(() => next(taken + cards.length));
+    }, least);
+}
 // エネルギーをまとめて1匹へ
 function attachToOne(game, player, cards, targets, fromHand = false) {
     if (!cards.length || !targets.length) return;
@@ -567,7 +583,7 @@ evolveForm('次の相手の番の終わりまで、このポケモンは、相�
 }));
 evolveForm('自分のトラッシュから「ポケモンのどうぐ」を(\\d+)枚まで選び、相手に見せて、手札に加える。', m => onEvolve(
     (game, player) => hasCard(game, player.discard, isTool),
-    (game, player) => takeFrom(game, player, 'discard', isTool, Number(m[1]), cards => game.addToHand(player, cards, { reveal: true }))));
+    (game, player) => takeFrom(game, player, 'discard', isTool, Number(m[1]), cards => game.addToHand(player, cards, { reveal: true }), game.followsCardPickup ? 1 : 0)));
 evolveForm('自分の山札からサポートを(\\d+)枚まで選び、相手に見せて、手札に加える。そして山札を切る。', m => onEvolve(
     (game, player) => player.deck.length > 0, (game, player) => searchToHand(game, player, isSupporter, Number(m[1]), '手札に加えるサポートを選ぶ')));
 evolveForm('自分の山札から「ポケモンのどうぐ」を(\\d+)枚まで選び、相手に見せて、手札に加える。そして山札を切る。', m => onEvolve(
@@ -646,8 +662,7 @@ benchForm('相手のバトルポケモンについている特殊エネルギー
     }));
 benchForm('自分のトラッシュから「(.+?)」と「(.+?)」をそれぞれ1枚まで選び、相手に見せて、手札に加える。', m => onBenchPlay(
     (game, player) => player.discard.some(inst => [m[1], m[2]].includes(game.cardName(inst))),
-    (game, player) => game.runNext(...[m[1], m[2]].map(name => () => takeFrom(game, player, 'discard', card => named(card.name, name), 1,
-        cards => game.addToHand(player, cards, { reveal: true }))))));
+    (game, player) => takeOneEach(game, player, [m[1], m[2]])));
 benchForm('自分の山札から「(.+)」を(\\d+)枚まで選び、相手に見せて、手札に加える。そして山札を切る。', m => onBenchPlay(
     (game, player) => player.deck.length > 0, (game, player) => searchToHand(game, player, card => named(card.name, m[1]), Number(m[2]), '手札に加えるカードを選ぶ')));
 
@@ -778,7 +793,7 @@ form(/^このポケモンがバトル場にいるなら、自分の番に1回使
     (game, player) => searchToHand(game, player, card => isBasicEnergy(card, m[1] && TYPES[m[1]]), Number(m[2]), '手札に加えるエネルギーを選ぶ')));
 onceForm('自分のトラッシュから「(.+)」を(\\d+)枚まで選び、相手に見せて、手札に加える。', m => activated(
     (game, player) => player.discard.some(inst => named(game.cardName(inst), m[1])),
-    (game, player) => takeFrom(game, player, 'discard', card => named(card.name, m[1]), Number(m[2]), cards => game.addToHand(player, cards, { reveal: true }))));
+    (game, player) => takeFrom(game, player, 'discard', card => named(card.name, m[1]), Number(m[2]), cards => game.addToHand(player, cards, { reveal: true }), game.followsCardPickup ? 1 : 0)));
 form(/^このポケモンがバトル場にいるなら、自分の番に1回使える。自分の山札を上から(\d+)枚見る。その中からグッズを1枚選び、相手に見せて、手札に加える。残りのカードは山札にもどして切る。$/, m => activated(
     (game, player, pokemon) => player.active === pokemon && player.deck.length > 0,
     (game, player) => {
@@ -824,7 +839,7 @@ form(/^自分の場に((?:「[^」]+」)+)がいるなら、自分の番に1回�
     const names = m[1].match(/[^「」]+/g);
     return activated(
         (game, player) => names.every(name => has(game, player, name)) && hasCard(game, player.discard, isEnergy),
-        (game, player) => takeFrom(game, player, 'discard', isEnergy, Number(m[2]), cards => attachToOne(game, player, cards, game.inPlay(player))));
+        (game, player) => takeFrom(game, player, 'discard', isEnergy, Number(m[2]), cards => attachToOne(game, player, cards, game.inPlay(player)), game.followsCardPickup ? 1 : 0));
 });
 form(/^自分の番に1回使えて、使ったなら、番は終わる。自分のトラッシュから「?基本(\[[GRWLPFDM]\])?エネルギー」?を(\d+)枚まで選び、自分の(\[[GRWLPFDM]\])?タイプのたねポケモンに好きなようにつける。$/, m => {
     // タイプの記号が抜けた版は、書かない
@@ -837,7 +852,7 @@ form(/^自分の番に1回使えて、使ったなら、番は終わる。自分
             takeFrom(game, player, 'discard', energy, Number(m[2]), cards => {
                 attachEach(game, player, cards, target(game));
                 game.runNext(() => game.endTurnByEffect(player));
-            });
+            }, game.followsCardPickup ? 1 : 0);
         },
         // ワザを使えなくなるので、今のバトルポケモンがワザを使えないときだけ
         { cpuWants: (game, player) => !top(game, player.active).attacks.some(a => game.canPayCost(player.active, game.attackCost(player.active, a))) });
@@ -941,7 +956,7 @@ onceForm('コインを1回投げオモテなら、自分のトラッシュから
     (game, player, pokemon) => hasCard(game, player.discard, card => isBasicEnergy(card)) || pokemon.energies.length > 0,
     (game, player, pokemon) => {
         if (game.flipCoin()) {
-            takeFrom(game, player, 'discard', card => isBasicEnergy(card), Number(m[1]), cards => cards.forEach(inst => game.attachFromOutside(pokemon, inst)));
+            takeFrom(game, player, 'discard', card => isBasicEnergy(card), Number(m[1]), cards => cards.forEach(inst => game.attachFromOutside(pokemon, inst)), game.followsCardPickup ? 1 : 0);
             return;
         }
         chooseCards(game, player, {

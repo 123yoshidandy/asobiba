@@ -362,7 +362,7 @@ export const TEXT_ABILITIES = {
         use: (game, player) => {
             const opponent = game.opponentOf(player);
             const energies = opponent.discard.filter(inst => game.cardOf(inst).kind === 'energy' && !game.isDiscardLocked(inst));
-            pickCards(game, player, energies, { max: 3, title: '相手のポケモンにつけるエネルギーを選ぶ' }, selected => {
+            pickCards(game, player, energies, { min: game.followsCardPickup ? 1 : 0, max: 3, title: '相手のポケモンにつけるエネルギーを選ぶ' }, selected => {
                 game.runNext(...selected.map(inst => () => {
                     const targets = game.inPlay(opponent).filter(pokemon => game.canAffect(pokemon, 'energy'));
                     pickPokemon(game, player, targets, { title: `${game.cardName(inst)}をつける相手のポケモンを選ぶ`, purpose: 'move-energy-target' }, target => {

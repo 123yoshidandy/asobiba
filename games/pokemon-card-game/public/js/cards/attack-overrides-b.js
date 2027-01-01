@@ -228,7 +228,7 @@ function benchFromDiscard(game, player, filter, max) {
     game.promptCards({
         player,
         cards: candidates,
-        min: 0,
+        min: game.followsCardPickup ? 1 : 0,
         max: n,
         title: 'トラッシュからベンチに出すポケモンを選ぶ',
         purpose: 'bench-basic',
@@ -633,7 +633,7 @@ export const ATTACK_OVERRIDES = {
             game.promptCards({
                 player,
                 cards,
-                min: 0,
+                min: game.followsCardPickup ? 1 : 0,
                 max: n,
                 title: `トラッシュから手札に加えるカードを${n}枚まで選ぶ`,
                 purpose: 'search-card',
@@ -1840,7 +1840,7 @@ export const ATTACK_OVERRIDES = {
             game.promptCards({
                 player,
                 cards: energies,
-                min: 0,
+                min: game.followsCardPickup ? 1 : 0,
                 max: n,
                 title: '相手のトラッシュから、相手のポケモンにつけるエネルギーを3枚まで選ぶ',
                 purpose: 'opponent-energy-from-discard',

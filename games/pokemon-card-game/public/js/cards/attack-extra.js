@@ -488,8 +488,10 @@ rule(/^(のぞむなら、)?自分の(手札|トラッシュ)から(.+?)を(\d+)
         if (!targets(ctx).length) return;
         const zone = fromHand ? player.hand : player.discard;
         const max = Number(m[4]);
+        // 版8から：トラッシュから「まで」選ぶなら、1枚以上（手札からは、0枚でもよい）
         chooseCards(ctx, {
-            cards: cardsOf(ctx, zone, filter(ctx.game)), min: m[1] || m[5] ? 0 : max, max, title: 'つけるエネルギーを選ぶ', purpose: 'attach-energy', hints: { energyTargets: targets(ctx) },
+            cards: cardsOf(ctx, zone, filter(ctx.game)),
+            min: m[1] ? 0 : m[5] ? (!fromHand && game.followsCardPickup ? 1 : 0) : max, max, title: 'つけるエネルギーを選ぶ', purpose: 'attach-energy', hints: { energyTargets: targets(ctx) },
             done: selected => {
                 selected.forEach(inst => game.removeCard(zone, inst));
                 // 版5からは、つけたときに「手札からつけた」効果を働かせる（選んでつける場合は、選んだ後になるため）
@@ -574,7 +576,7 @@ rule(/^このポケモンについている基本エネルギーを1個選び、
 rule(new RegExp(`^自分のトラッシュから${T}エネルギーを(\\d+)枚まで選び、相手に見せて、山札にもどして切る$`), m => after(ctx => {
     const { game, player } = ctx;
     chooseCards(ctx, {
-        cards: cardsOf(ctx, player.discard, card => isBasicEnergy(card, TYPES[m[1]])), min: 0, max: Number(m[2]), title: '山札にもどすエネルギーを選ぶ', purpose: 'recover',
+        cards: cardsOf(ctx, player.discard, card => isBasicEnergy(card, TYPES[m[1]])), min: game.followsCardPickup ? 1 : 0, max: Number(m[2]), title: '山札にもどすエネルギーを選ぶ', purpose: 'recover',
         done: selected => {
             if (selected.length) game.log(`山札にもどしたカード：${selected.map(inst => game.cardName(inst)).join('・')}`);
             selected.forEach(inst => game.moveCard(player.discard, player.deck, inst));
@@ -585,7 +587,7 @@ rule(new RegExp(`^自分のトラッシュから${T}エネルギーを(\\d+)枚�
 rule(/^自分のトラッシュからエネルギーを(\d+)枚まで選び、相手に見せて、山札にもどして切る$/, m => after(ctx => {
     const { game, player } = ctx;
     chooseCards(ctx, {
-        cards: cardsOf(ctx, player.discard, card => card.kind === 'energy'), min: 0, max: Number(m[1]), title: '山札にもどすエネルギーを選ぶ', purpose: 'recover',
+        cards: cardsOf(ctx, player.discard, card => card.kind === 'energy'), min: game.followsCardPickup ? 1 : 0, max: Number(m[1]), title: '山札にもどすエネルギーを選ぶ', purpose: 'recover',
         done: selected => {
             if (selected.length) game.log(`山札にもどしたカード：${selected.map(inst => game.cardName(inst)).join('・')}`);
             selected.forEach(inst => game.moveCard(player.discard, player.deck, inst));

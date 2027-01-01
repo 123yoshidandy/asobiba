@@ -51,7 +51,8 @@ const newTurnState = () => ({
 // 5：カードの文との照合で見つかった直し（追加のサイド・特殊状態の回復・自分のベンチへのダメージ・エネルギーの数え方など。followsCardReview で分ける）
 // 6：特殊状態の名前の取り出し方・タイカイデンex のワザ・れんげきエネルギーのタイプ・確認の答え方（followsCardRecheck で分ける）
 // 7：グッズ・サポートの文との読み合わせで見つかった直し（followsCardReading で分ける）
-export const RULES_VERSION = 7;
+// 8：ワザ・特性で、トラッシュから「まで選ぶ」ときは、候補があれば1枚以上（followsCardPickup で分ける）
+export const RULES_VERSION = 8;
 
 // 選んだエネルギー（units は1枚ずつの何個ぶんか、indices は選んだ番号）が、need 個ぶんに足り、どの1枚を外しても足りなくなるか
 export function paysExactly(units, indices, need) {
@@ -203,6 +204,11 @@ export default class Game {
     // ルールの版7からの直しを使うか
     get followsCardReading() {
         return this.rules >= 7;
+    }
+
+    // ルールの版8からの直し（ワザ・特性でトラッシュから選ぶ枚数）を使うか
+    get followsCardPickup() {
+        return this.rules >= 8;
     }
 
     setup() {

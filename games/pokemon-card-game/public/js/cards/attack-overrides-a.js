@@ -448,7 +448,7 @@ function attachFromDiscard(ctx, { filter, max, where, title }) {
     game.promptCards({
         player,
         cards: candidates,
-        min: 0,
+        min: game.followsCardPickup ? 1 : 0,
         max: n,
         title,
         purpose: 'energy-retrieval',
@@ -961,7 +961,7 @@ export const ATTACK_OVERRIDES = {
             game.promptCards({
                 player,
                 cards: candidates,
-                min: 0,
+                min: game.followsCardPickup ? 1 : 0,
                 max: n,
                 title: 'トラッシュからベンチに出すたねポケモンを選ぶ',
                 purpose: 'bench-basic',
@@ -1312,7 +1312,7 @@ export const ATTACK_OVERRIDES = {
             game.promptCards({
                 player,
                 cards: candidates,
-                min: 0,
+                min: game.followsCardPickup ? 1 : 0,
                 max: Math.min(2, candidates.length),
                 title: 'ベンチポケモン1匹につける基本エネルギーを2枚まで選ぶ',
                 purpose: 'energy-retrieval',
@@ -1355,7 +1355,7 @@ export const ATTACK_OVERRIDES = {
             game.promptCards({
                 player,
                 cards: candidates,
-                min: 0,
+                min: game.followsCardPickup ? 1 : 0,
                 max: Math.min(3, candidates.length),
                 title: '山札にもどす基本水エネルギーを3枚まで選ぶ',
                 purpose: 'energy-retrieval',

@@ -893,7 +893,7 @@ rule(/^自分のトラッシュから(.+?)を(\d+)枚(まで)?選び、(この�
         game.promptCards({
             player,
             cards: candidates,
-            min: m[3] ? 0 : n,
+            min: m[3] ? (game.followsCardPickup ? 1 : 0) : n,
             max: n,
             title: 'トラッシュからつけるエネルギーを選ぶ',
             purpose: 'energy-retrieval',
@@ -1059,7 +1059,7 @@ rule(/^自分のトラッシュから(.+?)を(\d+)枚(まで)?選び、(相手�
         game.promptCards({
             player,
             cards: candidates,
-            min: m[3] ? 0 : n,
+            min: m[3] ? (game.followsCardPickup ? 1 : 0) : n,
             max: n,
             title: `トラッシュから手札に加える${m[1]}を選ぶ`,
             purpose: 'search-card',

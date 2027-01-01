@@ -810,7 +810,7 @@ export const ABILITY_EFFECTS = {
         type: 'onEvolve',
         canUse: (game, player) => hasIn(game, player.discard, card => isBasicEnergy(card, 'metal')),
         use: (game, player) => attachFromDiscard(game, player, card => isBasicEnergy(card, 'metal'), 2,
-            pokemon => game.topCard(pokemon).type === 'metal', '鋼ポケモンにつける基本鋼エネルギーを2枚まで選ぶ', 'alloy-build')
+            pokemon => game.topCard(pokemon).type === 'metal', '鋼ポケモンにつける基本鋼エネルギーを2枚まで選ぶ', 'alloy-build', null, game.followsCardPickup ? 1 : 0)
     },
     'かじょうほうでん': {
         type: 'activated',
@@ -822,7 +822,7 @@ export const ABILITY_EFFECTS = {
             game.promptCards({
                 player,
                 cards: candidates,
-                min: 0,
+                min: Math.min(game.followsCardPickup ? 1 : 0, candidates.length),
                 max: Math.min(3, candidates.length),
                 title: '雷ポケモンにつける基本エネルギーを3枚まで選ぶ',
                 purpose: 'overvolt-discharge',
