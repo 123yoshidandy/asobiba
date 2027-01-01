@@ -382,3 +382,30 @@ dialog h2:focus-visible { outline: none; }
 @media (orientation: landscape) and (max-height: 520px) {
     .title-art { display: none; }
 }
+
+/* 小さい横持ち（高さ340px以下）：左に探検と捨て札、右に相手・手札（4枚ずつ2段）・自分の欄・操作の2列にする */
+@media (orientation: landscape) and (max-height: 340px) {
+    #app { max-width: 720px; }
+    #screen-game:not([hidden]) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 190px;
+        grid-template-rows: 44px minmax(0, 1fr) 70px minmax(0, 1fr);
+        gap: 4px 8px;
+    }
+    .topbar { grid-area: 1 / 1 / 2 / -1; height: 44px; }
+    .topbar .icon-btn { width: 44px; height: 44px; }
+    #rival-expeditions { grid-area: 2 / 1; }
+    #discards { grid-area: 3 / 1; height: 70px; }
+    #my-expeditions { grid-area: 4 / 1; }
+    /* 右の列は4つを同じ場所に置き、上と下から詰める */
+    #rival, #hand, .me-row, #actions { grid-area: 2 / 2 / 5 / 3; }
+    #rival { align-self: start; gap: 8px; height: 24px; }
+    #hand { align-self: start; margin-top: 28px; flex-wrap: wrap; align-content: flex-start; gap: 6px 3px; height: auto; --cw: 44px; --ch: 60px; }
+    .me-row { align-self: end; margin-bottom: 50px; height: 30px; gap: 8px; }
+    .me-row #hint { width: 44px; height: 30px; }
+    .me-row #hint::after { inset: -7px 0; }
+    #actions { align-self: end; height: 46px; }
+    /* 色が6つのときは列が狭いので、数の札を詰めて3枚並べる */
+    #screen-game.six .chip { width: 16px; }
+    #screen-game.six .chips { gap: 1px; }
+}
