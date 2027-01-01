@@ -372,3 +372,12 @@ dialog h2:focus-visible { outline: none; }
 @media (orientation: landscape) and (max-height: 340px) {
     .toast { top: auto !important; bottom: 62px !important; left: 76%; max-width: 46vw; }
 }
+
+/* 小さい縦画面（320x568）：帯のボタンを詰めて、案内を読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar { gap: 2px; }
+    .topbar .icon-btn { width: 32px; padding: 0; }
+    .round { font-size: 11px; }
+    .round b { font-size: 14px; }
+    .others { font-size: 11px; }
+}
