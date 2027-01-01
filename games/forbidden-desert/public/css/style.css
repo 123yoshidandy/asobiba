@@ -509,5 +509,5 @@ a.link { display: inline-flex; align-items: center; }
 
 /* 高さの低い横持ち（568x320）の知らせ：盤の札に重ねず、右の列のボタンの上に出す */
 @media (orientation: landscape) and (max-height: 340px) {
-    .toast { top: auto !important; bottom: 66px !important; left: 75%; max-width: 46vw; }
+    .toast { top: auto !important; bottom: 106px !important; left: 75%; max-width: 46vw; }
 }
