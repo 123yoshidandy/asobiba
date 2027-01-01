@@ -37,6 +37,21 @@ describe('オンライン対戦（ダウト）', () => {
         chosen.forEach(card => expect(opened.includes(`"${card}"`)).toBe(true));
     });
 
+    it('前の宣言への返事が遅れて届いたら、次の宣言には当てずに断る。番号のない返事は今までどおり', async () => {
+        const { server, clients, room } = await startRoom(3);
+        const seat = (await gameOf(server, clients)).turn;
+        const [a, b] = [(seat + 1) % 3, (seat + 2) % 3];
+        await clients[seat].send('command', { command: { type: 'play', indices: [0] } });
+        await clients[a].send('command', { command: { type: 'doubt', seen: 1 } });
+        await clients[a].send('command', { command: { type: 'play', indices: [0] } });
+        const before = JSON.stringify((await room()).game);
+        await clients[b].send('command', { command: { type: 'doubt', seen: 1 } });
+        expect(clients[b].last('error').message).toBe('宣言が先に進みました');
+        expect(JSON.stringify((await room()).game)).toBe(before);
+        await clients[b].send('command', { command: { type: 'pass' } });
+        expect((await gameOf(server, clients)).answers[b]).toBe('pass');
+    });
+
     it('先に宣言した人が有効：あとからのダウトは断られる', async () => {
         const { server, clients } = await startRoom(3);
         const game = await gameOf(server, clients);

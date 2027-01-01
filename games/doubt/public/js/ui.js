@@ -373,7 +373,8 @@ export default class UI {
         if (!this.canAnswer()) return;
         this.hint = null;
         music.play(type === 'doubt' ? 'select' : 'cancel');
-        this.controller?.send({ type });
+        // seen は、どの宣言への返事か（オンラインで、遅れて届いた返事が次の宣言に当たらないように）
+        this.controller?.send({ type, seen: this.view.plays });
     }
 
     // ---- 再生 ----

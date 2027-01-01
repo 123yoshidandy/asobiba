@@ -55,6 +55,11 @@ export default {
             if (!command || typeof command !== 'object' || !PLAYER_COMMANDS.includes(command.type)) {
                 return reject('今はその操作はできません');
             }
+            // 返事は、画面に出ていた宣言の番号（seen = plays）を添えて届く。先に宣言が進んでいたら、次の宣言に当てずに断る
+            // 番号を添えない古い画面は、そのまま受ける
+            if (command.type !== 'play' && command.seen !== undefined && (game.phase !== 'challenge' || command.seen !== game.plays)) {
+                return reject('宣言が先に進みました');
+            }
             const received = command.type === 'play' ? { ...command, at: now() } : command;
             if (!game.applyCommand(seat, received)) return reject(game.lastError ?? '今はその操作はできません');
         }
