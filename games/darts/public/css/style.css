@@ -363,3 +363,10 @@ dialog h2:focus-visible { outline: none; }
 #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { order: -1; box-sizing: border-box; flex: 0 0 auto; align-self: center; justify-self: center; grid-column: 1 / -1; width: 328px; max-width: 100%; min-height: 44px; }
 #screen-title :has(> :is(#resume, #resume-button, #continue):is(.primary, .btn-primary):not([hidden], .hidden)) > :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn, #start-round) { flex: 1 1 auto; align-self: auto; justify-self: stretch; grid-column: auto; width: auto; }
 @media (max-height: 500px) { #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { width: 200px; } }
+
+/* 幅の狭い縦画面（320）：帯のボタンと間隔を詰め、案内は2行まで折って全部読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar:has(> #home) { flex-wrap: nowrap; gap: 2px; }
+    .topbar:has(> #home) > .icon-btn { flex: none; width: 32px; min-width: 32px; }
+    .topbar:has(> #home) > .turn-info { flex: 1 1 0; min-width: 0; height: auto; margin: 0; padding-left: 2px; padding-right: 2px; overflow: hidden; font-size: 12px; display: flex; flex-wrap: wrap; align-items: center; align-content: center; justify-content: center; column-gap: 4px; row-gap: 0; line-height: 1.15; white-space: normal; text-overflow: clip; text-align: center; }
+}
