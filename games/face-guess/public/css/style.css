@@ -261,3 +261,11 @@ dialog h2:focus-visible { outline: none; }
 .fig-note { font-size: 11px; line-height: 1.4; text-align: center; }
 .fig .face { width: 58px; height: 72px; }
 .fig .face.out { opacity: .4; filter: grayscale(1); }
+
+/* 小さい縦画面（320x568）：帯のボタンを詰めて、案内を1行で読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar { gap: 2px; }
+    .topbar .icon-btn { width: 32px; padding: 0; }
+    .mode-info { padding-left: 2px; padding-right: 2px; font-size: 12px; letter-spacing: 0; }
+    .mode-info small { font-size: 11px; }
+}
