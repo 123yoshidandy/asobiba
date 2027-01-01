@@ -594,8 +594,8 @@ button:disabled { cursor: default; }
     #screen-title > .setup { grid-column: 2; grid-row: 1 / -1; align-self: start; width: 100%; max-width: none; margin: 0; gap: 4px; }
 }
 
-/* 高さの低い横持ち（568x320）：左いっぱいに盤、右に札・ボタン・手順。マスを大きくして、仏堂の名前と仏像の数が重ならないようにする */
-@media (orientation: landscape) and (max-height: 340px) {
+/* 高さの低い横持ち（568x320〜844x390）：左いっぱいに盤、右に札・ボタン・手順。マスを大きくして、仏堂の名前と仏像の数が重ならないようにする */
+@media (orientation: landscape) and (max-height: 400px) {
     .game:not([hidden]) {
         display: grid;
         grid-template-columns: min(calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 55vw) minmax(0, 1fr);
@@ -616,8 +616,8 @@ button:disabled { cursor: default; }
     .board .ghost .g-name { font-size: clamp(11px, calc(var(--cell) * .145), 12px); }
 }
 
-/* 高さの低い横持ち（568x320）の知らせ：盤の札に重ねず、右の列の空いた所に出す */
-@media (orientation: landscape) and (max-height: 340px) {
+/* 高さの低い横持ちの知らせ：盤の札に重ねず、右の列の空いた所に出す */
+@media (orientation: landscape) and (max-height: 400px) {
     .toast { top: 66px !important; bottom: auto !important; left: 78%; max-width: 43vw; }
 }
 
@@ -637,4 +637,10 @@ button:disabled { cursor: default; }
     .mp-head { gap: 1px; }
     .mp-head .monk-svg { width: 14px; height: 14px; }
     .board .tile .t-name { letter-spacing: -.1em; }
+}
+
+/* 高さに余りのある横持ち（667x375・844x390）：札の説明の欄を高くし、右の列が足りないときは送れるようにする */
+@media (orientation: landscape) and (min-height: 341px) and (max-height: 400px) {
+    .dock .tray { height: 68px; }
+    .game > .dock { max-height: 100%; overflow-y: auto; touch-action: pan-y; }
 }
