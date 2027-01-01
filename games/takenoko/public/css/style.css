@@ -365,6 +365,10 @@ button { font: inherit; color: inherit; touch-action: manipulation; }
     white-space: nowrap;
 }
 .act svg, .pick svg { width: 26px; height: 26px; }
+/* 押せない理由を添えるボタンは、絵を小さくして3行に収める */
+.act small { font-size: 11px; line-height: 1.1; }
+.act:has(small) { gap: 0; }
+.act:has(small) svg { width: 22px; height: 22px; }
 .act:disabled { opacity: 0.4; cursor: default; }
 .act.used { opacity: 0.4; }
 .act.on, .pick.on { box-shadow: 0 3px 0 var(--paper-edge), 0 0 0 3px var(--gold); }

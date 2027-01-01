@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import Game, { key, edgeKey } from '../public/js/game.js';
 import { PLOTS, CARDS, cardIdsOf, OBJECTIVES_TO_END } from '../public/js/data.js';
 import { createGameView } from '../public/js/game-view.js';
-import { newGame, PLAYERS, put, freshTurn, playRandom, snapshot } from './helpers.js';
+import { newGame, PLAYERS, put, freshTurn, playRandom, snapshot, randomCommand } from './helpers.js';
+import { createRandom } from '../public/js/random.js';
 
 describe('部品のデータ', () => {
     it('区画27枚：緑11・黄9・桃7、改良の印つきは各色3枚（緑は池2・囲い2・肥料1）', () => {
@@ -394,5 +395,31 @@ describe('嵐の行き先', () => {
         freshTurn(game, 0, { pending: 'storm' });
         expect(game.applyCommand(0, { type: 'storm', q: '1', r: '-1' })).toBe(false);
         expect(game.applyCommand(0, { type: 'storm', q: 1, r: -1 })).toBe(true);
+    });
+});
+
+describe('対象のない天気と、動かす改良の指定', () => {
+    it('対象のない天気は、判定で分かる。CPU は選ばない（操作としては今までどおり受け付ける）', () => {
+        const game = newGame(2);
+        freshTurn(game, game.current, { weather: 'choice', pending: 'choice' });
+        expect(['sun', 'rain', 'wind', 'storm', 'clouds'].map(w => game.weatherHasTarget(w))).toEqual([true, false, true, false, false]);
+        expect(createGameView(game, game.current).options.weatherTargets).toEqual({ rain: false, storm: false, clouds: false });
+        for (let seed = 1; seed <= 40; seed++) {
+            expect(['sun', 'wind']).toContain(randomCommand(game, createRandom(seed)).weather);
+        }
+        expect(game.applyCommand(game.current, { type: 'weather', weather: 'rain' })).toBe(true);
+        expect(game.turnState.pending).toBe(null);
+    });
+
+    it('from が配列でなくても、例外にせず、状態を変えずに断る', () => {
+        const game = newGame(2);
+        put(game, 1, 0, 'green');
+        freshTurn(game, game.current, { weather: 'clouds', pending: 'clouds' });
+        Object.keys(game.tokens).forEach(k => { game.tokens[k] = 0; });
+        const before = JSON.stringify([game.tiles, game.tokens, game.turnState]);
+        for (const from of [5, true, {}, 'x', [{ toString: 1 }, 0]]) {
+            expect(game.applyCommand(game.current, { type: 'improve', from, q: 1, r: 0 })).toBe(false);
+        }
+        expect(JSON.stringify([game.tiles, game.tokens, game.turnState])).toBe(before);
     });
 });

@@ -174,7 +174,7 @@ export function randomCommand(game, random) {
     const turn = game.turnState;
     const completable = game.players[seat].hand.filter(id => game.canComplete(seat, id));
     if (completable.length) return { type: 'complete', card: completable[0] };
-    if (turn.pending === 'choice') return { type: 'weather', weather: pick(WEATHERS.filter(w => w !== 'choice')) };
+    if (turn.pending === 'choice') return { type: 'weather', weather: pick(WEATHERS.filter(w => w !== 'choice' && game.weatherHasTarget(w))) };
     if (turn.pending === 'rain') return random() < 0.2 ? { type: 'skip' } : { type: 'rain', ...xy(pick(game.rainSpots())) };
     if (turn.pending === 'storm') return random() < 0.2 ? { type: 'skip' } : { type: 'storm', ...xy(pick(game.plots().map(t => [t.q, t.r]))) };
     if (turn.pending === 'clouds') {
@@ -292,7 +292,7 @@ export function imagine(game, seat, seed, board = boardCache()) {
 function candidates(game, seat, o) {
     const turn = game.turnState;
     const top = (list, score, n) => list.map(item => [item, score(item)]).sort((a, b) => b[1] - a[1]).slice(0, n).map(e => e[0]);
-    if (turn.pending === 'choice') return WEATHERS.filter(w => w !== 'choice').map(weather => ({ type: 'weather', weather }));
+    if (turn.pending === 'choice') return WEATHERS.filter(w => w !== 'choice' && game.weatherHasTarget(w)).map(weather => ({ type: 'weather', weather }));
     if (turn.pending === 'rain') return [...game.rainSpots().map(p => ({ type: 'rain', ...xy(p) })), { type: 'skip' }];
     if (turn.pending === 'storm') return [...game.plots().map(t => ({ type: 'storm', q: t.q, r: t.r })), { type: 'skip' }];
     if (turn.pending === 'clouds') return null;

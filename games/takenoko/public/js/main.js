@@ -459,12 +459,19 @@ function tapCard(view, id) {
     toast(ready ? 'もう一度押すと達成' : goalText(view, id));
 }
 
+// 天気を選ぶボタン。対象のない天気は押せなくして、理由を添える
+function weatherButton(view, w) {
+    const ok = view.options.weatherTargets?.[w] ?? true;
+    const why = ok ? '' : w === 'rain' ? '対象なし' : w === 'storm' || view.tiles.every(t => t.color === 'pond' || t.improvement) ? '区画なし' : 'チップなし';
+    return `<button type="button" class="act" data-weather="${w}"${ok ? '' : ' disabled'}><svg><use href="#w-${w}"/></svg><span>${WEATHER_NAMES[w]}</span>${why ? `<small>${why}</small>` : ''}</button>`;
+}
+
 function renderActionbar(view) {
     let html = '';
     if (myTurn(view) && view.options) {
         const pending = view.turn.pending;
         if (pending === 'choice') {
-            html = ['sun', 'rain', 'wind', 'storm', 'clouds'].map(w => `<button type="button" class="act" data-weather="${w}"><svg><use href="#w-${w}"/></svg><span>${WEATHER_NAMES[w]}</span></button>`).join('');
+            html = ['sun', 'rain', 'wind', 'storm', 'clouds'].map(w => weatherButton(view, w)).join('');
         } else if (pending === 'rain' || pending === 'storm') {
             html = '<button type="button" class="btn btn-ghost" data-action="skip">使わない</button>';
         } else if (pending === 'clouds') {

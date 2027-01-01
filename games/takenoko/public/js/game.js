@@ -269,9 +269,15 @@ export default class Game {
         if (weather === 'sun') turn.max = 3;
         if (weather === 'wind') turn.repeat = true;
         if (weather === 'choice') turn.pending = 'choice';
-        if (weather === 'rain' && this.rainSpots().length) turn.pending = 'rain';
-        if (weather === 'storm' && this.plots().length) turn.pending = 'storm';
-        if (weather === 'clouds' && this.cloudOptions()) turn.pending = 'clouds';
+        if (['rain', 'storm', 'clouds'].includes(weather) && this.weatherHasTarget(weather)) turn.pending = weather;
+    }
+
+    // その天気に、使う対象があるか（晴れと風は、いつも使える）。効果を出すとき・画面・CPU が同じ判定を使う
+    weatherHasTarget(weather) {
+        if (weather === 'rain') return this.rainSpots().length > 0;
+        if (weather === 'storm') return this.plots().length > 0;
+        if (weather === 'clouds') return this.cloudOptions();
+        return true;
     }
 
     rainSpots() {
@@ -381,6 +387,7 @@ export default class Game {
         if (from) {
             // チップが残っていないときだけ、置いたチップを動かせる
             if (IMPROVEMENTS.some(i => this.tokens[i] > 0)) return this.fail('チップが残っています');
+            if (!Array.isArray(from) || !from.every(v => typeof v === 'number' || typeof v === 'string')) return this.fail('動かせる改良がありません');
             source = this.tileAt(...from);
             if (!source || !source.improvement || source.fixed) return this.fail('動かせる改良がありません');
             kind = source.improvement;

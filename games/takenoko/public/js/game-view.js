@@ -81,6 +81,8 @@ export function createGameView(game, viewer = null) {
             gardener: game.actionAvailable('gardener') ? game.reachable(game.gardener) : [],
             panda: game.actionAvailable('panda') ? game.reachable(game.panda) : [],
             rain: turn.pending === 'rain' ? game.rainSpots() : [],
+            // 天気を選ぶとき：対象のない天気は、画面で押せなくする
+            weatherTargets: turn.pending === 'choice' ? Object.fromEntries(['rain', 'storm', 'clouds'].map(w => [w, game.weatherHasTarget(w)])) : null,
             improvable: turn.pending === 'clouds' ? game.improvableSpots() : [],
             completable: game.players[viewer].hand.filter(id => game.canComplete(viewer, id)),
             canEndTurn: game.canEndTurn()
