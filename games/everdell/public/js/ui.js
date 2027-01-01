@@ -284,8 +284,10 @@ export default class UI {
             } else if (act === 'prepare') {
                 if (this.armed !== this.view.logCount) {
                     this.armed = this.view.logCount;
+                    this.prepareGuardUntil = performance.now() + GUARD_MS; // 二度押しで、確かめを飛ばさない
                     return this.renderActions();
                 }
+                if (event.detail > 0 && performance.now() < this.prepareGuardUntil) return;
                 this.armed = null;
                 this.send({ type: 'prepare' });
             } else if (act === 'pass') {
