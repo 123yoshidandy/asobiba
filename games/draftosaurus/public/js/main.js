@@ -329,7 +329,7 @@ const choosing = () => !show && !!view?.handOptions;
 const discarding = () => !show && !!view?.discarding;
 // 渡す向きの短い表示（2 人のときは交換）。矢印だけでは誰に渡すのか分からないので、渡す相手の名前を書く
 const passToSeat = () => view.direction === 'left' ? (view.seat + 1) % view.players.length : (view.seat + view.players.length - 1) % view.players.length;
-const passText = () => (view.discardRule ? '⇄交換' : `手札は${nameOf(passToSeat())}へ渡す`);
+const passText = () => (view.discardRule ? '⇄交換' : `手札は${escapeHtml(nameOf(passToSeat()))}へ渡す`);
 const optionOf = dino => view.handOptions?.find(o => o.dino === dino) ?? null;
 
 // ---------- 操作 ----------
