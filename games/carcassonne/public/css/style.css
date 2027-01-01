@@ -539,3 +539,9 @@ button.link {
 
 /* 要望・不具合のリンクも、隣のボタンと同じ色にする（指定がないと、リンクの既定の青になる） */
 .feedback-link { color: inherit; }
+
+/* 高さの低い横持ち（568x320）の知らせ：地図の置ける所に重ねず、右の列に出す */
+@media (orientation: landscape) and (max-height: 340px) {
+    .toast { position: fixed; top: 108px; bottom: auto; left: 82%; width: max-content; max-width: 34vw; white-space: normal; border-radius: 10px; }
+    .region-info:not([hidden]) ~ .toast { bottom: auto; }
+}
