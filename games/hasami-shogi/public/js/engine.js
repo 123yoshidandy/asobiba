@@ -135,11 +135,48 @@ function createSearcher(board, rule, caps) {
 
     const scratch = new Int8Array(32);
 
+    // 止まると取れるかもしれないマスに印（markId と同じ値）を付け、1つでもあれば true。
+    // 動かす駒の位置を考えないので、実際に取れるマスより多いことはあるが、漏れはない
+    const mark = new Int32Array(CELLS);
+    let markId = 0;
+    function markCaptures(side) {
+        const enemy = 3 - side;
+        const id = ++markId;
+        let any = false;
+        for (let r = 0; r < N; r++) {
+            for (let bits = pieces[enemy * N + r]; bits; bits &= bits - 1) {
+                const sq = r * N + 31 - Math.clz32(bits & -bits);
+                for (let d = 0; d < 4; d++) {
+                    // d の反対側が空きで、d の向きに相手の駒の続きを自分の駒が止めていれば、空きのマスから挟める
+                    const back = ADJACENT[sq * 4 + (d ^ 1)];
+                    if (back < 0 || board[back] !== 0 || mark[back] === id) continue;
+                    const ray = RAYS[sq * 4 + d];
+                    let i = 0;
+                    while (i < ray.length && board[ray[i]] === enemy) i++;
+                    if (i < ray.length && board[ray[i]] === side) {
+                        mark[back] = id;
+                        any = true;
+                    }
+                }
+            }
+        }
+        for (let q = 0; q < 4; q++) {
+            const corner = CORNERS[q];
+            if (board[corner] !== enemy) continue;
+            const [a, b] = CORNER_NEIGHBORS[corner];
+            if (board[a] === side && board[b] === 0) { mark[b] = id; any = true; }
+            if (board[b] === side && board[a] === 0) { mark[a] = id; any = true; }
+        }
+        return any;
+    }
+
     // side の手を生成し、取る数・前に良かった手の順に並べる。取る手だけ（capturesOnly）にもできる。数を返す
     function generate(side, ply, capturesOnly) {
         const moves = moveBuf[ply];
         const keys = keyBuf[ply];
         let n = 0;
+        if (!markCaptures(side) && capturesOnly) return 0;
+        const id = markId;
         // マスの番号の小さい駒から順に
         for (let r = 0; r < N; r++) {
             for (let bits = pieces[side * N + r]; bits; bits &= bits - 1) {
@@ -149,7 +186,7 @@ function createSearcher(board, rule, caps) {
                     for (let i = 0; i < ray.length; i++) {
                         const to = ray[i];
                         if (board[to] !== 0) break;
-                        const k = findCaptures(from, to, side, scratch);
+                        const k = mark[to] === id ? findCaptures(from, to, side, scratch) : 0;
                         if (capturesOnly && !k) continue;
                         moves[n] = (from << 7) | to;
                         keys[n] = k * 1000000 + hist[from * CELLS + to] + CENTER[to];
