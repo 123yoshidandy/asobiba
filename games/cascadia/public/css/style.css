@@ -437,3 +437,11 @@ dialog h2:focus-visible { outline: none; }
 @media (max-width: 440px) {
     .status { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; line-height: 1.25; }
 }
+
+/* 小さい横持ち（高さ340px以下）：手番の案内は上の帯の1段目に置き、ボタンを2段目に並べて、文が切れないようにする */
+@media (orientation: landscape) and (max-height: 340px) {
+    #screen-game { row-gap: 3px; }
+    .bar { flex-wrap: wrap; height: auto; gap: 2px 3px; }
+    .bar > .status { order: -1; flex: 0 0 100%; line-height: 18px; }
+    .bar > .icon-btn { width: 44px; height: 44px; padding: 0; }
+}
