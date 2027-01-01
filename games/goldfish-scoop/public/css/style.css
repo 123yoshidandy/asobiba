@@ -148,3 +148,11 @@ dialog h2:focus-visible { outline: none; }
 .fig-group { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .fig-note { font-size: 11px; line-height: 1.4; text-align: center; }
 .fig-note b { font-size: 12px; }
+
+/* 小さい縦画面（320x568）：帯のボタンを詰めて、案内を1行で読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar { gap: 2px; }
+    .topbar .icon-btn { width: 32px; }
+    .score { font-size: 17px; }
+    .counts, #status { font-size: 11px; }
+}
