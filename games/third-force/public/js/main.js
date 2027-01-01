@@ -719,7 +719,7 @@ function saveEditor({ quiet = false } = {}) {
     return true;
 }
 
-function leaveEditor() {
+function leaveEditor(event) {
     if (learning) {
         lessons.keep(learning, editor.draft);
         editing = null;
@@ -736,6 +736,8 @@ function leaveEditor() {
         music.play('error');
         return;
     }
+    // 知らせの直後の、指やマウスの押し直しでは閉じない
+    if (full && event?.detail > 0 && performance.now() - editing.warnedAt < DOUBLE_TAP_MS) return;
     if (!full && !commitEditor()) return;
     if (rivalShare) { backToDuel(); return; }
     if (full) drafts.drop(); // 保存せずに閉じる
