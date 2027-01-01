@@ -589,3 +589,8 @@ dialog h2:focus-visible { outline: none; }
     #screen-game:has(> .opponents[data-count="5"]) .st-prev { display: none; }
     #screen-game:has(> .opponents[data-count="5"]) .card.stage-card { --w: 44px; }
 }
+
+/* 幅390前後：相手の欄は、集まった札が3段になったら高くする */
+@media (min-width: 361px) and (max-width: 430px) and (orientation: portrait) and (min-height: 700px) {
+    .opponents { grid-auto-rows: minmax(70px, auto); }
+}
