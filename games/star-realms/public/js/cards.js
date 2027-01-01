@@ -2,7 +2,7 @@
  * カード（基本セット：交易デッキ80枚、エクスプローラー10枚、最初のデッキのスカウトとバイパー）
  * 効果はデータで書き、game.js が読む
  *   trade・combat・authority・draw：数を足す／引く
- *   or：[効果の列, 効果の列] のどちらかを選ぶ
+ *   or：[効果の列, 効果の列] のどちらかを選ぶ（later があれば、あとで選んで手番の間に使える）
  *   oppDiscard：相手は次の手番の始めに1枚捨てる
  *   scrapRow：交易の列の1枚を廃棄してよい
  *   scrapHandOrDiscard：手札か捨て札の n 枚まで廃棄してよい
@@ -55,7 +55,7 @@ export const TRADE_CARDS = [
     C('mothership', 'マザーシップ', 'blob', 7, 1, 'ship', 0, [{ combat: 6 }, { draw: 1 }], [{ draw: 1 }]),
     C('blobWheel', 'ブロブの輪', 'blob', 3, 3, 'base', 5, [{ combat: 1 }], [], [{ trade: 3 }]),
     C('theHive', 'ハイヴ', 'blob', 5, 1, 'base', 5, [{ combat: 3 }], [{ draw: 1 }]),
-    C('blobWorld', 'ブロブの星', 'blob', 8, 1, 'base', 7, [{ or: [[{ combat: 5 }], [{ drawPerBlob: true }]] }]),
+    C('blobWorld', 'ブロブの星', 'blob', 8, 1, 'base', 7, [{ or: [[{ combat: 5 }], [{ drawPerBlob: true }]], later: true }]),
     // 機械教団
     C('tradeBot', '交易ボット', 'machine', 1, 3, 'ship', 0, [{ trade: 1 }, { scrapHandOrDiscard: 1 }], [{ combat: 2 }]),
     C('missileBot', 'ミサイルボット', 'machine', 2, 3, 'ship', 0, [{ combat: 2 }, { scrapHandOrDiscard: 1 }], [{ combat: 2 }]),

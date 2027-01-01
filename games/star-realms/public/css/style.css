@@ -256,6 +256,7 @@ button {
 .card.selected { box-shadow: inset 0 0 0 2px var(--fc), 0 0 0 3px var(--gold); transform: translateY(-4px); }
 .card.scrappable { outline: 2px dashed #ff8f84; outline-offset: -4px; }
 .card.copied::after { content: '写'; position: absolute; left: 3px; bottom: 3px; padding: 0 3px; border-radius: 3px; color: #fff; background: rgba(0, 0, 0, .65); font-size: 10px; font-weight: 800; }
+.card.usable::after { content: '使える'; position: absolute; left: 50%; bottom: 2px; transform: translateX(-50%); padding: 1px 3px; border-radius: 3px; color: #2d1f04; background: var(--gold); font-size: 11px; line-height: 1.2; font-weight: 800; white-space: nowrap; }
 .card.stack::after {
     content: '×' attr(data-count);
     position: absolute;

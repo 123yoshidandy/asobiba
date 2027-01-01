@@ -29,7 +29,8 @@ export const COMMAND_FIELDS = {
     scrap: ['card'],
     attack: ['target'],
     end: [],
-    choose: ['option', 'cards']
+    choose: ['option', 'cards'],
+    use: ['card', 'option']
 };
 
 const name = (key) => CARDS[key].name;
@@ -47,8 +48,9 @@ export function attackError(combat, bases, target) {
     return combat >= c.defense ? null : '戦闘が足りません';
 }
 
-// 規則の版（版のない記録は 1）。2：ただで獲得して山札の上に置く艦も、「次に獲得する艦」に数える
-export const RULES_VERSION = 2;
+// 規則の版（版のない記録は 1）。2：ただで獲得して山札の上に置く艦も、「次に獲得する艦」に数える。
+// 3：ブロブの星の「どちらか」は、あとで選んで手番の間いつでも使える
+export const RULES_VERSION = 3;
 
 export default class Game {
     // players: [{ name, isCPU, cpuLevel }]、options: { seed, startPlayer }
@@ -138,7 +140,7 @@ export default class Game {
         const p = this.players[this.current];
         this.turn = {
             trade: 0, combat: 0,
-            used: {},            // カード番号 → { primary, ally, as }（as は写した種類）
+            used: {},            // カード番号 → { primary, ally, as, later }（as は写した種類、later は「どちらか」をまだ使っていない）
             blobPlayed: 0,       // この手番に出したブロブのカード
             fleetHq: false,
             topdeckNext: false
@@ -217,7 +219,7 @@ export default class Game {
             if (e.combat) this.turn.combat += e.combat;
             if (e.authority) p.authority += e.authority;
             if (e.draw) this.draw(p, e.draw);
-            if (e.or) this.prompts.push({ kind: 'or', seat: p.id, source, options: e.or });
+            if (e.or) this.prompts.push({ kind: 'or', seat: p.id, source, options: e.or, ...(e.later && this.options.rules >= 3 ? { later: true } : {}) });
             if (e.oppDiscard) opp.pendingDiscard += e.oppDiscard;
             if (e.scrapRow) this.prompts.push({ kind: 'scrapRow', seat: p.id, source, max: e.scrapRow });
             if (e.scrapHandOrDiscard) this.prompts.push({ kind: 'scrapCards', seat: p.id, source, max: e.scrapHandOrDiscard });
@@ -260,9 +262,18 @@ export default class Game {
         if (error) return this.fail(error);
         this[`do_${command.type}`](playerId, recorded);
         if (this.phase !== 'end') this.triggerAllies();
+        this.skipImpossiblePrompts();
         this.checkWin();
         this.commands.push({ playerId, command: recorded });
         return true;
+    }
+
+    // 必ず1枚選ぶのに、前の選びで手札がなくなったものは飛ばす（ほかの選びは「選ばない」ができるか、候補がなくならない）
+    skipImpossiblePrompts() {
+        while (this.prompts[0]?.kind === 'scrapHand' && !this.players[this.prompts[0].seat].hand.length) {
+            const { seat } = this.prompts.shift();
+            this.log(`${this.players[seat].name}：廃棄する手札がありません`);
+        }
     }
 
     check_play(seat, { card }) {
@@ -402,6 +413,21 @@ export default class Game {
         this.log(`${owner.name}の${name(this.keyOf(id))}が破壊されました`);
     }
 
+    // あとで選ぶことにした「どちらか」を使う
+    check_use(seat, { card, option }) {
+        if (!this.players[seat].bases.includes(card) || !this.turn.used[card]?.later) return '今はその能力を使えません';
+        return option === 0 || option === 1 ? null : 'どれかを選んでください';
+    }
+
+    do_use(seat, { card, option }) {
+        const p = this.players[seat];
+        const key = this.keyOf(card);
+        delete this.turn.used[card].later;
+        this.emit({ type: 'use', seat, card, key });
+        this.log(`${p.name}：${name(key)}の能力を使いました`);
+        this.applyEffects(CARDS[key].primary.find(e => e.or).or[option], card);
+    }
+
     check_end() {
         return null;
     }
@@ -426,6 +452,7 @@ export default class Game {
         const opp = this.players[1 - seat];
         const list = Array.isArray(cards) ? cards : [];
         if (cards !== undefined && (!Array.isArray(cards) || new Set(cards).size !== cards.length)) return 'カードの選び方が正しくありません';
+        if (pr.kind === 'or' && pr.later && option === 'later') return null;
         if (pr.kind === 'or') return Number.isInteger(option) && option >= 0 && option < pr.options.length ? null : 'どれかを選んでください';
         if (pr.kind === 'discard') {
             if (list.length !== pr.count) return `${pr.count}枚を選んでください`;
@@ -470,7 +497,8 @@ export default class Game {
             else p.discard.splice(p.discard.indexOf(id), 1);
         };
         if (pr.kind === 'or') {
-            this.applyEffects(pr.options[option], pr.source);
+            if (option === 'later') this.turn.used[pr.source].later = true;
+            else this.applyEffects(pr.options[option], pr.source);
         } else if (pr.kind === 'discard') {
             list.forEach(id => { p.hand.splice(p.hand.indexOf(id), 1); p.discard.push(id); });
             this.log(`${p.name}：${list.map(id => name(this.keyOf(id))).join('・')}を捨てました`);

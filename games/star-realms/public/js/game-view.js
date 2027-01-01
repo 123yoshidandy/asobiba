@@ -52,7 +52,7 @@ export function createGameView(game, seat, { since = 0 } = {}) {
 }
 
 // 自分の番の初めに出す、前の相手の手番の要約（公開された出来事だけから作る）。自分が何かしたあとは null
-const MY_ACTIONS = ['play', 'buy', 'scrap', 'attack', 'scrapCards', 'discard', 'destroy', 'gain', 'end'];
+const MY_ACTIONS = ['play', 'buy', 'scrap', 'attack', 'scrapCards', 'discard', 'destroy', 'gain', 'use', 'end'];
 
 export function lastTurnSummary(view) {
     if (view.phase === 'end' || view.current !== view.you) return null;

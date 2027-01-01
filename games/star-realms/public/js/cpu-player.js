@@ -122,6 +122,25 @@ const lowValue = (key) => (key === 'viper' ? 0 : key === 'scout' ? 1 : 2 + CARDS
 
 // ---- 選ぶもの ----
 
+// 「どちらか」のうち、見積もりの高い方の番号
+function bestOption(options, view) {
+    const me = view.players[view.you];
+    const opp = view.players[1 - view.you];
+    const hand = me.hand ?? [];
+    const score = (effects) => effects.reduce((s, e) => s
+        + (e.authority ? e.authority * (me.authority < 20 ? 1.5 : 0.4) : 0)
+        + (e.trade ? e.trade * (view.turn.trade + e.trade >= 3 ? 1.2 : 0.8) : 0)
+        + (e.combat ? e.combat * (opp.authority - view.turn.combat <= e.combat ? 3 : 0.9) : 0)
+        + (e.drawPerBlob ? view.turn.blobPlayed * 2.2 : 0)
+        + (e.recycle ? Math.min(2, hand.filter(x => WEAK.has(x.key)).length) * 1.4 : 0), 0);
+    let best = 0;
+    options.forEach((o, i) => { if (score(o) > score(options[best])) best = i; });
+    return best;
+}
+
+// まだ使っていない「どちらか」がある自分の基地
+const laterBases = (view) => view.players[view.you].bases.filter(x => view.turn.used[x.id]?.later);
+
 function answerPrompt(view, level, rand) {
     const pr = view.prompt;
     const me = view.players[view.you];
@@ -129,17 +148,8 @@ function answerPrompt(view, level, rand) {
     const hand = me.hand ?? [];
     const pick = (list, n) => list.slice(0, n).map(x => x.id);
     const byLow = (list) => [...list].sort((a, b) => lowValue(a.key) - lowValue(b.key));
-    if (pr.kind === 'or') {
-        const score = (effects) => effects.reduce((s, e) => s
-            + (e.authority ? e.authority * (me.authority < 20 ? 1.5 : 0.4) : 0)
-            + (e.trade ? e.trade * (view.turn.trade + e.trade >= 3 ? 1.2 : 0.8) : 0)
-            + (e.combat ? e.combat * (opp.authority - view.turn.combat <= e.combat ? 3 : 0.9) : 0)
-            + (e.drawPerBlob ? view.turn.blobPlayed * 2.2 : 0)
-            + (e.recycle ? Math.min(2, hand.filter(x => WEAK.has(x.key)).length) * 1.4 : 0), 0);
-        let best = 0;
-        pr.options.forEach((o, i) => { if (score(o) > score(pr.options[best])) best = i; });
-        return { type: 'choose', option: best };
-    }
+    // あとで使える「どちらか」は、手札を出し切ってから選ぶ
+    if (pr.kind === 'or') return { type: 'choose', option: pr.later ? 'later' : bestOption(pr.options, view) };
     if (pr.kind === 'discard') return { type: 'choose', cards: pick(byLow(hand), pr.count) };
     if (pr.kind === 'scrapHand') return { type: 'choose', cards: pick(byLow(hand), 1) };
     if (pr.kind === 'scrapCards' || pr.kind === 'brainWorld') {
@@ -209,7 +219,10 @@ function randomCommand(view, rand) {
     }
     view.tradeRow.filter(x => CARDS[x.key].cost <= view.turn.trade).forEach(x => actions.push({ type: 'buy', card: x.id }));
     if (view.explorers > 0 && view.turn.trade >= EXPLORER.cost) actions.push({ type: 'buy', card: 'explorer' });
-    actions.push({ type: 'end' });
+    // 使っていない能力があるうちは、手番を終えない
+    const later = laterBases(view);
+    later.forEach(b => actions.push({ type: 'use', card: b.id, option: 0 }, { type: 'use', card: b.id, option: 1 }));
+    if (!later.length) actions.push({ type: 'end' });
     return pick(actions);
 }
 
@@ -233,6 +246,9 @@ export function chooseCommand(view, level = 'normal', rand = viewRandom(view)) {
     }
     const outposts = opp.bases.filter(b => CARDS[b.key].type === 'outpost');
     const combat = view.turn.combat;
+    // あとで使うことにした「どちらか」（引いた札は、次にここへ来る前に出す）
+    const [ready] = laterBases(view);
+    if (ready) return { type: 'use', card: ready.id, option: bestOption(CARDS[ready.key].primary.find(e => e.or).or, view) };
     // 2. 廃棄の能力（ふつう）：とどめを刺せるとき、または後半のエクスプローラー
     {
         const scrappable = [...me.inPlay, ...me.bases].filter(x => CARDS[view.turn.used[x.id]?.as ?? x.key].scrap.length);
@@ -378,6 +394,7 @@ function advance(copy, seat, command) {
     if (copy[`check_${command.type}`](seat, command)) return false;
     copy[`do_${command.type}`](seat, command);
     if (copy.phase !== 'end') copy.triggerAllies();
+    copy.skipImpossiblePrompts();
     copy.checkWin();
     return true;
 }
@@ -432,7 +449,7 @@ function candidates(view, base) {
     const opp = view.players[1 - view.you];
     const pr = view.prompt;
     if (pr) {
-        if (pr.kind === 'or') pr.options.forEach((_, option) => add({ type: 'choose', option }));
+        if (pr.kind === 'or' && !pr.later) pr.options.forEach((_, option) => add({ type: 'choose', option }));
         if (pr.kind === 'scrapRow') {
             add({ type: 'choose', cards: [] });
             view.tradeRow.forEach(x => add({ type: 'choose', cards: [x.id] }));
@@ -447,6 +464,8 @@ function candidates(view, base) {
                 add({ type: 'choose', cards: [x.id] });
             });
         }
+    } else if (base.type === 'use') {
+        add({ type: 'use', card: base.card, option: 1 - base.option });
     } else if (base.type === 'buy' || base.type === 'end') {
         view.tradeRow.filter(x => CARDS[x.key].cost <= view.turn.trade).forEach(x => add({ type: 'buy', card: x.id }));
         if (view.explorers > 0 && view.turn.trade >= EXPLORER.cost) add({ type: 'buy', card: 'explorer' });

@@ -36,7 +36,7 @@ const MARK = {
 const NUMBER_KINDS = { trade: 't', combat: 'c', authority: 'a', draw: 'd' };
 
 function oneText(e) {
-    if (e.or) return e.or.map(list => list.map(oneText).join('・')).join('か、');
+    if (e.or) return e.or.map(list => list.map(oneText).join('・')).join('か、') + (e.later ? '（手番のいつでも選べる）' : '');
     const [kind, value] = Object.entries(e)[0];
     return TEXT[kind](value);
 }

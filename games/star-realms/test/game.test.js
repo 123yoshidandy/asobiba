@@ -362,3 +362,32 @@ describe('断る操作', () => {
         expect(handKeys(g, 0).length).toBe(3);
     });
 });
+
+describe('進めなくならない・あとで使う能力', () => {
+    it('必ず1枚選ぶ廃棄は、手札がなくなっていれば飛ばす', () => {
+        const g = newGame(40);
+        putBase(g, 0, 'junkyard');
+        putBase(g, 0, 'machineBase');
+        g.players[0].pendingDiscard = 5;
+        setHand(g, 1, []);
+        g.current = 0;
+        g.startTurn();
+        const p = g.players[0];
+        expect(g.applyCommand(0, { type: 'choose', cards: [...p.hand] })).toBe(true);
+        expect(p.hand.length).toBe(1);
+        expect(g.applyCommand(0, { type: 'choose', cards: [...p.hand] })).toBe(true);
+        expect(g.prompts).toEqual([]);
+        expect(g.applyCommand(0, { type: 'end' })).toBe(true);
+    });
+
+    it('ブロブの星は、あとで選んで手番に1回使える（引く枚数は使ったとき）', () => {
+        const g = newGame(41);
+        const [world, fighter] = setHand(g, 0, ['blobWorld', 'blobFighter']);
+        expect(g.applyCommand(0, { type: 'play', card: world })).toBe(true);
+        expect(g.applyCommand(0, { type: 'choose', option: 'later' })).toBe(true);
+        expect(g.applyCommand(0, { type: 'play', card: fighter })).toBe(true);
+        expect(g.applyCommand(0, { type: 'use', card: world, option: 1 })).toBe(true);
+        expect(g.players[0].hand.length).toBe(3);
+        expect(g.applyCommand(0, { type: 'use', card: world, option: 0 })).toBe(false);
+    });
+});

@@ -302,13 +302,14 @@ export default class UI {
             $('#detail').close();
             if (button.dataset.act === 'close') return;
             const id = button.dataset.id === 'explorer' ? 'explorer' : Number(button.dataset.id);
-            const command = { play: { type: 'play', card: id }, buy: { type: 'buy', card: id }, scrap: { type: 'scrap', card: id }, attack: { type: 'attack', target: id } }[button.dataset.act];
+            const command = { play: { type: 'play', card: id }, buy: { type: 'buy', card: id }, scrap: { type: 'scrap', card: id }, attack: { type: 'attack', target: id }, use: { type: 'use', card: id, option: Number(button.dataset.option) } }[button.dataset.act];
             this.send(command);
         });
         $('#prompt-body').addEventListener('click', (event) => {
             const option = event.target.closest('button[data-option]');
             if (option) {
-                this.answer({ type: 'choose', option: Number(option.dataset.option) });
+                const value = option.dataset.option;
+                this.answer({ type: 'choose', option: value === 'later' ? value : Number(value) });
                 return;
             }
             const card = event.target.closest('.card[data-pick]');
@@ -345,12 +346,23 @@ export default class UI {
     endWarning() {
         const v = this.view;
         if (v.players[v.you].hand?.length) return '手札あり';
+        if (this.hasLater()) return '能力が未使用';
         return v.turn.combat > 0 ? '戦闘あり' : null;
     }
 
     endKey() {
         const v = this.view;
-        return `${v.turnNumber}:${v.players[v.you].hand?.length}:${v.turn.combat}`;
+        return `${v.turnNumber}:${v.players[v.you].hand?.length}:${v.turn.combat}:${this.hasLater()}`;
+    }
+
+    // あとで使える能力が残っているか
+    hasLater() {
+        const v = this.view;
+        return v.players[v.you].bases.some(b => v.turn.used[b.id]?.later);
+    }
+
+    canUse(card) {
+        return this.canAct() && this.view.players[this.view.you].bases.some(b => b.id === card.id) && Boolean(this.view.turn.used[card.id]?.later);
     }
 
     askEnd() {
@@ -481,7 +493,7 @@ export default class UI {
         if (mine.includes('attack')) return music.play('capture');
         if (mine.includes('buy')) return music.play('gain');
         if (mine.includes('shuffle')) return music.play('shuffle');
-        if (mine.includes('play')) return music.play('place');
+        if (mine.includes('play') || mine.includes('use')) return music.play('place');
         if (mine.includes('scrap') || mine.includes('scrapCards') || mine.includes('discard')) return music.play('pay');
         if (fresh.some(e => e.type === 'attack' && e.seat !== view.you)) music.play('notify');
     }
@@ -574,9 +586,11 @@ export default class UI {
         const opp = view.players[1 - view.you];
         $('#opp-zone').innerHTML = this.zoneCards(opp.bases, 'oppBase', view, c => (this.canAttackBase(c) ? 'can' : ''))
             + this.zoneCards(opp.inPlay, 'oppShip', view);
+        opp.bases.filter(b => view.turn.used[b.id]?.later).forEach(b => $(`#opp-zone [data-id="${b.id}"]`)?.classList.add('usable'));
         const mark = (c) => {
             let cls = this.canScrap(c) ? 'scrappable' : '';
             if (view.turn.used[c.id]?.as) cls += ' copied';
+            if (view.turn.used[c.id]?.later) cls += this.canUse(c) ? ' usable can' : ' usable';
             return cls;
         };
         $('#my-zone').innerHTML = this.zoneCards(me.bases, 'mine', view, mark) + this.zoneCards(me.inPlay, 'mine', view, mark);
@@ -635,7 +649,7 @@ export default class UI {
         const endLabel = warning ? `<span class="again-label">もう一度<small>${warning}</small></span>` : '手番を終える';
         this.setActions(`turn:${hand > 0}:${attack}`, `<button class="btn secondary" data-act="playAll" ${hand ? '' : 'disabled'}>全部出す</button>
             <button class="btn attack" data-act="attack" ${attack ? '' : 'disabled'}>${attackLabel}</button>
-            <button class="btn ${hand || attack ? 'end' : 'primary'}" data-act="end">${endLabel}</button>`);
+            <button class="btn ${hand || attack || this.hasLater() ? 'end' : 'primary'}" data-act="end">${endLabel}</button>`);
     }
 
     // ---- 効果で選ぶもの ----
@@ -699,6 +713,7 @@ export default class UI {
             $('#prompt-title').textContent = 'どちらかを選ぶ';
             $('#prompt-text').textContent = sourceKey ? CARDS[sourceKey].name : '';
             $('#prompt-body').innerHTML = `<div class="options">${pr.options.map((o, i) => `<button class="btn option" data-option="${i}">${effectsText(o)}</button>`).join('')}</div>`;
+            if (pr.later) $('#prompt-body .options').insertAdjacentHTML('beforeend', '<button class="btn secondary" data-option="later">あとで選ぶ</button>');
             $('#prompt-buttons').innerHTML = '';
             return;
         }
@@ -742,6 +757,10 @@ export default class UI {
         const idAttr = `data-id="${card.id}"`;
         if (zone === 'hand' && this.canAct()) buttons.push(`<button class="btn primary" data-act="play" ${idAttr}>出す</button>`);
         if (zone === 'row' && this.canBuy(card)) buttons.push(`<button class="btn primary" data-act="buy" ${idAttr}>獲得</button>`);
+        if (zone === 'mine' && this.canUse(card)) {
+            const draw = this.view.turn.blobPlayed;
+            buttons.push(`<button class="btn primary" data-act="use" data-option="0" ${idAttr}>戦闘+5</button>`, `<button class="btn primary" data-act="use" data-option="1" ${idAttr}>${draw}枚引く</button>`);
+        }
         if (zone === 'mine' && this.canScrap(card)) buttons.push(`<button class="btn attack" data-act="scrap" ${idAttr}>廃棄して使う</button>`);
         if (zone === 'oppBase' && this.canAttackBase(card)) buttons.push(`<button class="btn attack" data-act="attack" ${idAttr}>攻撃</button>`);
         const reason = this.detailReason(zone, card);
@@ -816,7 +835,8 @@ export default class UI {
             buy: '白い枠のカードを獲得する',
             scrap: '白い枠のカードを廃棄して使う',
             attack: command.target === 'player' ? '相手を攻撃する' : '白い枠の基地を攻撃する',
-            end: '手番を終える'
+            end: '手番を終える',
+            use: `白い枠のカードで${command.option ? 'カードを引く' : '戦闘+5を選ぶ'}`
         }[command.type] ?? '';
         this.toast(`おすすめ：${text}`);
     }
@@ -829,7 +849,8 @@ export default class UI {
             buy: `[data-zone="row"][data-id="${c.card}"]`,
             scrap: `[data-zone="mine"][data-id="${c.card}"]`,
             attack: c.target === 'player' ? '[data-act="attack"]' : `[data-zone="oppBase"][data-id="${c.target}"]`,
-            end: '[data-act="end"]'
+            end: '[data-act="end"]',
+            use: `[data-zone="mine"][data-id="${c.card}"]`
         }[c.type];
         if (selector) document.querySelector(selector)?.classList.add('recommended');
     }
