@@ -32,6 +32,14 @@ test('裏で決めた手とヒントは、その場で決めるものと同じ',
     }
 });
 
+test('表の用意の頼みには、手を返さない。そのあとの手は、その場で決めるものと同じ', () => {
+    const game = new Game([{ name: 'あ', isCPU: true }, { name: 'い', isCPU: true }], { seed: 12 });
+    assert.deepEqual(decideInWorker({ id: 1, warm: { variant: 'classic', target: 100 } }), { id: 1, entry: null });
+    const { entry } = decideInWorker({ id: 2, saved: game.persist(), level: 'strong' });
+    assert.equal(runCpuStep(game, cpuActors(game)[0], PROFILES.strong), true);
+    assert.deepEqual(entry, game.commands.at(-1));
+});
+
 test('Worker を作れないときは null を返し、取り消した読みの返事は受け取らない', () => {
     assert.equal(createCpuThread(() => { throw new Error('なし'); }).think({}, () => {}), null);
     const listeners = {};

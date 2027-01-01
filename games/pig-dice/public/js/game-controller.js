@@ -43,7 +43,15 @@ export default class LocalGameController {
         this.humanSeat = this.game.players.findIndex(p => !p.isCPU);
         this.cpuWait = null;
         this.recorded = this.game.isOver();
+        this.warmCpu();
         this.save();
+    }
+
+    // つよいは、最初の手の前に勝つ確率の表を作る。対局を始めたときに裏で作っておき、CPU の番で待たせない
+    warmCpu() {
+        if (this.level !== 'strong' || this.game.isOver() || !this.game.players.some(p => p.isCPU)) return;
+        const { variant, target } = this.game.options;
+        this.cpuThread.think({ warm: { variant, target } }, () => {});
     }
 
     // ヒント：人のおすすめの手（人の番でなければ null）
