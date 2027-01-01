@@ -77,8 +77,11 @@ export function loadStages() {
 }
 export const saveStages = (list) => saveJson(STORE_KEY, list.slice(0, MAX_STAGES));
 
-// 面を足す（index を渡せば、その面を置き換える）。同じ面があれば足さない。{ ok, list, message }
-export function putStage(list, code, index = null) {
+// 面を足す（target を渡せば、その面を置き換える）。同じ面があれば足さない。{ ok, list, message }
+// target は、直す前の面の文字（番号だと、直している間に別のタブで面が消えたとき、ほかの面を上書きする）。消えていれば足す
+export function putStage(list, code, target = null) {
+    const found = typeof target === 'string' ? list.findIndex(item => item.code === target) : target;
+    const index = found === -1 ? null : found;
     const same = list.findIndex(item => item.code === code);
     if (same >= 0 && same !== index) return { ok: false, list, message: `同じ面が、面${same + 1}にあります` };
     if (index === null && list.length >= MAX_STAGES) return { ok: false, list, message: `保存できるのは${MAX_STAGES}面までです。どれかを消してください` };

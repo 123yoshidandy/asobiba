@@ -87,7 +87,7 @@ function showList(message = '') {
         });
         return el('li', {}, [
             el('span', { text: `面${i + 1}（${rows[0].length}×${rows.length}）　${best}` }),
-            el('div', { class: 'row2' }, [button('遊ぶ', () => showPlay(item.code), 'primary'), button('直す', () => showEditor(rows, i)), share, remove])
+            el('div', { class: 'row2' }, [button('遊ぶ', () => showPlay(item.code), 'primary'), button('直す', () => showEditor(rows, i, item.code)), share, remove])
         ]);
     });
     show('面を作る',
@@ -103,7 +103,8 @@ function showList(message = '') {
 // まわりを壁にした部屋
 const blank = (width, height) => Array.from({ length: height }, (_, r) => (r === 0 || r === height - 1 ? '#'.repeat(width) : `#${' '.repeat(width - 2)}#`));
 
-function showEditor(initial, index) {
+// original は、直す面の文字（新しい面なら null）。番号は、別のタブで面が消えるとずれるので、題にだけ使う
+function showEditor(initial, index, original = null) {
     let cells = initial.map(row => [...row]);
     let tool = '#';
     let painting = null; // なぞっている間に書く文字
@@ -175,10 +176,10 @@ function showEditor(initial, index) {
         const checked = checkStage(rows);
         if (!checked.ok) { note.textContent = checked.message; return; }
         const code = encodeStage(rows);
-        const saved = putStage(loadStages(), code, index);
+        const saved = putStage(loadStages(), code, original);
         if (!saved.ok) { note.textContent = saved.message; return; }
         if (!saveStages(saved.list)) { note.textContent = '端末に保存できませんでした'; return; }
-        showList(`解けることを確かめて、面${(index ?? saved.list.length - 1) + 1}に保存しました`);
+        showList(`解けることを確かめて、面${saved.list.findIndex(item => item.code === code) + 1}に保存しました`);
     }, 'primary');
     show(index === null ? '新しい面' : `面${index + 1}を直す`,
         el('div', { class: 'row2 tools' }, toolButtons),
