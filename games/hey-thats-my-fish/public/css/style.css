@@ -368,3 +368,9 @@ dialog h2:focus-visible { outline: none; }
     .bar:has(> #home) { flex-wrap: wrap; justify-content: flex-end; gap: 2px; height: auto; }
     .bar:has(> #home) > .icon-btn { flex: none; width: 32px; min-width: 32px; }
 }
+
+/* 小さい縦画面（320x568）：終局の「‹」「›」が左右の外に出ないように詰める */
+@media (max-width: 360px) and (orientation: portrait) {
+    .end-actions { gap: 6px; }
+    .end-actions .btn { min-width: 0; padding-left: 12px; padding-right: 12px; }
+}
