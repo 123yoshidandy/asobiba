@@ -1277,3 +1277,11 @@ body.spectating #message { pointer-events: none; }
 .watch-head { display: flex; justify-content: space-between; gap: 4px; min-width: 0; font-size: 13px; }
 .watch-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
 .watch-status { color: #8fd18a; white-space: nowrap; }
+
+/* 幅の狭い縦画面（320）：上の帯のボタンと間隔を詰めて、題名がボタンに重ならないようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .header .icon-button { flex: none; width: 32px; }
+    .header .header-buttons { gap: 2px; }
+    .header .header-left { gap: 6px; }
+    .header .logo { font-size: 19px; letter-spacing: 0; }
+}
