@@ -5,7 +5,7 @@
 import { say } from './announce.js';
 import { DECKS, expandDeck } from './decks.js';
 import { resolveCardId } from './card-data.js';
-import { createDeckStore } from './deck-store.js';
+import { createDeckStore, DECKS_KEY } from './deck-store.js';
 import { deckProblem, mainEnergyType } from './deck-builder.js';
 import LocalGameController, { loadSavedCpuGame, peekSavedCpuGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
@@ -132,7 +132,8 @@ function createDeckScreens(DeckScreens, BestDecksScreen) {
         onUse: (deckId, name) => {
             settings.deckId = deckId;
             saveSettings();
-            toast(`「${name}」を自分のデッキに保存して、使うデッキにしました`);
+            toast(deckStore.saved() ? `「${name}」を自分のデッキに保存して、使うデッキにしました`
+                : `この端末には保存できません。「${name}」は、画面を閉じると消えます`);
         },
         toast: message => toast(message)
     });
@@ -200,6 +201,14 @@ function openDeckPicker() {
         onBuild: openDecks
     });
 }
+
+// ほかのタブがデッキを書いたら読み直す（タイトルと一覧は描き直す。編集中・対戦中の画面は変えない）
+window.addEventListener('storage', event => {
+    if (event.key !== null && event.key !== DECKS_KEY) return;
+    deckStore.reload();
+    if (scene === 'title') renderDeckSelect();
+    if (scene === 'decks') deckScreens.renderList();
+});
 
 // ===== 画面の切り替え =====
 

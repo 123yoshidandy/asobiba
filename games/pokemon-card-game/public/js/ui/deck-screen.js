@@ -115,16 +115,14 @@ export default class DeckScreens {
         $('editor-back').addEventListener('click', () => {
             if (this.shared) return this.leaveShared(() => this.showList());
             // 空のデッキと、変えずに戻ったコピーは残さない（見るだけでデッキが増えないように）
-            if (totalCount(this.deck) === 0 || JSON.stringify(this.deck) === this.untouched) {
-                this.store.remove(this.deck.id);
-                this.handlers.onDeleted(this.deck.id);
-            }
+            const leftover = totalCount(this.deck) === 0 || JSON.stringify(this.deck) === this.untouched;
+            if (leftover && this.store.removeIfUnchanged(this.deck)) this.handlers.onDeleted(this.deck.id);
             this.showList();
         });
         $('deck-extra').addEventListener('click', () => this.toggleExtra());
         $('deck-name').addEventListener('input', () => {
             const next = { ...this.deck, name: $('deck-name').value };
-            this.deck = this.shared ? next : this.store.save(next);
+            this.deck = this.shared ? next : this.store.save(next, this.deck);
         });
         $('deck-reset').addEventListener('click', () => {
             const deck = this.deck;
@@ -319,7 +317,7 @@ export default class DeckScreens {
 
     change(next) {
         if (next === this.deck) return; // 足せない・減らせないときは何もしない
-        this.deck = this.shared ? next : this.store.save(next);
+        this.deck = this.shared ? next : this.store.save(next, this.deck);
         // 一覧は描き直さず、枚数の印だけを変える（スクロールの位置を保ち、長い一覧でも重くしない）
         this.renderDeck();
         this.updatePoolMarks();
@@ -334,7 +332,7 @@ export default class DeckScreens {
         }
         const { format, ...rest } = this.deck;
         const next = turnOn ? { ...rest, format: 'extra' } : rest;
-        this.deck = this.shared ? next : this.store.save(next);
+        this.deck = this.shared ? next : this.store.save(next, this.deck);
         // OFF にしたら、E〜G のマークでのしぼりこみは外す
         if (!turnOn) Object.values(this.filters).forEach(filters => { filters.mark = (filters.mark ?? []).filter(mark => !EXTRA_MARKS.includes(mark)); });
         this.renderExtraButton();
