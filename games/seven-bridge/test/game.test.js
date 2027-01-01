@@ -3,6 +3,7 @@ import Game, {
     DECK, HAND_SIZE, SEVEN_BONUS, analyzeMeld, attachCards, swapJoker, enumerateMelds, cardUsable, whyNotMeld, handPoints, cardPoints,
     jokerStandsFor, sortCards, normalizeRounds
 } from '../public/js/game.js';
+import { runCpuStep, PROFILES } from '../public/js/cpu-player.js';
 import { players, makeGame, setup, send, snapshot } from './helpers.js';
 
 describe('組の形', () => {
@@ -323,5 +324,46 @@ describe('記録からの再現', () => {
         const game = makeGame(23);
         const saved = game.persist();
         expect(() => Game.replay(saved.players, saved.options, [{ playerId: 0, command: { type: 'discard', card: '3S' } }])).toThrow();
+    });
+});
+
+describe('ジョーカーで間を埋める付け札に使える捨て札', () => {
+    const run = { cards: ['8H', '9H', 'TH'], owner: 1 };
+    const prepared = (hand, { pile = ['QH'], melds = [run] } = {}) => {
+        const game = makeGame(1, { count: 3 });
+        setup(game, { hands: [hand, ['2C', '3D'], ['4C', '5D']], phase: 'draw', pile, melds });
+        return game;
+    };
+
+    it('取れる。付けるまでは、ほかの札も取った札も捨てられない', () => {
+        const game = prepared(['2D', 'JO1']);
+        expect(send(game, 0, { type: 'draw', from: 'discard' })).toBe(true);
+        expect(send(game, 0, { type: 'discard', card: '2D' })).toBe(false);
+        expect(send(game, 0, { type: 'discard', card: 'QH' })).toBe(false);
+        expect(send(game, 0, { type: 'attach', meld: 'm1', cards: ['QH', 'JO1'] })).toBe(true);
+        expect(send(game, 0, { type: 'discard', card: '2D' })).toBe(true);
+    });
+
+    it('ジョーカー2枚で間を埋める形と、付けると上がる形', () => {
+        const two = prepared(['7S', 'JO1', 'JO2', '2C'], { pile: ['9S'], melds: [{ cards: ['3S', '4S', '5S'] }] });
+        expect(send(two, 0, { type: 'draw', from: 'discard' })).toBe(true);
+        expect(send(two, 0, { type: 'attach', meld: 'm1', cards: ['9S', '7S', 'JO1', 'JO2'] })).toBe(true);
+        const out = prepared(['JO1']);
+        expect(send(out, 0, { type: 'draw', from: 'discard' })).toBe(true);
+        expect(send(out, 0, { type: 'attach', meld: 'm1', cards: ['QH', 'JO1'] })).toBe(true);
+        expect(out.lastRound.winner).toBe(0);
+    });
+
+    it('ジョーカーがなければ取れない', () => {
+        expect(send(prepared(['2D', '3C']), 0, { type: 'draw', from: 'discard' })).toBe(false);
+    });
+
+    it('抜けた人の代わりの CPU は、その付け方で取った札を付けてから進める', () => {
+        for (const level of ['easy', 'normal', 'strong']) {
+            const game = prepared(['2D', '5C', 'JO1']);
+            send(game, 0, { type: 'draw', from: 'discard' });
+            runCpuStep(game, 0, PROFILES[level]);
+            expect(game.melds[0].cards).toEqual(['8H', '9H', 'TH', 'JO1', 'QH']);
+        }
     });
 });

@@ -14,7 +14,7 @@
 
 import {
     DECK, isJoker, rankOf, suitOf, cardPoints, handPoints, isSeven,
-    enumerateMelds, analyzeMeld, attachCards, swapJoker, cardUsable
+    enumerateMelds, analyzeMeld, attachCards, swapJoker, cardUsable, usableTaken, bridgeAttach
 } from './game.js';
 import { createGameView } from './game-view.js';
 import { createRandom } from './random.js';
@@ -83,6 +83,9 @@ export function runCpuStep(game, seat, profile) {
 
 function decide(view, random, profile) {
     if (view.phase === 'draw') return { type: 'draw', from: chooseDraw(view, random, profile) };
+    // ジョーカーで間を埋める形で取った札（抜けた人の代わりをするとき・ヒント）は、先にその形で付ける
+    const bridge = view.bridged ? bridgeAttach(view.hand, view.melds, view.mustUse) : null;
+    if (bridge) return { type: 'attach', ...bridge };
     return chooseMain(view, random, profile);
 }
 
@@ -192,7 +195,7 @@ function randomMain(view, random) {
     const melds = enumerateMelds(hand);
     if (melds.length > 0 && random() < 0.5) return { type: 'meld', cards: melds[Math.floor(random() * melds.length)] };
     const must = view.mustUse;
-    const choices = hand.filter(c => c !== must || !cardUsable(hand, view.melds, c));
+    const choices = hand.filter(c => c !== must || !usableTaken(hand, view.melds, c, view.bridged));
     return { type: 'discard', card: choices.length > 0 ? choices[Math.floor(random() * choices.length)] : hand[0] };
 }
 
@@ -202,7 +205,7 @@ function randomMain(view, random) {
 function discardable(view) {
     const hand = view.hand;
     const must = view.mustUse;
-    const blocked = must && hand.includes(must) && cardUsable(hand, view.melds, must);
+    const blocked = must && hand.includes(must) && usableTaken(hand, view.melds, must, view.bridged);
     return blocked ? [] : hand;
 }
 

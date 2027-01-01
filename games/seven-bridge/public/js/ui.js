@@ -9,7 +9,7 @@
 
 import {
     ROUND_CHOICES, MIN_PLAYERS, MAX_PLAYERS, SEVEN_BONUS, isJoker, isSeven, cardText, handPoints, sortCards,
-    analyzeMeld, attachCards, swapJoker, cardUsable, whyNotMeld, jokerStandsFor, normalizeRounds, MAX_RESHUFFLES
+    analyzeMeld, attachCards, swapJoker, whyNotMeld, jokerStandsFor, usableTaken, normalizeRounds, MAX_RESHUFFLES
 } from './game.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
@@ -312,7 +312,7 @@ export default class UI {
     canTakeDiscard() {
         const view = this.view;
         const top = view.discard.at(-1);
-        return top !== undefined && cardUsable([...view.hand, top], view.melds, top);
+        return top !== undefined && usableTaken([...view.hand, top], view.melds, top, true);
     }
 
     drawFrom(from) {
@@ -346,7 +346,7 @@ export default class UI {
     whyNotDiscard(card) {
         const view = this.view;
         const must = view.mustUse;
-        if (must && view.hand.includes(must) && cardUsable(view.hand, view.melds, must)) return `取った${cardText(must)}を、先に使います`;
+        if (must && view.hand.includes(must) && usableTaken(view.hand, view.melds, must, view.bridged)) return `取った${cardText(must)}を、先に使います`;
         return view.hand.includes(card) ? null : '持っていない札です';
     }
 

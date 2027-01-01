@@ -325,6 +325,27 @@ export function cardUsable(hand, melds, card) {
     return melds.some(meld => swapJoker(meld, card) !== null || attachClosure(meld, pool).has(card));
 }
 
+// 手札のジョーカーで間を埋めれば、card を場の連番に付けられるときの付け方 { cards, meld: 組の id }（なければ null）。使う札が少ないものを選ぶ
+export function bridgeAttach(hand, melds, card) {
+    if (isJoker(card) || !hand.includes(card) || !hand.some(isJoker)) return null;
+    let best = null;
+    for (const meld of melds) {
+        if (meld.type !== 'run' || meld.suit !== suitOf(card)) continue;
+        const others = hand.filter(c => c !== card && (isJoker(c) || suitOf(c) === meld.suit));
+        for (let mask = 1; mask < 1 << others.length; mask++) {
+            const cards = [card, ...others.filter((_, i) => mask & (1 << i))];
+            if ((!best || cards.length < best.cards.length) && cards.some(isJoker) && attachCards(meld, cards)) best = { cards, meld: meld.id };
+        }
+    }
+    return best;
+}
+
+// 捨て札から取る札（取った札）に、使い道があるか。取るとき・取った札を持ったまま捨てるとき・画面のボタンが、この判定を使う
+// bridged：ジョーカーで間を埋める付け札まで数える（取るときは true。取ったあとは、その付け方で取ったときだけ true）
+export function usableTaken(hand, melds, card, bridged) {
+    return cardUsable(hand, melds, card) || (bridged && bridgeAttach(hand, melds, card) !== null);
+}
+
 // 札を出せない理由（出せるなら null）
 export function whyNotMeld(cards) {
     if (!cards || cards.length < 3) return '3枚以上を選びます';
@@ -354,6 +375,7 @@ export default class Game {
         this.melds = [];             // 場の組
         this.meldSeq = 0;
         this.mustUse = null;         // 取った捨て札（使うまで捨てられない）
+        this.bridged = false;        // 取った札が、ジョーカーで間を埋める付け札でだけ使える形だった
         this.reshuffles = 0;
         this.sevens = [];            // ラウンド中に、各自が出した7の枚数
         this.known = [];             // 捨て札から取って、まだ手札にある札（みんなが知っている）
@@ -413,7 +435,8 @@ export default class Game {
         if (from === 'discard') {
             const top = this.pile.at(-1);
             if (top === undefined) return this.fail('捨て札がありません');
-            if (!cardUsable([...player.hand, top], this.melds, top)) return this.fail('その札はすぐには使えません。捨て札は、組・付け札・入れ替えに使えるときだけ取れます');
+            if (!usableTaken([...player.hand, top], this.melds, top, true)) return this.fail('その札はすぐには使えません。捨て札は、組・付け札・入れ替えに使えるときだけ取れます');
+            this.bridged = !cardUsable([...player.hand, top], this.melds, top);
             this.pile.pop();
             player.hand = sortCards([...player.hand, top]);
             this.known[seat].push(top);
@@ -428,6 +451,7 @@ export default class Game {
         const card = this.stock.pop();
         player.hand = sortCards([...player.hand, card]);
         this.mustUse = null;
+        this.bridged = false;
         this.phase = 'main';
         this.turnActions = 0;
         this.emit({ type: 'draw', seat, from, card });
@@ -447,7 +471,10 @@ export default class Game {
         const player = this.players[seat];
         player.hand = player.hand.filter(c => !cards.includes(c));
         this.sevens[seat] += cards.filter(isSeven).length;
-        if (this.mustUse && cards.includes(this.mustUse)) this.mustUse = null;
+        if (this.mustUse && cards.includes(this.mustUse)) {
+            this.mustUse = null;
+            this.bridged = false;
+        }
         this.forget(seat, cards);
         this.turnActions++;
     }
@@ -507,12 +534,13 @@ export default class Game {
         const player = this.players[seat];
         if (!this.ownCards(seat, [card])) return this.fail('持っていない札です');
         // 取った捨て札を使えるうちは、先に使う
-        if (this.mustUse && player.hand.includes(this.mustUse) && cardUsable(player.hand, this.melds, this.mustUse)) {
+        if (this.mustUse && player.hand.includes(this.mustUse) && usableTaken(player.hand, this.melds, this.mustUse, this.bridged)) {
             return this.fail(`取った${cardText(this.mustUse)}を、先に使います`);
         }
         player.hand = player.hand.filter(c => c !== card);
         this.forget(seat, [card]);
         this.mustUse = null;
+        this.bridged = false;
         this.pile.push(card);
         this.thrown[seat].push(card);
         this.emit({ type: 'discard', seat, card });
@@ -535,6 +563,7 @@ export default class Game {
         this.melds = [];
         this.meldSeq = 0;
         this.mustUse = null;
+        this.bridged = false;
         this.reshuffles = 0;
         this.sevens = this.players.map(() => 0);
         this.known = this.players.map(() => []);
@@ -555,6 +584,7 @@ export default class Game {
         this.turn = (seat + 1) % this.count;
         this.phase = 'draw';
         this.mustUse = null;
+        this.bridged = false;
         this.emit({ type: 'turn', seat: this.turn });
         this.beginTurn();
     }
@@ -625,6 +655,7 @@ export default class Game {
             discard: [...this.pile],
             melds: structuredClone(this.melds),
             mustUse: this.mustUse,
+            ...(this.bridged ? { bridged: true } : {}),
             reshuffles: this.reshuffles,
             players: this.players.map(p => ({
                 id: p.id, name: p.name, isCPU: p.isCPU, count: p.hand.length, score: p.score,
