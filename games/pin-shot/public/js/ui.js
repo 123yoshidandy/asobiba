@@ -114,6 +114,9 @@ export default class UI extends Shell {
         const state = this.state;
         if (state.phase === 'clear') {
             this.progress[state.level] = Math.max(this.progress[state.level], normalizeStage(Math.min(STAGES, state.stage + 1)));
+            // ほかのタブで先へ進んだ分を戻さないように、書く直前に読み直して大きいほうを残す
+            const saved = load('progress');
+            LEVELS.forEach(level => { this.progress[level] = Math.max(this.progress[level], normalizeStage(saved?.[level])); });
             save('progress', this.progress);
         }
         super.record();
