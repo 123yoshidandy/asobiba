@@ -150,3 +150,10 @@ dialog .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 
 .pic .card { --cw: 82px; --ch: 58px; }
 .pic-pairs { flex-direction: column; gap: 6px; }
 .pic-head span { width: 82px; font-size: 12px; font-weight: 800; text-align: center; }
+
+/* 小さい縦画面（320x568）：帯のボタンを詰めて、案内を読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar { gap: 2px; }
+    .topbar .icon-btn { width: 32px; padding: 0; }
+    .mode-info { padding-left: 2px; padding-right: 2px; font-size: 12px; line-height: 1.2; white-space: normal; text-align: center; }
+}
