@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { createHash } from 'node:crypto';
 import Game from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
 import { decide, think, runCpuStep, normalizeLevel, CPU_LEVELS, LEVELS, positionOf } from '../public/js/cpu-player.js';
@@ -189,5 +190,20 @@ describe('ふつうの見落とし', () => {
         const missed = picks().filter(c => !read.has(c)).length;
         expect(missed).toBeGreaterThan(0);
         expect(missed).toBeLessThan(100);
+    });
+});
+
+describe('読みの結果の固定', () => {
+    it('決まった局面の手の点・深さ・局面の数が変わらない（計算を速くしても同じ）', () => {
+        const hash = createHash('sha1');
+        let seed = 11;
+        const rnd = (k) => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return (seed >>> 8) % k; };
+        for (let t = 0; t < 40; t++) {
+            const board = Array(30).fill(0);
+            for (let i = rnd(20); i > 0; i--) board[rnd(30)] = 1 + rnd(2);
+            const position = { board, hand: [rnd(6), rnd(6)], color: 1 + (t % 2), pending: false, seen: new Map() };
+            hash.update(JSON.stringify(analyze(position, { depth: 3, maxDepth: 6, nodeLimit: 3000, avoidRepeat: true, rich: t % 4 !== 0 })));
+        }
+        expect(hash.digest('hex')).toBe('14eb02269d871ae4caf40e5629b586aebb3fee22');
     });
 });
