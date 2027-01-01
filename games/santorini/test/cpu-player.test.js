@@ -18,6 +18,17 @@ function placed(game, workers, heights = {}) {
 }
 
 describe('CPU', () => {
+    it('プロメテウス：どの強さも、建てた職人が動けなくなる建て方は選ばない', () => {
+        for (const profile of ['easy', 'random', 'normal', 'strong']) {
+            for (let seed = 1; seed <= 40; seed++) {
+                // (0,0) の職人の行き先は (0,1) だけ
+                const game = placed(cpuGame(2, seed, ['prometheus', 'pan']), [[[0, 0], [4, 4]], [[1, 0], [1, 1]]]);
+                const plan = chooseCpuTurn(game, 0, PROFILES[profile], { nodeLimit: 300 });
+                expect(stepKey(plan[0])).not.toBe(stepKey({ type: 'build', by: C(0, 0), at: C(0, 1) }));
+            }
+        }
+    });
+
     it('2人でも3人でも、神があってもなくても、最後まで進む', () => {
         for (const [profiles, gods, games] of [[['normal', 'easy'], null, 4], [['easy', 'easy'], 'all', 10], [['normal', 'easy', 'easy'], null, 3], [['strong', 'easy'], null, 3]]) {
             const r = runMatches({ games, profiles, gods });

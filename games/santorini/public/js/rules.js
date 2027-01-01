@@ -149,6 +149,24 @@ function buildSteps(s, seat, by, opts = {}) {
     return list;
 }
 
+// プロメテウスが動く前に建てると、建てた職人の行き先がなくなる（その場で負ける）建て方か。s は state と同じ形
+export function stuckPrebuild(s, step) {
+    const seat = s.current;
+    const t = s.turn;
+    if (step.type !== 'build' || s.gods[seat] !== 'prometheus' || t.moves || t.builds || t.prebuilt) return false;
+    const height = s.height.slice();
+    const dome = s.dome.slice();
+    if (height[step.at] === 3) dome[step.at] = true;
+    else height[step.at]++;
+    return moveSteps({ ...s, height, dome }, seat, [step.by], { noUp: true }).length === 0;
+}
+
+// 画面・ヒント・CPU が選ぶ操作。上の建て方は、ほかに手があれば外す（legalSteps は受け付けたまま。古い記録の再生を変えない）
+export function safeSteps(s, steps = legalSteps(s)) {
+    const safe = steps.filter(a => !stuckPrebuild(s, a));
+    return safe.length ? safe : steps;
+}
+
 // 今の手番の人が選べる操作
 export function legalSteps(s) {
     if (s.result) return [];

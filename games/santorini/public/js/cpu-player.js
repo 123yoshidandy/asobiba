@@ -17,7 +17,7 @@
  *   時間（TIME_LIMIT_MS）は長めの安全弁だけ
  */
 
-import { legalSteps, applyStep, NEIGHBORS, ownerAt, xOf, yOf, stepKey } from './rules.js';
+import { legalSteps, safeSteps, applyStep, NEIGHBORS, ownerAt, xOf, yOf, stepKey } from './rules.js';
 import { createRandom } from './random.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
@@ -128,7 +128,7 @@ export function enumerateTurns(state, { ctx = null, maxNodes = MAX_NODES } = {})
         const { s, steps } = queue[head];
         ++nodes;
         if (ctx && tick(ctx)) throw new TimeUp();
-        for (const step of legalSteps(s)) {
+        for (const step of safeSteps(s)) {
             const next = applyStep(s, step);
             const list = [...steps, step];
             if (next.result || next.current !== seat || next.phase !== s.phase) {
@@ -183,7 +183,7 @@ export function chooseCpuTurn(game, seat = game.current, profile = PROFILES.norm
     const random = cpuRandom(game, seat);
     if (profile.random) {
         if (profile.sensible === undefined || random() >= profile.sensible) {
-            const steps = game.legalSteps();
+            const steps = safeSteps(game.state, game.legalSteps());
             return [steps[Math.floor(random() * steps.length)]];
         }
         profile = { ...PROFILES.normal, slip: 0 };

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createState, legalSteps, applyStep, cellOf, stepKey, SUPPLY } from '../public/js/rules.js';
+import { createState, legalSteps, applyStep, cellOf, stepKey, SUPPLY, safeSteps, stuckPrebuild } from '../public/js/rules.js';
 import Game from '../public/js/game.js';
 
 const C = (x, y) => cellOf(x, y);
@@ -251,6 +251,29 @@ describe('神の力', () => {
         expect(moveTargets(s, C(0, 0))).toEqual([C(0, 1)]);
         s = play(s, { type: 'move', from: C(0, 0), to: C(0, 1) }, { type: 'build', by: C(0, 1), at: C(0, 0) });
         expect(s.current).toBe(1);
+    });
+
+    it('プロメテウス：建てた職人が動けなくなる先の建て方は、選べる操作から外す（エンジンは受け付ける）', () => {
+        // (0,0) の職人が動けるのは (0,1) だけ。そこに建てると上れなくなる
+        const s = board({ rows: flat, workers: [[[0, 0], [4, 4]], [[1, 0], [1, 1]]], gods: ['prometheus', null] });
+        const trap = { type: 'build', by: C(0, 0), at: C(0, 1) };
+        expect(stuckPrebuild(s, trap)).toBe(true);
+        expect(applyStep(s, trap).result).toEqual({ winner: 1, reason: 'stuck' });
+        expect(keys(legalSteps(s))).toContain(stepKey(trap));
+        expect(keys(safeSteps(s))).not.toContain(stepKey(trap));
+        // 動く手と、もう1人の職人が先に建てる手は残る
+        expect(safeSteps(s).filter(a => a.type === 'move')).toEqual(legalSteps(s).filter(a => a.type === 'move'));
+        expect(safeSteps(s).some(a => a.type === 'build' && a.by === C(4, 4))).toBe(true);
+    });
+
+    it('プロメテウス：誰も動けないときは、負ける建て方も残す（選べる操作を空にしない）', () => {
+        const s = board({ rows: flat, workers: [[[0, 0], [4, 0]], [[1, 0], [1, 1]]], gods: ['prometheus', null] });
+        s.dome[C(0, 1)] = false;
+        s.height[C(0, 1)] = 2;
+        for (const c of [C(3, 0), C(3, 1), C(4, 1)]) s.height[c] = 2;
+        expect(legalSteps(s).length).toBeGreaterThan(0);
+        expect(legalSteps(s).every(a => a.type === 'build')).toBe(true);
+        expect(safeSteps(s)).toEqual(legalSteps(s));
     });
 
     it('神のない相手には、神の力が働かない', () => {

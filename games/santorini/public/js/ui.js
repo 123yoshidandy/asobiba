@@ -10,7 +10,7 @@ import { createGameView } from './game-view.js';
 import { createReview, replayViews, paintReviewButtons, reviewStepOf, reviewLabel } from './review-kit.js';
 import Game, { GODS, GOD_NAMES, GOD_POWERS, reasonFor } from './game.js';
 import { normalizeLevel } from './cpu-player.js';
-import { N, xOf, yOf, upBlocked } from './rules.js';
+import { N, xOf, yOf, upBlocked, safeSteps } from './rules.js';
 import * as art from './art.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { music } from './music.js';
@@ -449,7 +449,7 @@ class UI {
 
     // 選べる操作を、動く・建てる・置く・終えるに分ける
     groups() {
-        const steps = this.view.steps;
+        const steps = safeSteps(this.ruleState(), this.view.steps);
         return {
             place: steps.filter(a => a.type === 'place'),
             move: steps.filter(a => a.type === 'move'),
@@ -497,7 +497,7 @@ class UI {
         const v = this.view;
         return {
             turn: v.turn, height: v.height, dome: v.dome, current: v.current, athena: v.athena ?? [],
-            gods: v.players.map(p => p.god), alive: v.players.map(p => p.alive)
+            gods: v.players.map(p => p.god), alive: v.players.map(p => p.alive), workers: v.players.map(p => p.workers)
         };
     }
 
@@ -516,7 +516,7 @@ class UI {
             else if (g.end && god === 'hephaestus') text = '同じマスにもう1段建てられる';
             else if (t.hermes) text = '同じ段なら続けて動ける';
             else if (this.mode === 'move') text = t.prebuilt || upBlocked(this.ruleState(), v.current) ? '動く（上れない）' : t.moves > 0 ? 'もう1回動く' : '動く';
-            else text = t.moves === 0 && !t.prebuilt ? '動かずに建てる' : '建てる';
+            else text = t.moves > 0 || t.prebuilt ? '建てる' : god === 'prometheus' ? '動く前に建てる' : '動かずに建てる';
         }
         $('turn-info').textContent = text;
     }
@@ -708,6 +708,13 @@ class UI {
             this.render();
             return;
         }
+        // 動く前に建てると負ける所は、理由を出す（その職人の建て方がすべてそうなら、職人を押したときも）
+        if (this.mode === 'build') {
+            const trapped = v.steps.filter(a => a.type === 'build' && !g.build.some(b => b.by === a.by && b.at === a.at));
+            const buildable = g.build.some(b => b.by === this.selected && b.at === c);
+            if (!buildable && trapped.some(a => a.at === c)) return this.refuse('ここに建てると、この職人が動けなくなります');
+            if (trapped.some(a => a.by === c) && !this.actors().includes(c)) return this.refuse('この職人は、先に建てると動けなくなります');
+        }
         if (this.selected === null) {
             if (v.players[v.seat].workers.includes(c)) this.toast(this.mode === 'move' ? 'その職人は動けません' : 'その職人は建てられません');
             return;
@@ -726,8 +733,12 @@ class UI {
 
     // できないマスを押したときに、規則の側の理由を出す
     explain(command) {
+        this.refuse(reasonFor(this.ruleState(), command));
+    }
+
+    refuse(text) {
         music.play('error');
-        this.toast(reasonFor(this.ruleState(), command));
+        this.toast(text);
     }
 
     // ---- ダイアログ・知らせ ----
