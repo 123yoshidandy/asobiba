@@ -15,7 +15,7 @@ import { effectText, moveNumbers, forecastText, conditionText, traitText, unitMa
 import { ABILITIES, ABILITY_OF, ITEMS } from './traits.js';
 import { planAttack, rivalAttacks } from './game-view.js';
 import { normalizeLevel } from './cpu-player.js';
-import { loadTeam, saveTeam, defaultTeam } from './team.js';
+import { createTeamStore, defaultTeam, TEAM_KEYS } from './team.js';
 import { GYMS, gymById, nextGym, isOpen, loadProgress, recordGym, totalStars, MAX_STARS } from './gym.js';
 import { listHtml, foeHtml, resultHtml, gymLabel } from './gym-view.js';
 import * as Factory from './factory.js';
@@ -122,7 +122,8 @@ const TURNING_BOX = '<div class="result-turn" id="result-turn"></div>';
 export default class UI {
     constructor() {
         this.settings = loadSettings();
-        this.team = loadTeam();
+        this.teamStore = createTeamStore();
+        this.team = this.teamStore.read();
         this.controller = null;
         this.view = null;
         this.sel = null;         // 動かしているポケモン：{ unit, to: { x, y }, move: null|0|1, aim?: 攻撃の下書き }
@@ -151,6 +152,12 @@ export default class UI {
         this.review = null;      // ふり返り：{ record, data, stop, at（盤で見ている場面）, side }
         this.picks = [];         // 借りる候補の選び
         this.trade = { own: null, foe: null }; // 入れ替えの選び
+        // ほかのタブで保存されたら、タイトルにいるときは読み直す（ほかの画面は、開き直すときに読む）
+        globalThis.addEventListener?.('storage', (event) => {
+            if ($('screen-title').hidden || (event.key !== null && !TEAM_KEYS.includes(event.key))) return;
+            this.team = this.teamStore.read();
+            this.renderTitle();
+        });
         ['home', 'open-help-game', 'open-log'].forEach(id => {
             $(id).innerHTML = ICONS[{ home: 'home', 'open-help-game': 'help', 'open-log': 'log' }[id]];
         });
@@ -251,6 +258,7 @@ export default class UI {
 
     showScreen(name) {
         ['title', 'team', 'gym', 'foe', 'factory', 'league', 'puzzle', 'record', 'trial', 'game'].forEach(s => { $(`screen-${s}`).hidden = s !== name; });
+        if (['title', 'team', 'gym', 'foe'].includes(name)) this.team = this.teamStore.read(); // ほかのタブの保存を取り込む
         if (name !== 'trial') this.endTrial();
     }
 
@@ -266,6 +274,12 @@ export default class UI {
         this.closeSheet();
         this.showScreen('title');
         this.renderTitle();
+    }
+
+    // 編成の保存の結果を受け取る
+    keepTeam({ team, ok }) {
+        this.team = team;
+        if (!ok) queueMicrotask(() => this.toast('編成を保存できませんでした')); // 成功の知らせより後に出す
     }
 
     start() {
@@ -354,9 +368,9 @@ export default class UI {
 
     undoTeam(render) {
         if (!this.undoable()) return;
-        this.team = this.teamUndo.team;
+        const { applied, team } = this.teamUndo;
         this.teamUndo = null;
-        saveTeam(this.team);
+        this.keepTeam(this.teamStore.change(applied, team));
         this.recordGuard = performance.now() + GUARD_MS; // 下の行が上がってくるので、二度押しを受けない
         render();
         this.toast('元の編成に戻しました');
@@ -371,8 +385,7 @@ export default class UI {
         this.confirmReplace(`${gymLabel(gym)}に${kind === 'bind' ? 'しばりで' : ''}勝った編成を使いますか？`, '使う', () => {
             // 続けて入れても、戻る先は最初の編成
             this.teamUndo = { gym, team: this.undoable()?.team ?? this.team, applied: team };
-            this.team = team;
-            saveTeam(team);
+            this.keepTeam(this.teamStore.replace(team));
             render();
         });
     }
@@ -381,6 +394,8 @@ export default class UI {
 
     openStash() {
         this.moving = null; // 控えと入れ替えると、選んだ番号が別のポケモンになる
+        this.team = this.teamStore.read();
+        this.renderTeam();
         const stash = loadStash();
         const names = (team) => team.map(t => SPECIES[t.id].short).join(' ');
         const button = (act, at, label) => `<button type="button" class="act" data-stash="${act}" data-at="${at}">${label}</button>`;
@@ -402,8 +417,14 @@ export default class UI {
     // act：'put'（空きに入れる）・'over'（確かめて上書き）・'swap'（今の編成と入れ替える。どちらも残る）
     useStash(act, at) {
         const saved = loadStash()[at];
+        this.team = this.teamStore.read();
         const mine = normalizeTeam(this.team, RULES_VERSION);
         if (!mine) return this.toast('編成が正しくありません');
+        // 空きに見えていた枠に、ほかのタブが入れていたら、上書きしない
+        if (act === 'put' && saved) {
+            this.toast('ほかのタブで控えが入りました');
+            return this.openStash();
+        }
         const put = () => {
             if (!putStash(at, mine)) {
                 this.toast('保存できませんでした');
@@ -850,8 +871,7 @@ export default class UI {
             const cell = event.target.closest('[data-pos]');
             if (!cell) return;
             this.tapBoard(Number(cell.dataset.pos), $('team-board'), (a, b) => {
-                this.team = swapOrder(this.team, a, b);
-                saveTeam(this.team);
+                this.keepTeam(this.teamStore.change(this.team, swapOrder(this.team, a, b)));
             }, () => this.renderTeam());
         });
         $('slots').addEventListener('click', event => {
@@ -892,8 +912,7 @@ export default class UI {
         }
         music.play('select');
         this.confirmReplace('最初の編成に戻しますか？', '戻す', () => {
-            this.team = defaultTeam();
-            saveTeam(this.team);
+            this.keepTeam(this.teamStore.replace(defaultTeam()));
             this.renderTeam();
         });
     }
@@ -1028,8 +1047,8 @@ export default class UI {
     // 勧められたルールを入れる（apply が false なら、入れる前に戻す）。前に試した結果は、今の編成のものではないので消す
     applyAdvice(apply) {
         const { team, result } = this.advice;
-        this.team = apply ? applyChange(team, result.change) : structuredClone(team);
-        saveTeam(this.team);
+        const after = applyChange(team, result.change);
+        this.keepTeam(this.teamStore.change(apply ? team : after, structuredClone(apply ? after : team)));
         this.advice.applied = apply;
         this.guardUntil = performance.now() + GUARD_MS;
         this.clearResults();
@@ -1162,7 +1181,8 @@ export default class UI {
     applyOrder(apply) {
         const order = this.order;
         if (!order?.result?.better) return;
-        this.team = apply ? order.result.order.map(i => order.team[i]) : structuredClone(order.team);
+        const after = order.result.order.map(i => order.team[i]);
+        this.keepTeam(this.teamStore.change(apply ? order.team : after, structuredClone(apply ? after : order.team)));
         order.applied = apply;
         this.keepAfterChange({ order, swapin: this.swapin?.applied ? this.swapin : null });
     }
@@ -1180,14 +1200,14 @@ export default class UI {
             if (swapin.kept && !swapin.kept.had && spot?.had && spot.at === swapin.kept.at) putStash(spot.at, null); // 戻したら、残した分を空きに返す
             swapin.kept = null;
         }
-        this.team = structuredClone(apply ? swapin.result.swap.team : swapin.team);
+        const after = swapin.result.swap.team;
+        this.keepTeam(this.teamStore.change(apply ? swapin.team : after, structuredClone(apply ? after : swapin.team)));
         swapin.applied = apply;
         this.keepAfterChange({ swapin });
     }
 
-    // 編成を替えたあと：保存して、keep に渡したもののほかの結果を消す
+    // 編成を替えたあと：keep に渡したもののほかの結果を消す
     keepAfterChange({ order = null, swapin = null }) {
-        saveTeam(this.team);
         this.guardUntil = performance.now() + GUARD_MS;
         this.order = null;      // clearResults で消さない
         this.swapin = null;
@@ -1281,8 +1301,7 @@ export default class UI {
             this.toast('入れ替えられませんでした');
             return false;
         }
-        this.team = saved;
-        saveTeam(saved);
+        this.keepTeam(this.teamStore.replace(saved));
         return true;
     }
 
@@ -1359,8 +1378,7 @@ export default class UI {
             this.toast('編成が正しくありません');
             return;
         }
-        this.team = team;
-        saveTeam(team);
+        this.team = team; // 保存は、直したときに済んでいる
         if (!this.send({ type: 'team', team: this.teamFor(team) })) return;
         this.teamSent = true;
         this.showScreen('game');
@@ -1487,8 +1505,7 @@ export default class UI {
             return;
         }
         music.play('place');
-        this.team = ok;
-        saveTeam(ok);
+        this.keepTeam(this.teamStore.change(this.team, ok));
         this.closeSheet();
         this.renderTeam();
     }

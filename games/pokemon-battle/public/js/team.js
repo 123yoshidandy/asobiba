@@ -39,11 +39,89 @@ export function loadTeam() {
     }
 }
 
-// 新しいキーに今の編成を、旧キーには前の版の画面でも読める写しを残す
+// 新しいキーに今の編成を、旧キーには前の版の画面でも読める写しを残す。書けたら true
 export function saveTeam(team) {
     try {
         const copy = JSON.stringify(downgradeTeam(team, COPY_VERSION));
         localStorage.setItem(TEAM_KEY, copy);
         localStorage.setItem(TEAM_KEY5, JSON.stringify({ team, copy }));
-    } catch { /* 保存できない環境でも遊べるようにする */ }
+        return true;
+    } catch {
+        return false; // 保存できない環境でも遊べるようにする
+    }
+}
+
+export const TEAM_KEYS = [TEAM_KEY, TEAM_KEY5];
+
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const tidy = (team) => normalizeTeam(team, RULES_VERSION) ?? team;
+
+// base から mine への自分の変更だけを、ほかのタブが保存した theirs に当てる。
+// ポケモンは種類で見分け、技・ルール・持ち物は項目ごと、並びは自分が替えたときだけ移す。同じ項目は自分の側
+export function mergeTeam(base, mine, theirs) {
+    const [was, now, other] = [base, mine, theirs].map(tidy);
+    if (same(was, other)) return now;
+    if (same(was, now)) return other;
+    const find = (team, id) => team.find(t => t.id === id);
+    let result = other.map(t => ({ ...t }));
+
+    // 自分が入れ替えたポケモン
+    const gone = was.filter(t => !find(now, t.id));
+    now.forEach((t, i) => {
+        if (find(was, t.id)) return;
+        const old = gone.includes(was[i]) ? was[i] : gone[0];
+        gone.splice(gone.indexOf(old), 1);
+        let at = result.findIndex(r => r.id === t.id);
+        if (at < 0) at = result.findIndex(r => r.id === old?.id);
+        if (at < 0) at = result.findIndex(r => !find(was, r.id) && !find(now, r.id));
+        result[at < 0 ? i : at] = { ...t };
+    });
+
+    // 自分が直した項目（相手が外したポケモンは、戻さない）
+    const mineItems = new Set();
+    for (const t of now) {
+        const before = find(was, t.id);
+        const at = result.findIndex(r => r.id === t.id);
+        if (at < 0) continue;
+        for (const k of ['moves', 'rules', 'item']) {
+            if (before && same(before[k], t[k])) continue;
+            result[at] = { ...result[at], [k]: t[k] };
+            if (k === 'item' && t.item) mineItems.add(t.id);
+        }
+    }
+
+    // 自分が並びを替えたときだけ、自分の順にする
+    if (was.some((t, i) => now.some((n, j) => n.id === t.id && j !== i))) {
+        const slots = Array(result.length).fill(null);
+        const rest = [];
+        for (const r of result) {
+            const j = now.findIndex(t => t.id === r.id);
+            if (j >= 0) slots[j] = r;
+            else rest.push(r);
+        }
+        result = slots.map(r => r ?? rest.shift());
+    }
+
+    // 持ち物は1チームに1つ。重なったら、自分が持たせた方を残す
+    result = result.map(r => (r.item && !mineItems.has(r.id) && result.some(o => o !== r && o.item === r.item && mineItems.has(o.id)) ? { ...r, item: null } : r));
+    return normalizeTeam(result, RULES_VERSION) ?? now;
+}
+
+// 編成を書く道はここだけ。直前に読み直してから当てる
+export function createTeamStore() {
+    let unsaved = []; // 書けなかった変更
+    const read = () => unsaved.reduce((team, apply) => apply(team), loadTeam());
+    const write = (apply) => {
+        const team = apply(read());
+        const ok = saveTeam(team);
+        unsaved = ok ? [] : [...unsaved, apply];
+        return { team, ok };
+    };
+    return {
+        read,
+        // 一部を直す（base は直す前にこのタブが見ていた編成）
+        change: (base, mine) => write((now) => mergeTeam(base, mine, now)),
+        // 編成を丸ごと入れる
+        replace: (team) => write(() => team)
+    };
 }
