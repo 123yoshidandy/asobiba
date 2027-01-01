@@ -479,3 +479,10 @@ dialog h2:focus-visible { outline: none; }
     .topbar:has(> #home) > .mode-info { flex: 1 1 0; min-width: 80px; margin: 0; padding-left: 2px; padding-right: 2px; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
     .topbar:has(> #home) > .mode-info > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 }
+
+/* 小さい縦画面（320x568）：帯のボタンを詰めて、案内を読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar { gap: 2px; }
+    .topbar .icon-btn { width: 32px; padding: 0; }
+    .topbar:has(> #home) > .mode-info { min-width: 0; padding-left: 0; padding-right: 0; font-size: 11px; }
+}
