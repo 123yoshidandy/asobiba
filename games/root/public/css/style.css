@@ -484,3 +484,13 @@ dialog h2:focus-visible { outline: none; }
 /* 薄い文字を読めるようにする */
 /* 明るい色（兎・鼠）の上は濃い文字にする */
 .card.s-rabbit .c-band, .card.s-mouse .c-band, .suit-dot.s-rabbit, .suit-dot.s-mouse { color: #2a1a00; }
+
+/* 横向き：はじめての案内は地図に浮かせず、右の列の手札の下に置く（地図の下の空き地と重ならないように） */
+@media (orientation: landscape) and (max-height: 520px) {
+    #screen-game:not([hidden]) { grid-template-rows: auto auto auto auto auto auto minmax(0, 1fr); }
+    #board-wrap { grid-row: 3 / -1; }
+    #screen-game > .fs-card, #screen-game > .fs-card.fs-float { grid-column: 2; grid-row: 7; align-self: start; position: static; width: auto; margin: 0 6px; }
+}
+@media (orientation: landscape) and (max-height: 340px) {
+    #screen-game:not([hidden]) > .ticker { display: none; }
+}
