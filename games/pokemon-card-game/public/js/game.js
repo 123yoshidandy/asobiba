@@ -9,7 +9,7 @@
  */
 
 import { createRandom, shuffle } from './random.js';
-import { getCard, isBasicEnergy, isBasicPokemon, isPokemonEx, baseOfStage1, TYPE_NAMES, resolveCardId } from './card-data.js';
+import { getCard, isBasicEnergy, isBasicPokemon, isPokemonEx, baseOfStage1, TYPE_NAMES, resolveCardId, CARDS_BEFORE_6 } from './card-data.js';
 import { validateDeck } from './deck-rules.js';
 
 export const PRIZE_COUNT = 6;
@@ -49,7 +49,8 @@ const newTurnState = () => ({
 // 3：カードの文どおりの直し（followsCardText で分ける）
 // 4：出せるポケモン・エネルギーの個数・どうぐの枚数・選べる数・とったサイドの記録など、細かい文どおりの直し（followsCardDetails で分ける）
 // 5：カードの文との照合で見つかった直し（追加のサイド・特殊状態の回復・自分のベンチへのダメージ・エネルギーの数え方など。followsCardReview で分ける）
-export const RULES_VERSION = 5;
+// 6：特殊状態の名前の取り出し方・タイカイデンex のワザ・れんげきエネルギーのタイプ・確認の答え方（followsCardRecheck で分ける）
+export const RULES_VERSION = 6;
 
 // 選んだエネルギー（units は1枚ずつの何個ぶんか、indices は選んだ番号）が、need 個ぶんに足り、どの1枚を外しても足りなくなるか
 export function paysExactly(units, indices, need) {
@@ -97,10 +98,28 @@ function hookInfoOf(inst) {
     return info;
 }
 
+// sfc32。4語の状態をその場で進める
+function sfc32(words) {
+    const [a, b, c, d] = words;
+    const t = (a + b + d) >>> 0;
+    words[0] = (b ^ (b >>> 9)) >>> 0;
+    words[1] = (c + (c << 3)) >>> 0;
+    words[2] = (((c << 21) | (c >>> 11)) + t) >>> 0;
+    words[3] = (d + 1) >>> 0;
+    return t / 4294967296;
+}
+
+// salt（3語）があれば、seed と合わせた4語の乱数にする（オンライン用。配り方を推し量りにくくする）
+function saltedRandom(seed, salt) {
+    const words = [seed, ...salt.map(word => word >>> 0)];
+    for (let i = 0; i < 12; i++) sfc32(words);
+    return () => sfc32(words);
+}
+
 export default class Game {
     // players: [{ name, isCPU }] / options: { seed, decks: [[カードID...], [カードID...]] }
     // decks を渡さなければ、各プレイヤーが { type: 'deck' } でデッキを決めてから始める（オンライン対戦）
-    constructor(players, { seed = 0, decks = null, rules = RULES_VERSION, level = 'normal' } = {}) {
+    constructor(players, { seed = 0, decks = null, rules = RULES_VERSION, level = 'normal', salt = null } = {}) {
         if (players.length !== 2) throw new Error('プレイヤーは2人です');
         if (decks) {
             if (decks.length !== 2) throw new Error('デッキが2つ必要です');
@@ -112,7 +131,7 @@ export default class Game {
         this.seed = seed >>> 0;
         this.rules = rules;
         this.level = level; // CPU の強さ（cpu-player.js。ないもの＝前の保存・オンラインは、ふつう）
-        this.random = createRandom(this.seed);
+        this.random = salt ? saltedRandom(this.seed, salt) : createRandom(this.seed);
         this.decks = decks ? [...decks] : [null, null];
         this.players = players.map((player, id) => ({
             id,
@@ -173,6 +192,11 @@ export default class Game {
     // ルールの版5からの直し（カードの文との照合で見つかったもの）を使うか
     get followsCardReview() {
         return this.rules >= 5;
+    }
+
+    // ルールの版6からの直しを使うか
+    get followsCardRecheck() {
+        return this.rules >= 6;
     }
 
     setup() {
@@ -868,7 +892,9 @@ export default class Game {
         const prompt = this.pendingPrompt;
         if (!prompt) return '選択はありません';
         if (prompt.player.id !== player.id) return 'あなたの選択ではありません';
-        if (prompt.type === 'confirm') return null;
+        if (prompt.type === 'confirm') {
+            return this.followsCardRecheck && typeof answer !== 'boolean' ? 'はいかいいえで答えてください' : null;
+        }
         const indices = Array.isArray(answer) ? answer : null;
         if (!indices || new Set(indices).size !== indices.length) return '選び方が正しくありません';
         const length = this.promptItems(prompt).length;
@@ -2384,7 +2410,9 @@ export default class Game {
 
     // 場では別の形で働くカード（たねポケモンとして出した化石など）は、inst.form の形の定義を返す
     cardOf(inst) {
-        return getCard(inst.form ? `${inst.id}#${inst.form}` : inst.id);
+        // 版5までの対局は、直す前のカードの中身を使う
+        const old = !this.followsCardRecheck && CARDS_BEFORE_6[inst.id];
+        return old || getCard(inst.form ? `${inst.id}#${inst.form}` : inst.id);
     }
 
     // トレーナーズ（化石など）を、たねポケモンとしてベンチに出す（カードの定義に「<ID>#pokemon」の形がある）

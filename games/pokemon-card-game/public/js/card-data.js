@@ -190,6 +190,14 @@ const build = data => {
 
 export const CARDS = Object.fromEntries(CATALOG.map(data => [data.id, build(data)]));
 
+// 版5までの対局で使う、直す前のカード（記録を同じに再現するため）
+export const CARDS_BEFORE_6 = {
+    'SV-P-155': {
+        ...CARDS['SV-P-155'],
+        attacks: [{ name: 'Attack', cost: ['lightning'], damage: 1, damageText: '1', text: '', supported: true }, CARDS['SV-P-155'].attacks[1]]
+    }
+};
+
 // エクストラのカード（マーク E〜G）のうち、進化元の名前のカードがどれも使えないポケモンは、進化できないので使えない
 // （進化の線を、元から順にたどる。化石のグッズも進化元になる。スタンダードのカードは、今までどおり見ない）
 for (let changed = true; changed;) {

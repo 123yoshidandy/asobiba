@@ -37,7 +37,7 @@ export default {
     maxCpuSteps: 3000, // 人の番が来るまで CPU を続けて進める手数の上限（安全装置）。CPU の番は手数が多いので、大きめにする
 
     create({ players, random }) {
-        const options = { seed: Math.floor(random() * 2 ** 32), rules: RULES_VERSION };
+        const options = { seed: Math.floor(random() * 2 ** 32), rules: RULES_VERSION, salt: [...crypto.getRandomValues(new Uint32Array(3))] };
         return startGame(players.map(({ name, isCPU }) => ({ name, isCPU })), options, []);
     },
 

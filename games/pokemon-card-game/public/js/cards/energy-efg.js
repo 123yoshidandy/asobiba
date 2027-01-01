@@ -108,7 +108,8 @@ export const ENERGY_EFFECTS = {
     'れんげきエネルギー': {
         // [W][F] の2つのタイプのエネルギー2個ぶん
         ...onlyFor('rapid'),
-        provides: () => ['water', 'fighting']
+        // 版5までは、水1個と闘1個
+        provides: game => (game && !game.followsCardRecheck ? ['water', 'fighting'] : ['water|fighting', 'water|fighting'])
     },
     'インパクトエネルギー': {
         // すべてのタイプのエネルギー1個ぶん。つけているポケモンはどくにならず、受けているどくは、すべて回復する

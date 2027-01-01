@@ -250,11 +250,20 @@ function fixEvolution(card) {
     else if (!/化石/.test(card.evolvesFrom)) card.evolvesFrom = POKEMON_NAMES.get(looseName(card.evolvesFrom)) ?? card.evolvesFrom;
 }
 
+// TCGdex のワザの誤りを直す（版の番号 → ワザの番号と正しい中身）
+const ATTACK_FIXES = {
+    'SV-P-155': { 0: { name: 'リターンチャージ', damage: 0, damageText: '', text: 'このポケモンをベンチポケモンと入れ替える。その後、自分の手札から「基本[L]エネルギー」を2枚まで選び、このポケモンにつける。' } }
+};
+function fixAttacks(card) {
+    for (const [index, fix] of Object.entries(ATTACK_FIXES[card.id] ?? {})) Object.assign(card.attacks[index], fix);
+}
+
 const groups = new Map();
 for (const print of prints) {
     const card = convert(print);
     applyTextFixes(card);
     fixEvolution(card);
+    fixAttacks(card);
     if (card.text !== undefined) card.text = stripReminders(card.text);
     const key = card.kind === 'pokemon' ? signature(card) : card.kind === 'energy' && card.basic ? card.id : `${card.kind}:${card.name}`;
     if (!groups.has(key)) groups.set(key, []);

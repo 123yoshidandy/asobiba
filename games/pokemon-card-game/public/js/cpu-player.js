@@ -118,7 +118,7 @@ function cpuStep(game, easy = false) {
     const prompt = game.pendingPrompt;
     if (prompt?.cpuAnswer) {
         const answer = safely(() => prompt.cpuAnswer(game, prompt));
-        if (answer !== undefined && answer !== null && game.applyCommand(playerId, { type: 'answer', answer })) return true;
+        if (answer !== undefined && answer !== null && game.applyCommand(playerId, { type: 'answer', answer: prompt.type === 'confirm' ? Boolean(answer) : answer })) return true;
     }
     const fallback = prompt ? { type: 'answer', answer: minimalAnswer(prompt) } : { type: 'endTurn' };
     if (game.applyCommand(playerId, fallback)) return true;
@@ -1350,7 +1350,7 @@ function chooseAnswer(game, prompt) {
     // カードの効果が答え方を書いていれば、それを使う
     if (prompt.cpuAnswer) {
         const custom = prompt.cpuAnswer(game, prompt);
-        if (custom !== undefined && custom !== null) return custom;
+        if (custom !== undefined && custom !== null) return prompt.type === 'confirm' ? Boolean(custom) : custom;
     }
 
     switch (prompt.purpose) {

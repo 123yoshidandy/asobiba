@@ -66,7 +66,7 @@ function isBenched(game, pokemon) {
 }
 
 // エネルギー1枚が、そのタイプのエネルギーになるか（どのタイプにもなる特殊エネルギーをふくむ）
-const providesType = (game, pokemon, inst, type) => game.energyUnits(pokemon, [inst]).some(unit => unit === type || unit === 'any');
+const providesType = (game, pokemon, inst, type) => game.energyUnits(pokemon, [inst]).some(unit => unit === type || unit === 'any' || (game.followsCardRecheck && unit.split('|').includes(type)));
 const energiesOfType = (game, pokemon, type) => pokemon.energies.filter(inst => providesType(game, pokemon, inst, type));
 
 // type のエネルギーの個数（版3までは、カードの枚数）

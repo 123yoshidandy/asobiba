@@ -123,7 +123,10 @@ function drawUpTo(game, player, size) {
 const safeDraw = (player, count) => player.deck.length > count + 3;
 
 const conditionsOn = (game, pokemon, names) => {
-    if (canTouch(game, pokemon, 'condition')) names.split(/[とや]/).forEach(name => game.addCondition(pokemon, CONDITIONS[name]));
+    if (!canTouch(game, pokemon, 'condition')) return;
+    // 版5までは区切りの文字で分ける（「やけど」の「や」でも切れる）
+    const list = game.followsCardRecheck ? names.match(new RegExp(COND, 'g')) : names.split(/[とや]/);
+    list.forEach(name => game.addCondition(pokemon, CONDITIONS[name]));
 };
 
 function gustByOpponent(game, player) {

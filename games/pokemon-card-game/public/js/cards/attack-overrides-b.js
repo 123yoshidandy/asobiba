@@ -488,6 +488,44 @@ function discardFieldForDamage(filter, max, each) {
 // ===== ワザ =====
 
 export const ATTACK_OVERRIDES = {
+    // このポケモンをベンチポケモンと入れ替える。その後、手札の基本雷エネルギーを2枚まで、下がったこのポケモンにつける
+    'タイカイデンex/リターンチャージ': {
+        after: ctx => {
+            const { game, player, attacker } = ctx;
+            if (player.bench.length === 0) return;
+            const attach = () => {
+                if (!player.bench.includes(attacker)) return; // 入れ替えられなかった
+                const cards = player.hand.filter(inst => isBasicEnergy(game.cardOf(inst), 'lightning'));
+                if (cards.length === 0) return;
+                const max = Math.min(2, cards.length);
+                game.promptCards({
+                    player,
+                    cards,
+                    min: 0,
+                    max,
+                    title: 'このポケモンにつける基本雷エネルギーを選ぶ',
+                    purpose: 'attach-from-hand',
+                    cpuAnswer: () => Array.from({ length: max }, (_, index) => index),
+                    callback: selected => {
+                        selected.forEach(inst => game.removeCard(player.hand, inst));
+                        game.attachAnyWay(player, selected, pokemon => pokemon === attacker, 'attach-energy-target', { fromHand: true });
+                    }
+                });
+            };
+            game.promptPokemon({
+                player,
+                pokemon: player.bench,
+                min: 1,
+                max: 1,
+                title: 'バトル場に出すベンチポケモンを選ぶ',
+                purpose: 'switch',
+                callback: ([target]) => {
+                    game.switchActive(player, target);
+                    game.runNext(attach);
+                }
+            });
+        }
+    },
     'コアルヒー/しょうか': {
         after: ctx => {
             const { game, defender } = ctx;

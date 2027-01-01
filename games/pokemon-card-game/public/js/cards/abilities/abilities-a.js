@@ -43,7 +43,7 @@ function isActive(game, pokemon) {
 
 // そのタイプのエネルギーがついているか（どのタイプにもなるエネルギーもふくむ）
 function hasEnergyOf(game, pokemon, type) {
-    return game.energyUnits(pokemon).some(unit => unit === type || unit === 'any');
+    return game.energyUnits(pokemon).some(unit => unit === type || unit === 'any' || (game.followsCardRecheck && unit.split('|').includes(type)));
 }
 
 // 場に条件に合うポケモンがいるか
