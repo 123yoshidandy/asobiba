@@ -14,6 +14,7 @@ import { sendResult } from './send-result.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { notifyBrokenSave, guardStart } from './safe-storage.js';
 
+const CONFIRM_GUARD_MS = 450; // 確かめに替わった直後の、指やマウスの押し直しは受け付けない（キーボードと読み上げは通す）
 const $ = (selector) => document.querySelector(selector);
 const TICK_MS = 250;
 
@@ -330,13 +331,15 @@ class UI {
         });
         $('#submit').addEventListener('click', () => this.submit());
         $('#hint').addEventListener('click', () => this.showHint());
-        $('#finish').addEventListener('click', () => {
+        $('#finish').addEventListener('click', (event) => {
             if (this.armed) {
+                if (event.detail > 0 && performance.now() < this.finishGuardUntil) return;
                 this.disarmFinish();
                 this.finish();
                 return;
             }
             $('#finish').textContent = 'もう一度押す';
+            this.finishGuardUntil = performance.now() + CONFIRM_GUARD_MS;
             this.armed = setTimeout(() => this.disarmFinish(), 2500);
         });
         $('#words').addEventListener('click', (event) => {
