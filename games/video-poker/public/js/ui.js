@@ -222,6 +222,18 @@ export default class UI {
         this.armed = null;
     }
 
+    // 成績はほかのタブも同じ鍵に書くので、足す直前に読み直して、この1局の分だけを足す
+    freshStats() {
+        if (!this.unsaved) this.stats = normalizeStats(load('stats'));
+        return this.stats;
+    }
+
+    // 書けなかった端末では、次からは読み直さずに、画面に持っている値へ足していく
+    keepStats() {
+        save('stats', this.stats);
+        this.unsaved = JSON.stringify(load('stats')) !== JSON.stringify(this.stats);
+    }
+
     // 上がらずにやめた（1回でも配っていれば、負けとして数える）
     abandonFreeSave() {
         const raw = this.freeSave();
@@ -229,8 +241,9 @@ export default class UI {
         saveResume('save', null);
         if (!raw.commands.length) return;
         const wild = raw.paytable === DEUCES;
+        this.freshStats();
         recordGame(this.stats, raw.rounds, { won: false, wild });
-        save('stats', this.stats);
+        this.keepStats();
         recordResult({ game: GAME, id: `${GAME}-${raw.seed}-${normalizeRounds(raw.rounds)}${wild ? '-deuces' : ''}`, outcome: 'loss' });
     }
 
@@ -566,8 +579,9 @@ export default class UI {
         music.play('select');
         const result = bestHolds(game);
         this.hinted = result.holds;
+        this.freshStats();
         recordHint(this.stats);
-        save('stats', this.stats);
+        this.keepStats();
         this.session.hints++;
         this.persist();
         this.hintText = `ヒント：${holdText(result.holds, (i) => shortName(game.cards[i]))}（期待値 ${(result.ev / game.bet).toFixed(2)}倍）`;
@@ -610,6 +624,7 @@ export default class UI {
         s.done = true;
         const last = game.credits;
         let best = {};
+        this.freshStats();
         if (s.mode === 'daily') {
             recordDaily(this.stats, s.dailyKey, { credits: last, hints: s.hints });
             save('daily', { key: s.dailyKey, done: { credits: last, hints: s.hints } });
@@ -619,7 +634,7 @@ export default class UI {
             saveResume('save', null);
             recordResult({ game: GAME, id: `${GAME}-${s.opts.seed}-${game.rounds}${game.paytable === DEUCES ? '-deuces' : ''}`, outcome: game.won ? 'win' : last < START_CREDITS ? 'loss' : 'draw' });
         }
-        save('stats', this.stats);
+        this.keepStats();
         s.best = best;
         return best;
     }

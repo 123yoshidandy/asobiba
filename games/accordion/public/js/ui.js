@@ -301,6 +301,18 @@ export default class UI {
         return seed ?? first;
     }
 
+    // 成績はほかのタブも同じ鍵に書くので、足す直前に読み直して、この1局の分だけを足す
+    freshStats() {
+        if (!this.unsaved) this.stats = normalizeStats(load('stats'));
+        return this.stats;
+    }
+
+    // 書けなかった端末では、次からは読み直さずに、画面に持っている値へ足していく
+    keepStats() {
+        save('stats', this.stats);
+        this.unsaved = JSON.stringify(load('stats')) !== JSON.stringify(this.stats);
+    }
+
     // 上がらずにやめた（1手でも動かしていれば、負けとして数える）
     abandonSave() {
         const raw = this.savedGame();
@@ -310,8 +322,9 @@ export default class UI {
         // 壊れた保存でも、止まらずに新しいゲームへ進む
         let piles;
         try { piles = replay({ seed: raw.seed, commands: raw.commands }).piles.length; } catch { return; }
+        this.freshStats();
         recordGame(this.stats, { won: false, piles: Math.min(piles, raw.fewest ?? piles), hints: Number(raw.hints) || 0 });
-        save('stats', this.stats);
+        this.keepStats();
         recordResult({ game: GAME, id: `${GAME}-${raw.id ?? raw.seed}`, outcome: 'loss' });
     }
 
@@ -652,11 +665,12 @@ export default class UI {
         this.stopTimer();
         s.done = true;
         const ms = Math.round(s.elapsed);
+        if (!s.recorded) this.freshStats();
         // 上がったあとのやり直しは、記録に入れない
         const best = s.recorded ? {} : recordGame(this.stats, { won: true, piles: 1, ms, hints: s.hints });
         saveResume('save', null);
         if (!s.recorded) recordResult({ game: GAME, id: `${GAME}-${s.id}`, outcome: 'win' });
-        save('stats', this.stats);
+        if (!s.recorded) this.keepStats();
         music.play('win');
         this.updateActions();
         this.cancelResult = Motion.afterIdle(() => this.showResult({ seed: s.seed, ms, hints: s.hints, best }), 600);

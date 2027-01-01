@@ -3,10 +3,10 @@
  */
 
 import * as rules from './game.js';
-import Shell, { $, fitCanvas, boardContext, artContext } from './shell.js';
+import Shell, { $, fitCanvas, boardContext, artContext, recordStats } from './shell.js';
 import { drawBoard } from './render.js';
 import { load, save } from './storage.js';
-import { bestText, recordGame } from './stats.js';
+import { normalizeStats, bestText, recordGame } from './stats.js';
 import { createSeed } from './random.js';
 import { sendResult } from './send-result.js';
 import { music } from './music.js';
@@ -241,9 +241,9 @@ export default class UI extends Shell {
         const { level, stage, strokes } = this.state;
         const length = rules.lengthOf(strokes);
         const stars = rules.starsFor(level, stage, length);
-        this.outcome = { stars, length, ...recordGame(this.stats, level, stage, { stars, length }) };
+        // ほかのタブの分を消さないように、足す直前に読み直して書く
+        this.outcome = { stars, length, ...recordStats(this, () => recordGame(this.stats, level, stage, { stars, length }), { load, save, normalize: normalizeStats }) };
         sendResult(this.state);
-        save('stats', this.stats);
         save('save', null);
     }
 

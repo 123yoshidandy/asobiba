@@ -375,12 +375,25 @@ export default class UI {
         return seed ?? first;
     }
 
+    // 成績はほかのタブも同じ鍵に書くので、足す直前に読み直して、この1局の分だけを足す
+    freshStats() {
+        if (!this.unsaved) this.stats = normalizeStats(load('stats'));
+        return this.stats;
+    }
+
+    // 書けなかった端末では、次からは読み直さずに、画面に持っている値へ足していく
+    keepStats() {
+        save('stats', this.stats);
+        this.unsaved = JSON.stringify(load('stats')) !== JSON.stringify(this.stats);
+    }
+
     // 上がらずにやめた（1手でも動かしていれば、負けとして数える）
     abandonFreeSave() {
         const raw = this.freeSave();
         if (!raw) return;
         saveResume('save', null);
         if (raw.recorded || (!raw.commands.length && !raw.moved)) return;
+        this.freshStats();
         if (raw.vegas === true) {
             let score = vegasScore(createGame({ seed: raw.seed, draw: raw.draw }));
             try {
@@ -390,7 +403,7 @@ export default class UI {
             }
             recordVegas(this.stats, raw.draw, { won: false, score });
         } else recordGame(this.stats, raw.draw, { won: false, open: raw.open === true, decks: normalizeDecks(raw.decks) });
-        save('stats', this.stats);
+        this.keepStats();
         recordResult({ game: GAME, id: `${GAME}-${raw.seed}-${normalizeDraw(raw.draw)}${raw.open ? '-open' : ''}${raw.decks === 2 ? '-2deck' : ''}${raw.vegas ? '-vegas' : ''}`, outcome: 'loss' });
     }
 
@@ -869,6 +882,7 @@ export default class UI {
         let best = {};
         // 結果が付いたあとのやり直しは、記録に入れない
         const score = s.vegas ? vegasScore(this.game) : null;
+        if (!s.recorded) this.freshStats();
         if (s.recorded) {
             if (s.mode !== 'daily') saveResume('save', null);
         } else if (s.mode === 'daily') {
@@ -883,7 +897,7 @@ export default class UI {
             saveResume('save', null);
             recordResult({ game: GAME, id: `${GAME}-${s.seed}-${s.draw}${s.open ? '-open' : ''}${s.decks === 2 ? '-2deck' : ''}${s.vegas ? '-vegas' : ''}`, outcome: won ? 'win' : 'loss' });
         }
-        save('stats', this.stats);
+        if (!s.recorded) this.keepStats();
         music.play(this.game.won ? 'win' : 'place');
         this.updateActions();
         const vegas = s.vegas ? { score, total: vegasRow(this.stats, s.draw).points, won: this.game.won } : null;

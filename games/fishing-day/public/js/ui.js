@@ -3,7 +3,7 @@
  */
 
 import * as rules from './game.js';
-import Shell, { $, fitCanvas, boardContext, artContext } from './shell.js';
+import Shell, { $, fitCanvas, boardContext, artContext, recordStats } from './shell.js';
 import { drawScene, W, H } from './render.js';
 import { FISH, SPOTS, PATTERNS, fishOf } from './fish.js';
 import { fishSvg } from './fish-art.js';
@@ -146,8 +146,8 @@ export default class UI extends Shell {
         } else if (event.fish) {
             const fish = fishOf(event.fish.id);
             if (event.type === 'catch') {
-                this.firstTime = recordCatch(this.stats, event.fish);
-                save('stats', this.stats);
+                // ほかのタブの分を消さないように、足す直前に読み直して書く
+                this.firstTime = recordStats(this, () => recordCatch(this.stats, event.fish), { load, save, normalize: normalizeStats });
                 music.play('gain');
                 this.addLog(`${fish.name} ${event.fish.size}cm（+${event.fish.points}）`);
                 this.say(`${fish.name}、${event.fish.size}センチを釣りました。${event.fish.points}点`);

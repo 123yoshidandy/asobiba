@@ -334,6 +334,18 @@ export default class UI {
         return seed ?? first;
     }
 
+    // 成績はほかのタブも同じ鍵に書くので、足す直前に読み直して、この1局の分だけを足す
+    freshStats() {
+        if (!this.unsaved) this.stats = normalizeStats(load('stats'));
+        return this.stats;
+    }
+
+    // 書けなかった端末では、次からは読み直さずに、画面に持っている値へ足していく
+    keepStats() {
+        save('stats', this.stats);
+        this.unsaved = JSON.stringify(load('stats')) !== JSON.stringify(this.stats);
+    }
+
     // 上がらずにやめた（1手でも動かしていれば、負けとして数える）
     abandonFreeSave() {
         const raw = this.freeSave();
@@ -342,8 +354,9 @@ export default class UI {
         if (raw.recorded || (!raw.commands.length && !raw.moved)) return;
         const game = tryReplay(raw.seed, raw.commands);
         if (!game) return;
+        this.freshStats();
         recordGame(this.stats, { won: false, left: Math.min(remaining(game), raw.left ?? Infinity), hints: Number(raw.hints) || 0 });
-        save('stats', this.stats);
+        this.keepStats();
         recordResult({ game: GAME, id: `${GAME}-${raw.seed}`, outcome: 'loss' });
     }
 
@@ -750,6 +763,7 @@ export default class UI {
         s.done = true;
         const ms = Math.round(s.elapsed);
         let best = {};
+        if (!s.recorded) this.freshStats();
         // 結果が付いたあとのやり直しは、記録に入れない
         if (s.recorded) {
             if (s.mode !== 'daily') saveResume('save', null);
@@ -762,7 +776,7 @@ export default class UI {
             saveResume('save', null);
             recordResult({ game: GAME, id: `${GAME}-${s.seed}`, outcome: 'win' });
         }
-        save('stats', this.stats);
+        if (!s.recorded) this.keepStats();
         music.play('win');
         this.updateActions();
         this.cancelResult = Motion.afterIdle(() => this.showResult({ daily: s.mode === 'daily' ? s.dailyKey : null, ms, hints: s.hints, best }), 600);

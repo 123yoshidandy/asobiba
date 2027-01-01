@@ -220,13 +220,26 @@ export default class UI {
         this.startLoop();
     }
 
+    // 成績はほかのタブも同じ鍵に書くので、足す直前に読み直して、この1局の分だけを足す
+    freshStats() {
+        if (!this.unsaved) this.stats = normalizeStats(load('stats'));
+        return this.stats;
+    }
+
+    // 書けなかった端末では、次からは読み直さずに、画面に持っている値へ足していく
+    keepStats() {
+        save('stats', this.stats);
+        this.unsaved = JSON.stringify(load('stats')) !== JSON.stringify(this.stats);
+    }
+
     // 終わった回を記録する（回数・最高得点・進んだステージ・戦績）。終わった時点で呼ぶので、結果の窓の前に戻ったり閉じたりしても残る
     recordEnd() {
         if (this.outcome) return this.outcome;
         const game = this.game;
         const result = summary(game);
+        this.freshStats();
         const { best } = recordGame(this.stats, result);
-        save('stats', this.stats);
+        this.keepStats();
         recordResult({ game: GAME, id: `${GAME}-${game.seed}-${result.difficulty}-${this.started}`, outcome: result.won ? 'win' : null });
         this.outcome = { result, best };
         return this.outcome;
@@ -469,7 +482,10 @@ export default class UI {
                 break;
             case 'clear':
                 // 途中でやめても次のステージを選べるように、到達したステージだけ先に残す（オンラインは数えない）
-                if (!this.inRace && recordStage(this.stats, this.game.difficulty, summary(this.game).reached)) save('stats', this.stats);
+                if (!this.inRace) {
+                    this.freshStats();
+                    if (recordStage(this.stats, this.game.difficulty, summary(this.game).reached)) this.keepStats();
+                }
                 music.play('stage');
                 this.shake = 4;
                 this.toast(`ステージクリア！ +${formatScore(event.bonus)}`);

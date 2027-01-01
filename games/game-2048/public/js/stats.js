@@ -56,12 +56,13 @@ export function recordGame(stats, level, { won, variant }) {
  * 1ゲームの勝ち負けを数える。load・save は端末の保存、report({ seed, level, variant, won }) は成績の送り先
  * 控え（'pending'）は端末に残すので、閉じても抜けない。数える前に消すので、二重にもならない
  */
-export function createRecorder({ stats, load, save, report }) {
+// fresh・keep：ほかのタブの分を消さないように、足す直前に読み直して書く（渡さなければ stats に足して書く）
+export function createRecorder({ stats, load, save, report, fresh = () => stats, keep = () => save('stats', stats) }) {
     // 2048 の控えは、今までの形（variant を持たない）
     const kind = (variant) => (normalizeVariant(variant) === 'classic' ? {} : { variant });
     const record = ({ seed, level, variant }, won) => {
-        recordGame(stats, level, { won, variant });
-        save('stats', stats);
+        recordGame(fresh(), level, { won, variant });
+        keep();
         report({ seed, level, ...kind(variant), won });
     };
     return {

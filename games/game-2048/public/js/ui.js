@@ -58,6 +58,7 @@ export default class UI {
         this.stats = normalizeStats(load('stats'));
         this.recorder = createRecorder({
             stats: this.stats, load, save,
+            fresh: () => this.freshStats(), keep: () => this.keepStats(),
             report: ({ seed, level, variant, won }) => recordResult({ game: GAME, id: `${GAME}-${seed}-${level}${variant ? `-${variant}` : ''}-${won ? 'w' : 'l'}`, outcome: won ? 'win' : 'loss' })
         });
         this.recorder.settle(); // 詰んだまま閉じた回は、もう戻せない
@@ -387,6 +388,18 @@ export default class UI {
         else music.play('place');
     }
 
+    // 成績はほかのタブも同じ鍵に書くので、足す直前に読み直して、この1局の分だけを足す
+    freshStats() {
+        if (!this.unsaved) this.stats = normalizeStats(load('stats'));
+        return this.stats;
+    }
+
+    // 書けなかった端末では、次からは読み直さずに、画面に持っている値へ足していく
+    keepStats() {
+        save('stats', this.stats);
+        this.unsaved = JSON.stringify(load('stats')) !== JSON.stringify(this.stats);
+    }
+
     // 得点・ベストの記録と、終わりの判定
     afterMove(result) {
         const { game, session } = this;
@@ -401,8 +414,9 @@ export default class UI {
         }
         if (!session.debug) {
             const assisted = game.hints > 0 || game.undos > 0;
+            this.freshStats();
             const updated = recordProgress(this.stats, game.level, { variant: game.variant, score: game.score, tile: Math.max(...game.board), assisted });
-            save('stats', this.stats);
+            this.keepStats();
             if (updated.score && !session.bestShown && this.row().played > 0) {
                 session.bestShown = true;
                 this.toast('ベストの得点を更新しました');

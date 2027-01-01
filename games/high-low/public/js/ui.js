@@ -510,6 +510,18 @@ export default class UI {
 
     // ---- ダイアログ ----
 
+    // 成績はほかのタブも同じ鍵に書くので、足す直前に読み直して、この1局の分だけを足す
+    freshStats() {
+        if (!this.unsaved) this.stats = loadStats();
+        return this.stats;
+    }
+
+    // 書けなかった端末では、次からは読み直さずに、画面に持っている値へ足していく
+    keepStats() {
+        saveStats(this.stats);
+        this.unsaved = JSON.stringify(loadStats()) !== JSON.stringify(this.stats);
+    }
+
     // ローカル対戦（人1人と CPU）の結果を、ログインしている人の記録に送る。オンライン対戦はサーバーが記録する
     // id はシードから作る（同じ対戦を2回数えない）。1人用は、勝ち負けがないので回数だけ（outcome は null）
     recordLocalResult(view) {
@@ -519,8 +531,9 @@ export default class UI {
         if (this.recordedId === id) return;
         this.recordedId = id;
         if (view.solo) {
+            this.freshStats();
             this.soloUpdated = recordSolo(this.stats, view.players[0]);
-            saveStats(this.stats);
+            this.keepStats();
             recordResult({ game: GAME, id, outcome: null });
         } else if (controller.humans === 1) {
             recordResult({ game: GAME, id, outcome: outcomeFromWinners(view.winners, view.you, view.players.length) });

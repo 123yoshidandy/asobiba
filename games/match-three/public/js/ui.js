@@ -213,13 +213,26 @@ export default class UI {
         saveResume('resume', { seed: g.seed, mode: g.mode, stage: g.stage, log: g.log, clock: Math.round(this.clock) });
     }
 
+    // 成績はほかのタブも同じ鍵に書くので、足す直前に読み直して、この1局の分だけを足す
+    freshStats() {
+        if (!this.unsaved) this.stats = normalizeStats(load('stats'));
+        return this.stats;
+    }
+
+    // 書けなかった端末では、次からは読み直さずに、画面に持っている値へ足していく
+    keepStats() {
+        save('stats', this.stats);
+        this.unsaved = JSON.stringify(load('stats')) !== JSON.stringify(this.stats);
+    }
+
     // 終わった時点で記録する（消える動きや結果の窓を待たずに戻っても残る）。オンラインは数えない
     record() {
         if (this.outcome || this.isOnline) return;
         const game = this.game;
         const result = summaryOf(game);
+        this.freshStats();
         const { best } = recordGame(this.stats, result);
-        save('stats', this.stats);
+        this.keepStats();
         saveResume('resume', null);
         const outcome = game.mode === 'mission' ? (game.outcome === 'cleared' ? 'win' : 'loss') : null;
         recordResult({ game: GAME, id: `${GAME}-${game.seed}-${game.mode}-${game.stage}-${this.started}`, outcome });

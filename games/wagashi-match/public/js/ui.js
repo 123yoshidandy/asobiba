@@ -240,14 +240,27 @@ export default class UI {
         this.armed = null;
     }
 
+    // 成績はほかのタブも同じ鍵に書くので、足す直前に読み直して、この1局の分だけを足す
+    freshStats() {
+        if (!this.unsaved) this.stats = normalizeStats(load('stats'));
+        return this.stats;
+    }
+
+    // 書けなかった端末では、次からは読み直さずに、画面に持っている値へ足していく
+    keepStats() {
+        save('stats', this.stats);
+        this.unsaved = JSON.stringify(load('stats')) !== JSON.stringify(this.stats);
+    }
+
     // 終わらずにやめた（1手でも動かしていれば、回数に数える）
     abandonFreeSave() {
         const raw = this.freeSave();
         if (!raw) return;
         saveResume('save', null);
         if (raw.recorded || (!raw.commands.length && !raw.moved)) return;
+        this.freshStats();
         recordGame(this.stats, { mode: raw.mode });
-        save('stats', this.stats);
+        this.keepStats();
         recordResult({ game: GAME, id: `${GAME}-${raw.seed}-${raw.mode}-${raw.started ?? 0}`, outcome: raw.mode === 'moves' ? 'loss' : null });
     }
 
@@ -708,6 +721,7 @@ export default class UI {
         const cleared = isCleared(game);
         const result = { mode: game.mode, score: game.score, cleared, maxChain: game.maxChain, hints: s.hints };
         let best = {};
+        if (!s.recorded) this.freshStats();
         // 終えたあとのやり直しは、記録に入れない
         if (s.recorded) {
             if (s.kind === 'free') saveResume('save', null);
@@ -720,7 +734,7 @@ export default class UI {
             saveResume('save', null);
             recordResult({ game: GAME, id: `${GAME}-${s.seed}-${game.mode}-${s.started ?? 0}`, outcome: game.mode === 'moves' ? (cleared ? 'win' : 'loss') : null });
         }
-        save('stats', this.stats);
+        if (!s.recorded) this.keepStats();
         s.outcome = { result, best };
         return s.outcome;
     }

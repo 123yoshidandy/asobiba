@@ -255,12 +255,25 @@ export default class UI {
         this.startTurn();
     }
 
+    // 成績はほかのタブも同じ鍵に書くので、足す直前に読み直して、この1局の分だけを足す
+    freshStats() {
+        if (!this.unsaved) this.stats = normalizeStats(load('stats'));
+        return this.stats;
+    }
+
+    // 書けなかった端末では、次からは読み直さずに、画面に持っている値へ足していく
+    keepStats() {
+        save('stats', this.stats);
+        this.unsaved = JSON.stringify(load('stats')) !== JSON.stringify(this.stats);
+    }
+
     finish() {
         const game = this.game;
         // 対戦の順位は online.js が出す（ひとりの記録には数えない）
         if (this.race || !game?.over) return;
+        this.freshStats();
         const { best } = recordGame(this.stats, game);
-        save('stats', this.stats);
+        this.keepStats();
         sendResult(game);
         slot.clear();
         const loser = game.over.loser;

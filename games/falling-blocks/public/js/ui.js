@@ -241,6 +241,18 @@ export default class UI {
         this.startLoop();
     }
 
+    // 成績はほかのタブも同じ鍵に書くので、足す直前に読み直して、この1局の分だけを足す
+    freshStats() {
+        if (!this.unsaved) this.stats = normalizeStats(load('stats'));
+        return this.stats;
+    }
+
+    // 書けなかった端末では、次からは読み直さずに、画面に持っている値へ足していく
+    keepStats() {
+        save('stats', this.stats);
+        this.unsaved = JSON.stringify(load('stats')) !== JSON.stringify(this.stats);
+    }
+
     // 終わった時点で記録する（結果の窓を出す前に、ホームに戻ったり閉じたりしても残る）
     record() {
         if (this.outcome) return;
@@ -249,8 +261,9 @@ export default class UI {
         const result = match
             ? { ...summary(game), versus: match.level, won: match.winner === 0, draw: match.winner === null, sent: match.sent[0] }
             : game.coop ? coopSummary(game) : summary(game);
+        this.freshStats();
         const { best } = recordGame(this.stats, result);
-        save('stats', this.stats);
+        this.keepStats();
         const outcome = match ? (result.draw ? null : result.won ? 'win' : 'loss')
             : result.mode === 'sprint' ? (result.cleared ? 'win' : 'loss') : null;
         const variant = [match && `versus-${match.level}`, variantKey(result)].filter(Boolean).join('-');

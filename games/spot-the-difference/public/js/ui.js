@@ -181,10 +181,23 @@ export default class UI {
         saveResume('save', game.phase === 'play' && game.log.length ? persist(game) : null);
     }
 
+    // 成績はほかのタブも同じ鍵に書くので、足す直前に読み直して、この1局の分だけを足す
+    freshStats() {
+        if (!this.unsaved) this.stats = normalizeStats(load('stats'));
+        return this.stats;
+    }
+
+    // 書けなかった端末では、次からは読み直さずに、画面に持っている値へ足していく
+    keepStats() {
+        save('stats', this.stats);
+        this.unsaved = JSON.stringify(load('stats')) !== JSON.stringify(this.stats);
+    }
+
     clear() {
         const game = this.game;
+        this.freshStats();
         const { perfect } = recordClear(this.stats, game);
-        save('stats', this.stats);
+        this.keepStats();
         sendResult(game);
         saveResume('save', null);
         this.resultTimer = setTimeout(() => {

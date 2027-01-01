@@ -194,9 +194,22 @@ export default class UI {
         document.querySelectorAll('dialog[open]').forEach(d => d.close());
     }
 
-    record() {
-        this.best = recordGame(this.stats, this.game).best;
+    // 成績はほかのタブも同じ鍵に書くので、足す直前に読み直して、この1局の分だけを足す
+    freshStats() {
+        if (!this.unsaved) this.stats = normalizeStats(load('stats'));
+        return this.stats;
+    }
+
+    // 書けなかった端末では、次からは読み直さずに、画面に持っている値へ足していく
+    keepStats() {
         save('stats', this.stats);
+        this.unsaved = JSON.stringify(load('stats')) !== JSON.stringify(this.stats);
+    }
+
+    record() {
+        this.freshStats();
+        this.best = recordGame(this.stats, this.game).best;
+        this.keepStats();
         sendResult(this.game);
         slot.clear();
     }

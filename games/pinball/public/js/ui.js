@@ -178,12 +178,25 @@ export default class UI {
         this.startLoop();
     }
 
+    // 成績はほかのタブも同じ鍵に書くので、足す直前に読み直して、この1局の分だけを足す
+    freshStats(key) {
+        if (!this.unsaved) this.stats = normalizeStats(load(key));
+        return this.stats;
+    }
+
+    // 書けなかった端末では、次からは読み直さずに、画面に持っている値へ足していく
+    keepStats(key) {
+        save(key, this.stats);
+        this.unsaved = JSON.stringify(load(key)) !== JSON.stringify(this.stats);
+    }
+
     finish() {
         this.resultShown = true;
         const game = this.game;
         const result = summary(game);
+        this.freshStats(statsKey(game.tableId));
         const { best } = recordGame(this.stats, game.score);
-        save(statsKey(game.tableId), this.stats);
+        this.keepStats(statsKey(game.tableId));
         recordResult({ game: GAME, id: `${GAME}-${game.seed}-${this.started}`, outcome: null });
         music.play(best ? 'win' : 'notify');
         $('result-title').textContent = best ? '新記録！' : 'ゲーム終了';

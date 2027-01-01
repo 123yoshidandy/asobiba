@@ -22,6 +22,7 @@ const DRAG_START = 8; // これより動いたら、引っぱり始め
 
 let game = null;
 let stats = normalizeStats(load('stats'));
+let unsaved = false; // 成績を書けなかった端末では、読み直さずに画面の値へ足していく
 let difficulty = normalizeDifficulty(load('difficulty'));
 let selected = null; // 押して選んだ形の場所（0〜2）
 let drag = null;     // { slot, pointer, x, y, moved, at, wasSelected }
@@ -115,8 +116,11 @@ function place(slot, row, col) {
 
 function finish() {
     saveResume('save', null);
+    // 成績はほかのタブも同じ鍵に書くので、足す直前に読み直して、この1局の分だけを足す
+    if (!unsaved) stats = normalizeStats(load('stats'));
     const { best } = recordGame(stats, game);
     save('stats', stats);
+    unsaved = JSON.stringify(load('stats')) !== JSON.stringify(stats);
     sendResult(game);
     const over = game;
     resultTimer = setTimeout(() => {
