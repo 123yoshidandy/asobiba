@@ -465,3 +465,10 @@ dialog h2:focus-visible { outline: none; }
     .rv-verdict { font-size: 14px; line-height: 1.35; }
     .rv-verdict b { font-size: 18px; }
 }
+
+/* 幅の狭い縦画面（320px）：上の帯のボタンを詰めて、「第10ラウンド」が切れないようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar { gap: 3px; }
+    .topbar > .icon-btn { width: 32px; }
+    .round-info { font-size: 12px; }
+}
