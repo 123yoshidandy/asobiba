@@ -51,6 +51,10 @@ LOOP_SLOTS.forEach((slots, sq) => {
     slots.forEach((s, i) => { SLOT_LOOP[sq * 4 + i] = s.loop; SLOT_IDX[sq * 4 + i] = s.index; });
 });
 const LOOP_CELLS = LOOPS.map(cells => Int8Array.from(cells));
+// 輪の上の駒の位置は、輪ごとに24ビットで持つ。SELF[sq*2+輪]：そのマスが輪に現れる位置のビット
+const ALL = (1 << LOOP_LEN) - 1;
+const SELF = new Int32Array(CELLS * 2);
+LOOP_SLOTS.forEach((slots, sq) => slots.forEach((s) => { SELF[sq * 2 + s.loop] |= 1 << s.index; }));
 
 // 相手の陣へ進んだ度合い（先手は上へ、後手は下へ。0〜5）
 const ADVANCE = [null, Int8Array.from({ length: CELLS }, (_, sq) => N - 1 - Math.floor(sq / N)), Int8Array.from({ length: CELLS }, (_, sq) => Math.floor(sq / N))];
@@ -68,37 +72,54 @@ function createSearcher(board) {
     let nodes = 0;
     let limit = Infinity;
     let aborted = false;
+    const occ = new Int32Array(2);   // 輪ごとの、駒のある位置
+    for (let sq = 0; sq < CELLS; sq++) {
+        if (!board[sq]) continue;
+        occ[0] |= SELF[sq * 2];
+        occ[1] |= SELF[sq * 2 + 1];
+    }
+    const found = new Int8Array(8);   // 作業用（駒1つが取れるマス）
 
-    // 駒 from が取れるマスを out に足す。足した数を返す（重複は呼び出し側で許す：同じ取りが2つの輪から見えることがある）
-    function captures(side, from, out, keys, n, ply) {
+    // 駒 from が取れるマスを found に書いて数を返す（同じマスが2回出ることがある）
+    // 輪の上を両向きにたどって最初に当たる駒が相手で、当たる前に隅の円弧（向きごとに、一辺の区切り）を通っていれば取れる
+    function targetsOf(side, from) {
+        let count = 0;
         const slotN = SLOT_COUNT[from];
         for (let i = 0; i < slotN; i++) {
-            const cells = LOOP_CELLS[SLOT_LOOP[from * 4 + i]];
+            const loop = SLOT_LOOP[from * 4 + i];
             const base = SLOT_IDX[from * 4 + i];
-            for (let dir = 1; dir >= -1; dir -= 2) {
-                let idx = base;
-                let arc = false;             // 隅の円弧を通ったか（通る前に当たった駒は取れない）
-                for (let step = 1; step < LOOP_LEN; step++) {
-                    idx += dir;
-                    if (idx >= LOOP_LEN) idx = 0;
-                    else if (idx < 0) idx = LOOP_LEN - 1;
-                    if (idx % N === (dir > 0 ? 0 : N - 1)) arc = true;
-                    const sq = cells[idx];
-                    if (sq === from) continue;
-                    const v = board[sq];
-                    if (!v) continue;
-                    if (v !== side && arc) {
-                        const mv = (from << 6) | sq;
-                        let dup = false;
-                        for (let k = n - 1; k >= 0 && k >= n - 6; k--) if (out[k] === mv) { dup = true; break; }
-                        if (!dup) {
-                            out[n] = mv;
-                            keys[n] = 1000000 + hist[from * CELLS + sq];
-                            n++;
-                        }
-                    }
-                    break;
-                }
+            const others = occ[loop] & ~SELF[from * 2 + loop];   // 動かす駒のいた位置は、空きとみる
+            if (!others) continue;
+            // base が 0 番目になるように回す
+            const r = ((others >>> base) | (others << (LOOP_LEN - base))) & ALL;
+            const cells = LOOP_CELLS[loop];
+            const inSide = base % N;
+            const ahead = 31 - Math.clz32(r & -r);
+            if (ahead >= N - inSide) {
+                const sq = cells[(base + ahead) % LOOP_LEN];
+                if (board[sq] !== side) found[count++] = sq;
+            }
+            const behind = 31 - Math.clz32(r);
+            if (LOOP_LEN - behind >= inSide + 1) {
+                const sq = cells[(base + behind) % LOOP_LEN];
+                if (board[sq] !== side) found[count++] = sq;
+            }
+        }
+        return count;
+    }
+
+    // 駒 from が取れるマスを out に足す。足した数を返す（同じ取りが2つの輪から見えることがあるので、重複は除く）
+    function captures(side, from, out, keys, n) {
+        const count = targetsOf(side, from);
+        for (let i = 0; i < count; i++) {
+            const sq = found[i];
+            const mv = (from << 6) | sq;
+            let dup = false;
+            for (let k = n - 1; k >= 0 && k >= n - 6; k--) if (out[k] === mv) { dup = true; break; }
+            if (!dup) {
+                out[n] = mv;
+                keys[n] = 1000000 + hist[from * CELLS + sq];
+                n++;
             }
         }
         return n;
@@ -111,7 +132,7 @@ function createSearcher(board) {
         let n = 0;
         for (let from = 0; from < CELLS; from++) {
             if (board[from] !== side) continue;
-            n = captures(side, from, moves, keys, n, ply);
+            n = captures(side, from, moves, keys, n);
             if (onlyCaptures) continue;
             const nb = NEIGH[from];
             for (let i = 0; i < nb.length; i++) {
@@ -144,6 +165,8 @@ function createSearcher(board) {
         capBuf[ply] = v;
         board[to] = side;
         board[from] = 0;
+        occ[0] = (occ[0] & ~SELF[from * 2]) | SELF[to * 2];
+        occ[1] = (occ[1] & ~SELF[from * 2 + 1]) | SELF[to * 2 + 1];
         if (v) cnt[v]--;
     }
 
@@ -153,16 +176,26 @@ function createSearcher(board) {
         const v = capBuf[ply];
         board[from] = side;
         board[to] = v;
+        occ[0] |= SELF[from * 2];
+        occ[1] |= SELF[from * 2 + 1];
+        if (!v) {
+            occ[0] &= ~SELF[to * 2];
+            occ[1] &= ~SELF[to * 2 + 1];
+        }
         if (v) cnt[v]++;
     }
 
-    // 取れる手の数（重複を含む目安）
-    const scratch = new Int32Array(160);
-    const scratchKeys = new Int32Array(160);
+    // 取れる手の数（駒ごとに、同じマスは1回）
     function threats(side) {
         let n = 0;
         for (let from = 0; from < CELLS; from++) {
-            if (board[from] === side) n = captures(side, from, scratch, scratchKeys, n, 0);
+            if (board[from] !== side || !SLOT_COUNT[from]) continue;
+            const count = targetsOf(side, from);
+            for (let i = 0; i < count; i++) {
+                let j = 0;
+                while (j < i && found[j] !== found[i]) j++;
+                if (j === i) n++;
+            }
         }
         return n;
     }
