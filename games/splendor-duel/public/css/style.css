@@ -799,3 +799,19 @@ dialog h2:focus-visible { outline: none; }
     .me-gems { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; }
     .me .chip { --size: 24px; }
 }
+
+/* 高さの低い横持ち（340px 以下）：右の列を広げて自分の持ち物を収め、取り置いた札は下の1段に並べる */
+@media (orientation: landscape) and (max-height: 340px) {
+    #screen-game:not([hidden]) { grid-template-columns: minmax(0, 1fr) 300px; column-gap: 8px; }
+    .opp, .lower, .actions-bar { min-width: 0; }
+    .lower { --lower-h: 166px; height: min(calc(100dvh - 118px), 194px); align-items: center; }
+    .me { align-self: stretch; gap: 2px; padding: 2px 3px; overflow-y: auto; touch-action: pan-y; }
+    .me-head { height: auto; min-height: 20px; }
+    .me-head .stats { flex-wrap: wrap; gap: 0 4px; }
+    .me-gems { flex: none; grid-template-columns: repeat(5, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: auto; gap: 2px 1px; }
+    .me .gc { gap: 1px; min-width: 0; }
+    .me .gc .bon { width: 20px; height: 14px; }
+    .me .chip { --size: 23px; }
+    .me-reserved { grid-column: 1 / -1; justify-content: center; height: 42px; gap: 4px; }
+    .me-reserved .card, .me-reserved .slot-empty { --mini-w: 30px; width: var(--mini-w); }
+}
