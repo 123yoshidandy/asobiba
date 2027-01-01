@@ -21,6 +21,7 @@
  *   点の多い人の勝ち。同点はコインの多い人、それも同じなら同点の人がみな勝ち
  *
  * ルールブックに書かれていない、または読み方が分かれる点は、次のように決めた（README にも書く）
+ * - 1枚ずつ取るので、雇ったばかりの人物の力は次の1枚から使える（総督を雇ったら、その番に取れる枚数が1増える。版3から）
  * - 取引と雇用では、取れる枚数より少なく取って終えてよい（手番の人も、取らずに終えてよい）
  * - 遠征に出す人物は、条件を満たすうち、点の低いものから自動で選ぶ（同じ点なら、何でもよい人物は最後に）
  * - 山も捨て札も尽きたら、それ以上のコインは得られない（失敗のときと同じく、めくれなければ止める）
@@ -78,7 +79,8 @@ export function takeShortage({ kind, coins, fee, cost = 0, income = 0 }) {
 }
 
 // 決まりの版。2 から、最後の1枚を取った直後でも、手番の人は果たせる遠征を果たしてから取り終えられる
-export const RULES_VERSION = 2;
+// 3 から、取引と雇用で雇った総督の「もう1枚」が、その番から使える
+export const RULES_VERSION = 3;
 
 export default class Game {
     static isPerson(id) {
@@ -345,6 +347,7 @@ export default class Game {
             const cost = hireCost(p, card);
             this.pay(seat, cost, null);
             p.display.push(card);
+            if (this.options.rules >= 3 && c.role === 'governor') this.takesLeft += 1;
             this.emit({ type: 'hire', seat, card, cost });
             this.log(`${p.name}：${c.name}を雇った${cost ? `（${cost}コイン）` : ''}`);
             this.checkTrigger(seat);

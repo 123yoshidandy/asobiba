@@ -100,7 +100,9 @@ function bestTake(game, seat, takes, fee, w) {
             } else {
                 const cost = hireCost(me, id) + fee;
                 if (coins < cost) continue;
-                search(coins - cost, [...display, id], rest, left - 1, score + personValue(game, seat, id, w) - cost * coinWorth, first ?? id);
+                // 版3からは、総督を雇うともう1枚取れる
+                const extra = game.options.rules >= 3 && c.role === 'governor' ? 1 : 0;
+                search(coins - cost, [...display, id], rest, left - 1 + extra, score + personValue(game, seat, id, w) - cost * coinWorth, first ?? id);
             }
         }
     };
