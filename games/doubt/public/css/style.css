@@ -474,3 +474,21 @@ dialog h2:focus-visible { outline: none; }
 .more-settings { display: flex; flex-direction: column; align-items: center; gap: inherit; max-width: 100%; }
 .more-settings summary { padding: 4px 12px; color: var(--muted); font-size: 14px; font-weight: 800; line-height: 20px; text-align: center; cursor: pointer; }
 .more-body { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+
+/* 幅320と、高さの低い横持ち（568x320）の相手の欄：枚数は折らない。状態の字が横に入らなければ下の行へ送る */
+@media (max-width: 360px), (orientation: landscape) and (max-height: 340px) {
+    .seat { padding-left: 5px; padding-right: 5px; }
+    .s-info { flex-wrap: wrap; height: auto; min-height: 20px; column-gap: 3px; }
+    .s-info .mini-back { display: none; }
+    .s-info .count { white-space: nowrap; }
+}
+/* 幅320の上の帯：ボタンを詰めて（押す所は縦に広げる）、人数と決まりを切らさない */
+@media (max-width: 360px) {
+    .topbar { gap: 3px; }
+    .topbar .icon-btn { position: relative; width: 32px; }
+    .topbar .icon-btn::after { content: ''; position: absolute; inset: -4px -1.5px; }
+    .mode-info { padding: 0 2px; font-size: 12px; line-height: 1.05; }
+    .mode-info small { font-size: 11px; }
+    .mode-info .near { display: block; }
+}
+.mode-info .near { font-style: normal; }

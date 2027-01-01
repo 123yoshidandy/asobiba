@@ -623,7 +623,7 @@ export default class UI {
     render() {
         if (!this.display) return;
         const d = this.display;
-        $('#mode-info').innerHTML = `<span>${d.players.length}人</span><small>ジョーカー${d.jokers > 0 ? 'あり' : 'なし'}${d.near ? '・前後も可' : ''}</small>`;
+        $('#mode-info').innerHTML = `<span>${d.players.length}人</span><small>ジョーカー${d.jokers > 0 ? 'あり' : 'なし'}${d.near ? '<i class="near">・前後も可</i>' : ''}</small>`;
         this.renderSeats();
         this.renderStage();
         this.renderMe();
