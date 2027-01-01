@@ -345,3 +345,9 @@ dialog h2:focus-visible { outline: none; }
     .control-buttons .btn { min-width: 0; height: 44px; }
     .control-buttons #skip { flex: 0 0 64px; height: 44px; padding: 0 2px; font-size: 12px; }
 }
+
+/* 667x375 などでも、上の帯の「第2エンド / 4」が切れないようにする */
+@media (orientation: landscape) and (min-height: 341px) and (max-height: 400px) {
+    .topbar, .topbar:has(> .end-btn:not([hidden])) { gap: 3px; }
+    .turn-info { font-size: 11px; line-height: 1.2; white-space: normal; }
+}
