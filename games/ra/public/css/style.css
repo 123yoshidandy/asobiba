@@ -393,3 +393,10 @@ dialog h2:focus-visible { outline: none; }
     .auction:has(.pickable) .tile, .auction:has(.pickable) .slot { --t: 44px; }
     #screen-game:has(.auction .pickable) > .me { display: none; }
 }
+
+/* 小さい縦画面（320x568）：帯のボタンを詰めて、案内を読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .bar { gap: 2px; }
+    .bar .icon-btn { width: 32px; padding: 0; }
+    .status { gap: 4px; padding-left: 0; font-size: 12px; }
+}
