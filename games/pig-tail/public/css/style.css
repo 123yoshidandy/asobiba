@@ -464,3 +464,8 @@ dialog h2:focus-visible { outline: none; }
     .s-info .mini-back { display: none; }
     .s-info > span { white-space: nowrap; }
 }
+
+/* 幅390前後：相手の札の一覧は3段まで出し、残りの枚数を隠さない */
+@media (min-width: 361px) and (max-width: 430px) and (orientation: portrait) and (min-height: 700px) {
+    .chips { min-height: 46px; max-height: 46px; }
+}
