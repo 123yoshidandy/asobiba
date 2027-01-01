@@ -428,3 +428,9 @@ dialog.sheet { margin-bottom: max(12px, env(safe-area-inset-bottom)); }
 
 /* 読み上げだけに使う欄 */
 .sr-only { position: fixed; left: 0; top: 0; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* 小さい縦画面（320x568）：帯のボタンを詰め、案内は2行に折る */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar .icon-button { width: 32px; }
+    .status { min-width: 0; font-size: 12px; line-height: 1.25; white-space: normal; }
+}
