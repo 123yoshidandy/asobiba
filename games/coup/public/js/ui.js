@@ -26,6 +26,7 @@ const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5'];
 const RESULT_DELAY_MS = 900;
 const FLOAT_MS = 1100;
+const CONFIRM_GUARD_MS = 450; // 確かめに替わった直後の、指やマウスの押し直しは受け付けない（キーボードと読み上げは通す）
 const ANSWER_GUARD_MS = 600; // 答えの欄が変わった直後は、二度押しで次の窓まで答えないように受け付けない
 
 const $ = (selector) => document.querySelector(selector);
@@ -248,7 +249,7 @@ export default class UI {
         });
         $('#me').addEventListener('click', (event) => {
             const card = event.target.closest('.card.pick');
-            if (card && this.myPrompt('lose')) this.chooseLose(card.dataset.role);
+            if (card && this.myPrompt('lose')) this.chooseLose(card.dataset.role, event.detail);
         });
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button');
@@ -260,7 +261,7 @@ export default class UI {
             }
             // キーボード（detail が 0）は、二度押しにならないので待たせない
             if (answer && event.detail > 0 && performance.now() < this.answerGuardUntil) return;
-            if (action) return this.chooseAction(action);
+            if (action) return this.chooseAction(action, event.detail);
             // seen は、どの場面への返事か（オンラインで、遅れて届いた返事が次の宣言に当たらないように）
             const seen = answer && `${this.view.turnNumber}:${this.view.phase}`;
             if (answer === 'block') return this.send({ type: 'block', role, seen });
@@ -334,22 +335,24 @@ export default class UI {
         return !!v && v.phase === phase && v.winner === null && v.answering.includes(v.you);
     }
 
-    chooseAction(action) {
+    chooseAction(action, detail = 0) {
         if (!this.myPrompt('action')) return;
         if (ACTIONS[action].target) {
             this.armed = null;
             // 改宗は、ボタンをもう一度押すと自分
             if (action === 'convert' && this.selecting === action) {
+                if (detail > 0 && performance.now() < this.confirmGuardUntil) return;
                 this.selecting = null;
                 return this.send({ type: 'action', action, target: this.view.you });
             }
             this.selecting = this.selecting === action ? null : action;
+            this.confirmGuardUntil = performance.now() + CONFIRM_GUARD_MS;
             music.play(this.selecting ? 'select' : 'cancel');
             this.render();
             return;
         }
         this.selecting = null;
-        if (this.tapArm(action)) this.send({ type: 'action', action });
+        if (this.tapArm(action, detail)) this.send({ type: 'action', action });
     }
 
     // action の相手に seat を選べるか（改革派の拡張では派閥で絞る）
@@ -365,19 +368,21 @@ export default class UI {
     }
 
     // 失う札が2種類あるときは2回押し。1枚だけ・同じ役割どうしなら、どれを押しても同じなので1回で決まる
-    chooseLose(role) {
+    chooseLose(role, detail = 0) {
         const hand = this.view.players[this.view.you].hand;
-        if (new Set(hand).size < 2 || this.tapArm(role)) this.send({ type: 'lose', role });
+        if (new Set(hand).size < 2 || this.tapArm(role, detail)) this.send({ type: 'lose', role });
     }
 
     // 1回目は選ぶだけ（false）。同じものをもう一度押したら true
-    tapArm(value) {
+    tapArm(value, detail = 0) {
         if (this.armed?.value === value) {
+            if (detail > 0 && performance.now() < this.confirmGuardUntil) return false;
             this.armed = null;
             return true;
         }
         music.play('select');
         this.armed = { key: this.armKey(this.view), value };
+        this.confirmGuardUntil = performance.now() + CONFIRM_GUARD_MS;
         this.render();
         return false;
     }
