@@ -142,7 +142,7 @@ export function chooseCommand(game, seat, mind = SHARP) {
         return { type: 'discard', cards: chooseDiscard(game, seat, pending.remaining[seat], mind) };
     }
     if (game.trade && seat !== game.trade.from && !game.trade.responses[seat]) {
-        return { type: 'respondTrade', id: game.trade.id, accept: wantsTrade(game, seat, mind) };
+        return { type: 'respondTrade', id: game.trade.id, accept: wantsTrade(game, seat, mind) && game.tradeStands() };
     }
     if (game.phase === 'setup') return chooseSetup(game, seat, mind);
     if (pending?.type === 'robber') return chooseRobber(game, seat, mind);

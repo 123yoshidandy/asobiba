@@ -72,7 +72,8 @@ const CPU_SEVEN_REROLLS = 1; // CPU が7を出したら振り直す回数（7で
 export const MODES = ['classic', 'realtime']; // 通常 / リアルタイム
 // 記録の再現の結果が変わる直しは、版を上げて、新しい対局だけに効かせる（版のない保存・部屋は 1）
 // 2：リアルタイムモードは、片付ける処理（街道建設の道・盗賊）が残っている間は、次の巡に進まない
-export const RULES_VERSION = 2;
+// 3：リアルタイムモードは、交換で手札が捨てる枚数より少なくなったら、捨てる枚数を手札までにする
+export const RULES_VERSION = 3;
 
 export const emptyCards = () => Object.fromEntries(RESOURCES.map(r => [r, 0]));
 export const countCards = (cards) => RESOURCES.reduce((sum, r) => sum + (cards[r] ?? 0), 0);
@@ -853,7 +854,13 @@ export default class Game {
         this.emit('trade', { from: from.id, to: player.id, give: { ...trade.give }, get: { ...trade.get } });
         this.trade = null;
         this.log(`${from.name}と${player.name}が交換しました（${formatCards(trade.give)} ⇄ ${formatCards(trade.get)}）`);
+        if (this.rules >= 3) this.trimDiscards();
         return true;
+    }
+
+    // 今の申し出を、持ちかけた人がまだ出せるか（持ちかけたあとに使うと、受けても成り立たない）
+    tradeStands() {
+        return Boolean(this.trade) && hasCards(this.players[this.trade.from].hand, this.trade.give);
     }
 
     cancelTrade(player) {

@@ -40,6 +40,31 @@ describe('リアルタイムモード', () => {
         expect(game.turnNumber).toBe(2);
     });
 
+    it('持ちかけた人が返事の前に資源を使ったら、CPU は断る', () => {
+        const game = afterSetup();
+        game.players[0].hand = cards({ wheat: 4, ore: 2 });
+        game.players[1].hand = cards({ sheep: 3 });
+        game.players[1].isCPU = true;
+        game.applyCommand(1, { type: 'endTurn' }); // 完了したあとの CPU は、手番を進める逃げ道がない
+        game.applyCommand(0, { type: 'offerTrade', give: { wheat: 2, ore: 2 }, get: { sheep: 1 } });
+        expect(game.applyCommand(0, { type: 'bankTrade', give: 'wheat', get: 'wood' })).toBe(true);
+        expect(runCpuStep(game, 1)).toBe(true);
+        expect(game.trade.responses[1]).toBe('reject');
+    });
+
+    it('捨てるのを待つ間の交換で手札が足りなくなったら、捨てる枚数を手札までにする（版 2 の記録は今までどおり）', () => {
+        for (const [rules, count] of [[3, 3], [2, 4]]) {
+            const game = afterSetup();
+            game.rules = rules;
+            game.players[0].hand = cards({ wood: 8 });
+            game.players[1].hand = cards({ sheep: 1 });
+            game.queues[0] = [{ type: 'discard', count: 4 }];
+            game.applyCommand(1, { type: 'offerTrade', give: { sheep: 1 }, get: { wood: 6 } });
+            expect(game.applyCommand(0, { type: 'respondTrade', id: game.trade.id, accept: true })).toBe(true);
+            expect(game.pendingOf(0).remaining[0]).toBe(count);
+        }
+    });
+
     it('版のない記録は、今までどおり、全員が完了したらすぐ次の巡に進む', () => {
         const game = afterSetup();
         game.rules = 1;
@@ -285,7 +310,7 @@ describe('リアルタイムモード', () => {
             for (let i = 0; i < 20000 && isCpuTurn(game); i++) runCpuStep(game);
             expect(game.phase).toBe('end');
             expect(game.points(game.result.winnerId)).toBeGreaterThanOrEqual(10);
-            const copy = Game.replay(list, { seed, mode: 'realtime', rules: 2 }, game.commands);
+            const copy = Game.replay(list, { seed, mode: 'realtime', rules: game.rules }, game.commands);
             expect(copy.result).toEqual(game.result);
             expect(copy.events).toEqual(game.events);
         }
