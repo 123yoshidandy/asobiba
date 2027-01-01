@@ -466,3 +466,10 @@ dialog.sheet::backdrop { background: rgba(6, 9, 14, .6); }
     #side .player .bid, .trial-count { white-space: nowrap; }
     #side .controls { overflow-y: auto; touch-action: pan-y; }
 }
+
+/* 小さい縦画面（320x568）：帯のボタンを詰めて、案内を読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    #topbar { padding-left: 4px; padding-right: 4px; }
+    #topbar .icon-btn { width: 32px; padding: 0; }
+    .round-label { min-width: 0; padding-left: 0; font-size: 13px; }
+}
