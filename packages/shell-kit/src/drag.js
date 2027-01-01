@@ -21,6 +21,16 @@ const RESULT_DELAY_MS = 900;
 
 export const $ = (id) => document.getElementById(id);
 
+// 成績は別のタブも同じ鍵に書くので、足す直前に読み直して、この1局の分だけを足す（add が holder.stats を書き換える。戻り値は add のもの）
+// 書けなかった端末では holder.unsaved を立て、次からは読み直さずに、画面に持っている値へ足していく
+export function recordStats(holder, add, { load, save, normalize, key = 'stats' }) {
+    if (!holder.unsaved) holder.stats = normalize(load(key));
+    const result = add();
+    save(key, holder.stats);
+    holder.unsaved = JSON.stringify(load(key)) !== JSON.stringify(holder.stats);
+    return result;
+}
+
 export default class Shell {
     constructor(width, height) {
         this.size = { width, height };
@@ -130,9 +140,8 @@ export default class Shell {
 
     record() {
         if (this.outcome) return;
-        this.outcome = recordGame(this.stats, this.state);
+        this.outcome = recordStats(this, () => recordGame(this.stats, this.state), { load, save, normalize: normalizeStats });
         sendResult(this.state);
-        save('stats', this.stats);
         saveResume('save', null);
         this.releaseDrag();
     }

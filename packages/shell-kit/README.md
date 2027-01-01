@@ -10,6 +10,8 @@
 
 ゲームごとの違いは、`ui.js` でメソッドを上書きする（`loop.js` の「ゲームごとに上書きするもの」）。途中の保存は、`storage.js` に `saveResume` があればそれを使う。
 
+成績（`loop`・`drag`）は、別のタブも同じ鍵に書くので、`record()` で読み直してから1局の分だけを足す（`recordStats`）。`record()` の外で `this.stats` を書き換えて保存するゲームも、`recordStats(this, () => 書き換え, { load, save, normalize: normalizeStats })` を通す。
+
 `src/loop.js` の終わりの音は、`outcomeOf` の `won` なら勝ち、`draw` なら知らせ（`notify`）、どちらでもなければ負け。引き分けのあるゲームは `draw` を返す。
 
 ```sh
