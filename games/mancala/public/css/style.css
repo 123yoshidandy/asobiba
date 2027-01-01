@@ -341,3 +341,10 @@ dialog h2:focus-visible { outline: none; }
     :is(.bar, .topbar):has(> .end-btn:not([hidden])) .icon-btn { width: 32px; }
     .btn.end-btn { padding: 0 5px; font-size: 12px; }
 }
+
+/* 小さい縦画面（320x568）：対局中の帯の「あなたの番」が切れないように詰める */
+@media (max-width: 360px) and (orientation: portrait) {
+    .bar { gap: 1px; }
+    .bar .icon-btn { width: 32px; }
+    .bar .spacer { font-size: 12px; }
+}
