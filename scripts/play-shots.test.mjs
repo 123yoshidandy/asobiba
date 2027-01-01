@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, changedItems, newMarks, needsSecondPress, hintNote, simulationNote, sheetPages, cardProblems, screenSmallNote, parseSizes, revealKind, revealLabel, revealSummary, motionNote, motionProblems, vobacaSave, unionSave, TURNING_SAVES, tapProblems } from './play-shots-rules.mjs';
 import { buildSave } from './end-check-rules.mjs';
+import { shootScreens } from './play-shots.mjs';
 import { fakeClock, loseInput, pointIn, LOSE_INPUTS } from './play-shots-lose.mjs';
 import VobacaGame from '../games/vobaca-break/public/js/game.js';
 import { runCpuStep, PROFILES } from '../games/vobaca-break/public/js/cpu-player.js';
@@ -76,6 +77,24 @@ test('帯の絵だけのボタンのうち、ほかより細くつぶれたも�
     assert.deepEqual(squashedButtons(icons(26, 38, 38, 38)), ['b0']);
     assert.deepEqual(squashedButtons(icons(34, 38, 38, 38)), []);
     assert.deepEqual(squashedButtons(icons(20, 38)), []);
+});
+
+test('押せない場面があっても、次の restart の場面から続ける', async () => {
+    const page = {
+        open: async () => {}, renew: () => {}, motion: async () => {},
+        evaluate: async (expression) => !String(expression).includes('#nothing'),
+        waitFor: async (work) => work()
+    };
+    const shots = [];
+    const rows = [];
+    await shootScreens(page, [
+        { scene: '一', name: 'a', click: '#nothing' },
+        { scene: '二', name: 'b', click: '#ok' },
+        { scene: '三', name: 'c', click: '#ok', restart: true }
+    ], { add: (scene, note) => rows.push({ game: 'x', scene, note }), shot: async (scene, name) => shots.push(name), size: null });
+    assert.deepEqual(shots, ['a-missing', 'c']);
+    assert.deepEqual(rows.map((r) => r.scene), ['二']);
+    assert.ok(formatShots(rows).includes('撮れない場面：1 件'));
 });
 
 test('表では、区切りの記号と改行を消す', () => {

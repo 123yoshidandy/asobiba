@@ -93,6 +93,8 @@ export function vobacaSave(name) {
 const vobacaScene = (scene, name, save, click = [], rest = {}) => ({ scene, name, restart: true, store: { 'vobaca-break.save': vobacaSave(save) }, click: ['#resume', ...click], ...rest });
 // 手札の札を押して、説明の左の絵を大きく見る
 const vobacaZoom = (team) => [`#table .hand .card.${team}`, '#message [data-tap="zoom"]'];
+// 大きく見るボタン（.d-art）は、絵が読めないと隠れる（CI は外の絵を読まない）。撮影では出して、字の札で窓を撮る
+const VOBACA_SHOW_ZOOM = '(() => { const s = document.createElement("style"); s.textContent = ".d-art:not(:has(.art.ready)) { display: inline-block; min-width: 32px; min-height: 44px; }"; document.head.append(s); })()';
 const vobacaHelp = (scene, name, nth) => ({ scene, name, restart: true, click: ['#open-help-title', '#help .help-tabs-tab:last-child', `#help .deck-list:nth-child(${nth}) summary`], scroll: `#help .deck-list:nth-child(${nth}) summary` });
 
 // ユニオンアリーナの、決まった場面で止まる対局（席0が人で先攻）。[seed, デッキ, 操作の列]。操作は [席, 中身]
@@ -483,9 +485,9 @@ export const SCREENS = {
         { scene: 'デッキの一覧（1つ）', name: 'deck-list-one', click: ['[data-act="over-close"]', '.dk-foot [data-act="back"]'] },
         { scene: '組んだあとのタイトル', name: 'deck-title', click: '[data-act="close"]' },
         vobacaScene('盤：稲荷崎と青葉城西', 'board-inarizaki', 'board'),
-        vobacaScene('札の説明：稲荷崎', 'zoom-inarizaki', 'board', vobacaZoom('inarizaki')),
+        vobacaScene('札の説明：稲荷崎', 'zoom-inarizaki', 'board', vobacaZoom('inarizaki'), { run: VOBACA_SHOW_ZOOM }),
         vobacaScene('盤：青葉城西と稲荷崎', 'board-seijoh', 'boardRev'),
-        vobacaScene('札の説明：青葉城西', 'zoom-seijoh', 'boardRev', vobacaZoom('seijoh')),
+        vobacaScene('札の説明：青葉城西', 'zoom-seijoh', 'boardRev', vobacaZoom('seijoh'), { run: VOBACA_SHOW_ZOOM }),
         vobacaScene('スキルの費用に手札を選ぶ', 'choose-cost', 'cost', ['#table .hand [data-tap="card"]:not(.dim)']),
         vobacaScene('選ぶ：イベントを手札に戻す', 'choose-recall', 'recall', ['#table .hand [data-tap="look"]']),
         vobacaScene('選ぶ：山札の下へ置く', 'choose-bottom', 'bottom', ['#table .hand [data-tap="card"]']),
@@ -593,7 +595,7 @@ export const SCREENS = {
         { scene: '戦術の一覧', name: 'tactics', click: '#open-tactics', restart: true },
         { scene: '戦術：出撃ルール', name: 'editor', click: '#new-tactic' },
         { scene: '戦術：兵器の動きと強化', name: 'editor-arms', click: '#screen-editor [data-tab="arms"]' },
-        { scene: '総当たり：顔ぶれ', name: 'league-setup', click: ['#open-tactics', '#open-league'], restart: true },
+        { scene: '総当たり：顔ぶれ', name: 'league-setup', click: ['#open-tactics', '#open-league'], restart: true, store: { 'thirdforce.league': [] } },
         { scene: '総当たり：結果', name: 'league', click: ['[data-ref="b:random"]', '[data-ref="b:sample"]', '[data-ref="b:offense"]', '#league-start'] },
         { scene: '手ほどきの一覧', name: 'lessons', click: '#lesson-link', restart: true },
         { scene: '手ほどき：直す画面', name: 'lesson-edit', click: '[data-lesson="save"]' },
@@ -681,7 +683,7 @@ export const SCREENS = {
         { scene: '勝ち抜きの一覧：入口が全部ある', name: 'stages-entries', click: '#open-stages', restart: true, store: { 'thirdforce.stages': { v: 1, stars: { wave: 1, edge: 1, wall: 1, sky: 1, decoy: 1, air: 1, fort: 1, charge: 1, tide: 1, range: 1, counter: 1, boss: 1, turn: 1, rush: 1, zenith: 1, mirror: 1, cycle: 1, sniper: 1 } } } },
         // 保存を入れて続きから開くので、ほかの場面に影響しないよう最後に置く
         { scene: '盤の端の後ろに下がった兵器の印', name: 'behind', restart: true, store: { get 'thirdforce.save'() { return behindSave(); } }, click: ['#resume', '#pause'] },
-        { scene: '総当たり：結果の表', name: 'league-table', restart: true, click: ['#open-tactics', '#open-league', '[data-ref="b:random"]', '[data-ref="b:sample"]', '[data-ref="b:offense"]', '#league-start'], expect: '#league-result:not([hidden]) #league-table td button', wait: 15000, scroll: '#league-table' },
+        { scene: '総当たり：結果の表', name: 'league-table', restart: true, store: { 'thirdforce.league': [] }, click: ['#open-tactics', '#open-league', '[data-ref="b:random"]', '[data-ref="b:sample"]', '[data-ref="b:offense"]', '#league-start'], expect: '#league-result:not([hidden]) #league-table td button', wait: 15000, scroll: '#league-table' },
         { scene: '指揮：出撃を指示したところ', name: 'command-spawn', restart: true, run: TAP_BOARD, click: ['#open-command', '#command-start', '#command-units [data-type]:nth-child(2)', '#board'], expect: '#command-units [data-type]:nth-child(2)[aria-pressed="true"]', wait: 15000 }
     ]
 };
@@ -987,7 +989,8 @@ export function sheetPages(count) {
 // 結果の表。rows は { game, scene, image, problems: [文], note }
 export function formatShots(rows) {
     const cell = (text) => String(text).replaceAll('|', '／').replace(/\s+/g, ' ');
-    return ['## 対局の途中と終局の画面', '', '| ゲーム | 場面 | 画像 | 問題 | 備考 |', '|---|---|---|---|---|',
+    const missed = rows.filter((r) => r.note?.startsWith('撮れない')).length;
+    return ['## 対局の途中と終局の画面', '', ...(missed ? [`撮れない場面：${missed} 件`, ''] : []), '| ゲーム | 場面 | 画像 | 問題 | 備考 |', '|---|---|---|---|---|',
         ...rows.map((r) => `| ${[r.game, r.scene, r.image || '-', r.problems?.join(' / ') || '-', r.note || '-'].map(cell).join(' | ')} |`)].join('\n');
 }
 

@@ -1011,10 +1011,17 @@ async function shootFirst(page, config, { add, shot, size }, game) {
     await record('案内（2手目）', 'first-2', advanced ? '' : '枠の所を押しても、2手目に進まなかった');
 }
 
-async function shootScreens(page, steps, { add, shot, size }) {
+export async function shootScreens(page, steps, { add, shot, size }) {
     await page.open('');
     await page.evaluate(call(settle, 4000));
+    // 撮れなかった場面の名前。続きの場面（restart のない場面）は前の画面が作れないので、次の restart まで飛ばす
+    let broken = null;
     for (const { scene, name, click, restart = false, wait = 5000, store = {}, hash = '', scroll = null, hold = null, freeze = null, expect = null, busy = null, run = null, tap = null } of steps) {
+        if (broken && !restart) {
+            add(scene, `撮れない：「${broken}」が撮れなかったので飛ばした`);
+            continue;
+        }
+        broken = null;
         page.renew(GAME_TIMEOUT + wait);   // 場面が増えても、あとの場面が時間切れにならないように、場面ごとに数え直す
         if (restart) {   // タイトルから開き直す（store があれば、先に保存へ入れる）
             for (const [key, value] of Object.entries(store)) await page.evaluate(`localStorage.setItem(${JSON.stringify(key)}, ${JSON.stringify(JSON.stringify(value))})`);
@@ -1030,9 +1037,14 @@ async function shootScreens(page, steps, { add, shot, size }) {
         if (freeze) await page.evaluate(call(holdTimers));   // 止めたあと、時間が来たタイマーに片付けさせない
         if (run) await page.evaluate(run);
         for (const selector of [click].flat()) {
-            if (!await page.waitFor(() => page.evaluate(call(clickShown, selector)), wait)) return shot(scene, `${name}-missing`, `撮れない：${selector} が見えていない`);   // 原因を見分けられるよう、そのときの画面を残す
+            if (!await page.waitFor(() => page.evaluate(call(clickShown, selector)), wait)) {
+                await shot(scene, `${name}-missing`, `撮れない：${selector} が見えていない`);   // 原因を見分けられるよう、そのときの画面を残す
+                broken = scene;
+                break;
+            }
             await sleep(GUARD_MS);
         }
+        if (broken) continue;
         // 出るはずのもの（後から読む画面など）が出なければ、そのときの画面を撮って問題にする
         if (expect && !await page.waitFor(() => page.evaluate(call(expectShown, expect, busy)), wait)) {
             await shot(scene, `${name}-missing`, '', { found: [`${expect} が出ない（${wait / 1000} 秒待った）`] });
@@ -1044,12 +1056,14 @@ async function shootScreens(page, steps, { add, shot, size }) {
             await page.evaluate(call(settle, 4000));
             if (!await page.waitFor(async () => { motion = await page.evaluate(call(freezeMotion, freeze)); return Boolean(motion); }, wait)) {
                 await shot(scene, `${name}-missing`, `撮れない：${freeze.press} が見えていない`);
+                broken = scene;   // タイマーを止めたままなので、続きは撮れない
                 continue;
             }
             await sleep(GUARD_MS);
         } else if (hold) {   // タイマーを止めている間は settle が終わらないので、出始めの動きだけ待つ
             if (!await page.waitFor(() => page.evaluate('Boolean(window.__shotReveal)'), wait)) {
                 await shot(scene, `${name}-missing`, `撮れない：${hold} に演出が出ない`);
+                broken = scene;
                 continue;
             }
             await sleep(400);
