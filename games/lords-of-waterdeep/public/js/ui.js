@@ -8,6 +8,7 @@ import {
     QUEST_TYPE_NAME, FAVOR_OPTIONS, gainText, buildingText, plotText, lordText
 } from './cards.js';
 import { meets, MIN_PLAYERS, MAX_PLAYERS } from './game.js';
+import { isMySkip, countNewSkips, skipText } from './skip-notice.js';
 import LocalGameController, { loadSavedGame, peekSavedGame, clearSavedGame } from './game-controller.js';
 import { normalizeLevel } from './cpu-player.js';
 import { music } from './music.js';
@@ -149,6 +150,8 @@ export default class UI {
         this.resultTimer = null;
         this.guardUntil = 0;        // これより前の click は受けない（performance.now の時刻）
         this.seenLogs = 0;          // 自分が最後に置いたときの記録の数
+        this.noticedLogs = 0;       // 飛ばされた知らせを確かめ終えた記録の数
+        this.skipped = 0;           // まだ知らせていない、飛ばされた回数
         $('#title-art').innerHTML = titleArtHtml();
         $('#help-body').innerHTML = helpHtml();
         // オンライン対戦（入口とロビーは netplay-lobby.js の画面）
@@ -222,6 +225,9 @@ export default class UI {
         this.dismissedKey = null;
         this.guardUntil = 0;
         this.seenLogs = controller.getView().logs.length;
+        // 開く前の出来事は知らせ直さない
+        this.noticedLogs = controller.getView().logCount;
+        this.skipped = 0;
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
         this.render();
@@ -257,6 +263,7 @@ export default class UI {
     stopGame() {
         this.controller?.stop();
         this.controller = null;
+        this.skipped = 0;
         this.resultTimer?.();
         this.resultTimer = null;
         this.decideKey = null;
@@ -292,6 +299,7 @@ export default class UI {
     }
 
     bindStatic() {
+        document.querySelectorAll('dialog').forEach(d => d.addEventListener('close', () => this.noticeSkip()));
         $('#player-count').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-count]');
             if (!button) return;
@@ -524,10 +532,20 @@ export default class UI {
             $('#decide').close();
         }
         if (moved) this.animateMotion(v, before);
+        this.skipped += countNewSkips(v, this.noticedLogs);
+        this.noticedLogs = v.logCount;
+        this.noticeSkip();
         // 結果の画面は、最後の手の動きが終わってから出す
         if (v.phase === 'over' && !this.resultTimer && !$('#result').open) {
             this.resultTimer = Motion.afterIdle(() => this.showResult(), RESULT_DELAY_MS);
         }
+    }
+
+    // 窓が開いている間は知らせが後ろに隠れるので、閉じてから出す
+    noticeSkip() {
+        if (!this.skipped || document.querySelector('dialog[open]')) return;
+        this.toast(skipText(this.skipped), 3600);
+        this.skipped = 0;
     }
 
     // ---- 動き（描き直しの前後の差） ----
@@ -726,9 +744,14 @@ export default class UI {
     // 前に自分が置いたあとの、ほかの人の手（最初にほかの人か全体の記録が出た所から全部。自分の冒険者が減った行も入る）
     sinceText(v) {
         const since = v.logs.slice(this.seenLogs);
+        // 自分が飛ばされた行は、1つにまとめて先頭に出す
+        const skips = since.filter(l => isMySkip(l, v.you)).length;
         const first = since.findIndex(l => l.seat !== v.you);
-        if (first < 0) return '';
-        return `<br><span class="muted since">前の番から：${since.slice(first).map(l => escapeHtml(l.text)).join('<br>')}</span>`;
+        const rest = first < 0 ? [] : since.slice(first).filter(l => !isMySkip(l, v.you));
+        const head = skips ? `<b>${skipText(skips)}</b>` : '';
+        const tail = rest.length ? `前の番から：${rest.map(l => escapeHtml(l.text)).join('<br>')}` : '';
+        if (!head && !tail) return '';
+        return `<br><span class="muted since">${[head, tail].filter(Boolean).join('<br>')}</span>`;
     }
 
     infoText(v, key) {
@@ -882,12 +905,12 @@ export default class UI {
         $('#result').showModal();
     }
 
-    toast(message) {
+    toast(message, ms = 1800) {
         const el = $('#toast');
         el.textContent = message;
         el.classList.add('show');
         clearTimeout(this.toastTimer);
-        this.toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+        this.toastTimer = setTimeout(() => el.classList.remove('show'), ms);
     }
 }
 
