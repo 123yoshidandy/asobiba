@@ -445,3 +445,10 @@ dialog h2:focus-visible { outline: none; }
     .bar > .status { order: -1; flex: 0 0 100%; line-height: 18px; }
     .bar > .icon-btn { width: 44px; height: 44px; padding: 0; }
 }
+
+/* 667x375 などでも、手番と残りの手数を帯の1段目にまとめて出す */
+@media (orientation: landscape) and (min-height: 341px) and (max-height: 400px) {
+    .bar { flex-wrap: wrap; height: auto; gap: 2px 3px; }
+    .bar > .status { order: -1; flex: 0 0 100%; line-height: 18px; }
+    .bar > .icon-btn { width: 44px; height: 44px; padding: 0; }
+}
