@@ -394,3 +394,12 @@ dialog h2:focus-visible { outline: none; }
     .rank .animal { width: 17px; height: 17px; }
     .rank .animal:first-child { width: 22px; height: 22px; }
 }
+
+/* 低い横持ち（667x375）：出目の5つと順位の列を、右の列の幅に収める */
+@media (orientation: landscape) and (min-height: 341px) and (max-height: 400px) {
+    .die { width: 30px; }
+    .die .animal { width: 18px; height: 18px; }
+    .rank { gap: 2px; padding: 2px 5px; }
+    .rank .animal { width: 19px; height: 19px; }
+    .rank .animal:first-child { width: 24px; height: 24px; }
+}
