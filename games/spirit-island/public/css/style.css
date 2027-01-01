@@ -666,3 +666,29 @@ button {
     #screen-title:not([hidden]) { padding-left: 16px; padding-right: 16px; }
     #screen-title h1.logo[data-title-size] { font-size: 26px; }
 }
+
+/* 背の低い横向き：上の帯の下で、地図を左の全高に置き、侵略者の欄・案内・下の欄は右の列に置く。下の欄は中で送る */
+@media (orientation: landscape) and (max-height: 500px) {
+    .game:not([hidden]) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) clamp(272px, 46vw, 360px);
+        grid-template-rows: 44px 34px auto auto minmax(0, 1fr);
+    }
+    .game > * { min-width: 0; min-height: 0; }
+    .game > .bar { grid-column: 1 / -1; grid-row: 1; height: 44px; }
+    .game > .map { grid-column: 1; grid-row: 2 / -1; }
+    .game > .track { grid-column: 2; grid-row: 2; }
+    .game > .news { grid-column: 2; grid-row: 3; }
+    /* 案内は地図に重ねず、下の欄の上に置く（共通部品の浮かせる指定を打ち消す） */
+    .game > .fs-card, .game > .fs-card.fs-float { grid-column: 2; grid-row: 4; position: static; width: auto; margin: 0 4px 2px; }
+    .game > .fs-card button { min-height: 44px; }
+    .game:has(> .fs-card) > .news { display: none; }
+    .game > .panel { grid-column: 2; grid-row: 5; height: auto; max-height: none; border-radius: 14px 0 0 0; border-left: 1px solid var(--line); }
+    .game .panel .tab { position: relative; height: 40px; }
+    .game .panel .tab::after { content: ''; position: absolute; inset: -2px 0; }
+    .game .spirit-name::after { inset: -8px 0; }
+    .game .panel .assist { width: 44px; height: 44px; }
+    .game .actions { padding-right: 50px; }
+    .game .cards { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+    .game .bar .icon-btn { width: 44px; height: 44px; }
+}
