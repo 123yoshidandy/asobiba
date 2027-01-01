@@ -319,3 +319,8 @@ dialog .buttons { flex: none; display: flex; justify-content: center; gap: 12px;
 #result .buttons .btn { flex: 1 1 0; min-width: 0; padding-left: 4px; padding-right: 4px; white-space: nowrap; }
 .end-actions { display: flex; flex: none; grid-column: 1 / -1; justify-content: center; align-items: center; gap: 10px; margin: 0 auto; }
 .end-actions .btn { flex: none; width: auto; margin: 0; white-space: nowrap; }
+
+/* 高さの低い横持ち（568x320）の知らせ：自分のダイスに重ねず、上の帯の題の所に出す */
+@media (orientation: landscape) and (max-height: 340px) {
+    .toast { top: 4px; bottom: auto; left: 35%; max-width: 54vw; }
+}
