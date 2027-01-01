@@ -114,16 +114,149 @@ function ordered(state, seat, moves, first) {
     return [...moves].sort((a, b) => key(a) - key(b));
 }
 
+// ここから読みの本体。速さのため、盤と手札を数の並びで1つだけ持ち、指しては戻す（局面の写しを作らない）
+// 手の並び（カードの順・元のマスの順・動きの順、取る手を先に）も、点の式も、evaluate・ordered・applyMove と同じ
+const CARD_INDEX = new Map(CARD_IDS.map((id, i) => [id, i]));
+// TO[(席 * カードの数 + カード) * マスの数 + 元] からの行き先
+const TO = [0, 1].flatMap(seat => CARD_IDS.flatMap(id => TARGETS[seat][id].map(list => Int8Array.from(list))));
+const toList = (seat, card, from) => TO[(seat * CARD_IDS.length + card) * CELLS + from];
+const ROW = Int8Array.from({ length: CELLS }, (_, sq) => rowOf(sq));
+const DIST = Int8Array.from({ length: CELLS * CELLS }, (_, i) => dist(Math.floor(i / CELLS), i % CELLS));
+
+const board = new Int8Array(CELLS);
+const hand = new Int8Array(4);          // 席 × 2 + 何枚目か
+let side = 0;                           // 脇のカード
+const PASS = 2 * CELLS * CELLS;         // 手の番号：何枚目 × 625 + 元 × 25 + 先。動けないときは PASS + 何枚目
+const BUCKETS = 4;                      // 師匠を取る・門に入る・取る・そのほか
+const lists = [];                       // 深さ（ply）ごとの手の置き場
+
+function load(state) {
+    for (let sq = 0; sq < CELLS; sq++) board[sq] = state.board[sq];
+    for (let i = 0; i < 4; i++) hand[i] = CARD_INDEX.get(state.hands[i >> 1][i & 1]);
+    side = CARD_INDEX.get(state.side);
+}
+
+// 席 s の動ける手の数（moves）と、相手の駒に効いている数（hits）を reached に書く
+const reached = { moves: 0, hits: 0 };
+function reachFast(s) {
+    let moves = 0;
+    let hits = 0;
+    for (let k = 0; k < 2; k++) {
+        const card = hand[s * 2 + k];
+        for (let from = 0; from < CELLS; from++) {
+            const p = board[from];
+            if (!p || ((p - 1) >> 1) !== s) continue;
+            const list = toList(s, card, from);
+            for (let i = 0; i < list.length; i++) {
+                const q = board[list[i]];
+                if (!q) moves++;
+                else if (((q - 1) >> 1) !== s) {
+                    moves++;
+                    hits += (q === 2 || q === 4) ? 3 : 1;
+                }
+            }
+        }
+    }
+    reached.moves = moves;
+    reached.hits = hits;
+}
+
+// evaluate と同じ点
+function evaluateFast(seat) {
+    const other = 1 - seat;
+    let master0 = -1;
+    let master1 = -1;
+    let count0 = 0;
+    let count1 = 0;
+    let advance0 = 0;
+    let advance1 = 0;
+    for (let sq = 0; sq < CELLS; sq++) {
+        switch (board[sq]) {
+            case 1: count0++; advance0 += 4 - ROW[sq]; break;
+            case 2: master0 = sq; break;
+            case 3: count1++; advance1 += ROW[sq]; break;
+            case 4: master1 = sq; break;
+        }
+    }
+    const mineMaster = seat === 0 ? master0 : master1;
+    const theirMaster = seat === 0 ? master1 : master0;
+    if (theirMaster < 0) return WIN;
+    if (mineMaster < 0) return -WIN;
+    let score = TUNING.student * (seat === 0 ? count0 - count1 : count1 - count0);
+    score += TUNING.templeNear * (DIST[theirMaster * CELLS + TEMPLE[seat]] - DIST[mineMaster * CELLS + TEMPLE[other]]);
+    score += TUNING.advance * (seat === 0 ? advance0 - advance1 : advance1 - advance0) / 4;
+    reachFast(seat);
+    const myMoves = reached.moves;
+    const myHits = reached.hits;
+    reachFast(other);
+    score += TUNING.mobility * (myMoves - reached.moves) / 2;
+    score += TUNING.threat * (myHits - reached.hits * 0.5);
+    return score;
+}
+
+// seat の手を、試す順に並べて返す
+function movesFast(seat, ply) {
+    const buckets = lists[ply] ??= Array.from({ length: BUCKETS }, () => []);
+    for (let b = 0; b < BUCKETS; b++) buckets[b].length = 0;
+    const temple = TEMPLE[1 - seat];
+    for (let k = 0; k < 2; k++) {
+        const card = hand[seat * 2 + k];
+        for (let from = 0; from < CELLS; from++) {
+            const p = board[from];
+            if (!p || ((p - 1) >> 1) !== seat) continue;
+            const master = p === 2 || p === 4;
+            const list = toList(seat, card, from);
+            for (let i = 0; i < list.length; i++) {
+                const to = list[i];
+                const q = board[to];
+                if (q && ((q - 1) >> 1) === seat) continue;
+                const bucket = q === 2 || q === 4 ? 0 : master && to === temple ? 1 : q ? 2 : 3;
+                buckets[bucket].push((k * CELLS + from) * CELLS + to);
+            }
+        }
+    }
+    const out = buckets[0];
+    for (let b = 1; b < BUCKETS; b++) for (let i = 0; i < buckets[b].length; i++) out.push(buckets[b][i]);
+    if (!out.length) out.push(PASS, PASS + 1);
+    return out;
+}
+
 // ネガマックス。戻り値は seat（手番の側）から見た点
-function search(state, seat, depth, alpha, beta, ply, budget) {
+function search(seat, depth, alpha, beta, ply, budget) {
     if (++budget.nodes > budget.limit) throw ABORT;
-    if (depth === 0) return evaluate(state, seat);
-    let moves = legalMoves(state, seat);
-    if (!moves.length) moves = state.hands[seat].map(card => ({ card, pass: true }));
+    if (depth === 0) return evaluateFast(seat);
+    const moves = movesFast(seat, ply);
     let best = -Infinity;
-    for (const m of ordered(state, seat, moves, null)) {
-        const r = applyMove(state, seat, m);
-        const score = r.win ? WIN - ply : -search(r.state, 1 - seat, depth - 1, -beta, -alpha, ply + 1, budget);
+    for (let i = 0; i < moves.length; i++) {
+        const m = moves[i];
+        const pass = m >= PASS;
+        const slot = seat * 2 + (pass ? m - PASS : Math.floor(m / (CELLS * CELLS)));
+        let from = 0;
+        let to = 0;
+        let captured = 0;
+        let piece = 0;
+        let win = false;
+        if (!pass) {
+            from = Math.floor(m / CELLS) % CELLS;
+            to = m % CELLS;
+            captured = board[to];
+            piece = board[from];
+            board[to] = piece;
+            board[from] = 0;
+            win = captured === 2 || captured === 4 || ((piece === 2 || piece === 4) && to === TEMPLE[1 - seat]);
+        }
+        const card = hand[slot];
+        const before = side;
+        hand[slot] = before;
+        side = card;
+        // 打ち切り（ABORT）のときは戻さない（次に読むときに load し直す）
+        const score = win ? WIN - ply : -search(1 - seat, depth - 1, -beta, -alpha, ply + 1, budget);
+        side = before;
+        hand[slot] = card;
+        if (!pass) {
+            board[from] = piece;
+            board[to] = captured;
+        }
         if (score > best) best = score;
         if (best > alpha) alpha = best;
         if (alpha >= beta) break;
@@ -182,7 +315,8 @@ export function scoreMoves(view, level = 'normal', { exact = false, depth = null
         try {
             scored = ordered(state, seat, order, order[0]).map(m => {
                 const r = applyMove(state, seat, m);
-                const score = r.win ? WIN : -search(r.state, 1 - seat, d - 1, -Infinity, -alpha + margin, 1, budget);
+                if (!r.win) load(r.state);
+                const score = r.win ? WIN : -search(1 - seat, d - 1, -Infinity, -alpha + margin, 1, budget);
                 if (score > alpha) alpha = score;
                 return { move: m, score };
             });

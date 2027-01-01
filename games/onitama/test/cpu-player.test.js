@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { createHash } from 'node:crypto';
 import Game from '../public/js/game.js';
 import { createGameView } from '../public/js/game-view.js';
 import { decide, chooseMove, scoreMoves, runCpuStep, CPU_LEVELS, normalizeLevel, TUNING } from '../public/js/cpu-player.js';
@@ -89,5 +90,22 @@ describe('CPU', () => {
         expect(viewAt(game).mustPass).toBe(true);
         expect(runCpuStep(game)).toBe(true);
         expect(game.commands[0].command.type).toBe('pass');
+    });
+});
+
+describe('読みの結果の固定', () => {
+    it('決まった局面の手の点・深さ・局面の数が変わらない（計算を速くしても同じ）', () => {
+        const hash = createHash('sha1');
+        for (const options of [{ seed: 3 }, { seed: 8 }, { seed: 21, hidden: true }]) {
+            const game = new Game([{ name: 'A' }, { name: 'B' }], options);
+            for (let ply = 0; ply < 20 && !game.isOver(); ply++) {
+                const view = viewAt(game);
+                const { scored, nodes, depth } = scoreMoves(view, 'normal');
+                hash.update(JSON.stringify([scored, nodes, depth]));
+                const m = view.moves[(ply * 7) % view.moves.length];
+                game.applyCommand(game.current, m ? { type: 'move', card: m.card, from: m.from, to: m.to } : { type: 'pass', card: view.hands[game.current][0] });
+            }
+        }
+        expect(hash.digest('hex')).toBe('c59d4ca9081da12f92521f43bc6457e3539b05af');
     });
 });
