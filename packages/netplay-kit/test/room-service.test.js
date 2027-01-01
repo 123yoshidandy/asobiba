@@ -56,6 +56,19 @@ describe('部屋の作成と参加', () => {
         expect(x.last('error')).toMatchObject({ message: '部屋が見つかりません', code: 'room_not_found' });
     });
 
+    it('名前に記号が入っても表示が崩れないように、全角にして制御文字を落とす（入り直しても同じ）', async () => {
+        const server = createTestServer(raceGame);
+        const [a] = await server.createRoom(['a<b>&"\'\n\u0007c']);
+        const b = server.connect();
+        await b.send('join', { roomCode: server.store.rooms.keys().next().value, name: '<' });
+        expect(a.last('lobby').players.map(p => p.name)).toEqual(['a＜b＞＆＂＇c', '＜']);
+
+        const again = server.connect();
+        await again.send('join', { roomCode: b.last('joined').roomCode, name: '<', token: b.last('joined').token });
+        expect(again.last('joined').seat).toBe(1);
+        expect(again.last('lobby').players.map(p => p.name)).toEqual(['a＜b＞＆＂＇c', '＜']);
+    });
+
     it('名前は12文字までで、空なら「プレイヤー」になる', async () => {
         const server = createTestServer(raceGame);
         const [a, b] = await server.createRoom(['  ', 'あいうえおかきくけこさしすせそ']);

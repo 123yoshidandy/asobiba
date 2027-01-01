@@ -130,6 +130,14 @@ export class RateLimiter {
     }
 }
 
+// 名前に記号が入っても表示が崩れないように、記号は全角にして、制御文字は落とす（字数は増えない）
+const WIDE_SYMBOLS = { '<': '＜', '>': '＞', '&': '＆', '"': '＂', "'": '＇' };
+const cleanPlayerName = (name, maxLength) => String(name ?? '')
+    .replace(/[\u0000-\u001f\u007f-\u009f]/g, '')
+    .replace(/[<>&"']/g, ch => WIDE_SYMBOLS[ch])
+    .trim()
+    .slice(0, maxLength);
+
 export class RoomService {
     // loadGame: (名前) => ゲームの定義（README の「ゲームの定義」。モジュールの形でもよい。なければ null。非同期でもよい）
     // defaultGame: 接続のゲームが分からないときに使うゲームの名前（1つのゲームだけを受け持つ使い方のため）
@@ -1318,12 +1326,12 @@ export class RoomService {
     }
 
     newPlayer(room, name, connectionId) {
-        const trimmed = String(name ?? '').trim().slice(0, this.defOf(room).maxNameLength);
+        const trimmed = cleanPlayerName(name, this.defOf(room).maxNameLength);
         return { id: this.createPlayerId(), name: trimmed || 'プレイヤー', isCPU: false, token: this.createToken(), connectionId };
     }
 
     newSpectator(room, name, connectionId) {
-        const trimmed = String(name ?? '').trim().slice(0, this.defOf(room).maxNameLength);
+        const trimmed = cleanPlayerName(name, this.defOf(room).maxNameLength);
         return { id: this.createPlayerId(), name: trimmed || '観戦者', token: this.createToken(), connectionId };
     }
 
