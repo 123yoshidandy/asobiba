@@ -593,3 +593,25 @@ button:disabled { cursor: default; }
     #screen-title > :not(.title-bar, .setup) { grid-column: 1; justify-self: center; min-width: 0; margin: 4px 0 0; text-align: center; }
     #screen-title > .setup { grid-column: 2; grid-row: 1 / -1; align-self: start; width: 100%; max-width: none; margin: 0; gap: 4px; }
 }
+
+/* 高さの低い横持ち（568x320）：左いっぱいに盤、右に札・ボタン・手順。マスを大きくして、仏堂の名前と仏像の数が重ならないようにする */
+@media (orientation: landscape) and (max-height: 340px) {
+    .game:not([hidden]) {
+        display: grid;
+        grid-template-columns: min(calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 55vw) minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
+    }
+    .game > .board-wrap { grid-column: 1; grid-row: 1 / -1; padding: 4px; }
+    .game > .topbar { grid-column: 2; grid-row: 1; flex-wrap: wrap; height: auto; gap: 2px; padding: 4px 4px 0; min-width: 0; }
+    .game > .topbar .stats { flex: 1 1 100%; flex-wrap: wrap; }
+    .game > .topbar .tools { flex: 1 1 100%; justify-content: space-between; }
+    .game > .topbar .icon-btn { width: 44px; height: 44px; }
+    .game > .dock { grid-column: 2; grid-row: 2; align-self: end; min-width: 0; min-height: 0; padding: 0 4px 4px; gap: 4px; }
+    .dock .prompt { height: 48px; -webkit-line-clamp: 3; }
+    .dock .tray { height: 52px; }
+    .dock .actions { height: auto; }
+    .dock #actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
+    .dock .act { min-height: 44px; }
+    .board .tile .t-name { font-size: clamp(11px, calc(var(--cell) * .16), 13px); }
+    .board .ghost .g-name { font-size: clamp(11px, calc(var(--cell) * .145), 12px); }
+}
