@@ -654,3 +654,8 @@ dialog [tabindex="-1"]:focus { outline: none; }
     .pstats .gi { width: 12px; height: 12px; }
     .pstats .ptop { flex: 0 0 100%; }
 }
+
+/* 人の欄の印は、指定した色で塗る（指定がないと黒になり、暗い地で見えない） */
+#players .house-ico, #players .col-ico, #store .house-ico, #store .col-ico { fill: currentColor; }
+/* 黒の持ち主の家は、明るい縁を付けて地の色と分ける */
+#store .house-ico[style*="#3a3a40"] { stroke: var(--parchment); stroke-width: 1.5; }
