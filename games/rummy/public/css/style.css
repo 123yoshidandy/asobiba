@@ -542,3 +542,10 @@ dialog h2:focus-visible { outline: none; }
 /* 押す範囲を、見た目を変えずに広げる */
 .sort-btn { position: relative; }
 .sort-btn::after { content: ''; position: absolute; inset: -6px -4px; }
+
+/* 小さい縦画面（320x568）：帯のボタンを詰めて、案内を読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar { gap: 2px; }
+    .topbar .icon-btn { width: 32px; padding: 0; }
+    .round-info { gap: 3px; padding-left: 2px; padding-right: 2px; font-size: 12px; }
+}
