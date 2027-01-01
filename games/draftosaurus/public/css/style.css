@@ -374,3 +374,17 @@ button.link { border: none; background: none; color: var(--muted); text-decorati
     .hand { gap: 3px; }
     .token { width: 44px; padding-left: 2px; padding-right: 2px; }
 }
+
+/* 小さい横持ち（高さ340px以下）：右の列を250pxにして、公園を画面の中に収める */
+@media (orientation: landscape) and (max-height: 340px) {
+    .game-screen { grid-template-columns: minmax(0, 1fr) 250px; column-gap: 8px; }
+    .topbar { height: calc(46px + var(--safe-top)); padding-top: var(--safe-top); }
+    .topbar .icon-button { width: 44px; height: 44px; }
+    .turn-info { width: 108px; }
+    .turn-info .dir { font-size: 11px; }
+    .rivals:has(> :nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .token { width: 46px; }
+    .hand { gap: 5px; }
+    .action button.primary { height: 44px; width: 84px; }
+    .action .icon-button { width: 44px; height: 44px; }
+}
