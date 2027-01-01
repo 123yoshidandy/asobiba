@@ -493,3 +493,37 @@ describe('変な値の操作（都市の名前）', () => {
         expect(snapshot(game)).toBe(before);
     });
 });
+
+describe('変な値の操作（欠けた項目・違う型）', () => {
+    const odd = { toString: 1 };
+
+    it('好きな品の要らない買い方は、払い方を省いても、空の払い方と同じになる', () => {
+        const [omitted, empty] = [{ slot: 0 }, { slot: 0, wild: [] }].map(buy => {
+            const game = newGame(3);
+            setGoods(game, 0, { brick: 3, food: 3, tool: 3, wine: 3 });
+            expect(play(game, 0, 'senator', { buys: [buy] })).toBe(true);
+            return JSON.stringify([game.players, game.display]);
+        });
+        expect(omitted).toBe(empty);
+    });
+
+    it('引けない値は、例外にせず、状態を変えずに断る', () => {
+        const game = newGame(3);
+        const bad = (command) => {
+            const before = snapshot(game);
+            expect(game.applyCommand(game.current, command)).toBe(false);
+            expect(snapshot(game)).toBe(before);
+        };
+        bad({ type: odd });
+        bad({ type: 'constructor' });
+        const prefect = cardOf(game, 0, 'prefect');
+        bad({ type: 'play', card: prefect, province: [PROVINCES[0].id] });
+        bad({ type: 'play', card: prefect, province: odd });
+        for (const copy of ['length', 'constructor', odd]) bad({ type: 'play', card: cardOf(game, 0, 'diplomat'), copy });
+        expect(play(game, 0, 'architect')).toBe(true);
+        bad({ type: 'move', colonist: odd, road: 0 });
+        bad({ type: 'move', colonist: 0, road: odd });
+        bad({ type: 'build', city: ['roma'] });
+        bad({ type: 'build', city: odd });
+    });
+});

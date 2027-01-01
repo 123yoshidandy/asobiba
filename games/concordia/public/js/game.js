@@ -31,7 +31,7 @@ export const MIN_PLAYERS = 2;
 
 // その都市に家を建てられない理由（建てられるなら null）。画面も同じ判定で理由を出す
 export function buildProblem({ city, houses, seat, buildable, housesLeft, affordable }) {
-    if (!Object.hasOwn(CITY, city) || city === ROME) return '都市を選んでください';
+    if (typeof city !== 'string' || !Object.hasOwn(CITY, city) || city === ROME) return '都市を選んでください';
     if (!buildable.includes(city)) return houses[city]?.includes(seat) ? 'その都市には家があります' : '植民者のいる道の端の都市にだけ建てられます';
     if (housesLeft <= 0) return '家が残っていません';
     return affordable ? null : '品かお金が足りません';
@@ -56,6 +56,10 @@ export const COMMAND_FIELDS = {
 };
 
 const isGood = (g) => GOODS.includes(g);
+// 番号や名前として引ける値か（オブジェクトを添え字にすると例外になるので、先に確かめる）
+const isKey = (v) => typeof v === 'number' || typeof v === 'string';
+// 好きな品の払い方。検査と実行で同じ読み方をする（好きな品が要らないカードでは、省かれていてよい）
+const wildOf = (buy) => (Array.isArray(buy.wild) ? buy.wild : []);
 const emptyGoods = () => Object.fromEntries(GOODS.map(g => [g, 0]));
 
 export default class Game {
@@ -149,7 +153,8 @@ export default class Game {
         this.lastError = null;
         if (this.phase === 'end') return this.fail('ゲームは終わっています');
         if (!this.actors().includes(playerId)) return this.fail('あなたの手番ではありません');
-        if (!command || typeof command !== 'object') return this.fail('操作が正しくありません');
+        if (!command || typeof command !== 'object' || typeof command.type !== 'string') return this.fail('操作が正しくありません');
+        if (!Object.hasOwn(COMMAND_FIELDS, command.type)) return this.fail('今はその操作はできません');
         const handler = {
             turn: { play: this.play },
             architect: { move: this.move, build: this.build, finish: this.finishArchitect }
@@ -175,8 +180,8 @@ export default class Game {
         let type = this.cards[command.card].type;
         let copied = null;
         if (CARD_TYPES[type].kind === 'diplomat') {
-            const target = this.players[command.copy];
-            if (!target || target.id === seat) return this.fail('まねる相手を選んでください');
+            const target = isKey(command.copy) ? this.players[command.copy] : undefined;
+            if (!Array.isArray(target?.discard) || target.id === seat) return this.fail('まねる相手を選んでください');
             const top = target.discard.at(-1);
             if (top === undefined) return this.fail('その人の捨て札はありません');
             copied = this.cards[top].type;
@@ -283,10 +288,10 @@ export default class Game {
 
     // { type: 'move', colonist, road }
     move(seat, { colonist, road }) {
-        const c = this.colonists[colonist];
+        const c = isKey(colonist) ? this.colonists[colonist] : undefined;
         if (!c || c.owner !== seat || !this.onBoard(c)) return this.fail('その植民者は動かせません');
         if (this.architect.built) return this.fail('家を建てたあとは動かせません');
-        if (!ROAD[road]) return this.fail('道を選んでください');
+        if (!isKey(road) || !ROAD[road]) return this.fail('道を選んでください');
         if (c.road === road) return this.fail('その道にいます');
         if (this.roadOccupied(road)) return this.fail('ほかの植民者のいる道には止まれません');
         const d = this.distance(c, road);
@@ -332,7 +337,7 @@ export default class Game {
     // { type: 'build', city }
     build(seat, { city }) {
         const p = this.players[seat];
-        const cost = Object.hasOwn(CITY, city) && city !== ROME ? this.buildCost(city) : null;
+        const cost = typeof city === 'string' && Object.hasOwn(CITY, city) && city !== ROME ? this.buildCost(city) : null;
         const problem = buildProblem({
             city, houses: this.houses, seat, buildable: this.buildableCities(seat), housesLeft: this.housesLeft(seat), affordable: Boolean(cost) && this.canPay(p, cost)
         });
@@ -362,7 +367,7 @@ export default class Game {
             if (province !== undefined) return '操作が正しくありません';
             return null;
         }
-        const bonus = this.bonus[province];
+        const bonus = typeof province === 'string' && Object.hasOwn(this.bonus, province) ? this.bonus[province] : null;
         if (!bonus) return '州を選んでください';
         if (!bonus.active) return 'その州はもう生産しています（お金の面）';
         return null;
@@ -475,7 +480,7 @@ export default class Game {
         const left = { ...p.goods };
         for (const b of buys) {
             const { goods, wild } = this.marketCost(b.slot, CARD_TYPES[type].kind === 'senator');
-            const paid = Array.isArray(b.wild) ? b.wild : [];
+            const paid = wildOf(b);
             if (paid.length !== wild || !paid.every(isGood)) return '好きな品の払い方を選んでください';
             const need = { ...goods };
             paid.forEach(g => { need[g] = (need[g] ?? 0) + 1; });
@@ -493,7 +498,7 @@ export default class Game {
         buys.forEach(b => {
             const { goods } = this.marketCost(b.slot, surcharge);
             Object.entries(goods).forEach(([g, n]) => { p.goods[g] -= n; });
-            b.wild.forEach(g => { p.goods[g] -= 1; });
+            wildOf(b).forEach(g => { p.goods[g] -= 1; });
             const card = this.display[b.slot];
             this.display[b.slot] = null;
             p.hand.push(card);
