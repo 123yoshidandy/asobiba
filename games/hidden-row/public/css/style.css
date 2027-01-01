@@ -289,3 +289,10 @@ dialog h2:focus-visible { outline: none; }
 
 /* 読み上げだけに伝える文 */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* 小さい縦画面（320x568）：帯のボタンを詰めて、案内を1行で読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar { gap: 2px; }
+    .topbar .icon-btn { width: 32px; padding: 0; }
+    .mode-info { padding-left: 2px; padding-right: 2px; font-size: 12px; letter-spacing: 0; }
+}
