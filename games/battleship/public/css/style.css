@@ -372,3 +372,26 @@ dialog h2:focus-visible { outline: none; }
     .fleet { gap: 2px; }
     .fleet .chip i { width: 5px; }
 }
+
+/* 小さい横持ち（高さ340px以下）：右の列の幅を決めて、上の帯は手番の案内とボタンの2段にする */
+@media (orientation: landscape) and (max-height: 340px) {
+    #screen-game:not([hidden]) { grid-template-columns: minmax(0, 1fr) 244px; }
+    .topbar { flex-wrap: wrap; height: auto; gap: 4px; }
+    .topbar .icon-btn { width: 44px; height: 44px; }
+    .turn-info { flex: 1 1 calc(100% - 48px); white-space: normal; line-height: 1.25; }
+    .status { height: auto; min-height: 48px; }
+    .panel { gap: 3px; padding: 3px 5px; }
+    .who { gap: 3px; }
+    .stats { font-size: 11px; }
+    .stats b { font-size: 13px; }
+    .fleet { flex-wrap: wrap; gap: 2px 4px; }
+    .bottom { gap: 6px; }
+    .actions .btn { height: 46px; }
+    .actions .btn.move-btn { height: 44px; }
+    /* 艦を動かすボタンがあるときは、小さな海を縮めて幅を空ける */
+    .bottom:has(.move-pad) { gap: 4px; }
+    .bottom:has(.move-pad) .mini { width: 56px; height: 56px; }
+    .move-pad { gap: 2px; }
+    .tray { gap: 3px; }
+    .place-actions .btn { height: 44px; }
+}
