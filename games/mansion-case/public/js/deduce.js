@@ -108,72 +108,100 @@ function propagate(state) {
     }
 }
 
+// findWorld は CPU の読みで何度も呼ぶので、札の集まりと置き場所の集まりを、ビットの並びで持つ
+const ALL_CARDS_MASK = (1 << CARD_COUNT) - 1;
+const KIND_MASKS = [0, 1, 2].map(kind => cardsOfKind(kind).reduce((mask, card) => mask | (1 << card), 0));
+const KIND_OF = Array.from({ length: CARD_COUNT }, (_, card) => kindOf(card));
+const maskOf = (cards) => cards.reduce((mask, card) => mask | (1 << card), 0);
+const bitCount = (x) => {
+    let count = 0;
+    for (; x; x &= x - 1) count++;
+    return count;
+};
+
 /**
  * 手がかりに合う置き方を1つ探す。見つかれば札ごとの置き場所の配列、ないと分かれば false、打ち切ったら null
  * force：{ card, loc } を置いたと仮定する。random があれば、調べる順を混ぜる（置き方の見本を作る）
  */
 export function findWorld(state, force = null, random = null) {
     const { n, env, can, sizes, clauses, nogoods } = state;
+    const envBit = 1 << env;
     const where = Array(CARD_COUNT).fill(-1);
     const count = Array(n).fill(0);
     const envelope = [-1, -1, -1];
+    const locsOf = Array(CARD_COUNT);       // 札ごとの、置ける場所
+    const cardsAt = Array(n + 1).fill(0);   // 場所ごとの、置ける札
+    for (let card = 0; card < CARD_COUNT; card++) {
+        let locs = 0;
+        for (let loc = 0; loc <= n; loc++) {
+            if (!can[card][loc]) continue;
+            locs |= 1 << loc;
+            cardsAt[loc] |= 1 << card;
+        }
+        locsOf[card] = locs;
+    }
+    const held = Array(n + 1).fill(0);      // 場所ごとの、置いた札
+    let unplaced = ALL_CARDS_MASK;
+    let openSeats = 0;                      // まだ札を置ける席
+    for (let seat = 0; seat < n; seat++) if (sizes[seat] > 0) openSeats |= 1 << seat;
+    const clauseMasks = clauses.map(c => maskOf(c.cards));
+    const nogoodMasks = nogoods.map(maskOf);
     let nodes = 0;
-    const allowed = (card, loc) => {
-        if (!can[card][loc]) return false;
-        if (loc === env) return envelope[kindOf(card)] < 0;
-        return count[loc] < sizes[loc];
-    };
-    // 探索の節ごとに呼ぶので、札の一覧は先に作っておく
-    const kinds = [0, 1, 2].map(cardsOfKind);
+    // その札を置ける場所（席は枚数に空きがあること、封筒はその種類がまだ空いていること）
+    const open = (card) => locsOf[card] & (envelope[KIND_OF[card]] < 0 ? openSeats | envBit : openSeats);
     const consistent = () => {
         for (let kind = 0; kind < 3; kind++) {
-            if (envelope[kind] >= 0) continue;
-            let left = false;
-            for (const c of kinds[kind]) if (where[c] < 0 && can[c][env]) { left = true; break; }
-            if (!left) return false;
+            if (envelope[kind] < 0 && !(unplaced & cardsAt[env] & KIND_MASKS[kind])) return false;
         }
         for (let i = 0; i < clauses.length; i++) {
-            const { seat, cards } = clauses[i];
-            const room = count[seat] < sizes[seat];
-            const [a, b, c] = cards;
-            if (!(where[a] === seat || where[b] === seat || where[c] === seat
-                || (room && ((where[a] < 0 && can[a][seat]) || (where[b] < 0 && can[b][seat]) || (where[c] < 0 && can[c][seat]))))) return false;
+            const seat = clauses[i].seat;
+            const mask = clauseMasks[i];
+            if (!(held[seat] & mask) && !((openSeats & (1 << seat)) && (unplaced & cardsAt[seat] & mask))) return false;
         }
-        for (let i = 0; i < nogoods.length; i++) {
-            const [a, b, c] = nogoods[i];
-            if (where[a] === env && where[b] === env && where[c] === env) return false;
+        for (let i = 0; i < nogoodMasks.length; i++) {
+            if ((held[env] & nogoodMasks[i]) === nogoodMasks[i]) return false;
         }
         return true;
     };
     const put = (card, loc) => {
         where[card] = loc;
-        if (loc === env) envelope[kindOf(card)] = card;
-        else count[loc]++;
+        held[loc] |= 1 << card;
+        unplaced &= ~(1 << card);
+        if (loc === env) envelope[KIND_OF[card]] = card;
+        else if (++count[loc] >= sizes[loc]) openSeats &= ~(1 << loc);
     };
     const take = (card, loc) => {
         where[card] = -1;
-        if (loc === env) envelope[kindOf(card)] = -1;
-        else count[loc]--;
+        held[loc] &= ~(1 << card);
+        unplaced |= 1 << card;
+        if (loc === env) envelope[KIND_OF[card]] = -1;
+        else if (--count[loc] < sizes[loc]) openSeats |= 1 << loc;
     };
     const search = () => {
         if (++nodes > NODE_LIMIT) return null;
-        // 置ける所がいちばん少ない札を選ぶ（一覧は、選んだ札の分だけ作る）
+        // 置ける所がいちばん少ない札を選ぶ
         let best = -1;
+        let bestLocs = 0;
         let fewest = Infinity;
-        for (let card = 0; card < CARD_COUNT; card++) {
-            if (where[card] >= 0) continue;
-            let size = 0;
-            for (let loc = 0; loc <= n; loc++) if (allowed(card, loc)) size++;
-            if (!size) return false;
+        for (let rest = unplaced; rest; rest &= rest - 1) {
+            const card = 31 - Math.clz32(rest & -rest);
+            const locs = open(card);
+            if (!locs) return false;
+            if (!(locs & (locs - 1))) {
+                best = card;
+                bestLocs = locs;
+                break;
+            }
+            const size = bitCount(locs);
             if (size < fewest) {
                 best = card;
+                bestLocs = locs;
                 fewest = size;
-                if (size === 1) break;
             }
         }
-        const options = [];
-        if (best >= 0) for (let loc = 0; loc <= n; loc++) if (allowed(best, loc)) options.push(loc);
         if (best < 0) return count.every((c, seat) => c === sizes[seat]) && envelope.every(c => c >= 0) ? where.slice() : false;
+        const options = [];
+        for (let rest = bestLocs; rest; rest &= rest - 1) options.push(31 - Math.clz32(rest & -rest));
         if (random) {
             for (let i = options.length - 1; i > 0; i--) {
                 const j = Math.floor(random() * (i + 1));
@@ -192,7 +220,7 @@ export function findWorld(state, force = null, random = null) {
         return cut ? null : false;
     };
     if (force) {
-        if (!allowed(force.card, force.loc)) return false;
+        if (!(open(force.card) & (1 << force.loc))) return false;
         put(force.card, force.loc);
         if (!consistent()) return false;
     }
