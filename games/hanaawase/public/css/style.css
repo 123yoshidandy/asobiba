@@ -508,3 +508,13 @@ dialog h2:focus-visible { outline: none; }
     .opps .thinking, .opps .total { order: -1; }
     .opps .badge, .opps .s-hand { order: 1; }
 }
+
+/* よくある縦長の画面（390x844）：相手の名前と、取った札の列が右で切れないように詰める */
+@media (min-width: 361px) and (max-width: 430px) and (orientation: portrait) {
+    .opps .side { padding-left: 4px; padding-right: 4px; }
+    .opps .s-head { gap: 2px; }
+    .opps .badge { padding: 0 2px; }
+    .opps .total { min-width: 30px; padding: 0 3px; }
+    .opps .strip { gap: 3px; padding-left: 2px; padding-right: 2px; }
+    .opps .grp-label { margin-right: 1px; writing-mode: vertical-rl; font-size: 11px; line-height: 1; }
+}
