@@ -399,3 +399,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     .topbar:has(> #home) { flex-wrap: wrap; justify-content: flex-end; gap: 2px; height: auto; }
     .topbar:has(> #home) > .icon-btn { flex: none; width: 32px; min-width: 32px; }
 }
+
+/* 幅390前後：仲間の欄の名前（CPU1・CPU）を切らない */
+@media (min-width: 361px) and (max-width: 430px) and (orientation: portrait) {
+    .tm-who { width: 66px; font-size: 11px; }
+}
