@@ -273,3 +273,10 @@ dialog h2:focus-visible { outline: none; }
     :is(.bar, .topbar):has(> .end-btn:not([hidden])) .icon-btn { width: 32px; }
     .btn.end-btn { padding: 0 5px; font-size: 12px; }
 }
+
+/* 小さい縦画面（320x568）：人の欄を詰めて、名前を読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .player { gap: 3px; padding: 0 4px; }
+    .player .chip { width: 18px; height: 18px; font-size: 11px; }
+    .player .state { font-size: 11px; }
+}
