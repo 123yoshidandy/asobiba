@@ -551,8 +551,8 @@ dialog .buttons { display: flex; justify-content: center; gap: 12px; flex: none;
     .topbar:has(.pchip:nth-child(3)) .pchip { flex-direction: row; gap: 4px; max-width: none; height: 26px; }
 }
 
-/* 高さの低い横持ち（568x320）の上の帯：ボタンの段と、季節・人の段の2段にする */
-@media (orientation: landscape) and (max-height: 340px) {
+/* 高さの低い横持ち（568x320・667x375）の上の帯：ボタンの段と、季節・人の段の2段にする */
+@media (orientation: landscape) and (max-height: 400px) {
     .topbar { flex-wrap: wrap; height: auto; gap: 2px 4px; justify-content: flex-end; }
     .topbar .icon-btn { width: 44px; height: 44px; }
     #home { margin-right: auto; }
