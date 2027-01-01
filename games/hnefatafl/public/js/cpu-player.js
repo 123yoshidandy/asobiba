@@ -5,7 +5,7 @@
  * 強さ（読みは engine.js。駒の数・王の自由度・角への道・包囲で評価し、深さと節の数で打ち切る。時間は使わない）
  * - やさしい：ほとんど動かせる手からの無作為（読まない）。1割強だけ、1手読みで指す。1手で勝てるなら勝つ
  * - ふつう：2手読み（自分・相手）。評価に迷いを足す
- * - つよい：深さ6まで深めながら読む（節は 60万まで。9×9 は 90万）。王が角へ向かう道は、ふさぐ手だけを延長して読む。迷いなし
+ * - つよい：深さ6まで深めながら読む（節は 45万まで。9×9・7×7 は 67.5万）。王が角へ向かう道は、ふさぐ手だけを延長して読む。迷いなし
  * 同じ局面の繰り返し（3回で引き分け）は、勝っているときには避け、負けているときには狙う
  */
 
@@ -20,7 +20,7 @@ export const LEVELS = {
     easy: { depth: 1, noise: 60, sensible: 0.04 },
     // slip：読みの点を使わず、相手にすぐ勝たれない手から無作為に指す割合（陣営ごと。1 攻め手・2 守り手）
     normal: { depth: 2, noise: 35, slip: { 1: 0.4, 2: 0.8 } },
-    strong: { depth: 6, noise: 0, exact: false, nodeLimit: 600000 }
+    strong: { depth: 6, noise: 0, exact: false, nodeLimit: 450000 }
 };
 // 旧い強さの id を今の3段階に読み替える。知らない id は ふつう
 export const normalizeLevel = createNormalizeLevel({ aliases: { hard: 'strong', expert: 'strong', master: 'strong' } });

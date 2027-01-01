@@ -66,7 +66,22 @@ function tableOf(n) {
     const rowOfSq = new Int8Array(total);
     const colOfSq = new Int8Array(total);
     for (let sq = 0; sq < total; sq++) { rowOfSq[sq] = row(sq); colOfSq[sq] = sq - row(sq) * n; }
-    t = { n, total, off, reach, corner, throne, sides, guards, rowOfSq, colOfSq };
+    // 読みの内側で何度も引く表：向きごとの進める数（sq*4+d）、2マスの縦横の距離（a*total+b。9 で頭打ちにしたものも）、王だけが止まれるマス
+    const steps = new Int8Array(total * 4);
+    for (let sq = 0; sq < total; sq++) for (let d = 0; d < 4; d++) steps[sq * 4 + d] = reach[d][sq];
+    const dist = new Uint8Array(total * total);
+    const capped = new Uint8Array(total * total);
+    for (let a = 0; a < total; a++) {
+        for (let b = 0; b < total; b++) {
+            const v = Math.abs(rowOfSq[a] - rowOfSq[b]) + Math.abs(colOfSq[a] - colOfSq[b]);
+            dist[a * total + b] = v;
+            capped[a * total + b] = v > 9 ? 9 : v;
+        }
+    }
+    const restricted = Uint8Array.from(corner);
+    restricted[throne] = 1;
+    const guardCells = Int16Array.from(guards.flat());
+    t = { n, total, off, reach, steps, dist, capped, restricted, corner, throne, sides, guardCells, rowOfSq, colOfSq };
     tables.set(n, t);
     return t;
 }
@@ -238,8 +253,9 @@ class Search {
         let nears = 0;
         let quiets = 0;
         const king = this.king;
-        const kr = king >= 0 ? T.rowOfSq[king] : 0;
-        const kc = king >= 0 ? T.colOfSq[king] : 0;
+        const { total, off, dist, restricted, steps: reach } = T;
+        const around = (king >= 0 ? king : 0) * total;   // 王からの距離の表の行
+        const stamp = this.stamp;
         const id = this.stampId;
         const capId = this.markCaptures(side);
         const own = this.occ[side];
@@ -249,14 +265,15 @@ class Search {
                 const isKing = from === king;
                 const harmless = isKing && this.unarmed;
                 for (let d = 0; d < 4; d++) {
-                    const steps = T.reach[d][from];
+                    const steps = reach[from * 4 + d];
+                    const step = off[d];
                     let to = from;
                     for (let s = 1; s <= steps; s++) {
-                        to += T.off[d];
+                        to += step;
                         if (b[to] !== 0) break;
-                        if (!isKing && (to === T.throne || T.corner[to])) continue;
-                        const close = Math.abs(T.rowOfSq[to] - kr) + Math.abs(T.colOfSq[to] - kc);
-                        if (forced && this.stamp[to] !== id && close !== 1) continue;
+                        if (!isKing && restricted[to] !== 0) continue;
+                        const close = dist[around + to];
+                        if (forced && stamp[to] !== id && close !== 1) continue;
                         const mv = (from << 7) | to;
                         if (capMark[to] === capId && !harmless) moves[caps++] = mv;
                         else if (isKing || close <= 2) near[nears++] = mv;
@@ -296,13 +313,16 @@ class Search {
         let mobility = 0;
         let threats = 0;
         let fork = 0;
+        const { off, sides, steps: reach } = T;
         for (let d = 0; d < 4; d++) {
-            const steps = T.reach[d][king];
+            const steps = reach[king * 4 + d];
+            const step = off[d];
             let sq = king;
             for (let s = 1; s <= steps; s++) {
-                sq += T.off[d];
+                sq += step;
                 if (b[sq] !== 0) break;
                 mobility++;
+                if (sides[sq] === null) continue;
                 const z = this.zoneOf(sq);
                 if (z > 0) {
                     threats++;
@@ -315,30 +335,29 @@ class Search {
         let hostile = 0;
         let openSq = -1;
         for (let d = 0; d < 4; d++) {
-            if (T.reach[d][king] === 0) { hostile++; continue; }
-            const sq = king + T.off[d];
+            if (reach[king * 4 + d] === 0) { hostile++; continue; }
+            const sq = king + off[d];
             const v = b[sq];
-            if (v === ATTACKER || (v === 0 && (sq === T.throne || T.corner[sq]))) hostile++;
+            if (v === ATTACKER || (v === 0 && T.restricted[sq] !== 0)) hostile++;
             else if (v === 0) openSq = sq;
         }
         score -= 12 * hostile * hostile;
         if (hostile === 3 && openSq >= 0) score -= 120;
         // 角の守りと、攻め手の集まり
-        const kr = T.rowOfSq[king];
-        const kc = T.colOfSq[king];
+        const { guardCells, capped } = T;
         let guard = 0;
-        for (const g of T.guards) {
-            const k = (b[g[0]] === ATTACKER ? 1 : 0) + (b[g[1]] === ATTACKER ? 1 : 0) + (b[g[2]] === ATTACKER ? 1 : 0);
+        for (let i = 0; i < 12; i += 3) {
+            const k = (b[guardCells[i]] === ATTACKER ? 1 : 0) + (b[guardCells[i + 1]] === ATTACKER ? 1 : 0) + (b[guardCells[i + 2]] === ATTACKER ? 1 : 0);
             guard += 25 * k + (k === 3 ? 150 : 0);
         }
         score -= guard;
         let spread = 0;
+        const around = king * T.total;
         const attackers = this.occ[ATK];
         for (let w4 = 0; w4 < 4; w4++) {
             for (let bits = attackers[w4]; bits; bits &= bits - 1) {
                 const sq = (w4 << 5) + 31 - Math.clz32(bits & -bits);
-                const dist = Math.abs(T.rowOfSq[sq] - kr) + Math.abs(T.colOfSq[sq] - kc);
-                spread += dist > 9 ? 9 : dist;
+                spread += capped[around + sq];
             }
         }
         score += spread;
