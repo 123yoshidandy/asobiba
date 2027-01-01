@@ -427,7 +427,6 @@ export const SCREENS = {
         ...turningScenes('go', false)
     ],
     'third-force': [
-        { scene: '盤の端の後ろに下がった兵器の印', name: 'behind', restart: true, store: { get 'thirdforce.save'() { return behindSave(); } }, click: ['#resume', '#pause'] },
         { scene: '勝ち抜きの一覧', name: 'stages', click: '#open-stages' },
         { scene: '勝ち抜き：挑む前', name: 'stage-intro', click: '[data-stage]' },
         { scene: '勝ち抜き：結果', name: 'stage-result', click: '#stage-instant' },
@@ -524,7 +523,9 @@ export const SCREENS = {
         { scene: '連破：始める前', name: 'streak', click: ['#open-stages', '#stages-streak'], restart: true, store: { 'thirdforce.stages': { v: 1, stars: { wave: 1, edge: 1, wall: 1, sky: 1, decoy: 1, air: 1, fort: 1, charge: 1, tide: 1, range: 1, counter: 1, boss: 1 } }, 'thirdforce.settings': { tactic: 'b:sample' } } },
         { scene: '連破：結果', name: 'streak-result', click: ['#streak-start', '#streak-summary .streak-count'], wait: 60000 },
         { scene: '連破：直す画面', name: 'streak-edit', click: '[data-streak="edit"]' },
-        { scene: '勝ち抜きの一覧：入口が全部ある', name: 'stages-entries', click: '#open-stages', restart: true, store: { 'thirdforce.stages': { v: 1, stars: { wave: 1, edge: 1, wall: 1, sky: 1, decoy: 1, air: 1, fort: 1, charge: 1, tide: 1, range: 1, counter: 1, boss: 1, turn: 1, rush: 1, zenith: 1, mirror: 1, cycle: 1, sniper: 1 } } } }
+        { scene: '勝ち抜きの一覧：入口が全部ある', name: 'stages-entries', click: '#open-stages', restart: true, store: { 'thirdforce.stages': { v: 1, stars: { wave: 1, edge: 1, wall: 1, sky: 1, decoy: 1, air: 1, fort: 1, charge: 1, tide: 1, range: 1, counter: 1, boss: 1, turn: 1, rush: 1, zenith: 1, mirror: 1, cycle: 1, sniper: 1 } } } },
+        // 保存を入れて続きから開くので、ほかの場面に影響しないよう最後に置く
+        { scene: '盤の端の後ろに下がった兵器の印', name: 'behind', restart: true, store: { get 'thirdforce.save'() { return behindSave(); } }, click: ['#resume', '#pause'] }
     ]
 };
 
