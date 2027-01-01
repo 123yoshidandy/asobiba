@@ -83,6 +83,8 @@ export function describeEvent(e, view) {
         case 'probe': return `${name(e.seat)}の念力探査：${name(e.target)}のダイスを振り直し→${FACE_TEXT[e.face]}`;
         case 'change': return `${name(e.seat)}がダイスを${FACE_TEXT[e.face]}に変えた（${cardOf(e.card).name}）`;
         case 'extraTurn': return `${name(e.seat)}はもう1回手番（${reasonText(e.reason)}）`;
+        case 'extraTurnLater': return `${name(e.seat)}は、この番のあとにもう1回手番`;
+        case 'mimicEnd': return `${name(e.seat)}のものまね（${cardOf(e.card).name}）が外れた`;
         case 'rapidHeal': return `${name(e.seat)}は急速回復を使った`;
         case 'token': return `${name(e.seat)}に${e.token === 'poison' ? '毒' : '縮小'}が${e.n}つ`;
         case 'mimic': return `${name(e.seat)}が「${cardOf(e.target.card).name}」をものまね`;

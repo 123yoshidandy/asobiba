@@ -25,8 +25,10 @@ const EVENT_KEEP = 200;
 export const NOT_MIMICABLE = ['mimic', 'smokeCloud', 'batteryMonster'];
 
 // 規則の版（版のない記録は 1）。2：癒しの光線の支払い・捨てたカードの煙と電池・「もっと大きく」を失ったときの体力・
-// 狂乱と時間停止の重なり・急速回復と再生の重なり・ものまねで選び直した巨大な脳を、カードの文に合わせた
-export const RULES_VERSION = 2;
+// 狂乱と時間停止の重なり・急速回復と再生の重なり・ものまねで選び直した巨大な脳を、カードの文に合わせた。
+// 3：他人の番に買った狂乱の追加の手番は買った人のもの・ものまねで写したどんでん返しを使える・
+// 写したどんでん返しと念力探査は、捨てる条件を満たすと写しが外れる
+export const RULES_VERSION = 3;
 
 export default class Game {
     // players: [{ name, isCPU }] / options: { seed, cpuLevel }
@@ -35,6 +37,9 @@ export default class Game {
         const seed = (options.seed ?? createSeed()) >>> 0;
         this.options = { ...options, seed, rules: options.rules ?? RULES_VERSION };
         this.owed = [];
+        // 他人の番に狂乱を買った人の追加の手番と、そのあと元の順に戻るための席
+        this.inserted = [];
+        this.resumeAfter = null;
         this.random = createRandom(seed);
         const monsters = shuffle([...MONSTERS], this.random).slice(0, players.length);
         this.players = players.map((p, id) => ({
@@ -586,7 +591,12 @@ export default class Game {
             case 'flameThrower': hits(others.map(s => ({ seat: s, amount: 2, reason: key }))); break;
             case 'gasRefinery': this.gainVp(seat, 2, key); hits(others.map(s => ({ seat: s, amount: 3, reason: key }))); break;
             case 'highAltitudeBombing': hits([seat, ...others].map(s => ({ seat: s, amount: 3, reason: key }))); break;
-            case 'frenzy': this.turn.frenzy = true; break;
+            case 'frenzy':
+                if (this.options.rules >= 3 && seat !== this.current) {
+                    this.inserted.push(seat);
+                    this.addEvent({ type: 'extraTurnLater', seat });
+                } else this.turn.frenzy = true;
+                break;
             case 'vastStorm':
                 this.gainVp(seat, 2, key);
                 others.forEach(s => {
@@ -650,6 +660,23 @@ export default class Game {
         this.addEvent({ type: 'discardCard', seat, card: id });
     }
 
+    // 使い切ったカードを捨てる。ものまねで写しているだけなら、写しが外れる（ものまねは残り、番の初めに選び直せる）
+    useUp(seat, key) {
+        const p = this.players[seat];
+        if (this.options.rules >= 3 && !this.ownsKey(seat, key) && p.mimic && keyOf(p.mimic.card) === key) {
+            const card = p.mimic.card;
+            p.mimic = null;
+            this.addEvent({ type: 'mimicEnd', seat, card });
+            return;
+        }
+        this.discardOwn(seat, key);
+    }
+
+    // どんでん返しを使えるか（版2までは、ものまねで写したものは使えない）
+    canPlotTwist(seat) {
+        return this.options.rules >= 3 ? this.has(seat, 'plotTwist') : this.ownsKey(seat, 'plotTwist');
+    }
+
     // ---------- 番の終わり ----------
 
     step_endTurn(step) {
@@ -698,8 +725,20 @@ export default class Game {
             this.startTurn({ lessDice });
             return;
         }
+        // 割り込みの追加の手番。終わったら、割り込む前の手番の人の次に戻る
+        const after = this.resumeAfter ?? seat;
+        while (this.inserted.length) {
+            const buyer = this.inserted.shift();
+            if (!this.players[buyer].alive) continue;
+            this.resumeAfter = after;
+            this.current = buyer;
+            this.addEvent({ type: 'extraTurn', seat: buyer, reason: 'frenzy' });
+            this.startTurn({});
+            return;
+        }
+        this.resumeAfter = null;
         for (let i = 1; i <= this.n; i++) {
-            const next = (seat + i) % this.n;
+            const next = (after + i) % this.n;
             if (this.players[next].alive) {
                 this.current = next;
                 break;
@@ -736,7 +775,7 @@ export default class Game {
                     if (!Number.isInteger(index) || index < 0 || index >= this.dice.length) return 'ダイスが正しくありません';
                     if (card === 'herdCuller') return this.has(seat, 'herdCuller') && !this.turn.herdCuller && face === '1' ? null : '群れの間引きは使えません';
                     if (!FACES.includes(face)) return '目が正しくありません';
-                    if (card === 'plotTwist') return this.ownsKey(seat, 'plotTwist') ? null : 'どんでん返しを持っていません';
+                    if (card === 'plotTwist') return this.canPlotTwist(seat) ? null : 'どんでん返しを持っていません';
                     if (card === 'stretchy') return this.has(seat, 'stretchy') && p.energy >= 2 ? null : '伸縮自在は使えません';
                     return 'そのカードでは変えられません';
                 }
@@ -837,7 +876,7 @@ export default class Game {
                 }
                 // change
                 if (command.card === 'herdCuller') this.turn.herdCuller = true;
-                if (command.card === 'plotTwist') this.discardOwn(seat, 'plotTwist');
+                if (command.card === 'plotTwist') this.useUp(seat, 'plotTwist');
                 if (command.card === 'stretchy') p.energy -= 2;
                 this.dice[command.index] = command.face;
                 this.addEvent({ type: 'change', seat, index: command.index, face: command.face, card: command.card });
@@ -924,7 +963,7 @@ export default class Game {
                     const face = this.rollFace();
                     this.dice[command.index] = face;
                     this.addEvent({ type: 'probe', seat, target: this.current, index: command.index, face, dice: [...this.dice] });
-                    if (face === 'heart') this.discardOwn(seat, 'psychicProbe');
+                    if (face === 'heart') this.useUp(seat, 'psychicProbe');
                 }
                 return;
             }

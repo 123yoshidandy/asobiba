@@ -44,7 +44,7 @@ function optionsFor(game, seat) {
             canReroll: game.turn.rerollsLeft > 0 || p.smoke > 0 || (game.has(seat, 'energyDrink') && p.energy >= 1),
             dweller: game.has(seat, 'backgroundDweller'),
             herdCuller: game.has(seat, 'herdCuller') && !game.turn.herdCuller,
-            plotTwist: game.ownsKey(seat, 'plotTwist'),
+            plotTwist: game.canPlotTwist(seat),
             stretchy: game.has(seat, 'stretchy') && p.energy >= 2,
             smoke: p.smoke,
             energyDrink: game.has(seat, 'energyDrink')

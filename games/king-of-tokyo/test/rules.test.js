@@ -3,7 +3,7 @@ import Game from '../public/js/game.js';
 import { CARDS } from '../public/js/cards.js';
 import { createGameView } from '../public/js/game-view.js';
 import { createRandom } from '../public/js/random.js';
-import { gameAt, resolveWith, answerAll, snapshot, players } from './helpers.js';
+import { gameAt, resolveWith, answerAll, defaultAnswer, snapshot, players } from './helpers.js';
 
 const C = (...xs) => xs;
 
@@ -196,5 +196,66 @@ describe('通しの試合', () => {
                 expect(snapshot(again)).toBe(snapshot(game));
             }
         }
+    });
+});
+
+describe('版3：他人の番の狂乱と、ものまねの写し', () => {
+    // 手番の人が場の1枚目を買い、新しく出た狂乱を、o が機会主義で買う
+    const buyFrenzy = (n, offset) => {
+        const game = gameAt(n, 0, { setup: g => {
+            g.players[offset].cards.push('opportunist');
+            g.players[offset].energy = 20;
+            g.players[0].energy = 20;
+            g.deck = [...g.deck.filter(id => id !== 'frenzy' && id !== 'opportunist'), 'frenzy'];
+            g.market = g.market.filter(id => id !== 'frenzy' && id !== 'opportunist');
+        } });
+        resolveWith(game, Array(6).fill('energy'));
+        game.applyCommand(0, { type: 'buy', card: game.market[0] });
+        answerAll(game, { opportunist: d => ({ type: 'opportunist', card: d.cards.includes('frenzy') ? 'frenzy' : null }), mimic: () => ({ type: 'mimic', target: null }), buy: () => null });
+        expect(game.applyCommand(0, { type: 'endBuy' })).toBe(true);
+        return game;
+    };
+    const finish = game => {
+        const turn = game.turnNo;
+        for (let i = 0; i < 30 && game.turnNo === turn; i++) {
+            const d = game.decision;
+            expect(game.applyCommand(d.seat, d.kind === 'roll' ? { type: 'resolve' } : defaultAnswer(d))).toBe(true);
+        }
+        return game.current;
+    };
+
+    it('追加の手番は買った人に付き、そのあと元の順に戻る（2〜6人）', () => {
+        for (let n = 2; n <= 6; n++) {
+            for (let offset = 1; offset < n; offset++) {
+                const game = buyFrenzy(n, offset);
+                expect(game.current).toBe(offset);
+                expect(finish(game)).toBe(1);
+            }
+        }
+    });
+
+    it('ものまねで写したどんでん返しは使え、写しが外れる', () => {
+        const game = gameAt(3, 0, { setup: g => {
+            g.players[0].cards.push('mimic');
+            g.players[1].cards.push('plotTwist');
+            g.players[0].mimic = { seat: 1, card: 'plotTwist' };
+        } });
+        expect(game.applyCommand(0, { type: 'change', index: 0, face: 'claw', card: 'plotTwist' })).toBe(true);
+        expect(game.players[0].mimic).toBe(null);
+        expect(game.players[0].cards).toEqual(['mimic']);
+        expect(game.players[1].cards).toEqual(['plotTwist']);
+    });
+
+    it('ものまねで写した念力探査は、ハートが出たら写しが外れる', () => {
+        const game = gameAt(3, 0, { setup: g => {
+            g.players[1].cards.push('mimic');
+            g.players[2].cards.push('psychicProbe');
+            g.players[1].mimic = { seat: 2, card: 'psychicProbe' };
+        } });
+        game.rollFace = () => 'heart';
+        resolveWith(game, Array(6).fill('energy'));
+        expect(game.applyCommand(1, { type: 'probe', index: 0 })).toBe(true);
+        expect(game.players[1].mimic).toBe(null);
+        expect(game.players[2].cards).toEqual(['psychicProbe']);
     });
 });
