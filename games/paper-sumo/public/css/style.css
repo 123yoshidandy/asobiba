@@ -141,3 +141,13 @@ dialog h2:focus-visible { outline: none; }
 .pic-cap { flex: 1 1 100%; font-size: 13px; line-height: 1.7; }
 .pic-panel { border-radius: 8px; overflow: hidden; line-height: 0; }
 .pic-canvas { display: block; max-width: 100%; height: auto; }
+
+/* 低い横画面（568x320 など）では、土俵を縮められるようにして、両側の操作の欄を画面の中に収める */
+@media (orientation: landscape) and (max-height: 340px) {
+    .topbar { width: 150px; }
+    .topbar .icon-btn { width: 44px; height: 44px; }
+    .field { min-width: 0; }
+    .controls, .controls.top { flex: none; width: 108px; padding: 8px 6px; }
+    .pad { min-width: 0; padding: 0 2px; }
+    .pad strong { max-width: 100%; font-size: 14px; }
+}
