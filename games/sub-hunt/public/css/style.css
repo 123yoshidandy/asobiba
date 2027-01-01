@@ -354,3 +354,9 @@ dialog h2:focus-visible { outline: none; }
     #screen-title > .setup { grid-column: 2; grid-row: 1 / -1; align-self: start; width: 100%; max-width: none; margin: 0; gap: 4px; }
     #app:has(> #screen-title:not([hidden])) { max-width: 844px; }
 }
+
+/* 低い横画面（568x320 など）では、調べ方の4つのボタンを右の列の幅に収める */
+@media (orientation: landscape) and (max-height: 340px) {
+    .act-buttons { width: 100%; gap: 4px; }
+    .act-buttons.tools .btn { flex: 1 1 0; min-width: 44px; min-height: 44px; padding: 0 2px; font-size: 13px; white-space: nowrap; }
+}
