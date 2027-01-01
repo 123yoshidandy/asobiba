@@ -48,7 +48,7 @@ export const ROOMS = {
     secret: { name: '隠し扉', short: '隠扉', count: 2, text: 'この部屋の壁は、泥棒なら通り抜けられる' },
     duct: { name: '通気ダクト', short: 'ダクト', count: 2, text: '同じ階のもう1つのダクトへ、1アクションで移れる' },
     thermo: { name: '熱センサー', short: '熱', count: 3, alarm: 'thermo', text: '手番の終わりにここにいると警報（止められない）' },
-    walkway: { name: '吊り通路', short: '通路', count: 3, text: '2階・3階で、入ってめくると下の階へ落ちる' }
+    walkway: { name: '吊り通路', short: '通路', count: 3, text: '2階・3階で、入ってめくると下の階へ落ちる（階段で上がった時は落ちない）' }
 };
 
 export const ALARM_ROOMS = ['fingerprint', 'laser', 'motion', 'thermo'];
