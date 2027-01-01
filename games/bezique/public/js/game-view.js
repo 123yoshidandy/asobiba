@@ -8,6 +8,12 @@
 // 出来事は1件ごとに盤面の写しを持ち、全部だと大きくなる。画面はまだ見ていない分しか使わないので、対戦の途中（since が正）は新しい側だけを送る（1手で起きるのは4件まで）
 const RECENT_EVENTS = 16;
 
+// 配りの結果に添える、勝ちの条件の文。2人とも目標以上の同点なら、続く理由を出す
+export function dealGoalText(scores, target) {
+    const tied = scores[0] === scores[1] && scores[0] >= target;
+    return tied ? '同点なので、次の配りへ進みます' : `先に ${target} 点に着いた人の勝ちです`;
+}
+
 // seat：見る人の席（null なら観戦者）。since：このログの数より後だけを送る。events：演出用のイベントを入れるか
 export function createGameView(game, seat, { since = 0, events = true } = {}) {
     const mine = seat !== null;

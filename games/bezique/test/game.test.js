@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import Game, { DECK, HAND_SIZE, trickWinner, legalCards, meldOptions, meldDefs, normalizeTarget, TARGETS, DEFAULT_TARGET, isBrisque } from '../public/js/game.js';
 import { players, makeGame, setup, act, snapshot } from './helpers.js';
+import { dealGoalText } from '../public/js/game-view.js';
 
 const ids = (options) => options.map(o => o.id);
 
@@ -273,5 +274,13 @@ describe('配りの点の内訳と記録', () => {
         const before = game.logs.length;
         act(game, 'AS', 'KS');
         expect(game.logs.slice(before)).toEqual(['P1 スペードのA、P2 スペードのK → P1が取った']);
+    });
+});
+
+describe('配りの結果に添える文', () => {
+    it('2人とも目標以上の同点なら、次の配りへ進む理由を出す', () => {
+        expect(dealGoalText([1010, 1010], 1000)).toBe('同点なので、次の配りへ進みます');
+        expect(dealGoalText([400, 400], 1000)).toBe('先に 1000 点に着いた人の勝ちです');
+        expect(dealGoalText([1020, 990], 1000)).toBe('先に 1000 点に着いた人の勝ちです');
     });
 });

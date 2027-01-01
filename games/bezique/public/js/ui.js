@@ -7,6 +7,7 @@
  */
 
 import { SUIT_NAMES, TARGETS, DEFAULT_TARGET, PLAYERS, normalizeTarget, suitOf, BRISQUE_POINTS, LAST_TRICK_POINTS } from './game.js';
+import { dealGoalText } from './game-view.js';
 import { LEVELS, normalizeLevel, suggest } from './cpu-player.js';
 import { music } from './music.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
@@ -751,7 +752,7 @@ export default class UI {
             <span class="r-name">${escapeHtml(this.view.players[seat].name)}<small>ブリスク ${event.brisques[seat]}枚${event.lastWinner === seat ? '＋最後のトリック' : ''}</small>${event.melds ? `<small>メルド ${event.melds[seat]}点・切り札の7 ${event.sevens[seat]}点</small>` : ''}</span>
             <span class="r-plus">+${event.gain[seat]}</span>
             <b class="r-score">${event.scores[seat]}</b></li>`).join('');
-        $('#round-goal').textContent = `先に ${this.view.target} 点に着いた人の勝ちです`;
+        $('#round-goal').textContent = dealGoalText(event.scores, this.view.target);
         $('#round-result').showModal();
     }
 
