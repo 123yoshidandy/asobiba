@@ -184,12 +184,12 @@ export const POKEMON = Object.fromEntries(POKEMON_ROWS.map(([id, name, line, lev
 }]));
 export const POKEMON_IDS = Object.keys(POKEMON);
 
-// 進化の次の段（玄人ルール）。なければ null
-export function nextStage(id) {
-    const p = POKEMON[id];
-    const line = POKEMON_IDS.filter(k => POKEMON[k].line === p.line).sort((a, b) => POKEMON[a].level - POKEMON[b].level);
-    return line[line.indexOf(id) + 1] ?? null;
-}
+// 進化の次の段（玄人ルール）。なければ null。CPU の読みで何度も引くので、最初に表にしておく
+const NEXT_STAGES = new Map(POKEMON_IDS.map(id => {
+    const line = POKEMON_IDS.filter(k => POKEMON[k].line === POKEMON[id].line).sort((a, b) => POKEMON[a].level - POKEMON[b].level);
+    return [id, line[line.indexOf(id) + 1] ?? null];
+}));
+export const nextStage = id => NEXT_STAGES.get(id);
 
 /**
  * プレイカード（108 枚）

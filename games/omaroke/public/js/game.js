@@ -110,6 +110,14 @@ export default class Game {
         return this.turn ? [this.turn.seat] : [];
     }
 
+    // seat が今、操作を待たれているか（actors().includes(seat) と同じ。判定は何度も呼ぶので、一覧を作らない）
+    isActor(seat) {
+        if (this.phase === 'end') return false;
+        if (this.phase === 'choose') return Number.isInteger(seat) && this.players[seat] !== undefined && !this.players[seat].picked;
+        if (this.prompt) return this.prompt.seat === seat;
+        return !!this.turn && this.turn.seat === seat;
+    }
+
     // ---------- 記録 ----------
 
     // seats：見てよい人（null なら全員）。others：ほかの人に見せる文
@@ -238,7 +246,7 @@ export default class Game {
     validate(seat, command) {
         if (!command || typeof command !== 'object' || !Object.hasOwn(COMMAND_FIELDS, command.type)) return '知らない操作です';
         if (this.phase === 'end') return 'ゲームは終わっています';
-        if (!this.actors().includes(seat)) return '今は操作できません';
+        if (!this.isActor(seat)) return '今は操作できません';
         if (this.phase === 'choose') return command.type === 'choose' ? this.validateChoose(seat, command) : 'ポケモンを選んでください';
         if (this.prompt) return command.type === 'respond' ? this.validateRespond(seat, command) : '答えを待っています';
         switch (command.type) {

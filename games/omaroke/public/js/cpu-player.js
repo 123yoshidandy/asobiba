@@ -19,7 +19,7 @@
 import Game from './game.js';
 import { createRandom, shuffle } from './random.js';
 import { CARDS, POKEMON, MODES, ROLES, buildDeck, leaderBonus, rolesFor } from './data.js';
-import { createGameView, isRoleVisible } from './game-view.js';
+import { createGameView, isRoleVisible, optionsFor } from './game-view.js';
 import { createNormalizeLevel } from './cpu-levels.js';
 
 export const EASY_SENSIBLE = 0.15; // やさしい CPU が、ふつうと同じ判断をする割合
@@ -387,30 +387,23 @@ function turnCandidates(view) {
 }
 
 // 全員が、試し打ちをしないつよいの判断で、終わりまで打つ
-const NO_ACTS = [];
 
-// 試し打ちのビュー。行動の一覧は長いので、写さずにそのまま見せる（CPU は読むだけ）
-// 答え待ちの番は、答えを決めるのに使う項目だけを作る（createGameView の同じ名前の項目と同じ値）
+// 試し打ちのビュー。判断に使う項目だけを作る（createGameView の同じ名前の項目と同じ値）
+// 行動の一覧は長いので、写さずにそのまま見せる（CPU は読むだけ）
 function simView(sim, seat) {
     const pr = sim.prompt;
-    if (pr) {
-        return {
-            you: seat, mode: sim.mode, phase: sim.phase, leader: sim.leader, roleList: rolesFor(sim.players.length), turn: sim.turn,
-            players: sim.players.map(p => ({
-                id: p.id, alive: p.alive, role: isRoleVisible(sim, seat, p.id) ? p.role : null, handCount: p.hand.length, battle: p.battle,
-                pokemon: p.pokemon.map(m => ({ id: m.id, hp: m.hp, maxHp: m.maxHp, status: m.status, fainted: m.fainted, item: m.item !== null ? sim.cards[m.item].key : null }))
-            })),
-            hand: sim.players[seat].hand.map(id => sim.cards[id]),
-            myAction: true, prompt: { ...pr }, options: null, acts: sim.acts, logTotal: sim.logTotal,
-            cardRefs: pr.kind === 'pick' ? pr.cards.map(id => sim.cards[id]) : null
-        };
-    }
-    const acts = sim.acts;
-    sim.acts = NO_ACTS;
-    const view = createGameView(sim, seat, { since: Infinity, brief: true });
-    sim.acts = acts;
-    view.acts = acts;
-    return view;
+    return {
+        you: seat, mode: sim.mode, phase: sim.phase, leader: sim.leader, roleList: rolesFor(sim.players.length), turn: sim.turn,
+        players: sim.players.map(p => ({
+            id: p.id, alive: p.alive, role: isRoleVisible(sim, seat, p.id) ? p.role : null, handCount: p.hand.length, battle: p.battle,
+            pokemon: p.pokemon.map(m => ({ id: m.id, hp: m.hp, maxHp: m.maxHp, status: m.status, fainted: m.fainted, item: m.item !== null ? sim.cards[m.item].key : null }))
+        })),
+        hand: sim.players[seat].hand.map(id => sim.cards[id]),
+        myAction: sim.isActor(seat), prompt: pr ? { ...pr } : null,
+        options: !pr && sim.phase === 'play' && sim.turn?.seat === seat ? optionsFor(sim, seat, true) : null,
+        acts: sim.acts, logTotal: sim.logTotal,
+        cardRefs: pr?.kind === 'pick' ? pr.cards.map(id => sim.cards[id]) : null
+    };
 }
 
 function playOut(sim, me, memo, until = Infinity) {

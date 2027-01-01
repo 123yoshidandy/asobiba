@@ -69,7 +69,7 @@ export function createGameView(game, seat, { since = 0, brief = false } = {}) {
 }
 
 // 手札のカードごとに、使える相手（または使えるか）。ほかに、交代・ちからのハチマキ・進化
-function optionsFor(game, seat, brief = false) {
+export function optionsFor(game, seat, brief = false) {
     const p = game.players[seat];
     const alive = game.alivePlayers();
     const ok = command => game.validate(seat, command) === null;
@@ -80,9 +80,16 @@ function optionsFor(game, seat, brief = false) {
         const target = def.target === 'any' ? seat : others[0];
         return game.validate(seat, { type: 'play', card: id, target, targets: [target] });
     };
+    // CPU の試し打ちでは、同じ種類の札の結果は同じなので、1回だけ調べて使い回す
+    const done = brief ? new Map() : null;
     p.hand.forEach(id => {
         const key = game.cards[id].key;
         const def = CARDS[key];
+        const same = done?.get(key);
+        if (same) {
+            cards[id] = same;
+            return;
+        }
         if (def.target === 'other' || def.target === 'any') {
             cards[id] = { targets: alive.filter(t => ok({ type: 'play', card: id, target: t })) };
             if (game.mode === 'expert' && (key === 'potion' || key === 'revive')) {
@@ -99,6 +106,7 @@ function optionsFor(game, seat, brief = false) {
             cards[id] = { usable: ok({ type: 'play', card: id }) };
         }
         if (!brief && !(cards[id].usable || cards[id].targets?.length > 0)) cards[id].reason = reasonFor(id, def);
+        done?.set(key, cards[id]);
     });
     const bandTargets = game.hasItem(seat, 'choiceBand') && p.hand.length >= 2 ? alive.filter(t => t !== seat && game.attackBlocked(seat) === null) : [];
     // ちからのハチマキを持っているのに使えないときの理由
