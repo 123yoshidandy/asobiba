@@ -149,3 +149,15 @@ dialog h2:focus-visible { outline: none; }
 /* オンラインの残り時間と全員の結果（出ていないときは場所を取らない） */
 .race-hud { flex: none; width: 100%; padding: 0 8px 4px; --sr-accent: var(--accent); }
 .race-hud:not(:has(.solo-race-hud:not([hidden]))) { display: none; }
+
+/* 横持ちの低い画面：横一列に並べると盤の幅がなくなるので、盤を左、帯・案内・ボタンを右の列に積む */
+@media (orientation: landscape) and (max-height: 520px) {
+    #screen-game:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) 190px; grid-template-rows: auto auto auto minmax(0, 1fr); grid-template-areas: "field top" "field hud" "field message" "field tools"; column-gap: 4px; }
+    .field { grid-area: field; min-width: 0; min-height: 0; margin: 4px; }
+    .topbar { grid-area: top; width: auto; padding: 4px; }
+    .race-hud { grid-area: hud; min-width: 0; }
+    .message { grid-area: message; margin: 4px 4px 0; }
+    .tools { grid-area: tools; display: grid; grid-template-columns: 1fr 1fr; align-content: center; gap: 6px; padding: 4px 8px 4px 4px; }
+    .tools .btn { min-height: 44px; padding: 0 6px; }
+    #add { grid-column: 1 / -1; }
+}
