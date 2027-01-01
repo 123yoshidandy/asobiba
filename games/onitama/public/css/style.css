@@ -330,3 +330,15 @@ button.card.peeking { box-shadow: 0 0 0 3px var(--shu); }
     #screen-title > .setup { grid-column: 2; grid-row: 1 / -1; align-self: start; width: 100%; max-width: none; margin: 0; gap: 4px; }
     #app:has(> #screen-title:not([hidden])) { max-width: 844px; }
 }
+
+/* 小さい縦画面（320x568）：帯のボタンを詰める。終局のあとは、勝ち負けをボタンの下の段に出す */
+@media (max-width: 360px) and (orientation: portrait) {
+    .bar { gap: 1px; }
+    .bar .icon-btn { width: 32px; padding: 0; }
+    .status { gap: 4px; padding-left: 0; font-size: 11px; line-height: 1.2; white-space: normal; }
+    .bar:has(> .end-btn:not([hidden])) { flex-wrap: wrap; justify-content: flex-end; align-content: center; gap: 0 2px; height: 46px; }
+    .bar:has(> .end-btn:not([hidden])) .icon-btn { width: 32px; height: 32px; }
+    .bar:has(> .end-btn:not([hidden])) #home { margin-right: auto; }
+    .bar:has(> .end-btn:not([hidden])) .btn.end-btn { height: 30px; padding: 0 5px; font-size: 12px; }
+    .bar:has(> .end-btn:not([hidden])) .status { order: 1; flex: 0 0 100%; justify-content: center; line-height: 14px; white-space: nowrap; }
+}
