@@ -42,8 +42,8 @@ function playerView(game, player, viewerId) {
         vstarUsed: Boolean(player.vstarUsed),
         // オモテになっているサイド（効果でオモテにしたもの。おたがいに見える）
         faceUpPrizes: player.prizes.filter(inst => inst.faceUp).map(inst => inst.id),
-        active: player.active ? pokemonView(game, player.active, isMe) : null,
-        bench: player.bench.map(pokemon => pokemonView(game, pokemon, isMe)),
+        active: player.active ? pokemonView(game, player.active, isMe, `hidden-${player.id}-0`) : null,
+        bench: player.bench.map((pokemon, index) => pokemonView(game, pokemon, isMe, `hidden-${player.id}-${index + 1}`)),
         benchLimit: game.benchLimit(player)
     };
 }
@@ -52,9 +52,9 @@ const cardView = inst => ({ uid: inst.uid, id: inst.id });
 // 場では別の形で働くカード（たねポケモンとして出した化石など）は、形の印を付けたIDにする
 const formId = inst => (inst.form ? `${inst.id}#${inst.form}` : inst.id);
 
-function pokemonView(game, pokemon, isMine) {
-    // 準備中にウラで出したポケモンは、相手からは中身が見えない
-    if (pokemon.faceDown && !isMine) return { id: pokemon.id, faceDown: true };
+function pokemonView(game, pokemon, isMine, hiddenId) {
+    // 準備中にウラで出したポケモンは、相手からは中身が見えない（id は、席と置き場所だけで決まる仮の値にする）
+    if (pokemon.faceDown && !isMine) return { id: hiddenId, faceDown: true };
     return {
         id: pokemon.id,
         faceDown: pokemon.faceDown,
