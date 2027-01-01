@@ -342,3 +342,10 @@ dialog h2:focus-visible { outline: none; }
     #screen-game:not([hidden]) { grid-template-areas: "field hud" "field top" "field panel"; grid-template-rows: auto auto minmax(0, 1fr); }
     .race-hud { grid-area: hud; }
 }
+
+/* 高さの低い横持ち（568x320）の上の帯：体力・お金・波は1段を使って全部読めるようにする */
+@media (orientation: landscape) and (max-height: 340px) {
+    .topbar { flex-wrap: wrap; justify-content: center; gap: 2px 4px; padding-top: 4px; padding-bottom: 4px; }
+    .topbar .icon-btn { width: 44px; height: 44px; }
+    .info { order: -1; flex: 1 1 100%; flex-direction: row; justify-content: center; gap: 10px; }
+}
