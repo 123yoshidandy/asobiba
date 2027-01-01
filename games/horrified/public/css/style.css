@@ -361,3 +361,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     #screen-game .topbar > .top-icons { margin-left: auto; gap: 2px; }
     #screen-game .topbar .icon-btn { width: 32px; min-width: 32px; }
 }
+
+/* 高さの低い横持ち（568x320）の知らせ：確認の窓のボタンに重ねず、上の端に出す */
+@media (orientation: landscape) and (max-height: 340px) {
+    .toast { top: 4px; bottom: auto; }
+}
