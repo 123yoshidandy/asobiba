@@ -469,3 +469,9 @@ dialog h2:focus-visible { outline: none; }
     .row-label { min-width: 34px; }
     .segment button { min-width: 0; padding: 0 7px; font-size: 14px; white-space: nowrap; }
 }
+
+/* 高さの低い横持ち（568x320）：3つのボタンを右の列の幅に収める */
+@media (orientation: landscape) and (max-height: 340px) {
+    .actions { gap: 6px; }
+    .actions .btn { flex: 1 1 0; min-width: 0; padding: 0 4px; }
+}
