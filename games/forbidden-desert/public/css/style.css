@@ -511,3 +511,10 @@ a.link { display: inline-flex; align-items: center; }
 @media (orientation: landscape) and (max-height: 340px) {
     .toast { top: auto !important; bottom: 106px !important; left: 75%; max-width: 46vw; }
 }
+
+/* 高さの低い横持ち（568x320）：選ぶ帯は、段を増やさず人の欄に重ねる（下の段のボタンが画面の外に切れないように） */
+@media (orientation: landscape) and (max-height: 340px) {
+    .game > .pick-banner { grid-row: 3 / 5; position: relative; padding: 2px 10px; }
+    .pick-banner .btn.tiny { min-height: 44px; }
+    body:has(#pick-banner:not([hidden])) .toast { bottom: 170px !important; }
+}
