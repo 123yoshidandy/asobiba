@@ -156,7 +156,7 @@ function measureScreen({ width, height, pageScrolls = false }) {
             // 切り取る親があれば、見えている部分だけにする
             for (let n = el; n && n !== document.body; n = n.parentElement) {
                 const style = getComputedStyle(n);
-                if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
+                if (style.display === 'contents' || (style.overflowX === 'visible' && style.overflowY === 'visible')) continue;
                 const clip = n.getBoundingClientRect();
                 left = Math.max(left, clip.left);
                 top = Math.max(top, clip.top);
@@ -200,7 +200,10 @@ function measureScreen({ width, height, pageScrolls = false }) {
     };
     const barTexts = [];
     for (const bar of scope.querySelectorAll(BARS)) {
-        const frame = bar.parentElement.getBoundingClientRect();
+        // 箱のない親（display: contents）は高さが 0 と測られるので、箱のある祖先を枠にする
+        let holder = bar.parentElement;
+        while (holder.parentElement && getComputedStyle(holder).display === 'contents') holder = holder.parentElement;
+        const frame = holder.getBoundingClientRect();
         for (const { node, parent, r } of textRects(bar)) {
             if (!inScroller(parent, 'y')) barTexts.push({ label: label(bar), text: long(node.textContent), top: r.top, bottom: r.bottom, frameTop: frame.top, frameBottom: frame.bottom });
         }
@@ -214,7 +217,7 @@ function measureScreen({ width, height, pageScrolls = false }) {
             let { left, right, top, bottom } = r;
             for (let n = parent; n && n !== document.body; n = n.parentElement) {
                 const style = getComputedStyle(n);
-                if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
+                if (style.display === 'contents' || (style.overflowX === 'visible' && style.overflowY === 'visible')) continue;
                 const clip = n.getBoundingClientRect();
                 left = Math.max(left, clip.left);
                 right = Math.min(right, clip.right);
@@ -255,7 +258,7 @@ function measureScreen({ width, height, pageScrolls = false }) {
         const clips = [];
         for (let n = el; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
             const style = getComputedStyle(n);
-            if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
+            if (style.display === 'contents' || (style.overflowX === 'visible' && style.overflowY === 'visible')) continue;
             const r = n.getBoundingClientRect();
             // 「…」は、余白の内側で切れる
             const pad = (side) => (style.textOverflow === 'ellipsis' ? parseFloat(style[`padding${side}`]) + parseFloat(style[`border${side}Width`]) : 0);
@@ -312,7 +315,7 @@ function measureToast() {
     // スクロールする盤は、枠の中の見えている部分だけにする
     for (let n = board?.parentElement; seen && n && n !== document.body; n = n.parentElement) {
         const style = getComputedStyle(n);
-        if (style.overflowX === 'visible' && style.overflowY === 'visible') continue;
+        if (style.display === 'contents' || (style.overflowX === 'visible' && style.overflowY === 'visible')) continue;
         const clip = rect(n);
         for (const side of ['left', 'top']) seen[side] = Math.max(seen[side], clip[side]);
         for (const side of ['right', 'bottom']) seen[side] = Math.min(seen[side], clip[side]);
