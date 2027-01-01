@@ -626,3 +626,13 @@ dialog.help[open] { gap: 10px; }
 
 /* 狭い縦画面で、占いの名前を切らさない */
 @media (max-width: 440px) { .fortune-btn { gap: 4px; padding: 0 6px; font-size: 13px; } }
+
+/* 幅360以下：帯のボタンを詰め（押す所は縦に広げる）、占いの名前を全部出す（長い名前は2行） */
+@media (orientation: portrait) and (max-width: 360px) {
+    .topbar { gap: 4px; }
+    .topbar .icon-btn { position: relative; width: 32px; }
+    .topbar .icon-btn::after { content: ''; position: absolute; inset: -4px -2px; }
+    .fortune-btn { padding: 0 4px; }
+    .fortune-btn .line-icon { display: none; }
+    .fortune-btn span { white-space: normal; line-height: 1.15; text-align: center; }
+}
