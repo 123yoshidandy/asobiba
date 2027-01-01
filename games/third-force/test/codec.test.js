@@ -13,6 +13,15 @@ describe('共有コード', () => {
         }
     });
 
+    it('長い名前を切り詰めても、読み直しと往復で変わらない', () => {
+        for (const long of [`${'あ'.repeat(15)} つづき`, `${'あ'.repeat(15)}😀`]) {
+            const tactic = normalizeTactic({ ...structuredClone(BUILTIN.offense), name: long });
+            expect(tactic.name).toBe('あ'.repeat(15));
+            expect(normalizeTactic(tactic).name).toBe(tactic.name);
+            expect(decodeTactic(encodeTactic(tactic)).name).toBe(tactic.name);
+        }
+    });
+
     it('12 行の戦術でも 300 字ほどに収まる', () => {
         const tactic = structuredClone(BUILTIN.offense);
         while (tactic.rules.length < MAX_RULES) tactic.rules.push(structuredClone(tactic.rules[2]));

@@ -128,7 +128,8 @@ export function normalizeArm(arm, type) {
 
 export function normalizeTactic(input) {
     if (!isObject(input)) fail('戦術の形が正しくありません');
-    const name = typeof input.name === 'string' ? input.name.trim().slice(0, MAX_NAME_LENGTH) : '';
+    // 切り詰めたあとにも空白と絵文字の片割れを落とす（もう一度通しても、共有コードを往復しても、名前が変わらないように）
+    const name = typeof input.name === 'string' ? input.name.trim().slice(0, MAX_NAME_LENGTH).replace(/[\uD800-\uDBFF]$/, '').trim() : '';
     const formations = input.formations ?? [];
     if (!Array.isArray(formations) || formations.length > MAX_FORMATIONS) fail('編成の数が多すぎます');
     const normFormations = formations.map((f) => {
