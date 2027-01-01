@@ -7,6 +7,7 @@
  *
  * とんで来る王（flying）：キングは何マスでも進み、離れた駒を跳び越える（rules.js と同じ決まり）
  *
+ * - 読みの間は、色ごとの駒の場所をビットで持ち、点と駒の数を差分で直す（駒のあるマスだけを、マスの順に回る）
  * - アルファベータ法（ネガマックス）。点は、駒の価値（ふつうの駒は進んだ段数、キングは中央寄り）の差
  * - 取れる手は必ず取るので、深さが尽きても、取る手が残っているあいだは読み続ける（取り合いの途中で点を付けない）
  * - 読む深さと局面の数（node の上限）で打ち切り、時間は使わない（端末の速さで手が変わらないように）
@@ -46,6 +47,7 @@ function geo(size) {
     const ROW = new Uint8Array(cells);
     const COL = new Uint8Array(cells);
     const PLAY = [];
+    const INDEX = new Int8Array(cells).fill(-1);    // マス → PLAY の何番目か
     const CENTER = new Int8Array(cells);
     const lo = size / 2 - 2;       // 中央の4段（8×8 は 2〜5、10×10 は 3〜6）
     for (let sq = 0; sq < cells; sq++) {
@@ -62,12 +64,13 @@ function geo(size) {
             if (r2 >= 0 && r2 < size && c2 >= 0 && c2 < size) N2[sq * 4 + d] = r2 * size + c2;
         }
         if ((r + c) % 2 === 1) {
+            INDEX[sq] = PLAY.length;
             PLAY.push(sq);
             // 中央のマスの加点
             if (r >= lo && r <= lo + 3 && c >= lo && c <= lo + 3) CENTER[sq] = 3;
         }
     }
-    g = { size, cells, N1, N2, ROW, COL, PLAY, CENTER, KING_ROW: [0, 0, size - 1], values: [null, null] };
+    g = { size, cells, N1, N2, ROW, COL, PLAY, INDEX, CENTER, KING_ROW: [0, 0, size - 1], values: [null, null] };
     geos.set(size, g);
     return g;
 }
@@ -90,6 +93,33 @@ class Searcher {
         this.count = 0;
         this.base = 0;
         this.isJump = false;
+        // 色ごとの駒の場所（PLAY の番号のビット。1色につき2語）と、赤から見た駒の点の合計・駒の数。load で盤から作る
+        this.words = this.g.PLAY.length > 32 ? 2 : 1;
+        this.pieces = new Int32Array(6);
+        this.numbers = new Int32Array(3);
+        this.material = 0;
+        this.values = valuesOf(this.g, flying);
+    }
+
+    // 読み始める盤を覚える
+    load(b) {
+        const { PLAY, cells } = this.g;
+        this.pieces.fill(0);
+        this.numbers.fill(0);
+        this.material = 0;
+        for (let i = 0; i < PLAY.length; i++) {
+            const p = b[PLAY[i]];
+            if (!p) continue;
+            this.pieces[COLOR[p] * 2 + (i >> 5)] |= 1 << (i & 31);
+            this.numbers[COLOR[p]]++;
+            this.material += this.values[p * cells + PLAY[i]];
+        }
+    }
+
+    // sq の駒の場所のビットを入れ替える
+    flip(color, sq) {
+        const i = this.g.INDEX[sq];
+        this.pieces[color * 2 + (i >> 5)] ^= 1 << (i & 31);
     }
 
     emit(from, to, ncaps, promote) {
@@ -151,13 +181,15 @@ class Searcher {
         const { PLAY } = this.g;
         this.count = 0;
         this.base = base;
-        for (let i = 0; i < PLAY.length; i++) {
-            const sq = PLAY[i];
-            const piece = b[sq];
-            if (COLOR[piece] !== color || !this.mayJump(b, color, piece, sq)) continue;
-            b[sq] = 0;
-            this.jumpFrom(b, color, piece, sq, sq, 0);
-            b[sq] = piece;
+        for (let w = 0; w < this.words; w++) {
+            for (let m = this.pieces[color * 2 + w]; m !== 0; m &= m - 1) {
+                const sq = PLAY[w * 32 + 31 - Math.clz32(m & -m)];
+                const piece = b[sq];
+                if (!this.mayJump(b, color, piece, sq)) continue;
+                b[sq] = 0;
+                this.jumpFrom(b, color, piece, sq, sq, 0);
+                b[sq] = piece;
+            }
         }
         return this.count;
     }
@@ -165,14 +197,15 @@ class Searcher {
     // 取らない手が1つでもあるか
     canStep(b, color) {
         const { N1, PLAY } = this.g;
-        for (let i = 0; i < PLAY.length; i++) {
-            const sq = PLAY[i];
-            const piece = b[sq];
-            if (COLOR[piece] !== color) continue;
-            const hi = DIR_HI[piece];
-            for (let d = DIR_LO[piece]; d < hi; d++) {
-                const to = N1[sq * 4 + d];
-                if (to >= 0 && b[to] === 0) return true;
+        for (let w = 0; w < this.words; w++) {
+            for (let m = this.pieces[color * 2 + w]; m !== 0; m &= m - 1) {
+                const sq = PLAY[w * 32 + 31 - Math.clz32(m & -m)];
+                const piece = b[sq];
+                const hi = DIR_HI[piece];
+                for (let d = DIR_LO[piece]; d < hi; d++) {
+                    const to = N1[sq * 4 + d];
+                    if (to >= 0 && b[to] === 0) return true;
+                }
             }
         }
         return false;
@@ -186,17 +219,18 @@ class Searcher {
         }
         const { N1, ROW, KING_ROW, PLAY } = this.g;
         this.isJump = false;
-        for (let i = 0; i < PLAY.length; i++) {
-            const sq = PLAY[i];
-            const piece = b[sq];
-            if (COLOR[piece] !== color) continue;
-            const hi = DIR_HI[piece];
-            for (let d = DIR_LO[piece]; d < hi; d++) {
-                let to = N1[sq * 4 + d];
-                while (to >= 0 && b[to] === 0) {
-                    this.emit(sq, to, 0, !KING[piece] && ROW[to] === KING_ROW[color]);
-                    if (!this.flying || !KING[piece]) break;
-                    to = N1[to * 4 + d];
+        for (let w = 0; w < this.words; w++) {
+            for (let m = this.pieces[color * 2 + w]; m !== 0; m &= m - 1) {
+                const sq = PLAY[w * 32 + 31 - Math.clz32(m & -m)];
+                const piece = b[sq];
+                const hi = DIR_HI[piece];
+                for (let d = DIR_LO[piece]; d < hi; d++) {
+                    let to = N1[sq * 4 + d];
+                    while (to >= 0 && b[to] === 0) {
+                        this.emit(sq, to, 0, !KING[piece] && ROW[to] === KING_ROW[color]);
+                        if (!this.flying || !KING[piece]) break;
+                        to = N1[to * 4 + d];
+                    }
                 }
             }
         }
@@ -205,25 +239,78 @@ class Searcher {
 
     apply(b, o) {
         const buf = this.buf;
+        const { cells } = this.g;
+        const values = this.values;
         const from = buf[o];
+        const to = buf[o + 1];
         const piece = b[from];
+        const color = COLOR[piece];
+        const moved = buf[o + 3] ? piece + 2 : piece;
         b[from] = 0;
+        this.flip(color, from);
+        this.material += values[moved * cells + to] - values[piece * cells + from];
         const n = buf[o + 2];
-        for (let k = 0; k < n; k++) b[buf[o + 4 + k] & MASK] = 0;
-        b[buf[o + 1]] = buf[o + 3] ? piece + 2 : piece;
+        for (let k = 0; k < n; k++) {
+            const e = buf[o + 4 + k];
+            const sq = e & MASK;
+            const taken = e >> SHIFT;
+            b[sq] = 0;
+            this.flip(COLOR[taken], sq);
+            this.numbers[COLOR[taken]]--;
+            this.material -= values[taken * cells + sq];
+        }
+        b[to] = moved;
+        this.flip(color, to);
     }
 
     undo(b, o) {
         const buf = this.buf;
+        const { cells } = this.g;
+        const values = this.values;
+        const from = buf[o];
         const to = buf[o + 1];
-        const piece = buf[o + 3] ? b[to] - 2 : b[to];
+        const moved = b[to];
+        const piece = buf[o + 3] ? moved - 2 : moved;
+        const color = COLOR[piece];
         b[to] = 0;
-        b[buf[o]] = piece;
+        this.flip(color, to);
+        b[from] = piece;
+        this.flip(color, from);
+        this.material -= values[moved * cells + to] - values[piece * cells + from];
         const n = buf[o + 2];
         for (let k = 0; k < n; k++) {
             const e = buf[o + 4 + k];
-            b[e & MASK] = e >> SHIFT;
+            const sq = e & MASK;
+            const taken = e >> SHIFT;
+            b[sq] = taken;
+            this.flip(COLOR[taken], sq);
+            this.numbers[COLOR[taken]]++;
+            this.material += values[taken * cells + sq];
         }
+    }
+
+    // evaluate と同じ点を、差分で持っている点と駒の数から出す
+    evaluate(b, color) {
+        const score = color === 1 ? this.material : -this.material;
+        if (this.misere) return -score;
+        const mine = this.numbers[color];
+        const theirs = this.numbers[3 - color];
+        if (mine + theirs > 8 || mine === theirs) return score;
+        const { ROW, COL, PLAY } = this.g;
+        let near = 8;
+        for (let w = 0; w < this.words; w++) {
+            for (let m = this.pieces[color * 2 + w]; m !== 0; m &= m - 1) {
+                const a = PLAY[w * 32 + 31 - Math.clz32(m & -m)];
+                for (let v = 0; v < this.words; v++) {
+                    for (let o = this.pieces[(3 - color) * 2 + v]; o !== 0; o &= o - 1) {
+                        const c = PLAY[v * 32 + 31 - Math.clz32(o & -o)];
+                        const dist = Math.max(Math.abs(ROW[a] - ROW[c]), Math.abs(COL[a] - COL[c]));
+                        if (dist < near) near = dist;
+                    }
+                }
+            }
+        }
+        return score + (mine > theirs ? -1 : 1) * near * 3;
     }
 
     // 試す順を決める（取る数の多い手、成る手、中央へ進む手の順）
@@ -252,13 +339,13 @@ class Searcher {
             // 深さが尽きたら、取る手だけを並べる。なければ、動けるかだけを確かめて点を付ける
             n = this.genJumps(b, color, base);
             if (n === 0) {
-                if (this.canStep(b, color)) return evaluate(b, color, this.misere, this.flying);
+                if (this.canStep(b, color)) return this.evaluate(b, color);
                 return this.misere ? WIN - ply : -WIN + ply;
             }
         } else n = this.gen(b, color, base);
         // 動かせない側は、ふつうは負け。逆ルールでは勝ち
         if (n === 0) return this.misere ? WIN - ply : -WIN + ply;
-        if (ply >= MAX_PLY - 2) return evaluate(b, color, this.misere, this.flying);
+        if (ply >= MAX_PLY - 2) return this.evaluate(b, color);
         const order = n > 1 ? this.sortMoves(base, n, ply) : null;
         let best = -Infinity;
         for (let i = 0; i < n; i++) {
@@ -275,6 +362,7 @@ class Searcher {
 
     // 確かめ用：depth 手先までの、手の列の数（取る手の途中は数えない）
     perft(b, color, depth, ply = 0) {
+        if (ply === 0) this.load(b);
         if (depth === 0) return 1;
         const base = ply * this.maxMoves * REC;
         const n = this.gen(b, color, base);
@@ -382,6 +470,7 @@ export function analyze(board64, color, opt) {
         let alpha = -Infinity;
         try {
             scored = order.map(({ index }) => {
+                s.load(children[index]);
                 const v = -s.search(children[index], 3 - color, d - 1, -Infinity, -(alpha - margin), 1);
                 if (v > alpha) alpha = v;
                 return { index, score: v };
