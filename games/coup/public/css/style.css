@@ -541,3 +541,35 @@ dialog h2:focus-visible { outline: none; }
     .bar:has(> #home) { flex-wrap: wrap; justify-content: flex-end; gap: 2px; height: auto; }
     .bar:has(> #home) > .icon-btn { flex: none; width: 32px; min-width: 32px; }
 }
+
+/* 高さの低い横持ち（568x320）：左に相手と場、右に手札と操作の2列にして、スクロールなしで収める */
+@media (orientation: landscape) and (max-height: 340px) {
+    #app { max-width: 720px; }
+    #screen-game:not([hidden]) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 286px;
+        grid-template-rows: 40px auto minmax(0, 1fr);
+        gap: 6px 8px;
+    }
+    #screen-game > .bar { grid-area: 1 / 1 / 2 / -1; }
+    #screen-game > .opponents { grid-area: 2 / 1; align-content: start; grid-auto-rows: 52px; gap: 4px; }
+    #screen-game > .stage { grid-area: 3 / 1; justify-content: safe center; gap: 1px; padding: 2px 6px; }
+    #screen-game > .me { grid-area: 2 / 2 / 4 / 3; align-self: start; }
+    #screen-game > .actions { grid-area: 2 / 2 / 4 / 3; align-self: end; }
+    .opponents[data-count="3"] { --cols: 2; }
+    .opponents[data-count="5"] { --cols: 2; }
+    .opponent { gap: 2px; padding: 3px 6px; }
+    .opponent .card.mini { --w: 20px; }
+    .opponent .card.mini .role-short { font-size: 11px; }
+    .say { bottom: 4px; }
+    /* 誰が・何をするかは横に並べて、行を減らす */
+    .st-main { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 8px; row-gap: 0; }
+    .st-head { font-size: 12px; }
+    .st-action { font-size: 16px; }
+    .st-action .role-tag { font-size: 12px; vertical-align: 1px; }
+    .st-block { flex-basis: 100%; font-size: 12px; }
+    .st-note { font-size: 13px; line-height: 1.3; }
+    .st-log + .st-log { margin-top: -1px; }
+    /* 相手が5人のときは場が低いので、記録は最後の1行だけ */
+    #screen-game:has(> .opponents[data-count="5"]) .st-log:not(:last-child) { display: none; }
+}
