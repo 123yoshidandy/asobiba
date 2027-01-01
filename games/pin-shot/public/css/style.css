@@ -280,3 +280,12 @@ dialog h2:focus-visible { outline: none; }
 @media (orientation: landscape) and (max-height: 500px) {
     .race-hud { width: 130px; align-self: flex-start; padding-top: 8px; }
 }
+
+/* 小さい縦画面（320x568）：帯のボタンを詰め、点の下の段は折り返して読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar { gap: 2px; }
+    .topbar .icon-btn { width: 32px; padding: 0; }
+    .score { font-size: 17px; }
+    .counts { flex-wrap: wrap; justify-content: center; max-width: 100%; font-size: 11px; line-height: 1.15; }
+    .counts .sep { margin: 0 1px; }
+}
