@@ -385,3 +385,10 @@ dialog h2:focus-visible { outline: none; }
     #screen-title > .setup { grid-column: 2; grid-row: 1 / -1; align-self: start; width: 100%; max-width: none; margin: 0; gap: 4px; }
     #app:has(> #screen-title:not([hidden])) { max-width: 844px; }
 }
+
+/* 小さい縦画面（320x568）：帯のボタンを詰めて、案内を読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar { gap: 2px; }
+    .topbar .icon-btn { width: 32px; padding: 0; }
+    .info .mode-label { white-space: normal; text-align: center; line-height: 1.15; }
+}
