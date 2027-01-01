@@ -399,3 +399,52 @@ dialog h2:focus-visible { outline: none; }
 .result-last .last-row { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
 .result-last .last-row > span { min-width: 3.5em; }
 .result-last .die.miss { opacity: .45; }
+
+/* 高さの低い横持ち（568x320）：左に相手と宣言、右に手元と操作の2列。開けて数える場面も2列にして、スクロールなしで収める */
+@media (orientation: landscape) and (max-height: 340px) {
+    #app { max-width: 720px; }
+    #screen-game:not([hidden]) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 304px;
+        grid-template-rows: 34px auto minmax(0, 1fr);
+        gap: 6px 8px;
+    }
+    #screen-game > .topbar { grid-area: 1 / 1 / 2 / -1; }
+    #screen-game > .opponents { grid-area: 2 / 1; gap: 4px; align-content: start; }
+    #screen-game > .center { grid-area: 3 / 1; min-height: 0; overflow: hidden; justify-content: safe center; gap: 1px; padding: 2px 4px; }
+    #screen-game > .me { grid-area: 2 / 2 / 4 / 3; align-self: start; }
+    #screen-game > .actions { grid-area: 2 / 2 / 4 / 3; align-self: end; min-height: 0; }
+    .opponents .mat { gap: 2px; padding: 3px 5px; }
+    .opponents .cup-mini .cup { width: 16px; height: 15px; }
+    .opponents .back-dice { gap: 2px; min-height: 17px; }
+    .opponents .back-dice .die { --ds: 17px; }
+    .center-main { font-size: 13px; gap: 6px; }
+    .center-main .big { font-size: 24px; }
+    .center-main .die.big { --ds: 26px; }
+    .center-sub { font-size: 11px; line-height: 1.3; }
+    .history { justify-content: flex-end; }
+    .history-item small { font-size: 11px; }
+    .faces { gap: 4px; }
+    .controls { gap: 4px; }
+    .controls .btn { padding: 0 8px; }
+    .controls .stepper { gap: 2px; }
+    .controls .step-num { min-width: 52px; }
+    .controls .calls .btn { min-height: 44px; }
+    .reveal .rv-panel { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); justify-items: center; align-content: center; gap: 2px 10px; padding: 6px 8px; }
+    .rv-panel > * { grid-column: 2; }
+    .rv-panel > .rv-rows { grid-column: 1; grid-row: 1 / span 8; align-self: center; gap: 4px; }
+    .rv-row { gap: 5px; padding: 3px 6px; }
+    .rv-name { width: 56px; }
+    .rv-dice { gap: 3px; min-height: 26px; }
+    .rv-dice .die { --ds: 24px; }
+    .rv-n { min-width: 32px; }
+    .rv-stamp { min-height: 34px; }
+    .rv-stamp span { font-size: 22px; border-width: 3px; padding: 0 12px; }
+    .rv-claim { font-size: 12px; }
+    .rv-bid b { font-size: 20px; }
+    .rv-tally b { font-size: 28px; }
+    .rv-verdict { font-size: 13px; line-height: 1.35; }
+    .rv-verdict b { font-size: 16px; }
+    .rv-lost { min-height: 26px; }
+    .rv-lost .die { --ds: 20px; }
+}
