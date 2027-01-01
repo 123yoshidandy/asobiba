@@ -426,3 +426,8 @@ dialog h2:focus-visible { outline: none; }
     .me-row { flex-wrap: wrap; height: auto; min-height: 30px; row-gap: 0; column-gap: 5px; }
     .farm.mine { height: auto; min-height: 0; }
 }
+
+/* 幅の狭い縦画面（320px）：自分の欄の間を詰め、大きい進歩が多いときは次の段に折り返して、横にはみ出さないようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .me-row { flex-wrap: wrap; height: auto; min-height: 28px; gap: 0 2px; padding: 0 4px; }
+}
