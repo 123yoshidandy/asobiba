@@ -69,12 +69,8 @@ const popcount = (x) => {
     return Math.imul((x + (x >>> 4)) & 0x0F0F0F0F, 0x01010101) >>> 24;
 };
 
-// 作業用：利きの向き（最大4つ）ごとに、「そのマスから見て、そこに駒がある」マスの2語
-const defend = new Int32Array(8);
-const attack = new Int32Array(8);
-
-// (rows, cols) だけずれた先に駒があるマスを out[at], out[at + 1] に書く
-function shifted(lo, hi, rows, cols, keep, out, at) {
+// (rows, cols) だけずれた先に駒があるマスを out[0], out[1] に書く
+function shifted(lo, hi, rows, cols, keep, out) {
     // 行：そのマスの rows 行先を見る
     if (rows > 0) {
         const bits = rows * 8;
@@ -94,43 +90,68 @@ function shifted(lo, hi, rows, cols, keep, out, at) {
         lo <<= -cols;
         hi <<= -cols;
     }
-    out[at] = lo & mask;
-    out[at + 1] = hi & mask;
+    out[0] = lo & mask;
+    out[1] = hi & mask;
 }
 
-// 橙の点 − 紫の点（片方の色のぶん）
+// 橙の点 − 紫の点。利きの向きごとの「そのマスから見て、そこに駒がある」マスは、
+// 橙の守り＝紫から取られうる側と、紫の守り＝橙から取られうる側が同じになるので、1回ずつ作って両方で使う
+// d1〜d4：橙の駒がある向きの数がそれ以上のマス、a1〜a4：紫の駒がある向きの数がそれ以上のマス（1語ぶん）
+const work = new Int32Array(2);
+
+function material(bits, geo) {
+    const { offsets, keep } = geo;
+    const oLo = bits[0], oHi = bits[1], vLo = bits[2], vHi = bits[3];
+    let score = 0;
+    if (offsets.length === 2) {
+        // ふつうの動き（斜め後ろの2方向）
+        const right = keep[3], left = keep[1];
+        for (let word = 0; word < 2; word++) {
+            const o = word ? oHi : oLo;
+            const v = word ? vHi : vLo;
+            const back = word ? oHi >>> 8 : (oLo >>> 8) | (oHi << 24);      // 1行下の橙
+            const front = word ? (vHi << 8) | (vLo >>> 24) : vLo << 8;      // 1行上の紫
+            const a = (back << 1) & left, b = (back >>> 1) & right;
+            const c = (front << 1) & left, d = (front >>> 1) & right;
+            const oAny = a | b, oBoth = a & b, vAny = c | d, vBoth = c & d;
+            score += 3 * (popcount(o & a) + popcount(o & b) - popcount(v & c) - popcount(v & d))
+                // 利きが守りより多い駒を減点する
+                - 12 * (popcount(o & vAny & ~oAny) + popcount(o & vBoth & ~oBoth) - popcount(v & oAny & ~vAny) - popcount(v & oBoth & ~vBoth));
+        }
+        return score;
+    }
+    // 桂馬跳び（4方向）
+    let d1l = 0, d2l = 0, d3l = 0, d4l = 0, d1h = 0, d2h = 0, d3h = 0, d4h = 0;
+    let a1l = 0, a2l = 0, a3l = 0, a4l = 0, a1h = 0, a2h = 0, a3h = 0, a4h = 0;
+    for (let i = 0; i < offsets.length; i++) {
+        const dr = offsets[i][0], dc = offsets[i][1];
+        shifted(oLo, oHi, dr, dc, keep, work);
+        const xl = work[0], xh = work[1];
+        score += 3 * (popcount(oLo & xl) + popcount(oHi & xh));
+        d4l |= d3l & xl; d3l |= d2l & xl; d2l |= d1l & xl; d1l |= xl;
+        d4h |= d3h & xh; d3h |= d2h & xh; d2h |= d1h & xh; d1h |= xh;
+        shifted(vLo, vHi, -dr, dc, keep, work);
+        const yl = work[0], yh = work[1];
+        score -= 3 * (popcount(vLo & yl) + popcount(vHi & yh));
+        a4l |= a3l & yl; a3l |= a2l & yl; a2l |= a1l & yl; a1l |= yl;
+        a4h |= a3h & yh; a3h |= a2h & yh; a2h |= a1h & yh; a1h |= yh;
+    }
+    // 利きが守りより多い駒を減点する（多い分の数だけ）
+    const orange = popcount(oLo & a1l & ~d1l) + popcount(oLo & a2l & ~d2l) + popcount(oLo & a3l & ~d3l) + popcount(oLo & a4l & ~d4l)
+        + popcount(oHi & a1h & ~d1h) + popcount(oHi & a2h & ~d2h) + popcount(oHi & a3h & ~d3h) + popcount(oHi & a4h & ~d4h);
+    const violet = popcount(vLo & d1l & ~a1l) + popcount(vLo & d2l & ~a2l) + popcount(vLo & d3l & ~a3l) + popcount(vLo & d4l & ~a4l)
+        + popcount(vHi & d1h & ~a1h) + popcount(vHi & d2h & ~a2h) + popcount(vHi & d3h & ~a3h) + popcount(vHi & d4h & ~a4h);
+    return score - 12 * (orange - violet);
+}
+
+// 駒の数と前進度、抜けた駒の加点（片方の色のぶん）
 function sideScore(bits, n, geo, c) {
-    const { offsets, value, side, keep } = geo;
+    const { value, side, keep } = geo;
     const mine = (c - 1) * 2;
     const theirs = 2 - mine;
     const lo = bits[mine], hi = bits[mine + 1];
     const otherLo = bits[theirs], otherHi = bits[theirs + 1];
-    const fw = c === ORANGE ? -1 : 1;
     let score = 0;
-    // 守り（味方の数を足す）と、取られうる数
-    let hitLo = 0, hitHi = 0;
-    for (let i = 0; i < offsets.length; i++) {
-        const dr = offsets[i][0], dc = offsets[i][1];
-        shifted(lo, hi, -fw * dr, dc, keep, defend, i * 2);
-        shifted(otherLo, otherHi, fw * dr, dc, keep, attack, i * 2);
-        score += 3 * (popcount(lo & defend[i * 2]) + popcount(hi & defend[i * 2 + 1]));
-        hitLo |= attack[i * 2];
-        hitHi |= attack[i * 2 + 1];
-    }
-    // 利きが守りより多い駒を減点する
-    for (let word = 0; word < 2; word++) {
-        let rest = word ? hi & hitHi : lo & hitLo;
-        while (rest) {
-            const bit = rest & -rest;
-            rest ^= bit;
-            let att = 0, def = 0;
-            for (let i = 0; i < offsets.length; i++) {
-                if (attack[i * 2 + word] & bit) att++;
-                if (defend[i * 2 + word] & bit) def++;
-            }
-            if (att > def) score -= 12 * (att - def);
-        }
-    }
     // 抜けた駒：前に相手の駒が、左右の列を含めて1つもいないマスを出すために、相手の駒を手前の行へ広げる
     let wallLo, wallHi;
     if (c === ORANGE) {
@@ -171,7 +192,7 @@ function sideScore(bits, n, geo, c) {
 }
 
 const score = (bits, n, p, geo) => {
-    const diff = sideScore(bits, n, geo, ORANGE) - sideScore(bits, n, geo, VIOLET);
+    const diff = material(bits, geo) + sideScore(bits, n, geo, ORANGE) - sideScore(bits, n, geo, VIOLET);
     return p === ORANGE ? diff : -diff;
 };
 
@@ -302,14 +323,47 @@ class Search {
         return false;
     }
 
+    // p に動かせる手があるか
+    hasMove(p) {
+        const b = this.b;
+        const table = this.geo.targets[p];
+        for (let sq = 0; sq < table.length; sq++) {
+            if (b[sq] !== p) continue;
+            const list = table[sq];
+            for (let k = 0; k < list.length; k++) {
+                const code = list[k];
+                const v = b[code & 63];
+                if (v !== p && !(code >= 64 && v)) return true;
+            }
+        }
+        return false;
+    }
+
+    // p の取る手だけを stack の base から並べ（順は fillMoves と同じ）、終わりの位置を返す
+    fillCaptures(p, base) {
+        const b = this.b;
+        const table = this.geo.targets[p];
+        const q = 3 - p;
+        const total = table.length;
+        let end = base;
+        for (let i = 0; i < total; i++) {
+            const sq = p === ORANGE ? i : total - 1 - i;
+            if (b[sq] !== p) continue;
+            const list = table[sq];
+            for (let k = 0; k < list.length; k++) {
+                const code = list[k];
+                if (code < 64 && b[code] === q) stack[end++] = (sq << 6) | code;
+            }
+        }
+        return end;
+    }
+
     // 取る手だけを読む。相手が次に最奥へ届くなら、取る手が全部（取れなければ負け）
     quiesce(p, alpha, beta, ply, qd) {
         this.nodes++;
         const q = 3 - p;
-        const base = ply * SLOT;
-        const size = fillMoves(this.b, this.n, p, false, this.knight, base);
-        if (size && this.reachesGoal(stack[base], p)) return WIN - ply;
-        if (!size) return -(WIN - ply);
+        if (this.threatens(p)) return WIN - ply;   // 最奥に届く手がある
+        if (!this.hasMove(p)) return -(WIN - ply);
         const forced = this.threatens(q);
         let stand = 0;
         if (!forced) {
@@ -318,10 +372,10 @@ class Search {
             if (stand > alpha) alpha = stand;
             if (qd <= 0) return stand;
         }
-        // 取る手だけを、順はそのままで前に詰める
-        let end = base;
-        for (let i = base; i < base + size; i++) if (this.b[toOf(stack[i])] === q) stack[end++] = stack[i];
+        const base = ply * SLOT;
+        const end = this.fillCaptures(p, base);
         if (forced && (end === base || qd < -4)) return -(WIN - ply - 1);
+        if (end === base) return stand;
         let best = -Infinity;
         for (let i = base; i < end; i++) {
             const mv = stack[i];
@@ -332,7 +386,7 @@ class Search {
             if (best > alpha) alpha = best;
             if (alpha >= beta) break;
         }
-        return best === -Infinity ? this.standing(p) : best;
+        return best;
     }
 
     search(p, depth, alpha, beta, ply) {
