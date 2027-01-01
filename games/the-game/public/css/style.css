@@ -582,3 +582,11 @@ dialog.sheet::backdrop { background: rgba(4, 6, 16, 0.7); }
 /* 字を大きくすると札も大きくなるので、手札は折り返し、山は列の幅に収める */
 .hand { flex-wrap: wrap; }
 .pile-slot, .pile-slot .card { max-width: 100%; }
+
+/* 幅の狭い縦画面（320）：山札と残りの枚数は2行に折って全部読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    #topbar { gap: 1px; }
+    #topbar > .deck-info { flex: 1 1 0; min-width: 0; flex-wrap: wrap; column-gap: 2px; font-size: 11px; line-height: 1.2; }
+    #topbar > .deck-info b { font-size: 13px; }
+    #topbar > .spacer { display: none; }
+}
