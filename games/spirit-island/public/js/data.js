@@ -4,6 +4,9 @@
  * 力の効果（run）は effects.js の道具 h を受け取って盤面を変える。h.land は対象の土地、h.target は対象の精霊
  */
 
+// 決まりの版。版のない記録は版1（使える力のない精霊は「済み」になる・壊された存在は成長で置き直せる）
+export const RULES = 2;
+
 export const MIN_PLAYERS = 1;
 export const MAX_PLAYERS = 4;
 

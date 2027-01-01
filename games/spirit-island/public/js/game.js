@@ -6,8 +6,8 @@
  */
 
 import { createRandom } from './random.js';
-import { MIN_PLAYERS, MAX_PLAYERS, SPIRIT_KEYS, LEVELS } from './data.js';
-import { createState, firstExplore, validate, execute, COMMAND_FIELDS } from './rules.js';
+import { MIN_PLAYERS, MAX_PLAYERS, SPIRIT_KEYS, LEVELS, RULES } from './data.js';
+import { createState, firstExplore, validate, execute, availablePowers, canDrawPower, COMMAND_FIELDS } from './rules.js';
 
 export { MIN_PLAYERS, MAX_PLAYERS, COMMAND_FIELDS };
 
@@ -36,10 +36,12 @@ export default class Game {
     constructor(players, options = {}) {
         if (players.length < MIN_PLAYERS || players.length > MAX_PLAYERS) throw new Error('人数が正しくありません');
         this.players = players.map((p, id) => ({ id, name: String(p.name ?? `${id + 1}P`), isCPU: !!p.isCPU }));
+        const rules = options.rules ?? RULES;
         this.options = {
             seed: (options.seed ?? 1) >>> 0,
             level: Object.hasOwn(LEVELS, options.level) ? options.level : 'normal',
-            spirits: normalizeSpirits(players.length, options.spirits)
+            spirits: normalizeSpirits(players.length, options.spirits),
+            ...(rules >= 2 ? { rules } : {})
         };
         this.random = createRandom(this.options.seed);
         this.commands = [];
@@ -55,8 +57,9 @@ export default class Game {
         ctx.log('― 1ターン目 ―', 'phase');
     }
 
+    // 版のない記録は、版1（最初の決まり）で再現する
     static replay(players, options, commands) {
-        const game = new Game(players, options);
+        const game = new Game(players, { ...options, rules: options.rules ?? 1 });
         commands.forEach(({ seat, command }) => {
             if (!game.applyCommand(seat, command)) throw new Error(`記録を再現できません：${game.lastError}`);
         });
@@ -122,8 +125,15 @@ export default class Game {
     actors() {
         const s = this.s;
         if (s.result) return [];
-        if (s.phase === 'spirit') return s.spirits.filter(sp => sp.step === 'growth' || sp.prompt || sp.step === 'play').map(sp => sp.seat);
-        if (s.phase === 'fast' || s.phase === 'slow') return s.spirits.filter(sp => !sp.done).map(sp => sp.seat);
+        if (s.phase === 'spirit') {
+            // 版2から：山が尽きて、ほかの精霊が選び終わるのを待つ席は数えない
+            const blocked = (sp) => s.rules >= 2 && sp.prompt?.kind === 'deck' && !canDrawPower(s, sp.seat);
+            return s.spirits.filter(sp => sp.step === 'growth' || (sp.prompt && !blocked(sp)) || sp.step === 'play').map(sp => sp.seat);
+        }
+        // 版2からは、使える力がある席だけを待つ（力のない席は、ほかの精霊の力で増えることがあるので「済み」にはしない）
+        if (s.phase === 'fast' || s.phase === 'slow') {
+            return s.spirits.filter(sp => !sp.done && (!(s.rules >= 2) || availablePowers(s, sp.seat).length)).map(sp => sp.seat);
+        }
         return [];
     }
 }

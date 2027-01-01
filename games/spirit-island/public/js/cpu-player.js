@@ -52,7 +52,7 @@ export function cloneState(s) {
         step: sp.step, queue: sp.queue, prompt: sp.prompt, done: sp.done, growthChoice: sp.growthChoice
     }));
     return {
-        n: s.n, level: s.level, lands, spirits, phase: s.phase, turn: s.turn,
+        n: s.n, level: s.level, rules: s.rules, lands, spirits, phase: s.phase, turn: s.turn,
         invader: { deck: s.invader.deck, ravage: s.invader.ravage, build: s.invader.build, explored: s.invader.explored, discard: s.invader.discard },
         fear: {
             pool: s.fear.pool, gen: s.fear.gen, earned: s.fear.earned.slice(), deck: s.fear.deck.slice(),

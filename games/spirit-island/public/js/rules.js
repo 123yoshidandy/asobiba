@@ -71,7 +71,7 @@ export function createState(players, options, random) {
     const level = LEVELS[options.level] ? options.level : 'normal';
     const keys = options.spirits;
     const s = {
-        n, level,
+        n, level, rules: options.rules ?? 1,
         lands: [],
         spirits: [],
         phase: 'spirit',
@@ -191,7 +191,8 @@ export function presenceSources(s, seat) {
     const list = [];
     if (sp.energyIdx < def.energy.length) list.push('energy');
     if (sp.cardIdx < def.cards.length) list.push('cards');
-    if (sp.destroyed > 0) list.push('destroyed');
+    // 版2からは、壊された存在はふつうの成長では置き直せない
+    if (sp.destroyed > 0 && !(s.rules >= 2)) list.push('destroyed');
     return list;
 }
 
@@ -846,6 +847,13 @@ function drawPowers(ctx, which, count) {
 }
 
 // 成長の続き：自動でできる部品を進め、選ぶ部品で止まる。終わったらエネルギーを得て、カードを使う段へ
+// 取れる力のカードが、どちらかの山に残っているか（強力な力は、忘れるカードも要る）
+export function canDrawPower(s, seat) {
+    const sp = s.spirits[seat];
+    return s.minor.deck.length + s.minor.discard.length > 0
+        || (s.major.deck.length + s.major.discard.length > 0 && sp.hand.length + sp.discard.length > 0);
+}
+
 export function continueGrowth(ctx, seat) {
     const { s } = ctx;
     const sp = s.spirits[seat];
@@ -858,9 +866,7 @@ export function continueGrowth(ctx, seat) {
         } else if (part.startsWith('presence')) {
             if (presenceSources(s, seat).length) sp.prompt = { kind: 'presence', range: Number(part.slice(8)) };
         } else if (part === 'power') {
-            const minorOk = s.minor.deck.length + s.minor.discard.length > 0;
-            const majorOk = s.major.deck.length + s.major.discard.length > 0 && sp.hand.length + sp.discard.length > 0;
-            if (minorOk || majorOk) sp.prompt = { kind: 'deck' };
+            if (canDrawPower(s, seat)) sp.prompt = { kind: 'deck' };
         }
     }
     if (sp.prompt || sp.queue.length) return;
@@ -1033,24 +1039,44 @@ export function execute(ctx, seat, cmd) {
     advance(ctx);
 }
 
+// 使っていない力があるのに対象がなければ、知らせてから先へ進む
+function logIdle(ctx, sp) {
+    const idle = sp.played.filter(id => CARD[id].speed === ctx.s.phase && !sp.used.includes(`c:${id}`));
+    if (idle.length) ctx.log(`${SPIRITS[sp.key].short}：${idle.map(id => CARD[id].name).join('・')}は対象がないので使えない`, 'spirit');
+}
+
 // 全員がそろったら、次のフェイズへ進める。侵略者フェイズとターンの終わりは自動
 export function advance(ctx) {
     const { s } = ctx;
     for (let guard = 0; guard < 20 && !s.result; guard++) {
         if (s.phase === 'spirit') {
+            // 版2から：問いを出したあとにほかの精霊が最後の札を取ったら、問いを取り下げて成長を続ける
+            // （誰かが4枚から選んでいる途中なら、残りが捨て札に戻るので待つ）
+            if (s.rules >= 2 && !s.spirits.some(sp => sp.prompt?.kind === 'pick')) {
+                s.spirits.forEach((sp, seat) => {
+                    if (sp.prompt?.kind !== 'deck' || canDrawPower(s, seat)) return;
+                    ctx.log(`${SPIRITS[sp.key].short}：力のカードの山が尽きたので、カードは得られない`, 'spirit');
+                    sp.prompt = null;
+                    continueGrowth(ctx, seat);
+                });
+            }
             if (!s.spirits.every(sp => sp.step === 'ready')) return;
             s.phase = 'fast';
             s.spirits.forEach(sp => { sp.done = false; });
             ctx.log('― 速い力 ―', 'phase');
         } else if (s.phase === 'fast' || s.phase === 'slow') {
-            s.spirits.forEach((sp, seat) => {
-                if (sp.done || availablePowers(s, seat).length) return;
-                // 使っていない力があるのに対象がなければ、知らせてから先へ進む
-                const idle = sp.played.filter(id => CARD[id].speed === s.phase && !sp.used.includes(`c:${id}`));
-                if (idle.length) ctx.log(`${SPIRITS[sp.key].short}：${idle.map(id => CARD[id].name).join('・')}は対象がないので使えない`, 'spirit');
-                sp.done = true;
-            });
-            if (!s.spirits.every(sp => sp.done)) return;
+            if (s.rules >= 2) {
+                // 全員が自分で済みにしたか、使える力がなくなったら先へ進む
+                if (s.spirits.some((sp, seat) => availablePowers(s, seat).length)) return;
+                s.spirits.filter(sp => !sp.done).forEach(sp => logIdle(ctx, sp));
+            } else {
+                s.spirits.forEach((sp, seat) => {
+                    if (sp.done || availablePowers(s, seat).length) return;
+                    logIdle(ctx, sp);
+                    sp.done = true;
+                });
+                if (!s.spirits.every(sp => sp.done)) return;
+            }
             if (s.phase === 'fast') {
                 invaderPhase(ctx);
                 if (s.result) return;

@@ -579,7 +579,8 @@ export default class UI {
             if (sp.step === 'play') return `${def.short}：使うカードを選んでいます`;
             return `${def.short}：準備ができました`;
         }
-        return sp.done ? `${def.short}：このフェイズを終えました` : `${def.short}：力を使っています`;
+        if (sp.done) return `${def.short}：このフェイズを終えました`;
+        return v.actors.includes(sp.seat) ? `${def.short}：力を使っています` : `${def.short}：使える力がありません`;
     }
 
     spiritPhaseHtml(v, sp) {
@@ -652,7 +653,11 @@ export default class UI {
     }
 
     powerPhaseHtml(v, sp) {
-        if (sp.done) return `<p class="msg">ほかの精霊を待っています</p>${sp.played.length ? `<div class="cards">${sp.played.map(id => cardHtml(id, { extra: sp.used.includes(`c:${id}`) ? 'used' : '' })).join('')}</div>` : ''}`;
+        // 使える力がない精霊には、操作を求めない
+        if (sp.done || !v.actors.includes(sp.seat)) {
+            return `<p class="msg">ほかの精霊を待っています</p>${sp.played.length ? `<div class="cards">${sp.played.map(id => cardHtml(id, { extra: sp.used.includes(`c:${id}`) ? 'used' : '' })).join('')}</div>` : ''}`
+                + (sp.done ? '' : this.idleHtml(v, sp));
+        }
         const tiles = sp.powers.map((p, i) => {
             const [kind, id] = p.power.split(':');
             if (kind === 'i') {
