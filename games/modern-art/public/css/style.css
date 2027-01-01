@@ -330,3 +330,31 @@ dialog h2:focus-visible { outline: none; }
     #screen-title > :not(.title-bar, .setup) { grid-column: 1; justify-self: center; min-width: 0; margin: 4px 0 0; text-align: center; }
     #screen-title > .setup { grid-column: 2; grid-row: 1 / -1; align-self: start; width: 100%; max-width: none; margin: 0; gap: 4px; }
 }
+/* 背の低い横持ち：左に画家と人と競りの場、右に手札と操作を並べる */
+@media (orientation: landscape) and (max-height: 340px) {
+    #screen-game:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 270px); grid-template-rows: 44px 58px auto minmax(0, 1fr) auto; grid-template-areas: "bar bar" "market hand" "players hand" "stage hand" "stage actions"; gap: 3px 8px; padding: 2px 6px 4px; }
+    .bar { grid-area: bar; height: 44px; }
+    .bar .icon-btn { width: 44px; height: 44px; }
+    .market { grid-area: market; height: 58px; gap: 3px; }
+    .market .amark { display: none; }
+    .players { grid-area: players; grid-template-columns: repeat(min(var(--n), 3), minmax(0, 1fr)); height: auto; gap: 3px; }
+    .pl { height: 34px; }
+    .pl-top, .pl-bottom { height: 15px; }
+    /* 説明が長い競りは、場の中を送って読めるようにする */
+    .stage { grid-area: stage; align-items: safe center; gap: 8px; padding: 4px 6px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+    .card.big { width: 60px; height: 84px; padding: 3px 3px 14px; }
+    .card.big .cname { height: 14px; line-height: 14px; }
+    .lot-info { gap: 2px; font-size: 12px; line-height: 1.35; }
+    .lot-info .big { font-size: 20px; }
+    .hand { grid-area: hand; height: auto; min-height: 0; flex-wrap: wrap; align-content: flex-start; align-items: flex-start; gap: 10px 4px; padding: 10px 2px 2px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-x pan-y; }
+    .hand .card { width: 50px; height: 70px; padding-bottom: 13px; }
+    .hand .card + .card { margin-left: 0; }
+    .hand .card .cname { display: block; }
+    .actions { grid-area: actions; height: auto; min-height: 48px; gap: 6px; flex-wrap: wrap; }
+    .actions .hint { font-size: 12px; line-height: 1.3; white-space: normal; }
+    .actions .btn { height: 44px; padding: 0 10px; }
+    /* 額の欄があるときは1段を使い、ボタンは下の段に並べる */
+    .actions > .stepper { flex-basis: 100%; }
+    .actions:has(> .stepper) > .btn { flex: 1 1 0; }
+    .stepper .step { width: 44px; height: 44px; }
+}
