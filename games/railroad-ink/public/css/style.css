@@ -367,3 +367,8 @@ dialog h2:focus-visible { outline: none; }
     .topbar:has(> #home) { flex-wrap: wrap; justify-content: flex-end; gap: 2px; height: auto; }
     .topbar:has(> #home) > .icon-btn { flex: none; width: 32px; min-width: 32px; }
 }
+
+/* 高さの低い横持ち（568x320）の知らせ：盤と下のボタンに重ねず、右の列の文の上に出す */
+@media (orientation: landscape) and (max-height: 340px) {
+    .toast { top: auto !important; bottom: 62px !important; left: 76%; max-width: 46vw; }
+}
