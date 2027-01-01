@@ -454,3 +454,17 @@ dialog h2:focus-visible { outline: none; }
     .hand .card:not(.event):not(:has(> .art.ready)) .k-motif { display: none; }
     .hand .card:not(.event):not(:has(> .art.ready)) .k-school { padding: 0 1px; }
 }
+
+/* 高さの低い横持ち（568x320）：下の説明とボタンが出ていても、自分の段の数字まで見えるように、段の間と高さを詰める */
+@media (orientation: landscape) and (max-height: 340px) {
+    #screen-game:not([hidden]) { gap: 2px; padding: 3px 8px; }
+    .table { row-gap: 3px; }
+    .head { height: 22px; }
+    .cell { height: 56px; }
+    .net { height: 24px; }
+    .net .op { font-size: 18px; }
+    .message { height: 36px; }
+    .message .detail, .message .detail.long { max-height: 34px; }
+    .message:has(.advice) .detail, .message:has(.advice) .detail.long { max-height: 22px; }
+    .actions .btn { height: 44px; }
+}
