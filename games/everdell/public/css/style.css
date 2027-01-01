@@ -574,3 +574,11 @@ dialog h2:focus-visible { outline: none; }
     #hand { grid-area: 4 / 2; }
     #actions { grid-area: 5 / 2; }
 }
+
+/* 幅320：上の帯は、季節と山の枚数を上の段、番の表示を下の段にする（横に並べると「あなたの番」が切れる） */
+@media (max-width: 360px) {
+    #status { display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: center; align-items: center; column-gap: 4px; row-gap: 1px; line-height: 1.2; }
+    #status .season { grid-area: 1 / 1; width: 20px; height: 20px; font-size: 11px; }
+    #status .deck { grid-area: 1 / 2; }
+    #status .status-text { grid-area: 2 / 1 / 3 / -1; font-size: 12px; }
+}
