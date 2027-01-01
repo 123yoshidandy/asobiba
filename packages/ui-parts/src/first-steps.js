@@ -4,6 +4,7 @@
  *
  * - 出すのは、この端末で遊んだことのない人の、CPU との最初の1局。自分が手を count 回打つか、閉じたら終わり
  * - 押す所は、おすすめの手（hint）から決める。画面に見つからなければ何も出さず、操作はさえぎらない
+ * - 浮かせた欄が押す所に重なるときだけ、重ならない隅へ移す。移せなければ、欄は押す操作を通り抜けさせる
  * - 記録は localStorage の <ゲーム>.firstSteps だけ。対局の保存・記録・オンラインには触れない
  */
 
@@ -45,6 +46,44 @@ export function hasPlayed(guide, storage) {
     return keys.some(key => read(key) !== null)
         || (Array.isArray(recent) && recent.some(entry => entry?.game === guide.game))
         || Boolean(read('netplay.cpuStreak')?.[guide.game]);
+}
+
+// ---- 浮かせた欄の置き場所（画面に触れない） ----
+
+// 2つの長方形 { left, top, width, height } の重なりの面積
+const overlap = (a, b) => Math.max(0, Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left))
+    * Math.max(0, Math.min(a.top + a.height, b.top + b.height) - Math.max(a.top, b.top));
+
+// 押す所の枠と「ここ」の印。印は枠の上（上に空きがなければ下）に出る
+export function avoidRects(target, label) {
+    const ring = { left: target.left - 3, top: target.top - 3, width: target.width + 6, height: target.height + 6 };
+    const top = target.top < 24 ? ring.top + ring.height : ring.top - label.height;
+    return [ring, { left: ring.left, top, width: label.width, height: label.height }];
+}
+
+// card は CSS が決めた今の場所、button は欄の中の「閉じる」の場所（欄の左上から）。topInset は上の帯の下
+// 返り値：moved は移すか、through は押す操作を通り抜けさせるか、flip はボタンを左側にするか
+export function chooseCardSpot({ view, card, button, avoid, topInset = 8, gap = 8 }) {
+    const { width, height } = card;
+    const right = Math.max(gap, view.width - gap - width);
+    const bottom = Math.max(gap, view.height - gap - height);
+    const spots = [card, ...[[gap, bottom], [right, bottom], [gap, topInset], [right, topInset]]
+        .map(([left, top]) => ({ left, top, width, height }))];
+    const area = rect => avoid.reduce((sum, other) => sum + overlap(rect, other), 0);
+    const result = (index, through, flip) => ({ left: spots[index].left, top: spots[index].top, moved: index > 0, through, flip });
+    const free = spots.findIndex(spot => area(spot) === 0);
+    if (free >= 0) return result(free, false, false);
+    // どこでも重なる：ボタンが重ならないことを先に、次に欄の重なりが小さい所（同じなら順番が先の方）
+    let best = null;
+    for (const flip of [false, true]) {
+        spots.forEach((spot, index) => {
+            const x = flip ? width - button.left - button.width : button.left;
+            const covered = area({ left: spot.left + x, top: spot.top + button.top, width: button.width, height: button.height });
+            const total = area(spot);
+            if (!best || covered < best.covered || (covered === best.covered && total < best.total)) best = { covered, total, index, flip };
+        });
+    }
+    return result(best.index, true, best.flip);
 }
 
 // ---- 画面 ----
@@ -98,6 +137,7 @@ export function startFirstSteps(guide, controllerOf) {
     card.className = 'fs-card';
     card.innerHTML = '<p role="status"></p><button type="button">案内を閉じる</button>';
     const text = card.querySelector('p');
+    const button = card.querySelector('button');
     const ring = document.createElement('div');
     ring.className = 'fs-ring';
     ring.setAttribute('aria-hidden', 'true');
@@ -131,7 +171,7 @@ export function startFirstSteps(guide, controllerOf) {
         save();
         stop();
     };
-    card.querySelector('button').addEventListener('click', finish);
+    button.addEventListener('click', finish);
 
     // 案内する対局か（オンライン・再生・1台で交代する対戦には出さない）
     const eligible = (c) => {
@@ -186,8 +226,54 @@ export function startFirstSteps(guide, controllerOf) {
         }
     };
 
+    // 欄を CSS の場所に戻す
+    const resetCard = () => {
+        for (const name of ['left', 'top', 'right', 'bottom', 'pointerEvents', 'flexDirection']) card.style[name] = '';
+        button.style.pointerEvents = '';
+    };
+
+    // 浮かせた欄が押す所に重なるなら移す。毎回 CSS の場所から計算し直すので、同じ画面なら同じ答えになる
+    // （戻してから置くまで描画は挟まらないので、ちらつかない）
+    const moveCard = (el) => {
+        resetCard();
+        if (!card.isConnected || getComputedStyle(card).position !== 'fixed') return;
+        const now = card.getBoundingClientRect();
+        const inner = button.getBoundingClientRect();
+        const bar = [...screen.children].find(child => child !== card)?.getBoundingClientRect();
+        const label = ring.firstElementChild;
+        const spot = chooseCardSpot({
+            view: { width: document.documentElement.clientWidth, height: window.innerHeight },
+            card: now,
+            button: { left: inner.left - now.left, top: inner.top - now.top, width: inner.width, height: inner.height },
+            avoid: avoidRects(el.getBoundingClientRect(), { width: label.offsetWidth, height: label.offsetHeight }),
+            topInset: bar && bar.top < 24 && bar.height > 0 && bar.height <= 72 ? bar.bottom + 4 : 8
+        });
+        if (spot.moved) Object.assign(card.style, { left: `${spot.left}px`, top: `${spot.top}px`, right: 'auto', bottom: 'auto' });
+        if (spot.flip) card.style.flexDirection = 'row-reverse';
+        if (spot.through) {
+            card.style.pointerEvents = 'none';
+            button.style.pointerEvents = 'auto';
+        }
+    };
+
+    // 回転・スクロールで押す所が動いたら、次の周期を待たずに置き直す
+    let target = null;
+    let frame = 0;
+    const follow = () => {
+        if (frame || !target) return;
+        frame = requestAnimationFrame(() => {
+            frame = 0;
+            if (!target?.isConnected || !ring.isConnected) return;
+            place(target, ring.parentElement);
+            moveCard(target);
+        });
+    };
+    window.addEventListener('resize', follow);
+    window.addEventListener('scroll', follow, { capture: true, passive: true });
+
     const putCard = (modal) => {
         if (modal) {
+            resetCard();
             if (card.parentElement !== modal) modal.prepend(card);
             card.classList.remove('fs-float');
             return;
@@ -242,6 +328,8 @@ export function startFirstSteps(guide, controllerOf) {
             found.el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         }
         place(found.el, modal ?? document.body);
+        target = found.el;
+        moveCard(found.el);
     };
 
     const start = () => {
