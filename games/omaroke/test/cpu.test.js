@@ -79,6 +79,24 @@ describe('CPU', () => {
         }
     });
 
+    it('無作為に選ぶときも、眠っていれば「よけて！」を選ばない（やさしい、ふつうの気まぐれな手）', () => {
+        const game = setupGame({ mons: ['rhydon', 'golduck', 'slowbro', 'starmie'], hands: ['mewtwo', 'yokete articuno', '', ''] });
+        game.mon(1).status = 'sleep';
+        game.applyCommand(0, { type: 'play', card: cardOf(game, 0, 'mewtwo') });
+        const view = createGameView(game, 1);
+        // 1つ目の乱数は、無作為に選ぶかどうか（やさしいは大きい値、ふつうは小さい値で無作為になる）
+        for (const [level, first] of [['easy', 0.99], ['normal', 0]]) {
+            const choices = new Set();
+            for (let i = 0; i < 12; i++) {
+                const values = [first, i / 12];
+                const command = chooseCommand(view, level, () => values.shift() ?? 0);
+                expect(game.validate(1, command)).toBe(null);
+                choices.add(command.choice);
+            }
+            expect([...choices].sort()).toEqual(['articuno', 'take']);
+        }
+    });
+
     it('ジムリーダーを攻撃した人を、敵らしいと推測する。リーダーを助けた人は味方らしい', () => {
         const mons = ['rhydon', 'golduck', 'slowbro', 'starmie'];
         const game = setupGame({ mons, seat: 2, hands: ['', '', 'kurae', 'potion'] });

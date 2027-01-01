@@ -204,6 +204,9 @@ function battleOf(view, seat) {
     return p.pokemon[p.battle];
 }
 
+// 眠っているときは「よけて！」を出せない（フリーザーの守りは出せる）
+const canDodge = view => battleOf(view, view.you)?.status !== 'sleep';
+
 // ---------- やさしい：合法手からの無作為 ----------
 
 const pickOne = (list, random) => list[Math.floor(random() * list.length)];
@@ -221,7 +224,7 @@ function randomCommand(view, random) {
     if (pr) {
         const has = key => hand.some(c => c.key === key);
         switch (pr.kind) {
-            case 'dodge': return { type: 'respond', choice: pickOne(['take', ...(has('yokete') ? ['yokete'] : []), ...(pr.event && has('articuno') ? ['articuno'] : [])], random) };
+            case 'dodge': return { type: 'respond', choice: pickOne(['take', ...(has('yokete') && canDodge(view) ? ['yokete'] : []), ...(pr.event && has('articuno') ? ['articuno'] : [])], random) };
             case 'discardAttack': return { type: 'respond', choice: pickOne(['take', ...(has('kurae') ? ['kurae'] : []), ...(pr.canShield && has('articuno') ? ['articuno'] : [])], random) };
             case 'shield': return { type: 'respond', choice: pickOne(['pass', ...(has('articuno') ? ['articuno'] : [])], random) };
             case 'rescue': return { type: 'respond', choice: pickOne(['pass', ...hand.filter(c => c.key === 'potion' || c.key === 'revive').map(c => c.id)], random) };
@@ -490,10 +493,7 @@ function respond(view, host, conf, random) {
     const has = key => hand.some(c => c.key === key);
     switch (pr.kind) {
         case 'dodge': {
-            // 眠っているときは「よけて！」を出せない（フリーザーの守りは出せる）
-            const me = view.players[view.you];
-            const awake = me.pokemon[me.battle]?.status !== 'sleep';
-            if (awake && has('yokete') && !(conf.wild && random() < 0.15)) return { type: 'respond', choice: 'yokete' };
+            if (canDodge(view) && has('yokete') && !(conf.wild && random() < 0.15)) return { type: 'respond', choice: 'yokete' };
             if (pr.event && has('articuno')) return { type: 'respond', choice: 'articuno' };
             return { type: 'respond', choice: 'take' };
         }
