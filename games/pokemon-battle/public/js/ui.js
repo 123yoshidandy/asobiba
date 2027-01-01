@@ -171,6 +171,7 @@ export default class UI {
             minPlayers: MIN_PLAYERS,
             maxPlayers: MAX_PLAYERS,
             onStart: (net) => this.beginGame(this.controller?.net === net ? this.controller : onlineAdapter(net)),
+            onLobby: () => this.showOpponentLeft(),
             onUpdate: () => this.update(),
             onError: (message) => {
                 music.play('error');
@@ -842,6 +843,19 @@ export default class UI {
         return !!this.controller?.isOnline && !!v && v.phase === 'setup' && !v.players[v.you]?.ready;
     }
 
+    // オンラインで編成を決める間に、相手が部屋を出て対戦が終わったか
+    opponentLeft() {
+        const lobby = this.controller?.isOnline ? this.controller.net.lobby : null;
+        return lobby?.status === 'ended' && !!lobby.forfeit && this.view?.phase === 'setup';
+    }
+
+    showOpponentLeft() {
+        const left = this.opponentLeft();
+        $('team-send').disabled = left;
+        $('team-left').hidden = !left;
+        if (this.view?.phase === 'setup') this.renderPanel();
+    }
+
     // ローカル対戦とオンライン対戦で同じ：前の対戦の表示を消して、コントローラーのビューを描く
     beginGame(controller) {
         this.endReview();
@@ -1404,6 +1418,8 @@ export default class UI {
     }
 
     renderTeam() {
+        $('team-send').disabled = this.opponentLeft();
+        $('team-left').hidden = !this.opponentLeft();
         $('team-board-note').textContent = boardNote(this.team, this.moving);
         $('team-board').innerHTML = boardHtml(this.team, this.moving);
         // 相手の紹介から開いたときは、その相手のしばりと、守れていない所を出す
@@ -1967,7 +1983,9 @@ export default class UI {
             const list = conditionText(seat === v.current ? unit : { ...unit, stuck: false });
             return (list.length ? `<p class="ucond">${list.join('／')}</p>` : '') + traitText(unit).map(line => `<p class="ucond">${line}</p>`).join('');
         };
-        if (v.phase === 'setup') {
+        if (this.opponentLeft()) {
+            info = '<p class="status">相手が部屋を出ました。ホームで部屋を出て、新しい部屋を作れます</p>';
+        } else if (v.phase === 'setup') {
             if (this.controller.isOnline && !v.players[me]?.ready) {
                 info = '<p class="status">編成を決めてください</p>';
                 actions = '<button type="button" class="act" data-act="team">編成を決める</button>';
