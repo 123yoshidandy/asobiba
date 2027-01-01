@@ -522,3 +522,44 @@ dialog h2:focus-visible { outline: none; }
 /* 0 は薄めずに、色の枠だけにして持っている色と分ける */
 .chip.zero { opacity: 1; filter: none; background: transparent; box-shadow: inset 0 0 0 2px var(--kc); color: var(--muted); }
 .chip.zero .critter { opacity: .4; }
+
+/* 高さの低い横持ち（568x320）：左に相手と場、右に手札と操作の2列にして、スクロールなしで収める */
+@media (orientation: landscape) and (max-height: 340px) {
+    #app { max-width: 720px; }
+    #screen-game:not([hidden]) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 272px;
+        grid-template-rows: 40px auto minmax(0, 1fr);
+        gap: 6px 8px;
+    }
+    #screen-game > .bar { grid-area: 1 / 1 / 2 / -1; }
+    #screen-game > .opponents { grid-area: 2 / 1; align-content: start; grid-auto-rows: minmax(52px, auto); gap: 4px; }
+    #screen-game > .stage { grid-area: 3 / 1; justify-content: safe center; gap: 1px; padding: 2px 6px; }
+    #screen-game > .me { grid-area: 2 / 2 / 4 / 3; align-self: start; }
+    #screen-game > .actions { grid-area: 2 / 2 / 4 / 3; align-self: end; }
+    .opponents[data-count="3"] { --cols: 2; }
+    .opponents[data-count="5"] { --cols: 3; }
+    .opponent { gap: 2px; padding: 4px 5px; }
+    .opponent .op-table { gap: 2px; }
+    .opponent .chip { padding-right: 2px; }
+    .st-main { gap: 2px; }
+    .st-flow, .st-claim { font-size: 12px; }
+    .st-claim { gap: 2px; }
+    .st-claim .kind-tag { font-size: 15px; }
+    .card.stage-card { --w: 44px; }
+    .st-result { font-size: 16px; }
+    .st-result small { font-size: 12px; }
+    .st-line { font-size: 11px; }
+    .st-note { height: auto; font-size: 13px; line-height: 1.3; }
+    .my-table { flex-wrap: wrap; height: auto; gap: 2px; }
+    .my-table .label { flex-basis: 100%; }
+    .my-hand { grid-template-columns: repeat(4, 1fr); }
+    .slot { height: 44px; gap: 0; --cs: 26px; }
+    .claim { flex-direction: column; gap: 0; font-size: 11px; line-height: 1.2; --cs: 22px; }
+    .answer { gap: 6px; }
+    .answer .btn { padding: 0 2px; font-size: 14px; }
+    /* 相手が5人のときは欄が3列で低くなるので、絵を小さくし、前の回の行は省く */
+    .opponents[data-count="5"] .chip { height: 16px; font-size: 11px; --cs: 13px; }
+    .opponents[data-count="5"] .chip .critter { width: 13px; height: 13px; }
+    #screen-game:has(> .opponents[data-count="5"]) .st-prev { display: none; }
+}
