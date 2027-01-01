@@ -498,3 +498,13 @@ dialog h2:focus-visible { outline: none; }
     .opps .thinking, .opps .total { order: -1; }
     .opps .badge, .opps .s-hand { order: 1; }
 }
+
+/* 小さい縦画面（320x568）：相手の欄の見出しは、名前と点の段と、印と手札の枚数の段に分ける */
+@media (max-width: 360px) and (orientation: portrait) {
+    .opps .side { padding-top: 2px; padding-bottom: 2px; }
+    .opps .s-head { flex-wrap: wrap; height: auto; row-gap: 0; }
+    .opps .s-head::after { content: ''; flex-basis: 100%; }
+    .opps .s-name { flex: 1 1 0; order: -2; }
+    .opps .thinking, .opps .total { order: -1; }
+    .opps .badge, .opps .s-hand { order: 1; }
+}
