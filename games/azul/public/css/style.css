@@ -882,3 +882,11 @@ body.landscape #my-board { grid-column: 2; grid-row: 1 / span 2; align-self: cen
 
 /* 読み上げだけに使う欄 */
 .sr-only { position: fixed; left: 0; top: 0; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* 小さい縦画面（320x568）：帯のボタンを詰め、「このラウンドで終わります」は2行に折る */
+@media (max-width: 360px) and (orientation: portrait) {
+    #topbar { gap: 1px; padding-left: 2px; padding-right: 2px; }
+    #topbar .icon-btn { width: 32px; }
+    .round-label { min-width: 0; font-size: 13px; line-height: 1.15; letter-spacing: 0; }
+    .round-label .last-round { white-space: normal; line-height: 1.1; }
+}
