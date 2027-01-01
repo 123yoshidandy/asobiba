@@ -590,3 +590,12 @@ dialog .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 
     #screen-game > .me { height: auto; min-height: 72px; padding-block: 3px; }
     #screen-game .me-row { flex-wrap: wrap; height: auto; min-height: 26px; }
 }
+/* 案内の文：横向きは行数を限らず全文を出す（欄の中で送れる）。縦に余裕のある縦向きは3行まで */
+@media (orientation: portrait) and (min-height: 700px) {
+    .prompt { height: 100px; }
+    .prompt-text { height: 4.05em; -webkit-line-clamp: 3; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+    .prompt-text { display: block; flex: none; height: auto; overflow: visible; -webkit-line-clamp: none; }
+    #prompt-text .since { white-space: normal; overflow: visible; }
+}
