@@ -488,3 +488,11 @@ dialog h2:focus-visible { outline: none; }
     .s-info .mini-back { display: none; }
     .s-info > span { white-space: nowrap; }
 }
+
+/* 小さい縦画面（320x568）：相手の欄の枚数と点は、字を途中で折らずに段を分ける */
+@media (max-width: 360px) and (orientation: portrait) {
+    .seat { padding-left: 5px; padding-right: 5px; }
+    .s-info { flex-wrap: wrap; height: auto; min-height: 20px; column-gap: 3px; }
+    .s-info .mini-back { display: none; }
+    .s-info > span { white-space: nowrap; }
+}
