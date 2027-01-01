@@ -1748,3 +1748,6 @@ dialog button:focus { outline: none; }
 
 /* 選ぶボタンは、背の低い横向きでも指で押せる高さにする */
 .choose-options .btn { min-height: 44px; }
+
+/* シートの下のボタンも、背の低い画面で指で押せる高さにする（中身は .sheet-body が縦に送れる） */
+.sheet-actions .btn { min-height: 44px; }
