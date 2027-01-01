@@ -219,12 +219,15 @@ function takeOptions(view) {
 }
 
 // 山を取る手（組を含む）を作る。取れなければ null
-function takeCommand(view, profile, near) {
+function takeCommand(view, profile, near, extraWilds = 0) {
     const me = meOf(view);
     const pile = view.discard;
     const top = pile.at(-1);
     let best = null;
-    for (const option of takeOptions(view)) {
+    const added = wildsOf(view.hand).reverse().slice(0, extraWilds);
+    if (added.length < extraWilds) return null;
+    for (const base of takeOptions(view)) {
+        const option = { rank: base.rank, cards: [...base.cards, ...added.filter(c => !base.cards.includes(c))] };
         const rest = view.hand.filter(c => !option.cards.includes(c));
         const baseline = option.cards.reduce((sum, c) => sum + cardPoints(c), 0) + cardPoints(top);
         const hf = isHf(view);
@@ -244,7 +247,9 @@ function takeCommand(view, profile, near) {
 
 // 山を取れる手のうち、いちばん点の高いもの（画面の「山を取る」で、札を選んでいないときに使う）。取れなければ null
 export function findTake(view) {
-    const take = takeCommand(view, PROFILES.normal, false);
+    let take = takeCommand(view, PROFILES.normal, false);
+    // はじめの組で点が足りないときは、上の札の組にワイルドを足して届くかも調べる（少ない枚数から。CPU の打ち方は変えない）
+    for (let n = 1; !take && meOf(view).melds.length === 0 && n <= MAX_WILDS; n++) take = takeCommand(view, PROFILES.normal, false, n);
     return take ? take.groups : null;
 }
 

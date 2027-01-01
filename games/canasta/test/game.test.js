@@ -4,9 +4,38 @@ import Game, {
     meldProblem, minMeldFor, evaluateMeld, pileTakeProblem, isFrozen, autoGroups, scoreHand, canastaBonus, isCanasta, isNaturalCanasta
 } from '../public/js/game.js';
 import { makeGame, setup, send, KINGS, ACES } from './helpers.js';
+import { createGameView } from '../public/js/game-view.js';
+import { findTake } from '../public/js/cpu-player.js';
 
 const meld = (rank, cards) => ({ rank, cards });
 const sevenKings = ['KS0', 'KH0', 'KD0', 'KC0', 'KS1', 'KH1', 'KD1'];
+
+describe('凍結した山を取るときのワイルド', () => {
+    const hand = ['5S0', '5H0', 'XJ0', '9C0', '7D0', 'KC0'];
+
+    it('ナチュラル2枚があれば、ワイルドを足して、はじめの組の点に届く', () => {
+        const g = makeGame();
+        setup(g, { hands: [hand, ['4S0']], melds: [[], []], phase: 'draw', pile: ['8D0', '5D0'] });
+        expect(send(g, 0, { type: 'takePile', groups: [{ rank: '5', cards: ['5S0', '5H0'] }] })).toBe(false);
+        expect(send(g, 0, { type: 'takePile', groups: [{ rank: '5', cards: ['5S0', '5H0', 'XJ0'] }] })).toBe(true);
+        expect(g.players[0].melds).toEqual([{ rank: '5', cards: ['5S0', '5H0', 'XJ0', '5D0'] }]);
+        const view = createGameView(g, 0);
+        expect(view.players[0].melds).toHaveLength(1);
+    });
+
+    it('ナチュラルが1枚とワイルドでは取れない', () => {
+        const pile = ['8D0', '5D0'];
+        expect(pileTakeProblem({ pile, melds: [] }, [{ rank: '5', cards: ['5S0', 'XJ0'] }])).toMatch(/凍結/);
+    });
+
+    it('画面の自動の山取りも、ワイルドを足す出し方を見つける', () => {
+        const g = makeGame();
+        setup(g, { hands: [hand, ['4S0']], melds: [[], []], phase: 'draw', pile: ['8D0', '5D0'] });
+        const groups = findTake(createGameView(g, 0));
+        expect(groups).toEqual([{ rank: '5', cards: ['5S0', '5H0', 'XJ0'] }]);
+        expect(send(g, 0, { type: 'takePile', groups })).toBe(true);
+    });
+});
 
 describe('札の決まり', () => {
     it('108枚（2組＋ジョーカー4枚）で、すべて違う札', () => {

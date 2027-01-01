@@ -221,7 +221,9 @@ export function pileTakeProblem({ pile, melds, hf = false }, groups) {
     }
     if (isFrozen(pile, melds)) {
         if (existing) return '凍結中は、すでに組のある数字の札では山を取れません';
-        if (!Array.isArray(group.cards) || group.cards.length < 2 || group.cards.some(isWild)) return '山が凍結しているので、手札のナチュラル（ワイルドでない札）2枚と上の札で組を作ります';
+        // ナチュラルが2枚あれば、同じ組にワイルドを足してもよい（足した点は、はじめの組の点に数える）
+        const natural = Array.isArray(group.cards) ? group.cards.filter(c => typeof c === 'string' && !isWild(c)) : [];
+        if (natural.length < 2) return '山が凍結しているので、手札のナチュラル（ワイルドでない札）2枚と上の札で組を作ります';
     } else if (!existing && (!Array.isArray(group.cards) || group.cards.length < 2)) {
         return '上の札と、手札の2枚以上で、新しい組を作ります';
     }
