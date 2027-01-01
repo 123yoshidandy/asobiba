@@ -266,6 +266,14 @@ const desertScenes = () => [['start', 1, []], ['tunnel', 4, DESERT_TUNNEL]].flat
     { scene: `航海士：動かす先（${key}）`, name: `cells-${key}`, click: '#sheet-buttons button:nth-child(1)' }
 ]);
 
+// 5人で、装備が多いところ（右の列がいちばん詰まる形）
+const DESERT_FIVE = [[0,"excavate"],[0,"move",{"to":19}],[0,"excavate"],[0,"move",{"to":14}],[0,"storm"],[1,"move",{"to":23}],[1,"excavate"],[1,"move",{"to":18}],[1,"move",{"to":17}],[1,"storm"],[2,"move",{"to":19}],[2,"move",{"to":14}],[2,"move",{"to":9}],[2,"excavate"],[2,"storm"],[3,"move",{"to":18}],[3,"move",{"to":17}],[3,"excavate"],[3,"move",{"to":11}],[3,"storm"],[4,"calm"],[4,"move",{"to":19}],[4,"dig",{"at":14}],[4,"dig",{"at":14}],[0,"dig",{"at":14}],[0,"excavate"],[0,"dig",{"at":13}],[0,"dig",{"at":13}],[0,"storm"],[1,"move",{"to":12}],[1,"move",{"to":7}],[1,"excavate"],[1,"dig",{"at":8}],[1,"storm"],[2,"move",{"to":8}],[2,"excavate"],[2,"move",{"to":3}],[2,"move",{"to":4}],[2,"storm"],[3,"excavate"],[3,"pickup"],[3,"move",{"to":5}],[3,"excavate"],[3,"storm"],[4,"calm"],[4,"move",{"to":14}],[4,"move",{"to":9}],[4,"move",{"to":4}],[0,"move",{"to":9}],[0,"move",{"to":4}],[0,"excavate"],[0,"dig",{"at":3}],[0,"storm"],[1,"dig",{"at":7}],[1,"move",{"to":7}],[1,"move",{"to":8}],[1,"collect"],[1,"storm"],[2,"dig",{"at":3}],[2,"move",{"to":3}],[2,"excavate"],[2,"move",{"to":2}],[2,"storm"],[3,"move",{"to":0}],[3,"excavate"],[3,"move",{"to":1}],[3,"excavate"],[3,"storm"],[4,"calm"],[4,"move",{"to":3}],[4,"dig",{"at":2}],[4,"dig",{"at":2}],[0,"move",{"to":3}],[0,"move",{"to":2}],[0,"excavate"],[0,"pickup"],[0,"storm"],[1,"water",{"to":4}],[1,"collect"],[1,"dig",{"at":7}],[1,"move",{"to":7}],[1,"water",{"to":0}],[1,"water",{"to":2}],[1,"move",{"to":8}],[1,"storm"],[2,"move",{"to":1}],[2,"dig",{"at":6}],[2,"move",{"to":6}],[2,"excavate"],[2,"storm"],[3,"move",{"to":5}],[3,"dig",{"at":10}],[3,"move",{"to":10}],[3,"excavate"],[3,"storm"],[4,"calm"],[4,"move",{"to":2}],[4,"move",{"to":1}],[4,"move",{"to":0}]];
+const fiveSave = () => ({
+    players: [{"name":"あなた","isCPU":false},{"name":"CPU1","isCPU":true},{"name":"CPU2","isCPU":true},{"name":"CPU3","isCPU":true},{"name":"CPU4","isCPU":true}],
+    options: { seed: 39, level: 'normal', roles: ["navigator","waterCarrier","climber","explorer","meteorologist"], rules: 2 },
+    commands: unpack(DESERT_FIVE)
+});
+
 // ポケモンカード：シャクヤ（サイドを3枚まで選ぶ）の途中の保存
 const deckOf = (counts) => counts.flatMap(([id, n]) => Array(n).fill(id));
 const POKE_PEONY = {
@@ -286,6 +294,8 @@ export const SCREENS = {
     'star-realms': starScenes(),
     'forbidden-desert': [
         ...desertScenes(),
+        { scene: '5人：ふつうの手番', name: 'five-turn', restart: true, store: { 'forbidden-desert.save': fiveSave() }, click: '#resume' },
+        { scene: '5人：航海士が動かす先を選ぶ', name: 'five-cells', click: ['#actions [data-act="power"]', '#sheet-buttons button:nth-child(1)'], expect: '#pick-cancel' },
         { scene: '航海士の役割の詳細', name: 'role', restart: true, store: { 'forbidden-desert.save': desertSave(1, []) }, click: ['#resume', '#team [data-seat="0"]'] },
         { scene: '遊び方：役割', name: 'help-roles', restart: true, click: ['#open-help-title', '#sheet .help-tabs-tab:nth-child(3)'] }
     ],
