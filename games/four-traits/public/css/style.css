@@ -320,3 +320,12 @@ dialog h2:focus-visible { outline: none; }
 .player:has(> .game-clock) { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; align-content: center; column-gap: 4px; padding: 0 5px; }
 .player:has(> .game-clock) > .name, .player:has(> .game-clock) > .stock { grid-column: 1; }
 .player > .game-clock { grid-column: 2; grid-row: 1 / 3; align-self: center; font-size: 13px; }
+
+/* 高さの低い横持ち（568x320）：終局後の ‹ › は人の欄の左右に置き、左の列を画面の高さに収める */
+@media (orientation: landscape) and (max-height: 340px) {
+    .side > .rv-row:has(> .rv-btn:not([hidden])) { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; gap: 4px; }
+    .side > .rv-row:has(> .rv-btn:not([hidden])) > .rv-btn { grid-row: 1; justify-self: stretch; }
+    .side > .rv-row:has(> .rv-btn:not([hidden])) > .rv-btn[data-review="-1"] { grid-column: 1; }
+    .side > .rv-row:has(> .rv-btn:not([hidden])) > .players { grid-column: 2; grid-row: 1; gap: 4px; }
+    .side > .rv-row:has(> .rv-btn:not([hidden])) > .rv-btn[data-review="1"] { grid-column: 3; justify-self: stretch; }
+}
