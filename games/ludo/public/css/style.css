@@ -361,3 +361,22 @@ dialog h2:focus-visible { outline: none; }
 #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { order: -1; box-sizing: border-box; flex: 0 0 auto; align-self: center; justify-self: center; grid-column: 1 / -1; width: 328px; max-width: 100%; min-height: 44px; }
 #screen-title :has(> :is(#resume, #resume-button, #continue):is(.primary, .btn-primary):not([hidden], .hidden)) > :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn, #start-round) { flex: 1 1 auto; align-self: auto; justify-self: stretch; grid-column: auto; width: auto; }
 @media (max-height: 500px) { #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { width: 200px; } }
+
+/* 高さの低い横持ち（568x320）：左に盤、右にボタン2段・番の行・人の欄2列・サイコロ。押す所は44px以上 */
+@media (orientation: landscape) and (max-height: 340px) {
+    #screen-game:not([hidden]) {
+        grid-template-columns: min(calc(100dvh - 8px - env(safe-area-inset-top) - env(safe-area-inset-bottom)), 58vw) minmax(0, 1fr);
+        grid-template-rows: 1fr auto auto auto 1fr;
+        gap: 4px 8px;
+        padding: 4px 6px;
+    }
+    #screen-game > .topbar { height: auto; flex-wrap: wrap; gap: 4px; }
+    #screen-game > .topbar > .icon-btn { flex: 1 0 28%; width: auto; height: 44px; }
+    #screen-game .turn-info { height: 18px; line-height: 18px; }
+    #screen-game > .status { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+    #screen-game .panel { height: 40px; padding: 0 5px; }
+    #screen-game > .bottom { height: auto; min-height: 74px; gap: 8px; }
+    .actions { gap: 4px; }
+    .actions .btn { height: 48px; min-width: 0; padding: 0 6px; font-size: 16px; }
+    .aim { font-size: 12px; line-height: 1.35; }
+}
