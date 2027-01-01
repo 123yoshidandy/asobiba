@@ -563,3 +563,29 @@ dialog h2:focus-visible { outline: none; }
     .opponents[data-count="5"] .chip .critter { width: 13px; height: 13px; }
     #screen-game:has(> .opponents[data-count="5"]) .st-prev { display: none; }
 }
+
+/* ふつうのスマホの横持ち（667x375）：左に相手と場、右に自分の欄と操作を並べ、場の文字が重ならない高さにする */
+@media (orientation: landscape) and (min-height: 341px) and (max-height: 400px) {
+    #app { max-width: 720px; }
+    #screen-game:not([hidden]) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 300px;
+        grid-template-rows: 40px auto minmax(0, 1fr);
+        gap: 6px 8px;
+    }
+    #screen-game > .bar { grid-area: 1 / 1 / 2 / -1; }
+    #screen-game > .opponents { grid-area: 2 / 1; grid-auto-rows: minmax(70px, auto); }
+    #screen-game > .stage { grid-area: 3 / 1; }
+    #screen-game > .me { grid-area: 2 / 2 / 4 / 3; align-self: start; }
+    #screen-game > .actions { grid-area: 2 / 2 / 4 / 3; align-self: end; }
+    .my-table { flex-wrap: wrap; height: auto; gap: 2px; }
+    .my-table .label { flex-basis: 100%; }
+    .my-hand { grid-template-columns: repeat(4, 1fr); }
+    .claim { flex-direction: column; gap: 0; font-size: 12px; line-height: 1.2; --cs: 22px; }
+    /* 相手が5人のときは欄が2段になるので、絵と場の札を小さくし、前の回の行は省く */
+    .opponents[data-count="5"] { grid-auto-rows: minmax(60px, auto); gap: 4px; }
+    .opponents[data-count="5"] .chip { height: 16px; font-size: 11px; --cs: 13px; }
+    .opponents[data-count="5"] .chip .critter { width: 13px; height: 13px; }
+    #screen-game:has(> .opponents[data-count="5"]) .st-prev { display: none; }
+    #screen-game:has(> .opponents[data-count="5"]) .card.stage-card { --w: 44px; }
+}
