@@ -117,13 +117,25 @@ export function createLeagueScreen({ rulesets, watch, edit, sound }) {
         view('result');
     }
 
+    let unsaved = false; // 書けなかった端末では、読み直さずに画面の顔ぶれを使う
+
+    // ほかの窓が顔ぶれを変えたとき（計算中と結果の画面は変えない）
+    function sync() {
+        if (!job && !result && !unsaved) show();
+    }
+
     $('league-list').addEventListener('click', (event) => {
         const ref = event.target.closest('[data-ref]')?.dataset.ref;
         if (!ref) return;
-        if (selected.includes(ref)) selected = selected.filter((r) => r !== ref);
-        else if (selected.length < MAX_ENTRIES) selected = [...selected, ref];
-        else { sound('error'); return; }
-        store.save(KEYS.league, selected);
+        const add = !selected.includes(ref);
+        // 書く直前に読み直して、押した1つだけを当てる
+        if (!unsaved) selected = sanitizeSelection(store.load(KEYS.league), all().map((e) => e.ref));
+        if (!add) selected = selected.filter((r) => r !== ref);
+        else if (!selected.includes(ref)) {
+            if (selected.length >= MAX_ENTRIES) { sound('error'); renderCount(); return; }
+            selected = [...selected, ref];
+        }
+        unsaved = !store.save(KEYS.league, selected);
         renderCount();
         sound('select');
     });
@@ -144,5 +156,5 @@ export function createLeagueScreen({ rulesets, watch, edit, sound }) {
         watch({ tactics, names, seed: game.seed, mySide: game.seat });
     });
 
-    return { show, leave };
+    return { show, leave, sync };
 }

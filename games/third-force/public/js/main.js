@@ -35,7 +35,7 @@ import { createHintScreen } from './hint-screen.js';
 import { createCommandScreen, foeOf, foeIdOf } from './command-screen.js';
 import { markResult } from './command-marks.js';
 import { createCommandBattle, normalizeManual } from './command.js';
-import { KEYS, store, createRulesetStore, saveSettingsChanges, MAX_SAVED, migrateSave, loadResume, draftRecord, draftOrigin } from './storage.js';
+import { KEYS, store, createRulesetStore, createDraftKeeper, createOwnSlot, saveSettingsChanges, MAX_SAVED, migrateSave, loadResume, draftRecord, draftOrigin } from './storage.js';
 import { NetplayLobby } from './netplay/netplay-lobby.js';
 import { recordResult } from './netplay/user-stats.js';
 import { getServerUrl, GAME } from './online-config.js';
@@ -109,7 +109,10 @@ function took(result) {
 }
 const fullToast = () => { toast(`保存できるのは ${MAX_SAVED} までです`); music.play('error'); };
 // 書けなかった分があるときは、下書きを残す（端末に残る控えになる）
-const dropDraft = () => { if (!shelf.hasUnsaved()) store.remove(KEYS.draft); };
+const dropDraft = () => { if (!shelf.hasUnsaved()) drafts.drop(); };
+// 下書きと「続きから」は1つだけ。ほかの窓が書いたものは、消さない
+const drafts = createDraftKeeper({ shelf, builtins: () => [...builtinRefs(), ...recordRefs()] });
+const resumeSlot = createOwnSlot(KEYS.save);
 
 const BASE_SCENES = ['title', 'tactics', 'league', 'card', 'stages', 'streak'];
 // どこから直しに来たかの印を消す
@@ -292,8 +295,16 @@ function saveProgress() {
     if (!saves(run)) return;
     run.lastSaved = run.battle.time;
     // 勝ち抜きは、1戦が終わったあとに次の戦いの保存がある（裏に回っても消さない。消すのは stage-screen.js）
-    if (run.battle.over) { if (!run.stage) store.remove(KEYS.save); }
-    else store.saveResume(KEYS.save, { kind: run.mode === 'command' ? 'command' : 'battle', record: run.record, tick: run.battle.time, names: run.names, level: run.level, ...(run.ref ? { ref: run.ref } : {}), ...(run.stage ? { stage: { id: run.stage.id, index: run.stage.index, ...(run.stage.bind ? { bind: true } : {}) } } : {}) });
+    if (run.battle.over) { if (!run.stage) resumeSlot.remove(); }
+    else {
+        store.saveResume(KEYS.save, { kind: run.mode === 'command' ? 'command' : 'battle', record: run.record, tick: run.battle.time, names: run.names, level: run.level, ...(run.ref ? { ref: run.ref } : {}), ...(run.stage ? { stage: { id: run.stage.id, index: run.stage.index, ...(run.stage.bind ? { bind: true } : {}) } } : {}) });
+        claimResume();
+    }
+}
+
+// 書けずに、移せていない前の版の下書きが残ったときは、引き継がない（あとで消さない）
+function claimResume() {
+    if (store.load(KEYS.save)?.kind !== 'edit') resumeSlot.claim();
 }
 
 function skipToEnd() {
@@ -309,8 +320,8 @@ function finishBattle() {
     if (run.finished) return;
     run.finished = true;
     if (saves(run)) {
-        store.remove(KEYS.save);
-        if (run.stage) stages.keepNext(run.stage);
+        resumeSlot.remove();
+        if (run.stage) { stages.keepNext(run.stage); claimResume(); }
     }
     // 記録は決着した時点で済ませる（遅らせるのは結果の窓だけ。出る前に画面を離れても残る）
     if (run.stage) stages.settle(run.stage);
@@ -422,6 +433,7 @@ function playRecord(record, mode = 'replay', names = null) {
 function resume() {
     rulesets = shelf.read();
     const save = loadResume();
+    claimResume();
     if (save?.kind === 'command') {
         try {
             const tactics = save.record.tactics.map(normalizeTactic);
@@ -450,6 +462,7 @@ function resume() {
             return;
         }
     } else if (save?.kind === 'edit') {
+        drafts.claim();
         try {
             const tactic = normalizeTactic(save.draft);
             const origin = draftOrigin(save, (id) => Boolean(stageById(id)), (id) => CPU_LEVELS.some((l) => l.id === id));
@@ -463,6 +476,8 @@ function resume() {
                 shareBack = BASE_SCENES.includes(origin.back) ? origin.back : 'title';
             }
             openEditor(tactic, save.id, origin.stage, null, origin.league);
+            // 閉じる前に直し始めた中身を引き継ぐ（ほかの窓が先に直していたら、保存するときに両方残る）
+            if (save.base) { try { editing.base = normalizeTactic(save.base); } catch { /* 読めなければ、今の一覧のまま */ } }
             editing.ref = resumedRef(tactic, save.id, rulesets, [...builtinRefs(), ...recordRefs()]) // 元が分からなければ、出るときに保存する
                 ?? (origin.seen ? findRef(tactic, rulesets, builtinRefs()) ?? SHARED_REF : null);
             saveDraft();
@@ -585,12 +600,13 @@ function keepDraft() {
     const left = pendingDraft(store.load(KEYS.draft), rulesets, [...builtinRefs(), ...recordRefs()]);
     if (!left) return true;
     const entry = rulesets.find((r) => r.id === left.id);
-    const status = took(entry ? shelf.put(entry.id, left.tactic, entry.tactic) : shelf.add(left.tactic));
+    const status = took(entry ? shelf.put(entry.id, left.tactic, left.base ?? entry.tactic) : shelf.add(left.tactic));
     if (status === 'full') {
         if (!window.confirm(`保存が ${MAX_SAVED} 個いっぱいで、書きかけの「${left.tactic.name}」を保存できません。書きかけを消して開きますか？`)) return false;
         store.remove(KEYS.draft);
         return true;
     }
+    drafts.claim(); // 一覧に入れたので、消してよい
     dropDraft();
     if (!$('screen-tactics').hidden) renderTactics();
     if (status === 'ok') toast('書きかけを保存しました');
@@ -656,7 +672,22 @@ function openShared(tactic) {
 // 下書きを書く。手ほどきの直しかけは入れない
 function saveDraft() {
     if (learning) return;
-    store.save(KEYS.draft, draftRecord({ id: editing?.id ?? null, draft: editor.draft, stage: challenging, bind: binding, league: editorFromLeague, card: fromCard, streak: fromStreak, level: rivalLevel, share: rivalShare ? encodeTactic(rivalShare) : null, back: shareBack, seen: editing?.ref === SHARED_REF && untouched() }));
+    const kept = drafts.write(currentDraft());
+    if (kept) took(kept);
+}
+
+function currentDraft() {
+    return draftRecord({ id: editing?.id ?? null, draft: editor.draft, base: editing?.base, stage: challenging, bind: binding, league: editorFromLeague, card: fromCard, streak: fromStreak, level: rivalLevel, share: rivalShare ? encodeTactic(rivalShare) : null, back: shareBack, seen: editing?.ref === SHARED_REF && untouched() });
+}
+
+// 直したまま窓を閉じるときに、ほかの窓が下書きを使っていたら、この窓の直しは一覧に入れる
+function commitOnClose() {
+    let tactic;
+    try { tactic = editor.normalized(); } catch { return; }
+    const known = shelf.read().some((r) => r.id === editing.id);
+    const result = known ? shelf.put(editing.id, tactic, editing.base) : shelf.add(tactic);
+    if (took(result) === 'full') return;
+    Object.assign(editing, { id: result.id, ref: result.id, base: tactic, opened: structuredClone(editor.draft) });
 }
 
 // 保存する。だめなら false
@@ -707,7 +738,7 @@ function leaveEditor() {
     }
     if (!full && !commitEditor()) return;
     if (rivalShare) { backToDuel(); return; }
-    if (full) store.remove(KEYS.draft); // 保存せずに閉じる
+    if (full) drafts.drop(); // 保存せずに閉じる
     else dropDraft();
     editing = null;
     showScene(fromStreak ? 'streak' : fromCard ? 'card' : challenging ? 'stages' : editorFromLeague ? 'league' : 'tactics');
@@ -1240,7 +1271,13 @@ function setup() {
     $('league-back').addEventListener('click', () => { showScene('tactics'); music.play('cancel'); });
     $('tactics-back').addEventListener('click', () => { showScene('title'); music.play('cancel'); });
     // ほかの窓が一覧を書いたら読み直す。エディタや対戦の画面は、そのままにする
+    window.addEventListener('pagehide', () => {
+        if (editing && !learning && !untouched()) drafts.close(currentDraft(), commitOnClose);
+    });
+    // 閉じずに戻ってきたら、closed の印を外す
+    window.addEventListener('pageshow', (event) => { if (event.persisted && editing && drafts.owns()) saveDraft(); });
     window.addEventListener('storage', (event) => {
+        if ((event.key === null || event.key === KEYS.league) && !$('screen-league').hidden) league.sync();
         if (event.key !== null && event.key !== KEYS.rulesets) return;
         rulesets = shelf.read();
         if (settings.tactic && !tacticRef(settings.tactic)) settings.tactic = savedSettings.tactic = 'b:sample';

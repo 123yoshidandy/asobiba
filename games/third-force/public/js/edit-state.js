@@ -36,7 +36,8 @@ export function resumedRef(draft, id, rulesets, builtins) {
 }
 
 // 閉じる前の下書きのうち、別の戦術を開く前に一覧へ残すもの { id（書き換える自分の戦術。新しく足すなら null）, tactic }
-// 残さなくてよい（一覧・組み込み・記録と同じ、その写しのまま、見ただけの共有、新しい戦術のまま）・読めないときは null
+// 残さなくてよい（一覧・組み込み・記録と同じ、その写しのまま、直し始めた中身のまま、見ただけの共有、新しい戦術のまま）・読めないときは null
+// 下書きに直し始めた中身（base）があれば、それも返す
 export function pendingDraft(save, rulesets, builtins) {
     if (save?.kind !== 'edit' || save.seen === true) return null;
     let tactic;
@@ -46,8 +47,8 @@ export function pendingDraft(save, rulesets, builtins) {
         return null;
     }
     const id = rulesets.some((r) => r.id === save.id) ? save.id : null;
-    if (findRef(tactic, rulesets, builtins) || (!id && resumedRef(tactic, null, rulesets, builtins)) || sameTactic(tactic, emptyTactic())) return null;
-    return { id, tactic };
+    if (findRef(tactic, rulesets, builtins) || (!id && resumedRef(tactic, null, rulesets, builtins)) || sameTactic(tactic, emptyTactic()) || (save.base && sameTactic(tactic, save.base))) return null;
+    return { id, tactic, ...(id && save.base ? { base: save.base } : {}) };
 }
 
 // 保存せずに出てよいか。editing は { ref, opened }

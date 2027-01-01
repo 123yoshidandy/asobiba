@@ -10,7 +10,7 @@
  */
 
 import { normalizeTactic } from './rules.js';
-import { sameTactic } from './edit-state.js';
+import { sameTactic, pendingDraft } from './edit-state.js';
 
 export const KEYS = { rulesets: 'thirdforce.rulesets', settings: 'thirdforce.settings', save: 'thirdforce.save', draft: 'thirdforce.draft', league: 'thirdforce.league' };
 export const MAX_SAVED = 20;
@@ -115,12 +115,64 @@ export function saveSettingsChanges(now, before) {
     return store.save(KEYS.settings, { ...store.load(KEYS.settings), ...changed }) ? { ...now } : before;
 }
 
+// 1つしかない保存（下書き・続きから）は、この窓が書いた（引き継いだ）ものかを覚える。消すのは、そのままのときだけ
+export function createOwnSlot(key) {
+    let mine = null;
+    const raw = () => { try { return localStorage.getItem(key); } catch { return null; } };
+    const owns = () => mine !== null && raw() === mine;
+    return {
+        claim() { mine = raw(); },
+        owns,
+        empty: () => raw() === null,
+        remove() { if (owns()) store.remove(key); }
+    };
+}
+
+/**
+ * 編集の下書きは1つだけなので、2つの窓では後から書いたほうが残る。消えないようにする決まり：
+ * - 消すのは、この窓が書いた下書きだけ
+ * - 窓を閉じるとき、下書きがこの窓のものなら closed の印を付け、ほかの窓のものに替わっていたら、この窓の直しを一覧に入れる
+ * - closed の付いた下書きを書き換える前に、中身を一覧に入れる
+ * shelf は createRulesetStore()、builtins は組み込みと記録の戦術の一覧を返す関数
+ */
+export function createDraftKeeper({ shelf, builtins }) {
+    const slot = createOwnSlot(KEYS.draft);
+    const put = (record) => { if (store.save(KEYS.draft, record)) slot.claim(); };
+    return {
+        claim: slot.claim,
+        owns: slot.owns,
+        drop: slot.remove,
+        // 下書きを書く。閉じた窓の下書きを一覧に入れたら、その結果（shelf の返り値）を返す。一覧がいっぱいで入れられなければ、書かない
+        write(record) {
+            let kept = null;
+            if (!slot.empty() && !slot.owns()) {
+                const other = store.load(KEYS.draft);
+                const list = shelf.read();
+                const left = other?.closed === true ? pendingDraft(other, list, builtins()) : null;
+                if (left) {
+                    const entry = list.find((r) => r.id === left.id);
+                    kept = entry ? shelf.put(entry.id, left.tactic, left.base ?? entry.tactic) : shelf.add(left.tactic);
+                    if (kept.status === 'full') return kept;
+                }
+            }
+            put(record);
+            return kept;
+        },
+        // 直したまま窓を閉じるとき。commit は、この窓の直しを一覧に入れる
+        close(record, commit) {
+            if (slot.empty() || slot.owns()) put({ ...record, closed: true });
+            else commit();
+        }
+    };
+}
+
 export const newId = () => `t${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
 
 // 編集の下書き。どこから直しに来たか（勝ち抜きの相手・しばり・総当たり・連破・対 CPU の強さ・挑戦状の相手）も残し、「続きから」で同じ所に戻す
-export function draftRecord({ id, draft, stage = null, bind = false, league = false, card = false, streak = false, share = null, back = null, level = null, seen = false }) {
+export function draftRecord({ id, draft, base = null, stage = null, bind = false, league = false, card = false, streak = false, share = null, back = null, level = null, seen = false }) {
     return {
         kind: 'edit', id, draft,
+        ...(id && base ? { base } : {}), // 直し始めた中身（一覧が先に変わっていたら、そちらを残す）
         ...(stage ? { stage, ...(bind ? { bind: true } : {}) } : {}),
         ...(share ? { from: 'share', foe: share, ...(back ? { back } : {}) } : card ? { from: 'card' } : streak ? { from: 'streak' } : league ? { from: 'league' } : {}),
         ...(level ? { level } : {}),
