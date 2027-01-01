@@ -430,3 +430,10 @@ dialog h2:focus-visible { outline: none; }
 
 /* 引いて手牌が増えたら、折り返して全部見せる（--cols は1段の枚数。js/ui.js） */
 .hand { flex-wrap: wrap; --hw: min(46px, calc((100cqw - (var(--cols, 7) - 1) * 4px) / var(--cols, 7) - .1px)); }
+
+/* 小さい縦画面（320x568）：帯のボタンを詰めて、案内を1行で読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar { gap: 2px; }
+    .topbar .icon-btn { width: 32px; padding: 0; }
+    .turn-info { margin: 0; padding-left: 2px; padding-right: 2px; font-size: 12px; }
+}
