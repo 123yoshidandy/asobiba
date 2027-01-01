@@ -289,3 +289,10 @@ dialog h2:focus-visible { outline: none; }
 .pic-map > span.here { background: rgba(255, 201, 77, .3); border-color: var(--gold); }
 .pic-map > span.open { border-style: dashed; border-color: var(--text); }
 .pic-map small { font-size: 10px; color: var(--muted); }
+
+/* 小さい縦画面（320x568）：帯のボタンを詰めて、案内を読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar { gap: 2px; }
+    .topbar .icon-btn { width: 32px; padding: 0; }
+    .mode-info { padding-left: 0; padding-right: 0; }
+}
