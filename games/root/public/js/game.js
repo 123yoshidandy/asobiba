@@ -84,7 +84,9 @@ export default class Game {
         const ruinItems = shuffle([...RUIN_ITEMS], this.random);
         CLEARINGS.filter(c => c.ruin).forEach((c, i) => { this.map[c.id].ruin = ruinItems[i]; });
         this.items = { ...ITEM_SUPPLY };
-        this.deck = shuffle(CARDS.map(c => c.id), this.random);
+        // 2人の対局では、支配のカードを抜いてから切る
+        const noDominance = this.rulesVersion >= 4 && players.length === 2;
+        this.deck = shuffle(CARDS.filter(c => !(noDominance && c.kind === 'dominance')).map(c => c.id), this.random);
         this.discardPile = [];
         this.dominancePool = [];
         this.fs = {};
@@ -119,7 +121,7 @@ export default class Game {
         this.lastError = null;
         this.peek = null;
         this.scoreParts = this.players.map(() => ({}));
-        this.players.forEach(p => this.draw(p.id, 5, true));
+        this.players.forEach(p => this.draw(p.id, this.rulesVersion >= 4 ? 3 : 5, true));
         this.log(`${this.players[this.firstSeat].name}から始めます`);
         this.nextSetup();
         this.autoAdvance();
@@ -257,6 +259,8 @@ export default class Game {
         if (!normalized) return this.fail(this.lastError ?? '今はその操作はできません');
         this.peek = null;
         this.execute(playerId, normalized);
+        // 同じ効果で本拠まで除かれたら、野戦病院は使えないので聞かない
+        if (this.rulesVersion >= 4 && this.keepClearing() < 0) this.prompts = this.prompts.filter(p => p.kind !== 'hospital');
         this.commands.push({ playerId, command: normalized });
         this.autoAdvance();
         return true;
@@ -336,7 +340,7 @@ export default class Game {
             return [...cards.map(card => ({ type: p.kind, card })), { type: p.kind, card: null }];
         }
         if (p.kind === 'hospital') {
-            const cards = hand.filter(id => matches(id, CLEARINGS[c].suit));
+            const cards = hand.filter(id => matches(id, CLEARINGS[c].suit) && id !== p.except);
             return [...cards.map(card => ({ type: 'hospital', card })), { type: 'hospital', card: null }];
         }
         return [];
@@ -677,6 +681,8 @@ export default class Game {
     }
 
     revoltOptions() {
+        // 鳥の歌は、暴動のあとに同調を広める（広めたら、その番はもう暴動できない）
+        if (this.tt.spread) return [];
         const result = [];
         this.map.forEach((m, c) => {
             const suit = CLEARINGS[c].suit;
@@ -880,7 +886,15 @@ export default class Game {
             tax: () => {
                 this.tt.usedCards.push(cmd.card);
                 this.map[cmd.clearing].warriors[f]--;
+                // 侯爵家は、自分の徴税人で除いた兵にも野戦病院を使える（払えるのは、除いた時点で持っていた札）
+                if (this.rulesVersion >= 4 && f === 'marquise') {
+                    this.hospitalQueue.push({ clearing: cmd.clearing, count: 1 });
+                    this.flushHospital();
+                }
+                const held = p.hand.length;
                 this.draw(seat, 1);
+                const hospital = this.prompts.find(x => x.kind === 'hospital');
+                if (hospital && p.hand.length > held) hospital.except = p.hand.at(-1);
                 this.log(`${p.name}が徴税人で兵を1体除き、1枚引きました`);
             },
             peek: () => {
@@ -1069,7 +1083,11 @@ export default class Game {
             this.tt.opsUsed = 0;
         }
         if (f === 'vagabond' && this.fs.vagabond.forest !== null) {
-            this.fs.vagabond.items.forEach(i => { i.damaged = false; });
+            this.fs.vagabond.items.forEach(i => {
+                // 直したアイテムは表向き（未使用）になる
+                if (this.rulesVersion >= 4 && i.damaged) i.exhausted = false;
+                i.damaged = false;
+            });
             this.log(`${p.name}が森でアイテムを直しました`);
         }
     }
@@ -1296,6 +1314,7 @@ export default class Game {
     }
 
     spread(seat, c) {
+        if (this.rulesVersion >= 4) this.tt.spread = true;
         this.paySupporters(CLEARINGS[c].suit, this.spreadCost(c));
         this.placeSympathy(seat, c, '同調の広まり');
     }
@@ -1508,6 +1527,8 @@ export default class Game {
             const others = this.players.filter(o => o.id !== seat);
             const low = Math.min(...others.map(o => o.score));
             p.coalition = others.find(o => o.score === low).id;
+            const partner = this.players[p.coalition].faction;
+            if (this.rulesVersion >= 4 && this.fs.vagabond.relations[partner] === 'hostile') this.fs.vagabond.relations[partner] = 'indifferent';
             this.log(`${p.name}が「${cardOf(id).name}」で${this.players[p.coalition].name}と連合を組みました`);
             return;
         }
@@ -1539,7 +1560,9 @@ export default class Game {
         else if (f === 'eyrie') this.takeDecreeEntry(cmd.clearing);
         else if (f === 'alliance') this.tt.opsUsed++;
         else if (f === 'vagabond') this.vbExhaust('sword');
-        this.tt.acted = true;
+        // 侯爵家の「司令の巣穴」は昼の初めの戦闘なので、そのあとも工作できる
+        const warren = f === 'marquise' && cmd.card !== null && cmd.card !== undefined;
+        if (!(this.rulesVersion >= 4 && warren)) this.tt.acted = true;
         this.startBattle(f, cmd.clearing, cmd.defender);
     }
 

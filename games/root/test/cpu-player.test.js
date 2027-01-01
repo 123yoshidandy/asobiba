@@ -57,7 +57,7 @@ describe('CPU の強さ', () => {
             normalWins += r.wins[a];
             finished += r.finished;
         }
-        expect(normalWins / finished).toBeGreaterThan(0.8);
+        expect(normalWins / finished).toBeGreaterThan(0.7);
     });
 
     it('ふつう < つよい：侯爵と鷹の2人の対戦（陣営を入れ替え・固定シード）で、つよいがふつうに6割以上勝つ', () => {

@@ -46,7 +46,7 @@ describe('オンライン対戦のゲームの定義', () => {
     it('ほかの人の手札は送らない', () => {
         const game = create();
         const view = definition.view(game, 0, {});
-        expect(view.players[0].hand).toHaveLength(5);
+        expect(view.players[0].hand).toHaveLength(3);
         expect(view.players[1].hand).toBe(null);
         expect(definition.spectatorView(game, {}).players.every(p => p.hand === null)).toBe(true);
     });

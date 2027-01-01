@@ -6,7 +6,7 @@
 // 決まりの版。保存と部屋は「設定＋操作の記録」から作り直すので、決まりを直すと途中の対局が再現できなくなる
 // 版のない記録は版1（直す前の決まり）のまま最後まで遊べるようにする。結果が変わる直しは、版で分けて足すこと
 // 3：工兵は、攻撃側の建物・トークンに打撃が届くときも使う
-export const RULES = 3;
+export const RULES = 4;
 export const isOldRules = (rules) => !(rules >= 2);
 
 export const SUITS = ['fox', 'rabbit', 'mouse'];

@@ -82,7 +82,7 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
         dominancePool: [...game.dominancePool],
         turnState: {
             actions: game.tt.actions, marchLeft: game.tt.marchLeft, recruited: game.tt.recruited, opsUsed: game.tt.opsUsed,
-            decreeCol: game.tt.decreeCol, resolved: [...game.tt.resolved], added: game.tt.added, setupBuild: game.tt.setupBuild, acted: game.tt.acted
+            decreeCol: game.tt.decreeCol, resolved: [...game.tt.resolved], added: game.tt.added, setupBuild: game.tt.setupBuild, acted: game.tt.acted, ...(game.tt.spread ? { spread: true } : {})
         },
         setupFaction: game.phase === 'setup' ? game.setupQueue[0] ?? null : null,
         prompt: prompt && prompt.seat === me ? { ...prompt } : null,
@@ -142,6 +142,7 @@ export function blockedReason(view, type) {
         if (type === 'overwork') return view.marquise.wood >= MARQUISE_WOOD ? '地図の木材が上限です' : '製材所の印に合う札がありません';
     }
     if (f === 'alliance') {
+        if (type === 'revolt' && t.spread) return '暴動は、同調を広める前にします';
         if (type === 'revolt') return '同調者のいる空き地の印に合う支持者が2枚ありません';
         if (type === 'spread') {
             const cost = SYMPATHY_COST[view.alliance.sympathy];
