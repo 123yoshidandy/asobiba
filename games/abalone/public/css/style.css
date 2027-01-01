@@ -309,3 +309,10 @@ dialog h2:focus-visible { outline: none; }
     .score .pip { width: 10px; height: 10px; }
     .bottom:has(> .end-btn:not([hidden])) .score .pip { display: none; }
 }
+
+/* よくある縦長の画面（390x844）：終局のボタンが出ている間は、下の欄の丸を小さくして名前を読めるようにする */
+@media (min-width: 361px) and (max-width: 430px) and (orientation: portrait) {
+    .bottom:has(> .end-btn:not([hidden])) .panel { gap: 5px; padding: 0 6px; }
+    .bottom:has(> .end-btn:not([hidden])) .score { gap: 2px; }
+    .bottom:has(> .end-btn:not([hidden])) .score .pip { width: 10px; height: 10px; }
+}
