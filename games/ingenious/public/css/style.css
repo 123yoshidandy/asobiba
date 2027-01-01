@@ -418,3 +418,10 @@ dialog h2:focus-visible { outline: none; }
     #screen-game > .bar .icon-btn { width: 44px; height: 44px; }
     #screen-game .bar .status { order: 10; flex: 1 1 100%; height: 18px; justify-content: center; padding: 0; }
 }
+
+/* 小さい縦画面（320x568）：帯のボタンを詰めて、案内を1行で読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .bar { gap: 2px; }
+    .bar .icon-btn { width: 32px; padding: 0; }
+    .status { gap: 4px; padding-left: 0; font-size: 13px; }
+}
