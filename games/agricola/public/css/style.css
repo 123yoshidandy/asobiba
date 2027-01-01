@@ -413,3 +413,16 @@ dialog h2:focus-visible { outline: none; }
 @media (orientation: landscape) and (max-height: 520px) {
     #screen-game > .fs-card.fs-float { position: static; width: auto; margin: 0 6px; }
 }
+
+/* 高さの低い横持ち（340px 以下）：持ち物の数は折り返し、行動の場と相手の一覧は入りきらない分を欄の中で送る */
+@media (orientation: landscape) and (max-height: 340px) {
+    #screen-game:not([hidden]) { grid-template-rows: auto auto auto minmax(96px, 1fr) auto auto; }
+    #screen-game > * { min-width: 0; }
+    .board { grid-auto-rows: minmax(44px, 56px); align-content: safe center; overflow-y: auto; touch-action: pan-y; }
+    .sp-name { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: center; }
+    .players { max-height: 64px; overflow-y: auto; touch-action: pan-y; }
+    .players .pl, .players:has(.pl:nth-child(4)) .pl { flex: none; height: auto; min-height: 30px; }
+    .pl-stats { flex-wrap: wrap; justify-content: flex-start; column-gap: 4px; }
+    .me-row { flex-wrap: wrap; height: auto; min-height: 30px; row-gap: 0; column-gap: 5px; }
+    .farm.mine { height: auto; min-height: 0; }
+}
