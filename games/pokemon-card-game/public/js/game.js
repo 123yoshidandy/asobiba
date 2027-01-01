@@ -1610,6 +1610,8 @@ export default class Game {
     }
 
     // プレイヤーにかかる効果（次の相手の番、グッズを使えない、など）。extra.hooks があれば、効果の間フックとして働く
+    //   hooks はあとから、CPU の先読みの写しの上でも呼ばれる。盤面は引数の g を使い、外で抱えたポケモンやプレイヤーは
+    //   g.local(それ) を通して比べる・変える（そのまま使うと、写しで働かないか、本物が変わる）
     addPlayerEffect(player, kind, untilTurn, extra = {}) {
         player.effects.push({ kind, untilTurn, ...extra });
         if (kind === 'itemLock') this.log(`次の番、${player.name}はグッズを使えない`);

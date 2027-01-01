@@ -159,14 +159,14 @@ function lastingEffect(ctx, pokemon, kind, makeHooks) {
     const { game } = ctx;
     const until = game.turn + 1;
     game.addEffect(pokemon, kind, until);
-    const active = g => g.hasEffect(pokemon, kind) && Boolean(g.ownerOf(pokemon));
+    const active = g => g.hasEffect(g.local(pokemon), kind) && Boolean(g.ownerOf(g.local(pokemon)));
     game.addPlayerEffect(ctx.player, kind, until, { hooks: makeHooks(active, until) });
 }
 
 // 次の相手の番、このポケモンが受けるワザのダメージを止める（attackerTest がワザを使うポケモンを見て true なら）
 function preventDamageFrom(kind, attackerTest) {
     return ctx => lastingEffect(ctx, ctx.attacker, kind, active => ({
-        preventDamage: (game, source, actx, target) => target === ctx.attacker && active(game) && !actx.ignoreEffects
+        preventDamage: (game, source, actx, target) => target === game.local(ctx.attacker) && active(game) && !actx.ignoreEffects
             && game.ownerOf(target) !== actx.player && attackerTest(game, actx.attacker)
     }));
 }
@@ -178,9 +178,9 @@ function discardAtNextTurnEnd(ctx) {
     lastingEffect(ctx, defender, 'discardAtTurnEnd', (active, until) => ({
         onTurnEnd: game => {
             if (game.turn !== until || !active(game)) return;
-            const owner = game.ownerOf(defender);
-            game.log(`${game.topCard(defender).name}と、ついているすべてのカードをトラッシュした`);
-            game.removeFromPlay(owner, defender);
+            const pokemon = game.local(defender);
+            game.log(`${game.topCard(pokemon).name}と、ついているすべてのカードをトラッシュした`);
+            game.removeFromPlay(game.ownerOf(pokemon), pokemon);
         }
     }));
 }
@@ -262,8 +262,8 @@ function counterOnAttach(amount) {
         if (!canAffect(ctx, defender)) return;
         lastingEffect(ctx, defender, 'counterOnAttach', active => ({
             onAttachEnergy: (game, source, player, pokemon) => {
-                if (pokemon !== defender || !active(game)) return;
-                game.putDamage(defender, amount);
+                if (pokemon !== game.local(defender) || !active(game)) return;
+                game.putDamage(pokemon, amount);
                 game.runNext(() => game.checkKnockouts());
             }
         }));
@@ -982,7 +982,7 @@ export const ATTACK_OVERRIDES = {
             if (!canAffect(ctx, defender)) return;
             lastingEffect(ctx, defender, 'inkSpray', active => ({
                 beforeAttack: (game, source, actx) => {
-                    if (actx.attacker !== defender || !active(game)) return;
+                    if (actx.attacker !== game.local(defender) || !active(game)) return;
                     const heads = flipCoins(game, 2);
                     if (heads < 2) fail(actx);
                 }
@@ -1188,7 +1188,7 @@ export const ATTACK_OVERRIDES = {
     'エアームド/スチールカッター': handCardsTimes({ per: 40, max: 2, filter: card => isBasicEnergy(card, 'metal'), title: 'トラッシュする基本鋼エネルギーを2枚まで選ぶ（1枚につき40ダメージ）' }),
     'ドータクン/メタルブロック': {
         after: ctx => lastingEffect(ctx, ctx.attacker, 'metalBlock', active => ({
-            damageTaken: (game, source, actx, target) => (target === ctx.attacker && active(game) && !actx.ignoreEffects
+            damageTaken: (game, source, actx, target) => (target === game.local(ctx.attacker) && active(game) && !actx.ignoreEffects
                 && game.ownerOf(target) !== actx.player && game.topCard(actx.attacker).stage > 0 ? -100 : 0)
         }))
     },
@@ -1714,7 +1714,7 @@ export const ATTACK_OVERRIDES = {
     'ザマゼンタ/ストロングバッシュ': {
         after: ctx => lastingEffect(ctx, ctx.attacker, 'strongBash', active => ({
             onDamaged: (game, source, actx, target, damage) => {
-                if (target !== ctx.attacker || !active(game) || !actx.attacker || !game.ownerOf(actx.attacker)) return;
+                if (target !== game.local(ctx.attacker) || !active(game) || !actx.attacker || !game.ownerOf(actx.attacker)) return;
                 game.putDamage(actx.attacker, damage);
             }
         }))

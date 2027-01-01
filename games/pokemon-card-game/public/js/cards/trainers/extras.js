@@ -240,8 +240,8 @@ export const TRAINER_EFFECTS = {
                 const fromEx = (g, ctx) => isPokemonEx(g.topCard(ctx.attacker));
                 game.addPlayerEffect(player, 'acerola', game.turn + 1, {
                     hooks: {
-                        preventDamage: (g, source, ctx, target) => target === chosen && fromEx(g, ctx),
-                        preventEffects: (g, source, ctx, target) => target === chosen && fromEx(g, ctx)
+                        preventDamage: (g, source, ctx, target) => target === g.local(chosen) && fromEx(g, ctx),
+                        preventEffects: (g, source, ctx, target) => target === g.local(chosen) && fromEx(g, ctx)
                     }
                 });
             }

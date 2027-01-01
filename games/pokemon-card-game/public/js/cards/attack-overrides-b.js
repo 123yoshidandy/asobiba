@@ -315,8 +315,9 @@ function atEndOfOpponentTurn(ctx, pokemon, kind, run) {
     game.addPlayerEffect(ctx.player, kind, turn, {
         hooks: {
             onTurnEnd: g => {
-                if (g.turn !== turn || !g.ownerOf(pokemon) || !g.hasEffect(pokemon, kind)) return;
-                run(g, pokemon);
+                const current = g.local(pokemon);
+                if (g.turn !== turn || !g.ownerOf(current) || !g.hasEffect(current, kind)) return;
+                run(g, current);
             }
         }
     });
@@ -326,7 +327,7 @@ function atEndOfOpponentTurn(ctx, pokemon, kind, run) {
 function markedHooks(ctx, pokemon, kind, untilTurn, hooks) {
     const { game } = ctx;
     game.addEffect(pokemon, kind, untilTurn);
-    const live = g => Boolean(g.ownerOf(pokemon)) && g.hasEffect(pokemon, kind);
+    const live = g => Boolean(g.ownerOf(g.local(pokemon))) && g.hasEffect(g.local(pokemon), kind);
     const wrapped = Object.fromEntries(Object.entries(hooks).map(([name, fn]) => [name, (g, source, ...args) => (live(g) ? fn(g, source, ...args) : undefined)]));
     game.addPlayerEffect(ctx.player, kind, untilTurn, { hooks: wrapped });
 }
@@ -956,7 +957,7 @@ export const ATTACK_OVERRIDES = {
             if (!canAffect(ctx, defender)) return;
             const turn = game.turn + 2;
             markedHooks(ctx, defender, 'extraPollen', turn, {
-                prizeModifier: (g, source, pokemon) => (pokemon === defender && g.turn === turn ? 2 : 0)
+                prizeModifier: (g, source, pokemon) => (pokemon === g.local(defender) && g.turn === turn ? 2 : 0)
             });
         }
     },
@@ -1078,8 +1079,8 @@ export const ATTACK_OVERRIDES = {
             const { game, defender } = ctx;
             if (!canAffect(ctx, defender)) return;
             markedHooks(ctx, defender, 'drumAttack', game.turn + 1, {
-                attackCost: (g, source, pokemon, attack, cost) => (pokemon === defender ? [...cost, 'colorless'] : undefined),
-                retreatCost: (g, source, pokemon) => (pokemon === defender ? 1 : 0)
+                attackCost: (g, source, pokemon, attack, cost) => (pokemon === g.local(defender) ? [...cost, 'colorless'] : undefined),
+                retreatCost: (g, source, pokemon) => (pokemon === g.local(defender) ? 1 : 0)
             });
         }
     },
@@ -1282,7 +1283,7 @@ export const ATTACK_OVERRIDES = {
             const turn = game.turn + 1;
             markedHooks(ctx, defender, 'daydream', turn, {
                 onAttachEnergy: (g, source, who, pokemon) => {
-                    if (g.turn !== turn || who !== opponent || pokemon !== defender) return;
+                    if (g.turn !== turn || who !== g.local(opponent) || pokemon !== g.local(defender)) return;
                     g.log('はくちゅうむの効果で、番が終わる');
                     g.endTurnByEffect(who);
                 }
@@ -1590,7 +1591,7 @@ export const ATTACK_OVERRIDES = {
         after: ctx => {
             const { game, attacker } = ctx;
             markedHooks(ctx, attacker, 'crownOpal', game.turn + 1, {
-                preventDamage: (g, source, attackCtx, target) => target === attacker && !attackCtx.ignoreEffects
+                preventDamage: (g, source, attackCtx, target) => target === g.local(attacker) && !attackCtx.ignoreEffects
                     && g.topCard(attackCtx.attacker).stage === 0 && !g.typesOf(attackCtx.attacker).includes('colorless')
             });
         }
@@ -1886,7 +1887,7 @@ export const ATTACK_OVERRIDES = {
             const { game, defender } = ctx;
             if (!canAffect(ctx, defender)) return;
             markedHooks(ctx, defender, 'weaknessGrip', game.turn + 2, {
-                weaknessOverride: (g, source, pokemon) => (pokemon === defender ? 'colorless' : undefined)
+                weaknessOverride: (g, source, pokemon) => (pokemon === g.local(defender) ? 'colorless' : undefined)
             });
         }
     },

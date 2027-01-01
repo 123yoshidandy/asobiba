@@ -163,9 +163,10 @@ function afterOwnAttackDiscard({ applies, then }) {
                 watch,
                 hooks: {
                     onTurnEnd: (g, effectSource) => {
-                        if (watch.done || !effectSource.player.discard.includes(watch.inst)) return;
-                        watch.done = true; // 1回だけ働く
-                        then(g, effectSource.player, watch.inst, watch.pokemon);
+                        const current = g.local(watch);
+                        if (current.done || !effectSource.player.discard.includes(current.inst)) return;
+                        current.done = true; // 1回だけ働く
+                        then(g, effectSource.player, current.inst, current.pokemon);
                     }
                 }
             });

@@ -155,7 +155,7 @@ export const ATTACK_OVERRIDES = {
             const { game, player, attacker } = ctx;
             game.addPlayerEffect(player, 'protectCode', game.turn + 1, {
                 hooks: {
-                    preventDamage: (g, source, attack, target) => player.active === attacker && g.ownerOf(target) === player
+                    preventDamage: (g, source, attack, target) => g.local(player).active === g.local(attacker) && g.ownerOf(target) === g.local(player)
                         && Boolean(g.topCard(target).future) && isPokemonEx(g.topCard(attack.attacker))
                 }
             });

@@ -104,7 +104,7 @@ function attachFromHand(ctx, filter, max, title) {
 export function extraPrizesOnKnockout(ctx, target, extra) {
     if (!target || target.damage < ctx.game.maxHp(target)) return;
     ctx.game.addPlayerEffect(ctx.player, 'knockoutPrizes', ctx.game.turn, {
-        hooks: { prizeModifier: (g, source, pokemon, player, { byAttack }) => (byAttack && pokemon === target && g.currentAttack === ctx ? extra : 0) }
+        hooks: { prizeModifier: (g, source, pokemon, player, { byAttack }) => (byAttack && pokemon === g.local(target) && g.currentAttack === g.local(ctx) ? extra : 0) }
     });
 }
 
