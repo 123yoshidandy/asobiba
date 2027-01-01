@@ -519,3 +519,11 @@ dialog h2:focus-visible { outline: none; }
     .end-box .end-actions { flex: 1; gap: 6px; margin: 0; }
     .end-box .end-actions .btn { flex: 1 1 0; height: 54px; font-size: 14px; }
 }
+
+/* 高さの低い横持ち：人の欄は番号と名前を1段目、状況を2段目の全幅に出す */
+@media (orientation: landscape) and (max-height: 400px) {
+    .pchip { grid-template-columns: 14px minmax(0, 1fr); grid-template-areas: "dot name" "state state"; column-gap: 3px; padding: 4px 3px; }
+    .p-dot { width: 14px; height: 14px; border-width: 1px; font-size: 11px; }
+    .p-state { text-align: center; }
+    .round-info { white-space: nowrap; padding-left: 8px; padding-right: 8px; }
+}
