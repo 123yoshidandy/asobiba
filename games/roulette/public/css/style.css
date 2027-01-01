@@ -467,3 +467,10 @@ dialog h2:focus-visible { outline: none; }
     .seat { flex: 1 1 0; padding: 3px 2px; }
     .s-chips { gap: 2px; font-size: 13px; }
 }
+
+/* 小さい縦画面（320x568）：帯のボタンを詰めて、案内を読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar { gap: 1px; }
+    .topbar .icon-btn { width: 32px; padding: 0; }
+    .turn-info { margin: 0; padding-left: 0; padding-right: 0; font-size: 11px; line-height: 1.2; white-space: normal; }
+}
