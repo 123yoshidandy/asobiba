@@ -600,13 +600,17 @@ function numbersArmed(view) {
     return null;
 }
 
-// 同じものを2回押したら true。1回目は表示を変えるだけ
-function pressedTwice(key) {
+const CONFIRM_GUARD_MS = 450; // 確かめに替わった直後の、指やマウスの押し直しは受け付けない（キーボードと読み上げは通す）
+
+// 同じものを2回押したら true。1回目は表示を変えるだけ。detail は click の値で、宣言は急ぐので渡さない
+function pressedTwice(key, detail = 0) {
     if (app.armed === key) {
+        if (detail > 0 && performance.now() < app.armGuardUntil) return false;
         app.armed = null;
         return true;
     }
     app.armed = key;
+    app.armGuardUntil = performance.now() + CONFIRM_GUARD_MS;
     renderControls(app.view);
     return false;
 }
@@ -948,10 +952,10 @@ function init() {
             case 'close-result': $('#result-dialog').close(); break;
             case 'undo': trialUndo(); break;
             case 'reset': trialReset(); break;
-            case 'giveup': if (pressedTwice(armKey('giveup'))) controller?.send({ type: 'giveup' }); break;
+            case 'giveup': if (pressedTwice(armKey('giveup'), event.detail)) controller?.send({ type: 'giveup' }); break;
             case 'next': controller?.send({ type: 'next' }); break;
             case 'pass':
-                if (app.view?.players[app.view.viewer]?.bid || pressedTwice(armKey('pass'))) controller?.send({ type: 'pass' });
+                if (app.view?.players[app.view.viewer]?.bid || pressedTwice(armKey('pass'), event.detail)) controller?.send({ type: 'pass' });
                 break;
             case 'declare': {
                 // 急ぐ場面なので2回目はすぐ受ける。試して見つけた手数は1回でよい
@@ -964,7 +968,7 @@ function init() {
             case 'use-found':
                 if (app.found) controller?.send({ type: 'demo', moves: app.found.moves.map(move => [...move]) });
                 break;
-            case 'concede': if (pressedTwice(armKey('concede'))) controller?.send({ type: 'demo', moves: [] }); break;
+            case 'concede': if (pressedTwice(armKey('concede'), event.detail)) controller?.send({ type: 'demo', moves: [] }); break;
             case 'replay': {
                 const record = LocalGameController.loadRecord();
                 if (record) beginGame(new ReplayController(record, { onUpdate: () => update() }));
