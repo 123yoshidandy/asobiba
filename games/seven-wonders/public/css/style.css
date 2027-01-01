@@ -317,3 +317,12 @@ button.link { border: none; background: none; color: var(--muted); text-decorati
 
 /* 読み上げだけに使う欄 */
 .sr-only { position: fixed; left: 0; top: 0; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* 幅320の手札：効果と札が1行に入らないときは、札を下の段へ送り、その行だけ高くする（短い効果の札は44pxのまま） */
+@media (orientation: portrait) and (max-width: 360px) {
+    .hand .hand-card { height: auto; min-height: 44px; padding-top: 2px; padding-bottom: 2px; line-height: 1.2; }
+    .hand .hc-bottom { flex-wrap: wrap; row-gap: 1px; }
+    .hand .hc-effect { flex: 1 1 auto; flex-wrap: wrap; column-gap: 3px; overflow: visible; }
+    .hand .hc-effect .tx { white-space: normal; }
+    .hand .st { margin-left: auto; padding-top: 0; padding-bottom: 0; }
+}
