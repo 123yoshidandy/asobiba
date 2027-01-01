@@ -138,6 +138,7 @@ export default class Game {
         if (this.phase === 'end') return this.fail('ゲームは終わっています');
         if (!this.actors().includes(playerId)) return this.fail('あなたの手番ではありません');
         if (!command || typeof command !== 'object') return this.fail('操作が正しくありません');
+        if (!Object.hasOwn(COMMAND_FIELDS, command.type)) return this.fail('今はその操作はできません');
         const handler = {
             action: { take: this.take, buy: this.buy, redesign: this.redesign, end: this.endActions },
             place: { place: this.place },

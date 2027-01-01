@@ -234,3 +234,11 @@ describe('終わり', () => {
         expect(snapshot(game)).toBe(before);
     });
 });
+
+describe('操作の種類', () => {
+    it('Object が持つ名前は、例外にせず断る', () => {
+        const game = makeGame();
+        const seat = game.actors()[0];
+        ['toString', 'constructor', '__proto__'].forEach(type => expect(game.applyCommand(seat, { type })).toBe(false));
+    });
+});
