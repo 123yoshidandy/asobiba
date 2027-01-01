@@ -57,6 +57,12 @@ const CSS = `
 .kls.side svg { grid-column: 1; grid-row: 1 / span 2; }
 .kls.side > :not(svg) { grid-column: 2; }
 .kls.side .kls-pad .row:first-child { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* 高さの低い横持ち（568x320）：「メモ」「消す」を数字の右の列に置き、説明と数字が右の列の高さに収まるようにする */
+@media (orientation: landscape) and (max-height: 340px) {
+    .kls.side .kls-pad { display: grid; grid-template-columns: minmax(0, 3fr) minmax(44px, 1fr); }
+    .kls.side .kls-pad .row:last-child { flex-direction: column; }
+    .kls.side .kls-note { min-height: 0; font-size: 11px; }
+}
 `;
 
 const PAD_GAP = 6;
