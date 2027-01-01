@@ -100,6 +100,16 @@ function pointValue(counts) {
     return counts[S.FOUR] * VALUE.FOUR + counts[S.OPEN3] * VALUE.OPEN3 + counts[S.THREE] * 150 + counts[S.OPEN2] * 120 + counts[S.TWO] * 15 + 1;
 }
 
+// 4方向の形の組（3ビットずつ）ごとの、点の値と、黒の禁じ手を確かめる必要があるか（形の表と同じで、対局によらない）
+const POINT_TABLE = new Float64Array(8 ** 4);
+const FOUL_TABLE = new Uint8Array(8 ** 4);
+for (let key = 0; key < POINT_TABLE.length; key++) {
+    const counts = [0, 0, 0, 0, 0, 0, 0, 0];
+    for (let d = 0; d < 4; d++) counts[(key >> (d * 3)) & 7]++;
+    POINT_TABLE[key] = pointValue(counts);
+    FOUL_TABLE[key] = counts[S.OPEN3] + counts[S.FOUR] + counts[S.OPEN4] + counts[S.FIVE] >= 2 || counts[S.OPEN4] || counts[S.FIVE] ? 1 : 0;
+}
+
 // ---- 盤（探索用） ----
 
 // 盤の大きさごとの下ごしらえ：点ごと・方向ごとの前後8マスの番号（盤の外は -1）、5マスの枠、点が入る枠
@@ -168,9 +178,6 @@ function prepare(size, wrap = false) {
     PREP.set(key, prep);
     return prep;
 }
-
-// 形の数を数える作業用（使い回す）
-const COUNTS = new Int8Array(8);
 
 // 5マスの枠の値（同じ色だけが k 個入った枠）
 const WINDOW_VALUE = [0, 2, 14, 90, 650, 50000];
@@ -316,20 +323,23 @@ export class Position {
         }) ?? -1;
     }
 
-    // sq に color を置いたときの値（4方向の形をまとめる）
-    value(sq, color) {
-        const counts = COUNTS.fill(0);
-        for (let d = 0; d < 4; d++) counts[this.shape(sq, color, d)]++;
-        if (this.renju && color === BLACK && this.foulAt(sq, counts)) return 0;
-        return pointValue(counts);
+    // sq に color を置いたときの、4方向の形の組
+    shapes(sq, color) {
+        if (this.caro) return this.shape(sq, color, 0) | (this.shape(sq, color, 1) << 3) | (this.shape(sq, color, 2) << 6) | (this.shape(sq, color, 3) << 9);
+        const codes = this.codes[color];
+        const s = sq * 4;
+        return SHAPE_TABLE[codes[s]] | (SHAPE_TABLE[codes[s + 1]] << 3) | (SHAPE_TABLE[codes[s + 2]] << 6) | (SHAPE_TABLE[codes[s + 3]] << 9);
     }
 
-    // 黒の禁じ手か。形の表で、できる見込みがあるときだけ正しく調べる
-    foulAt(sq, counts = null) {
-        if (counts) {
-            const strong = counts[S.OPEN3] + counts[S.FOUR] + counts[S.OPEN4] + counts[S.FIVE];
-            if (strong < 2 && !counts[S.OPEN4] && !counts[S.FIVE]) return false;
-        }
+    // sq に color を置いたときの値（4方向の形をまとめる）
+    value(sq, color) {
+        const key = this.shapes(sq, color);
+        if (this.renju && color === BLACK && FOUL_TABLE[key] && renjuFoul(this.board, this.size, sq) !== null) return 0;
+        return POINT_TABLE[key];
+    }
+
+    // 黒の禁じ手か
+    foulAt(sq) {
         return renjuFoul(this.board, this.size, sq) !== null;
     }
 
@@ -387,6 +397,9 @@ export class Position {
 
 // ---- VCF（四の連続で勝つ筋） ----
 
+// 4方向のどれかが四以上（FOUR・OPEN4・FIVE は 5 以上の番号）
+const hasFour = (key) => (key & 7) >= S.FOUR || ((key >> 3) & 7) >= S.FOUR || ((key >> 6) & 7) >= S.FOUR || (key >> 9) >= S.FOUR;
+
 // color が四を続けて勝てるなら、その手順（color の手と相手の止めを交互に）を返す。なければ null
 // 前提：相手に五の点（四）がない。nodes は読む手の上限（{ left }）
 export function findVcf(pos, color, depth, budget = { left: 4000 }) {
@@ -394,21 +407,13 @@ export function findVcf(pos, color, depth, budget = { left: 4000 }) {
     const other = 3 - color;
     const fours = [];
     for (const sq of pos.candidates()) {
-        let four = false;
-        let win = false;
-        const counts = COUNTS.fill(0);
-        for (let d = 0; d < 4; d++) {
-            const s = pos.shape(sq, color, d);
-            counts[s]++;
-            if (s >= S.FOUR) four = true;
-        }
-        if (!four) continue;
+        const key = pos.shapes(sq, color);
+        if (!hasFour(key)) continue;
         const black = pos.renju && color === BLACK;
-        if (black && pos.foulAt(sq, counts)) continue;
-        const value = pointValue(counts);
+        if (black && FOUL_TABLE[key] && pos.foulAt(sq)) continue;
+        const value = POINT_TABLE[key];
         // 連珠の黒は、長連になる側の点は五にできないので、活四に見えても止め方を調べる
-        if (value >= VALUE.WIN && (!black || value >= VALUE.FIVE)) win = true;
-        if (win) return [sq];
+        if (value >= VALUE.WIN && (!black || value >= VALUE.FIVE)) return [sq];
         fours.push({ sq, value });
     }
     fours.sort((a, b) => b.value - a.value);
@@ -466,23 +471,77 @@ function order(info, width, forced) {
     return list.slice(0, width).map(m => m.sq);
 }
 
+// 節で使う、scan の軽い版。候補の一覧は作らず、値のよい順に width 個だけを info.top に残す（width が 0 なら残さない）
+// 五の点があれば、そこで打ち切って null。並びは order と同じ（値が同じなら番号の小さい順）
+function survey(pos, color, width) {
+    if (pos.gravity || pos.stones === 0) {
+        const info = pos.scan(color);
+        if (info.wins.length) return null;
+        info.count = info.moves.length;
+        info.top = width ? order(info, width, null) : null;
+        return info;
+    }
+    const other = 3 - color;
+    const { board, nearCount } = pos;
+    const threats = [];
+    const top = [];
+    const keys = [];
+    let count = 0;
+    let bestAttack = 0;
+    let bestDefense = 0;
+    for (let sq = 0; sq < board.length; sq++) {
+        if (board[sq] !== EMPTY || nearCount[sq] <= 0) continue;
+        const attack = pos.value(sq, color);
+        const defense = pos.value(sq, other);
+        if (attack === 0 && pos.renju && color === BLACK) {
+            if (defense >= VALUE.FIVE) threats.push(sq);
+            continue;
+        }
+        if (attack >= VALUE.FIVE) return null;
+        if (defense >= VALUE.FIVE) threats.push(sq);
+        if (attack > bestAttack) bestAttack = attack;
+        if (defense > bestDefense) bestDefense = defense;
+        count++;
+        if (!width) continue;
+        const key = attack * 1.1 + defense;
+        let i = top.length;
+        if (i === width) {
+            if (key <= keys[i - 1]) continue;
+            i--;
+        }
+        while (i > 0 && keys[i - 1] < key) {
+            keys[i] = keys[i - 1];
+            top[i] = top[i - 1];
+            i--;
+        }
+        keys[i] = key;
+        top[i] = sq;
+    }
+    if (pos.caro && threats.length > 1) {
+        const stop = pos.stopper(threats, other);
+        if (stop >= 0) threats.splice(0, threats.length, stop);
+    }
+    return { count, top, threats, bestAttack, bestDefense };
+}
+
 function negamax(pos, color, depth, alpha, beta, ply, ctx) {
     ctx.nodes++;
-    const info = pos.scan(color);
-    if (info.wins.length) return WIN_SCORE - ply;
+    const width = ctx.widths[Math.min(ply, ctx.widths.length - 1)];
+    // 読み切る葉では、候補を並べない
+    const info = survey(pos, color, depth > 0 && ply < MAX_PLY ? width : 0);
+    if (!info) return WIN_SCORE - ply;
     if (info.threats.length >= 2) {
         // 相手の五の点が2つ：止めきれない（同じ点で止まる形もまれにあるが、負けとみる）
         return -(WIN_SCORE - ply - 1);
     }
-    if (info.moves.length === 0) return 0;
+    if (info.count === 0) return 0;
     // 連珠：黒が止める点が禁じ手なら、止められない
     if (pos.renju && color === BLACK && info.threats.length === 1 && pos.foulAt(info.threats[0])) return -(WIN_SCORE - ply - 1);
     const forced = info.threats.length === 1 ? [info.threats[0]] : null;
     if (!forced && !pos.gravity && info.bestAttack >= VALUE.WIN) return WIN_SCORE - ply - 2;
     if ((depth <= 0 && !forced) || ply >= MAX_PLY || ctx.nodes >= ctx.maxNodes || ctx.timeUp()) return evaluate(pos, color, info);
-    const width = ctx.widths[Math.min(ply, ctx.widths.length - 1)];
     let best = -Infinity;
-    for (const sq of order(info, width, forced)) {
+    for (const sq of forced ?? info.top) {
         pos.place(sq, color);
         // 止めるしかない手は、読みの手数に数えない
         const value = -negamax(pos, 3 - color, forced ? depth : depth - 1, -beta, -alpha, ply + 1, ctx);
