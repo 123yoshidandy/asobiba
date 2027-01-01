@@ -410,3 +410,10 @@ dialog h2:focus-visible { outline: none; }
     .plant, .mine .plant { height: 46px; }
     .plant .cities { top: 17px; line-height: 12px; }
 }
+
+/* 背の低い横持ち：自分の発電所の札を少し大きくして、都市の数・持っている資源・燃料の数が重ならないようにする */
+@media (orientation: landscape) and (max-height: 430px) {
+    .mine .plant { width: 40px; height: 48px; }
+    .mine .plant .num { font-size: 14px; }
+    .mine .plant .stored { top: 17px; line-height: 12px; }
+}
