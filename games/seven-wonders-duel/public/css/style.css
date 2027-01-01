@@ -719,3 +719,11 @@ dialog h2:focus-visible { outline: none; }
     .bar > #home { margin-right: auto; }
     .bar > .board-info { order: 1; flex: 1 1 100%; justify-content: center; }
 }
+
+/* 横向き：上の帯の進歩のしるしを指で押せる大きさにし、下の知らせは折り返して切れないようにする */
+@media (orientation: landscape) and (max-height: 520px) {
+    .board-tokens { gap: 2px; }
+    .board-tokens .tok-btn { width: 34px; height: 36px; place-content: center; }
+    .board-info .token { width: 28px; height: 28px; --ico: 18px; }
+    .status .last, .status .last span { white-space: normal; overflow-wrap: anywhere; }
+}
