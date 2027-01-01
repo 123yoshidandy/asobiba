@@ -381,3 +381,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     .toast { left: auto; right: 8px; bottom: 112px; transform: none; max-width: 40vw; }
     .toast.show { transform: none; }
 }
+/* 横向き：お知らせは右の列の下の空き（ボタンの上）に出す。仲間が3人以上で空きが足りないときは、建物の上に重ねる（ボタンは隠さない） */
+@media (orientation: landscape) and (max-height: 500px) {
+    .game .news { top: auto; bottom: 98px; }
+    .game:has(.team > :nth-child(3)) .news { left: 50%; top: 4px; bottom: auto; transform: translateX(-50%); max-width: 90%; }
+}
