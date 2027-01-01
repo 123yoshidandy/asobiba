@@ -474,3 +474,12 @@ dialog h2:focus-visible { outline: none; }
     .actions .stepper { flex: none; }
     .actions .step-btn { width: 32px; }
 }
+
+/* 小さい縦画面（320x568）：帯のボタンを詰めて、案内を1行で読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar { gap: 2px; }
+    .topbar .icon-btn { width: 32px; padding: 0; }
+    .phase-info { gap: 3px; padding-left: 4px; padding-right: 4px; font-size: 12px; }
+    .phase-info b { font-size: 14px; }
+    .phase-info .of { font-size: 11px; }
+}
