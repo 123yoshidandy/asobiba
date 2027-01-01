@@ -141,3 +141,12 @@ dialog h2:focus-visible { outline: none; }
 .pic-panel { display: flex; flex: none; align-items: center; justify-content: center; max-width: 100%; border-radius: 8px; overflow: hidden; line-height: 0; }
 .pic-cap { flex: 1 1 100%; font-size: 13px; line-height: 1.7; }
 .pic-canvas { display: block; max-width: 100%; height: auto; }
+
+/* 低い横画面（568x320 など）では、球種を左の欄に2×2で並べ、球場を縮められるようにする */
+@media (orientation: landscape) and (max-height: 340px) {
+    .topbar { width: 150px; padding: 6px 2px; }
+    .topbar .icon-btn { width: 44px; height: 44px; }
+    .field { min-width: 0; }
+    .controls:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; align-self: stretch; width: 124px; margin: 0; padding: 8px 4px 8px 8px; }
+    .controls > button { min-width: 44px; padding: 0 2px; white-space: nowrap; }
+}
