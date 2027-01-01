@@ -392,3 +392,22 @@ dialog h2:focus-visible { outline: none; }
     #screen-game .hand { flex: 1 1 100%; height: 56px; justify-content: center; }
     #screen-game .act { min-height: 40px; }
 }
+
+/* 高さの低い横持ち（568x320）：右の列を手札6枚（44px幅）が並ぶ276pxにし、番と袋の行は上のボタンの下に置く。4人でも収まる */
+@media (orientation: landscape) and (max-height: 340px) {
+    #screen-game:not([hidden]) { grid-template-columns: minmax(0, 1fr) 276px; gap: 3px 4px; padding: 3px; }
+    #screen-game > :not(.board-wrap) { min-width: 0; }
+    #screen-game > .bar { flex-wrap: wrap; height: auto; justify-content: space-between; gap: 0; }
+    #screen-game > .bar .icon-btn { width: 44px; height: 44px; }
+    #screen-game .bar .status { order: 10; flex: 1 1 100%; height: 18px; justify-content: center; padding: 0; }
+    #screen-game > .scores { gap: 2px; }
+    #screen-game .score-row { height: 22px; }
+    #screen-game > .note { height: auto; min-height: 20px; }
+    #screen-game .note .end-actions .btn { height: 44px; margin: 0; }
+    #screen-game .hand { gap: 2px; }
+    #screen-game .tile-btn { width: 44px; height: 64px; }
+    .tile-btn::after { inset: 0 -1px; }
+    #screen-game .act { min-height: 44px; }
+    #screen-game .act > * { min-height: 44px; }
+    #screen-game .act .icon-btn { width: 44px; height: 44px; }
+}
