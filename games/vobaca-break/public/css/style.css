@@ -452,7 +452,8 @@ dialog h2:focus-visible { outline: none; }
     .hand .card:not(.event):not(:has(> .art.ready)) .k-pos { top: 21px; left: 2px; right: auto; line-height: 13px; }
     .hand .card:not(.event):not(:has(> .art.ready)) .k-fill { flex-direction: row; justify-content: flex-end; margin-right: -2px; }
     .hand .card:not(.event):not(:has(> .art.ready)) .k-motif { display: none; }
-    .hand .card:not(.event):not(:has(> .art.ready)) .k-school { padding: 0 1px; }
+    /* 学校は札の色で分かる。名前の下に位置の字を出す手札と、行の多いイベントの札では、学校名を出さない */
+    .hand .card:not(:has(> .art.ready)) .k-school, .card.event:not(:has(> .art.ready)) .k-school { display: none; }
 }
 
 /* 高さの低い横持ち（568x320）：下の説明とボタンが出ていても、自分の段の数字まで見えるように、段の間と高さを詰める */
