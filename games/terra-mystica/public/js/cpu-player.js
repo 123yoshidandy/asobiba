@@ -129,7 +129,7 @@ export function chooseCpuCommands(game, seat, profile = PROFILES.normal) {
     case 'town': return [{ type: 'town', id: (profile.evalChoice && pickByEval(game, seat, profile, Object.keys(TOWN_TILES).map(id => ({ type: 'town', id }))))?.id ?? chooseTown(game, seat) }];
     case 'leech': return [{ type: 'leech', accept: chooseLeech(game, seat, w) }];
     case 'cultist': return [(profile.evalChoice && pickByEval(game, seat, profile, CULTS.map(track => ({ type: 'cultist', track })))) || { type: 'cultist', track: bestCultTrack(game, seat, 1) }];
-    case 'darklings': return [{ type: 'darklings', n: Math.min(3, game.players[seat].res.W) }];
+    case 'darklings': return [{ type: 'darklings', n: Math.min(3, game.players[seat].res.W, game.maxPriests(seat) - game.players[seat].res.P) }];
     case 'spades': return chooseSpades(game, seat, w);
     case 'action': return chooseAction(game, seat, profile, random);
     default: return [];
@@ -316,7 +316,7 @@ function chooseSpades(game, seat, w) {
 function chooseAction(game, seat, profile, random) {
     // やさしい：打てる行動から無作為に選ぶ（パスは、ほかに手があればまれに）。決めたら状態を写して打てることを確かめる
     if (profile.randomRate && random() < profile.randomRate) {
-        const all = actionCandidates(game, seat);
+        const all = actionCandidates(game, seat, false);
         const isPass = (plan) => plan.at(-1).type === 'pass';
         const moves = all.filter(plan => !isPass(plan));
         const passes = all.filter(isPass);
@@ -377,7 +377,8 @@ function followValue(next, seat, weights, base, depth, profile) {
 // 候補ごとに打ってみて、評価の増え方を出す
 function scorePlans(game, seat, weights, base, profile) {
     const scored = [];
-    actionCandidates(game, seat).forEach(plan => {
+    // やさしいは、司祭をコインに替える払い方まではしない
+    actionCandidates(game, seat, !profile.randomRate).forEach(plan => {
         const after = cloneGame(game);
         if (profile.passFix && plan.at(-1).type === 'pass' && after.players.every(p => p.passed || p.id === seat)) {
             // ラウンドが進まないように、試し打ちの中だけ、ほかのひとりをパス前に戻す
@@ -413,8 +414,8 @@ function resolveOwn(game, seat, profile) {
     }
 }
 
-// 足りない資源を、交換で補う手順（補えなければ null）
-export function paymentPlan(game, seat, cost) {
+// 足りない資源を、交換で補う手順（補えなければ null）。priestCoins：コインが足りなければ、余った司祭も職人にして替える
+export function paymentPlan(game, seat, cost, { priestCoins = true } = {}) {
     const p = game.players[seat];
     const need = { C: 0, W: 0, P: 0, ...cost };
     const res = { ...p.res };
@@ -481,6 +482,12 @@ export function paymentPlan(game, seat, cost) {
                 n -= byWorker;
             }
         }
+        const byPriest = priestCoins ? Math.min(n, res.P - need.P) : 0;
+        if (byPriest > 0) {
+            plan.push({ type: 'convert', kind: 'P>W', n: byPriest }, { type: 'convert', kind: 'W>C', n: byPriest });
+            res.P -= byPriest;
+            n -= byPriest;
+        }
         if (n > 0 && p.faction === 'alchemists' && res.VP - n >= 0) {
             plan.push({ type: 'convert', kind: 'VP>C', n });
             n = 0;
@@ -491,11 +498,11 @@ export function paymentPlan(game, seat, cost) {
 }
 
 // 手の候補（交換の手順＋本命の操作）
-function actionCandidates(game, seat) {
+function actionCandidates(game, seat, priestCoins) {
     const p = game.players[seat];
     const out = [];
     const withCost = (command, cost) => {
-        const plan = paymentPlan(game, seat, cost ?? {});
+        const plan = paymentPlan(game, seat, cost ?? {}, { priestCoins });
         if (plan) out.push([...plan, command]);
     };
     LAND.forEach(hex => game.hexOptions(seat, hex).forEach(opt => withCost(opt.command, opt.cost)));

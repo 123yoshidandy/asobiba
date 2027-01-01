@@ -130,6 +130,31 @@ describe('CPU の判断', () => {
         expect(paymentPlan(game, 0, { P: 2 })).toBe(null);
     });
 
+    it('コインが足りなければ、余った司祭を職人にしてから替える（やさしいの無作為の手はしない）', () => {
+        const game = quickSetup(makeGame(['witches', 'giants']));
+        const p = game.players[0];
+        p.res = { C: 0, W: 1, P: 3, VP: 20 };
+        p.power = [12, 0, 0];
+        const plan = paymentPlan(game, 0, { W: 1, C: 2 });
+        expect(plan).toEqual([{ type: 'convert', kind: 'P>W', n: 2 }, { type: 'convert', kind: 'W>C', n: 2 }]);
+        const clone = game.clone();
+        clone.state.current = 0;
+        clone.state.queue = [];
+        plan.forEach(c => expect(clone.applyCommand(0, c), JSON.stringify(c)).toBe(true));
+        expect(clone.players[0].res).toMatchObject({ W: 1, C: 2, P: 1 });
+        expect(paymentPlan(game, 0, { W: 1, C: 2 }, { priestCoins: false })).toBe(null);
+    });
+
+    it('闇の民：職人を司祭に替える数は、持てる司祭の上限までにする', () => {
+        const game = quickSetup(makeGame(['darklings', 'giants']));
+        game.players[0].res.W = 5;
+        game.players[0].res.P = game.maxPriests(0) - 1;
+        game.state.queue = [{ kind: 'darklings', seat: 0 }];
+        const [command] = chooseCpuCommands(game, 0, PROFILES.normal);
+        expect(command).toEqual({ type: 'darklings', n: 1 });
+        expect(game.applyCommand(0, command)).toBe(true);
+    });
+
     it('CPU の判断でゲームの乱数を使わない（同じシードなら同じ試合）', () => {
         const a = playMatch({ profiles: ['normal', 'easy', 'normal'], seed: 5 });
         const b = playMatch({ profiles: ['normal', 'easy', 'normal'], seed: 5 });
