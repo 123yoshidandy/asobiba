@@ -312,3 +312,10 @@ dialog h2:focus-visible { outline: none; }
     .bar .icon-btn { width: 32px; padding: 0; }
     .round-info { font-size: 12px; }
 }
+
+/* 小さい縦画面（320x568）：終局の帯は、ボタンを詰めて「対戦終了」を読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    :is(.bar, .topbar):has(> .end-btn:not([hidden])) { gap: 2px; }
+    :is(.bar, .topbar):has(> .end-btn:not([hidden])) .icon-btn { width: 32px; }
+    .btn.end-btn { padding: 0 5px; font-size: 12px; }
+}
