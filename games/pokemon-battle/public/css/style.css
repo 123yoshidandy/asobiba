@@ -533,3 +533,7 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 #trial-advice .act { min-height: 44px; }
 #trial-advice .primary-act { background: linear-gradient(#fbe08f, var(--accent)); color: #2a1a00; }
 .trial-advice { font-size: 14px; line-height: 1.5; }
+
+/* 「1匹を直す」窓は、編成の欄の .slot と同じクラス名を持ち、中身が中央寄せの幅になる。
+   本文は窓の幅に合わせる（中身が狭い画面より広いと、左右にはみ出すため） */
+.sheet.slot > .sheet-body { align-self: stretch; }
