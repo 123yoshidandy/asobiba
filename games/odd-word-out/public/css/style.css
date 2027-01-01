@@ -240,3 +240,10 @@ dialog h2:focus-visible { outline: none; }
 .pic-card small { font-size: 12px; }
 .pic-card.odd { border: 2px dashed #a8740f; background: #ffe9ad; }
 .pic-choice { min-width: 92px; padding: 6px 8px; }
+
+/* 小さい縦画面（320x568）：帯のボタンを詰めて、案内を読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar { gap: 2px; }
+    .topbar .icon-btn { width: 32px; padding: 0; }
+    .mode-info { padding-left: 2px; padding-right: 2px; font-size: 12px; }
+}
