@@ -318,25 +318,25 @@ button.link { border: none; background: none; color: var(--muted); text-decorati
 /* 読み上げだけに使う欄 */
 .sr-only { position: fixed; left: 0; top: 0; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-/* 幅320の手札：効果と札が1行に入らないときは、札を下の段へ送り、その行だけ高くする（短い効果の札は44pxのまま） */
-@media (orientation: portrait) and (max-width: 360px) {
+/* 幅430までの縦持ちの手札：名前・効果と札が1行に入らないときは、下の段へ送り、その行だけ高くする（短い札は44pxのまま） */
+@media (orientation: portrait) and (max-width: 430px) {
     .hand .hand-card { height: auto; min-height: 44px; padding-top: 2px; padding-bottom: 2px; line-height: 1.2; }
     .hand .hc-bottom { flex-wrap: wrap; row-gap: 1px; }
     .hand .hc-effect { flex: 1 1 auto; flex-wrap: wrap; column-gap: 3px; overflow: visible; }
     .hand .hc-effect .tx { white-space: normal; }
     .hand .st { margin-left: auto; padding-top: 0; padding-bottom: 0; }
+    .hand .hc-top { flex-wrap: wrap; row-gap: 1px; }
+    .hand .hc-name { flex: 1 0 auto; max-width: 100%; }
+    .hand .hc-cost { margin-left: auto; gap: 1px; }
+    .hand .hc-cost .res { width: 16px; height: 16px; margin: 0; }
+    .hand .hc-cost .coin { min-width: 16px; height: 16px; margin: 0; }
 }
 
-/* 幅320：上の帯は時代と何手目かを上の段、渡す向きを下の段にする。手札の名前は、費用の印を小さくし、入らなければ印を次の段へ送る */
+/* 幅320：上の帯は時代と何手目かを上の段、渡す向きを下の段にする */
 @media (orientation: portrait) and (max-width: 360px) {
     .age-info { flex-wrap: wrap; align-content: center; column-gap: 4px; row-gap: 0; line-height: 1.25; }
     .age-info b { font-size: 14px; }
     .age-info span:not(.dir, .dir-verb) { font-size: 12px; }
     .age-info .dir { flex-basis: 100%; font-size: 11px; }
     .age-info .dir-verb { display: inline; }
-    .hand .hc-top { flex-wrap: wrap; row-gap: 1px; }
-    .hand .hc-name { flex: 1 0 auto; max-width: 100%; }
-    .hand .hc-cost { margin-left: auto; gap: 1px; }
-    .hand .hc-cost .res { width: 16px; height: 16px; margin: 0; }
-    .hand .hc-cost .coin { min-width: 16px; height: 16px; margin: 0; }
 }
