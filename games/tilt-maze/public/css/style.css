@@ -160,3 +160,8 @@ dialog h2:focus-visible { outline: none; }
     .field { min-width: 0; }
     .pad { width: 140px; padding: 0 4px; text-align: center; }
 }
+
+/* 低い横画面（667x375 など）でも、中央の盤が縮んで、左右の欄が画面に収まるようにする */
+@media (orientation: landscape) and (max-height: 400px) {
+    .field { min-width: 0; }
+}
