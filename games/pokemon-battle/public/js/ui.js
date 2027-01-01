@@ -2351,12 +2351,20 @@ export default class UI {
     toast(message) {
         const el = $('toast');
         el.textContent = message;
-        // 盤の味方とおすすめの印を隠さないように、盤のすぐ下に出す。下のボタンに掛かるとき（技を選ぶ間や横向き）は、CSS の場所のまま
+        // 盤の印と下のボタンを隠さない所に出す。縦は盤のすぐ下、盤が左にある横向きは右の欄のボタンの上。どちらでもなければ CSS の場所
+        el.style.cssText = '';
         const board = $('board').getBoundingClientRect();
-        const top = board.bottom + 8;
-        const fits = board.height > 0 && top + el.offsetHeight <= $('actions').getBoundingClientRect().top;
-        el.style.top = fits ? `${top}px` : '';
-        el.style.bottom = fits ? 'auto' : '';
+        const info = $('info').getBoundingClientRect();
+        const dockTop = $('actions').parentElement.getBoundingClientRect().top;
+        if (info.width > 0 && board.height > 0 && info.left >= board.right) {
+            el.style.left = `${info.left + info.width / 2}px`;
+            el.style.maxWidth = `${info.width}px`;
+            el.style.top = `${Math.max(4, dockTop - el.offsetHeight - 6)}px`;
+            el.style.bottom = 'auto';
+        } else if (board.height > 0 && board.bottom + 8 + el.offsetHeight <= dockTop) {
+            el.style.top = `${board.bottom + 8}px`;
+            el.style.bottom = 'auto';
+        }
         el.classList.add('show');
         clearTimeout(this.toastTimer);
         this.toastTimer = setTimeout(() => el.classList.remove('show'), 2200);
