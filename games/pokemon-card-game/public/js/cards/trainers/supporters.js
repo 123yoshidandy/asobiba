@@ -180,7 +180,7 @@ function discardToHand(game, player, filter, max, title, score) {
     game.promptCards({
         player,
         cards: candidates,
-        min: 0,
+        min: game.followsCardReading ? 1 : 0,
         max: Math.min(max, candidates.length),
         title,
         purpose: 'discard-to-hand',
@@ -190,6 +190,11 @@ function discardToHand(game, player, filter, max, title, score) {
             if (moved.length) game.log(`${player.name}は${moved.map(inst => game.cardName(inst)).join('と')}を手札に加えた`);
         }
     });
+}
+
+// ミツルの思いやりで選べるメガシンカex（版6までは、ダメカンがなくても選べた）
+function healableMegas(game, player) {
+    return ownPokemon(game, player, isMega).filter(pokemon => !game.followsCardReading || pokemon.damage > 0);
 }
 
 // 山札の上から count 枚を見て、条件に合うカードを max 枚まで手札に加える。残りは rest（'shuffle'：山札にもどして切る / 'discard'：トラッシュ）
@@ -1009,7 +1014,7 @@ export const TRAINER_EFFECTS = {
             game.promptCards({
                 player,
                 cards: energies,
-                min: 0,
+                min: game.followsCardReading ? 1 : 0,
                 max: Math.min(2, energies.length),
                 title: '2進化ポケモンにつける基本エネルギーを2枚まで選ぶ',
                 purpose: 'discard-energy-attach',
@@ -1030,7 +1035,7 @@ export const TRAINER_EFFECTS = {
             game.promptCards({
                 player,
                 cards: energies,
-                min: 0,
+                min: game.followsCardReading ? 1 : 0,
                 max: Math.min(2, energies.length),
                 title: 'つける基本鋼エネルギーを2枚まで選ぶ',
                 purpose: 'discard-energy-attach',
@@ -1198,8 +1203,9 @@ export const TRAINER_EFFECTS = {
         cpuWants: (game, player) => game.inPlay(player).some(pokemon => pokemon.damage >= 60)
     },
     'ミツルの思いやり': {
-        canPlay: (game, player) => ownPokemon(game, player, isMega).length > 0,
-        play: (game, player) => healOne(game, player, ownPokemon(game, player, isMega), null, 'HPをすべて回復するメガシンカexを選ぶ', target => {
+        // 版7から：回復したポケモンのエネルギーをもどすので、ダメカンのあるメガシンカexだけ
+        canPlay: (game, player) => healableMegas(game, player).length > 0,
+        play: (game, player) => healOne(game, player, healableMegas(game, player), null, 'HPをすべて回復するメガシンカexを選ぶ', target => {
             const energies = [...target.energies];
             energies.forEach(inst => game.moveCard(target.energies, player.hand, inst));
             if (energies.length) game.log(`${game.topCard(target).name}のエネルギーを${energies.length}枚手札にもどした`);

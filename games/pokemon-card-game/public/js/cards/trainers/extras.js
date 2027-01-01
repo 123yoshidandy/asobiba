@@ -113,7 +113,8 @@ export const TRAINER_EFFECTS = {
         // 新しく場に出したポケモンもふくむので、プレイヤーにかかる効果として、持ち主で判断する
         play: (game, player) => game.addPlayerEffect(player, 'ironDefender', game.turn + 1, {
             hooks: {
-                damageTaken: (g, source, ctx, target) => (g.ownerOf(target) === source.player && ctx.player !== source.player ? -30 : 0)
+                damageTaken: (g, source, ctx, target) => (g.ownerOf(target) === source.player && ctx.player !== source.player
+                    && (!g.followsCardReading || g.typesOf(target).includes('metal')) ? -30 : 0)
             }
         }),
         cpuWants: (game, player) => cpuSmart(game, player) && Boolean(player.active) && game.typesOf(player.active).includes('metal') && cpuGuardSaves(game, player, 30)

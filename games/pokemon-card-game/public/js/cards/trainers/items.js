@@ -74,10 +74,10 @@ function canAttackNow(game, player) {
 
 /**
  * 1つの置き場（山札・トラッシュなど）から、条件ごとに順に選ばせ、最後に onDone(選んだカード) を呼ぶ
- *   groups：[{ filter(card), max, title }]（それぞれ0枚から選べる）
+ *   groups：[{ filter(card), max, title }]（それぞれ0枚から選べる。atLeastOne なら、全部で1枚は必ず）
  *   選んだカードは置き場に残したまま渡す（onDone で動かす）
  */
-function pickGroups(game, player, { from, groups, purpose, onDone, cpuAnswer }) {
+function pickGroups(game, player, { from, groups, purpose, onDone, cpuAnswer, atLeastOne = false }) {
     const chosen = [];
     const step = index => {
         if (index >= groups.length) {
@@ -94,7 +94,9 @@ function pickGroups(game, player, { from, groups, purpose, onDone, cpuAnswer }) 
         game.promptCards({
             player,
             cards: candidates,
-            min: 0,
+            // まだ1枚も選んでいなくて、あとの条件に候補がなければ、ここで必ず選ぶ
+            min: atLeastOne && chosen.length === 0
+                && !groups.slice(index + 1).some(next => from.some(inst => next.filter(game.cardOf(inst)))) ? 1 : 0,
             max,
             title: group.title,
             purpose,
@@ -141,6 +143,7 @@ function discardToDeck(game, player, groups) {
         from: movableFromDiscard(game, player, () => true),
         groups,
         purpose: 'discard-to-deck',
+        atLeastOne: game.followsCardReading,
         onDone: chosen => {
             chosen.forEach(inst => game.moveCard(player.discard, player.deck, inst));
             if (chosen.length) game.log(`${player.name}はトラッシュの${names(game, chosen)}を山札にもどした`);
@@ -157,7 +160,7 @@ function discardToHand(game, player, filter, max, title, cpuAnswer) {
     game.promptCards({
         player,
         cards: candidates,
-        min: 0,
+        min: game.followsCardReading ? 1 : 0,
         max: count,
         title,
         purpose: 'discard-to-hand',
@@ -722,7 +725,11 @@ export const TRAINER_EFFECTS = {
     // ===== 入れ替え =====
     'ポケモンキャッチャー': {
         canPlay: (game, player) => gustTargets(game, player).length > 0,
-        play: (game, player) => gustOpponent(game, player),
+        // 版7から：コインがオモテのときだけ入れ替える（ウラでも失うのはこのカードだけなので、CPU の使う判断は同じ）
+        play: (game, player) => {
+            if (game.followsCardReading && !game.flipCoin()) return;
+            gustOpponent(game, player);
+        },
         cpuWants: cpuWantsGust
     },
     'プライムキャッチャー': {
@@ -968,6 +975,11 @@ export const TRAINER_EFFECTS = {
         canPlay: (game, player) => game.players.some(p => game.inPlay(p).some(pokemon => pokemon.tool && canAffectByItem(game, player, pokemon, 'tool'))),
         play: (game, player) => {
             const withTools = game.players.flatMap(p => game.inPlay(p).filter(pokemon => pokemon.tool && canAffectByItem(game, player, pokemon, 'tool')));
+            // どうぐを2枚つけたポケモンがいるときは、どうぐを1枚ずつ選ぶ（版7から。2枚までは、どうぐの枚数）
+            if (game.followsCardReading && withTools.some(pokemon => game.toolsOf(pokemon).length > 1)) {
+                scrapTools(game, player, withTools.flatMap(pokemon => game.toolsOf(pokemon).map(inst => ({ pokemon, inst }))));
+                return;
+            }
             game.promptPokemon({
                 player,
                 pokemon: withTools,
@@ -1129,6 +1141,31 @@ function devolveTargets(game, player) {
     return game.inPlay(player).filter(pokemon => pokemon.cards.length > 1 && game.topCard(pokemon).stage > 0 && game.topCard(pokemon).type === 'psychic');
 }
 
+// どうぐを2枚まで、1枚ずつ選んでから、まとめてトラッシュする（2枚目は、選ばずに終われる）
+function scrapTools(game, player, entries, chosen = []) {
+    const rest = entries.filter(entry => !chosen.includes(entry));
+    const discard = () => chosen.forEach(({ pokemon, inst }) => game.discardTool(pokemon, inst));
+    if (chosen.length >= 2 || rest.length === 0) {
+        discard();
+        return;
+    }
+    const options = rest.map(({ pokemon, inst }) => `${game.ownerOf(pokemon).name}の${game.topCard(pokemon).name}の${game.cardName(inst)}`);
+    if (chosen.length > 0) options.push('これで終わる');
+    // CPU は、相手のどうぐだけ
+    const theirs = rest.findIndex(({ pokemon }) => game.ownerOf(pokemon) !== player);
+    game.promptChoose({
+        player,
+        options,
+        title: `トラッシュするどうぐを選ぶ（${chosen.length + 1}枚目）`,
+        purpose: 'tool-scrapper',
+        cpuAnswer: () => [theirs >= 0 ? theirs : (chosen.length ? options.length - 1 : 0)],
+        callback: ([index]) => {
+            if (!rest[index]) discard();
+            else scrapTools(game, player, entries, [...chosen, rest[index]]);
+        }
+    });
+}
+
 // ヒートバーナーでトラッシュできるもの：相手のポケモンのどうぐ・特殊エネルギーと、場のスタジアム
 //   （相手のグッズの効果を受けないポケモンの、どうぐ・エネルギーはのぞく）
 function heatBurnerTargets(game, player) {
@@ -1137,7 +1174,10 @@ function heatBurnerTargets(game, player) {
     game.inPlay(opponent).forEach(pokemon => {
         const name = game.topCard(pokemon).name;
         if (pokemon.tool && canAffectByItem(game, player, pokemon, 'tool')) {
-            targets.push({ label: `${name}の${game.cardName(pokemon.tool)}（どうぐ）`, score: 2, discard: () => game.discardTool(pokemon) });
+            // 版7から：どうぐが2枚なら、どちらも選べる
+            (game.followsCardReading ? game.toolsOf(pokemon) : [pokemon.tool]).forEach(inst => {
+                targets.push({ label: `${name}の${game.cardName(inst)}（どうぐ）`, score: 2, discard: () => game.discardTool(pokemon, inst) });
+            });
         }
         if (!canAffectByItem(game, player, pokemon, 'energy')) return;
         cardsIn(game, pokemon.energies, isSpecialEnergy).forEach(inst => {

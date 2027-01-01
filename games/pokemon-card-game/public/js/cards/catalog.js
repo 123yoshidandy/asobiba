@@ -3591,7 +3591,7 @@ export const CATALOG = [
 {"id":"MC-643","kind":"trainer","trainerType":"item","name":"きずぐすり","text":"自分のポケモン1匹のHPを「30」回復する。","regulation":"J","prints":["MC-643","SV-P-273"]},
 {"id":"MC-644","kind":"trainer","trainerType":"item","name":"クラッシュハンマー","text":"コインを1回投げオモテなら、相手の場のポケモンについているエネルギーを1個選び、トラッシュする。","regulation":"J","prints":["M5-104","MC-644","SV-P-014","SV-P-274"]},
 {"id":"MC-658","kind":"trainer","trainerType":"item","name":"プレシャスキャリー","text":"自分の山札からたねポケモンを好きなだけ選び、ベンチに出す。そして山札を切る。","regulation":"H","prints":["MC-658"],"aceSpec":true},
-{"id":"MC-665","kind":"trainer","trainerType":"item","name":"ポケモンキャッチャー","text":"相手のベンチポケモンを1匹選び、バトルポケモンと入れ替える。","regulation":"J","prints":["MC-665","SV9a-059","SV5a-057","SV-P-277"]},
+{"id":"MC-665","kind":"trainer","trainerType":"item","name":"ポケモンキャッチャー","text":"コインを1回投げオモテなら、相手のベンチポケモンを1匹選び、バトルポケモンと入れ替える。","regulation":"J","prints":["MC-665","SV9a-059","SV5a-057","SV-P-277"]},
 {"id":"MC-669","kind":"trainer","trainerType":"item","name":"モンスターボール","text":"コインを1回投げオモテなら、自分の山札からポケモンを1枚選び、相手に見せてから、手札に加える。そして山札を切る。","regulation":"J","prints":["MC-669","SV-P-010"]},
 {"id":"MC-700","kind":"trainer","trainerType":"supporter","name":"ウエートレス","text":"自分の山札を上から6枚見て、その中から基本エネルギーを1枚選び、自分のポケモンにつける。残りのカードは山札にもどして切る。","regulation":"J","prints":["MC-700"]},
 {"id":"MC-702","kind":"trainer","trainerType":"supporter","name":"ガイ","text":"自分の山札を3枚引く。","regulation":"J","prints":["MC-702"]},

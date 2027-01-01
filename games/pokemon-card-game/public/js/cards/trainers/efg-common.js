@@ -153,11 +153,11 @@ export function searchToHand(game, player, filter, max, title, purpose = 'search
 }
 
 /**
- * 候補を条件ごとに順に選ばせ、最後に onDone(選んだカード) を呼ぶ（それぞれ0枚から選べる。min があれば、その枚数は必ず）
+ * 候補を条件ごとに順に選ばせ、最後に onDone(選んだカード) を呼ぶ（それぞれ0枚から選べる。min があれば、その枚数は必ず。atLeastOne なら、全部で1枚は必ず）
  *   groups：[{ filter(card), max, title }]
  *   選んだカードは置き場に残したまま渡す（onDone で動かす）
  */
-export function pickGroups(game, player, { from, groups, purpose, onDone, cpuAnswer }) {
+export function pickGroups(game, player, { from, groups, purpose, onDone, cpuAnswer, atLeastOne = false }) {
     const chosen = [];
     const step = index => {
         if (index >= groups.length) {
@@ -174,7 +174,9 @@ export function pickGroups(game, player, { from, groups, purpose, onDone, cpuAns
         game.promptCards({
             player,
             cards: candidates,
-            min: Math.min(group.min ?? 0, max),
+            // まだ1枚も選んでいなくて、あとの条件に候補がなければ、ここで必ず選ぶ
+            min: Math.max(Math.min(group.min ?? 0, max), atLeastOne && chosen.length === 0
+                && !groups.slice(index + 1).some(next => from.some(inst => next.filter(game.cardOf(inst)))) ? 1 : 0),
             max,
             title: group.title,
             purpose,
@@ -209,6 +211,7 @@ export function discardGroupsToHand(game, player, groups) {
         from: movableFromDiscard(game, player, () => true),
         groups,
         purpose: 'discard-to-hand',
+        atLeastOne: game.followsCardReading,
         onDone: chosen => {
             const moved = chosen.filter(inst => game.moveCard(player.discard, player.hand, inst));
             if (moved.length) game.log(`${player.name}は${names(game, moved)}を手札に加えた`);
@@ -222,6 +225,7 @@ export function discardGroupsToDeck(game, player, groups) {
         from: movableFromDiscard(game, player, () => true),
         groups,
         purpose: 'discard-to-deck',
+        atLeastOne: game.followsCardReading,
         onDone: chosen => {
             const moved = chosen.filter(inst => game.moveCard(player.discard, player.deck, inst));
             if (moved.length) game.log(`${player.name}はトラッシュの${names(game, moved)}を山札にもどした`);

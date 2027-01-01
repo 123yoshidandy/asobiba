@@ -358,6 +358,7 @@ describe('グッズ：CPU', () => {
         const target = arrange(game, opp, { active: C.charmander, bench: [C.magnemite], deck: filler(5) });
         player.isCPU = true;
         target.bench[0].damage = game.maxHp(target.bench[0]) - 10;
+        game.flipCoin = () => true;
         runCpuStep(game);
         while (game.pendingPrompt?.player === player) runCpuStep(game);
         expect(game.topCard(target.active).name).toBe('コイル');

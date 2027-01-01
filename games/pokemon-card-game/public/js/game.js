@@ -50,7 +50,8 @@ const newTurnState = () => ({
 // 4：出せるポケモン・エネルギーの個数・どうぐの枚数・選べる数・とったサイドの記録など、細かい文どおりの直し（followsCardDetails で分ける）
 // 5：カードの文との照合で見つかった直し（追加のサイド・特殊状態の回復・自分のベンチへのダメージ・エネルギーの数え方など。followsCardReview で分ける）
 // 6：特殊状態の名前の取り出し方・タイカイデンex のワザ・れんげきエネルギーのタイプ・確認の答え方（followsCardRecheck で分ける）
-export const RULES_VERSION = 6;
+// 7：グッズ・サポートの文との読み合わせで見つかった直し（followsCardReading で分ける）
+export const RULES_VERSION = 7;
 
 // 選んだエネルギー（units は1枚ずつの何個ぶんか、indices は選んだ番号）が、need 個ぶんに足り、どの1枚を外しても足りなくなるか
 export function paysExactly(units, indices, need) {
@@ -197,6 +198,11 @@ export default class Game {
     // ルールの版6からの直しを使うか
     get followsCardRecheck() {
         return this.rules >= 6;
+    }
+
+    // ルールの版7からの直しを使うか
+    get followsCardReading() {
+        return this.rules >= 7;
     }
 
     setup() {

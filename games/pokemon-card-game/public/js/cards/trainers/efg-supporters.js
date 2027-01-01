@@ -589,7 +589,7 @@ export const TRAINER_EFFECTS = {
             game.promptCards({
                 player,
                 cards: candidates,
-                min: 0,
+                min: game.followsCardReading && candidates.length ? 1 : 0,
                 max: Math.min(4, candidates.length),
                 title: '手札に加えるポケモンと基本エネルギーを、合計4枚まで選ぶ',
                 purpose: 'discard-to-hand',
@@ -646,7 +646,7 @@ export const TRAINER_EFFECTS = {
             game.promptCards({
                 player,
                 cards: candidates,
-                min: 0,
+                min: game.followsCardReading ? 1 : 0,
                 max: Math.min(heads, candidates.length),
                 title: `山札の上にもどすカードを${heads}枚まで、上から順に選ぶ`,
                 purpose: 'discard-to-deck',
@@ -698,7 +698,7 @@ export const TRAINER_EFFECTS = {
             game.promptCards({
                 player,
                 cards: energies,
-                min: 0,
+                min: game.followsCardReading ? 1 : 0,
                 max: 1,
                 title: '「ポケモンV」につける[水]エネルギーを選ぶ',
                 purpose: 'discard-energy-pick',

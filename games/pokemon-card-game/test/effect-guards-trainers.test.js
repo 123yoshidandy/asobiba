@@ -60,6 +60,7 @@ describe('相手のポケモンを呼び出す', () => {
         expect(play(game, me)).toBe(false);
         // ポケモンキャッチャーを先にする
         game.players[me].hand.reverse();
+        game.flipCoin = () => true;
         expect(play(game, me)).toBe(true);
         answer(game, [target.bench[0]]);
         expect(game.topCard(target.active).name).toBe('ピカチュウ');

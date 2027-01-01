@@ -244,7 +244,7 @@ export const TRAINER_EFFECTS = {
             game.promptCards({
                 player,
                 cards: candidates,
-                min: 0,
+                min: game.followsCardReading ? 1 : 0,
                 max: Math.min(3, candidates.length),
                 title: '山札にもどすポケモンと基本エネルギーを、合計3枚まで選ぶ',
                 purpose: 'discard-to-deck',
@@ -277,7 +277,7 @@ export const TRAINER_EFFECTS = {
             game.promptCards({
                 player,
                 cards: candidates,
-                min: 0,
+                min: game.followsCardReading ? 1 : 0,
                 max: Math.min(4, candidates.length),
                 title: '手札に加える基本エネルギーを4枚まで選ぶ',
                 purpose: 'energy-retrieval',
@@ -658,10 +658,12 @@ export const TRAINER_EFFECTS = {
                 }
                 faceDown.forEach(prize => { delete prize.faceUp; });
                 delete inst.faceUp;
-                if (chosen) shuffle(player.prizes, () => game.random());
+                // 版7から：手札に加えなかったときも、見たサイドは切る
+                if (chosen || (game.followsCardReading && faceDown.length)) shuffle(player.prizes, () => game.random());
             };
             if (candidates.length === 0) {
                 game.log('サイドにたねポケモンはなかった');
+                if (game.followsCardReading) finish(null);
                 return;
             }
             game.promptCards({

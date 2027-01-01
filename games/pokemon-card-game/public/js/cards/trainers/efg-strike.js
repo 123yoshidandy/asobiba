@@ -120,7 +120,7 @@ export const TRAINER_EFFECTS = {
             game.promptCards({
                 player,
                 cards: candidates,
-                min: 0,
+                min: game.followsCardReading ? 1 : 0,
                 max: 1,
                 title: 'ベンチに出す「れんげき」のポケモンを選ぶ',
                 purpose: 'bench-basic',
