@@ -334,3 +334,10 @@ dialog h2:focus-visible { outline: none; }
     .bar { gap: 4px; }
     .bar .icon-btn { width: 34px; }
 }
+
+/* 小さい縦画面（320x568）：終局の帯は、ボタンを詰めて右へ出ないようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    :is(.bar, .topbar):has(> .end-btn:not([hidden])) { gap: 2px; }
+    :is(.bar, .topbar):has(> .end-btn:not([hidden])) .icon-btn { width: 32px; }
+    .btn.end-btn { padding: 0 5px; font-size: 12px; }
+}
