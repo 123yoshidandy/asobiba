@@ -40,3 +40,21 @@ describe('オンライン対戦のゲームの定義', () => {
         expect(() => definition.settings.validate({ cpuLevel: 3 }, definition.settings.defaults())).toThrow();
     });
 });
+
+describe('オンライン対戦の操作', () => {
+    it('受け付ける欄だけを記録し、形のおかしい操作は断る', () => {
+        const game = create();
+        const seat = game.actor();
+        const send = (command) => {
+            let rejected = null;
+            definition.actions.command({ game, seat, message: { command }, reject: (reason) => { rejected = reason; } });
+            return rejected;
+        };
+        for (const bad of [{ type: 'move', uids: 'a' }, { type: 'move', uids: Array(100).fill(1) }, { type: 'answer', choice: '1' }, { type: 'constructor' }]) {
+            expect(send(bad)).toBeTruthy();
+        }
+        expect(send({ type: 'answer', choice: 1, redraw: false, extra: 'x' })).toBeNull();
+        expect(game.commands).toEqual([{ seat, command: { type: 'answer', choice: 1, redraw: false } }]);
+        expect(definition.view(definition.restore(JSON.parse(JSON.stringify(definition.persist(game)))), 0)).toEqual(definition.view(game, 0));
+    });
+});

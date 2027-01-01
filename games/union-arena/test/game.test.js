@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { applyAction, apFor, deckProblems, viewFor, energyOf } from '../public/js/game.js';
+import { applyAction, createGame, RULES_VERSION, apFor, deckProblems, viewFor, energyOf } from '../public/js/game.js';
 import { CARDS, DECK, newGame, started, answer, put } from './fixtures.js';
 
 const toPhase = (state, phase) => {
@@ -130,5 +130,23 @@ describe('ビュー', () => {
         expect(view).not.toHaveProperty('rng');
         expect(view).not.toHaveProperty('seed');
         expect(viewFor(state, null).players[0].hand).toBeNull();
+    });
+});
+
+describe('対局の版', () => {
+    const dealt = (options) => {
+        const opts = { cards: CARDS, decks: [DECK, DECK], seed: 5, ...options };
+        return answer(answer(createGame(opts), {}), {});
+    };
+
+    it('版2の伏せた札の番号は、中身と結び付かない（版のない対局は今までどおり）', () => {
+        const old = dealt({});
+        const state = dealt({ rules: RULES_VERSION });
+        const ids = (game) => game.players.map((player) => player.life.map((card) => card.id));
+        expect(ids(state)).toEqual(ids(old));
+        // デッキの番号は 1〜100。伏せた札はその外の番号になる
+        expect(state.players.flatMap((player) => player.life).every((card) => card.uid > 100)).toBe(true);
+        expect(old.players.flatMap((player) => player.life).every((card) => card.uid <= 100)).toBe(true);
+        expect(ids(dealt({ rules: RULES_VERSION, salt: [1, 2, 3] }))).not.toEqual(ids(old));
     });
 });

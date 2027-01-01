@@ -2,6 +2,7 @@
 // 画面はビューだけを見て描く。操作は controller.send() に送る
 import * as Board from './board.js';
 import { CARDS, DECKS } from './cards/index.js';
+import { RULES_VERSION } from './game.js';
 import { cardHtml, cardLines, cardStats, escapeHtml, titleArt } from './art.js';
 import { LEVELS, normalizeLevel } from './cpu-player.js';
 import { music } from './music.js';
@@ -128,7 +129,7 @@ export default class UI {
         const [coin] = crypto.getRandomValues(new Uint8Array(1));
         this.startGame({
             players: [{ name: currentUser() || 'あなた', isCPU: false }, { name: 'CPU', isCPU: true }],
-            options: { seed, first: coin % 2, deckIds: [this.settings.deck0, this.settings.deck1], cpuLevel: this.settings.level },
+            options: { seed, rules: RULES_VERSION, first: coin % 2, deckIds: [this.settings.deck0, this.settings.deck1], cpuLevel: this.settings.level },
             level: this.settings.level
         });
     }

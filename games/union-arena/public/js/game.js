@@ -14,6 +14,8 @@ export const LINE_SIZE = 4;
 export const LIFE = 7;
 export const HAND_LIMIT = 8;
 export const DECK_SIZE = 50;
+// 対局の版。新しい対局は options.rules に入れる（版のない記録は 1 のまま再現する）
+export const RULES_VERSION = 2;
 const LIMITED_TRIGGERS = ['special', 'color', 'final'];
 
 export const triggerKind = (trigger) => (trigger?.startsWith('color') ? 'color' : trigger);
@@ -36,18 +38,39 @@ const fail = (message) => { throw new Error(message); };
 const need = (condition, message) => condition || fail(message);
 const other = (seat) => 1 - seat;
 
+// sfc32。4語の状態をその場で進める
+function wide(words) {
+    const [a, b, c, d] = words;
+    const t = (a + b + d) >>> 0;
+    words[0] = (b ^ (b >>> 9)) >>> 0;
+    words[1] = (c + (c << 3)) >>> 0;
+    words[2] = (((c << 21) | (c >>> 11)) + t) >>> 0;
+    words[3] = (d + 1) >>> 0;
+    return t / 4294967296;
+}
+
 function random(state) {
+    if (Array.isArray(state.rng)) return wide(state.rng);
     const { value, state: next } = nextRandom(state.rng);
     state.rng = next;
     return value;
 }
 
-export function createGame({ seed, cards, decks, first = 0 }) {
+// 伏せて置くライフ。版2からは、番号が中身と結び付かないように付け直す（置いた順は、列の並びで元から見えている）
+const conceal = (state, cards) => (state.rules >= 2 ? cards.map((card) => ({ uid: state.nextUid++, id: card.id })) : cards);
+
+// salt（3語）を渡すと、seed と合わせた4語の乱数で配る（オンライン用。配り方を推し量りにくくする）
+export function createGame({ seed, cards, decks, first = 0, rules = 1, salt = null }) {
     const state = {
         seed: seed >>> 0, rng: seed >>> 0, cards, first, turn: first, turnCount: 0,
         phase: 'mulligan', players: [], pending: null, queue: [], attack: null, winner: null,
         nextUid: 1, nextChoice: 1, log: []
     };
+    if (rules >= 2) state.rules = rules;
+    if (salt) {
+        state.rng = [state.seed, ...salt.map((word) => word >>> 0)];
+        for (let i = 0; i < 12; i++) wide(state.rng);
+    }
     for (const [seat, ids] of decks.entries()) {
         need(deckProblems(cards, ids).length === 0, deckProblems(cards, ids).join('、'));
         const deck = ids.map((id) => ({ uid: state.nextUid++, id }));
@@ -472,7 +495,7 @@ function useTrigger(state, seat, { use, target, zone, raidOn, toFront }) {
     } else if (use && info.trigger === 'draw') draw(state, seat);
     else if (use && info.trigger === 'special') state.queue.unshift({ op: 'retire', seat });
     else if (use && info.trigger === 'final') {
-        if (player.life.length === 0) player.life.push(...player.deck.splice(0, 1));
+        if (player.life.length === 0) player.life.push(...conceal(state, player.deck.splice(0, 1)));
     } else if (use && info.trigger === 'colorGreen') {
         const chosen = player.hand.find((each) => each.uid === target);
         const picked = chosen && def(state, chosen);
@@ -515,7 +538,7 @@ function answer(state, seat, action) {
         player.mulligan = Boolean(action.redraw);
         state.pending = null;
         if (seat === state.first) return ask(state, other(seat), 'mulligan', {});
-        for (const each of state.players) each.life = each.deck.splice(0, LIFE);
+        for (const each of state.players) each.life = conceal(state, each.deck.splice(0, LIFE));
         return startTurn(state, state.first);
     }
     if (pending.kind === 'discard') {

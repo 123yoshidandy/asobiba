@@ -1,10 +1,44 @@
 // オンライン対戦の定義。部屋には参加者・シード・操作の記録だけを保存する
 import Match from '../../public/js/match.js';
+import { RULES_VERSION, DECK_SIZE, LINE_SIZE } from '../../public/js/game.js';
 import { CARDS, DECKS } from '../../public/js/cards/index.js';
 import { suggest, normalizeLevel } from '../../public/js/cpu-player.js';
 import { cpuTakesOver } from 'netplay-kit/server/cpu-takes-over.js';
 
-const PLAYER_TYPES = ['answer', 'next', 'extraDraw', 'move', 'play', 'activate', 'attack'];
+// 操作の種類ごとに受け付ける欄。true は必ず要る欄
+const FIELDS = {
+    answer: { choice: true, uid: false, target: false, raidOn: false, picks: false, zone: false, redraw: false, skip: false, bottom: false, use: false, toFront: false },
+    move: { uids: true },
+    play: { uid: true, zone: false, replace: false, raidOn: false, toFront: false },
+    attack: { uid: true, target: false },
+    activate: { uid: true },
+    next: {},
+    extraDraw: {}
+};
+const MAX_NUMBER = 1_000_000;
+const isNumber = (value) => Number.isSafeInteger(value) && value > 0 && value < MAX_NUMBER;
+const numbers = (max) => (value) => Array.isArray(value) && value.length <= max && value.every(isNumber);
+const isFlag = (value) => typeof value === 'boolean';
+const CHECKS = {
+    choice: isNumber, uid: isNumber, target: isNumber, raidOn: isNumber, replace: isNumber,
+    picks: numbers(DECK_SIZE), uids: numbers(LINE_SIZE * 2),
+    zone: (value) => value === 'front' || value === 'energy',
+    redraw: isFlag, skip: isFlag, bottom: isFlag, use: isFlag, toFront: isFlag
+};
+
+// 受け付ける欄だけを写した操作を返す。形がおかしければ null
+function cleanCommand(command) {
+    if (!command || typeof command !== 'object' || !Object.hasOwn(FIELDS, command.type)) return null;
+    const clean = { type: command.type };
+    for (const [key, required] of Object.entries(FIELDS[command.type])) {
+        const value = command[key];
+        if (value === undefined) {
+            if (required) return null;
+        } else if (!CHECKS[key](value)) return null;
+        else clean[key] = Array.isArray(value) ? [...value] : value;
+    }
+    return clean;
+}
 
 export function createDefinition(data) {
     const known = (id) => data.decks.some((deck) => deck.id === id);
@@ -37,7 +71,9 @@ export function createDefinition(data) {
                 seed: Math.floor(random() * 2 ** 32),
                 first: Math.floor(random() * 2),
                 deckIds: [settings.deck0, settings.deck1],
-                cpuLevel: normalizeLevel(settings.cpuLevel)
+                cpuLevel: normalizeLevel(settings.cpuLevel),
+                rules: RULES_VERSION,
+                salt: [...crypto.getRandomValues(new Uint32Array(3))]
             },
             data
         ),
@@ -52,8 +88,8 @@ export function createDefinition(data) {
 
         actions: {
             command({ game, seat, message, reject }) {
-                const command = message?.command;
-                if (!command || typeof command !== 'object' || !PLAYER_TYPES.includes(command.type)) return reject('今はその操作はできません');
+                const command = cleanCommand(message?.command);
+                if (!command) return reject('今はその操作はできません');
                 if (!game.applyCommand(seat, command)) return reject(game.lastError ?? '今はその操作はできません');
                 return undefined;
             }

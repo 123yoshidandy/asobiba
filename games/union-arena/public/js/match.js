@@ -46,7 +46,7 @@ export default class Match {
         this.players = players.map((player) => ({ ...player }));
         this.options = { ...options, deckIds: [...options.deckIds] };
         this.data = data;
-        this.state = createGame({ seed: options.seed, cards: data.cards, decks, first: options.first ?? 0 });
+        this.state = createGame({ seed: options.seed, cards: data.cards, decks, first: options.first ?? 0, rules: options.rules, salt: options.salt });
         this.commands = [];
         this.logs = [];
         this.plays = [];   // 出した札と使ったイベント（画面が大きく出す。どれも公開の情報）
