@@ -56,7 +56,9 @@ export const SEASIDE_CARDS = {
                     player.setAside.push(card);
                     game.log(`${player.name}はカードを1枚脇に置きました`);
                     player.addDuration(haven, () => {
-                        player.setAside.splice(player.setAside.indexOf(card), 1);
+                        const index = player.setAside.indexOf(card);
+                        if (index < 0 && game.options.rules >= 4) return;
+                        player.setAside.splice(index, 1);
                         player.hand.push(card);
                         game.log(`${player.name}は脇に置いた${card.name}を手札に加えました`);
                     });

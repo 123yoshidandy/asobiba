@@ -526,6 +526,8 @@ export const EMPIRES_CARDS = {
                 if (remaining.length === 0) return;
                 const take = (card) => {
                     player.setAside.splice(player.setAside.indexOf(card), 1);
+                    // 取った札は覚えから外す（別の効果で脇に置き直されても、もう一度は取らない）
+                    if (game.options.rules >= 4) cards.splice(cards.indexOf(card), 1);
                     player.hand.push(card);
                     game.log(`${player.name}は記録庫のカードを1枚手札に加えました`);
                     // 残りがあれば、次のターンにも続ける

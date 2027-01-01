@@ -71,6 +71,8 @@ const takeOneEachTurn = (game, player, owner, cards, title) => {
         if (remaining.length === 0) return;
         const put = (card) => {
             player.setAside.splice(player.setAside.indexOf(card), 1);
+            // 取った札は覚えから外す（別の効果で脇に置き直されても、もう一度は取らない）
+            if (game.options.rules >= 4) cards.splice(cards.indexOf(card), 1);
             player.hand.push(card);
             game.log(`${player.name}は${title}のカードを1枚手札に加えました`);
             if (remaining.length > 1) player.addDuration(owner, take);

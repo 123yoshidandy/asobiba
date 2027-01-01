@@ -295,3 +295,54 @@ describe('待ち伏せと分かれた山', () => {
         expect(game.supply.knights).toBe(before - 1);
     });
 });
+
+describe('脇に置き直した札と、神風で取り除いた山', () => {
+    const answer = (game, indices) => game.applyCommand(game.players.indexOf(game.pendingPrompt.player), { type: 'answer', answer: indices });
+
+    it.each([['archive', 'ARCHIVE'], ['crypt', 'CRYPT']])('%s で手札に取った札は、停泊所で脇に置いたあと、もう一度は取れない', (id, key) => {
+        const game = createGame(['a', 'b'], [id, 'haven', ...DEFAULT_KINGDOM.slice(0, 8)]);
+        const player = game.getCurrentPlayer();
+        const [holder, haven] = makeCards([key, 'HAVEN']);
+        const held = makeCards(['SILVER', 'GOLD', 'ESTATE']);
+        player.hand = [holder, haven];
+        if (id === 'archive') {
+            player.deck = [...held, ...makeCards(['COPPER', 'COPPER', 'COPPER'])];
+            game.applyCommand(0 + game.players.indexOf(player), { type: 'play', cardIndex: 0 });
+        } else {
+            player.playArea = [...held];
+            game.phase = 'night';
+            game.applyCommand(game.players.indexOf(player), { type: 'play', cardIndex: 0 });
+            answer(game, [0, 1, 2]);
+            player.durations.splice(0).forEach(duration => game.runNext(duration.effect));
+            game.processEffects();
+        }
+        const first = game.pendingPrompt.cards[0];
+        answer(game, [0]);
+        // 取った札を、停泊所で脇に置き直す
+        game.phase = 'action';
+        player.actions = 1;
+        player.hand = [haven, first];
+        game.applyCommand(game.players.indexOf(player), { type: 'play', cardIndex: 0 });
+        answer(game, [game.pendingPrompt.cards.indexOf(first)]);
+        // 次のターンの開始時の効果を順に使う
+        player.durations.splice(0).forEach(duration => game.runNext(duration.effect));
+        game.processEffects();
+        while (game.pendingPrompt) answer(game, [0]);
+        const all = [player.hand, player.deck, player.discard, player.playArea, player.setAside].flat();
+        expect(all.filter(card => card === first)).toHaveLength(1);
+    });
+
+    it('神風で取り除いた騎士の札が場にあっても、工具を使える', () => {
+        const game = createGame(['a', 'b'], ['tools', 'knights', ...DEFAULT_KINGDOM.slice(0, 8)]);
+        const player = game.getCurrentPlayer();
+        const knight = game.pileCards.knights[0];
+        game.divineWind();
+        game.supply.tools = 10;
+        player.playArea = makeCards([knight.toUpperCase(), 'TOOLS']);
+        game.phase = 'buy';
+        expect(() => {
+            game.applyTreasure(player, player.playArea[1]);
+            game.processEffects();
+        }).not.toThrow();
+    });
+});
