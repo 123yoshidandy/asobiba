@@ -450,3 +450,34 @@ a.link { display: inline-flex; align-items: center; }
     #screen-title .title-body > .setup { grid-column: 2; grid-row: 1 / -1; align-self: start; width: 100%; max-width: none; margin: 0; gap: 4px; }
     #screen-title > .title-body { width: min(100%, 640px); margin: 0 auto; padding: 0 12px 4px; }
 }
+
+/* ごく狭い画面（幅320px）：上の帯の名前と役割が切れず、嵐の目盛りが「砂」に重ならないようにする */
+@media (max-width: 359px) {
+    .topbar .icon-btn { width: 34px; }
+    .status .pawn { display: none; }
+    .meters { gap: 4px; }
+    .meter.m-storm { flex: 0 0 auto; }
+    .ladder i { width: 7px; }
+    .part-pip { width: 16px; height: 16px; }
+    .meter.m-sand { min-width: 60px; }
+}
+
+/* 背の低い横向き：盤を左に大きく置き、帯・仲間・ボタンは右の列にまとめる。行き先の帯も右の列に置き、盤に重ねない */
+@media (orientation: landscape) and (max-height: 500px) {
+    .game:not([hidden]) {
+        display: grid;
+        max-width: 760px;
+        margin: 0 auto;
+        grid-template-columns: min(calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)), 55vw) minmax(0, 1fr);
+        grid-template-rows: auto auto auto auto 1fr auto;
+    }
+    .game > * { grid-column: 2; min-width: 0; }
+    .game > .board-wrap { grid-column: 1; grid-row: 1 / -1; padding: 6px; }
+    .game > .topbar { grid-row: 1; }
+    .game > .topbar .icon-btn { width: 34px; }
+    .game > .meters { grid-row: 2; flex-wrap: wrap; height: auto; row-gap: 4px; }
+    .game > .news { grid-row: 3; }
+    .game > .team { grid-row: 4; }
+    .game > .pick-banner { grid-row: 5; align-self: end; position: static; margin: 0 6px; }
+    .game > .dock { grid-row: 6; }
+}
