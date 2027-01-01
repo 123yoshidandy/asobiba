@@ -590,3 +590,38 @@ dialog h2 { margin: 0; font-size: 18px; color: var(--brass); outline: none; disp
 @media (max-width: 340px) and (orientation: portrait) {
     :root { --panel-h: 182px; --panel-h-choose: 240px; }
 }
+
+/* 高さの低い横持ち（568x320）：上の帯は横いっぱいの1段。下は左に地図、右に人の欄と操作。押す所は44px以上 */
+@media (orientation: landscape) and (max-height: 340px) {
+    #screen-game:not([hidden]) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 320px;
+        grid-template-rows: 44px 38px minmax(0, 1fr);
+        grid-template-areas: "top top" "map players" "map panel";
+        gap: 0;
+    }
+    .topbar { grid-area: top; flex-wrap: nowrap; height: 44px; gap: 5px; padding: 0 5px; }
+    .topbar > .icon-btn, .topbar:has(> .end-btn:not([hidden])) > .icon-btn { width: 40px; height: 40px; }
+    .topbar > .icon-btn::after { inset: -2px; }
+    .era-info { overflow: hidden; }
+    .era-info b, .era-info span { overflow: hidden; text-overflow: ellipsis; }
+    .era-info span { font-size: 11px; }
+    .market-info { order: 0; flex: none; }
+    .players { grid-area: players; height: 38px; padding: 0 5px 2px 2px; }
+    .board-area { grid-area: map; margin: 0 4px 4px; }
+    .zoom-buttons .icon-btn { width: 44px; height: 44px; }
+    .panel { grid-area: panel; min-height: 0; overflow-y: auto; gap: 4px; padding: 2px 5px 4px 2px; }
+    .panel.news { height: auto; }
+    .status { height: 18px; line-height: 18px; }
+    .panel.choosing .status { display: none; }
+    .mini-log { flex: 0 1 auto; min-height: 0; font-size: 11px; line-height: 15px; }
+    .action-grid { flex: none; height: auto; gap: 4px; }
+    .act-btn { min-height: 44px; }
+    .act-btn[data-arg="network"] { font-size: 12px; letter-spacing: -.5px; }
+    .item { min-height: 44px; }
+    .mode-foot .btn { min-height: 44px; white-space: nowrap; }
+    .mode-foot .preview { max-height: 44px; overflow: hidden; font-size: 11px; }
+    .card, .panel .card { height: 44px; }
+    .card-sub { font-size: 11px; }
+    .card-sub .ind-badge { font-size: 11px; }
+}
