@@ -178,3 +178,11 @@ dialog h2:focus-visible { outline: none; }
     .scene-box { flex: 1 1 0; min-width: 0; overflow: hidden; }
     .controls { flex: none; }
 }
+
+/* 小さい縦画面（320x568）：帯のボタンを詰めて、案内を1行で読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar { gap: 2px; }
+    .topbar .icon-btn { width: 32px; }
+    .score { font-size: 17px; }
+    .counts { font-size: 11px; }
+}
