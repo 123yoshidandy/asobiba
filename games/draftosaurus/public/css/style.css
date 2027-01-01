@@ -401,3 +401,22 @@ button.link { border: none; background: none; color: var(--muted); text-decorati
     .topbar .die-badge { order: 1; flex: 0 0 100%; height: 36px; }
     .topbar .die-text small { font-size: 11px; }
 }
+
+/* 小さい縦画面（320x568）：人の欄は名前・点・直前の恐竜が読めるように詰める。区画の名前も切れないようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .rival { padding-left: 3px; padding-right: 3px; }
+    .rv-head { gap: 2px; }
+    .rv-name { font-size: 11px; }
+    .rv-score { font-size: 12px; }
+    .ready, .thinking { font-size: 11px; }
+    .rv-foot { gap: 1px; }
+    .last { gap: 1px; font-size: 11px; }
+    .rv-foot .dino.mini { width: 18px; }
+    .rivals:has(> :nth-child(5)) .rival { height: 58px; }
+    .rivals:has(> :nth-child(5)) .rv-head { flex-wrap: wrap; row-gap: 0; line-height: 14px; }
+    .rivals:has(> :nth-child(5)) .rv-name { flex: 0 0 100%; }
+    .zone { padding-left: 3px; padding-right: 3px; }
+    .zone-head { gap: 2px; }
+    .zone-area { width: 11px; height: 11px; }
+    .zone-name { letter-spacing: -.03em; }
+}
