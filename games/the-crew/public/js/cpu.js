@@ -14,7 +14,7 @@
 
 import { ALL_CARDS, ROCKET, SUITS, parseCard } from './missions.js';
 import { createRandom, shuffle } from './random.js';
-import { trickWinner, commPosition } from './game.js';
+import { commPosition } from './game.js';
 
 // samples：配り直す回数の下限 / pool：1手で試す回数の目安（出せるカードが少ないときは、配り直しを増やす）
 // 打ち切りは時間ではなく回数で決める
@@ -423,66 +423,78 @@ function constraintFor(game, seat) {
 function taskReady(g, task, alsoDone = 0) {
     const token = task.token;
     if (!token) return true;
-    const pendingOthers = g.tasks.filter(t => !t.done && t !== task);
     if (/^\d$/.test(token)) return Number(token) === g.doneCount + 1 + alsoDone || (Number(token) > g.doneCount && Number(token) <= g.doneCount + 1 + alsoDone);
-    if (token === 'omega') return pendingOthers.length === alsoDone;
+    if (token === 'omega') {
+        let pending = 0;
+        for (const t of g.tasks) if (!t.done && t !== task) pending++;
+        return pending === alsoDone;
+    }
     const rank = token.length;
-    return !pendingOthers.some(t => t.token && t.token.startsWith('>') && t.token.length < rank);
+    for (const t of g.tasks) {
+        if (!t.done && t !== task && t.token && t.token.startsWith('>') && t.token.length < rank) return false;
+    }
+    return true;
 }
 
-// このトリックで勝ってよい人の集まり（null は誰でもよい）
-function allowedWinners(g, cards) {
-    let allowed = null;
-    const restrict = set => {
-        allowed = allowed ? new Set([...allowed].filter(x => set.has(x))) : set;
-    };
-    for (const c of cards) {
-        const t = g.tasks.find(x => x.card === c && !x.done);
-        if (t) restrict(new Set([t.owner]));
-    }
+// 勝ってよい人の集まりは、席ごとに1ビットの数で持つ（-1 は誰でもよい）
+const seatBit = seat => (Number.isInteger(seat) ? 1 << seat : 0);
+
+// 特別な条件による、このトリックで勝ってよい人（出されるカードによらない分）
+function specialWinners(g) {
     const special = g.mission.special;
-    if (!special) return allowed;
-    const all = g.players.map(p => p.seat);
+    if (!special) return -1;
+    let all = 0;
+    for (const p of g.players) all |= 1 << p.seat;
     const trick = g.trickNumber;
     const last = trick >= g.totalTricks;
-    const without = (...xs) => new Set(all.filter(s => !xs.includes(s)));
     switch (special.kind) {
-        case 'sick': restrict(without(g.chosen)); break;
-        case 'exactlyOne': if (g.tricksWon[g.chosen] >= 1) restrict(without(g.chosen)); break;
-        case 'firstAndLast': restrict(trick === 1 || last ? new Set([g.chosen]) : without(g.chosen)); break;
+        case 'sick': return all & ~seatBit(g.chosen);
+        case 'exactlyOne': return g.tricksWon[g.chosen] >= 1 ? all & ~seatBit(g.chosen) : -1;
+        case 'firstAndLast': return trick === 1 || last ? seatBit(g.chosen) : all & ~seatBit(g.chosen);
         case 'balance': {
-            const ok = all.filter(s => {
+            let mask = 0;
+            for (const p of g.players) {
                 const counts = [...g.tricksWon];
-                counts[s]++;
-                return Math.max(...counts) - Math.min(...counts) < 2;
-            });
-            restrict(new Set(ok));
-            if (special.commanderFirstLast && (trick === 1 || last)) restrict(new Set([g.commander]));
-            break;
+                counts[p.seat]++;
+                if (Math.max(...counts) - Math.min(...counts) < 2) mask |= 1 << p.seat;
+            }
+            if (special.commanderFirstLast && (trick === 1 || last)) mask &= seatBit(g.commander);
+            return mask;
         }
         case 'roles': {
             const { first, last: lastSeat } = g.roles;
-            if (trick <= 4) restrict(new Set([first]));
-            else if (last) restrict(new Set([lastSeat]));
-            else restrict(without(first, lastSeat));
-            break;
+            if (trick <= 4) return seatBit(first);
+            return last ? seatBit(lastSeat) : all & ~seatBit(first) & ~seatBit(lastSeat);
         }
-        case 'pinkLeftOfNine':
-            if (cards.some(c => suitOf(c) === 'pink')) restrict(new Set([g.chosen]));
-            break;
-        default:
+        default: return -1;
     }
-    return allowed;
 }
 
-// トリックの終わりの評価（失敗なら大きく負）
-function verdict(g, plays) {
-    const win = trickWinner(plays);
-    const cards = plays.map(p => p.card);
-    const allowed = allowedWinners(g, cards);
-    if (allowed && !allowed.has(win.seat)) return -100;
+// まだ果たしていない、そのカードの課題
+function pendingTask(g, card) {
+    for (const t of g.tasks) if (t.card === card && !t.done) return t;
+    return null;
+}
+
+// そのカードが場に出ることで、勝ってよい人がどう絞られるか
+function cardWinners(g, card) {
+    const t = pendingTask(g, card);
+    let mask = t ? seatBit(t.owner) : -1;
+    if (g.mission.special?.kind === 'pinkLeftOfNine' && suitOf(card) === 'pink') mask &= seatBit(g.chosen);
+    return mask;
+}
+
+// トリックの終わりの評価（失敗なら大きく負）。win は勝ったカード、allowed は勝ってよい人
+function verdict(g, plays, win, allowed) {
+    if (!(allowed & (1 << win.seat))) return -100;
     let score = 0;
-    const group = g.tasks.filter(t => !t.done && cards.includes(t.card));
+    const group = [];
+    for (const t of g.tasks) {
+        if (t.done) continue;
+        for (const p of plays) {
+            if (p.card === t.card) { group.push(t); break; }
+        }
+    }
     for (const t of group) {
         if (!taskReady(g, t, group.length - 1)) return -100;
         score += 10;
@@ -490,7 +502,9 @@ function verdict(g, plays) {
     // 後の数字のトークンを越えてしまう
     if (group.length) {
         const after = g.doneCount + group.length;
-        if (g.tasks.some(t => !t.done && !group.includes(t) && /^\d$/.test(t.token ?? '') && Number(t.token) <= after)) return -100;
+        for (const t of g.tasks) {
+            if (!t.done && !group.includes(t) && /^\d$/.test(t.token ?? '') && Number(t.token) <= after) return -100;
+        }
     }
     const special = g.mission.special;
     const wc = win.card;
@@ -522,75 +536,91 @@ function verdict(g, plays) {
 }
 
 // 残りの人の動きを見積もる：勝つべき人は勝ちに行き、それ以外は勝たないようにし、持ち主が勝っていれば課題のカードを捨てる
-function resolve(g, plays) {
+// plays に足していき、勝ったカード（win）と勝ってよい人（allowed）を返す。base は特別な条件で勝ってよい人
+function resolve(g, plays, base) {
     const n = g.n;
-    const result = [...plays];
     const leader = g.trick.leader;
-    for (let i = result.length; i < n; i++) {
+    let allowed = base;
+    let win = null;
+    // 読みの中でいちばん回る所なので、カードの中身は1枚につき1回だけ引き、比べる値は手元に持つ
+    const led = INFO[plays[0].card].suit;
+    let w = null;           // 勝っているカードの中身
+    for (const p of plays) {
+        const x = INFO[p.card];
+        if (!w || (x.suit === w.suit ? x.rank > w.rank : x.suit === ROCKET || (w.suit !== ROCKET && x.suit === led))) {
+            win = p;
+            w = x;
+        }
+        allowed &= cardWinners(g, p.card);
+    }
+    for (let i = plays.length; i < n; i++) {
         const seat = (leader + i) % n;
         const hand = seatHand(g, seat);
-        const led = suitOf(result[0].card);
-        const follow = hand.filter(c => suitOf(c) === led);
-        const legal = follow.length ? follow : hand;
-        if (!legal.length) break;
-        const win = trickWinner(result);
-        const allowed = allowedWinners(g, result.map(p => p.card));
-        const winnerOk = !allowed || allowed.has(win.seat);
-        const nonBeating = legal.filter(c => !beats(c, win.card, led));
-        const beating = legal.filter(c => beats(c, win.card, led));
-        let pick = null;
-        if (winnerOk) {
-            // 勝っている人の課題のカードを捨てる
-            pick = nonBeating.find(c => {
-                const t = g.tasks.find(x => x.card === c && !x.done);
-                return t && t.owner === win.seat && taskReady(g, t);
-            }) ?? null;
+        if (!hand.length) break;
+        let follow = false;
+        for (const c of hand) {
+            if (INFO[c].suit === led) { follow = true; break; }
         }
-        if (!pick && !winnerOk && beating.length) {
-            const cards = result.map(p => p.card);
-            pick = lowest(beating.filter(c => {
-                const a = allowedWinners(g, [...cards, c]);
-                return !a || a.has(seat);
-            })) ?? null;
+        const winnerOk = (allowed & (1 << win.seat)) !== 0;
+        let discard = null;     // 勝っている人の課題のカードを捨てる
+        let beat = null;        // 勝てるカードのうち、いちばん弱いもの
+        let safe = null;        // 勝たない・ほかの人の課題でないカードのうち、いちばん大きい色のカード
+        let under = null;       // 勝たないカードのうち、いちばん弱いもの
+        let spare = null;       // ほかの人の課題でないカードのうち、いちばん弱いもの
+        let any = null;
+        let beatPower = 99;
+        let safeRank = 0;
+        let underPower = 99;
+        let sparePower = 99;
+        let anyPower = 99;
+        for (const c of hand) {
+            const x = INFO[c];
+            const suit = x.suit;
+            if (follow && suit !== led) continue;
+            const rank = x.rank;
+            const rocket = suit === ROCKET;
+            const t = pendingTask(g, c);
+            const others = t !== null && t.owner !== seat;
+            const power = rocket ? 10 + rank : rank;
+            if (power < anyPower) { any = c; anyPower = power; }
+            if (!others && power < sparePower) { spare = c; sparePower = power; }
+            if (suit === w.suit ? rank > w.rank : rocket || (w.suit !== ROCKET && suit === led)) {
+                if (!winnerOk && power < beatPower && (allowed & cardWinners(g, c) & (1 << seat))) { beat = c; beatPower = power; }
+                continue;
+            }
+            if (power < underPower) { under = c; underPower = power; }
+            if (!others && !rocket && rank > safeRank) { safe = c; safeRank = rank; }
+            if (winnerOk && discard === null && t !== null && t.owner === win.seat && taskReady(g, t)) discard = c;
         }
-        if (!pick) {
-            const safe = nonBeating.filter(c => !isOthersTask(g, c, seat));
-            pick = highestNonRocket(safe) ?? lowest(nonBeating) ?? lowest(legal.filter(c => !isOthersTask(g, c, seat))) ?? lowest(legal);
+        const pick = discard ?? beat ?? safe ?? under ?? spare ?? any;
+        const play = { seat, card: pick };
+        plays.push(play);
+        const x = INFO[pick];
+        if (x.suit === w.suit ? x.rank > w.rank : x.suit === ROCKET || (w.suit !== ROCKET && x.suit === led)) {
+            win = play;
+            w = x;
         }
-        result.push({ seat, card: pick });
+        allowed &= cardWinners(g, pick);
     }
-    return result;
+    return { win, allowed };
 }
 
 function isOthersTask(g, card, seat) {
-    const t = g.tasks.find(x => x.card === card && !x.done);
-    return !!t && t.owner !== seat;
+    const t = pendingTask(g, card);
+    return t !== null && t.owner !== seat;
 }
-
-function lowest(cards) {
-    if (!cards.length) return null;
-    return cards.reduce((a, b) => (cardPower(b) < cardPower(a) ? b : a));
-}
-
-function highestNonRocket(cards) {
-    const xs = cards.filter(c => !isRocket(c));
-    if (!xs.length) return null;
-    return xs.reduce((a, b) => (rankOf(b) > rankOf(a) ? b : a));
-}
-
-const cardPower = c => (isRocket(c) ? 10 + rankOf(c) : rankOf(c));
 
 // 全部見えている前提で、1枚を選ぶ（読みの中で、全員がこれで動く）
 export function policyPlay(g, seat) {
     const legal = g.playable(seat);
     if (legal.length === 1) return legal[0];
     const myPending = g.tasks.filter(t => !t.done && t.owner === seat);
+    const base = specialWinners(g);
     let best = null;
     for (const card of legal) {
-        const plays = [...g.trick.plays, { seat, card }];
-        const full = resolve(g, plays);
-        let score = verdict(g, full);
-        const win = trickWinner(full);
+        const full = [...g.trick.plays, { seat, card }];
+        const { win, allowed } = resolve(g, full, base);
+        let score = verdict(g, full, win, allowed);
         // カードの温存：ロケットと、自分の課題の色の大きいカードは残す
         if (isRocket(card)) score -= 1.5 + rankOf(card) * 0.3;
         else if (myPending.some(t => suitOf(t.card) === suitOf(card) && rankOf(card) > rankOf(t.card) && !full.some(p => p.card === t.card))) score -= 1 + rankOf(card) * 0.1;
@@ -598,7 +628,7 @@ export function policyPlay(g, seat) {
         if (win.seat !== seat) score += rankOf(card) * 0.03;
         else score -= rankOf(card) * 0.02;
         // ほかの人の課題のカードを、まだ持ち主が取れないうちに出さない
-        if (isOthersTask(g, card, seat) && !full.some(p => p.seat !== seat && p === win && g.tasks.find(t => t.card === card)?.owner === p.seat)) score -= 2;
+        if (isOthersTask(g, card, seat) && !(win.seat !== seat && g.tasks.find(t => t.card === card)?.owner === win.seat)) score -= 2;
         if (!best || score > best.score) best = { card, score };
     }
     return best.card;

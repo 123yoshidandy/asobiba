@@ -100,8 +100,7 @@ export default class Game {
 
     // CPU の読みのための写し（記録とログは持たない）
     clone() {
-        const g = Object.create(Game.prototype);
-        Object.assign(g, this);
+        const g = { __proto__: Game.prototype, ...this };
         g.random = createRandom((this.seed + this.commands.length * 7919) >>> 0);
         g.hands = this.hands.map(h => [...h]);
         g.jarvisPiles = this.jarvisPiles && this.jarvisPiles.map(p => ({ ...p }));
