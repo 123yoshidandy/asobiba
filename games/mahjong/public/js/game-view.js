@@ -51,7 +51,8 @@ export function createGameView(game, seat, { since = 0, events = true } = {}) {
         pendingKakan: h.pendingKakan ? { ...h.pendingKakan } : null,
         lastDiscard: h.lastDiscard ? { ...h.lastDiscard } : null,
         options: me !== null ? game.optionsFor(me) : null,
-        waiting: game.actors().filter(s => s !== me),
+        // 鳴き・ロンを選んでいる席は、本人の options だけで伝える
+        waiting: game.phase === 'call' ? [] : game.actors().filter(s => s !== me),
         me: me !== null ? waitInfo(game, me) : null,
         result: game.result ? structuredClone(game.result) : null,
         final: game.final ? structuredClone(game.final) : null,

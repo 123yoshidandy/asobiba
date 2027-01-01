@@ -75,6 +75,8 @@ describe('ロン', () => {
         expect(game.phase).toBe('call');
         expect(game.actors()).toEqual([1]);
         expect(game.optionsFor(1)).toMatchObject({ type: 'call', ron: true });
+        // 選んでいる席は、本人のビューにだけ出る
+        for (const seat of [0, 2, 3, null]) expect(createGameView(game, seat)).toMatchObject({ options: null, waiting: [] });
         act(game, 1, { type: 'ron' });
         expect(game.phase).toBe('result');
         const win = game.result.wins[0];
