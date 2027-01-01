@@ -7,11 +7,11 @@
  *   - 侯爵家：徴兵と建設を優先し、支配する空き地を広げる。勝てる戦いだけをする
  *   - 鷲の王朝：布告は果たせそうな列にだけ足す。止まり木を増やす
  *   - 森林連合：同調者を広げ、支持者がそろえば暴動。官吏を育てて夕方に組織する
- *   - 放浪者：遺跡の探索・クエスト・援助を目当てに動く。守りのない建物は攻める
+ *   - 放浪者：遺跡・クエスト・援助・戦いを目当てに動く。援助は段が上がるときと同盟の相手に、戦闘は点の見込みで選ぶ。傷みが多ければ森で直す
  * - 強さ：やさしい（取れる手から無作為に。15%だけふつうの手）・ふつう・つよい（ふつうの点数の重みを、測って少し変えたもの。差は小さい）
  */
 
-import { CLEARINGS, adjacency, CARDS, FORESTS, QUESTS, MARQUISE_COST, MARQUISE_VP } from './data.js';
+import { CLEARINGS, adjacency, CARDS, FORESTS, QUESTS, MARQUISE_COST, MARQUISE_VP, RELATION_STEPS } from './data.js';
 import { createRandom } from './random.js';
 import { matches, normalizeLevel } from './game.js';
 
@@ -21,6 +21,13 @@ const EASY_SENSIBLE = 0.15; // やさしい：この確率でだけ、ふつう�
 const NORMAL_CARELESS = 0.25; // ふつう：この確率で、うっかり取れる手から無作為に選ぶ（つよいとヒントはしない）
 
 // 点数の重み。strong（つよい）は、測って詰めた値（ふつうは NORMAL_TUNING）
+// 放浪者の判断の重み（自己対戦で選んだ値）
+const VB = {
+    allied: 4, aidStep: 2, aidItem: 1.6, aidLeader: 1, aidCard: 0.4, keepTorch: 2,
+    battle: 1.5, hurt: 0.8, hurtSpent: 0.3, anger: 1.5,
+    goalRuin: 4, goalQuest: 3, goalAid: 1, goalWeak: 2, goalHostile: 0.8, far: 1, spread: 0, steal: 1.5, daylabor: 0.5, moveCost: 0.3, forestFrom: 3, forest: 0.8, drawBelow: 5
+};
+
 export const NORMAL_TUNING = { moveGain: 3, battleLeader: 0.8, battlePieces: 0.8, build: 4.5, recruit: 3, craft: 3, exposed: 1 };
 export const STRONG_TUNING = { ...NORMAL_TUNING, exposed: 0.5, battleLeader: 0 };
 
@@ -74,7 +81,12 @@ export function chooseCpuCommand(game, seat, level = game.options.level, careles
     const ctx = new Context(game, seat, random, level === 'strong');
     if (legal[0].type === 'discard') return { type: 'discard', cards: level === 'easy' && random() >= EASY_SENSIBLE ? ctx.p.hand.slice(0, legal[0].count) : ctx.cardsToDiscard(legal[0].count) };
     if ((level === 'easy' && random() >= EASY_SENSIBLE) || (level === 'normal' && careless && random() < NORMAL_CARELESS)) {
-        const pool = legal.map(action => ctx.evaluate(action)?.command ?? (action.type === 'next' ? action : null)).filter(Boolean);
+        // 放浪者のうっかりは、得になる手の中から選ぶ（損な移動や、届かない援助、昼の切り上げは選ばない）
+        const pool = legal.map(action => {
+            const scored = ctx.evaluate(action);
+            if (ctx.f === 'vagabond' && level === 'normal') return scored && scored.value > 0.1 ? scored.command : null;
+            return scored?.command ?? (action.type === 'next' ? action : null);
+        }).filter(Boolean);
         if (pool.length) return pool[Math.floor(random() * pool.length)];
     }
     let best = null;
@@ -186,8 +198,9 @@ class Context {
         const g = this.game;
         const c = action.clearing;
         const def = action.defender;
-        const mine = this.f === 'vagabond' ? g.vbSwords() : this.myWarriors(c);
+        const mine = this.myWarriors(c);
         if (def === 'vagabond') return { value: mine >= 3 ? 0.5 : -1, command: action };
+        if (this.f === 'vagabond') return this.vagabondBattle(action);
         const theirs = g.warriors(c, def);
         const pieces = g.map[c].buildings.filter(b => b.faction === def).length + g.map[c].tokens.filter(t => t.faction === def).length;
         let v = -1;
@@ -197,7 +210,6 @@ class Context {
             const mineHere = g.map[c].buildings.some(b => b.faction === this.f);
             v = pieces > 0 ? 0.8 + pieces * this.t.battlePieces : (mineHere || g.rules(def, c) ? 0.6 : 0.05);
         }
-        if (this.f === 'vagabond' && theirs > 0 && g.fs.vagabond.relations[def] !== 'hostile') v -= 1;
         // 得点の首位と、森林連合の同調者は、崩す値打ちが高い
         if (v > 0 && this.isLeader(def)) v += this.t.battleLeader;
         if (v > 0 && def === 'alliance') {
@@ -417,25 +429,103 @@ class Context {
 
     // ---- 放浪者 ----
 
-    // 目当ての空き地（遺跡・クエスト・援助）と、その値打ち
+    // 未使用で傷んでいないアイテムの数
+    vbReady(type) {
+        return this.game.fs.vagabond.items.filter(i => !i.exhausted && !i.damaged && (type === undefined || i.type === type)).length;
+    }
+
+    // 援助の値打ち（カード1枚ぶん）。関係が上がる回数にこの手番で届かないなら、相手のアイテムを受け取れるときのほかは打たない
+    aidGain(target, suit) {
+        const g = this.game;
+        const relation = g.fs.vagabond.relations[target];
+        if (relation === 'hostile') return -1;
+        const other = g.players[g.seatOf[target]];
+        const item = other.crafted.length > 0 ? VB.aidItem : 0;
+        let v;
+        if (relation === 'allied') v = VB.allied + item;
+        else {
+            const step = RELATION_STEPS[relation];
+            const need = step.aids - (g.tt.aids[target] ?? 0);
+            const cards = this.p.hand.filter(id => matches(id, suit)).length;
+            if (need <= Math.min(cards, this.vbReady())) v = step.vp / need + VB.aidStep + item;
+            else v = item > 0 ? item - 0.3 : -1;
+        }
+        // 勝ちに近い相手には、カードを渡さない
+        if (v > 0 && other.score >= g.winScore - 7) v -= VB.aidLeader;
+        return v;
+    }
+
+    // 援助で使うのは価値の低いアイテムから（ルールと同じ順）。探索やクエストに要るものを使うなら割り引く
+    aidCost() {
+        const order = ['bag', 'coins', 'tea', 'crossbow', 'hammer', 'torch', 'sword', 'boot'];
+        const type = order.find(t => this.vbReady(t) > 0);
+        if (type === 'torch' && this.game.map[this.game.fs.vagabond.clearing]?.ruin) return VB.keepTorch;
+        return type === 'boot' || type === 'sword' ? 0.5 : 0;
+    }
+
+    // 攻撃の目の分布（大きい方・小さい方）で、打撃が n のときに得る点の見込み
+    vagabondBattle(action) {
+        const g = this.game;
+        const vb = g.fs.vagabond;
+        const c = action.clearing;
+        const def = action.defender;
+        const swords = g.vbSwords();
+        const theirs = g.warriors(c, def);
+        const pieces = g.map[c].buildings.filter(b => b.faction === def).length + g.map[c].tokens.filter(t => t.faction === def).length;
+        const hostile = vb.relations[def] === 'hostile';
+        const high = [1, 3, 5, 7];
+        const low = [7, 5, 3, 1];
+        const attack = def === 'alliance' ? low : high;
+        const defend = def === 'alliance' ? high : low;
+        let points = 0;
+        let taken = 0;
+        for (let die = 0; die < 4; die++) {
+            const hits = Math.min(die, swords) + (theirs === 0 ? 1 : 0);
+            const killed = Math.min(hits, theirs);
+            const broken = Math.min(hits - killed, pieces);
+            // 敵対している相手は、除いた駒1つごとに点。建物とトークンは、敵対でなくても1点
+            const vp = broken + (hostile ? killed + broken : Math.max(0, killed - 1));
+            points += attack[die] / 16 * vp;
+            taken += defend[die] / 16 * Math.min(die, theirs);
+        }
+        const spent = vb.items.filter(i => i.exhausted && !i.damaged).length;
+        let v = points * VB.battle - taken * (spent >= taken ? VB.hurtSpent : VB.hurt);
+        // 兵を除くと敵対になり、援助と移動がしにくくなる
+        if (!hostile && theirs > 0 && swords > 0) v -= VB.anger + (vb.relations[def] === 'indifferent' ? 0 : 2);
+        if (points > 0 && this.isLeader(def)) v += 0.5;
+        return { value: v, command: action };
+    }
+
+    // 目当ての空き地（遺跡・クエスト・援助・戦い）と、その値打ち
     vagabondGoals() {
         const g = this.game;
         const vb = g.fs.vagabond;
         const goals = new Map();
-        const add = (c, v) => goals.set(c, Math.max(goals.get(c) ?? 0, v));
+        const add = (c, v) => goals.set(c, (goals.get(c) ?? 0) + v);
+        const swords = g.vbSwords();
         g.map.forEach((m, c) => {
-            if (m.ruin && g.vbCount('torch', { damaged: false }) > 0) add(c, 4);
+            const suit = CLEARINGS[c].suit;
+            if (m.ruin && g.vbCount('torch', { damaged: false }) > 0) add(c, VB.goalRuin);
+            let quest = 0;
             vb.quests.forEach(qid => {
                 const q = QUESTS[qid];
-                if (q.suit !== CLEARINGS[c].suit) return;
+                if (q.suit !== suit) return;
                 const own = q.items.every(type => g.vbCount(type, { damaged: false }) >= q.items.filter(x => x === type).length);
-                if (own) add(c, 3);
+                if (own) quest = VB.goalQuest;
             });
-            const others = ['marquise', 'eyrie', 'alliance'].filter(f => g.has(f) && g.present(f, c) && vb.relations[f] !== 'hostile');
-            if (others.length > 0 && this.p.hand.some(id => matches(id, CLEARINGS[c].suit))) add(c, 1);
-            const weak = ['marquise', 'eyrie', 'alliance'].some(f => g.has(f) && g.warriors(c, f) === 0
-                && (m.buildings.some(b => b.faction === f) || m.tokens.some(t => t.faction === f)));
-            if (weak && g.vbSwords() > 0) add(c, 2);
+            if (quest) add(c, quest);
+            let aid = 0;
+            let fight = 0;
+            ['marquise', 'eyrie', 'alliance'].forEach(f => {
+                if (!g.has(f) || !g.present(f, c)) return;
+                const pieces = m.buildings.some(b => b.faction === f) || m.tokens.some(t => t.faction === f);
+                if (vb.relations[f] !== 'hostile') {
+                    if (this.p.hand.some(id => matches(id, suit))) aid = Math.max(aid, this.aidGain(f, suit));
+                    if (swords > 0 && pieces && g.warriors(c, f) === 0) fight = Math.max(fight, VB.goalWeak);
+                } else if (swords > 0) fight = Math.max(fight, Math.min(3, g.warriors(c, f) + (pieces ? 2 : 0)) * VB.goalHostile);
+            });
+            if (aid > 0) add(c, aid * VB.goalAid);
+            if (fight > 0) add(c, fight);
         });
         return goals;
     }
@@ -457,53 +547,58 @@ class Context {
     }
 
     // その空き地へ行く値打ち（目当てに近づくほど高い）
-    placeValue(to) {
-        const goals = this.vagabondGoals();
+    placeValue(to, goals) {
         const dist = this.distances(to);
         let best = 0;
-        goals.forEach((v, c) => { best = Math.max(best, v / (1 + dist[c])); });
-        return best;
+        let rest = 0;
+        goals.forEach((v, c) => {
+            const x = v / (1 + dist[c] * VB.far);
+            if (x > best) {
+                rest += best;
+                best = x;
+            } else rest += x;
+        });
+        return best + rest * VB.spread;
     }
 
     vagabondEvaluate(action) {
         const g = this.game;
         const vb = g.fs.vagabond;
         const here = vb.clearing;
+        const damaged = vb.items.filter(i => i.damaged).length;
         switch (action.type) {
             case 'slip':
             case 'move': {
-                if (action.type === 'slip' && action.clearing === null) return { value: -1, command: action };
                 const to = action.type === 'slip' ? action.clearing : action.to;
-                const current = here !== null ? this.placeValue(here) : 0;
-                const v = this.placeValue(to) - current - (action.type === 'move' ? 0.3 : 0) - (this.sympathetic(to) ? 1 : 0);
+                // 森に入ると、夕方に傷んだアイテムがすべて直る
+                if (to === null) return { value: damaged >= VB.forestFrom ? damaged * VB.forest : -1, command: action };
+                const goals = this.vagabondGoals();
+                const current = here !== null ? this.placeValue(here, goals) : 0;
+                const v = this.placeValue(to, goals) - current - (action.type === 'move' ? VB.moveCost : 0) - (this.sympathetic(to) ? 0.3 : 0);
                 return { value: here === null ? v + 1 : v, command: action };
             }
-            case 'explore': return { value: 5, command: action };
+            case 'explore': return { value: 7, command: action };
             case 'quest': {
                 const q = QUESTS[action.quest];
                 const n = vb.completed.filter(id => QUESTS[id].suit === q.suit).length + 1;
-                const v = action.reward === 'score' ? 3 + n : 4.5 - (this.p.hand.length >= 4 ? 1.5 : 0);
+                const short = this.p.hand.length <= VB.drawBelow;
+                const v = action.reward === 'score' ? 5 + n : (short && n < 2 ? 6.5 : 4);
                 return { value: v, command: action };
             }
             case 'aid': {
-                const relation = vb.relations[action.target];
-                if (relation === 'hostile') return { value: -1, command: action };
-                const target = g.players[g.seatOf[action.target]];
-                let v = 1.2 - this.keepValue(action.card) * 0.6 + (target.crafted.length > 0 ? 1.5 : 0) + (relation === 'allied' ? 1 : 0);
-                const lead = Math.max(...g.players.map(o => o.score));
-                if (target.score === lead && target.score >= g.winScore / 2) v -= 2;
-                return { value: v, command: action };
+                const v = this.aidGain(action.target, CLEARINGS[here].suit);
+                if (v <= 0) return { value: -1, command: action };
+                return { value: v - this.keepValue(action.card) * VB.aidCard - this.aidCost(), command: action };
             }
             case 'strike': {
-                const c = here;
                 const def = action.target;
-                const pieces = g.map[c].buildings.filter(b => b.faction === def).length + g.map[c].tokens.filter(t => t.faction === def).length;
-                return { value: g.warriors(c, def) === 0 && pieces > 0 ? 2.5 : -1, command: action };
+                const pieces = g.map[here].buildings.filter(b => b.faction === def).length + g.map[here].tokens.filter(t => t.faction === def).length;
+                return { value: g.warriors(here, def) === 0 && pieces > 0 ? 3 : -1, command: action };
             }
             case 'repair': return { value: ['sword', 'boot', 'torch', 'hammer'].includes(action.item) ? 3 : 1.5, command: action };
-            case 'steal': return { value: 1.5, command: action };
-            case 'daylabor': return { value: 0.5 + this.keepValue(action.card), command: action };
-            case 'hideout': return { value: vb.items.filter(i => i.damaged).length >= 2 ? 2 : -1, command: action };
+            case 'steal': return { value: VB.steal, command: action };
+            case 'daylabor': return { value: VB.daylabor + this.keepValue(action.card), command: action };
+            case 'hideout': return { value: damaged >= 2 ? 2 : -1, command: action };
             default: return null;
         }
     }

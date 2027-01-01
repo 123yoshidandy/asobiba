@@ -72,6 +72,12 @@ describe('CPU の強さ', () => {
         expect(strongWins / finished).toBeGreaterThan(0.6);
     });
 
+    it('放浪者は、鷲の王朝との2人の対戦（固定シード）で、40局のうち6局以上勝つ', () => {
+        const r = runMatches({ games: 40, factions: ['eyrie', 'vagabond'], seedBase: 900 });
+        expect(r.finished).toBe(40);
+        expect(r.wins.vagabond).toBeGreaterThanOrEqual(6);
+    });
+
     it('全員がやさしい・つよいでも、最後まで進む', () => {
         const factions = ['marquise', 'eyrie', 'alliance', 'vagabond'];
         for (const level of ['easy', 'strong']) {
