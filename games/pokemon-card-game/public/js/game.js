@@ -60,6 +60,43 @@ export function paysExactly(units, indices, need) {
 // エネルギー1個ぶん（'any' はどのタイプにも、'water|fighting' はどちらかになる）が、type として数えられるか
 const unitMatches = (unit, type) => unit === 'any' || unit.split('|').includes(type);
 
+// そのカードが持ちうる、いるだけで働く効果の名前（特性・どうぐ・エネルギー・スタジアム。ワザで得る特性と、ポケモンとして出す形もふくむ）
+const HOOK_NAMES = new Map();
+export function hookNamesOf(id) {
+    let names = HOOK_NAMES.get(id);
+    if (names === undefined) {
+        const found = new Set();
+        const cards = [getCard(id)];
+        try {
+            cards.push(getCard(`${id}#pokemon`));
+        } catch {
+            // ポケモンとして出す形がないカード
+        }
+        for (const card of cards) {
+            for (const hooks of [card.hooks, card.ability?.hooks, ...(card.attacks ?? []).map(attack => attack.grants?.hooks)]) {
+                if (hooks) Object.keys(hooks).forEach(name => found.add(name));
+            }
+        }
+        names = [...found];
+        HOOK_NAMES.set(id, names);
+    }
+    return names;
+}
+
+// いるだけで働く効果を集めるときの、カードごとの控え（カードの定義は変わらないので、覚えておく）
+//   カードの定義は形がまちまちで、毎回読むと遅いので、同じ形にそろえる
+const HOOK_INFO = new Map();
+function hookInfoOf(inst) {
+    const key = inst.form ? `${inst.id}#${inst.form}` : inst.id;
+    let info = HOOK_INFO.get(key);
+    if (info === undefined) {
+        const card = getCard(key);
+        info = { card, ability: card.ability?.hooks ?? null, hooks: card.hooks ?? null };
+        HOOK_INFO.set(key, info);
+    }
+    return info;
+}
+
 export default class Game {
     // players: [{ name, isCPU }] / options: { seed, decks: [[カードID...], [カードID...]] }
     // decks を渡さなければ、各プレイヤーが { type: 'deck' } でデッキを決めてから始める（オンライン対戦）
@@ -1925,38 +1962,60 @@ export default class Game {
     // フックの名前と使い方は cards/HOOKS.md にまとめてある
 
     //   name を渡すと、そのフックを持つものだけを並べる（持たないカードの、打ち消しの判定を省く）
+    //   CPU の先読みで何度も呼ぶので、途中の配列や関数は作らない
+    //   liveHooks：CPU の先読みの写しだけが持つ、対戦にあるカードの効果の名前。そこにない名前は、カードを見て回らない
     passiveSources({ abilities = true, name = null } = {}) {
         const sources = [];
-        const wanted = hooks => Boolean(hooks) && (name === null || Boolean(hooks[name]));
-        this.players.forEach(player => this.inPlay(player).forEach(pokemon => {
-            const top = this.topCard(pokemon);
-            if (abilities && wanted(top.ability?.hooks) && !this.abilitySuppressed(pokemon)) {
-                sources.push({ kind: 'ability', hooks: top.ability.hooks, player, pokemon, card: top, inst: pokemon.cards[pokemon.cards.length - 1] });
+        const onCards = name === null || this.hasCardHook(name);
+        if (onCards) {
+            for (const player of this.players) {
+                if (player.active) this.addPassiveSources(sources, player, player.active, abilities, name);
+                for (const pokemon of player.bench) if (pokemon) this.addPassiveSources(sources, player, pokemon, abilities, name);
             }
-            // ワザで、場をはなれるまで持つことになった特性（エンシェントスター・スターサイファー）
-            const gained = abilities && pokemon.gained ? top.attacks.find(attack => attack.name === pokemon.gained.attack).grants.hooks : null;
-            if (wanted(gained) && !this.abilitySuppressed(pokemon)) {
-                sources.push({ kind: 'ability', hooks: gained, player, pokemon, card: top, inst: pokemon.cards[pokemon.cards.length - 1] });
-            }
-            // ポケモンのどうぐ（特性で2枚以上つけられることがある）
-            this.toolsOf(pokemon).forEach(inst => {
-                const card = this.cardOf(inst);
-                if (wanted(card.hooks) && !this.toolSuppressed(pokemon, inst)) sources.push({ kind: 'tool', hooks: card.hooks, player, pokemon, card, inst });
-            });
-            pokemon.energies.forEach(inst => {
-                const card = this.cardOf(inst);
-                if (wanted(card.hooks) && !(!card.basic && this.specialEnergyNullified(pokemon))) sources.push({ kind: 'energy', hooks: card.hooks, player, pokemon, card, inst });
-            });
-        }));
-        if (this.stadium) {
+        }
+        if (onCards && this.stadium) {
             const card = this.cardOf(this.stadium.inst);
-            if (wanted(card.hooks)) sources.push({ kind: 'stadium', hooks: card.hooks, player: this.players[this.stadium.owner], pokemon: null, card, inst: this.stadium.inst });
+            if (card.hooks && (name === null || card.hooks[name])) sources.push({ kind: 'stadium', hooks: card.hooks, player: this.players[this.stadium.owner], pokemon: null, card, inst: this.stadium.inst });
         }
         // プレイヤーにかかる効果（サポートの「この番」「次の相手の番」など）にも、フックを持たせられる
-        this.players.forEach(player => player.effects.forEach(effect => {
-            if (wanted(effect.hooks) && effect.untilTurn >= this.turn) sources.push({ kind: 'effect', hooks: effect.hooks, player, pokemon: null, card: null, inst: null, effect });
-        }));
+        for (const player of this.players) {
+            for (const effect of player.effects) {
+                if (effect.hooks && (name === null || effect.hooks[name]) && effect.untilTurn >= this.turn) sources.push({ kind: 'effect', hooks: effect.hooks, player, pokemon: null, card: null, inst: null, effect });
+            }
+        }
         return sources;
+    }
+
+    hasCardHook(name) {
+        return this.liveHooks === undefined || this.liveHooks.has(name);
+    }
+
+    // そのポケモンの特性・どうぐ・エネルギーを、順に並べる
+    addPassiveSources(sources, player, pokemon, abilities, name) {
+        const info = hookInfoOf(pokemon.cards[pokemon.cards.length - 1]);
+        const top = info.card;
+        if (abilities) {
+            const own = info.ability;
+            if (own && (name === null || own[name]) && !this.abilitySuppressed(pokemon)) {
+                sources.push({ kind: 'ability', hooks: own, player, pokemon, card: top, inst: pokemon.cards[pokemon.cards.length - 1] });
+            }
+            // ワザで、場をはなれるまで持つことになった特性（エンシェントスター・スターサイファー）
+            const gained = pokemon.gained ? top.attacks.find(attack => attack.name === pokemon.gained.attack).grants.hooks : null;
+            if (gained && (name === null || gained[name]) && !this.abilitySuppressed(pokemon)) {
+                sources.push({ kind: 'ability', hooks: gained, player, pokemon, card: top, inst: pokemon.cards[pokemon.cards.length - 1] });
+            }
+        }
+        // ポケモンのどうぐ（特性で2枚以上つけられることがある）
+        if (pokemon.tool || pokemon.tool2 || pokemon.extraTools?.length) {
+            for (const inst of this.toolsOf(pokemon)) {
+                const card = this.cardOf(inst);
+                if (card.hooks && (name === null || card.hooks[name]) && !this.toolSuppressed(pokemon, inst)) sources.push({ kind: 'tool', hooks: card.hooks, player, pokemon, card, inst });
+            }
+        }
+        for (const inst of pokemon.energies) {
+            const { card, hooks } = hookInfoOf(inst);
+            if (hooks && (name === null || hooks[name]) && !(!card.basic && this.specialEnergyNullified(pokemon))) sources.push({ kind: 'energy', hooks, player, pokemon, card, inst });
+        }
     }
 
     // スタジアムのフックが、スタジアムの効果を受けないポケモンに働くものか（ワザのダメージを足すのは、使うポケモン）
@@ -1967,7 +2026,11 @@ export default class Game {
 
     // 数を足し合わせるフック（最大HP・にげるためのエネルギー・ダメージの増減など）
     hookSum(name, ...args) {
-        return this.passiveSources({ name }).filter(source => !this.stadiumSkips(source, name, args)).reduce((sum, source) => sum + (source.hooks[name]?.(this, source, ...args) ?? 0), 0);
+        // 先にスタジアムの対象かをすべて調べてから、足す
+        const sources = this.passiveSources({ name }).filter(source => !this.stadiumSkips(source, name, args));
+        let sum = 0;
+        for (const source of sources) sum += source.hooks[name]?.(this, source, ...args) ?? 0;
+        return sum;
     }
 
     // どれか1つでも値を返せば、その値（止める理由の文字列・true など）
@@ -2013,7 +2076,11 @@ export default class Game {
 
     // ポケモンについているどうぐ（すべて）
     toolsOf(pokemon) {
-        return [pokemon.tool, pokemon.tool2, ...(pokemon.extraTools ?? [])].filter(Boolean);
+        const tools = [];
+        if (pokemon.tool) tools.push(pokemon.tool);
+        if (pokemon.tool2) tools.push(pokemon.tool2);
+        if (pokemon.extraTools) for (const inst of pokemon.extraTools) if (inst) tools.push(inst);
+        return tools;
     }
 
     setTools(pokemon, tools) {
@@ -2115,7 +2182,7 @@ export default class Game {
     // 特性がほかのポケモンの特性をなくすとき、その特性自身が、特性以外の効果でなくなっていれば働かない（なくし合いでループしないように）
     abilitySuppressed(pokemon) {
         if (this.baseAbilitySuppressed(pokemon)) return true;
-        if (this.checkingAbilitySuppression) return false;
+        if (this.checkingAbilitySuppression || !this.hasCardHook('suppressAbility')) return false;
         this.checkingAbilitySuppression = true;
         try {
             return this.players.some(player => this.inPlay(player).some(holder => {
@@ -2136,8 +2203,9 @@ export default class Game {
         if (this.hasEffect(pokemon, 'abilityLock')) return true;
         // 効果の一覧（passiveSources）は作らず、フック suppressAbility を持つカードだけを見る（CPU の先読みで、何度も調べるため）
         const suppresses = (hooks, source) => Boolean(hooks.suppressAbility(this, source, pokemon));
+        const onCards = this.hasCardHook('suppressAbility');
         for (const player of this.players) {
-            for (const holder of this.inPlay(player)) {
+            for (const holder of onCards ? this.inPlay(player) : []) {
                 for (const inst of this.toolsOf(holder)) {
                     const card = this.cardOf(inst);
                     if (card.hooks?.suppressAbility && !this.toolSuppressed(holder, inst) && suppresses(card.hooks, { kind: 'tool', hooks: card.hooks, player, pokemon: holder, card, inst })) return true;
@@ -2181,7 +2249,7 @@ export default class Game {
     attackCost(pokemon, attack) {
         // ワザ自身が、そのときの状況でコストを変えることがある（attack.costFor）
         let cost = [...(attack.costFor?.(this, pokemon) ?? attack.cost)];
-        for (const source of this.passiveSources()) {
+        for (const source of this.passiveSources({ name: 'attackCost' })) {
             const changed = source.hooks.attackCost?.(this, source, pokemon, attack, cost);
             if (changed) cost = changed;
         }
@@ -2371,7 +2439,9 @@ export default class Game {
     }
 
     inPlay(player) {
-        return [player.active, ...player.bench].filter(Boolean);
+        const list = player.active ? [player.active] : [];
+        for (const pokemon of player.bench) if (pokemon) list.push(pokemon);
+        return list;
     }
 
     ownPokemon(player, pokemonId) {
@@ -2379,7 +2449,8 @@ export default class Game {
     }
 
     ownerOf(pokemon) {
-        return this.players.find(player => this.inPlay(player).includes(pokemon));
+        for (const player of this.players) if (player.active === pokemon ? Boolean(pokemon) : pokemon && player.bench.includes(pokemon)) return player;
+        return undefined;
     }
 
     opponentOf(player) {
@@ -2500,7 +2571,8 @@ export default class Game {
     // ===== 画面とCPUのための情報 =====
 
     // そのプレイヤーが今できる操作（画面で光らせる・CPUが選ぶ）
-    getLegalActions(playerId) {
+    // reasons：false なら、使えない理由の文は作らない（CPU は読まない。何度も呼ぶので省く）
+    getLegalActions(playerId, { reasons = true } = {}) {
         const player = this.players[playerId];
         // reasons：使えない手札・ワザ・にげる・特性の理由（本体が断るときの文。説明を開いたときに出す）
         const actions = { hand: {}, handAbilities: [], discardActions: [], toolAbilities: [], attacks: [], retreat: [], abilities: [], stadium: false, endTurn: false, reasons: { hand: {}, attacks: [], retreat: null, abilities: {}, toolAbilities: {} } };
@@ -2524,7 +2596,7 @@ export default class Game {
                 list = [];
             }
             if (list) actions.hand[inst.uid] = list;
-            else {
+            else if (reasons) {
                 const first = targets[0];
                 actions.reasons.hand[inst.uid] = card.kind === 'energy' ? this.checkAttachEnergy(player, inst.uid, first)
                     : card.kind === 'pokemon' && card.stage === 0 ? this.checkPlayBasic(player, inst.uid)
@@ -2538,18 +2610,19 @@ export default class Game {
             if (card.ability?.type === 'hand' && !this.checkHandAbility(player, inst.uid)) actions.handAbilities.push(inst.uid);
         });
         const attacks = player.active ? this.attacksOf(player.active) : [];
-        actions.reasons.attacks = attacks.map((_, index) => this.checkAttack(player, index) ?? null);
-        actions.attacks = actions.reasons.attacks.map(reason => !reason);
+        const blocked = attacks.map((_, index) => this.checkAttack(player, index) ?? null);
+        if (reasons) actions.reasons.attacks = blocked;
+        actions.attacks = blocked.map(reason => !reason);
         // ベンチから使えるワザ（{ pokemon, index, reason }。reason が null なら使える）
         actions.benchAttacks = player.bench.flatMap(pokemon => this.attacksOf(pokemon).flatMap((attack, index) => (attack.fromBench
             ? [{ pokemon: pokemon.id, index, reason: this.checkAttack(player, index, pokemon.id) ?? null }] : [])));
         actions.retreat = player.bench.map(pokemon => pokemon.id).filter(id => !this.checkRetreat(player, id));
-        if (actions.retreat.length === 0) actions.reasons.retreat = this.checkRetreat(player, player.bench[0]?.id);
+        if (reasons && actions.retreat.length === 0) actions.reasons.retreat = this.checkRetreat(player, player.bench[0]?.id);
         // 特性を使うボタンがあるはずのポケモンだけ、使えない理由を残す
         for (const [from, key] of [[null, 'abilities'], ['tool', 'toolAbilities']]) {
             actions[key] = targets.filter(id => {
                 const error = this.checkAbility(player, id, from);
-                if (error && this.activatedAbility(this.ownPokemon(player, id), from)?.type === 'activated') actions.reasons[key][id] = error;
+                if (reasons && error && this.activatedAbility(this.ownPokemon(player, id), from)?.type === 'activated') actions.reasons[key][id] = error;
                 return !error;
             });
         }

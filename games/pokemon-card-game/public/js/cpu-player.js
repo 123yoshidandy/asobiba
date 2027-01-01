@@ -12,6 +12,7 @@
  * ルールで決めること：ベンチ・進化・山札を探す・山札を引く（山札が少なければ控える）・エネルギーの育て先・手札を捨てる順
  */
 
+import { hookNamesOf } from './game.js';
 import { isBasicEnergy, hasRule, isPokemonEx, baseOfStage1, CARDS } from './card-data.js';
 import { DECKS, expandDeck } from './decks.js';
 import { createRandom, shuffle } from './random.js';
@@ -64,7 +65,7 @@ const STALL_TURN = 60;
 const RECYCLING = new Set(['夜のアカデミー', 'にげあしドロー', 'きえさるつばさ', 'テレポーター', 'どたばたジャンプ', 'すあなにかくす',
     'アップテンポ', 'おおきなはね', 'さかまくかいりゅう', 'ねじれたみらい']);
 function cpuLegalActions(game, playerId) {
-    const legal = game.getLegalActions(playerId);
+    const legal = game.getLegalActions(playerId, { reasons: false });
     if (game.turn <= STALL_TURN) return legal;
     const player = game.players[playerId];
     return {
@@ -303,10 +304,14 @@ function cloneGame(game, seed) {
     const memo = new Map();
     const copy = Object.create(Object.getPrototypeOf(game));
     memo.set(game, copy);
+    // 写しながら、対戦にあるカードの効果の名前を集める（先読みで、ない効果を探して回らないように）
+    // 写しの写しは、同じ集まりをそのまま使う（対戦の途中で、カードは増えない）
+    const hooks = game.liveHooks ? null : new Set();
     for (const key of Object.keys(game)) {
         if (key === 'logs' || key === 'commands' || key === 'events') copy[key] = [];
-        else if (key !== 'random') copy[key] = cloneValue(game[key], memo);
+        else if (key !== 'random' && key !== 'liveHooks') copy[key] = cloneValue(game[key], memo, hooks);
     }
+    copy.liveHooks = hooks ?? game.liveHooks;
     const random = createRandom(seed);
     copy.randomUsed = 0;
     copy.random = () => {
@@ -317,7 +322,7 @@ function cloneGame(game, seed) {
 }
 
 // 1手決めるたびに何度も呼ぶので、値が入れ物のときだけ呼び直す
-function cloneValue(value, memo) {
+function cloneValue(value, memo, hooks) {
     if (value === null || typeof value !== 'object') return value;
     const known = memo.get(value);
     if (known !== undefined) return known;
@@ -326,18 +331,26 @@ function cloneValue(value, memo) {
         memo.set(value, array);
         for (let i = 0; i < array.length; i++) {
             const item = array[i];
-            if (item !== null && typeof item === 'object') array[i] = cloneValue(item, memo);
+            if (item !== null && typeof item === 'object') array[i] = cloneValue(item, memo, hooks);
         }
         return array;
     }
     if (SHARED.has(value)) return value;
     const proto = Object.getPrototypeOf(value);
     if (proto !== Object.prototype && proto !== null) return value;
-    const object = {};
+    // カードの札（uid と id。まれに form）は数が多いので、形を決めて写す
+    if (value.uid !== undefined && typeof value.id === 'string') {
+        const card = value.form === undefined ? { uid: value.uid, id: value.id } : { ...value };
+        memo.set(value, card);
+        if (hooks) for (const name of hookNamesOf(value.id)) hooks.add(name);
+        return card;
+    }
+    // まとめて写してから、入れ物の値だけを写し直す（1つずつ書き足すより速い）
+    const object = { ...value };
     memo.set(value, object);
-    for (const key in value) {
-        const item = value[key];
-        object[key] = item !== null && typeof item === 'object' ? cloneValue(item, memo) : item;
+    for (const key in object) {
+        const item = object[key];
+        if (item !== null && typeof item === 'object') object[key] = cloneValue(item, memo, hooks);
     }
     return object;
 }
