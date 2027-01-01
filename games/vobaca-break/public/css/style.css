@@ -445,3 +445,12 @@ dialog h2:focus-visible { outline: none; }
 #result .buttons .btn { flex: 1 1 0; min-width: 0; padding-left: 4px; padding-right: 4px; white-space: nowrap; }
 .end-actions { display: flex; flex: none; grid-column: 1 / -1; justify-content: center; align-items: center; gap: 10px; margin: 0 auto; }
 .end-actions .btn { flex: none; width: auto; margin: 0; white-space: nowrap; }
+
+/* 高さの低い横持ち（568x320）の絵のない手札：名前とポジションが重なるので、ポジションは中段の左、学校は右に置く */
+@media (orientation: landscape) and (max-height: 340px) {
+    .hand .card:not(.event):not(:has(> .art.ready)) .k-name { padding-right: 0; }
+    .hand .card:not(.event):not(:has(> .art.ready)) .k-pos { top: 21px; left: 2px; right: auto; line-height: 13px; }
+    .hand .card:not(.event):not(:has(> .art.ready)) .k-fill { flex-direction: row; justify-content: flex-end; margin-right: -2px; }
+    .hand .card:not(.event):not(:has(> .art.ready)) .k-motif { display: none; }
+    .hand .card:not(.event):not(:has(> .art.ready)) .k-school { padding: 0 1px; }
+}
