@@ -499,3 +499,10 @@ dialog.sheet::backdrop { background: rgba(5, 10, 18, 0.72); }
     #screen-title #start-button { width: 170px; }
     #online-button { padding-left: 12px; padding-right: 12px; font-size: 15px; }
 }
+
+/* 小さい縦画面（320x568）：帯のボタンを詰めて、案内を1行で読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    #topbar { gap: 2px; padding-left: 4px; padding-right: 4px; }
+    #topbar .icon-btn { width: 32px; padding: 0; }
+    #status { min-width: 0; font-size: 13px; letter-spacing: 0; white-space: nowrap; }
+}
