@@ -590,3 +590,11 @@ dialog h2:focus-visible { outline: none; }
 @media (orientation: landscape) and (max-height: 520px) {
     #screen-game > .fs-card.fs-float { position: static; width: auto; margin: 0 6px; }
 }
+
+/* 幅の狭い縦画面（320）：ラウンドの得点はボタンの下の段に1行で出す */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar { flex-wrap: wrap; height: auto; gap: 2px; }
+    .topbar > .icon-btn { flex: none; width: 32px; min-width: 32px; }
+    .topbar > #home { margin-right: auto; }
+    .topbar > .round-info { order: 10; flex: 0 0 100%; height: 30px; padding: 0 6px; }
+}
