@@ -364,3 +364,10 @@ dialog h2:focus-visible { outline: none; }
 #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { order: -1; box-sizing: border-box; flex: 0 0 auto; align-self: center; justify-self: center; grid-column: 1 / -1; width: 328px; max-width: 100%; min-height: 44px; }
 #screen-title :has(> :is(#resume, #resume-button, #continue):is(.primary, .btn-primary):not([hidden], .hidden)) > :is(#start, #start-button, #start-local, #start-cpu, #start-game-btn, #start-round) { flex: 1 1 auto; align-self: auto; justify-self: stretch; grid-column: auto; width: auto; }
 @media (max-height: 500px) { #screen-title :is(#resume, #resume-button, #continue):is(.primary, .btn-primary) { width: 200px; } }
+
+/* 幅の狭い縦画面（320）：帯のボタンと間隔を詰め、点と残りの数を全部読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar:has(> #home) { gap: 2px; padding-left: 4px; padding-right: 4px; }
+    .topbar:has(> #home) > .icon-btn { flex: none; width: 32px; min-width: 32px; }
+    .info .counts { display: flex; flex-wrap: wrap; justify-content: center; max-width: 100%; font-size: 12px; line-height: 1.25; white-space: normal; }
+}
