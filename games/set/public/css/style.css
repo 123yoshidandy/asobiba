@@ -280,3 +280,11 @@ main { height: 100%; }
     .topbar .icon-button { width: 36px; }
     .clock { font-size: 19px; }
 }
+
+/* 幅の狭い縦画面（320）：帯のボタンと間隔を詰めて、時計がボタンに重ならないようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar { gap: 2px; }
+    .topbar .icon-button { flex: none; width: 32px; min-width: 32px; }
+    .topbar .status { gap: 4px; padding-left: 0; }
+    .topbar .clock { font-size: 15px; }
+}
