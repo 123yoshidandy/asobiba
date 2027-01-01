@@ -145,3 +145,12 @@ dialog h2:focus-visible { outline: none; }
 .pic-note { font-size: 12px; line-height: 1.5; text-align: center; }
 .pic-canvas { display: block; width: 240px; max-width: 100%; height: auto; border-radius: 8px; }
 .pic-item { width: 32px; height: 36px; }
+
+/* 幅の狭い縦画面（320）：帯のボタンと間隔を詰め、点と残りの数を全部読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar:has(> #home) { flex-wrap: nowrap; gap: 2px; padding-left: 4px; padding-right: 4px; }
+    .topbar:has(> #home) > .icon-btn { flex: none; width: 32px; min-width: 32px; }
+    .topbar:has(> #home) > .info { flex: 1 1 0; min-width: 0; margin: 0; padding: 0; }
+    .info .score { max-width: 100%; font-size: 15px; }
+    .info .counts { display: flex; flex-wrap: wrap; justify-content: center; max-width: 100%; font-size: 11px; line-height: 1.2; white-space: normal; text-align: center; }
+}
