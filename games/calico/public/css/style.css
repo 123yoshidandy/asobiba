@@ -447,3 +447,14 @@ dialog h2:focus-visible { outline: none; }
     .tiles button svg { max-width: 100%; max-height: 100%; }
     .tiles-row .confirm { width: 40px; }
 }
+
+/* 小さい横持ち（高さ340px以下）：手番の案内は上の帯の1段目に置き、ボタンを2段目に並べて、文が切れないようにする */
+@media (orientation: landscape) and (max-height: 340px) {
+    #screen-game { row-gap: 3px; }
+    .bar { flex-wrap: wrap; height: auto; gap: 2px 4px; }
+    .bar > .status { order: -1; flex: 0 0 100%; line-height: 18px; }
+    .bar > .icon-btn { width: 44px; height: 44px; padding: 0; }
+    /* 終局のあとは、1段目に「結果」「もう一度」も並べる */
+    .bar:has(> .end-btn:not([hidden])) > .status { flex: 1 1 calc(100% - 150px); }
+    .bar > .end-btn { order: -1; height: 44px; }
+}
