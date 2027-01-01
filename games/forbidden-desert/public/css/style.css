@@ -485,3 +485,8 @@ a.link { display: inline-flex; align-items: center; }
     .game > .pick-banner { grid-row: 5; align-self: end; position: static; margin: 0 6px; }
     .game > .dock { grid-row: 6; }
 }
+
+/* ボタンの幅が足りない画面では、字の長さに合わせて分け、「水・装備」「終える(4)」が枠からはみ出ないようにする */
+@media (max-width: 359px), (orientation: landscape) and (max-height: 500px) {
+    .actions .act { flex: 1 1 auto; min-width: 38px; }
+}
