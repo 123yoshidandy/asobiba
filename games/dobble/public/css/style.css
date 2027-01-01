@@ -271,3 +271,11 @@ main { height: 100%; }
 @media (orientation: landscape) and (max-height: 500px) {
     #screen-title .title-art { display: none; }
 }
+
+/* 小さい縦画面（320x568）：帯のボタンを詰めて、案内を1行で読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar { gap: 2px; }
+    .topbar .icon-button { width: 32px; }
+    .status { gap: 4px; padding-left: 0; }
+    .clock { font-size: 18px; letter-spacing: 0; }
+}
