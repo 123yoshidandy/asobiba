@@ -24,6 +24,8 @@ import { createSeed, createRandom, shuffle } from './random.js';
 export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 5;
 export const CARD_PRICE = 3;
+// 決まりの版。2 から、生産を減らせる人がいないカードは出せない。版のない保存・部屋は 1 で再現する
+export const RULES = 2;
 
 const zero = () => Object.fromEntries(RESOURCES.map(r => [r, 0]));
 
@@ -32,7 +34,8 @@ export default class Game {
         const n = players.length;
         if (n < MIN_PLAYERS || n > MAX_PLAYERS) throw new Error(`${MIN_PLAYERS}〜${MAX_PLAYERS}人で遊びます`);
         const seed = options.seed ?? createSeed();
-        this.options = { ...options, seed };
+        this.rules = options.rules ?? RULES;
+        this.options = { ...options, seed, ...(this.rules >= 2 ? { rules: this.rules } : {}) };
         this.random = createRandom(seed);
         // 企業時代を入れないので、全員が各資源の生産 1 から始める
         this.players = players.map((p, id) => ({
@@ -75,7 +78,7 @@ export default class Game {
     }
 
     static replay(players, options, commands) {
-        const game = new Game(players, options);
+        const game = new Game(players, { ...options, rules: options.rules ?? 1 });
         for (const { seat, command } of commands) {
             if (!game.applyCommand(seat, command)) throw new Error(`記録を再現できません：${game.lastError}`);
         }
@@ -181,6 +184,11 @@ export default class Game {
         return Object.entries(production ?? {}).every(([r, v]) => typeof v !== 'number' || p.prod[r] + v >= (r === 'mc' ? -5 : 0));
     }
 
+    // 生産を減らす効果の対象にできる席（自分も含む。必要な数に足りない人は数えない。M€ は -5 まで下げられる）
+    decreaseTargets({ resource, count }) {
+        return this.players.filter(o => o.prod[resource] >= (resource === 'mc' ? -5 + count : count)).map(o => o.id);
+    }
+
     // 資源を払う効果（コケの植物 -1 など）が行えるか
     stockOk(seat, stock) {
         const p = this.players[seat];
@@ -203,6 +211,7 @@ export default class Game {
         // タイルのあとに減らす生産（移民都市は、自分の都市で M€ の生産 +1 が先に入る）
         if (e.productionAfter && !this.productionOk(seat, { ...e.productionAfter, ...(e.productionAfter.mc ? { mc: e.productionAfter.mc + (key === 'immigrantCity' ? 1 : 0) } : {}) })) return '減らす生産が足りません';
         if (!this.stockOk(seat, e.stock)) return '支払う資源が足りません';
+        if (this.rules >= 2 && e.decreaseAnyProduction && !this.decreaseTargets(e.decreaseAnyProduction).length) return '生産を減らせる人がいません';
         if (e.insulation && this.players[seat].prod.heat < 1) return '熱の生産がありません';
         // 都市・特別なタイルは、置けるマスがなければ出せない（海洋が最大のときの人工湖は、効果なしで出せる）
         if (e.city && !this.legalSpaces(seat, 'city').length) return '都市を置けるマスがありません';
@@ -766,7 +775,7 @@ export default class Game {
                 this.decision = { seat: t.seat, kind: 'target', what: 'removeMc', count: 4, options: t.options, optional: true };
                 return false;
             case 'decreaseAny': {
-                const options = this.players.filter(o => o.prod[t.resource] >= (t.resource === 'mc' ? -5 + t.count : t.count)).map(o => o.id);
+                const options = this.decreaseTargets(t);
                 if (!options.length) return true;
                 this.decision = { seat: t.seat, kind: 'target', what: 'decreaseProduction', resource: t.resource, count: t.count, options, optional: false };
                 return false;
