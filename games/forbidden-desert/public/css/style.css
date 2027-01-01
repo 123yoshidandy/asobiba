@@ -490,3 +490,19 @@ a.link { display: inline-flex; align-items: center; }
 @media (max-width: 359px), (orientation: landscape) and (max-height: 500px) {
     .actions .act { flex: 1 1 auto; min-width: 38px; }
 }
+
+/* 高さの低い横持ち（568x320）：名前と役割の行を1段にして切らさず、アイコンと行動のボタン（2段）は44px以上にする */
+@media (orientation: landscape) and (max-height: 340px) {
+    .game > .topbar { flex-wrap: wrap; height: auto; gap: 0; }
+    .game > .topbar > .status { flex: 1 1 100%; height: 26px; }
+    .game .status .who { flex-direction: row; align-items: baseline; gap: 6px; }
+    .game > .topbar > .top-icons { flex: 1 1 100%; justify-content: space-between; }
+    .game > .topbar .icon-btn { width: 44px; height: 44px; }
+    .game > .meters { padding-bottom: 2px; }
+    .game:has(.team.many) > .news { display: none; }
+    .game > .dock { padding: 3px 6px 4px; }
+    .dock #actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; }
+    .dock .act { min-height: 44px; }
+    .dock #end-bar .btn { min-height: 44px; }
+    .dock .assist { width: 44px; }
+}
