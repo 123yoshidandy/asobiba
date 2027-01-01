@@ -277,3 +277,9 @@ dialog h2:focus-visible { outline: none; }
 .more-settings summary { display: block; max-width: 330px; margin: 0 auto; padding: 6px 12px; border-radius: 8px; color: var(--muted); font-size: 14px; font-weight: 800; line-height: 20px; text-align: center; cursor: pointer; }
 .more-settings summary:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .more-body { display: flex; flex-direction: column; align-items: center; gap: 8px; margin-top: 8px; }
+
+/* よくある縦長の画面（390x844）：終局後の見返しの間、人の欄の状況の文は2行に折る */
+@media (min-width: 361px) and (max-width: 430px) and (orientation: portrait) {
+    .rv-row:has(.rv-btn:not([hidden])) .player .goal { white-space: normal; line-height: 1.15; }
+    .rv-row:has(.rv-btn:not([hidden])) .player .name { line-height: 1.15; }
+}
