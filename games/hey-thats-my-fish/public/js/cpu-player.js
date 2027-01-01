@@ -19,7 +19,7 @@
 
 import { createRandom, hashSeed } from './random.js';
 import { createGameView } from './game-view.js';
-import { NEIGHBORS, slides } from './board.js';
+import { CELL_COUNT, NEIGHBORS, slides } from './board.js';
 import { CPU_LEVELS, createNormalizeLevel } from './cpu-levels.js';
 
 export { CPU_LEVELS };
@@ -90,72 +90,103 @@ function advance(t) {
 }
 
 // ---- 形勢 ----
+// 先読みで何度も数えるので、作業用の配列を使い回す（中身は呼ぶたびに書き直す）
 
-// 各人の値
-export function values(s) {
-    const occ = occupiedSet(s);
-    const INF = 99;
-    // 各人の、氷ごとの歩数
-    const dist = Array.from({ length: s.n }, () => new Array(s.fish.length).fill(INF));
-    const value = [...s.got];
-    for (let seat = 0; seat < s.n; seat++) {
-        const d = dist[seat];
-        const queue = [];
-        s.pens.forEach(p => {
-            if (p.owner === seat && p.cell !== null) {
-                d[p.cell] = 0;
-                queue.push(p.cell);
-                value[seat] += s.fish[p.cell]; // 足もとの氷は、いずれ取れる
+const SEATS = 4;
+const INF = 99;
+const DIST = Array.from({ length: SEATS }, () => new Uint8Array(CELL_COUNT));
+const QUEUE = new Uint8Array(CELL_COUNT);
+const TAKEN = new Uint8Array(CELL_COUNT);
+const VALUE = new Float64Array(SEATS);
+const AROUND = Int8Array.from(NEIGHBORS.flat()); // マス×6方向（盤の外は -1）
+// 競う氷の重み（歩数ごと）
+const WEIGHTS = Float64Array.from({ length: CELL_COUNT + 1 }, (_, d) => CONTEST_WEIGHT * CONTEST_DECAY ** (d - 1));
+
+// 各人の値を VALUE に入れる。pos はペンギンのマス（なければ負の数）、owner は持ち主
+function measure(n, fish, pos, owner, got, out) {
+    const pens = pos.length;
+    TAKEN.fill(0);
+    for (let i = 0; i < pens; i++) if (pos[i] >= 0) TAKEN[pos[i]] = 1;
+    for (let seat = 0; seat < n; seat++) {
+        const d = DIST[seat].fill(INF);
+        let tail = 0;
+        let value = got[seat];
+        for (let i = 0; i < pens; i++) {
+            const c = pos[i];
+            if (owner[i] === seat && c >= 0) {
+                d[c] = 0;
+                QUEUE[tail++] = c;
+                value += fish[c]; // 足もとの氷は、いずれ取れる
             }
-        });
-        for (let qi = 0; qi < queue.length; qi++) {
-            const c = queue[qi];
-            for (const nb of NEIGHBORS[c]) {
-                if (nb < 0 || s.fish[nb] <= 0 || occ.has(nb) || d[nb] !== INF) continue;
-                d[nb] = d[c] + 1;
-                queue.push(nb);
+        }
+        VALUE[seat] = value;
+        for (let qi = 0; qi < tail; qi++) {
+            const c = QUEUE[qi];
+            const next = d[c] + 1;
+            for (let k = c * 6; k < c * 6 + 6; k++) {
+                const nb = AROUND[k];
+                if (nb < 0 || fish[nb] <= 0 || TAKEN[nb] || d[nb] !== INF) continue;
+                d[nb] = next;
+                QUEUE[tail++] = nb;
             }
         }
     }
-    for (let c = 0; c < s.fish.length; c++) {
-        if (s.fish[c] <= 0 || occ.has(c)) continue;
+    for (let c = 0; c < CELL_COUNT; c++) {
+        if (fish[c] <= 0 || TAKEN[c]) continue;
         let best = INF;
-        let owners = [];
+        let owners = 0; // いちばん近い人（ビット）
+        let tied = 0;
         let reach = 0;
-        for (let seat = 0; seat < s.n; seat++) {
-            const d = dist[seat][c];
+        for (let seat = 0; seat < n; seat++) {
+            const d = DIST[seat][c];
             if (d === INF) continue;
             reach++;
             if (d < best) {
                 best = d;
-                owners = [seat];
+                owners = 1 << seat;
+                tied = 1;
             } else if (d === best) {
-                owners.push(seat);
+                owners |= 1 << seat;
+                tied++;
             }
         }
-        if (!owners.length) continue;
-        const share = s.fish[c] / owners.length;
-        const weight = reach === 1 ? 1 : CONTEST_WEIGHT * CONTEST_DECAY ** (best - 1);
-        owners.forEach(seat => { value[seat] += share * weight; });
+        if (!tied) continue;
+        const add = fish[c] / tied * (reach === 1 ? 1 : WEIGHTS[best]);
+        for (let seat = 0; seat < n; seat++) if (owners & (1 << seat)) VALUE[seat] += add;
     }
     // 動けるペンギン（閉じ込められたペンギンは、その先の魚を取れない）
-    for (let seat = 0; seat < s.n; seat++) {
-        if (s.out[seat]) continue;
-        s.pens.forEach(p => {
-            if (p.owner !== seat || p.cell === null) return;
-            const free = NEIGHBORS[p.cell].some(nb => nb >= 0 && s.fish[nb] > 0 && !occ.has(nb));
-            value[seat] += free ? 1 : -1;
-        });
+    for (let i = 0; i < pens; i++) {
+        const c = pos[i];
+        const seat = owner[i];
+        if (c < 0 || out[seat]) continue;
+        let free = false;
+        for (let k = c * 6; k < c * 6 + 6 && !free; k++) {
+            const nb = AROUND[k];
+            free = nb >= 0 && fish[nb] > 0 && !TAKEN[nb];
+        }
+        VALUE[seat] += free ? 1 : -1;
     }
-    return value;
+}
+
+// 直前に measure した値の、seat から見た形勢（自分 − ほかの人の最高）
+function lead(n, seat) {
+    let other = -Infinity;
+    for (let i = 0; i < n; i++) if (i !== seat && VALUE[i] > other) other = VALUE[i];
+    return VALUE[seat] - other;
+}
+
+const measureState = (s) => measure(s.n, s.fish, s.pens.map(p => p.cell ?? -1), s.pens.map(p => p.owner), s.got, s.out);
+
+// 各人の値
+export function values(s) {
+    measureState(s);
+    return Array.from(VALUE.subarray(0, s.n));
 }
 
 // seat から見た形勢（自分 − ほかの人の最高）
 export function evaluate(s, seat) {
-    const v = values(s);
-    let other = -Infinity;
-    v.forEach((x, i) => { if (i !== seat && x > other) other = x; });
-    return v[seat] - other;
+    measureState(s);
+    return lead(s.n, seat);
 }
 
 // 1手だけ読んで、seat にとっていちばんよい手
@@ -218,22 +249,49 @@ function choosePlace(view, rand, strong = false) {
 }
 
 // つよい（2人戦）：自分と相手が交互に最善を打つとして、alpha-beta で読む（打ち切りは時間ではなく、読んだ局面の数）
+// 盤は軽い写し（下の「モンテカルロ木探索」と同じ形）にして読む
 const SEARCH_NODES = 4000;
 const SEARCH_BRANCH = 8;
 const SEARCH_DEPTH = 3; // 奇数にする（最後が自分の手になる。偶数だと弱くなる）
 function searchMove(s, seat, moves) {
+    const root = {
+        n: s.n,
+        fish: [...s.fish],
+        occupied: s.fish.map(() => false),
+        pos: s.pens.map(p => p.cell ?? -1),
+        owner: s.pens.map(p => p.owner),
+        got: [...s.got],
+        tiles: s.got.map(() => 0),
+        out: [...s.out],
+        current: s.current,
+        placing: 0
+    };
+    root.pos.forEach(c => { if (c >= 0) root.occupied[c] = true; });
+    const scoreOf = (t) => { measure(t.n, t.fish, t.pos, t.owner, t.got, t.out); return lead(t.n, seat); };
+    const child = (t, m) => { const c = copyState(t); applyMove(c, m); return c; };
     let nodes = 0;
-    const walk = (t, depth, alpha, beta) => {
+    // here は、この局面の seat から見た形勢
+    const walk = (t, here, depth, alpha, beta) => {
         nodes++;
-        if (depth === 0 || t.out.every(Boolean) || nodes > SEARCH_NODES) return evaluate(t, seat);
-        const mover = t.current;
-        const kids = legalMoves(t, mover).map(m => { const c = play(t, m); return { c, v: evaluate(c, seat) }; });
-        if (!kids.length) return evaluate(t, seat);
-        const max = mover === seat;
+        if (depth === 0 || nodes > SEARCH_NODES || finished(t)) return here;
+        const list = listMoves(t);
+        if (!list.length) return here;
+        const max = t.current === seat;
+        // 最後の1手：読む局面を作って残さず、いちばんよい値だけを見る。数える局面は、よい順に読んだときと同じ
+        if (depth === 1) {
+            let top = max ? -Infinity : Infinity;
+            for (const m of list) {
+                const v = scoreOf(child(t, m));
+                if (max ? v > top : v < top) top = v;
+            }
+            nodes += (max ? top >= beta : top <= alpha) ? 1 : Math.min(list.length, SEARCH_BRANCH);
+            return top;
+        }
+        const kids = list.map(m => { const c = child(t, m); return { c, v: scoreOf(c) }; });
         kids.sort((a, b) => max ? b.v - a.v : a.v - b.v);
         let best = max ? -Infinity : Infinity;
-        for (const { c } of kids.slice(0, SEARCH_BRANCH)) {
-            const v = walk(c, depth - 1, alpha, beta);
+        for (let i = 0; i < kids.length && i < SEARCH_BRANCH; i++) {
+            const v = walk(kids[i].c, kids[i].v, depth - 1, alpha, beta);
             if (max) { if (v > best) best = v; if (best > alpha) alpha = best; } else { if (v < best) best = v; if (best < beta) beta = best; }
             if (alpha >= beta) break;
         }
@@ -241,7 +299,8 @@ function searchMove(s, seat, moves) {
     };
     let best = null;
     for (const m of moves) {
-        const v = walk(play(s, m), SEARCH_DEPTH - 1, -Infinity, Infinity);
+        const t = child(root, m.penguin * 64 + m.to);
+        const v = walk(t, scoreOf(t), SEARCH_DEPTH - 1, -Infinity, Infinity);
         if (!best || v > best.v) best = { m, v };
     }
     return best.m;
