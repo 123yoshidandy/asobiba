@@ -295,3 +295,13 @@ dialog h2:focus-visible { outline: none; }
     .status .round small { display: none; }
     .status .what { display: none; } /* 場面は、下の欄に出ている */
 }
+
+/* 幅の狭い縦画面（320）：帯のボタンを詰め、手番と巡を2行に折る */
+@media (max-width: 360px) and (orientation: portrait) {
+    .bar { gap: 2px; }
+    .bar > .icon-btn { flex: none; width: 32px; min-width: 32px; }
+    .bar > .end-btn { flex: none; min-width: 0; padding: 0 2px; font-size: 11px; }
+    .bar > .status { flex-wrap: wrap; align-content: center; column-gap: 3px; padding-left: 0; font-size: 11px; line-height: 1.1; }
+    .bar .status .what { font-size: 11px; }
+    .bar .status .round { margin-left: 0; padding: 0 3px; font-size: 11px; }
+}
