@@ -536,3 +536,13 @@ dialog.sheet::backdrop { background: rgba(10, 20, 10, 0.6); }
 @media (orientation: landscape) and (max-height: 500px) {
     #screen-title .title-art { display: none; }
 }
+
+/* 幅320の上の帯：ボタンを詰め、自分の番は「あなたの番」と行動の数を2段にする（1段だと数が切れる） */
+@media (max-width: 360px) {
+    #topbar { gap: 1px; padding-left: 4px; padding-right: 4px; }
+    #topbar .icon-btn { width: 32px; }
+    .turn-info { gap: 3px; font-size: 11px; line-height: 1.3; }
+    .turn-info .turn-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+    .turn-info .turn-text .wide { display: block; }
+    .turn-info .turn-text .sep { display: none; }
+}
