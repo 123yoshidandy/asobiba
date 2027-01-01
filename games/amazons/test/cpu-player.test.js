@@ -64,6 +64,22 @@ describe('読みの部品', () => {
         scored.forEach(m => expect(moveError(board, n, RED, m.from, m.to, m.arrow)).toBe(null));
         for (let i = 1; i < scored.length; i++) expect(scored[i - 1].score).toBeGreaterThanOrEqual(scored[i].score);
     });
+
+    it('末端の打ち切りがあっても、一番よい手の評価は、全部の返しを読んだときと同じ', () => {
+        const n = 8;
+        const board = initialBoard(n);
+        const opt = { depth: 2, rootQueens: 4, rootLimit: 6, queens: { 1: 4 } };
+        // 返しを1手読み（打ち切りなし）で全部読み、一番悪くされた値を、手ごとに求める
+        const roots = analyze(board, n, RED, { ...opt, depth: 1 }).scored.slice(0, opt.rootLimit);
+        const values = roots.map(({ from, to, arrow }) => {
+            const next = Array.from(board);
+            next[from] = 0;
+            next[to] = RED;
+            next[arrow] = 3;
+            return -analyze(next, n, WHITE, { depth: 1, rootQueens: 4 }).scored[0].score;
+        });
+        expect(analyze(board, n, RED, opt).scored[0].score).toBe(Math.max(...values));
+    });
 });
 
 describe('手の選び方', () => {
