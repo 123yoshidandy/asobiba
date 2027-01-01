@@ -315,15 +315,18 @@ export default class UI {
     }
 
     // 取り消せない操作は、1回目で下見し、同じ所をもう一度押すと送る（別の所を押すと、下見が移る）
-    tapMove(key, command, message) {
+    // detail はボタンの click の値。確かめに替わった直後の、指やマウスの押し直しは受け付けない（キーボードと読み上げは通す）
+    tapMove(key, command, message, detail = 0) {
         const view = this.controller?.getView();
         if (!view || !this.isMyTurn(view)) return;
         if (this.pending?.key === key && this.pending.state === this.stateKey(view)) {
+            if (detail > 0 && performance.now() < this.guardUntil) return;
             this.pending = null;
             this.controller.send(command);
             return;
         }
         this.pending = { key, state: this.stateKey(view), message };
+        this.guardUntil = performance.now() + 450;
         music.play('select');
         this.renderGame();
     }
@@ -618,7 +621,7 @@ export default class UI {
         });
         music.onChange(settings => this.renderSoundToggles(settings));
         this.renderSoundToggles();
-        $('discard-button').addEventListener('click', () => this.tapMove('discard', { type: 'discard' }, 'もう一度押すと、場に出して番を終えます'));
+        $('discard-button').addEventListener('click', (event) => this.tapMove('discard', { type: 'discard' }, 'もう一度押すと、場に出して番を終えます', event.detail));
 
         // 遊び方（上部の「？」と開始画面のボタン）。外側をタップしても閉じる
         const help = $('help-dialog');
