@@ -280,7 +280,7 @@ export default class UI {
         game.addEventListener('click', (event) => {
             const card = event.target.closest('.card[data-zone]');
             if (card) {
-                this.tapCard(card.dataset.zone, card.dataset.id);
+                this.tapCard(card.dataset.zone, card.dataset.id, event.detail);
                 return;
             }
             const pile = event.target.closest('[data-pile]');
@@ -435,11 +435,13 @@ export default class UI {
         return this.canAct() && this.attackReason(null) === null;
     }
 
-    tapCard(zone, rawId) {
+    tapCard(zone, rawId, detail = 0) {
         if (!this.view) return;
         const card = this.findCard(zone, rawId);
         if (!card) return;
         const armed = this.armedBuy;
+        // 二度押しで、確かめを飛ばして獲得しない
+        if (armed === String(card.id) && zone === 'row' && detail > 0 && performance.now() < this.buyGuardUntil) return;
         if (armed !== null) {
             this.armedBuy = null;
             this.renderRow(this.view);
@@ -449,6 +451,7 @@ export default class UI {
             // 獲得は戻せないので、同じカードをもう一度押して決める
             if (armed === String(card.id)) return this.send({ type: 'buy', card: card.id });
             this.armedBuy = String(card.id);
+            this.buyGuardUntil = performance.now() + GUARD_MS;
             this.renderRow(this.view);
             this.markHint();
             music.play('select');
