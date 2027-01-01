@@ -449,3 +449,10 @@ dialog h2:focus-visible { outline: none; }
     .duel-side { grid-column: 2; grid-row: 2; }
     .duel-side .controls { flex-direction: column; }
 }
+
+/* 小さい縦画面（320x568）：帯のボタンを詰めて、案内を1行で読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .topbar { gap: 2px; }
+    .topbar .icon-btn { width: 32px; }
+    .mode-label { font-size: 11px; }
+}
