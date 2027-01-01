@@ -34,6 +34,8 @@ export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 5;
 const MAX_LOGS = 500;
 const MAX_EVENTS = 60;
+// 決まりの版。2 から、新しい組を選んだ番は衰退できない。版のない保存・部屋は 1 で再現する
+export const RULES = 2;
 
 export const COMMAND_FIELDS = {
     pick: ['index'],
@@ -56,14 +58,15 @@ export const COMMAND_FIELDS = {
 const emptyRegion = () => ({ race: null, count: 0, lair: false, fort: false, camps: 0, hero: false, hole: false, dragon: false });
 
 export default class Game {
-    // players: [{ name, isCPU, cpuLevel }]、options: { seed }
+    // players: [{ name, isCPU, cpuLevel }]、options: { seed, short, rules }
     constructor(players, options = {}) {
         const n = players.length;
         if (n < MIN_PLAYERS || n > MAX_PLAYERS) throw new Error('人数は2〜5人です');
         const seed = (options.seed ?? createSeed()) >>> 0;
         this.random = createRandom(seed);
         // short は短いときだけ持つ（ない古い保存は、ふつう）
-        this.options = { seed, ...(options.short === true ? { short: true } : {}) };
+        const rules = options.rules ?? RULES;
+        this.options = { seed, ...(options.short === true ? { short: true } : {}), ...(rules >= 2 ? { rules } : {}) };
         this.map = getMap(n);
         this.regions = this.map.regions.map(info => (info.lost ? { ...emptyRegion(), race: 'lost', count: 1 } : emptyRegion()));
         this.raceDeck = shuffle([...RACE_IDS], this.random);
@@ -96,7 +99,7 @@ export default class Game {
     }
 
     static replay(players, options, commands) {
-        const game = new Game(players, options);
+        const game = new Game(players, { ...options, rules: options.rules ?? 1 });
         commands.forEach(({ playerId, command }, i) => {
             if (!game.applyCommand(playerId, command)) throw new Error(`記録の${i + 1}手目を再現できません：${game.lastError}`);
         });
@@ -290,6 +293,8 @@ export default class Game {
         this.emit({ type: 'pick', seat: player.id, race: combo.race, power: combo.power, index, coins: combo.coins });
         this.log(`${player.name}が${comboName(combo.race, combo.power)}を選んだ${combo.coins ? `（${combo.coins}金を得た）` : ''}`);
         this.startStep(combo.race);
+        // 選んだ番は衰退できない
+        if (this.options.rules >= 2) this.step.fresh = true;
     }
 
     // ---- 征服 ----

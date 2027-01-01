@@ -4,6 +4,7 @@ import { createGameView } from '../public/js/game-view.js';
 import { RACE_IDS, POWER_IDS, ROUNDS } from '../public/js/data.js';
 import { conquestCost, conquestTargets, turnIncome, sorceryTargets, dragonTargets, canDecline, attackBlock } from '../public/js/rules.js';
 import { getMap, MAP_SPECS } from '../public/js/map.js';
+import { runCpuStep } from '../public/js/cpu-player.js';
 import {
     newGame, clearMap, give, turnOf, run, snapshot, findRegion, isLand, plainLand, adjacentPair, adjacentTriple, players, startTokens
 } from './helpers.js';
@@ -488,5 +489,33 @@ describe('短い設定', () => {
         const game = new Game([{ name: 'A' }, { name: 'B' }, { name: 'C' }], { seed: 3 });
         expect(game.rounds).toBe(ROUNDS[3]);
         expect('short' in game.options).toBe(false);
+    });
+});
+
+describe('組を選んだ番の衰退', () => {
+    const players = [{ name: 'A' }, { name: 'B' }];
+    const pickFirst = (options) => {
+        const game = new Game(players, options);
+        const seat = game.current;
+        expect(game.applyCommand(seat, { type: 'pick', index: 0 })).toBe(true);
+        return { game, seat };
+    };
+
+    it('選んだ番は衰退できず、次の番からはできる', () => {
+        const { game, seat } = pickFirst({ seed: 1 });
+        expect(canDecline(game)).toBe(false);
+        expect(game.applyCommand(seat, { type: 'decline' })).toBe(false);
+        expect(game.lastError).toBe('今は衰退できません');
+        for (let k = 0; k < 200 && !(game.current === seat && game.stage === 'conquer' && game.round > 1); k++) runCpuStep(game);
+        expect(canDecline(game)).toBe(true);
+    });
+
+    it('版のない記録は、選んだ番の衰退もそのまま再生できる', () => {
+        const { game, seat } = pickFirst({ seed: 1, rules: 1 });
+        expect(canDecline(game)).toBe(true);
+        expect(game.applyCommand(seat, { type: 'decline' })).toBe(true);
+        const replayed = Game.replay(players, { seed: 1 }, game.commands);
+        expect(replayed.persist()).toEqual(game.persist());
+        expect(new Game(players, { seed: 1 }).persist().options).toEqual({ seed: 1, rules: 2 });
     });
 });

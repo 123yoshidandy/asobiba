@@ -156,11 +156,11 @@ export function canAbandon(state, id) {
     return inConquest(state) && state.regions[id].race === state.acting && state.step.conquered.length === 0 && !state.step.final;
 }
 
-// 衰退：征服の代わりに、番の初めに選ぶ
+// 衰退：征服の代わりに、番の初めに選ぶ（組を選んだ番は選べない）
 export function canDecline(state) {
     if (!inConquest(state)) return false;
     const p = state.players[state.current];
-    return state.acting === p.active && !state.step.ready;
+    return state.acting === p.active && !state.step.ready && !state.step.fresh;
 }
 
 // ---- 再配置 ----
