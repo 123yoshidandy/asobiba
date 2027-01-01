@@ -604,3 +604,10 @@ div.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; ma
 /* 字を大きくしたとき：下のボタンは2行になれるよう、高さを中身に合わせて伸ばす */
 .actions { height: auto; min-height: 50px; }
 .actions .btn { height: auto; min-height: 44px; padding: 0 6px; line-height: 1.15; }
+
+/* 幅390前後：艦と基地の名前は上の帯いっぱいに2行まで出し、値段の丸は絵の左上に置く */
+@media (min-width: 361px) and (max-width: 430px) and (orientation: portrait) and (min-height: 700px) {
+    :is(.trade-row, .hand, .zone) .card .top { height: auto; min-height: 26px; padding: 1px 2px; }
+    :is(.trade-row, .hand, .zone) .card .name { white-space: normal; word-break: break-all; text-align: center; font-size: 11px; letter-spacing: -.3px; line-height: 12px; }
+    :is(.trade-row, .hand, .zone) .card .cost { position: absolute; left: 3px; top: 29px; z-index: 1; }
+}
