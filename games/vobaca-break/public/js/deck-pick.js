@@ -13,6 +13,7 @@ export const needsDeck = (view) => Boolean(view) && view.wait === 'deck' && view
 export function createDeckPicker({ store, send, openEditor, leave }) {
     let dialog = null;
     let leaving = false;   // 退出を1回押した（もう一度押すと退出する）
+    let leaveGuardUntil = 0; // 二度押しで、確かめを飛ばして退出しない（キーボードと読み上げは通す）
 
     function build() {
         dialog = document.createElement('dialog');
@@ -26,8 +27,12 @@ export function createDeckPicker({ store, send, openEditor, leave }) {
             const { pick, value } = el.dataset;
             if (pick === 'build') return openEditor();
             if (pick === 'leave') {
-                if (leaving) return leave();
+                if (leaving) {
+                    if (event.detail > 0 && performance.now() < leaveGuardUntil) return undefined;
+                    return leave();
+                }
                 leaving = true;
+                leaveGuardUntil = performance.now() + 450;
                 return render();
             }
             if (value === undefined) return undefined;
