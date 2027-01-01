@@ -308,3 +308,12 @@ dialog h2:focus-visible { outline: none; }
     .bar:has(> #home) { flex-wrap: wrap; justify-content: flex-end; gap: 2px; height: auto; }
     .bar:has(> #home) > .icon-btn { flex: none; width: 32px; min-width: 32px; }
 }
+
+/* よくある縦長の画面（390x844）：終局後の見返しの間、取った数が切れないように詰める */
+@media (min-width: 361px) and (max-width: 430px) and (orientation: portrait) {
+    .rv-row:has(.rv-btn:not([hidden])) .player { gap: 4px; padding-left: 4px; padding-right: 4px; }
+    .rv-row:has(.rv-btn:not([hidden])) .player .stone-art { width: 22px; height: 22px; }
+    .rv-row:has(.rv-btn:not([hidden])) .player .caps { gap: 4px; }
+    .rv-row:has(.rv-btn:not([hidden])) .player .pips { gap: 2px; }
+    .rv-row:has(.rv-btn:not([hidden])) .player .pip { width: 7px; height: 7px; }
+}
