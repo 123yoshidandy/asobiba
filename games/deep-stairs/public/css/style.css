@@ -296,3 +296,12 @@ dialog h2:focus-visible { outline: none; }
     #screen-game:not([hidden]) { grid-template-areas: "top field" "hud field" "vitals field" "msg field" "pad field"; grid-template-rows: auto auto auto auto minmax(0, 1fr); }
     .race-hud { grid-area: hud; }
 }
+
+/* 低い横持ち（667x375）：左の列を広げて十字と持ち物を収め、階とレベルは帯の1段を使う */
+@media (orientation: landscape) and (min-height: 341px) and (max-height: 400px) {
+    #screen-game:not([hidden]) { grid-template-columns: 280px minmax(0, 1fr); }
+    .topbar { gap: 4px 5px; }
+    .topbar .icon-btn { width: 44px; height: 44px; }
+    .info { order: -1; flex: 1 1 100%; flex-direction: row; justify-content: center; gap: 10px; }
+    .cross { grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(3, 44px); }
+}
