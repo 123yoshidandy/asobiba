@@ -3,6 +3,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
+import { loadProgress, saveProgress } from '../public/js/tsume-progress.js';
 import { Position, GOTE, SENTE, OU, FU, typeOf, sideOf, colOf, deadEnd } from '../public/js/rules.js';
 import { PROBLEMS } from '../public/js/tsume-data.js';
 import { canMate, winningMoves, attackerMove, defenderMove, mated, isMate } from '../public/js/tsume.js';
@@ -57,4 +58,23 @@ describe.each(Object.keys(PROBLEMS).map(Number))('%i手詰', (length) => {
             expect(isMate(pos)).toBe(true);
         }
     }, 60000);
+});
+
+describe('解いた記録', () => {
+    it('2つのタブで解いても、あとから保存した側がもう一方の印を消さない', () => {
+        const map = new Map();
+        const before = globalThis.localStorage;
+        globalThis.localStorage = { getItem: k => map.get(k) ?? null, setItem: (k, v) => map.set(k, String(v)) };
+        try {
+            const a = loadProgress();
+            const b = loadProgress();
+            a.solved.add('q1');
+            saveProgress(a);
+            b.solved.add('q2');
+            saveProgress(b);
+            expect([...loadProgress().solved].sort()).toEqual(['q1', 'q2']);
+        } finally {
+            globalThis.localStorage = before;
+        }
+    });
 });

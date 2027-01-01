@@ -15,5 +15,7 @@ export function loadProgress() {
 }
 
 export function saveProgress({ solved, length }) {
+    // ほかのタブで解いた印を消さないように、書く直前に読み直して足す
+    loadProgress().solved.forEach(id => solved.add(id));
     saveJson(KEY, { solved: [...solved], length });
 }
