@@ -375,7 +375,9 @@ function render() {
 function renderStatus() {
     const phase = view.phase === 'action' ? '行動を選ぶ' : view.phase === 'start' ? '準備' : view.phase === 'roundEnd' ? 'ラウンドの終わり' : view.phase === 'end' ? '終了' : phaseLabel(view.phase, view.rules);
     const last = view.phase !== 'end' && view.round ? endReason() : '';
-    $('status').textContent = (view.round ? `R${view.round}・${phase}` : phase) + (last ? `　最後のラウンド（${last}）` : '');
+    // 狭い帯では、区切りで折り返せるように分けて入れる
+    const [name, again = ''] = phase.split(/(?=（2回目）)/);
+    $('status').innerHTML = `<span>${view.round ? `R${view.round}・` : ''}${name}</span>${again ? `<small>${again}</small>` : ''}${last ? `<small>　最後のラウンド（${esc(last)}）</small>` : ''}`;
     $('pool').innerHTML = `${chipIcon}${Math.max(0, view.pool)}`;
     followEvents(view.events, e => describeEvent(e, view));
     follow('turn', view.decision && view.phase !== 'end' ? `あなたの番です。${$('status').textContent}` : '', JSON.stringify([view.round, view.phase, view.decision]));
