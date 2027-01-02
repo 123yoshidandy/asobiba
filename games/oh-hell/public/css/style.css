@@ -502,3 +502,11 @@ dialog h2:focus-visible { outline: none; }
     .topbar:has(> #home) > .round-info > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
     .topbar:has(> #home) > .round-info .dir { font-size: 11px; }
 }
+
+/* 667x375：相手の欄の名前が合計点に押されて切れないようにする */
+@media (orientation: landscape) and (min-height: 341px) and (max-height: 400px) and (max-width: 700px) {
+    .seat { padding-left: 3px; padding-right: 3px; }
+    .seat .s-head { gap: 2px; }
+    .seat .s-name { min-width: 2.7em; }
+    .seat .s-head .total { min-width: 20px; padding: 0 2px; font-size: 12px; }
+}
