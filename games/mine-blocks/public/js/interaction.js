@@ -22,8 +22,29 @@ const touchState = {
     lastY: 0,
     isMoving: false,  // スワイプ中かどうかを示すフラグ
     targetCell: null, // 現在ターゲットしているセル
-    boardPickIndex: -1 // 盤面上でタッチした配置済みピース（スワイプしたら持ち上げる）
+    boardPickIndex: -1, // 盤面上でタッチした配置済みピース（スワイプしたら持ち上げる）
+    touchId: null // 操作を始めた指。ほかの指は数えない
 };
+
+const ownTouch = (list) => [...list].find(touch => touch.identifier === touchState.touchId);
+
+// この指の操作を始める。ほかの指で操作している間は false
+function claimTouch(e) {
+    if (touchState.touchId !== null && ownTouch(e.touches) && !ownTouch(e.changedTouches)) return false;
+    touchState.touchId = e.changedTouches[0].identifier;
+    document.body.addEventListener('touchcancel', handleBodyTouchCancel);
+    return true;
+}
+
+// 指を取り上げられたときは、置かずにやめる
+function handleBodyTouchCancel(e) {
+    if (!ownTouch(e.changedTouches)) return;
+    document.body.removeEventListener('touchmove', handleBodyTouchMove);
+    document.body.removeEventListener('touchend', handleBodyTouchEnd);
+    document.body.removeEventListener('touchcancel', handleBodyTouchCancel);
+    clearHoverPreview();
+    Object.assign(touchState, { touchId: null, isTouching: false, isMoving: false, targetCell: null, boardPickIndex: -1 });
+}
 
 // ドラッグ開始のハンドラ
 function handleDragStart(e) {
@@ -150,6 +171,8 @@ function handleTouchStart(e) {
     // すでに使用済みのブロックは選択不可
     if (blockElement.classList.contains('used')) return;
     
+    if (!claimTouch(e)) return;
+
     // タッチしたブロックを選択
     const blockIndex = parseInt(blockElement.dataset.index);
     selectBlock(blockIndex);
@@ -160,7 +183,7 @@ function handleTouchStart(e) {
     touchState.isMoving = false;
     
     // タッチ開始位置を記録
-    const touch = e.touches[0];
+    const touch = ownTouch(e.touches);
     touchState.startX = touch.clientX;
     touchState.startY = touch.clientY;
     touchState.lastX = touch.clientX;
@@ -179,11 +202,13 @@ function handleTouchEnd(e) {
 
 // ボディ全体でのタッチ移動（スワイプ）
 function handleBodyTouchMove(e) {
+    if (!ownTouch(e.touches)) return;
+
     // 盤面の配置済みピースをタッチ中：ある程度動いたら盤面から外して持ち上げる
     if (touchState.boardPickIndex !== -1) {
         e.preventDefault();
 
-        const touch = e.touches[0];
+        const touch = ownTouch(e.touches);
         const pickDist = Math.sqrt(Math.pow(touch.clientX - touchState.startX, 2) + Math.pow(touch.clientY - touchState.startY, 2));
         if (pickDist <= 10) return;
 
@@ -200,7 +225,7 @@ function handleBodyTouchMove(e) {
     e.preventDefault();
     
     // タッチ位置を取得
-    const touch = e.touches[0];
+    const touch = ownTouch(e.touches);
     const x = touch.clientX;
     const y = touch.clientY;
     
@@ -249,6 +274,10 @@ function handleBodyTouchMove(e) {
 
 // ボディ全体でのタッチ終了（スワイプ操作の終了）
 function handleBodyTouchEnd(e) {
+    if (!ownTouch(e.changedTouches)) return;
+    touchState.touchId = null;
+    document.body.removeEventListener('touchcancel', handleBodyTouchCancel);
+
     // イベントリスナーを削除
     document.body.removeEventListener('touchmove', handleBodyTouchMove);
     document.body.removeEventListener('touchend', handleBodyTouchEnd);
@@ -298,9 +327,9 @@ function handleBodyTouchEnd(e) {
 function handleCellTouchStart(e) {
     const cell = e.currentTarget;
     const placed = gameState.board[parseInt(cell.dataset.row)][parseInt(cell.dataset.col)];
-    if (placed === null || gameState.solved) return;
+    if (placed === null || gameState.solved || !claimTouch(e)) return;
 
-    const touch = e.touches[0];
+    const touch = ownTouch(e.touches);
     touchState.boardPickIndex = placed.blockIndex;
     touchState.isTouching = true;
     touchState.isMoving = false;
