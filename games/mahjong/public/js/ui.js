@@ -46,6 +46,7 @@ function handWidth(count, melds, nuki) {
 }
 
 const CALL_LABELS = { pon: 'ポン', chi: 'チー', kan: 'カン', riichi: 'リーチ', ron: 'ロン', tsumo: 'ツモ', kyuushu: '九種九牌', nuki: '北' };
+const NEXT_GUARD_MS = 400;
 const RESULT_DELAY_MS = 1100;   // 和了の声を見せてから結果を出す
 const AUTO_DISCARD_MS = 550;    // 立直のあとのツモ切り
 
@@ -182,12 +183,17 @@ export default class UI {
             }
             // 結果の窓の「もう一度」と同じ
             if (button?.dataset.act === 'again') return void (this.controller?.isOnline ? this.online.rematch() : this.playAgain());
+            // 「次へ」の直後の2回目の押しで流局にしない（戻せない。キーボードは detail が 0 なので通す）
+            if (button?.dataset.act === 'kyuushu' && event.detail > 0 && performance.now() < this.kyuushuGuardUntil) return;
             if (button) this.onAction(button.dataset.act, button.dataset.arg);
         });
         $('result-buttons').addEventListener('click', event => {
             const button = event.target.closest('button[data-act]');
             if (!button) return;
-            if (button.dataset.act === 'next') this.send({ type: 'next' });
+            if (button.dataset.act === 'next') {
+                this.kyuushuGuardUntil = performance.now() + NEXT_GUARD_MS;
+                this.send({ type: 'next' });
+            }
             if (button.dataset.act === 'look') {
                 this.boardView = true;
                 this.render();
