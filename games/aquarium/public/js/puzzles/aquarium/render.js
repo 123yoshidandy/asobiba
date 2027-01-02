@@ -192,11 +192,11 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         event.preventDefault();
         board.setPointerCapture?.(event.pointerId);
         selected = Number(target.dataset.cell);
-        stroke = { tank: regions[selected], cell: selected, level: levelAfterTap(puzzle, state.levels, selected), moved: false };
+        stroke = { id: event.pointerId, tank: regions[selected], cell: selected, level: levelAfterTap(puzzle, state.levels, selected), moved: false };
         paint();
     });
     board.addEventListener('pointermove', (event) => {
-        if (!stroke) return;
+        if (stroke?.id !== event.pointerId) return;
         const row = rowAt(event);
         // 押し始めの行にいる間は、押しただけと同じ扱い
         if (!stroke.moved && row === Math.floor(stroke.cell / size)) return;
@@ -207,19 +207,21 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         stroke.level = level;
         paint();
     });
-    board.addEventListener('pointerup', () => {
-        if (!stroke) return;
+    board.addEventListener('pointerup', (event) => {
+        if (stroke?.id !== event.pointerId) return;
         const { tank, level } = stroke;
         stroke = null;
         const before = state.levels[tank];
         if (level !== before) onInput({ type: 'level', region: tank, level, ...(level < before ? { value: 0 } : {}) });
         paint();
     });
-    board.addEventListener('pointercancel', () => {
-        if (!stroke) return;
-        stroke = null;
-        paint();
-    });
+    for (const type of ['pointercancel', 'lostpointercapture']) {
+        board.addEventListener(type, (event) => {
+            if (stroke?.id !== event.pointerId) return;
+            stroke = null;
+            paint();
+        });
+    }
 
     paint();
     return {
