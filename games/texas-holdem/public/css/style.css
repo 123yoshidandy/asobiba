@@ -553,3 +553,9 @@ dialog h2:focus-visible { outline: none; }
     .topbar:has(> #home) > .mode-info { min-width: 0; padding: 0 1px; font-size: 12px; line-height: 1.15; }
     .mode-info small { font-size: 11px; white-space: normal; text-align: center; }
 }
+
+/* 320x568：相手の欄の役の名と増えた点を両方読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .s-foot { gap: 2px; font-size: 11px; }
+    .s-foot .gain { padding: 0 2px; }
+}
