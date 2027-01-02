@@ -167,3 +167,9 @@ dialog .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 
     .topbar:has(> #home) > .icon-btn { flex: none; width: 32px; min-width: 32px; }
     .topbar:has(> #home) > .mode-info { flex: 1 1 0; min-width: 0; height: auto; margin: 0; padding-left: 2px; padding-right: 2px; overflow: hidden; font-size: 12px; display: flex; flex-wrap: wrap; align-items: center; align-content: center; justify-content: center; column-gap: 4px; row-gap: 0; line-height: 1.15; white-space: normal; text-overflow: clip; text-align: center; }
 }
+
+/* 低い横画面（札の高さ 40px）：疲れの札は数字と「疲れ」の2段が収まるように詰める */
+@media (orientation: landscape) and (max-height: 500px) {
+    .card.tired { gap: 0; padding: 0; }
+    .card.tired small { line-height: 1; }
+}
