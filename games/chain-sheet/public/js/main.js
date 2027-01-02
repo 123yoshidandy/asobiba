@@ -280,8 +280,16 @@ $('players').addEventListener('click', (event) => {
     render();
 });
 
-$('roll').addEventListener('click', () => { music.play('dice'); send({ type: 'roll' }); });
-$('reroll').addEventListener('click', () => { music.play('dice'); send({ type: 'reroll' }); });
+// 「振る」の場所に「振り直す」が出るので、素早い二度押しの2回目は受けない（キーボードは detail が 0 なので通す）
+const TAP_GUARD_MS = 400;
+let rollGuardUntil = 0;
+$('roll').addEventListener('click', () => { rollGuardUntil = performance.now() + TAP_GUARD_MS; music.play('dice'); send({ type: 'roll' }); });
+$('reroll').addEventListener('click', (event) => {
+    if (event.detail > 0 && performance.now() < rollGuardUntil) return;
+    rollGuardUntil = performance.now() + TAP_GUARD_MS;
+    music.play('dice');
+    send({ type: 'reroll' });
+});
 $('skip').addEventListener('click', () => send({ type: 'skip' }));
 $('hint').addEventListener('click', () => {
     const move = app.controller?.hint?.();
