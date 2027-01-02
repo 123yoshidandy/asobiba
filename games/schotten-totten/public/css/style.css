@@ -449,3 +449,8 @@ dialog.result { margin-bottom: 16px; }
 @media (orientation: landscape) and (max-height: 340px) {
     .toast { top: 46px; bottom: auto; left: 70.5%; max-width: 54vw; }
 }
+
+/* 低い横画面：見出しやボタンに重ならないように、タイトルの絵は出さない */
+@media (orientation: landscape) and (max-height: 340px) {
+    #screen-title .title-art { display: none; }
+}
