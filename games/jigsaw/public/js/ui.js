@@ -585,8 +585,9 @@ export default class UI {
             return;
         }
         // 結果が付く前のやり直しは、同じ1回の続き（手を動かしていれば、やめたときに負けに数える）
+        // 時間もそのまま（0 に戻すと、覚えた場所を並べ直すだけの短い時間が最短記録に付く）
         if (this.game.commands.length) s.moved = true;
-        this.begin({ ...s, elapsed: 0 }, [], true);
+        this.begin({ ...s }, [], true);
     }
 
     setSelected(piece) {
