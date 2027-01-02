@@ -328,13 +328,16 @@ class UI {
         } catch (error) {
             console.error(error);
         }
+        // 開き直した対局の再生の印は、前の対局の残りで下ろさない
+        if (this.controller !== controller) return;
         this.animating = false;
-        if (this.controller === controller) this.sync();
+        this.sync();
     }
 
     async playEvent(e) {
         const me = this.seat;
         const shown = this.shown;
+        const controller = this.controller;
         this.playSound(e);
         // 相手の手は、駒を動かして見せたあとに欄へ出す
         if (e.type !== 'play' || e.seat === me) this.rivalTurn = foldRivalTurn(this.rivalTurn, e, me);
@@ -375,6 +378,7 @@ class UI {
                 shown.diceSeat = e.seat;
                 this.draw();
                 for (const m of e.moves) await this.animateStep(e.seat, m.from, m.die);
+                if (this.controller !== controller) return; // 動かしている間に、ホームや別の対局へ移った
                 this.rivalTurn = foldRivalTurn(this.rivalTurn, e, me);
                 this.renderPanels();
                 await wait(150);
@@ -700,13 +704,15 @@ class UI {
             music.play(hit ? 'capture' : 'place');
             this.animating = true;
             this.renderActions();
+            const controller = this.controller;
             try {
                 for (const [from, die] of steps) {
                     await this.animateStep(this.seat, from, die);
+                    if (this.controller !== controller) return;
                     this.turn?.steps.push([from, die]);
                 }
             } finally {
-                this.animating = false;
+                if (this.controller === controller) this.animating = false;
             }
             // 動かしている間に時間切れなどで局面が進んだら、そちらを出す
             if (this.queue.length || !this.turn) return Motion.track(this.playQueue(), 20000);
