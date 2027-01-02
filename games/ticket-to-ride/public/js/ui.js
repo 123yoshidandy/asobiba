@@ -22,6 +22,7 @@ mountLevelNote(globalThis.document?.querySelector?.('#level'));
 
 const SETTINGS_KEY = 'ticket-to-ride.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
+const TAP_GUARD_MS = 400;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
 const HAND_ORDER = [...COLORS, LOCO];
 
@@ -208,7 +209,7 @@ export default class UI {
         });
         $('market').addEventListener('click', event => {
             const b = event.target.closest('[data-slot]');
-            if (b && !b.disabled) this.draw(Number(b.dataset.slot));
+            if (b && !b.disabled) this.draw(Number(b.dataset.slot), event.detail);
         });
         $('hand').addEventListener('click', event => {
             if (event.target.closest('#open-tickets')) this.showTickets();
@@ -332,8 +333,11 @@ export default class UI {
         this.render();
     }
 
-    draw(slot) {
+    draw(slot, detail = 0) {
         if (!this.myTurn()) return;
+        // 表の札は同じ枠に補充されるので、素早い二度押しの2回目は受けない（山は2回引くのが普通なので通す）
+        if (detail > 0 && this.drawnSlot?.slot === slot && performance.now() < this.drawnSlot.until) return;
+        if (slot !== DECK_SLOT) this.drawnSlot = { slot, until: performance.now() + TAP_GUARD_MS };
         this.selected = null;
         this.peek = null;
         this.send({ type: 'draw', slot });
