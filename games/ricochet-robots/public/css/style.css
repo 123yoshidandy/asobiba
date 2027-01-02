@@ -478,3 +478,9 @@ dialog.sheet::backdrop { background: rgba(6, 9, 14, .6); }
 @media (max-width: 360px) and (orientation: portrait) {
     .player { flex: 1 1 auto; gap: 2px; padding: 0 4px; }
 }
+
+/* 低い横画面：選びの名前が途中で折れたり、枠の外に出たりしないように詰める */
+@media (orientation: landscape) and (max-height: 340px) {
+    #screen-title h1.logo { font-size: 18px; letter-spacing: 0; }
+    #screen-title h1.logo span { font-size: 16px; letter-spacing: .12em; }
+}
