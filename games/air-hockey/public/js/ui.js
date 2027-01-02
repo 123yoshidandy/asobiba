@@ -157,6 +157,7 @@ export default class UI {
         $('#pause').addEventListener('click', () => this.setUserPause(!this.userPaused));
         $('#resume-play').addEventListener('click', () => this.setUserPause(false));
         document.addEventListener('visibilitychange', () => { if (document.hidden) this.setUserPause(true); });
+        window.addEventListener('blur', () => this.setUserPause(true)); // 窓が見えたまま操作がほかに移ったときも止める
         const canvas = $('#table');
         canvas.addEventListener('pointerdown', (e) => this.onPointer(e, true));
         canvas.addEventListener('pointermove', (e) => this.onPointer(e, false));

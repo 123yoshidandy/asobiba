@@ -36,3 +36,17 @@ describe('反則の知らせ', () => {
         expect(ui.toast.mock.calls).toEqual([['10秒こえたので、CPU のサーブ']]);
     });
 });
+
+describe('画面を離れたとき', () => {
+    it('窓が見えたまま操作がほかに移っても（blur）止める', () => {
+        const handlers = {};
+        const window = globalThis.window;
+        globalThis.window = { ...window, addEventListener: (type, handler) => { handlers[type] = handler; } };
+        const ui = make({ phase: 'play' });
+        ui.setUserPause = vi.fn();
+        ui.bindStatic();
+        globalThis.window = window;
+        handlers.blur();
+        expect(ui.setUserPause).toHaveBeenCalledWith(true);
+    });
+});
