@@ -1285,3 +1285,8 @@ body.spectating #message { pointer-events: none; }
     .header .header-left { gap: 6px; }
     .header .logo { font-size: 19px; letter-spacing: 0; }
 }
+
+/* 小さい画面：選びの名前が途中で折れたり、枠の外に出たりしないように詰める */
+@media (orientation: portrait) and (max-width: 340px), (orientation: landscape) and (max-height: 340px) {
+    #screen-title .mode-button { padding-left: 0; padding-right: 0; font-size: 11px; white-space: nowrap; }
+}
