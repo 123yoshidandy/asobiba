@@ -23,8 +23,9 @@ function logText(before, seat, action) {
     case 'resign': return '投了した';
     case 'answer':
         if (pending.kind === 'mulligan') return action.redraw ? '引き直した' : null;
+        if (pending.kind === 'discard') return `手札の上限を超えた分（${action.picks.map(cardName).join('・')}）をリムーブした`;
         if (pending.kind === 'block') return action.uid === undefined ? 'ブロックしなかった' : `${cardName(action.uid)}でブロックした`;
-        if (pending.kind === 'life') return `ライフを${action.picks.length}枚めくった`;
+        if (pending.kind === 'life') return `相手のライフを${action.picks.length}枚めくった`;
         if (pending.kind === 'look') {
             const names = pending.cards.filter((card) => action.picks.includes(card.uid)).map((card) => before.cards[card.id].name);
             return names.length ? `${names.join('・')}を公開して手札に加えた` : '山札を見て、加えなかった';
@@ -36,6 +37,27 @@ function logText(before, seat, action) {
         return null;
     default: return null;
     }
+}
+
+// 操作の行だけでは分からない出来事（場から離れた札と、勝敗）。[席, 文] の並び
+function outcomeTexts(before, after, action) {
+    const lines = [];
+    // 効果の対象に選んだ札は、操作の行に書いてある
+    const chosen = before.pending?.kind === 'target' && !action.skip ? action.uid : undefined;
+    for (const [seat, player] of after.players.entries()) {
+        const field = [...player.front, ...player.energy].flatMap((card) => [card.uid, ...card.under.map((each) => each.uid)]);
+        for (const card of [...before.players[seat].front, ...before.players[seat].energy]) {
+            if (field.includes(card.uid) || card.uid === chosen) continue;
+            const { name } = before.cards[card.id];
+            const went = (zone) => player[zone].some((each) => each.uid === card.uid);
+            lines.push([seat, went('removed') ? `${name}をリムーブした` : went('hand') ? `${name}が手札に戻った` : `${name}が退場した`]);
+        }
+    }
+    const { winner } = after;
+    if (winner !== null && before.winner === null && action.type !== 'resign') {
+        lines.push([winner, after.players[1 - winner].life.length === 0 ? '勝ち（相手のライフがなくなった）' : '勝ち（相手の山札がなくなった）']);
+    }
+    return lines;
 }
 
 export default class Match {
@@ -77,6 +99,9 @@ export default class Match {
         if (action.type === 'play') this.addPlay(before, seat, action);
         const text = logText(before, seat, action);
         if (text) this.logs.push(`${this.players[seat].name}：${text}`);
+        for (const [who, line] of outcomeTexts(before, this.state, action)) {
+            this.logs.push(line.startsWith('勝ち') ? `${this.players[who].name}の${line}` : `${this.players[who].name}：${line}`);
+        }
         return true;
     }
 
