@@ -1504,6 +1504,7 @@ function setup() {
             $('share-copy').textContent = 'コピーしました';
         } catch {
             $('share-url').select();
+            $('share-copy').textContent = '選んだ文字をコピーしてください';
         }
         music.play('select');
     });
