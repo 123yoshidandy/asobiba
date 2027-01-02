@@ -393,3 +393,10 @@ dialog h2:focus-visible { outline: none; }
     .actions { column-gap: 5px; }
     .action-buttons .btn { min-width: 66px; padding-left: 8px; padding-right: 8px; }
 }
+
+/* 幅 360px 以下の縦持ち：相手の欄が狭いので、余白と剣の印を詰めて数字が枠から出ないようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .opp { padding: 2px; }
+    .opp .ostats { gap: 1px; }
+    .opp .sw { --ico: 11px; }
+}
