@@ -161,6 +161,7 @@ export function setupDuel(ui) {
         } catch {
             saveResume('duel', null);
             renderSetup();
+            els.record.textContent = '続きのデータを読み込めませんでした。新しく始めてください';
         }
     }
 
