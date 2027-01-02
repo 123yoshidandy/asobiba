@@ -27,11 +27,14 @@ const CSS = `
 .fil-pad { display: flex; gap: 4px; justify-content: center; }
 .fil-pad .tool { flex: 1 1 0; min-width: 0; min-height: 44px; padding: 0; font-size: 17px; font-variant-numeric: tabular-nums; }
 .fil-pad .tool.erase { flex: 1.6 1 0; font-size: 13px; }
+/* 幅が足りず1列では細くなるときは、2段に分ける */
+.fil-pad.two { display: grid; grid-template-columns: repeat(var(--pad-cols), minmax(0, 1fr)); }
 .fil-note { margin: 0; min-height: 2.6em; max-width: 340px; padding: 0 4px; font-size: 13px; line-height: 1.3; text-align: center; color: var(--ink-soft); }
 `;
 
 const NOTE_HEIGHT = 36;
 const PAD_HEIGHT = 44;
+const PAD_WIDTH = 420;
 const LEGEND = '数字ボタンを選んで、マスを押すと入ります。同じ数字をもう一度押すと消えます';
 
 export function render(container, puzzle, initial, { onInput = () => {}, readOnly = false } = {}) {
@@ -107,12 +110,16 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     container.replaceChildren(root);
 
     const stopObserving = observeSize(container, ({ width, height }) => {
-        const extra = readOnly ? 0 : NOTE_HEIGHT + PAD_HEIGHT + 16;
+        // 数字と「消す」を1列に並べて1つが 28px を切る幅なら、2段にする
+        const two = !readOnly && (Math.min(width - 4, PAD_WIDTH) - 4 * max) / (max + 1.6) < 28;
+        const extra = readOnly ? 0 : NOTE_HEIGHT + PAD_HEIGHT * (two ? 2 : 1) + (two ? 4 : 0) + 16;
+        pad.classList.toggle('two', two);
+        pad.style.setProperty('--pad-cols', Math.ceil((max + 1) / 2));
         const px = Math.max(16, Math.min((width - 4) / view, (height - extra - 4) / view, 62));
         const boardPx = Math.floor(px * view);
         board.setAttribute('width', boardPx);
         board.setAttribute('height', boardPx);
-        pad.style.width = `${Math.min(width - 4, Math.max(boardPx, 300))}px`;
+        pad.style.width = `${Math.min(width - 4, Math.max(boardPx, PAD_WIDTH))}px`;
         note.style.width = `${Math.min(width - 4, Math.max(boardPx, 300))}px`;
     });
 
