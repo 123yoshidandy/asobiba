@@ -214,9 +214,9 @@ export default class UI {
         sweep.addEventListener('pointerdown', e => {
             e.preventDefault();
             sweep.setPointerCapture?.(e.pointerId);
-            this.sweepHeld = true;
+            this.holdSweep(e.pointerId);
         });
-        const release = () => { this.sweepHeld = false; };
+        const release = (e) => this.releaseSweep(e.pointerId);
         sweep.addEventListener('pointerup', release);
         sweep.addEventListener('pointercancel', release);
         sweep.addEventListener('lostpointercapture', release);
@@ -561,19 +561,31 @@ export default class UI {
 
     // ---- 入力 ----
 
+    // 掃くのは、押している指が全部離れるまで
+    holdSweep(id) {
+        (this.sweepers ??= new Set()).add(id);
+        this.sweepHeld = true;
+    }
+
+    releaseSweep(id) {
+        this.sweepers?.delete(id);
+        if (!this.sweepers?.size) this.sweepHeld = false;
+    }
+
     onPointerDown(e) {
         if (this.phase === 'aim') {
+            if (this.drag) return;   // 引いている間の2本目の指は数えない
             this.drag = { x: e.clientX, y: e.clientY, id: e.pointerId };
             this.canvas.setPointerCapture?.(e.pointerId);
         } else if (this.phase === 'flight') {
             this.drag = { id: e.pointerId, sweep: true };
             this.canvas.setPointerCapture?.(e.pointerId);
-            this.sweepHeld = true;
+            this.holdSweep(e.pointerId);
         }
     }
 
     onPointerMove(e) {
-        if (!this.drag || this.drag.sweep || this.phase !== 'aim' || !this.layout) return;
+        if (!this.drag || e.pointerId !== this.drag.id || this.drag.sweep || this.phase !== 'aim' || !this.layout) return;
         const dx = e.clientX - this.drag.x;
         const dy = e.clientY - this.drag.y;
         if (!this.drag.moved && Math.hypot(dx, dy) <= DRAG_START_PX) return;
@@ -586,9 +598,9 @@ export default class UI {
         this.renderControls();
     }
 
-    onPointerUp() {
-        if (this.drag?.sweep) this.sweepHeld = false;
-        this.drag = null;
+    onPointerUp(e) {
+        this.releaseSweep(e.pointerId);
+        if (this.drag && e.pointerId === this.drag.id) this.drag = null;
     }
 
     // ヒント：狙う位置と強さの目安（おすすめの向き・強さ・カールをセットして、止まる見込みの位置を出す）
