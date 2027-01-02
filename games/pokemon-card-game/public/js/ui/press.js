@@ -26,7 +26,9 @@ export function bindPress(root, selector, { onTap, onLongPress }) {
     root.addEventListener('pointerdown', event => {
         const element = event.target.closest(selector);
         if (!element || !root.contains(element) || event.button > 0) return;
-        const state = { element, x: event.clientX, y: event.clientY, long: false };
+        if (pressed && event.isPrimary === false) return; // 押している間の2本目の指は数えない
+        cancel();
+        const state = { id: event.pointerId, element, x: event.clientX, y: event.clientY, long: false };
         state.timer = setTimeout(() => {
             state.long = true;
             // 開いたダイアログの上で指を離すので、離したときの pointerup は root に来ない。文書全体で待って、直後の click を捨てる
@@ -37,19 +39,19 @@ export function bindPress(root, selector, { onTap, onLongPress }) {
     });
 
     root.addEventListener('pointermove', event => {
-        if (!pressed) return;
+        if (pressed?.id !== event.pointerId) return;
         if (Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > MOVE_TOLERANCE_PX) cancel();
     });
 
-    root.addEventListener('pointerup', () => {
-        if (!pressed) return;
+    root.addEventListener('pointerup', event => {
+        if (pressed?.id !== event.pointerId) return;
         const { element, long } = pressed;
         cancel();
         swallowNextClick(); // 指を離したあとの click（タップでも長押しでも）
         if (!long) onTap?.(element);
     });
 
-    root.addEventListener('pointercancel', cancel);
+    root.addEventListener('pointercancel', event => { if (pressed?.id === event.pointerId) cancel(); });
     root.addEventListener('contextmenu', event => {
         if (event.target.closest(selector)) event.preventDefault();
     });
