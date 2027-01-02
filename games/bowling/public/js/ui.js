@@ -255,20 +255,23 @@ export default class UI {
             this.throwBall(power);
         };
         // key は、キーボードで押し始めたときのキー（指やマウスなら null）。はなすのは、押し始めたほうだけ
-        const press = (key) => {
-            this.holding = { start: performance.now(), key };
+        const press = (key, id = null) => {
+            this.holding = { start: performance.now(), key, id };
             button.classList.add('holding');
             music.play('select');
             this.invalidate();
         };
         button.addEventListener('pointerdown', e => {
-            if (!this.canThrow) return;
+            // 押している間の2本目の指は数えない
+            if (!this.canThrow || this.holding) return;
             e.preventDefault();
             button.setPointerCapture?.(e.pointerId);
-            press(null);
+            press(null, e.pointerId);
         });
-        button.addEventListener('pointerup', () => { if (!this.holding?.key) release(true); });
-        button.addEventListener('pointercancel', () => { if (!this.holding?.key) release(false); });
+        const own = (e) => this.holding && !this.holding.key && this.holding.id === e.pointerId;
+        button.addEventListener('pointerup', e => { if (own(e)) release(true); });
+        button.addEventListener('pointercancel', e => { if (own(e)) release(false); });
+        button.addEventListener('lostpointercapture', e => { if (own(e)) release(false); });
         button.addEventListener('keydown', e => {
             if (e.key !== 'Enter' && e.key !== ' ') return;
             e.preventDefault();
@@ -289,12 +292,12 @@ export default class UI {
                 if (this.anim) this.anim.fast = true;
                 return;
             }
-            if (!this.canThrow) return;
-            swipe = { x: e.clientX, y: e.clientY, t: performance.now() };
+            if (!this.canThrow || swipe) return;
+            swipe = { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now() };
             lane.setPointerCapture?.(e.pointerId);
         });
         lane.addEventListener('pointerup', e => {
-            if (!swipe) return;
+            if (swipe?.id !== e.pointerId) return;
             const start = swipe;
             swipe = null;
             const dx = e.clientX - start.x;
@@ -310,7 +313,9 @@ export default class UI {
             this.syncSliders();
             this.throwBall(read.power);
         });
-        lane.addEventListener('pointercancel', () => { swipe = null; });
+        const drop = e => { if (swipe?.id === e.pointerId) swipe = null; };
+        lane.addEventListener('pointercancel', drop);
+        lane.addEventListener('lostpointercapture', drop);
     }
 
     get canThrow() {
