@@ -681,3 +681,8 @@ dialog [tabindex="-1"]:focus { outline: none; }
 @media (orientation: portrait) and (max-width: 340px) {
     .tickers { bottom: 54px; max-width: calc(100% - 12px); }
 }
+
+/* 幅の狭い縦画面：記録は新しい2件だけにして、上の「カードを1枚使う」の案内に重ならないようにする */
+@media (orientation: portrait) and (max-width: 340px) {
+    .tickers .ticker:nth-last-child(n+3) { display: none; }
+}
