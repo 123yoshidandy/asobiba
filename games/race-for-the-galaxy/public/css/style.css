@@ -393,7 +393,12 @@ dialog::backdrop { background: rgba(4, 6, 20, .72); }
     #screen-game > .fs-card, #screen-game > .fs-card.fs-float { grid-area: card; position: static; width: auto; margin: 0; }
 }
 
-/* 高さが特に低い横画面：手札を少し高くして、費用の帯が効果の字に重ならないようにする */
-@media (orientation: landscape) and (max-height: 340px) {
+/* 小さい画面：手札を少し高くして、費用の帯が効果の字に重ならないようにする */
+@media (max-width: 340px), (orientation: landscape) and (max-height: 340px) {
     .hand .card { height: 96px; }
+}
+
+/* 小さい画面：置いた商品の四角は、効果の字に重ならないように費用の右に置く */
+@media (max-width: 340px), (max-height: 340px) {
+    .tableau .good-cube { top: 4px; bottom: auto; right: auto; left: 26px; }
 }
