@@ -611,3 +611,10 @@ div.pic { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; ma
     :is(.trade-row, .hand, .zone) .card .name { white-space: normal; word-break: break-all; text-align: center; font-size: 11px; letter-spacing: -.3px; line-height: 12px; }
     :is(.trade-row, .hand, .zone) .card .cost { position: absolute; left: 3px; top: 29px; z-index: 1; }
 }
+
+/* 小さい画面（320x568・667x375）：札の名前は2行まで出し、値段は名前の下へ寄せる */
+@media (max-width: 360px) and (orientation: portrait), (orientation: landscape) and (min-height: 341px) and (max-height: 400px) {
+    :is(.trade-row, .hand, .zone) .card .top { height: auto; min-height: 26px; padding: 1px 2px; }
+    :is(.trade-row, .hand, .zone) .card .name { white-space: normal; word-break: break-all; text-align: center; font-size: 11px; letter-spacing: -.3px; line-height: 12px; }
+    :is(.trade-row, .hand, .zone) .card .cost { position: absolute; left: 3px; top: 29px; z-index: 1; }
+}
