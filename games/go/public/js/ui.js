@@ -150,6 +150,12 @@ export default class UI {
             if (document.hidden) this.controller?.pause?.();
             else this.controller?.resume?.();
         });
+        // 窓が見えたまま操作がほかに移ったときは、持ち時間を使い、人がいる対局だけ止める（持ち時間なしや CPU どうしは進める）
+        window.addEventListener('blur', () => {
+            const game = this.controller?.game;
+            if (game && (game.clockSeat?.() ?? null) !== null && game.players.some(p => !p.isCPU)) this.controller.pause?.();
+        });
+        window.addEventListener('focus', () => { if (!document.hidden) this.controller?.resume?.(); });
     }
 
     // ---- 画面の切り替え ----
