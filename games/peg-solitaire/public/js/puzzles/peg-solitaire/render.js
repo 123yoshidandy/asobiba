@@ -50,6 +50,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     let selected = -1;
     let targets = new Set();
     let down = -1;
+    let finger = null; // 押している指
     let downWasSelected = false;
     let downWasTarget = false;
 
@@ -200,7 +201,9 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     if (!readOnly) {
         board.addEventListener('pointerdown', (event) => {
             if (decoration.solved || event.button > 0) return;
+            if (down >= 0 && event.isPrimary === false) return; // 2本目の指は数えない
             event.preventDefault();
+            finger = event.pointerId;
             const cell = cellOf(event);
             down = cell;
             downWasSelected = cell >= 0 && cell === selected;
@@ -211,6 +214,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             else select(-1);
         });
         board.addEventListener('pointerup', (event) => {
+            if (event.pointerId !== finger) return;
             const cell = cellOf(event);
             const start = down;
             down = -1;
@@ -221,7 +225,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
                 select(-1);
             }
         });
-        board.addEventListener('pointercancel', () => { down = -1; });
+        board.addEventListener('pointercancel', (event) => { if (event.pointerId === finger) down = -1; });
     }
 
     paint();
