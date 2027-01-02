@@ -41,12 +41,18 @@ export function loadTeam() {
 
 // 新しいキーに今の編成を、旧キーには前の版の画面でも読める写しを残す。書けたら true
 export function saveTeam(team) {
+    let before = null;
     try {
         const copy = JSON.stringify(downgradeTeam(team, COPY_VERSION));
+        before = localStorage.getItem(TEAM_KEY);
         localStorage.setItem(TEAM_KEY, copy);
         localStorage.setItem(TEAM_KEY5, JSON.stringify({ team, copy }));
         return true;
     } catch {
+        // 片方だけ書けると、前の版向けの写しを読んでしまうので、旧キーを戻して前の編成を残す
+        try {
+            if (before !== null) localStorage.setItem(TEAM_KEY, before);
+        } catch { /* 戻せなくても遊べる */ }
         return false; // 保存できない環境でも遊べるようにする
     }
 }
