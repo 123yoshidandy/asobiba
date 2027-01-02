@@ -216,23 +216,23 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         let moved = false;
         const threshold = () => Math.max(18, cellSize * 0.7);
         board.addEventListener('pointerdown', (event) => {
-            if (event.button > 0) return;
+            if (event.button > 0 || anchor) return;   // なぞっている間の2本目の指は数えない
             event.preventDefault();
-            anchor = { x: event.clientX, y: event.clientY };
+            anchor = { id: event.pointerId, x: event.clientX, y: event.clientY };
             moved = false;
             try { board.setPointerCapture(event.pointerId); } catch { /* 触れない環境では無視 */ }
         });
         board.addEventListener('pointermove', (event) => {
-            if (!anchor) return;
+            if (anchor?.id !== event.pointerId) return;
             const dx = event.clientX - anchor.x;
             const dy = event.clientY - anchor.y;
             if (Math.max(Math.abs(dx), Math.abs(dy)) < threshold()) return;
             moved = true;
-            anchor = { x: event.clientX, y: event.clientY };
+            anchor = { id: event.pointerId, x: event.clientX, y: event.clientY };
             move(Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'r' : 'l') : (dy > 0 ? 'd' : 'u'));
         });
         board.addEventListener('pointerup', (event) => {
-            if (!anchor) return;
+            if (anchor?.id !== event.pointerId) return;
             anchor = null;
             if (moved) return;
             // タップ：自分から見て、押した場所のほうへ1マス
@@ -246,7 +246,9 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             if (dx === 0 && dy === 0) return;
             move(Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'r' : 'l') : (dy > 0 ? 'd' : 'u'));
         });
-        board.addEventListener('pointercancel', () => { anchor = null; });
+        for (const type of ['pointercancel', 'lostpointercapture']) {
+            board.addEventListener(type, (event) => { if (anchor?.id === event.pointerId) anchor = null; });
+        }
     }
 
     // 矢印キー。開いている窓があるとき・盤が隠れているとき・入力欄では、何もしない
