@@ -547,7 +547,7 @@ dialog h2:focus-visible { outline: none; }
 #result .buttons .btn { flex: 1 1 0; min-width: 0; padding-left: 6px; padding-right: 6px; white-space: nowrap; }
 
 /* 札が小さい画面：「えらぶ」などの印の余白と字間を詰めて、マスの番号を隠さない */
-@media (max-width: 340px), (max-height: 340px) {
+@media (max-width: 340px), (max-height: 340px), (orientation: landscape) and (max-height: 400px) {
     .cell-fx { top: 3px; right: 2px; padding: 0; letter-spacing: -1px; }
     .cell-no { left: 2px; letter-spacing: -.5px; }
 }
