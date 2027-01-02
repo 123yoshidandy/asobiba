@@ -111,6 +111,8 @@ function measureScreen({ width, height, pageScrolls = false }) {
             const style = getComputedStyle(n);
             if (style.display === 'none' || Number(style.opacity) === 0) return false;
         }
+        // 閉じた details の中は、場所はあっても描かれていない
+        if (el.closest('details:not([open]) > :not(summary)')) return false;
         return getComputedStyle(el).visibility !== 'hidden';
     };
     const short = (text) => text.trim().replace(/\s+/g, ' ').slice(0, 12);
