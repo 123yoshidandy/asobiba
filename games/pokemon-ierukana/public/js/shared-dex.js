@@ -69,15 +69,16 @@ export class DexApiError extends Error {
 }
 
 // baseUrl は記録の API と同じ場所（user-stats.js の resolveStatsUrl）。fetch はテストで差し替える
-export function createDexApi({ baseUrl, fetch: doFetch = globalThis.fetch?.bind(globalThis) }) {
-    const call = async (method, path, { query, body } = {}) => {
+export function createDexApi({ baseUrl, fetch: doFetch = globalThis.fetch?.bind(globalThis), timeoutMs = 15000 }) {
+    const request = async (signal, method, path, { query, body } = {}) => {
         const url = new URL(`${baseUrl.replace(/\/+$/, '')}${path}`);
         Object.entries(query ?? {}).forEach(([key, value]) => url.searchParams.set(key, String(value)));
         const response = await doFetch(url.toString(), {
             method,
             headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
             body: body === undefined ? undefined : JSON.stringify(body),
-            cache: 'no-store'
+            cache: 'no-store',
+            signal
         });
         let data = null;
         try {
@@ -87,6 +88,19 @@ export function createDexApi({ baseUrl, fetch: doFetch = globalThis.fetch?.bind(
         }
         if (!response.ok) throw new DexApiError(data?.error ?? `通信に失敗しました（${response.status}）`, response.status, data);
         return data;
+    };
+    // 返事が来ないままだと、次の回答を受け付けられないので打ち切る
+    const call = async (...args) => {
+        const abort = new AbortController();
+        const timer = setTimeout(() => abort.abort(), timeoutMs);
+        try {
+            return await request(abort.signal, ...args);
+        } catch (error) {
+            if (abort.signal.aborted) throw new Error('時間内に返事がありません');
+            throw error;
+        } finally {
+            clearTimeout(timer);
+        }
     };
     return {
         get: (since = 0) => call('GET', '/dex', { query: since ? { since } : {} }),

@@ -107,3 +107,11 @@ describe('API を通して（メモリの保存先）。図鑑は1つだけで�
         expect((await old.get()).count).toBe(2);
     });
 });
+
+describe('返事が来ないとき', () => {
+    it('時間で打ち切って、失敗にする', async () => {
+        const hang = (url, { signal } = {}) => new Promise((resolve, reject) => signal?.addEventListener('abort', () => reject(signal.reason)));
+        const api = createDexApi({ baseUrl: 'https://api.example', fetch: hang, timeoutMs: 20 });
+        await expect(api.answer(1, 'a')).rejects.toThrow('時間内に返事がありません');
+    }, 1000);
+});
