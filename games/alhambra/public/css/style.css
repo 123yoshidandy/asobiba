@@ -629,3 +629,9 @@ dialog .buttons { display: flex; justify-content: center; gap: 12px; flex: none;
     .players .pchip b { line-height: 14px; }
     .players .pchip .psub { font-size: 11px; line-height: 12px; }
 }
+
+/* 高さ 340px 以下の横持ち（568x320）：市場の欄が狭いので、「ちょうど」の左右を詰めて1行に収める */
+@media (orientation: landscape) and (max-height: 340px) {
+    .mfoot { gap: 1px; }
+    .pay { padding: 0 1px; letter-spacing: -.5px; white-space: nowrap; }
+}
