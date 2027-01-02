@@ -121,7 +121,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
 
     if (!readOnly) {
         board.addEventListener('pointerdown', (event) => {
-            if (event.button > 0 || decoration.solved) return;
+            if (event.button > 0 || decoration.solved || drag) return; // 引いている間の2本目の指は数えない
             event.preventDefault();
             const point = pointOf(event);
             const col = Math.floor(point.x);
@@ -141,20 +141,20 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
                 return;
             }
             const list = [now.positions[car], ...reachable(cars, now.positions, car)];
-            drag = { car, start: point, from: now.positions[car], low: Math.min(...list), high: Math.max(...list), pos: now.positions[car], moved: false };
+            drag = { id: event.pointerId, car, start: point, from: now.positions[car], low: Math.min(...list), high: Math.max(...list), pos: now.positions[car], moved: false };
             nodes[car].classList.add('dragging');
             try { board.setPointerCapture(event.pointerId); } catch { /* 触れない環境では無視 */ }
         });
         board.addEventListener('pointermove', (event) => {
-            if (!drag) return;
+            if (drag?.id !== event.pointerId) return;
             const point = pointOf(event);
             const delta = cars[drag.car][3] ? point.y - drag.start.y : point.x - drag.start.x;
             if (Math.abs(delta) > 0.2) drag.moved = true;
             drag.pos = Math.min(drag.high, Math.max(drag.low, drag.from + delta));
             place(drag.car, drag.pos);
         });
-        const release = (cancel) => {
-            if (!drag) return;
+        const release = (event, cancel) => {
+            if (drag?.id !== event.pointerId) return;
             const { car, from, pos, moved } = drag;
             drag = null;
             nodes[car].classList.remove('dragging');
@@ -165,8 +165,9 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
                 paint();
             }
         };
-        board.addEventListener('pointerup', () => release(false));
-        board.addEventListener('pointercancel', () => release(true));
+        board.addEventListener('pointerup', (event) => release(event, false));
+        board.addEventListener('pointercancel', (event) => release(event, true));
+        board.addEventListener('lostpointercapture', (event) => release(event, true));
     }
 
     const stopObserving = observeSize(container, ({ width, height }) => {
