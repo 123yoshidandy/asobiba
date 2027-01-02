@@ -98,14 +98,41 @@ function request(message) {
                 return;
             }
             if (reply.type === 'sharedDecks') finish(null, reply);
-            if (reply.type === 'sharedDecksError') finish(new Error(reply.message));
+            // fromServer：サーバーがはっきり断った（作られていない）
+            if (reply.type === 'sharedDecksError') finish(Object.assign(new Error(reply.message), { fromServer: true }));
         });
     });
 }
 
 export const fetchSharedDecks = () => request({ action: 'getSharedDecks' });
+// 作れたか分からないまま失敗した中身（次の押し直しでは、先に一覧を見る）
+const unsure = new Set();
+
+// サーバーが整える形（名前は前後の空白を除いて16文字まで）にそろえて比べる
+const contentKey = deck => JSON.stringify([String(deck.name ?? '').trim().slice(0, 16) || 'デッキ', Object.entries(readCards(deck.cards)).sort(), deck.format === 'extra']);
+
 // 返事の created に、作った共有デッキのID が入る
-export const createSharedDeck = deck => request({ action: 'createSharedDeck', name: deck.name, cards: deck.cards, ...formatOf(deck) });
+export async function createSharedDeck(deck) {
+    const key = contentKey(deck);
+    if (unsure.has(key)) {
+        const list = await fetchSharedDecks().catch(() => {
+            throw new Error('前に送った分を確かめられませんでした。もう一度お試しください');
+        });
+        const found = Object.entries(list.decks ?? {}).find(([id, shared]) => !DEFAULTS.has(id) && contentKey(shared) === key);
+        if (found) {
+            unsure.delete(key);
+            return { ...list, created: found[0] };
+        }
+    }
+    try {
+        const reply = await request({ action: 'createSharedDeck', name: deck.name, cards: deck.cards, ...formatOf(deck) });
+        unsure.delete(key);
+        return reply;
+    } catch (error) {
+        if (!error.fromServer) unsure.add(key);
+        throw error;
+    }
+}
 export const saveSharedDeck = deck => request({ action: 'saveSharedDeck', id: deck.id, name: deck.name, cards: deck.cards, ...formatOf(deck) });
 export const resetSharedDeck = id => request({ action: 'resetSharedDeck', id });
 export const deleteSharedDeck = id => request({ action: 'deleteSharedDeck', id });
