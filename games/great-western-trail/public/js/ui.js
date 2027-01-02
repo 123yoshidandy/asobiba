@@ -720,7 +720,7 @@ export default class UI {
             const buttons = list.map(({ path, toll }) => {
                 const command = { type: 'move', path };
                 trailPicks[path.at(-1)] = command;
-                return cmdButton(command, `${locName(s, path.at(-1))}<small>${p.loc === null ? '' : `${path.length}歩`}${toll ? `・通行料$${toll}` : ''}</small>`, path.at(-1) === 'KC' ? 'kc' : '');
+                return cmdButton(command, `${escapeHtml(locName(s, path.at(-1)))}<small>${p.loc === null ? '' : `${path.length}歩`}${toll ? `・通行料$${toll}` : ''}</small>`, path.at(-1) === 'KC' ? 'kc' : '');
             });
             return {
                 title: p.loc === null ? '最初の場所（中立の建物）を選ぶ' : `進む（${limit}歩まで）`,
@@ -752,7 +752,7 @@ export default class UI {
         const note = actions.length > 0
             ? (t.mode === 'aux' ? '補助アクションを使いました' : '好きな順に1回ずつ使えます。使わないなら、補助アクションを1つ')
             : (tile?.t === 'neutral' || tile?.owner === me ? '' : 'ここでは補助アクションを1つだけ使えます');
-        return { title: where, note, html: buttons.join('') + objButtons };
+        return { title: escapeHtml(where), note, html: buttons.join('') + objButtons };
     }
 
     choiceDecision(item) {
@@ -893,7 +893,7 @@ export default class UI {
                 bestPaths(s, me, list.map(c => c.path)).forEach(({ path, toll }) => {
                     const command = choose({ path });
                     trailPicks[path.at(-1)] = command;
-                    buttons.push(cmdButton(command, `${locName(s, path.at(-1))}<small>${path.length}歩${toll && item.p === 'moveAgain' ? `・通行料$${toll}` : ''}</small>`));
+                    buttons.push(cmdButton(command, `${escapeHtml(locName(s, path.at(-1)))}<small>${path.length}歩${toll && item.p === 'moveAgain' ? `・通行料$${toll}` : ''}</small>`));
                 });
                 return finish({
                     title: item.p === 'moveAgain' ? `${item.max}歩まで進み、そこを使う` : '通行料なしで3歩まで進む',
