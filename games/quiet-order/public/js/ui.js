@@ -52,6 +52,7 @@ export default class UI extends Shell {
         });
         ['#open-help-game', '#open-log'].forEach(id => $(id).addEventListener('click', () => this.setPaused(true)));
         document.addEventListener('visibilitychange', () => { if (document.hidden) this.setPaused(true); });
+        window.addEventListener('blur', () => this.setPaused(true)); // 窓が見えたまま操作がほかに移ったときも止める
         // 「準備OK」や「出す」の直後の2回目の押しは、同じ場所に出た次の札の「出す」に当たるので捨てる（キーボードは detail が 0）
         $('#actions').addEventListener('click', (event) => {
             if (event.detail > 0 && performance.now() - this.sentAt < 400) event.stopPropagation();
