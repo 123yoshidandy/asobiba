@@ -23,6 +23,9 @@ const CSS = `
 .dl01-pairs button.used { border: 2px solid var(--accent-strong); background: var(--accent-soft); color: var(--ink-soft); text-decoration: line-through; }
 .dl01-pairs button.bad { border: 2px dashed var(--error); color: var(--error); }
 .dl01-pairs button[aria-pressed="true"] { border: 3px solid var(--hint); }
+/* 低い横画面：盤の右に組の表を置く。組が多くて入りきらなければ、表だけを縦に送る */
+.dl01.side { flex-direction: row; gap: 12px; }
+.dl01.side .dl01-pairs { max-height: 100%; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
 `;
 
 const S = 100;
@@ -166,13 +169,20 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
 
     const stopObserving = observeSize(container, ({ width, height }) => {
         const rows = puzzle.n + 1;
-        const row = readOnly ? 0 : Math.max(17, Math.min(24, Math.floor(height * 0.24 / rows)));
-        const tray = readOnly ? 0 : rows * (row + 2) + 8;
-        const cell = Math.min((width - 4) / w, (height - tray - 4) / h, 64);
+        // 低い横画面では、下に置くと組のボタンが押せない低さになるので、横に並べる（行は 32〜44px）
+        const side = !readOnly && height < 320 && width > height * 1.5;
+        const row = readOnly ? 0 : side
+            ? Math.max(32, Math.min(44, Math.floor(height / rows) - 3))
+            : Math.max(17, Math.min(24, Math.floor(height * 0.24 / rows)));
+        const chip = Math.min(side ? 44 : 40, Math.floor((side ? width / 2 : width - 16) / rows));
+        const tray = readOnly || side ? 0 : rows * (row + 2) + 8;
+        const taken = side ? rows * (chip + 2) + 12 : 0;
+        const cell = Math.min((width - taken - 4) / w, (height - tray - 4) / h, 64);
+        root.classList.toggle('side', side);
         board.setAttribute('width', String(Math.floor(cell * w)));
         board.setAttribute('height', String(Math.floor(cell * w * (h * S + 8) / (w * S + 8))));
         root.style.setProperty('--row', `${row}px`);
-        root.style.setProperty('--chip', `${Math.min(40, Math.floor((width - 16) / rows))}px`);
+        root.style.setProperty('--chip', `${chip}px`);
     });
 
     paint();
