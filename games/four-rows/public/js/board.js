@@ -79,7 +79,10 @@ export function message({ view, can, who }) {
         return `<b>${who(view.turn)}</b>の番です`;
     }
     if (view.phase === 'roll') return 'サイコロを振ってください';
-    if (view.phase === 'white') return `白の和 ${view.dice.white[0] + view.dice.white[1]} を付ける色を選びます`;
+    if (view.phase === 'white') {
+        const sum = view.dice.white[0] + view.dice.white[1];
+        return view.moves?.length === 0 ? `白の和 ${sum} を付けられる所はありません。「付けない」を押してください` : `白の和 ${sum} を付ける色を選びます`;
+    }
     return '白1個＋色1個の和を付けられます';
 }
 
