@@ -96,13 +96,16 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     };
 
     let start = null;
+    let finger = null; // 押している指
     if (!readOnly) {
         board.addEventListener('pointerdown', (event) => {
+            if (start && event.isPrimary === false) return; // 2本目の指は数えない
+            finger = event.pointerId;
             start = point(event);
             board.setPointerCapture?.(event.pointerId);
         });
         board.addEventListener('pointerup', (event) => {
-            if (!start || decoration.solved) return;
+            if (event.pointerId !== finger || !start || decoration.solved) return;
             const from = start;
             start = null;
             const end = point(event);
@@ -117,7 +120,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             const e = nearestEdge(from);
             if (e >= 0) onInput({ type: 'set', index: e, value: (state.edges[e] + 1) % 3 });
         });
-        board.addEventListener('pointercancel', () => { start = null; });
+        board.addEventListener('pointercancel', (event) => { if (event.pointerId === finger) start = null; });
     }
 
     function paint() {
