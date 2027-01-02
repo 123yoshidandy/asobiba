@@ -366,3 +366,11 @@ dialog h2:focus-visible { outline: none; }
     .status { flex-wrap: wrap; align-content: center; gap: 0 3px; height: 34px; padding-left: 0; font-size: 12px; line-height: 16px; }
     .status .round { padding: 0 3px; font-size: 11px; }
 }
+
+/* 320x568：上の画家の欄で「クリスP」「クリプト」が切れないようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .market { gap: 3px; }
+    .artist { padding-left: 0; padding-right: 0; }
+    .a-head { gap: 1px; letter-spacing: -.03em; }
+    .a-head .amark { width: 12px; height: 12px; }
+}
