@@ -67,6 +67,8 @@ let lastState = null; // 最後に届いた自分のビュー { matchId, view }
 let winsById = {}; // 参加者の id ごとの通算の勝ち数
 let lastError = ''; // 勝敗の画面に出すエラー
 let connectionLost = false; // サーバーとの接続が切れている
+let heldAttacks = []; // 自分か相手の接続が切れていて、まだ送っていない攻撃
+const HELD_CELLS = 36; // ためる攻撃の上限（マス数。盤の半分）。戻ったとたんに盤が埋まらないように、超えた分は送らない
 let pendingLose = null; // ゲームオーバーを伝えて、結果がまだ届いていない対戦の番号
 let abortArmed = false; // 「対戦をやめる」を1回押した
 let guardUntil = 0;
@@ -395,6 +397,7 @@ function leaveOnline() {
     net = null;
     lobby = null;
     matchId = null;
+    heldAttacks = [];
     pendingLose = null;
     connectionLost = false;
     showNetNotice('');
@@ -539,6 +542,7 @@ function scoreText() {
 
 function startVersus(id, seed) {
     matchId = id;
+    heldAttacks = [];
     pendingLose = null;
     lastError = '';
     hideOnline();
@@ -624,7 +628,11 @@ function stepVersus() {
     const gameOver = updateGame(pollInput());
     playEventSounds(gameState.events);
     for (const event of gameState.events) {
-        if (event.type === 'attack') net?.send('relay', { kind: 'attack', data: event.pieces });
+        if (event.type === 'attack' && heldAttacks.flat().reduce((sum, p) => sum + p.width * p.height, 0) < HELD_CELLS) heldAttacks.push(event.pieces);
+    }
+    // 切れている間に送ると捨てられるので、両方がつながっているときに送る
+    if (heldAttacks.length && net?.isReady() && opponent()?.connected !== false) {
+        for (const data of heldAttacks.splice(0)) net.send('relay', { kind: 'attack', data });
     }
     if (gameOver || gameState.counter % SNAPSHOT_INTERVAL === 0) {
         net?.send('relay', { kind: 'snapshot', data: getSnapshot() });
