@@ -671,3 +671,8 @@ dialog [tabindex="-1"]:focus { outline: none; }
     .mhead { flex: none; }
     .mrow { flex: none; height: 34px; max-height: none; }
 }
+
+/* 低い縦画面：地図の下限で自分の持ち物の欄が隠れないように、地図は残りの高さにする */
+@media (orientation: portrait) and (max-height: 640px) {
+    .map { min-height: 0; }
+}
