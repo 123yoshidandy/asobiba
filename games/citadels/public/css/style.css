@@ -671,8 +671,8 @@ dialog h2:focus-visible { outline: none; }
 /* 最後の巡で地区が8枚を超えても、相手の欄で全部見えるように、札を細くする */
 .op-city .chip { flex: 0 1 15px; min-width: 9px; }
 
-/* 高さの低い横持ち（568x320）：左に相手と場、右に自分の地区・手札・操作の2列にして、スクロールなしで収める */
-@media (orientation: landscape) and (max-height: 340px) {
+/* 高さの低い横持ち（568x320・667x375）：左に相手と場、右に自分の地区・手札・操作の2列にして、スクロールなしで収める */
+@media (orientation: landscape) and (max-height: 340px), (orientation: landscape) and (min-height: 341px) and (max-height: 400px) and (max-width: 700px) {
     #app { max-width: 720px; }
     #screen-game:not([hidden]) {
         display: grid;
@@ -702,8 +702,8 @@ dialog h2:focus-visible { outline: none; }
     .op-hand { --ico: 12px; }
 }
 
-/* 667x375：相手を3列にして、場の役割の並びが上で切れない高さを取る */
+/* 667x375：場が広いので、役割の札は読める大きさにする */
 @media (orientation: landscape) and (min-height: 341px) and (max-height: 400px) and (max-width: 700px) {
-    .opponents:not([data-count="1"], [data-count="2"]) { --cols: 3; }
-    .stage { justify-content: safe center; }
+    #screen-game:not([hidden]) { grid-template-columns: minmax(0, 1fr) 264px; }
+    #screen-game:not(:has(> .opponents > :nth-child(5))) .pick-row .card { --w: min(64px, calc((100cqh - 30px) * .375)); }
 }
