@@ -332,3 +332,14 @@ dialog h2:focus-visible { outline: none; }
 @media (orientation: portrait) and (max-height: 660px) {
     #screen-title .mini.big { --mw: 180px; }
 }
+
+/* 幅320の縦画面：終局後の見返しは欄が狭いので、中を2段にして名前が切れないようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .rv-row:has(.rv-btn:not([hidden])) .player { flex-wrap: wrap; align-content: center; column-gap: 4px; row-gap: 0; padding-left: 4px; padding-right: 4px; }
+    .rv-row:has(.rv-btn:not([hidden])) .player .stone { width: 20px; height: 20px; }
+    .rv-row:has(.rv-btn:not([hidden])) .player .count { font-size: 18px; line-height: 1.1; }
+    .rv-row:has(.rv-btn:not([hidden])) .player .detail { flex-basis: 100%; flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; column-gap: 4px; row-gap: 0; line-height: 1.15; }
+    .rv-row:has(.rv-btn:not([hidden])) .player .stock { flex-basis: 100%; text-align: center; font-size: 11px; white-space: normal; }
+    .rv-row:has(.rv-btn:not([hidden])) .player .name { font-size: 11px; }
+    .rv-row:has(.rv-btn:not([hidden])) .player .fly-badge { font-size: 11px; line-height: 1.2; }
+}
