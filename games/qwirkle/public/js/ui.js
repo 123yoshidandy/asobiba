@@ -707,6 +707,12 @@ export default class UI {
             window.removeEventListener('pointercancel', up);
             const ghostRect = dragging ? Motion.rectOf(ghost) : null;
             ghost.hidden = true;
+            // 指を取り上げられたときは、選びも置きもしない
+            if (e.type === 'pointercancel') {
+                if (dragging) this.selected = null;
+                this.render();
+                return;
+            }
             if (!dragging) {
                 this.tapHand(index);
                 return;
