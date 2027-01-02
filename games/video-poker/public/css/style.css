@@ -397,3 +397,10 @@ dialog h2:focus-visible { outline: none; }
     .betbar { grid-area: 5 / 2; }
     .actions { grid-area: 6 / 2; }
 }
+
+/* 320x568 と 667x375：配当表の役の名を切らない（数の列を詰める） */
+@media (max-width: 360px) and (orientation: portrait), (orientation: landscape) and (min-height: 341px) and (max-height: 400px) and (max-width: 700px) {
+    .pay-row { grid-template-columns: minmax(0, 1fr) repeat(5, 32px); font-size: 11px; }
+    .pay-name { letter-spacing: -.03em; }
+    .pay-cell { padding-right: 3px; }
+}
