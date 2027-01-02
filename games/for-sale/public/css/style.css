@@ -483,3 +483,9 @@ dialog h2:focus-visible { outline: none; }
     .phase-info b { font-size: 14px; }
     .phase-info .of { font-size: 11px; }
 }
+
+/* 320x568：相手の物件の札が3段になって隠れないように、4枚ずつ並べる */
+@media (max-width: 360px) and (orientation: portrait) {
+    .players .player { padding-left: 4px; padding-right: 4px; }
+    .player .tags.dense .tag { min-width: 19px; }
+}
