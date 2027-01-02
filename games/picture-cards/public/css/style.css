@@ -465,3 +465,10 @@ dialog h2:focus-visible { outline: none; }
     .topbar:has(> #home) > .round-info > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
     .topbar:has(> #home) > .round-info .dir { font-size: 11px; }
 }
+
+/* 幅の狭い縦画面：選びの名前が途中で折れたり、枠の外に出たりしないように詰める */
+@media (orientation: portrait) and (max-width: 340px) {
+    .setup .row { gap: 6px; }
+    .setup .row-label { width: auto; }
+    .setup .segment button { min-width: 44px; padding: 0 5px; font-size: 13px; white-space: nowrap; }
+}
