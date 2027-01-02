@@ -68,6 +68,11 @@ export function createEditor({ onChange = () => {}, onSound = () => {}, foe = ()
     let recommendedArm = new Set(); // ヒントで直した兵器
     let hintUndo = [];      // ヒントを入れる前の戦術（古い順）。ほかの直しをするまで「元に戻す」で1つずつ戻せる
 
+    // シートを開いた・何かを外した直後の二度押しは受けない（下がせり上がり、別のボタンに当たる）。キーボードは通す
+    let heldAt = -Infinity;
+    const hold = () => { heldAt = performance.now(); };
+    const early = (event) => event.detail > 0 && performance.now() - heldAt < 450;
+
     let removed = null;     // 消した直後の「元に戻す」{ text, draft, hintUndo, recommended, timer }。ほかの直しか、数秒で消える
 
     const forgetRemoved = () => {
@@ -304,6 +309,7 @@ export function createEditor({ onChange = () => {}, onSound = () => {}, foe = ()
     function openLine(i) {
         lineIndex = i;
         slot = null;
+        hold();
         renderSheet();
         const sheet = $('line-sheet');
         if (!sheet.open) sheet.showModal();
@@ -322,7 +328,7 @@ export function createEditor({ onChange = () => {}, onSound = () => {}, foe = ()
 
     function onSheetClick(event) {
         const button = event.target.closest('button');
-        if (!button || button.disabled) return;
+        if (!button || button.disabled || early(event)) return;
         const line = draft.rules[lineIndex];
         const d = button.dataset;
         if (d.sheet === 'close') { $('line-sheet').close(); onSound('cancel'); return; }
@@ -349,7 +355,7 @@ export function createEditor({ onChange = () => {}, onSound = () => {}, foe = ()
             onSound('select');
             return;
         }
-        if (d.removeCond !== undefined) { line.when.splice(Number(d.removeCond), 1); afterEdit('cancel'); return; }
+        if (d.removeCond !== undefined) { hold(); line.when.splice(Number(d.removeCond), 1); afterEdit('cancel'); return; }
         if (d.op) {
             const i = lineIndex;
             if (d.op !== 'toggle') recommended = new Set(); // 行の番号がずれるので、ヒントの印は外す
@@ -357,7 +363,7 @@ export function createEditor({ onChange = () => {}, onSound = () => {}, foe = ()
             if (d.op === 'down' && i < draft.rules.length - 1) { [draft.rules[i + 1], draft.rules[i]] = [draft.rules[i], draft.rules[i + 1]]; lineIndex++; }
             if (d.op === 'toggle') line.on = !line.on;
             if (d.op === 'copy') { draft.rules.splice(i + 1, 0, structuredClone(line)); lineIndex++; }
-            if (d.op === 'delete') { const before = snapshot(); draft.rules.splice(i, 1); $('line-sheet').close(); afterEdit('cancel'); offerUndo(before, `ルール ${i + 1} を削除しました`); return; }
+            if (d.op === 'delete') { hold(); const before = snapshot(); draft.rules.splice(i, 1); $('line-sheet').close(); afterEdit('cancel'); offerUndo(before, `ルール ${i + 1} を削除しました`); return; }
             afterEdit('place');
             return;
         }
@@ -397,7 +403,7 @@ export function createEditor({ onChange = () => {}, onSound = () => {}, foe = ()
 
     function onBodyClick(event) {
         const button = event.target.closest('button');
-        if (!button || button.disabled) return;
+        if (!button || button.disabled || early(event)) return;
         const d = button.dataset;
         if (d.line !== undefined) { openLine(Number(d.line)); onSound('select'); return; }
         if (button.id === 'delete-undo') return restoreRemoved();
@@ -448,6 +454,7 @@ export function createEditor({ onChange = () => {}, onSound = () => {}, foe = ()
             return finish('select');
         }
         if (d.form !== undefined) {
+            if (d.remove) hold();
             const f = draft.formations[Number(d.form)];
             if (d.dy) f[Number(d.member)].y = clamp(f[Number(d.member)].y + Number(d.dy), 0, HEIGHT);
             else if (d.add === 'member') {
