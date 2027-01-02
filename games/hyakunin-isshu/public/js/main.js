@@ -458,6 +458,9 @@ for (const dialog of document.querySelectorAll('dialog')) {
     dialog.addEventListener('click', (event) => { if (event.target.closest('[data-close]') || event.target === dialog) dialog.close(); });
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) hold(); else release(); });
+// 窓が見えたまま操作がほかに移ったときも止める
+window.addEventListener('blur', hold);
+window.addEventListener('focus', release);
 window.addEventListener('pagehide', () => app.controller?.persist?.());
 window.addEventListener('resize', () => { if (app.view) render(app.view); });
 
