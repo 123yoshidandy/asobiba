@@ -167,7 +167,7 @@ export const PUZZLES = [
         solution: [2, 3, 1], miss: [3, 1, 2], why: '地上は戦車で止め、リードしていない間は歩兵で攻め、陣地が傷んだら機関砲を足しました。'
     },
     {
-        id: 'order', title: '何から迎え撃つ', intro: '敵は爆撃機を中心に、空からも地上からも来る。',
+        id: 'order', title: '何から迎え撃つ', intro: '敵は空からも地上からも来る。大軍には爆撃機も混じる。',
         foe: stageFoe('boss'), seeds: [12001, 12002, 12003], slots: 3, formations: [STRIKE], arms: HEAVY,
         cards: [
             line(money(7000), save),
