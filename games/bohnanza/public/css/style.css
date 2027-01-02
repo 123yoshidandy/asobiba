@@ -271,8 +271,8 @@ dialog h2:focus-visible { outline: none; }
     .status .phase { font-size: 11px; }
 }
 
-/* 高さの低い横持ち（568x320）：左に相手と表のカード、右に畑と操作、手札は下の全幅。スクロールなしで収める */
-@media (orientation: landscape) and (max-height: 340px) {
+/* 高さの低い横持ち（568x320・667x375）：左に相手と表のカード、右に畑と操作、手札は下の全幅。スクロールなしで収める */
+@media (orientation: landscape) and (max-height: 340px), (orientation: landscape) and (max-height: 420px) and (max-width: 700px) {
     #app { max-width: 720px; }
     #screen-game:not([hidden]) {
         display: grid;
@@ -299,4 +299,10 @@ dialog h2:focus-visible { outline: none; }
     #screen-game > .actions { grid-area: 4 / 2; height: auto; min-height: 0; }
     #screen-game > .hand { grid-area: 5 / 1 / 6 / -1; height: 64px; justify-content: center; }
     .hand .bean { max-height: 64px; }
+}
+
+/* 幅のある低い横画面（844x390）：相手の欄を横に並べて、山札が相手の欄にかからない高さを作る */
+@media (orientation: landscape) and (min-width: 701px) and (min-height: 341px) and (max-height: 420px) {
+    #app { max-width: 720px; }
+    .players { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
