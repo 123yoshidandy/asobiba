@@ -280,7 +280,7 @@ export default class UI {
         game.addEventListener('click', (event) => {
             const card = event.target.closest('.card[data-zone]');
             if (card) {
-                this.tapCard(card.dataset.zone, card.dataset.id, event.detail);
+                this.tapCard(card.dataset.zone, card.dataset.id, event.detail, { x: event.clientX, y: event.clientY });
                 return;
             }
             const pile = event.target.closest('[data-pile]');
@@ -435,8 +435,11 @@ export default class UI {
         return this.canAct() && this.attackReason(null) === null;
     }
 
-    tapCard(zone, rawId, detail = 0) {
+    tapCard(zone, rawId, detail = 0, point = null) {
         if (!this.view) return;
+        // 手札を出すと並びがずれるので、同じ所の素早い2回目は、隣の札を出さないように捨てる
+        const last = zone === 'hand' && detail > 0 && point ? this.playedAt : null;
+        if (last && performance.now() - last.time < 400 && Math.hypot(point.x - last.x, point.y - last.y) < 24) return;
         const card = this.findCard(zone, rawId);
         if (!card) return;
         const armed = this.armedBuy;
@@ -446,7 +449,10 @@ export default class UI {
             this.armedBuy = null;
             this.renderRow(this.view);
         }
-        if (zone === 'hand' && this.canAct()) this.send({ type: 'play', card: card.id });
+        if (zone === 'hand' && this.canAct()) {
+            if (point) this.playedAt = { ...point, time: performance.now() };
+            this.send({ type: 'play', card: card.id });
+        }
         else if (zone === 'row' && this.canBuy(card)) {
             // 獲得は戻せないので、同じカードをもう一度押して決める
             if (armed === String(card.id)) return this.send({ type: 'buy', card: card.id });
