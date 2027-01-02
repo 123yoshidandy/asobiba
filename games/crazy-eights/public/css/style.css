@@ -496,3 +496,8 @@ dialog h2:focus-visible { outline: none; }
     .s-info .mini-back { display: none; }
     .s-info > span { white-space: nowrap; }
 }
+
+/* 幅の狭い縦画面：見出しやボタンに重ならないように、タイトルの絵は出さない */
+@media (orientation: portrait) and (max-width: 340px) {
+    #screen-title .title-art { display: none; }
+}
