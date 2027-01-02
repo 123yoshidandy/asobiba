@@ -35,6 +35,8 @@ const SHAPE_NAMES = { square: '四角', triangle: '三角', hex: '六角' };
 const sizeText = (size, shape) => `${SIZE_LABELS[size]} ${shape === 'triangle' ? `1辺${size + 1}` : shape === 'hex' ? `1辺${size - 1}` : `${size}×${size}`}`;
 const $ = (id) => document.getElementById(id);
 
+// 線を引いた所の、二度押しの2回目を受け付けない時間
+const TAP_GUARD_MS = 400;
 // 押した位置から線を選ぶ許容（点の間隔を 1 とした長さ）：線に垂直な向きと、線に沿った向き
 const HIT_ACROSS = 0.36;
 const HIT_ALONG = 0.56;
@@ -604,7 +606,13 @@ class UI {
         const edge = this.previewEdge;
         this.drag = null;
         this.setPreview(null);
-        if (edge !== null && this.myTurn) this.send({ type: 'line', e: edge });
+        if (edge === null || !this.myTurn) return;
+        // 引いた所をすぐもう一度押すと、残った隣の線が選ばれるので、その2回目は捨てる
+        const at = this.boardPoint(e);
+        const last = this.placed;
+        if (last && performance.now() < last.until && Math.hypot(at.x - last.at.x, at.y - last.at.y) < HIT_ACROSS) return;
+        this.placed = { at, until: performance.now() + TAP_GUARD_MS };
+        this.send({ type: 'line', e: edge });
     }
 
     // ---- ヒント・履歴 ----
