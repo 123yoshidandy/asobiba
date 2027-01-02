@@ -214,6 +214,9 @@ document.addEventListener('visibilitychange', () => {
     if (document.hidden) pause();
     else if (paused && !isHelpOpen()) resume();
 });
+// 窓が見えたまま操作がほかに移ったときも止める
+window.addEventListener('blur', pause);
+window.addEventListener('focus', () => { if (paused && !isHelpOpen()) resume(); });
 
 // ===== CPU 対戦 =====
 
