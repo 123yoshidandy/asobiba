@@ -420,6 +420,7 @@ export default class UI {
         this.drag = { tile: el.dataset.tile, x: event.clientX, y: event.clientY, moved: false, ghost: null, id: event.pointerId };
         const move = (e) => this.onPointerMove(e);
         const up = (e) => {
+            if (e.pointerId !== event.pointerId) return;   // ほかの指では終わらせない
             window.removeEventListener('pointermove', move);
             window.removeEventListener('pointerup', up);
             window.removeEventListener('pointercancel', up);
