@@ -769,3 +769,12 @@ dialog h2:focus-visible { outline: none; }
     #screen-game .me-reserved .card, #screen-game .me-reserved .slot-empty { --card-w: 32px; --card-h: 45px; width: 32px; height: 45px; }
     #screen-game .bank { width: 46px; display: flex; gap: 4px; }
 }
+
+/* 320x568 と 667x375：相手の行の名前が「…」にならないように詰める */
+@media (max-width: 360px) and (orientation: portrait), (orientation: landscape) and (min-height: 341px) and (max-height: 400px) and (max-width: 700px) {
+    .opp { gap: 3px; padding: 0 3px; }
+    .opp-name { min-width: 2.7em; font-size: 12px; }
+    .opp-gems { gap: 1px; }
+    .opp .chip { --size: 17px; }
+    .opp .gc .bon { min-width: 11px; }
+}
