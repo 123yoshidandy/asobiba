@@ -550,7 +550,7 @@ export default class UI {
         let text = '';
         let buttons = [];
         if (v.phase === 'end') {
-            text = v.winners.includes(v.you) ? 'あなたの勝ちです' : `${v.winners.map(s => esc(v.players[s].name)).join('と')}の勝ちです`;
+            text = v.winners.includes(v.you) ? (v.winners.length > 1 ? (v.winners.length === v.players.length ? '引き分けです' : '同点で勝ちです') : 'あなたの勝ちです') : `${v.winners.map(s => esc(v.players[s].name)).join('と')}の勝ちです`;
             // 結果を閉じて盤を見ても、もう一度と結果へ戻れるようにする
             buttons = [['show-result', '結果', 'secondary', false, 'result-open']];
             if (!this.controller.lobby?.spectator) buttons.unshift(['again', 'もう一度', 'primary', false, 'again-board']);
@@ -902,7 +902,7 @@ export default class UI {
         this.recordLocalResult(v);
         const rows = [['鳥', 'birds'], ['ボーナス', 'bonus'], ['目標', 'goals'], ['卵', 'eggs'], ['貯えた餌', 'cache'], ['差し込み', 'tucked']];
         const order = [...v.results].sort((a, b) => b.total - a.total || b.food - a.food);
-        $('result-title').textContent = v.winners.includes(v.you) ? 'あなたの勝ち' : `${v.winners.map(s => v.players[s].name).join('と')}の勝ち`;
+        $('result-title').textContent = v.winners.includes(v.you) ? (v.winners.length > 1 ? (v.winners.length === v.players.length ? '引き分け' : '同点で勝ち') : 'あなたの勝ち') : `${v.winners.map(s => v.players[s].name).join('と')}の勝ち`;
         $('result-table').innerHTML = `<table class="result-table"><thead><tr><th></th>${order.map(r => `<th class="${v.winners.includes(r.seat) ? 'win' : ''}">${esc(v.players[r.seat].name)}</th>`).join('')}</tr></thead>
             <tbody>${rows.map(([name, key]) => `<tr><th>${name}</th>${order.map(r => `<td>${r[key]}</td>`).join('')}</tr>`).join('')}
             <tr class="total"><th>合計</th>${order.map(r => `<td>${r.total}</td>`).join('')}</tr>
