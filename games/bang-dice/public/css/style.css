@@ -429,3 +429,9 @@ dialog h2:focus-visible { outline: none; }
     .topbar:has(> #home) { flex-wrap: wrap; justify-content: flex-end; gap: 2px; height: auto; }
     .topbar:has(> #home) > .icon-btn { flex: none; width: 32px; min-width: 32px; }
 }
+
+/* 低い横画面では円の中が席の札でふさがるので、直近の1件を上の帯の空き（役の名前の右）に出す */
+@media (orientation: landscape) and (max-height: 400px) {
+    .ticker { left: 138px; top: -40px; width: 164px; max-height: 32px; overflow: hidden; transform: none; }
+    .ticker li:not(:last-child) { display: none; }
+}
