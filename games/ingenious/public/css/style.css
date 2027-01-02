@@ -425,3 +425,9 @@ dialog h2:focus-visible { outline: none; }
     .bar .icon-btn { width: 32px; padding: 0; }
     .status { gap: 4px; padding-left: 0; font-size: 13px; }
 }
+
+/* 幅320の縦画面：点の札を詰めて、名前が読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .score-row { padding: 0 4px; }
+    .chip { width: 37px; padding: 0 1px; }
+}
