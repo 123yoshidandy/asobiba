@@ -411,3 +411,8 @@ dialog h2:focus-visible { outline: none; }
     .me .p-name { font-size: 12px; }
     .me .p-score.big { font-size: 20px; }
 }
+
+/* 低い横画面：見出しやボタンに重ならないように、タイトルの絵は出さない */
+@media (orientation: landscape) and (max-height: 340px) {
+    #screen-title .title-art { display: none; }
+}
