@@ -536,7 +536,7 @@ dialog h2:focus-visible { outline: none; }
     .table { --cw: min(76px, calc((100cqw - 16px - (var(--per, 4) - 1) * 5px) / var(--per, 4)), max(34px, calc((100cqh - 56px - (var(--rows, 1) - 1) * 5px) / var(--rows, 1) / 1.4))); }
 }
 
-/* 幅のある低い横画面（844x390）：札の大きさはそのままに、場を少し下げて山札・目標の表示にかからないようにする */
+/* 幅のある低い横画面（844x390）：場を下の空きまで広げ、組の高さと案内の分を引いて札を決める（山札・目標の表示にかからない） */
 @media (orientation: landscape) and (min-width: 701px) and (min-height: 341px) and (max-height: 420px) {
-    .table { padding-top: 30px; }
+    .table { padding-top: 26px; margin-bottom: -40px; --cw: min(76px, calc((100cqw - 16px - (var(--per, 4) - 1) * 5px) / var(--per, 4)), calc((100cqh - 52px - (var(--rows, 1) - 1) * 5px) / var(--rows, 1) / 1.4)); }
 }
