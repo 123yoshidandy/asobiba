@@ -475,3 +475,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     .hand .card.long { padding: 0 2px; font-size: 11px; letter-spacing: -.6px; }
     .hand .card.long::before { margin-right: 1px; }
 }
+
+/* 小さい画面：手札の長い都市名は2行で出す */
+@media (max-width: 360px) and (orientation: portrait), (orientation: landscape) and (min-height: 341px) and (max-height: 400px) {
+    .hand .card b { white-space: normal; overflow-wrap: anywhere; line-height: 12px; }
+}
