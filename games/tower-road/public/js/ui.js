@@ -450,7 +450,7 @@ export default class UI {
         this.command({ type: 'build', x: select.x, y: select.y, kind });
     }
 
-    // 建てた直後の2回目の押しは、同じ場所に出た「強くする」「売る」に当たるので捨てる（キーボードは detail が 0）
+    // 建てた・強くした直後の2回目の押しは、同じ場所に出た「強くする」「売る」に当たるので捨てる（キーボードは detail が 0）
     justBuilt(event) {
         return event.detail > 0 && performance.now() - this.builtAt < 400;
     }
@@ -553,6 +553,7 @@ export default class UI {
             music.play('place');
             this.addLog(`${TOWERS[command.kind].name}を建てた`);
         } else if (type === 'upgrade') {
+            this.builtAt = performance.now();
             music.play('gain');
             this.addLog(`${TOWERS[towerAt(this.state, x, y).kind].name}を強くした`);
         } else if (type === 'sell') {
