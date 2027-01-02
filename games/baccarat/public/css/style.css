@@ -529,3 +529,10 @@ dialog h2:focus-visible { outline: none; }
     .spot { padding: 0; }
     .sp-name { letter-spacing: -.07em; }
 }
+
+/* 320x568：結果の名前が「…」にならないように、行の余白を詰める */
+@media (max-width: 360px) and (orientation: portrait) {
+    .result-list li { gap: 5px; padding-left: 8px; padding-right: 8px; }
+    .result-list .r-rank { min-width: 28px; font-size: 14px; }
+    .result-list .r-name { min-width: 3.1em; }
+}
