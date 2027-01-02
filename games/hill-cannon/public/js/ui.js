@@ -253,6 +253,8 @@ export default class UI extends BaseUI {
         const mine = this.myTurn;
         const seat = v.seat ?? v.current ?? 0;
         const aim = v.seat === null ? { angle: 90, power: 50 } : this.aim;
+        // 観戦者は撃てないので、操作の欄を出さない（早送りは残す）
+        for (const el of document.querySelectorAll('.control-row:not(.fire-row), #weapon, #fire')) el.style.visibility = v.seat === null ? 'hidden' : '';
         $('angle').value = String(180 - aim.angle);
         $('power').value = String(aim.power);
         $('angle-text').textContent = angleText(aim.angle);
