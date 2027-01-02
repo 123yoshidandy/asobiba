@@ -263,6 +263,9 @@ export default class UI {
             if (document.hidden) this.controller?.pause?.();
             else this.resumeIfClear();
         });
+        // 窓が見えたまま操作がほかに移ったときも止める
+        window.addEventListener('blur', () => this.controller?.pause?.());
+        window.addEventListener('focus', () => { if (!document.hidden) this.resumeIfClear(); });
 
         // カードのマスをタップして印をつける
         $('#cards').addEventListener('click', (event) => {
