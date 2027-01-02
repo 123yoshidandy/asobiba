@@ -524,3 +524,19 @@ dialog h2:focus-visible { outline: none; }
 @media (orientation: landscape) and (max-height: 340px) {
     .table { gap: 3px; --cw: min(36px, calc((100cqw - 16px - (var(--per, 4) - 1) * 5px) / var(--per, 4)), calc((100cqh - 28px - (var(--rows, 1) - 1) * 5px) / var(--rows, 1) / 1.4)); }
 }
+
+/* 低い横画面：組があると場の札が上まで届くので、山札と目標の表示は下の両隅に置く */
+@media (orientation: landscape) and (max-height: 340px) {
+    .deck-chip { top: auto; bottom: 0; }
+    .table { padding-top: 2px; }
+}
+
+/* 少し低い横画面：場の札を、上の山札・目標の表示と下の案内の分だけ小さくする */
+@media (orientation: landscape) and (min-height: 341px) and (max-height: 420px) and (max-width: 700px) {
+    .table { --cw: min(76px, calc((100cqw - 16px - (var(--per, 4) - 1) * 5px) / var(--per, 4)), max(34px, calc((100cqh - 56px - (var(--rows, 1) - 1) * 5px) / var(--rows, 1) / 1.4))); }
+}
+
+/* 幅のある低い横画面（844x390）：札の大きさはそのままに、場を少し下げて山札・目標の表示にかからないようにする */
+@media (orientation: landscape) and (min-width: 701px) and (min-height: 341px) and (max-height: 420px) {
+    .table { padding-top: 30px; }
+}
