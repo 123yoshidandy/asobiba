@@ -325,3 +325,10 @@ dialog h2:focus-visible { outline: none; }
     .pl-dec { flex: 0 0 100%; }
     .pl-race + .pl-dec::before { content: '衰退 '; }
 }
+
+/* 幅の狭い縦画面（320）：上の帯の番とラウンドを2行に収める（色の印は人の欄にある） */
+@media (max-width: 360px) and (orientation: portrait) {
+    .bar > .status { row-gap: 1px; line-height: 13px; }
+    .bar > .status .dot { display: none; }
+    .bar > .status .round { padding-block: 0; }
+}
