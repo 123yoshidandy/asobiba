@@ -540,3 +540,11 @@ button.recommended, .card.recommended { box-shadow: 0 0 0 2px #7fe8ff, 0 0 12px 
     .game-screen .hand { min-height: 72px; }
     .game-screen .prompt { height: 44px; }
 }
+
+/* 幅 360px 以下の縦持ち：相手の欄の3行が枠にかからないように行を詰め、「ボーナス」の2行は箱に収まる高さにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .opp { line-height: 11px; }
+    .opp-name, .opp-score { line-height: 12px; }
+    .opp { grid-template-rows: 12px minmax(0, 1fr); }
+    .my-bonus { line-height: 1.05; }
+}
