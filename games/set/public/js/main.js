@@ -709,6 +709,9 @@ function init() {
         if (document.hidden) app.controller?.pause();
         else if (!document.querySelector('dialog[open]')) app.controller?.resume();
     });
+    // 窓が見えたまま操作がほかに移ったときも止める
+    window.addEventListener('blur', () => app.controller?.pause());
+    window.addEventListener('focus', () => { if (!document.hidden && !document.querySelector('dialog[open]')) app.controller?.resume(); });
 
     // 長押しのメニューと、2本指の拡大を止める
     document.addEventListener('contextmenu', event => {
