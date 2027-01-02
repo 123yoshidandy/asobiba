@@ -162,7 +162,9 @@ export default class UI {
         sheet.addEventListener('pointerdown', e => this.onPointerDown(e));
         sheet.addEventListener('pointermove', e => this.onPointerMove(e));
         sheet.addEventListener('pointerup', e => this.onPointerUp(e));
-        sheet.addEventListener('pointercancel', () => this.cancelDrag());
+        for (const type of ['pointercancel', 'lostpointercapture']) {
+            sheet.addEventListener(type, e => { if (this.drag?.id === e.pointerId) this.cancelDrag(); });
+        }
         document.addEventListener('contextmenu', e => e.preventDefault());
     }
 
@@ -434,7 +436,8 @@ export default class UI {
     }
 
     onPointerDown(e) {
-        if (this.phase !== 'aim' || !this.layout) return;
+        // 引いている間の2本目の指は数えない
+        if (this.phase !== 'aim' || !this.layout || this.drag) return;
         e.preventDefault?.();
         this.canvas.setPointerCapture?.(e.pointerId);
         const p = this.pointOf(e);
@@ -457,7 +460,7 @@ export default class UI {
     }
 
     onPointerMove(e) {
-        if (!this.drag || this.phase !== 'aim') return;
+        if (!this.drag || e.pointerId !== this.drag.id || this.phase !== 'aim') return;
         const p = this.pointOf(e);
         if (this.drag.mode === 'place') return this.place(p);
         this.pull = this.pullOf(this.drag.start, p);
@@ -479,6 +482,7 @@ export default class UI {
 
     onPointerUp(e) {
         const drag = this.drag;
+        if (drag && e.pointerId !== drag.id) return;
         this.drag = null;
         if (!drag || drag.mode !== 'pull' || this.phase !== 'aim') return;
         const pull = this.pullOf(drag.start, this.pointOf(e));
