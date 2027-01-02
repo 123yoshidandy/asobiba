@@ -609,3 +609,10 @@ button.chip::after { content: ''; position: absolute; inset: -6px 0; }
 @media (max-width: 360px) and (orientation: portrait), (orientation: landscape) and (max-height: 400px) and (max-width: 700px) {
     .tile-gain .ln { display: none; }
 }
+
+/* 高さ 340px 以下の横持ち（568x320）：自分の段の点と「手元」のボタンが、2行に折れないようにする */
+@media (orientation: landscape) and (max-height: 340px) {
+    .me-row { gap: 3px; }
+    .me-row .vp { flex: none; white-space: nowrap; }
+    .me-row .chip { flex: none; padding: 0 4px; white-space: nowrap; }
+}
