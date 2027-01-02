@@ -7,11 +7,13 @@ const code = readFileSync(new URL('../public/js/pause.js', import.meta.url), 'ut
 function load({ challenge = false, attack = false } = {}) {
     const element = { classList: { add: () => {}, remove: () => {} }, addEventListener: () => {} };
     const document = { getElementById: () => element, addEventListener: () => {} };
+    const handlers = {};
+    const window = { addEventListener: (type, handler) => { handlers[type] = handler; } };
     const challengeState = { deadline: 60000 };
     const attackState = { active: attack, finished: false, startedAt: 1000, lastSplitAt: 2000 };
-    const api = new Function('document', 'challengeState', 'attackState', 'isChallengeRunning', 'selectBlock', 'clearHoverPreview',
-        `${code}\nreturn { timedNow, pauseTimed, resumeTimed };`)(document, challengeState, attackState, () => challenge, () => {}, () => {});
-    return { ...api, challengeState, attackState };
+    const api = new Function('window', 'document', 'challengeState', 'attackState', 'isChallengeRunning', 'selectBlock', 'clearHoverPreview',
+        `${code}\nreturn { timedNow, pauseTimed, resumeTimed };`)(window, document, challengeState, attackState, () => challenge, () => {}, () => {});
+    return { ...api, handlers, challengeState, attackState };
 }
 
 afterEach(() => vi.useRealTimers());
@@ -29,6 +31,15 @@ describe('時間を競う遊び方の一時停止', () => {
         expect(t.challengeState.deadline).toBe(65000);
         expect(t.attackState.startedAt).toBe(6000);
         expect(t.attackState.lastSplitAt).toBe(7000);
+    });
+
+    it('窓が見えたまま操作がほかに移っても（blur）止まる', () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(10000);
+        const t = load({ attack: true });
+        t.handlers.blur();
+        vi.setSystemTime(15000);
+        expect(t.timedNow()).toBe(10000);
     });
 
     it('時計が動いていないときは止めない', () => {

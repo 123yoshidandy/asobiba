@@ -43,4 +43,6 @@ function dropPause() {
 document.addEventListener('visibilitychange', () => {
     if (document.hidden) pauseTimed();
 });
+// 窓が見えたまま操作がほかに移ったときも止める
+window.addEventListener('blur', pauseTimed);
 document.getElementById('pauseResume').addEventListener('click', resumeTimed);
