@@ -515,3 +515,16 @@ dialog h2:focus-visible { outline: none; }
     .seats { gap: 3px; }
     .seats > .seat { min-width: 0; padding-left: 2px; padding-right: 2px; overflow: hidden; }
 }
+
+/* 320x568 と 667x375：相手の欄の名前と点が、「関係」の印に押されて切れないようにする */
+@media (max-width: 360px) and (orientation: portrait), (orientation: landscape) and (min-height: 341px) and (max-height: 400px) and (max-width: 700px) {
+    .seats { gap: 3px; }
+    .seats > .seat { padding-left: 3px; padding-right: 3px; }
+    .seat .s-line { gap: 2px; }
+    .seat .badge { padding: 0 2px; }
+    .seat .s-count { gap: 2px; font-size: 13px; }
+    .seat .s-count::before { width: 8px; }
+    .seat .s-faces { gap: 2px; font-size: 12px; }
+    .seat .s-faces::before { width: 7px; }
+    .seat .s-score { font-size: 11px; }
+}
