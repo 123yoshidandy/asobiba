@@ -132,15 +132,16 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     };
 
     board.addEventListener('pointerdown', (event) => {
-        if (readOnly || decoration.solved || event.button > 0) return;
+        // なぞっている間の2本目の指は数えない
+        if (readOnly || decoration.solved || event.button > 0 || stroke) return;
         const cell = cellOf(event);
         if (cell < 0 || grid[cell] !== WHITE) return;
         event.preventDefault();
         board.setPointerCapture?.(event.pointerId);
-        stroke = { start: cell, cells: [cell], value: state.cells[cell] === DOT ? EMPTY : DOT, moved: false, dragging: false, at: positionOf(event) };
+        stroke = { id: event.pointerId, start: cell, cells: [cell], value: state.cells[cell] === DOT ? EMPTY : DOT, moved: false, dragging: false, at: positionOf(event) };
     });
     board.addEventListener('pointermove', (event) => {
-        if (!stroke) return;
+        if (stroke?.id !== event.pointerId) return;
         // 速くなぞっても抜けないように、前の位置からの間で通ったマスを順にたどる（まとめて届く途中の位置も使う）
         const points = event.getCoalescedEvents?.() ?? [];
         let changed = false;
@@ -161,8 +162,8 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         }
         if (changed) paint();
     });
-    const finish = () => {
-        if (!stroke) return;
+    const finish = (event) => {
+        if (stroke?.id !== event.pointerId) return;
         const { start, moved, value } = stroke;
         // なぞったときは、明かりのマスは変えない
         const cells = moved ? stroke.cells.filter(cell => state.cells[cell] !== LIGHT) : [start];
@@ -172,10 +173,13 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         else if (cells.length) onInput({ cells, value });
     };
     board.addEventListener('pointerup', finish);
-    board.addEventListener('pointercancel', () => {
-        stroke = null;
-        paint();
-    });
+    for (const type of ['pointercancel', 'lostpointercapture']) {
+        board.addEventListener(type, (event) => {
+            if (stroke?.id !== event.pointerId) return;
+            stroke = null;
+            paint();
+        });
+    }
 
     paint();
     return {
