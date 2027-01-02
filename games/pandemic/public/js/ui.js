@@ -49,6 +49,7 @@ const COMMAND_SOUND = {
     draw: 'draw', infect: 'draw', intensify: 'shuffle', continue: 'select', pass: 'select'
 };
 
+const TAP_GUARD_MS = 400;
 const SETTINGS_KEY = 'pandemic.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
@@ -339,7 +340,9 @@ export default class UI {
             if (button.classList.contains('off')) this.toast(this.actionReason(this.view, button.dataset.act));
             else this.doAct(button.dataset.act);
         });
-        $('step-btn').addEventListener('click', () => {
+        $('step-btn').addEventListener('click', (event) => {
+            // 引く・行動の直後の2回目の押しで、次の感染まで進めない（キーボードは detail が 0）
+            if (event.detail > 0 && performance.now() - this.sentAt < TAP_GUARD_MS) return;
             const v = this.view;
             if (v.result) {
                 this.openResult();
@@ -364,6 +367,7 @@ export default class UI {
     }
 
     send(seat, command) {
+        this.sentAt = performance.now();
         this.sending = true;
         const ok = this.controller?.send(seat, command) ?? false;
         this.sending = false;
