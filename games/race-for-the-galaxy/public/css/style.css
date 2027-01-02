@@ -392,3 +392,8 @@ dialog::backdrop { background: rgba(4, 6, 20, .72); }
     #screen-game:has(> .fs-card) { grid-template-rows: auto auto minmax(0, 1fr) auto auto; grid-template-areas: "top top" "opp panel" "mine panel" "mine card" "mine hand"; }
     #screen-game > .fs-card, #screen-game > .fs-card.fs-float { grid-area: card; position: static; width: auto; margin: 0; }
 }
+
+/* 高さが特に低い横画面：手札を少し高くして、費用の帯が効果の字に重ならないようにする */
+@media (orientation: landscape) and (max-height: 340px) {
+    .hand .card { height: 96px; }
+}
