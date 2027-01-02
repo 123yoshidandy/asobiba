@@ -112,7 +112,7 @@ function toggleSound() {
     applySoundSettings();
 }
 
-function openTitle() {
+function openTitle(notice = '') {
     scene = 'title';
     paused = false;
     cpuMatch = null;
@@ -120,7 +120,7 @@ function openTitle() {
         setFieldVisible(false);
         setVersusVisible(false);
     }
-    showTitle({ onSolo: startSolo, onOnline: openOnline });
+    showTitle({ onSolo: startSolo, onOnline: openOnline, notice });
 }
 
 // プレイ中の「遊び方」。CPU 対戦なら閉じるまで止める（オンライン対戦は止められない）
@@ -761,7 +761,10 @@ window.__app = {
     get lobby() { return lobby; }
 };
 
-openTitle();
+// 招待URLの部屋番号が読めないときは、黙ってふだんのタイトルにしない
+const brokenInvite = new URLSearchParams(location.search).has('room') && !getInvitedRoomCode();
+openTitle(brokenInvite ? '招待URLの部屋番号が読めなかったので、部屋に入れませんでした' : '');
+if (brokenInvite) clearInvite();
 
 // ホーム画面に置いて、オフラインでも開けるようにする（PWA）
 registerServiceWorker();

@@ -10,7 +10,7 @@ let started = false;
 
 // タイトル画面を表示する（何度でも呼べる）。
 // 「CPU対戦」で onSolo(settings)、「オンライン対戦」で onOnline(settings) を呼ぶ
-export function showTitle({ onSolo, onOnline }) {
+export function showTitle({ onSolo, onOnline, notice = '' }) {
     callbacks = { solo: onSolo, online: onOnline };
     started = false;
     const settings = loadSettings();
@@ -43,6 +43,7 @@ export function showTitle({ onSolo, onOnline }) {
         </div>
         <div class="title-content">
             <h1 class="title-text">パネルでポン</h1>
+            ${notice ? `<p role="alert">${notice}</p>` : ''}
             <figure class="title-illustration">
                 <canvas aria-label="パネルを指で横に動かし、同じ色を3つそろえて消すところ"></canvas>
                 <figcaption>同じ色を縦か横に3つ以上並べると消える</figcaption>
