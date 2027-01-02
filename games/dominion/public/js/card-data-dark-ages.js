@@ -746,7 +746,7 @@ export const DARK_AGES_CARDS = {
                 callback: (take) => {
                     if (take) {
                         player.hand.push(...cards);
-                        game.log(`${player.name}は${names(cards)}を手札に加えました`);
+                        game.log(`${player.name}はカードを${cards.length}枚手札に加えました`);
                     } else {
                         game.discardCards(player, cards);
                         game.log(`${player.name}は${names(cards)}を捨て札にしました`);

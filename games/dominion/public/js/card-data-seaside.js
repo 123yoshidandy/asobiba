@@ -60,7 +60,7 @@ export const SEASIDE_CARDS = {
                         if (index < 0 && game.options.rules >= 4) return;
                         player.setAside.splice(index, 1);
                         player.hand.push(card);
-                        game.log(`${player.name}は脇に置いた${card.name}を手札に加えました`);
+                        game.log(`${player.name}は脇に置いたカードを1枚手札に加えました`);
                     });
                 }
             });

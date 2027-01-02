@@ -370,11 +370,11 @@ const plunderMethods = {
     // 新しい手札を引いた後（finishTurn から呼ぶ）：脇に置いたカードを手札・山札に戻す
     plunderAfterCleanup(player) {
         const state = this.turnState;
-        state.endOfTurnToHand.forEach(({ player: owner, card }) => {
+        state.endOfTurnToHand.forEach(({ player: owner, card, hidden }) => {
             if (!owner.setAside.includes(card)) return;
             owner.setAside.splice(owner.setAside.indexOf(card), 1);
             owner.hand.push(card);
-            this.log(`${owner.name}は脇に置いた${card.name}を手札に加えました`);
+            this.log(`${owner.name}は脇に置いた${hidden ? 'カードを1枚' : card.name}を手札に加えました`); // 伏せた札の名前は書かない
         });
         state.tireless.forEach(card => {
             if (!player.setAside.includes(card)) return;

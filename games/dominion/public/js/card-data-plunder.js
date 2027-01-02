@@ -39,7 +39,7 @@ const trashFromPlay = (game, player, card) => {
 
 // 手札のカードを脇に置き、ターンの終わりに手札に戻す（からくり箱・檻）
 const returnToHandAtEndOfTurn = (game, player, cards) => {
-    cards.forEach(card => game.turnState.endOfTurnToHand.push({ player, card }));
+    cards.forEach(card => game.turnState.endOfTurnToHand.push({ player, card, hidden: true }));
 };
 
 // 手札のカードを選んで脇に置く。callback には脇に置いたカードの配列が渡る
@@ -365,7 +365,7 @@ export const PLUNDER_CARDS = {
                     const taken = indices.map(index => cards[index]);
                     player.hand.push(...taken);
                     game.discardCards(player, cards.filter(card => !taken.includes(card)));
-                    game.log(`${player.name}は${names(taken)}を手札に加え、残りを捨て札にしました`);
+                    game.log(`${player.name}はカードを${taken.length}枚手札に加え、残りを捨て札にしました`);
                 }
             });
         }

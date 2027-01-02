@@ -846,7 +846,7 @@ const BASE_KINGDOM_CARDS = {
                     callback: ([index]) => {
                         const [card] = player.hand.splice(index, 1);
                         player.deck.unshift(card);
-                        game.log(`${player.name}は${card.name}を山札の上に置きました`);
+                        game.log(`${player.name}はカードを1枚山札の上に置きました`);
                     }
                 });
             });
