@@ -225,7 +225,7 @@ function render(view) {
     const hinted = practice && app.settings.hint ? app.controller.hint() : null;
 
     renderField(view, hinted?.type === 'take' ? hinted.card : null);
-    $('#pass').hidden = view.phase === 'end';
+    $('#pass').hidden = view.phase === 'end' || view.viewer === null; // 観戦者には出さない
     $('#pass').disabled = !mine || mine.out || !reading || reading.shown < 1;
     $('#result-button').hidden = view.phase !== 'end';
 }
