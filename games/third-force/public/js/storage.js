@@ -55,17 +55,26 @@ export function loadResume() {
     return store.load(KEYS.save) ?? store.load(KEYS.draft);
 }
 
+// 読めた形 { id, tactic }。読めないものは null
+function readRuleset(item) {
+    try {
+        return typeof item?.id === 'string' ? { id: item.id, tactic: normalizeTactic(item.tactic) } : null;
+    } catch {
+        return null;
+    }
+}
+
+// 端末にある、読めない戦術。一覧には出さず、書くときもそのまま残す
+const unreadableRulesets = () => {
+    const list = store.load(KEYS.rulesets);
+    return Array.isArray(list) ? list.filter((item) => !readRuleset(item)) : [];
+};
+
 // 保存した戦術の一覧 [{ id, tactic }]。壊れたものは読み飛ばす
 export function loadRulesets() {
     const list = store.load(KEYS.rulesets);
     if (!Array.isArray(list)) return [];
-    const out = [];
-    for (const item of list) {
-        try {
-            if (typeof item?.id === 'string') out.push({ id: item.id, tactic: normalizeTactic(item.tactic) });
-        } catch { /* 読めない戦術は捨てる */ }
-    }
-    return out.slice(0, MAX_SAVED);
+    return list.map(readRuleset).filter(Boolean).slice(0, MAX_SAVED);
 }
 
 /**
@@ -77,7 +86,7 @@ export function createRulesetStore() {
     const read = () => unsaved.reduce((list, apply) => apply(list), loadRulesets());
     function write(apply, id) {
         const list = apply(read());
-        const ok = store.save(KEYS.rulesets, list);
+        const ok = store.save(KEYS.rulesets, [...list, ...unreadableRulesets()]);
         unsaved = ok ? [] : [...unsaved, apply];
         return { status: ok ? 'ok' : 'failed', list, id };
     }

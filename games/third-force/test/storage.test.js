@@ -163,3 +163,14 @@ describe('2つの窓で開いているとき', () => {
         expect(loadProgress()).toEqual({ [first.id]: 3, [second.id]: 1 });
     });
 });
+
+describe('読めない戦術', () => {
+    it('別の戦術を保存しても、端末から消さない', () => {
+        data.clear();
+        const unknown = { id: 'old', tactic: { name: '読めない形' } };
+        data.set(KEYS.rulesets, JSON.stringify([unknown]));
+        createRulesetStore().add(emptyTactic(), 'new');
+        expect(JSON.parse(data.get(KEYS.rulesets))).toContainEqual(unknown);
+        expect(loadRulesets().map((r) => r.id)).toEqual(['new']);
+    });
+});
