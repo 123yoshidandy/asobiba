@@ -276,3 +276,10 @@ dialog h2:focus-visible { outline: none; }
     .topbar .icon-btn { width: 32px; padding: 0; }
     .mode-info { padding-left: 2px; padding-right: 2px; font-size: 12px; }
 }
+
+/* 320x568：2桁の点（◆2:12）が札からはみ出さないようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .seat { gap: 2px; padding: 0 4px; }
+    .seat .nm { width: 44px; }
+    .chip { letter-spacing: -.06em; }
+}
