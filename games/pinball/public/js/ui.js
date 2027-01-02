@@ -255,6 +255,8 @@ export default class UI {
                 steps++;
             }
             if (steps >= MAX_STEPS_PER_FRAME) this.acc = 0;
+            // フリッパーを押している間は、放置ではない（離してから数え始める）
+            if (game.controls.left || game.controls.right) this.lastInput = now;
             if (!this.inRace && game.phase === 'play' && now - this.lastInput > IDLE_PAUSE_MS) this.pause('しばらく操作がなかったので、一時停止しました');
         }
         this.decay(dt);
