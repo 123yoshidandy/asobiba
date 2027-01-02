@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
+import { ARM_TYPES } from '../public/js/arms.js';
 import { STAGES, BASE_COUNT, STAR_LINES, judge, loadProgress, recordStage, isOpen, upperOpen, allCleared, totalStars, PROGRESS_KEY, countFailures } from '../public/js/stages.js';
-import { observe, summarize, report, MONEY_LEFT } from '../public/js/report.js';
+import { observe, summarize, report, MONEY_LEFT, lossReason } from '../public/js/report.js';
 import { normalizeTactic, emptyTactic } from '../public/js/rules.js';
 import { decodeTactic, encodeTactic } from '../public/js/codec.js';
 import { runBattle } from '../public/js/battle.js';
@@ -152,6 +153,34 @@ describe('負けた理由のまとめ', () => {
         expect(killed).toBeLessThanOrEqual(battle.sides[0].stats.lost);
         expect(summarize([tally], tactics[0]).lines.length).toBeGreaterThan(0);
         expect(MONEY_LEFT).toBeGreaterThan(0);
+    });
+});
+
+describe('対 CPU の負けた理由', () => {
+    const tally = (over) => {
+        const zero = () => Object.fromEntries(ARM_TYPES.map((t) => [t, 0]));
+        return { killers: zero(), victims: Object.fromEntries(ARM_TYPES.map((t) => [t, zero()])), raids: zero(), ownRaiders: 1, ownRaids: 1, money: 0, counts: [1], ...over };
+    };
+    const tactic = { rules: [{ on: true }] };
+
+    it('同じ数で言い切れないときは出さず、出すのは2文まで', () => {
+        const even = tally({});
+        even.killers.tank = even.killers.fighter = 5;
+        expect(lossReason(even, tactic)).toEqual([]);
+        const many = tally({ money: MONEY_LEFT, counts: [0] });
+        many.killers.tank = 5;
+        many.raids.bomber = 2;
+        expect(lossReason(many, tactic)).toHaveLength(2);
+        expect(lossReason(many, tactic)[0]).toContain('5体');
+    });
+
+    it('後手の席で負けた戦いは、後手の側から数える', () => {
+        const tactics = [STAGES[0].tactic, normalizeTactic({ ...emptyTactic(), rules: [] })];
+        const seed = STAGES[0].seeds[0];
+        const result = observe({ seed, tactics }, undefined, 1);
+        expect(result.winner).toBe(0);
+        expect(result.ownRaiders).toBe(0);
+        expect(lossReason(result, tactics[1]).join()).toContain('歩兵も爆撃機も出していない');
     });
 });
 

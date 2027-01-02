@@ -339,6 +339,8 @@ a.link { display: inline-flex; align-items: center; min-height: 44px; color: var
 .stage-games small { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .stage-games button.small { flex: none; padding: 6px 8px; white-space: nowrap; }
 .stage-report { margin: 0; padding-left: 1.3em; font-size: 13px; display: flex; flex-direction: column; gap: 4px; }
+/* 対 CPU の負けた理由。上のボタンが下がらないように、ボタンの下に置く */
+.result-reason { margin-top: 10px; }
 .stage-mix { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 14px; font-size: 12px; }
 .stage-mix span { padding: 3px 8px; border-radius: 8px; background: rgba(226, 96, 79, .22); }
 

@@ -8,6 +8,7 @@ import { createBattle, step, advanceTo, summaryOf, ENGINE_VERSION, supportsEngin
 import { battleFromRecord, resultTitle, timeNote, noRaidNote } from './match.js';
 import { TICKS_PER_SECOND, MAX_TICKS } from './arms.js';
 import { emptyTactic, normalizeTactic } from './rules.js';
+import { lossReason, observe } from './report.js';
 import { lineText, firedText, actText } from './rules-text.js';
 import { BUILTIN, BUILTIN_LIST, CPU_LEVELS, builtinTactic, cpuTactic, cpuId, normalizeLevel } from './cpu-tactics.js';
 import { encodeTactic, decodeTactic, encodeRecord, decodeRecord } from './codec.js';
@@ -382,6 +383,11 @@ function showResult(s) {
     $('edit-from-result').hidden = run.spectator || origin === 'watch' || origin === 'replay' || origin === 'league' || origin === 'streak' || origin === 'trial';
     // 対 CPU で負けたときは、相手を引き継いでヒントを探せる
     $('hint-from-result').hidden = origin !== 'cpu' || Boolean(manual) || s.winner === null || s.winner === mySide;
+    // 対 CPU と「試す」の負けには、理由を添える（手で出撃した対戦は、別のまとめがある）
+    const lost = (origin === 'cpu' || origin === 'trial') && !manual && s.winner === 1 - mySide;
+    if (lost) run.reason ??= lossReason(observe(run.record, undefined, mySide), tactic);
+    $('result-reason').innerHTML = lost ? run.reason.map((t) => `<li>${esc(t)}</li>`).join('') : '';
+    $('result-reason').hidden = !lost || run.reason.length === 0;
     openReview(false); // 「ふり返る」は閉じた状態から
     $('again').textContent = origin === 'league' ? '総当たりに戻る' : origin === 'streak' ? '連破に戻る' : origin === 'trial' ? '戦術に戻る' : mode === 'watch' ? '次の観戦' : 'もう一度';
     const dialog = $('result-dialog');

@@ -1,6 +1,6 @@
 /**
  * 負けた理由のまとめ。対戦（battle.js）を同じシードで流し直しながら、外から眺めて数える（対戦の計算は変えない）
- * こちらは席0、相手は席1
+ * こちらは席0、相手は席1（observe は side で席を選べる）
  */
 
 import { ARMS, ARM_TYPES, canHit } from './arms.js';
@@ -29,7 +29,8 @@ export function felledBy(battle, before, t, side) {
 }
 
 // 1戦を流して数える
-export function observe({ seed, tactics, engine }, battle = createBattle({ seed, tactics, engine })) {
+export function observe({ seed, tactics, engine }, battle = createBattle({ seed, tactics, engine }), side = 0) {
+    const foe = 1 - side;
     const tally = {
         winner: null,
         raids: zero(),        // こちらの陣地を攻撃した敵の兵種ごとの回数
@@ -52,28 +53,28 @@ export function observe({ seed, tactics, engine }, battle = createBattle({ seed,
         const t = battle.time;
         step(battle);
         recorder.tick(battle);
-        for (const { shooter, target } of felledBy(battle, before, t, 1)) {
+        for (const { shooter, target } of felledBy(battle, before, t, foe)) {
             tally.killers[shooter.type]++;
             tally.victims[shooter.type][target.type]++;
         }
         for (; read < battle.events.length; read++) {
             const e = battle.events[read];
             if (e.kind === 'raid') {
-                if (e.side === 1) tally.raids[e.type]++;
+                if (e.side === foe) tally.raids[e.type]++;
                 else tally.ownRaids++;
             } else if (e.kind === 'spawn') {
-                if (e.side === 1) tally.enemySpawns[e.type]++;
+                if (e.side === foe) tally.enemySpawns[e.type]++;
                 else {
                     tally.ownSpawns[e.type]++;
                     if (e.type === 'infantry' || e.type === 'bomber') tally.ownRaiders++;
                 }
             }
         }
-        tally.money += battle.sides[0].money;
+        tally.money += battle.sides[side].money;
         samples++;
     }
     tally.money = Math.round(tally.money / Math.max(1, samples));
-    tally.counts = (tactics[0].rules ?? []).map((_, i) => battle.sides[0].counts[i] ?? 0);
+    tally.counts = (tactics[side].rules ?? []).map((_, i) => battle.sides[side].counts[i] ?? 0);
     tally.winner = battle.winner;
     tally.flow = recorder.result();
     return tally;
@@ -122,6 +123,38 @@ export function summarize(tallies, tactic, { manual = false } = {}) {
     const total = ARM_TYPES.reduce((n, t) => n + spawns[t], 0);
     const mix = top(spawns).map((type) => ({ type, percent: Math.round((spawns[type] * 100) / total) }));
     return { lines, mix };
+}
+
+const NEMESIS_MIN = 3; // これより少ない撃破は、天敵と言わない
+
+// ほかより多い兵種。同じ数があれば、言い切れないので null
+const only = (record) => {
+    const [first, second] = top(record);
+    return first && record[first] !== record[second] ? first : null;
+};
+
+/**
+ * 1戦の負けの理由を、2文までで返す。tally は observe の結果、tactic は負けた側の戦術
+ * 相手の戦術の中身には触れず、盤の上で起きたことと、こちらの行だけを言う
+ */
+export function lossReason(tally, tactic) {
+    const lines = [];
+    const worst = only(tally.killers);
+    if (worst && tally.killers[worst] >= NEMESIS_MIN) {
+        const prey = only(tally.victims[worst]);
+        const helpless = prey && !canHit(ARMS[prey], ARMS[worst]) ? `。中でも多かったのは、撃ち返せない${ARMS[prey].name}` : '';
+        lines.push(`いちばんやられた相手は、敵の${ARMS[worst].name}（${tally.killers[worst]}体）${helpless}`);
+    }
+    const raider = only(tally.raids);
+    const raidLine = raider ? `陣地をいちばん攻撃したのは、敵の${ARMS[raider].name}（${tally.raids[raider]}回）` : null;
+    if (lines.length === 0 && raidLine) lines.push(raidLine);
+    const idle = tactic.rules.map((line, i) => (line.on && !tally.counts[i] ? i + 1 : 0)).filter(Boolean);
+    if (tally.ownRaiders === 0) lines.push('歩兵も爆撃機も出していないので、敵の陣地を削れなかった');
+    else if (tally.ownRaids === 0) lines.push('こちらの歩兵や爆撃機は、一度も敵陣に着けなかった');
+    else if (tally.money >= MONEY_LEFT) lines.push(`お金が平均 ${tally.money} 余っていた`);
+    else if (idle.length > 0) lines.push(`一度も動かなかったルール：${idle.join('・')}行目`);
+    else if (raidLine && !lines.includes(raidLine)) lines.push(raidLine);
+    return lines.slice(0, 2);
 }
 
 export const report = (stage, tactic, engine) => summarize(stage.seeds.map((seed) => {
