@@ -727,10 +727,9 @@ export default class UI {
         this.decideKey = key;
         this.form = this.makeForm(v);
         this.renderDecide();
-        if (!dialog.open) {
-            dialog.showModal();
-            this.decideGuardUntil = performance.now() + DECIDE_GUARD_MS;
-        }
+        if (!dialog.open) dialog.showModal();
+        // 開いたまま次の決めごとに替わったときも、前の押しの続きを受けない
+        this.decideGuardUntil = performance.now() + DECIDE_GUARD_MS;
     }
 
     makeForm(v) {
