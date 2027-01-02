@@ -323,3 +323,15 @@ dialog.sheet.small { width: min(340px, calc(100% - 20px)); }
 .record-copy { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; }
 .record-copy[hidden], .record-text[hidden] { display: none; }
 .record-text { align-self: stretch; margin: 0; max-height: 30dvh; overflow: auto; overscroll-behavior: contain; touch-action: pan-y; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.5; text-align: left; -webkit-user-select: text; user-select: text; }
+
+/* 幅320の縦画面：終局後の見返しは欄が狭いので、中を2段にして名前が切れないようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .rv-row:has(.rv-btn:not([hidden])) .player { flex-wrap: wrap; align-content: center; column-gap: 4px; row-gap: 0; padding: 0 4px; }
+    .rv-row:has(.rv-btn:not([hidden])) .player .stone { width: 22px; height: 22px; }
+    .rv-row:has(.rv-btn:not([hidden])) .player .name { flex-basis: 100%; text-align: center; line-height: 1.2; }
+}
+
+/* 667x375 などの横画面：左の欄の名前が切れないように詰める */
+@media (orientation: landscape) and (min-height: 341px) and (max-height: 400px) {
+    .player { gap: 4px; padding: 0 6px; }
+}
