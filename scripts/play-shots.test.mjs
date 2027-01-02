@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, spilledTexts, hiddenTexts, clippedTexts, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, changedItems, newMarks, needsSecondPress, hintNote, simulationNote, sheetPages, cardProblems, screenSmallNote, parseSizes, revealKind, revealLabel, revealSummary, motionNote, motionProblems, vobacaSave, unionSave, TURNING_SAVES, tapProblems } from './play-shots-rules.mjs';
+import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, spilledTexts, hiddenTexts, partlyHiddenTexts, clippedTexts, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, changedItems, newMarks, needsSecondPress, hintNote, simulationNote, sheetPages, cardProblems, screenSmallNote, parseSizes, revealKind, revealLabel, revealSummary, motionNote, motionProblems, vobacaSave, unionSave, TURNING_SAVES, tapProblems } from './play-shots-rules.mjs';
 import { buildSave } from './end-check-rules.mjs';
 import { shootScreens } from './play-shots.mjs';
 import { fakeClock, loseInput, pointIn, LOSE_INPUTS } from './play-shots-lose.mjs';
@@ -434,7 +434,18 @@ test('一時的な手のまとめと、閉じられるはじめの案内は、�
     const { readFileSync } = await import('node:fs');
     const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
     const notices = read('./play-shots.mjs').match(/const NOTICES = '(.*)';/)[1].split(', ');
-    assert.ok(notices.includes('.round-recap') && notices.includes('.fs-card'));
+    assert.ok(notices.includes('.round-recap') && notices.includes('.fs-card') && notices.includes('.fs-ring'));
     assert.match(read('../packages/ui-parts/src/round-recap.js'), /className = 'round-recap'/);
     assert.match(read('../packages/ui-parts/src/first-steps.js'), /className = 'fs-card'/);
+    assert.match(read('../packages/ui-parts/src/first-steps.js'), /className = 'fs-ring'/);
+});
+
+test('覆いが2割以上で半分未満の文は、短い文も数字も、別の見出しで出す', () => {
+    const cover = { window: false, notice: false, moving: false, fanned: false, scrollable: false };
+    const item = (text, covered) => ({ label: 'b', text, points: Array.from({ length: 10 }, (_, i) => (i < covered ? cover : null)) });
+    assert.deepEqual(partlyHiddenTexts([item('4', 2), item('CPU3の番です', 4)]), [{ label: 'b', text: '4' }, { label: 'b', text: 'CPU3の番です' }]);
+    assert.deepEqual(partlyHiddenTexts([item('1割', 1), item('半分', 5)]), []);
+    const piece = { ...cover, piece: true };
+    assert.deepEqual(partlyHiddenTexts([{ label: 'b', text: '駒の下', points: [piece, piece, null, null, null, null, null, null, null, null] }]), []);
+    assert.deepEqual(describeProblems({ scrollWidth: 320, buttons: [], texts: [], hidden: [item('4', 2)] }, { width: 320, height: 568 }), ['文の一部が隠れる：b「4」']);
 });

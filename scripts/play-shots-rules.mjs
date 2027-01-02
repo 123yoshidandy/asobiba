@@ -877,8 +877,18 @@ function uniqueItems(items) {
 // あれば { window, notice, moving, fanned, scrollable }：開いた窓・一時の知らせ・演出中の要素・重ねて見せる手札の隣の札・
 // 送れば出てくる固定の帯。このどれかの点は覆いに数えず、残りが点の半分以上なら、読めないとする
 export function hiddenTexts(items) {
-    const counts = (c) => c && !c.window && !c.notice && !c.moving && !c.fanned && !c.scrollable;
-    return uniqueItems(items.filter(({ points }) => points.length > 0 && points.filter(counts).length * 2 >= points.length));
+    return uniqueItems(items.filter((item) => coveredShare(item) >= 0.5));
+}
+
+// 覆いが点の2割以上で半分未満の文。1文字の欠けで意味が変わる数字や短い文があるので、長さでは落とさない。
+// 盤の字に乗る駒（piece）は、この見出しでは数えない
+export function partlyHiddenTexts(items) {
+    return uniqueItems(items.filter((item) => coveredShare(item) < 0.5 && coveredShare(item, (c) => c.piece) >= 0.2));
+}
+
+function coveredShare({ points }, skip = () => false) {
+    const counts = (c) => c && !c.window && !c.notice && !c.moving && !c.fanned && !c.scrollable && !skip(c);
+    return points.length > 0 ? points.filter(counts).length / points.length : 0;
 }
 
 // ページで測った値（play-shots.mjs の measureScreen）を、問題の文の並びにする
@@ -900,6 +910,8 @@ export function describeProblems({ scrollWidth, buttons, texts, outside = [], cu
     if (spilled.length > 0) problems.push(`ボタンの字が箱からはみ出す：${parts(spilled)}`);
     const unread = hiddenTexts(hidden);
     if (unread.length > 0) problems.push(`文が隠れて読めない：${parts(unread)}`);
+    const partly = partlyHiddenTexts(hidden);
+    if (partly.length > 0) problems.push(`文の一部が隠れる：${parts(partly)}`);
     return problems;
 }
 

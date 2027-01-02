@@ -334,7 +334,9 @@ function measureHidden({ width, height, pageScrolls = false }) {
         return style.backgroundImage !== 'none' || (color.length >= 3 && (color[3] ?? 1) >= 0.5);
     };
     const WINDOWS = 'dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"], [popover], [id*="overlay"], [class*="overlay"], #result, [data-result-guard]';
-    const NOTICES = '[id*="toast"], [class*="toast"], [class*="callout"], [class*="banner"], [role="status"], [role="alert"], [aria-live], .round-recap, .fs-card';
+    const NOTICES = '[id*="toast"], [class*="toast"], [class*="callout"], [class*="banner"], [role="status"], [role="alert"], [aria-live], .round-recap, .fs-card, .fs-ring';
+    // 盤の字の上に乗る駒（一部だけ隠れる分は、遊びの形なので数えない）
+    const PIECES = '[class*="piece"], [class*="token"], [class*="pawn"], [class*="meeple"], [class*="agent"]';
     const facts = (cover, el) => {
         const outer = (selector) => {
             const found = cover.closest(selector);
@@ -360,6 +362,7 @@ function measureHidden({ width, height, pageScrolls = false }) {
         return {
             window: outer(WINDOWS) || chain.some(area),
             notice: outer(NOTICES),
+            piece: outer(PIECES),
             moving: chain.some((n) => n.getAnimations().some((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity)),
             fanned,
             scrollable: stuck && scrolls
