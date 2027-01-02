@@ -63,6 +63,14 @@ function positionsOf(state) {
     return list;
 }
 
+// 結果の見出し
+export function resultTitle(mine, ranking) {
+    if (!mine) return '結果';
+    if (mine.rank !== 1) return 'あなたの負け';
+    const top = ranking.filter(r => r.rank === 1).length;
+    return top === 1 ? 'あなたの勝ち' : top === ranking.length ? '引き分け' : 'あなたは同点で1位';
+}
+
 export default class UI {
     constructor() {
         this.settings = loadSettings();
@@ -683,8 +691,7 @@ export default class UI {
         if ($('#result').open || this.resultClosed) return;
         const you = view.you;
         const mine = view.ranking.find(r => r.seat === you);
-        const tied = view.ranking.filter(r => r.rank === 1).length > 1;
-        $('#result-title').textContent = !mine ? '結果' : mine.rank !== 1 ? 'あなたの負け' : tied ? '引き分け' : 'あなたの勝ち';
+        $('#result-title').textContent = resultTitle(mine, view.ranking);
         // 最後の回の増減（再開した直後などで分からないときは出さない）
         const lastNet = (p) => p?.delta;
         const lastHtml = (seat) => {
