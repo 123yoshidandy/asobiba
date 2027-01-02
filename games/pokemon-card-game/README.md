@@ -6,12 +6,12 @@
 
 スマホでは、ブラウザのメニューから「ホーム画面に追加」すると、アプリのように全画面で開けます。一度開いたあとは、オフラインでも CPU と対戦できます。
 
-## web-games での扱い
+## asobiba での扱い
 
-このゲームは、ゲームの作品集 web-games の `games/pokemon-card-game/` にあります（もとは単独のリポジトリ）。
+このゲームは、ゲームの作品集 asobiba の `games/pokemon-card-game/` にあります（もとは単独のリポジトリ）。
 
-- コマンドは web-games の直下で実行する：`npm install`（直下で1回）、`npm test -w games/pokemon-card-game`、`npm run dev:server -w games/pokemon-card-game`
-- 部屋の仕組みのサーバー側は、web-games の `packages/netplay-kit/server/` を `netplay-kit/server/*.js` として import する（写しは持たない。esbuild で Lambda 用に1つにまとめる）
+- コマンドは asobiba の直下で実行する：`npm install`（直下で1回）、`npm test -w games/pokemon-card-game`、`npm run dev:server -w games/pokemon-card-game`
+- 部屋の仕組みのサーバー側は、asobiba の `packages/netplay-kit/server/` を `netplay-kit/server/*.js` として import する（写しは持たない。esbuild で Lambda 用に1つにまとめる）
 - 画面側の `public/js/netplay/` は netplay-kit の写し（ビルドの仕組みがないため）。直すときは netplay-kit で直し、直下で `node packages/netplay-kit/scripts/sync.mjs games/pokemon-card-game` を実行する（`check` を付けると、手で直されていないかを確かめる）。版は `netplay-kit.lock.json`
 - 公開先は https://123yoshidandy.github.io/asobiba/pokemon-card-game/。サーバーは全ゲームで1つにまとめたもので、main への push で自動デプロイする（`.github/workflows/deploy-server.yml`。[docs/server-merge.md](../../docs/server-merge.md)）
 - 下の説明のうち、リポジトリ単体のときの手順（`.github/workflows/`・GitHub Pages への公開など）は、もとのリポジトリでの話
@@ -170,7 +170,7 @@ CPU の強さは、開始画面の「強さ」で3段階から選びます（`pu
 - 入れ替えは構築の決まりを守り、進化元のない進化ポケモンを増やさず、軸のカードを2枚以上残す。入れるカードは、構築済みデッキに入っているカードと基本エネルギー、軸の進化のライン
 - 最後に、構築済みデッキと各型のいちばんのデッキで総当たりをして、勝率を測り直す（構築済みより低かった型は、構築済みのデッキに戻す）。前の結果から続けるので、走らせるたびに良くなる
 - 同じシード・同じ前の結果・同じ回数（`--rounds`）なら同じ結果になる（並べて流す数を変えても同じ。時間で止めるときは、マシンの速さで回数が変わる）
-- GitHub Actions（web-games の `.github/workflows/deck-search.yml`）が毎週1回45分さがし、結果を main にコミットして公開する。手で走らせるときは、時間と軸のカードを選べる
+- GitHub Actions（asobiba の `.github/workflows/deck-search.yml`）が毎週1回45分さがし、結果を main にコミットして公開する。手で走らせるときは、時間と軸のカードを選べる
 - CPU の戦い方で強いデッキをさがすので、CPU の苦手な動き（「CPU」の節）に頼るデッキは、人が使うと勝率が変わる
 
 ```bash
@@ -198,7 +198,7 @@ python3 -m http.server 8080 --directory public   # http://localhost:8080/ で遊
 npm run dev:server                         # 手元のオンライン対戦のサーバー（ws://localhost:8787。PORT で変えられる）
 ```
 
-オンライン対戦の部屋の仕組みは、共通部品 netplay-kit を使っています（サーバー側は web-games の `packages/netplay-kit` を import し、画面側は `public/js/netplay/` にコピー。コピーは直接は直さない）。ゲームの中身は `server/src/game-definition.js` です。共有デッキの操作（取得・作成・保存・初期に戻す・削除）だけは、部屋の処理に渡す前に `server/src/shared-decks-handler.js`（手元では `server/dev-server.js`）で受け取り、部屋と同じ DynamoDB のテーブルに、デッキごとに期限なしで保存します（構築済みデッキは、変えた内容か、削除した印だけを保存します）。サーバーは操作の記録だけを保存し、操作のたびに記録から対戦を再現します。デッキは対戦の最初に、各プレイヤーが送ります。
+オンライン対戦の部屋の仕組みは、共通部品 netplay-kit を使っています（サーバー側は asobiba の `packages/netplay-kit` を import し、画面側は `public/js/netplay/` にコピー。コピーは直接は直さない）。ゲームの中身は `server/src/game-definition.js` です。共有デッキの操作（取得・作成・保存・初期に戻す・削除）だけは、部屋の処理に渡す前に `server/src/shared-decks-handler.js`（手元では `server/dev-server.js`）で受け取り、部屋と同じ DynamoDB のテーブルに、デッキごとに期限なしで保存します（構築済みデッキは、変えた内容か、削除した印だけを保存します）。サーバーは操作の記録だけを保存し、操作のたびに記録から対戦を再現します。デッキは対戦の最初に、各プレイヤーが送ります。
 
 ### 構成
 
