@@ -67,6 +67,7 @@ export function createDeckEditor({ store, onClose = () => {} }) {
     }
 
     function onPointerDown(event) {
+        if (event.isPrimary === false) return; // 2本目の指で、長押しのあとの click を捨てる印を消さない
         pressed = false;
         const tile = event.target.closest('[data-act="add"]');
         if (!tile) return;
