@@ -720,12 +720,13 @@ function onBoardDown(event) {
         doMove(app.selected, Number(arrow.dataset.dir));
         return;
     }
+    if (app.drag && event.isPrimary === false) return;   // 引いている間の2本目の指は数えない
     const [x, y] = boardPoint(event);
     const cx = Math.floor(x / UNIT);
     const cy = Math.floor(y / UNIT);
     const robots = displayRobots(view);
     const robot = cx >= 0 && cy >= 0 && cx < SIZE && cy < SIZE ? robots.indexOf(cy * SIZE + cx) : -1;
-    app.drag = { robot: robot >= 0 ? robot : app.selected, onRobot: robot >= 0, x: event.clientX, y: event.clientY };
+    app.drag = { id: event.pointerId, robot: robot >= 0 ? robot : app.selected, onRobot: robot >= 0, x: event.clientX, y: event.clientY };
     if (robot >= 0) select(robot);
     $('#board').setPointerCapture?.(event.pointerId);
     event.preventDefault();
@@ -733,6 +734,7 @@ function onBoardDown(event) {
 
 function onBoardUp(event) {
     const drag = app.drag;
+    if (drag && event.pointerId !== drag.id) return;
     app.drag = null;
     if (!drag) return;
     const dx = event.clientX - drag.x;
@@ -927,7 +929,7 @@ function init() {
     const board = $('#board');
     board.addEventListener('pointerdown', onBoardDown);
     board.addEventListener('pointerup', onBoardUp);
-    board.addEventListener('pointercancel', () => { app.drag = null; });
+    board.addEventListener('pointercancel', event => { if (app.drag?.id === event.pointerId) app.drag = null; });
 
     document.addEventListener('click', event => {
         const button = event.target.closest('[data-action]');
