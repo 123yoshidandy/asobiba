@@ -64,6 +64,10 @@ node packages/clock/scripts/sync.mjs check --all
 - 本体を直したら、ここでテストしてから、同期したすべてのゲームに同期します。`check` は、写しが今の `src/` と違えば失敗します
 - packages/clock が変わると、CI は clock.lock.json を持つゲームのテストも流します（scripts/changed-games.mjs）
 
+## 画面を離れたとき
+
+CPU 戦の時計は、画面が隠れたときに止め、戻ると再開します。持ち時間を使う対局だけ、窓から操作が外れた（blur）ときにも止めます（持ち時間なしの対局や CPU どうしは、進み続けます）。オンラインは止めません。chess・go・gomoku・shogi は、同じことを各ゲームの `ui.js` でしています。
+
 ## 開発
 
 ```bash
