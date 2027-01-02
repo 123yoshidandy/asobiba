@@ -86,4 +86,15 @@ describe('面を作る窓', () => {
         button('もう一度で消す').fire('click');
         expect(loadStages()).toHaveLength(1);
     });
+
+    it('端末に書けないときは、読み込んでも消しても、できたと出さない', () => {
+        const write = localStorage.setItem;
+        localStorage.setItem = () => { throw new Error('QuotaExceededError'); };
+        load(encodeStage(['######', '#@$. #', '#    #', '#    #', '######']));
+        expect(message()).toBe('端末に保存できませんでした');
+        button('消す').fire('click');
+        button('もう一度で消す').fire('click');
+        localStorage.setItem = write;
+        expect(message()).toBe('端末に保存できませんでした');
+    });
 });

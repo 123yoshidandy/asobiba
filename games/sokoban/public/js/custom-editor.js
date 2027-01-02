@@ -61,7 +61,7 @@ function showList(message = '') {
         if (!checked.ok) { note.textContent = checked.message; return; }
         const added = putStage(loadStages(), encodeStage(rows));
         if (!added.ok) { note.textContent = added.message; return; }
-        saveStages(added.list);
+        if (!saveStages(added.list)) { note.textContent = '端末に保存できませんでした'; return; }
         showList(`面${added.list.length}に保存しました`);
     });
     const items = list.map((item, i) => {
@@ -82,8 +82,8 @@ function showList(message = '') {
         const remove = button('消す', (node, event) => {
             if (!armed) { armed = true; guardUntil = performance.now() + 450; node.textContent = 'もう一度で消す'; return; }
             if (event.detail > 0 && performance.now() < guardUntil) return;
-            saveStages(loadStages().filter(other => other.code !== item.code));
-            showList(`面${i + 1}を消しました`);
+            const removed = saveStages(loadStages().filter(other => other.code !== item.code));
+            showList(removed ? `面${i + 1}を消しました` : '端末に保存できませんでした');
         });
         return el('li', {}, [
             el('span', { text: `面${i + 1}（${rows[0].length}×${rows.length}）　${best}` }),
