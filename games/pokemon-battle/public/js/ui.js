@@ -1459,6 +1459,7 @@ export default class UI {
         }
         const t = this.team[slot];
         this.edit = { slot, id: t.id, moves: [...t.moves], rules: t.rules.map(r => ({ ...r })), item: t.item ?? null };
+        this.slotGuard = performance.now() + GUARD_MS; // 押した所に技や持ち物が出るので、二度押しを受けない
         this.renderSlot();
     }
 
@@ -1497,6 +1498,7 @@ export default class UI {
         });
         const body = $('sheet-body');
         body.onclick = (event) => {
+            if (event.detail > 0 && performance.now() < (this.slotGuard ?? 0)) return;
             const sb = event.target.closest('[data-species]');
             const mb = event.target.closest('[data-move]');
             const ib = event.target.closest('[data-item]');
