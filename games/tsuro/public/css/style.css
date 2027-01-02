@@ -345,3 +345,8 @@ dialog h2:focus-visible { outline: none; }
     .bar > .status { gap: 3px; padding-left: 0; font-size: 12px; line-height: 1.15; white-space: normal; }
     .bar > .status span:last-child { overflow: visible; }
 }
+
+/* 幅320の縦画面：4人の欄でも名前が読めるように詰める */
+@media (max-width: 360px) and (orientation: portrait) {
+    .chip { gap: 2px; padding: 0 3px; font-size: 12px; }
+}
