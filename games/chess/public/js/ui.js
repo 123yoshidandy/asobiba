@@ -871,7 +871,8 @@ export default class UI {
         } else if (!cover && $('#handoff').open) {
             $('#handoff').close();
         }
-        this.renderMoves(view, review);
+        // 受け渡しの間は、指し手の欄も伏せる
+        this.renderMoves(cover ? { ...view, sans: view.sans.map(() => '？') } : view, review);
         paintReviewButtons($('#screen-game'), review);
         this.updateTurning(view, review);
         $('#undo').disabled = !view.canUndo;

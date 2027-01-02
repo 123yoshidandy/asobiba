@@ -43,3 +43,23 @@ describe('受け渡しの二度押し', () => {
         expect(ui.handoffSeat).toBe(ui.view.you);
     });
 });
+
+describe('渡す画面の後ろ', () => {
+    it('渡す画面の間は、指し手の欄を伏せる', () => {
+        const ui = new UI();
+        ui.settings = { ...ui.settings, mode: 'two', fog: 'on', variant: 'standard' };
+        ui.newGame();
+        const own = [];
+        for (let i = 0; i < 2; i++) {
+            click('handoff-ok', 0);
+            const { from, to } = ui.view.moves[0];
+            expect(ui.controller.send({ type: 'move', from, to })).toBe(true);
+            own.push(ui.view.you);
+        }
+        const text = ui.view.sans[0];
+        expect(text).not.toContain('？');
+        expect(String(element('moves').innerHTML)).not.toContain(text);
+        click('handoff-ok', 0);
+        expect(String(element('moves').innerHTML)).toContain(text);
+    });
+});
