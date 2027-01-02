@@ -473,3 +473,8 @@ dialog.sheet::backdrop { background: rgba(6, 9, 14, .6); }
     #topbar .icon-btn { width: 32px; padding: 0; }
     .round-label { min-width: 0; padding-left: 0; font-size: 13px; }
 }
+
+/* 幅320の縦画面：中身の量で欄の幅を分け、名前が切れないようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .player { flex: 1 1 auto; gap: 2px; padding: 0 4px; }
+}
