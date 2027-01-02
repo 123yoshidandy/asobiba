@@ -1265,7 +1265,9 @@ export default class Game {
         const p = this.players[seat];
         const e = this.fs.eyrie;
         const birds = sum(DECREE.map(col => e.decree[col].filter(x => x.suit === 'bird').length));
-        this.log(`${p.name}が布告を果たせず、混乱に陥りました（${birds}点を失う）`);
+        // 点は0より下がらない。支配カードを出したあとは、点が動かない
+        const lost = p.dominance === null ? Math.min(birds, p.score) : 0;
+        this.log(`${p.name}が布告を果たせず、混乱に陥りました${lost ? `（${lost}点を失う）` : ''}`);
         this.emit({ type: 'turmoil', seat });
         this.scoreVP(seat, -birds, '混乱');
         DECREE.forEach(col => {

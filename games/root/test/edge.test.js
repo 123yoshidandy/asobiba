@@ -107,6 +107,14 @@ describe('鷲の王朝の布告と混乱', () => {
         expect(game.players[seat].score).toBe(0);
     });
 
+    it('混乱の記録には、実際に失った点を書く', () => {
+        const { game, seat } = eyrie();
+        game.players[seat].score = 1;
+        game.fs.eyrie.decree.build = ofSuit('bird', 3).map(card => ({ card, suit: 'bird', vizier: false }));
+        game.turmoil();
+        expect(JSON.stringify(game.logs)).toContain('混乱に陥りました（1点を失う）');
+    });
+
     it('混乱では、宰相は布告に残り、足したカードは捨て札になる', () => {
         const { game } = eyrie();
         const [fox] = ofSuit('fox', 1);
