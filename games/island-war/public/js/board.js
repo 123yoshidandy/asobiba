@@ -135,5 +135,5 @@ export function sound(before, view) {
 export function resultRows(view) {
     const score = (p) => (view.winners.includes(p.id) ? 1e9 : 0) + p.spots * 10000 + p.army;
     return [...view.players].sort((a, b) => score(b) - score(a))
-        .map((p, i) => ({ seat: p.id, place: view.winners.includes(p.id) ? 1 : i + 1, detail: `領地 ${p.spots}/${COUNT}・兵 ${p.army}` }));
+        .map((p) => ({ seat: p.id, place: view.winners.includes(p.id) ? 1 : 1 + view.players.filter(o => score(o) > score(p)).length, detail: `領地 ${p.spots}/${COUNT}・兵 ${p.army}` }));
 }
