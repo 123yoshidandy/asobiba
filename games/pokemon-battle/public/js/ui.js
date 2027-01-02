@@ -1087,8 +1087,10 @@ export default class UI {
     applyAdvice(apply) {
         const { team, result } = this.advice;
         const after = applyChange(team, result.change);
-        this.keepTeam(this.teamStore.change(apply ? team : after, structuredClone(apply ? after : team)));
+        const kept = this.teamStore.change(apply ? team : after, structuredClone(apply ? after : team));
+        this.keepTeam(kept);
         this.advice.applied = apply;
+        this.advice.saved = kept.ok;
         this.guardUntil = performance.now() + GUARD_MS;
         this.clearResults();
         this.renderTrial();
