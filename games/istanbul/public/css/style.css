@@ -612,3 +612,9 @@ dialog .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 
     .result-list li { flex-wrap: wrap; row-gap: 0; }
     .r-sub { flex-basis: 100%; padding-left: 22px; }
 }
+
+/* 札が小さい画面：払う額の札は名前に重ならないように右下に置く */
+@media (max-width: 340px), (max-height: 340px) {
+    .t-cost { top: auto; bottom: 3px; }
+    .t-cost:has(~ .t-noact) { bottom: 22px; }
+}
