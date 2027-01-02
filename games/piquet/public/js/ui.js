@@ -663,7 +663,7 @@ export default class UI {
         const you = this.view.you;
         const chips = ['point', 'sequence', 'set'].map(cat => {
             const r = d.declaration?.results.find(x => x.cat === cat);
-            const who = !r ? '' : r.winner === null ? r.text : `${r.winner === you ? 'あなた' : '相手'} +${r.points}`;
+            const who = !r ? '' : r.winner === null ? r.text : `${r.winner === you ? 'あなた' : you === null ? escapeHtml(this.view.players[r.winner].name) : '相手'} +${r.points}`;
             const cls = !r || r.winner === null ? '' : r.winner === you ? 'mine' : 'theirs';
             return `<span class="decl-chip ${cls}"><small>${CATEGORY_NAMES[cat]}</small><b>${who || '—'}</b></span>`;
         }).join('');
