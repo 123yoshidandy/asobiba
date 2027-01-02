@@ -1506,10 +1506,14 @@ function setup() {
     $('share-close').addEventListener('click', () => $('share-dialog').close());
 
     window.addEventListener('resize', () => { board.resize(); if (run) board.draw(run.battle, { mySide: run.mySide }); });
+    const holdCommand = () => {
+        if (run?.mode === 'command' && !run.battle.over && !run.paused) { run.paused = true; renderSpeed(); commandScreen.paused(run); }
+    };
+    window.addEventListener('blur', holdCommand); // 画面が見えたまま操作がほかへ移ったときも止める
     document.addEventListener('visibilitychange', () => {
         if (!document.hidden || !saves(run)) return;
         // 指揮は、戻ったときに手を出せないまま進まないように止める
-        if (run.mode === 'command' && !run.battle.over) { run.paused = true; renderSpeed(); commandScreen.paused(run); }
+        holdCommand();
         saveProgress();
     });
 
