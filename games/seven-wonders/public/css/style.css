@@ -354,3 +354,14 @@ button.link { border: none; background: none; color: var(--muted); text-decorati
 @media (orientation: landscape) and (min-height: 341px) and (max-height: 400px) and (max-width: 700px) {
     #screen-game .fs-card.fs-float { width: calc((100% - 24px) * .46); }
 }
+
+/* 高さ 340px 以下の横持ち（568x320）：手札の行は中身の高さにして、名前と効果が切れないようにする（手札の欄は縦に送れる） */
+@media (orientation: landscape) and (max-height: 340px) {
+    .hand { grid-auto-rows: max-content; }
+    .hand .hand-card { height: auto; min-height: 44px; padding-top: 2px; padding-bottom: 2px; line-height: 1.2; }
+    .hand .hc-top, .hand .hc-bottom { flex-wrap: wrap; row-gap: 1px; }
+    .hand .hc-name { flex: 1 0 auto; max-width: 100%; }
+    .hand .hc-cost { margin-left: auto; }
+    .hand .hc-effect { flex: 1 1 auto; flex-wrap: wrap; column-gap: 3px; overflow: visible; }
+    .hand .hc-effect .tx { white-space: normal; }
+}
