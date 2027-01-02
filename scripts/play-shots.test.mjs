@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, spilledTexts, hiddenTexts, partlyHiddenTexts, clippedTexts, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, changedItems, newMarks, needsSecondPress, hintNote, simulationNote, sheetPages, cardProblems, screenSmallNote, parseSizes, revealKind, revealLabel, revealSummary, motionNote, motionProblems, vobacaSave, unionSave, TURNING_SAVES, tapProblems } from './play-shots-rules.mjs';
+import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, spilledTexts, hiddenTexts, partlyHiddenTexts, clippedTexts, framedTexts, unframed, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, changedItems, newMarks, needsSecondPress, hintNote, simulationNote, sheetPages, cardProblems, screenSmallNote, parseSizes, revealKind, revealLabel, revealSummary, motionNote, motionProblems, vobacaSave, unionSave, TURNING_SAVES, tapProblems } from './play-shots-rules.mjs';
 import { buildSave } from './end-check-rules.mjs';
 import { shootScreens } from './play-shots.mjs';
 import { fakeClock, loseInput, pointIn, LOSE_INPUTS } from './play-shots-lose.mjs';
@@ -448,4 +448,31 @@ test('覆いが2割以上で半分未満の文は、短い文も数字も、別�
     const piece = { ...cover, piece: true };
     assert.deepEqual(partlyHiddenTexts([{ label: 'b', text: '駒の下', points: [piece, piece, null, null, null, null, null, null, null, null] }]), []);
     assert.deepEqual(describeProblems({ scrollWidth: 320, buttons: [], texts: [], hidden: [item('4', 2)] }, { width: 320, height: 568 }), ['文の一部が隠れる：b「4」']);
+});
+
+const boxed = (text, more = {}, frame = {}) => ({ label: '.t', text, left: 10, right: 50, top: 0, bottom: 20, moving: false, clips: [{ x: 'hidden', y: 'hidden', left: 0, right: 60, top: 0, bottom: 20, ellipsis: false, clamp: false, ...frame }], ...more });
+const names = (items) => framedTexts(items).map((item) => item.text);
+
+test('枠の外へ縦か横に2割以上出た字を拾う', () => {
+    assert.deepEqual(names([boxed('収まる'), boxed('少し', { top: 2, bottom: 22 }), boxed('下が欠ける', {}, { bottom: 12 }), boxed('上が欠ける', {}, { top: 8 }), boxed('右が欠ける', {}, { right: 40 })]),
+        ['下が欠ける', '上が欠ける', '右が欠ける']);
+});
+
+test('送れる欄、省略した向き、演出中、閉じた欄、丸ごと外の字は拾わない', () => {
+    assert.deepEqual(names([
+        boxed('送れる', {}, { bottom: 12, y: 'auto' }),
+        boxed('三点', {}, { right: 30, ellipsis: true }),
+        boxed('行数', {}, { bottom: 12, clamp: true }),
+        boxed('演出', { moving: true }, { bottom: 12 }),
+        boxed('閉じた', {}, { bottom: 0 }),
+        boxed('待機', { left: 70, right: 110 }),
+    ]), []);
+});
+
+test('枠で切れた字は問題の列に出し、隠れた文と参考の節には重ねない', () => {
+    const framed = [{ label: '.a', text: '狩り場' }, { label: '.b', text: '森' }];
+    const hidden = [{ label: '.b', text: '森', points: [{}, {}] }];
+    const problems = describeProblems({ scrollWidth: 100, buttons: [], texts: [], hidden, framed }, { width: 100, height: 100 });
+    assert.deepEqual(problems, ['文が隠れて読めない：.b「森」', '枠で字が切れる：.a「狩り場」']);
+    assert.deepEqual(unframed(['狩り場', '説明'], framed), ['説明']);
 });

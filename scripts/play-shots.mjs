@@ -20,7 +20,7 @@ import { gameConfig, resolveFile, startChrome, settle, call } from './layout-che
 import { SIZES, findRect, START_WORDS } from './layout-check-rules.mjs';
 import { findSave, buildSave, titleSizes } from './end-check-rules.mjs';
 import { LEVELS, RESUME, FINAL, RESULT, NEXT_TEXT, STORAGE_EXPR, simulate, prepare, visibleExpr, clickExpr } from './end-check.mjs';
-import { RATIOS, SCREENS, parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, clippedTexts, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, changedItems, newMarks, needsSecondPress, hintNote, simulationNote, SHEET, sheetPages, PORTAL, cardProblems, screenSmallNote, motionNote, motionProblems, REVEAL_SELECTOR, REVEAL_SELECTORS, REVEAL_KINDS, REVEAL_LEVEL, revealKind, revealLabel, revealSummary, tapProblems } from './play-shots-rules.mjs';
+import { RATIOS, SCREENS, parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, clippedTexts, framedTexts, unframed, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, changedItems, newMarks, needsSecondPress, hintNote, simulationNote, SHEET, sheetPages, PORTAL, cardProblems, screenSmallNote, motionNote, motionProblems, REVEAL_SELECTOR, REVEAL_SELECTORS, REVEAL_KINDS, REVEAL_LEVEL, revealKind, revealLabel, revealSummary, tapProblems } from './play-shots-rules.mjs';
 import { LOSE_LIMIT_MS, LOSE_CHUNK_MS, loseInput, pointIn, fakeClock } from './play-shots-lose.mjs';
 import { measureSmallText, smallTextSummary, SMALL_TEXT_PX } from './layout-measure.mjs';
 import { listGames, publicDirOf } from './lib/games.mjs';
@@ -254,7 +254,9 @@ function measureScreen({ width, height, pageScrolls = false }) {
     const all = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
     for (let node = all.nextNode(); node && outer.length < 2000; node = all.nextNode()) {
         const el = node.parentElement;
-        if (!node.textContent.trim() || !el || el.closest('svg') || el.closest(`${BARS}, ${STATUS}`) || !visible(el)) continue;
+        if (!node.textContent.trim() || !el || el.closest('svg') || el.closest(`${BARS}, ${STATUS}`) || !visible(el) || !el.checkVisibility()) continue;
+        let moving = false;
+        for (let n = el; n; n = n.parentElement) moving ||= n.getAnimations().some((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity);
         const clips = [];
         for (let n = el; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
             const style = getComputedStyle(n);
@@ -262,13 +264,14 @@ function measureScreen({ width, height, pageScrolls = false }) {
             const r = n.getBoundingClientRect();
             // 「…」は、余白の内側で切れる
             const pad = (side) => (style.textOverflow === 'ellipsis' ? parseFloat(style[`padding${side}`]) + parseFloat(style[`border${side}Width`]) : 0);
-            clips.push({ x: style.overflowX, y: style.overflowY, left: r.left + pad('Left'), right: r.right - pad('Right'), top: r.top, bottom: r.bottom });
+            clips.push({ x: style.overflowX, y: style.overflowY, left: r.left + pad('Left'), right: r.right - pad('Right'), top: r.top, bottom: r.bottom,
+                ellipsis: style.textOverflow === 'ellipsis', clamp: style.webkitLineClamp !== 'none' });
         }
         if (clips.length === 0) continue;
         const range = document.createRange();
         range.selectNodeContents(node);
         for (const { left, right, top, bottom, width: w, height: h } of range.getClientRects()) {
-            if (w > 0 && h > 0) outer.push({ text: long(el.textContent), left, right, top, bottom, clips });
+            if (w > 0 && h > 0) outer.push({ label: label(el), text: long(el.textContent), left, right, top, bottom, clips, moving });
         }
     }
     // ボタンの字と、そのボタンの箱（はみ出しは spilledTexts で決める）。絶対配置の飾り（角の数の札など）は除く
@@ -854,7 +857,8 @@ async function shootGame(chrome, baseUrl, game, out, viewport = null) {
         const { data } = await captureScreen(chrome, sessionId);
         const image = `${game}-${name}${tag}.png`;
         writeFileSync(join(out, image), Buffer.from(data, 'base64'));
-        add(scene, note, { image, problems: [...found, ...describeProblems(measured, size), ...takeErrors()], clipped: clippedTexts(outer) });
+        const framed = framedTexts(outer);
+        add(scene, note, { image, problems: [...found, ...describeProblems({ ...measured, framed }, size), ...takeErrors()], clipped: unframed(clippedTexts(outer), framed) });
     };
     // 開いたまま撮り、窓が閉じられるなら、閉じた盤も撮る
     const shootBoth = async (scene, name, note) => {
@@ -1375,7 +1379,8 @@ async function shootScenes(chrome, baseUrl, game, out, scenes, lobbyServer, view
                 let clipped = [];
                 if (measure) {
                     const { rects, barTexts, boxes, seenTexts, buttonRects, icons, outer, ...measured } = await page.evaluate(call(measureScreen, measure));
-                    clipped = clippedTexts(outer);
+                    measured.framed = framedTexts(outer);
+                    clipped = unframed(clippedTexts(outer), measured.framed);
                     measured.outside = barOutside(barTexts);
                     measured.cut = cutTexts(boxes);
                     measured.covered = barOverButtons(seenTexts, buttonRects);

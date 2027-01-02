@@ -851,6 +851,40 @@ export function clippedTexts(items) {
     return [...new Set(found.map((item) => item.text))].sort((a, b) => first(a) - first(b));
 }
 
+const FRAMED_SHARE = 0.2;   // 字がこの割合以上、枠の外に出れば「枠で字が切れる」
+
+// 帯の外の文字の矩形（{ label, text, left, right, top, bottom, moving, clips }）から、枠で切れて読みにくいものを選ぶ。
+// clips は clippedTexts と同じで、ellipsis・clamp（「…」と行数の省略）も持つ。送れる向きと省略した向きは、そこから外を見ない。
+// 演出中、読み上げ専用、丸ごと枠の外で待っている字は数えない
+export function framedTexts(items) {
+    const share = (item, axis, from, to, marked) => {
+        // 字の箱は字面より上下に広いので、縦は削って比べる
+        const pad = axis === 'y' ? (item[to] - item[from]) * TRIM : 0;
+        const start = item[from] + pad;
+        const end = item[to] - pad;
+        let worst = 0;
+        for (const clip of item.clips) {
+            if (['auto', 'scroll'].includes(clip[axis]) || clip[marked]) break;
+            if (!['hidden', 'clip'].includes(clip[axis])) continue;
+            worst = Math.max(worst, 1 - Math.max(0, Math.min(end, clip[to]) - Math.max(start, clip[from])) / (end - start));
+        }
+        return worst;
+    };
+    const found = items.filter((item) => {
+        if (item.moving || item.clips.some((c) => c.right - c.left <= 1 || c.bottom - c.top <= 1)) return false;
+        const x = share(item, 'x', 'left', 'right', 'ellipsis');
+        const y = share(item, 'y', 'top', 'bottom', 'clamp');
+        return x < 1 && y < 1 && Math.max(x, y) >= FRAMED_SHARE;
+    });
+    return uniqueItems(found);
+}
+
+// 参考の節の字から、問題として出した「枠で字が切れる」ものを除く
+export function unframed(texts, framed) {
+    const listed = new Set(framed.map((item) => item.text));
+    return texts.filter((text) => !listed.has(text));
+}
+
 const CLIP_LIMIT = 10;   // 1場面で書き出す件数
 
 const SPILL_SLACK = 2;   // ボタンの字は、箱からこれ（px）より出ればはみ出しとする
@@ -892,7 +926,7 @@ function coveredShare({ points }, skip = () => false) {
 }
 
 // ページで測った値（play-shots.mjs の measureScreen）を、問題の文の並びにする
-export function describeProblems({ scrollWidth, buttons, texts, outside = [], cut = [], covered = [], squashed = [], inButtons = [], hidden = [] }, viewport) {
+export function describeProblems({ scrollWidth, buttons, texts, outside = [], cut = [], covered = [], squashed = [], inButtons = [], hidden = [], framed = [] }, viewport) {
     const problems = [];
     if (scrollWidth > viewport.width + 1) problems.push(`横にはみ出す（幅 ${scrollWidth}px）`);
     const list = (items) => `${items.slice(0, 5).join('、')}${items.length > 5 ? ` ほか${items.length - 5}件` : ''}`;
@@ -912,6 +946,10 @@ export function describeProblems({ scrollWidth, buttons, texts, outside = [], cu
     if (unread.length > 0) problems.push(`文が隠れて読めない：${parts(unread)}`);
     const partly = partlyHiddenTexts(hidden);
     if (partly.length > 0) problems.push(`文の一部が隠れる：${parts(partly)}`);
+    // 隠れた文として出したものは、重ねて出さない
+    const told = new Set([...unread, ...partly].map((item) => item.text));
+    const boxed = framed.filter((item) => !told.has(item.text));
+    if (boxed.length > 0) problems.push(`枠で字が切れる：${parts(boxed)}`);
     return problems;
 }
 
