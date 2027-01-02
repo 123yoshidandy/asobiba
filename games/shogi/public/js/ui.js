@@ -35,6 +35,7 @@ import { showRecordCopy } from './record-copy.js';
 
 mountLevelNote(globalThis.document?.querySelector?.('#cpu-level'));
 
+const TAP_GUARD_MS = 400;
 const SETTINGS_KEY = 'shogi.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
 const RESULT_DELAY_MS = 900;
@@ -316,7 +317,9 @@ export default class UI {
         });
         pick('#mode', 'mode');
         pick('#kind', 'kind');
-        $('#handoff-ok').addEventListener('click', () => {
+        $('#handoff-ok').addEventListener('click', (event) => {
+            // 指した直後の2回目の押しで、相手の盤を見せない（キーボードは detail が 0）
+            if (event.detail > 0 && performance.now() - this.coveredAt < TAP_GUARD_MS) return;
             $('#handoff').close();
             this.handoffSeat = this.view?.you ?? null;
             this.render();
@@ -759,6 +762,7 @@ export default class UI {
         if (cover && !$('#handoff').open) {
             $('#handoff-text').textContent = `${this.sideText(view.you)}の番です。端末を渡してから、押してください。`;
             $('#handoff').showModal();
+            this.coveredAt = performance.now();
         } else if (!cover && $('#handoff').open) $('#handoff').close();
         const review = this.review.status(view, !this.controller.isOnline);
         this.renderStatus(view, shown, review);
