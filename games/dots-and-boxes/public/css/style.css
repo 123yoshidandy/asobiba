@@ -344,3 +344,13 @@ dialog h2:focus-visible { outline: none; }
     .topbar .icon-btn { width: 32px; padding: 0; }
     .turn-info { font-size: 12px; }
 }
+
+/* 幅320の縦画面：終局後の見返しは欄が狭いので、詰めて名前が切れないようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .rv-row:has(.rv-btn:not([hidden])) .panel { gap: 3px; padding: 0 4px; }
+    .rv-row:has(.rv-btn:not([hidden])) .panel .badge { width: 18px; height: 18px; }
+    .rv-row:has(.rv-btn:not([hidden])) .panel .name { font-size: 12px; }
+    .rv-row:has(.rv-btn:not([hidden])) .panel .score { font-size: 20px; }
+    .rv-row:has(.rv-btn:not([hidden])) .players.many:not(.four) .panel { display: grid; grid-template-columns: auto auto; justify-content: center; align-content: center; row-gap: 0; }
+    .rv-row:has(.rv-btn:not([hidden])) .players.many:not(.four) .panel .name { grid-column: 1 / -1; grid-row: 2; text-align: center; line-height: 1.2; }
+}
