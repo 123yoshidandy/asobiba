@@ -616,10 +616,10 @@ async function shareOnlineInvite() {
     if (window.matchMedia('(pointer: coarse)').matches && navigator.share) {
         try {
             await navigator.share({ title: 'MINE BLOCKS', text: 'MINE BLOCKS の部屋に招待します', url });
-        } catch {
-            // 共有シートをキャンセルした場合などは何もしない
+            return;
+        } catch (error) {
+            if (error?.name === 'AbortError') return; // 自分で共有をやめた。ほかの失敗はコピーに替える
         }
-        return;
     }
     try {
         await navigator.clipboard.writeText(url);

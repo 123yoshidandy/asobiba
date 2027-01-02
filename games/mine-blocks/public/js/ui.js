@@ -58,10 +58,10 @@ async function shareGame() {
                 text: 'MINE BLOCKS で遊ぼう！',
                 url: shareUrl
             });
+            return;
         } catch (e) {
-            // 共有シートをキャンセルした場合などは何もしない
+            if (e?.name === 'AbortError') return; // 自分で共有をやめた。ほかの失敗はコピーに替える
         }
-        return;
     }
 
     try {
