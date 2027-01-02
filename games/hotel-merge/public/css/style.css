@@ -295,3 +295,8 @@ dialog h2:focus-visible { outline: none; }
     .topbar .icon-btn { width: 32px; padding: 0; }
     .mode-info { padding-left: 2px; padding-right: 2px; font-size: 12px; letter-spacing: 0; }
 }
+
+/* 320x568：持ち株の行は折り返して全部読めるようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .who small { display: block; white-space: normal; line-height: 1.25; }
+}
