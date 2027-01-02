@@ -47,15 +47,9 @@ export default class UI extends BaseUI {
         $('help-pic').innerHTML = helpPicture();
         new ResizeObserver(() => this.resize()).observe($('stage'));
 
-        this.canvas.addEventListener('pointerdown', e => {
-            if (!this.myTurn || !this.layout) return;
-            e.preventDefault();
-            this.canvas.setPointerCapture?.(e.pointerId);
-            this.dragging = true;
-            this.aimAt(e);
-        });
-        this.canvas.addEventListener('pointermove', e => { if (this.dragging && this.myTurn) this.aimAt(e); });
-        for (const type of ['pointerup', 'pointercancel']) this.canvas.addEventListener(type, () => { this.dragging = false; });
+        this.bindCanvas();
+        // 土台は閉じると CPU を動かすので、弾を見せている間なら止め直す
+        $('help').addEventListener('close', () => { if (this.busy) this.controller?.pause?.(); });
 
         // つまみは、左へ動かすと砲身が左を向く
         $('angle').addEventListener('input', e => this.setAim(180 - Number(e.target.value), this.aim.power));
@@ -74,6 +68,19 @@ export default class UI extends BaseUI {
         $('skip').addEventListener('click', () => this.skip());
     }
 
+    bindCanvas() {
+        this.canvas.addEventListener('pointerdown', e => {
+            // 狙っている間の2本目の指は数えない
+            if (!this.myTurn || !this.layout || this.dragging !== null) return;
+            e.preventDefault();
+            this.canvas.setPointerCapture?.(e.pointerId);
+            this.dragging = e.pointerId;
+            this.aimAt(e);
+        });
+        this.canvas.addEventListener('pointermove', e => { if (this.dragging === e.pointerId && this.myTurn) this.aimAt(e); });
+        for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) this.canvas.addEventListener(type, e => { if (this.dragging === e.pointerId) this.dragging = null; });
+    }
+
     renderSettings() {
         super.renderSettings();
         $('count').classList.toggle('off', this.settings.mode === 'two');
@@ -85,7 +92,7 @@ export default class UI extends BaseUI {
         this.anim = null;
         this.sent = false;
         this.lockedUntil = 0;
-        this.dragging = false;
+        this.dragging = null;
         this.weapon = 'normal';
         this.aims ??= new Map();
         if (this.gameKey !== this.controller) {
@@ -207,7 +214,8 @@ export default class UI extends BaseUI {
     settle() {
         this.lockedUntil = Date.now() + SWAP_LOCK_MS;
         this.refresh([]);
-        if (!this.controller?.isOnline) this.controller?.resume?.();
+        // 遊び方を開いている間は、閉じるまで CPU を止めたままにする
+        if (!this.controller?.isOnline && !$('help').open) this.controller?.resume?.();
     }
 
     endShot() {
