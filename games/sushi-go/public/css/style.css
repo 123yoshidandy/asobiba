@@ -444,3 +444,8 @@ dialog h2:focus-visible { outline: none; }
 /* 薄い文字を読めるようにする */
 .card .name { text-shadow: 0 0 2px rgba(0, 0, 0, .9), 0 0 2px rgba(0, 0, 0, .9), 0 0 1px #000; }
 .card .badge { color: color-mix(in srgb, var(--cc) 55%, #000); }
+
+/* 667x375：取った札の2段目と、巻きの数が上下で切れないように、欄を高くする */
+@media (orientation: landscape) and (min-height: 341px) and (max-height: 400px) and (max-width: 700px) {
+    .me, .opponents:not(:has(> :nth-child(4))) > .opponent { height: 66px; }
+}
