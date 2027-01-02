@@ -31,20 +31,28 @@ export function savedName() {
 }
 
 // 送る。{ ok, message }。通信できない・断られたときは ok: false（入力は消さずに、もう一度送れるようにする）
-export async function submitFeedback(apiUrl, payload, fetchImpl = fetch) {
+export async function submitFeedback(apiUrl, payload, fetchImpl = fetch, timeoutMs = 15000) {
     // 送り先が空（online-url.js の DEPLOYED_STATS_URL を '' にした）ときは送らない
     if (!apiUrl) return { ok: false, message: 'いまは送れません。あとでもう一度お試しください。' };
+    // 返事が来ないままだと「送る」が押せないので打ち切る
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), timeoutMs);
     try {
         const response = await fetchImpl(`${apiUrl.replace(/\/+$/, '')}/feedback`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload)
+            body: JSON.stringify(payload),
+            signal: abort.signal
         });
         if (response.ok) return { ok: true, message: '送りました。ありがとうございます。' };
         const detail = await response.json().then((json) => json.error, () => '');
         return { ok: false, message: detail || `送れませんでした（${response.status}）。あとでもう一度お試しください。` };
     } catch {
+        // 打ち切ったときは、サーバーには届いているかもしれない
+        if (abort.signal.aborted) return { ok: false, message: '返事がなく、送れたか確かめられませんでした。届いているかもしれません。必要なら、少し待ってからもう一度お送りください。' };
         return { ok: false, message: '通信できませんでした。電波のよいところで、もう一度お試しください。' };
+    } finally {
+        clearTimeout(timer);
     }
 }
 

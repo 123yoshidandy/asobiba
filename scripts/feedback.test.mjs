@@ -238,3 +238,16 @@ test('要望ページの ?api= は、手元で試すときだけ使う', () => {
     assert.equal(at('localhost', 'https://other.example'), 'https://other.example');
     assert.equal(at('127.0.0.1', 'http://192.0.2.1:8787'), 'http://192.0.2.1:8787');
 });
+
+test('クライアント：返事が来なければ打ち切り、届いたか分からないと伝える', { timeout: 2000 }, async () => {
+    // 打ち切りの合図が来なければ、いつまでも返らない偽の通信
+    const hang = (url, { signal } = {}) => new Promise((resolve, reject) => signal?.addEventListener('abort', () => reject(signal.reason)));
+    const alive = setTimeout(() => {}, 1500);
+    const result = await Promise.race([
+        submitFeedback('https://api.example', {}, hang, 20),
+        new Promise((resolve) => setTimeout(() => resolve({ message: '返らない' }), 1000))
+    ]);
+    clearTimeout(alive);
+    assert.equal(result.ok, false);
+    assert.match(result.message, /送れたか確かめられませんでした/);
+});
