@@ -537,3 +537,9 @@ button, select { font: inherit; color: inherit; -webkit-tap-highlight-color: tra
 /* 「1匹を直す」窓は、編成の欄の .slot と同じクラス名を持ち、中身が中央寄せの幅になる。
    本文は窓の幅に合わせる（中身が狭い画面より広いと、左右にはみ出すため） */
 .sheet.slot > .sheet-body { align-self: stretch; }
+
+/* 幅320：挑戦中の連勝数（3桁まで）をボタンの幅に収める */
+@media (max-width: 359px) {
+    .setup .btn.stack { padding-left: 2px; padding-right: 2px; }
+    .setup .btn.stack small { letter-spacing: -.04em; }
+}
