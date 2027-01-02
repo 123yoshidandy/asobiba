@@ -39,3 +39,13 @@ describe('割合の表示', () => {
         expect(percentPair(0.4, 0.4)).toEqual(['40%', '40%']);
     });
 });
+
+describe('相手の番のまとめ', () => {
+    it('相手が自分に使った技の行も出す', () => {
+        const logs = [
+            { seat: 0, text: 'A は待機した' },
+            { seat: 1, text: 'B の じこさいせい：HPが 60 回復した', unit: 3 }
+        ];
+        expect(rivalAttacks({ you: 0, logs }).map(a => a.unit)).toEqual([3]);
+    });
+});

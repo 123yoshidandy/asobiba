@@ -42,3 +42,10 @@ export function muteFaded(game) {
     };
     return game;
 }
+
+// 記録のハッシュを元の期待値と比べるとき用。自分に使う技の行の unit は、表示用に足した印（勝敗と記録の文は変わらない）
+export const withoutSelfMarks = (logs) => logs.map((log) => {
+    if (log.unit === undefined || log.target !== undefined) return log;
+    const { unit, ...rest } = log;
+    return rest;
+});

@@ -34,7 +34,7 @@ import { recordHtml } from './record-view.js';
 import { PUZZLES } from './puzzle-data.js';
 import { PUZZLES2 } from './puzzle2-data.js';
 import LeagueScreen from './league-ui.js';
-import { isLeagueOpen, loadLeagueBest } from './league.js';
+import { isLeagueOpen, loadLeague, loadLeagueBest } from './league.js';
 import { startTrial } from './trial-thread.js';
 import { needsSwap } from './order.js';
 import { emptyStats, trialGames, previousRecord, loadHistory, recordTrial, compareEntries, compareGames } from './trial.js';
@@ -252,9 +252,12 @@ export default class UI {
             $(id).innerHTML = note ? `<span>${label}</span><small>${note}</small>` : label;
             $(id).classList.toggle('stack', !!note);
         };
-        set('open-gym', 'ジムめぐり', stars ? `★${stars}/${MAX_STARS}` : '');
+        // 途中の挑戦があれば、そのことを出す（タイトルの「続きから」には出ないため）
+        const league = loadLeague();
+        const run = Factory.loadRun();
+        set('open-gym', 'ジムめぐり', league?.phase === 'ready' || league?.phase === 'battle' ? 'リーグ挑戦中' : stars ? `★${stars}/${MAX_STARS}` : '');
         set('open-puzzle', '詰め問題', solved ? `${solved}/${PUZZLES.length}` : '');
-        set('open-factory', 'ファクトリー', best ? `最高${best}連勝` : '');
+        set('open-factory', 'ファクトリー', run && run.phase !== 'over' ? `挑戦中・${run.streak}連勝` : best ? `最高${best}連勝` : '');
     }
 
     showScreen(name) {
@@ -790,7 +793,9 @@ export default class UI {
         if (this.controller?.league) return this.league.show();
         if (this.controller?.gym) {
             // 「続きから」で終えた対局は、タイトルの編成が変わっていることがあるので、対局の記録の編成で挑み直す
-            const mine = this.controller.game.commands.find(c => c.seat === this.controller.humanSeat && c.command.type === 'team')?.command.team;
+            // ただし、この結果から「この相手で試す」を開いて直したときは、直した編成で始める
+            const edited = this.tried?.controller === this.controller && !this.sameTeam(this.tried.team);
+            const mine = edited ? null : this.controller.game.commands.find(c => c.seat === this.controller.humanSeat && c.command.type === 'team')?.command.team;
             const chosen = this.team;
             this.team = (mine && normalizeTeam(mine, RULES_VERSION)) || chosen;
             try {
@@ -1023,6 +1028,8 @@ export default class UI {
     openTrial(back, gym) {
         this.trialReturn = back;
         this.trialGym = gym;
+        // 結果の画面から試す間に編成を直したら、「もう一度」は直した編成で始める
+        if (back === 'result' && this.tried?.controller !== this.controller) this.tried = { controller: this.controller, team: structuredClone(this.team) };
         this.showTrial();
     }
 

@@ -334,16 +334,16 @@ export default class Game {
         if (move.protect) {
             u.guard = true;
             u.protectRound = this.round;
-            this.log(`${head}：次の自分のフェイズまで、技を受けない`, seat);
+            this.log(`${head}：次の自分のフェイズまで、技を受けない`, seat, { unit: i });
         } else if (move.heal) {
             const gain = Math.min(u.maxHp - u.hp, Math.floor(u.maxHp * move.heal));
             u.hp += gain;
             event.heal = gain;
-            this.log(`${head}：HPが ${gain} 回復した`, seat);
+            this.log(`${head}：HPが ${gain} 回復した`, seat, { unit: i });
         } else {
             const text = this.changeStages(u, move.boost);
             u.fresh = true;
-            this.log(`${head}：${text || 'もう変わらない'}`, seat);
+            this.log(`${head}：${text || 'もう変わらない'}`, seat, { unit: i });
         }
         this.events.push(event);
     }
