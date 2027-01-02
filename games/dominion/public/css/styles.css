@@ -1031,6 +1031,8 @@ button.primary {
     background: #16382a;
     border-top: 1px solid var(--panel-border);
 }
+/* display: flex が hidden を打ち消して、場札の欄を覆い続けないように */
+.buy-bar[hidden] { display: none; }
 
 .buy-bar-text {
     display: flex;
