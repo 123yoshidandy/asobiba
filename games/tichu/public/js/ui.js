@@ -52,6 +52,8 @@ function saveSettings(settings) {
 
 // チームごとの値を [自分のチーム, 相手] の順にする
 const byMyTeam = (view, values) => (teamOf(view.seat ?? 0) === 0 ? [values[0], values[1]] : [values[1], values[0]]);
+// チームの呼び名（byMyTeam と同じ並び）。観戦者には、2人の名前で出す
+const teamLabels = (view) => (view.seat === null ? [0, 1].map(team => `${view.players[team].name}・${view.players[team + 2].name}`) : ['あなたのチーム', '相手']);
 
 export default class UI {
     constructor() {
@@ -463,8 +465,11 @@ export default class UI {
     renderScore() {
         const view = this.view;
         const [mine, theirs] = byMyTeam(view, view.scores);
-        $('#scoreboard').innerHTML = `<span class="team mine" title="あなたのチーム"><span class="wide">あなたのチーム</span><span class="narrow">味方</span> <b>${mine}</b></span>
-            <span class="team">相手 <b>${theirs}</b></span>
+        const watching = view.seat === null;
+        // 得点板は狭いので、観戦者には先頭の人の名前で組を呼ぶ
+        const [ours, rival] = watching ? [0, 1].map(team => escapeHtml(`${view.players[team].name}組`)) : ['あなたのチーム', '相手'];
+        $('#scoreboard').innerHTML = `<span class="team mine" title="${ours}"><span class="wide">${ours}</span><span class="narrow">${watching ? ours : '味方'}</span> <b>${mine}</b></span>
+            <span class="team">${rival} <b>${theirs}</b></span>
             <span class="goal">第${view.round}ラウンド・${view.target}点まで</span>`;
     }
 
@@ -659,10 +664,11 @@ export default class UI {
         this.controller?.pause();
         const first = result.finished[0];
         const doubleTeam = result.detail === 'double' ? teamOf(first) : null;
-        $('#round-title').textContent = `第${result.round}ラウンドの結果${doubleTeam !== null ? `（${doubleTeam === teamOf(view.seat) ? 'あなたのチーム' : '相手'}のダブル勝利）` : ''}`;
+        $('#round-title').textContent = `第${result.round}ラウンドの結果${doubleTeam !== null ? `（${view.seat === null ? teamLabels(view)[doubleTeam] : doubleTeam === teamOf(view.seat) ? 'あなたのチーム' : '相手'}のダブル勝利）` : ''}`;
         const calls = result.calls.map((call, s) => (call ? `${view.players[s].name}：${call === 'grand' ? '大ティチュー' : 'ティチュー'}${s === first ? '成功' : '失敗'}` : '')).filter(Boolean);
         const row = (label, values, cls = '') => `<tr class="${cls}"><th>${label}</th>${values.map(v => `<td>${v}</td>`).join('')}</tr>`;
-        $('#round-table').innerHTML = `<tr><th></th><th>あなたのチーム</th><th>相手</th></tr>
+        const heads = teamLabels(view).map(label => `<th>${escapeHtml(label)}</th>`).join('');
+        $('#round-table').innerHTML = `<tr><th></th>${heads}</tr>
             ${row(result.detail === 'double' ? 'ダブル勝利' : '札の点', byMyTeam(view, result.cardPoints).map(signed))}
             ${row('宣言', byMyTeam(view, result.bonus).map(signed))}
             ${row('このラウンド', byMyTeam(view, result.total).map(signed), 'sum')}
@@ -688,9 +694,9 @@ export default class UI {
         const view = this.view;
         if (!view || view.phase !== 'end' || $('#result').open) return;
         const won = view.winner === teamOf(view.seat);
-        $('#result-title').textContent = won ? 'あなたのチームの勝ち' : '相手のチームの勝ち';
+        $('#result-title').textContent = view.seat === null ? `${teamLabels(view)[view.winner]}の勝ち` : won ? 'あなたのチームの勝ち' : '相手のチームの勝ち';
         $('#result-detail').textContent = `${byMyTeam(view, view.scores).join(' 対 ')}（${view.rounds.length}ラウンド）`;
-        $('#result-rounds').innerHTML = `<table class="round-table"><tr><th></th><th>あなたのチーム</th><th>相手</th></tr>${view.rounds.map(r => {
+        $('#result-rounds').innerHTML = `<table class="round-table"><tr><th></th>${teamLabels(view).map(label => `<th>${escapeHtml(label)}</th>`).join('')}</tr>${view.rounds.map(r => {
             const points = byMyTeam(view, r.cardPoints);
             const bonus = byMyTeam(view, r.bonus);
             const total = byMyTeam(view, r.total);
