@@ -115,12 +115,14 @@ export default class UI extends Shell {
             if (e.button > 0 || !this.playing()) return;
             e.preventDefault();
             try { fire.setPointerCapture(e.pointerId); } catch { /* 取れなくても遊べる */ }
+            (this.fingers ??= new Set()).add(e.pointerId);
             this.firing = e.pointerId;
             this.send();
         });
+        // 2本の指で押したときは、全部離すまで撃ちつづける
         const stop = (e) => {
-            if (this.firing !== e.pointerId) return;
-            this.firing = null;
+            if (!this.fingers?.delete(e.pointerId)) return;
+            this.firing = [...this.fingers].at(-1) ?? null;
             this.send();
         };
         fire.addEventListener('pointerup', stop);
@@ -140,6 +142,7 @@ export default class UI extends Shell {
     release() {
         this.stick = null;
         this.firing = null;
+        this.fingers?.clear();
         this.send();
     }
 
