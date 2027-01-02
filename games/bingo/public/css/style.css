@@ -527,3 +527,8 @@ dialog h2:focus-visible { outline: none; }
     .p-state { text-align: center; }
     .round-info { white-space: nowrap; padding-left: 8px; padding-right: 8px; }
 }
+
+/* 高さ 340px 以下の横持ち（568x320）：下のボタンの幅が狭いので、余白と字間を詰めて「ビンゴ！」を1行に収める */
+@media (orientation: landscape) and (max-height: 340px) {
+    .tray-row .bingo-btn { min-width: 0; padding-left: 4px; padding-right: 4px; letter-spacing: .04em; white-space: nowrap; }
+}
