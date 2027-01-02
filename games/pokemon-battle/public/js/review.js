@@ -59,10 +59,12 @@ export function luckNotes(before, seat, actual, after, expected) {
             continue;
         }
         if (usual && !usual.hit) notes.push(`当たりにくい${name}が当たった`);
-        if (usual && !!usual.fainted !== !!e.fainted) notes.push(e.fainted ? `ダメージが高めに出て、${target.name}をたおせた` : `ダメージが低めに出て、${target.name}が残った`);
+        else if (usual && !!usual.fainted !== !!e.fainted) notes.push(e.fainted ? `ダメージが高めに出て、${target.name}をたおせた` : `ダメージが低めに出て、${target.name}が残った`);
         if (e.status && !usual?.status && MOVES[e.move].cat !== 'st') notes.push(`追加効果で${target.name}が${STATUSES[e.status].name}になった`);
     }
-    for (const log of after.logs.slice(before.logCount)) {
+    // 記録は古い行から消えるので、増えた行数は通し番号（logTotal）で数える
+    const added = (after.logTotal ?? after.logs.length) - before.logCount;
+    for (const log of after.logs.slice(Math.max(0, after.logs.length - added))) {
         const stuck = /^(.+) は(体がしびれて|こおって)動けない$/.exec(log.text);
         if (stuck) notes.push(`${stuck[1]}は${stuck[2]}動けなかった`);
     }
@@ -101,7 +103,7 @@ export function* analyze(record, seat = 0) {
                 if (loss >= MIN_LOSS) judged = { index, turn: round, loss, gap: balance(game, seat), actual: action, best, actualText: moveText(game, seat, action), bestText: moveText(game, seat, best), auto: command.type === 'auto' };
             }
         }
-        const before = { logCount: game.logs.length };
+        const before = { logCount: game.logTotal };
         if (!game.applyCommand(by, command)) throw new Error(game.lastError);
         luck.total += balance(game, seat) - balance(expected, seat);
         for (const e of game.events) {
