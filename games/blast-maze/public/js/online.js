@@ -58,7 +58,9 @@ export default class OnlinePredictor {
 
     send(command) {
         if (command.type === 'move') this.dir = command.dir;
-        if (!this.state || this.state.phase !== 'play') return;
+        if (!this.state || this.state.phase !== 'play') return false;
+        // 切れている間の爆弾は届かないので、手元にも置かない
+        if (command.type === 'bomb' && this.controller.net?.isReady?.() === false) return false;
         applyCommand(this.state, { ...command, seat: this.seat });
         if (this.controller.net?.send('command', { command }) === false) this.lost = true;
     }

@@ -138,7 +138,7 @@ export default class UI extends Shell {
 
     putBomb() {
         if (!this.playing()) return;
-        if (this.net) this.net.send({ type: 'bomb' });
+        if (this.net) { if (this.net.send({ type: 'bomb' }) === false) return; }
         else if (!rules.applyCommand(this.state, { type: 'bomb', seat: 0 })) return;
         music.play('place', { volume: 0.6 });
         this.render();
