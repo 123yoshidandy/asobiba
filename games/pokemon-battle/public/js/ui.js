@@ -204,6 +204,8 @@ export default class UI {
     // ---- タイトル ----
 
     bindTitle() {
+        // 結果の窓の「ホーム」などの二度押しが、下の「バトル開始」や強さに当たらないように
+        $('screen-title').addEventListener('click', event => { if (this.guarded(event)) event.stopPropagation(); }, true);
         $('level').addEventListener('click', event => {
             const button = event.target.closest('button');
             if (!button) return;
@@ -278,6 +280,7 @@ export default class UI {
         this.closeSheet();
         this.showScreen('title');
         this.renderTitle();
+        this.guardUntil = performance.now() + GUARD_MS;
     }
 
     // 編成の保存の結果を受け取る
