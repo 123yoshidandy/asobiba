@@ -5,7 +5,8 @@
 
 import { TRACKS, LAP, nextCorner } from './track.js';
 
-export const carHtml = (seat, cls = '', name = '') => `<span class="car c${seat} ${cls}" role="img" aria-label="${name || `${seat + 1}番の車`}">${seat + 1}</span>`;
+const attr = (text) => String(text).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+export const carHtml = (seat, cls = '', name = '') => `<span class="car c${seat} ${cls}" role="img" aria-label="${attr(name || `${seat + 1}番の車`)}">${seat + 1}</span>`;
 
 const W = 44;
 const H = 40;
