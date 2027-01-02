@@ -435,3 +435,8 @@ dialog h2:focus-visible { outline: none; }
     #screen-game > .actions { grid-area: 5 / 2; height: auto; min-width: 0; }
     .wish-rank { height: 44px; }
 }
+
+/* 低い横画面：見出しやボタンに重ならないように、タイトルの絵は出さない */
+@media (orientation: landscape) and (max-height: 340px) {
+    #screen-title .title-art { display: none; }
+}
