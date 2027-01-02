@@ -46,6 +46,14 @@ const amountKey = el => `${el.closest('[data-seat]')?.dataset.seat ?? el.parentE
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+// 競りにかける発電所を選ぶ番の文。市場に札がないときや、どれも所持金で始められないときは、見送るように言う
+export function choosePrompt(plants, money, round) {
+    if (plants.length === 0) return '競りにかけられる発電所がありません。「見送る」を押してください';
+    // 最初の巡は見送れないので、案内は変えない
+    if (round > 1 && plants.every(n => n > money)) return 'お金が足りず、競りにかけられる発電所がありません。「見送る」を押してください';
+    return `競りにかける発電所を上から選ぶ${round === 1 ? '（最初の巡は必ず買う）' : ''}`;
+}
+
 const PHASE_NAMES = { auction: '競り', resources: '資源を買う', build: '都市を建設', bureaucracy: '官僚', end: '終わり' };
 
 function loadSettings(key = SETTINGS_KEY) {
@@ -653,7 +661,7 @@ export default class UI {
                     <div class="row"><button class="btn secondary" data-act="discard"${this.selectedPlant === null ? ' disabled' : ''}>手放す</button></div>`;
             } else if (a.chooser === view.you && a.discard === null) {
                 const skip = view.round > 1 ? '<button class="btn secondary weak" data-act="skip">見送る</button>' : '';
-                if (this.selectedPlant === null) html = `<p class="hint">競りにかける発電所を上から選ぶ${view.round === 1 ? '（最初の巡は必ず買う）' : ''}</p><div class="row">${skip}</div>`;
+                if (this.selectedPlant === null) html = `<p class="hint">${choosePrompt(actualMarket(view), me.money, view.round)}</p><div class="row">${skip}</div>`;
                 else {
                     const { min, max } = this.amountRange(view);
                     html = `<div class="lot">${plantHtml(this.selectedPlant)}<span>${this.selectedPlant}から</span></div>

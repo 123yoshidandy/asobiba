@@ -31,7 +31,7 @@ export default {
             case 'pass':
                 return [['#phase [data-act="pass"]', '発電所の競りです。高いと思ったら「降りる」を押してください。']];
             case 'skip':
-                return [['#phase [data-act="skip"]', '発電所を買わないときは「見送る」を押してください。']];
+                return [['#phase [data-act="skip"]', '今は発電所を買わないので、「見送る」を押してください。']];
             case 'discard':
                 return [
                     ['#phase [data-act="discard"]', '「手放す」を押してください。'],
