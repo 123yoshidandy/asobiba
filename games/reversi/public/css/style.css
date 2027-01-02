@@ -354,3 +354,9 @@ dialog h2:focus-visible { outline: none; }
     .bar:has(> #home) { flex-wrap: wrap; justify-content: flex-end; gap: 2px; height: auto; }
     .bar:has(> #home) > .icon-btn { flex: none; width: 32px; min-width: 32px; }
 }
+
+/* 幅320の縦画面：終局後の見返しは欄が狭いので、中を2段にして名前が切れないようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .players.reviewing .player { flex-wrap: wrap; align-content: center; row-gap: 0; }
+    .players.reviewing .player .name { flex-basis: 100%; text-align: center; line-height: 1.2; }
+}
