@@ -121,7 +121,11 @@ function clearOrigin() {
     challenging = null; binding = false; rivalLevel = null; fromCard = false; fromStreak = false; rivalShare = null;
 }
 
+// 画面が切り替わった時刻。直後の二度押しは、次の画面のボタンや盤に当たるので受けない
+let arrivedAt = -Infinity;
+
 function showScene(name) {
+    if (name === 'game' || $(`screen-${name}`).hidden) arrivedAt = performance.now(); // 対戦は、続けて始めても数え直す
     for (const id of ['title', 'tactics', 'league', 'card', 'stages', 'streak', 'puzzle', 'editor', 'game', 'submit']) $(`screen-${id}`).hidden = id !== name;
     if (name !== 'league') league.leave(); // 総当たりの計算は、画面を離れたら止める
     if (name !== 'card') card.leave();
@@ -1516,6 +1520,13 @@ function setup() {
         holdCommand();
         saveProgress();
     });
+
+    // 切り替わった直後の指とマウスは、画面の入口で止める（キーボードの click は detail が 0。窓は画面の外にある）
+    const holdEarlyTap = (event) => {
+        if ((event.type === 'pointerdown' || event.detail > 0) && performance.now() - arrivedAt < DOUBLE_TAP_MS && event.target.closest?.('.screen')) event.stopPropagation();
+    };
+    document.addEventListener('pointerdown', holdEarlyTap, true);
+    document.addEventListener('click', holdEarlyTap, true);
 
     // ページの拡大を止める
     preventZoom();
