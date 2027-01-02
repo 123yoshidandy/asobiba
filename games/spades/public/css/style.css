@@ -199,7 +199,7 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 @keyframes think { 50% { opacity: .2; transform: translateY(-2px); } }
 .s-score { display: flex; align-items: center; gap: 6px; height: 20px; }
 .me .s-score { gap: 10px; }
-.s-head .mate-tag { flex: none; padding: 0 4px; border-radius: 5px; background: var(--gold); color: #3a2500; font-size: 10px; font-weight: 800; line-height: 15px; }
+.s-head .mate-tag { flex: none; padding: 0 4px; border-radius: 5px; background: var(--gold); color: #3a2500; font-size: 11px; font-weight: 800; line-height: 15px; }
 .seat.mate { border-color: rgba(242, 193, 78, .55); }
 .bidtag { padding: 0 6px; border-radius: 6px; background: rgba(0, 0, 0, .25); font-size: 12px; font-weight: 800; line-height: 20px; white-space: nowrap; }
 .took { margin-left: auto; font-size: 12px; font-weight: 800; color: var(--muted); white-space: nowrap; }
@@ -467,4 +467,18 @@ dialog h2:focus-visible { outline: none; }
     .topbar:has(> #home) > .round-info { flex: 1 1 0; min-width: 80px; margin: 0; padding-left: 2px; padding-right: 2px; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
     .topbar:has(> #home) > .round-info > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
     .topbar:has(> #home) > .round-info .dir { font-size: 11px; }
+}
+
+/* 高さが特に低い横画面：左右の席を細くして、出した札が取った数に重ならないようにする */
+@media (orientation: landscape) and (max-height: 340px) {
+    .seat { width: 84px; }
+    .seat .bidtag { padding: 0 1px; font-size: 11px; letter-spacing: -.5px; }
+    .seat .took { font-size: 11px; }
+    .seat .took b { margin-left: 1px; font-size: 12px; }
+}
+
+/* 幅の狭い縦画面：左右の席を細くして、出した札が席の字に重ならないようにする */
+@media (orientation: portrait) and (max-width: 359px) {
+    .seat { width: 88px; }
+    .seat-top { left: calc(50% - 44px); }
 }
