@@ -404,8 +404,8 @@ dialog h2:focus-visible { outline: none; }
     .topbar:has(> #home) > .round-info > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 }
 
-/* 小さい横持ち（高さ340px以下）：左に相手・得点の札・自分の欄、右に市場・手札・操作の2列にする */
-@media (orientation: landscape) and (max-height: 340px) {
+/* 小さい横持ち（568x320・667x375）：左に相手・得点の札・自分の欄、右に市場・手札・操作の2列にする（市場の札がつぶれないように） */
+@media (orientation: landscape) and (max-height: 340px), (orientation: landscape) and (min-height: 341px) and (max-height: 400px) and (max-width: 700px) {
     #app { max-width: 720px; }
     #screen-game:not([hidden]) {
         display: grid;
