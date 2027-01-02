@@ -348,3 +348,8 @@ dialog h2:focus-visible { outline: none; }
 .scores .score { flex: 0 1 auto; }
 .score .tn { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .score b { flex: none; }
+
+/* 駒が小さい画面：「伏」の印を外側へ寄せて、駒の字を隠さない */
+@media (max-width: 340px), (max-height: 340px) {
+    .seat .k-mark { right: -9px; top: -2px; padding: 0 1px; line-height: 13px; }
+}
