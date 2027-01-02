@@ -590,3 +590,8 @@ dialog.sheet::backdrop { background: rgba(4, 6, 16, 0.7); }
     #topbar > .deck-info b { font-size: 13px; }
     #topbar > .spacer { display: none; }
 }
+
+/* 低い横画面：見出しやボタンに重ならないように、タイトルの絵は出さない */
+@media (orientation: landscape) and (max-height: 340px) {
+    #screen-title .title-art { display: none; }
+}
