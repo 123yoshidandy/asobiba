@@ -815,3 +815,12 @@ dialog h2:focus-visible { outline: none; }
     .me-reserved { grid-column: 1 / -1; justify-content: center; height: 42px; gap: 4px; }
     .me-reserved .card, .me-reserved .slot-empty { --mini-w: 30px; width: var(--mini-w); }
 }
+
+/* 幅 360px 以下の縦持ちと、高さ 340px 以下の横持ち：下の「結果・もう一度」は箱に収まらないので、「・」で2行に折る */
+@media (max-width: 360px) and (orientation: portrait), (orientation: landscape) and (max-height: 340px) {
+    .actions .btn[data-act="result"] { padding: 0 4px; font-size: 14px; line-height: 1.2; white-space: normal; word-break: keep-all; }
+}
+/* 幅 360px 以下の縦持ち：自分の点の行が欄の右端にかからないように、間を詰める */
+@media (max-width: 360px) and (orientation: portrait) {
+    .me-head .stats { gap: 3px; }
+}
