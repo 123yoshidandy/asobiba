@@ -599,7 +599,7 @@ export default class UI {
         this.recordLocalResult(view);
         const youWon = view.winners.includes(view.you);
         $('#result-title').textContent = youWon ? (view.winners.length > 1 ? (view.winners.length === view.players.length ? '引き分け' : '同点で勝ち') : 'あなたの勝ち')
-            : `${view.winners.map(id => escapeHtml(view.players[id].name)).join('と')}の勝ち`;
+            : `${view.winners.map(id => view.players[id].name).join('と')}の勝ち`;
         const record = this.lastRecord;
         $('#result-record').innerHTML = !record ? ''
             : record.best ? `<b class="new-best">${record.rounds}ラウンドの自己ベスト更新</b>`
