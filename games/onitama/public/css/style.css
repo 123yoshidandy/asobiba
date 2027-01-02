@@ -342,3 +342,8 @@ button.card.peeking { box-shadow: 0 0 0 3px var(--shu); }
     .bar:has(> .end-btn:not([hidden])) .btn.end-btn { height: 30px; padding: 0 5px; font-size: 12px; }
     .bar:has(> .end-btn:not([hidden])) .status { order: 1; flex: 0 0 100%; justify-content: center; line-height: 14px; white-space: nowrap; }
 }
+
+/* 幅の狭い縦画面：見出しやボタンに重ならないように、タイトルの絵は出さない */
+@media (orientation: portrait) and (max-width: 340px) {
+    #screen-title .title-art { display: none; }
+}
