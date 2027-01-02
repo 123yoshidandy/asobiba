@@ -56,7 +56,9 @@ export default class LocalGameController {
     }
 
     needsHandoff() {
-        if (this.humans < 2 || this.game.phase !== 'set' || !this.game.actors().includes(this.humanSeat)) return false;
+        if (this.humans < 2 || this.game.phase !== 'set') return false;
+        // 確かめていない（始めた直後・読み直した直後）ときは、並べ終えていても確かめる
+        if (!this.game.actors().includes(this.humanSeat) && this.confirmed !== null) return false;
         return this.confirmed !== `${this.game.round}:${this.seat}`;
     }
 
