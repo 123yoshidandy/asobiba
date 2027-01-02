@@ -52,7 +52,7 @@ export default class LocalGameController {
             : new Game(setup.players, setup.options);
         this.cancelCpu = null;
         this.seat = this.firstHumanSeat();       // 交代で遊ぶとき、いま手札を見ている席
-        this.confirmedSeat = null;               // 受け渡しを確かめた席（手札を見せてよい席）
+        this.confirmed = null;                   // 受け渡しを確かめた「局と席」（手札を見せてよい所）
         this.save();
     }
 
@@ -78,11 +78,11 @@ export default class LocalGameController {
         if (this.humans < 2) return false;
         const game = this.game;
         if (game.phase !== 'crib' && game.phase !== 'play') return false;
-        return this.viewSeat() !== this.confirmedSeat;
+        return this.confirmed !== `${game.round}:${this.viewSeat()}`;
     }
 
     confirmHandoff() {
-        this.confirmedSeat = this.viewSeat();
+        this.confirmed = `${this.game.round}:${this.viewSeat()}`;
     }
 
     getView() {
