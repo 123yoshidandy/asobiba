@@ -636,3 +636,10 @@ dialog.help[open] { gap: 10px; }
     .fortune-btn .line-icon { display: none; }
     .fortune-btn span { white-space: normal; line-height: 1.15; text-align: center; }
 }
+
+/* 幅 360px 以下の縦持ち：相手が3人並ぶと欄が狭いので、小さい鍋と余白を詰めて点と宝石が枠から出ないようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .player { gap: 2px; padding-left: 2px; padding-right: 2px; }
+    .mini-pot { width: 42px; height: 42px; }
+    .p-stats { gap: 3px; font-size: 12px; }
+}
