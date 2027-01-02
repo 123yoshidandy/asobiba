@@ -606,3 +606,10 @@ button.recommended { box-shadow: 0 0 0 2px #7fe8ff, 0 0 12px rgba(127, 232, 255,
     .t-text { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
     .t-text em { white-space: nowrap; }
 }
+
+/* 小さい画面：行動の説明と★のおまけは2行まで出す */
+@media (max-width: 360px) and (orientation: portrait), (orientation: landscape) and (min-height: 341px) and (max-height: 400px) {
+    .t-name { line-height: 15px; }
+    .t-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; line-height: 12px; }
+    .t-text em { white-space: nowrap; }
+}
