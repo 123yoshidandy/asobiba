@@ -469,3 +469,11 @@ dialog h2:focus-visible { outline: none; }
     .deck-info { gap: 3px; padding-left: 4px; padding-right: 4px; font-size: 12px; }
     .deck-info b { font-size: 14px; }
 }
+
+/* 320x568：相手の欄の名前が失点の数に押されて切れないようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .player { padding-left: 4px; padding-right: 4px; }
+    .p-head { gap: 2px; }
+    .p-head .p-name { min-width: 2.7em; }
+    .p-head .p-pts { font-size: 13px; }
+}
