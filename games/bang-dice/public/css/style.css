@@ -435,3 +435,9 @@ dialog h2:focus-visible { outline: none; }
     .ticker { left: 138px; top: -40px; width: 164px; max-height: 32px; overflow: hidden; transform: none; }
     .ticker li:not(:last-child) { display: none; }
 }
+
+/* 低い横画面：強さの名前が途中で折れないようにする */
+@media (orientation: landscape) and (max-height: 340px) {
+    #screen-title .setup-row { gap: 6px; }
+    #screen-title .segment button { min-width: 44px; padding: 0 7px; white-space: nowrap; }
+}
