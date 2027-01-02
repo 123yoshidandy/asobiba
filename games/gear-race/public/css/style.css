@@ -271,3 +271,9 @@ dialog h2:focus-visible { outline: none; }
     .topbar .icon-btn { width: 32px; padding: 0; }
     .mode-info { padding-left: 2px; padding-right: 2px; font-size: 12px; letter-spacing: 0; }
 }
+
+/* 幅 360px 以下の縦持ち：ギアのボタンの「ギア3（熱1）」が横へはみ出さないように、字と間を詰める */
+@media (max-width: 360px) and (orientation: portrait) {
+    .gears { gap: 3px; }
+    .gears .gear { font-size: 11px; letter-spacing: -.5px; padding: 0; line-height: 1.2; }
+}
