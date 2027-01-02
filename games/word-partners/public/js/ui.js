@@ -16,6 +16,7 @@ import { createSeed } from './random.js';
 import { loadJson, saveJson, notifyBrokenSave, guardStart, saveStartSettings, loadStartSettings } from './safe-storage.js';
 
 const GAME = 'word-partners';
+const TAP_GUARD_MS = 400;
 const SETTINGS_KEY = 'word-partners.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
 const MODES = [{ value: 'cpu', label: 'CPU と' }, { value: 'pair', label: '1台で2人' }];
@@ -180,7 +181,11 @@ export default class UI {
             dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
         });
         $('#hint').addEventListener('click', () => this.showHint());
-        $('#reveal').addEventListener('click', () => this.controller?.reveal?.());
+        $('#reveal').addEventListener('click', (event) => {
+            // 渡す画面が出た直後の2回目の押しで、次の人の分を見せない（キーボードは detail が 0）
+            if (event.detail > 0 && performance.now() - this.coveredAt < TAP_GUARD_MS) return;
+            this.controller?.reveal?.();
+        });
         $('#table').addEventListener('click', (event) => {
             const cell = event.target.closest('[data-cell]');
             if (!cell || cell.getAttribute('aria-disabled') === 'true') return;
@@ -337,6 +342,8 @@ export default class UI {
         if (!view) return;
         const waiting = this.controller.isOnline ? null : this.controller.waitingFor();
         const cover = waiting !== null;
+        if (cover && !this.covered) this.coveredAt = performance.now();
+        this.covered = cover;
         if (cover) document.querySelectorAll('#clue-dialog[open], #log-dialog[open]').forEach(d => d.close());
         $('#cover').hidden = !cover;
         $('#play').hidden = cover;
