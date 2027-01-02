@@ -861,11 +861,11 @@ export default class UI {
         board.addEventListener('pointerdown', event => {
             const tile = event.target.closest('.tile');
             if (!tile || this.busy || event.button > 0) return;
-            this.drag = { cell: Number(tile.dataset.cell), x: event.clientX, y: event.clientY, swiped: false };
+            this.drag = { id: event.pointerId, cell: Number(tile.dataset.cell), x: event.clientX, y: event.clientY, swiped: false };
         });
         board.addEventListener('pointermove', event => {
             const drag = this.drag;
-            if (!drag || drag.swiped || !this.metrics) return;
+            if (!drag || drag.id !== event.pointerId || drag.swiped || !this.metrics) return; // 別の指の動きは見ない
             const dx = event.clientX - drag.x;
             const dy = event.clientY - drag.y;
             if (Math.max(Math.abs(dx), Math.abs(dy)) < this.metrics.size * 0.3) return;
@@ -875,12 +875,13 @@ export default class UI {
             this.setSelected(null);
             this.trySwap(drag.cell, to);
         });
-        board.addEventListener('pointerup', () => {
+        board.addEventListener('pointerup', event => {
             const drag = this.drag;
+            if (drag?.id !== event.pointerId) return;
             this.drag = null;
-            if (drag && !drag.swiped) this.onTap(drag.cell);
+            if (!drag.swiped) this.onTap(drag.cell);
         });
-        board.addEventListener('pointercancel', () => { this.drag = null; });
+        board.addEventListener('pointercancel', event => { if (this.drag?.id === event.pointerId) this.drag = null; });
         // キーボード（Enter・Space）は click で来る
         board.addEventListener('click', event => {
             const tile = event.target.closest('.tile');
@@ -909,15 +910,17 @@ export default class UI {
             this.showTitle();
         });
 
-        // 別のタブを見ている間は、時間を止める
-        document.addEventListener('visibilitychange', () => {
-            if (document.hidden) {
-                this.persist();
-                this.stopTimer();
-            } else if (!els.game.hidden && this.timerArmed && this.game && !this.game.over) {
-                this.startTimer();
-            }
-        });
+        // 別のタブを見ている間と、画面が見えたまま操作がほかへ移った間は、時間を止める
+        const away = () => {
+            this.persist();
+            this.stopTimer();
+        };
+        const back = () => {
+            if (!els.game.hidden && this.timerArmed && this.game && !this.game.over) this.startTimer();
+        };
+        document.addEventListener('visibilitychange', () => (document.hidden ? away() : back()));
+        window.addEventListener('blur', away);
+        window.addEventListener('focus', back);
         window.addEventListener('pagehide', () => this.persist());
     }
 }
