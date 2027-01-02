@@ -25,6 +25,8 @@ mountLevelNote(globalThis.document?.querySelector?.('#cpu-level'));
 const SETTINGS_KEY = 'color-towers.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
 const RESULT_DELAY_MS = 1100;
+// 駒を動かしたマスの、二度押しの2回目を受け付けない時間（2人で1台だと、同じマスが相手の押し出しになる）
+const TAP_GUARD_MS = 400;
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
@@ -242,7 +244,7 @@ class UI {
         });
         $('#board').addEventListener('click', (event) => {
             const target = event.target.closest('[data-act]');
-            if (target) this.onBoard(target.dataset);
+            if (target) this.onBoard(target.dataset, event.detail);
         });
     }
 
@@ -253,13 +255,16 @@ class UI {
         return !!v && !v.over && v.myTurn;
     }
 
-    onBoard(data) {
+    // detail は click の回数（読み上げ・キーボードの操作は 0）
+    onBoard(data, detail = 0) {
         if (!this.myTurn() || this.review.apply(this.view).ply !== this.view.ply) return;
+        if (detail > 0 && this.placed?.pt === data.pt && performance.now() < this.placed.until) return;
         const result = Board.onTap(this.view, this.pick, data);
         if (!result) return;
         if (result.command) {
             this.hint = null;
             this.pick = null;
+            this.placed = data.pt === undefined ? null : { pt: data.pt, until: performance.now() + TAP_GUARD_MS };
             this.controller?.send(result.command);
             return;
         }
