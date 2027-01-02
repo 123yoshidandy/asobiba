@@ -676,3 +676,8 @@ dialog [tabindex="-1"]:focus { outline: none; }
 @media (orientation: portrait) and (max-height: 640px) {
     .map { min-height: 0; }
 }
+
+/* 幅の狭い縦画面：直近の記録が拡大のボタンの下に入らないように、ボタンの上に出す */
+@media (orientation: portrait) and (max-width: 340px) {
+    .tickers { bottom: 54px; max-width: calc(100% - 12px); }
+}
