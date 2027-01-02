@@ -324,3 +324,15 @@ dialog .buttons { flex: none; display: flex; justify-content: center; gap: 12px;
 @media (orientation: landscape) and (max-height: 340px) {
     .toast { top: 4px; bottom: auto; left: 35%; max-width: 54vw; }
 }
+
+/* 幅も高さも小さい横画面：縦積みだと盤と手元が重なるので、左右に分ける */
+@media (orientation: landscape) and (max-height: 340px) and (max-width: 599px) {
+    .main-area { flex-direction: row; }
+    .table-side { flex: 1.4; min-width: 0; }
+    .me-side { flex: 1; min-width: 0; justify-content: center; }
+    .me { padding: 6px 2px; }
+    .me-dice { flex-wrap: wrap; gap: 4px; }
+    .seats { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 3px; }
+    .seat { padding: 3px 3px 4px; }
+    .seat-head .name { font-size: 11px; }
+}
