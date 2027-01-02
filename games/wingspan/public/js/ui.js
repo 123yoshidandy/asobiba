@@ -26,6 +26,7 @@ import { cpuLevelSetting, mountLevelNote } from './cpu-levels.js';
 mountLevelNote(globalThis.document?.querySelector?.('#level'));
 
 const $ = (id) => document.getElementById(id);
+const TAP_GUARD_MS = 400;
 const SETTINGS_KEY = 'wingspan.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
@@ -1000,6 +1001,9 @@ export default class UI {
         const d = this.myDecision();
         if (d?.kind !== 'food') return;
         const die = Number(b.dataset.die);
+        // 取ると次のダイスが詰まるので、素早い二度押しの2回目は受けない
+        if (e.detail > 0 && this.dieTap?.die === die && performance.now() < this.dieTap.until) return;
+        this.dieTap = { die, until: performance.now() + TAP_GUARD_MS };
         const face = this.view.feeder[die];
         if (face === 'invseed') {
             const only = d.only?.filter(f => f === 'inv' || f === 'seed');
