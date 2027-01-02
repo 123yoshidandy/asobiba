@@ -334,7 +334,7 @@ function measureHidden({ width, height, pageScrolls = false }) {
         return style.backgroundImage !== 'none' || (color.length >= 3 && (color[3] ?? 1) >= 0.5);
     };
     const WINDOWS = 'dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"], [popover], [id*="overlay"], [class*="overlay"], #result, [data-result-guard]';
-    const NOTICES = '[id*="toast"], [class*="toast"], [class*="callout"], [class*="banner"], [role="status"], [role="alert"], [aria-live]';
+    const NOTICES = '[id*="toast"], [class*="toast"], [class*="callout"], [class*="banner"], [role="status"], [role="alert"], [aria-live], .round-recap, .fs-card';
     const facts = (cover, el) => {
         const outer = (selector) => {
             const found = cover.closest(selector);

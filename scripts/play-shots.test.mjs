@@ -429,3 +429,12 @@ test('隠れて読めない文は、点の半分以上が覆われたものだ�
     assert.deepEqual(describeProblems({ scrollWidth: 320, buttons: [], texts: [], hidden: [item('金を選ぶ', [cover()])] }, { width: 320, height: 568 }),
         ['文が隠れて読めない：#guide「金を選ぶ」']);
 });
+
+test('一時的な手のまとめと、閉じられるはじめの案内は、隠れた文の知らせに数えない', async () => {
+    const { readFileSync } = await import('node:fs');
+    const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
+    const notices = read('./play-shots.mjs').match(/const NOTICES = '(.*)';/)[1].split(', ');
+    assert.ok(notices.includes('.round-recap') && notices.includes('.fs-card'));
+    assert.match(read('../packages/ui-parts/src/round-recap.js'), /className = 'round-recap'/);
+    assert.match(read('../packages/ui-parts/src/first-steps.js'), /className = 'fs-card'/);
+});
