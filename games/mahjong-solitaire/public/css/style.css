@@ -392,3 +392,8 @@ dialog h2:focus-visible { outline: none; }
     .topbar .icon-btn { width: 32px; padding: 0; }
     .info .mode-label { white-space: normal; text-align: center; line-height: 1.15; }
 }
+
+/* 低い横画面：見出しが右の欄に重ならないように小さくする */
+@media (orientation: landscape) and (max-height: 340px) {
+    #screen-title h1.logo { font-size: 18px; letter-spacing: 0; padding-left: 0; }
+}
