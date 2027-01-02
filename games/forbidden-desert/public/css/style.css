@@ -518,3 +518,9 @@ a.link { display: inline-flex; align-items: center; }
     .pick-banner .btn.tiny { min-height: 44px; }
     body:has(#pick-banner:not([hidden])) .toast { bottom: 150px !important; }
 }
+
+/* 小さい画面：駒のいるタイルは、名前が駒の下に隠れないように上へ詰める */
+@media (max-width: 340px), (max-height: 340px) {
+    .face:has(~ .pawns .pawn) { justify-content: flex-start; gap: 0; }
+    .tile .pawns { right: 2px; bottom: 2px; }
+}
