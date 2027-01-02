@@ -631,3 +631,10 @@ dialog h2 { margin: 0; font-size: 18px; color: var(--brass); outline: none; disp
     .hand .card { height: 42px; padding: 1px 3px; }
     .hand .card-title { white-space: normal; font-size: 11px; letter-spacing: -.3px; line-height: 12px; }
 }
+
+/* 小さい画面：手札の都市名と産業名は2行まで出す */
+@media (max-width: 360px) and (orientation: portrait), (orientation: landscape) and (min-height: 341px) and (max-height: 400px) {
+    .hand .card { padding: 0 2px; }
+    .hand .card-sub { line-height: 11px; }
+    .hand .card-title { white-space: normal; font-size: 11px; letter-spacing: -.5px; line-height: 11px; }
+}
