@@ -19,6 +19,7 @@ export default class OnlinePredictor {
         this.dir = 0;
         this.view = null;
         this.state = null;
+        this.lost = false; // 切れていて、向きがサーバーに届いていないかもしれない
         this.sync();
     }
 
@@ -39,9 +40,17 @@ export default class OnlinePredictor {
         this.state = fromView(view);
         if (this.dir) applyCommand(this.state, { type: 'move', seat: this.seat, dir: this.dir });
         this.advance();
+        this.resendDir();
+    }
+
+    // 切れている間に指を離すと、サーバーでは歩き続けるので、戻ったら今の向きを送り直す
+    resendDir() {
+        if (!this.lost || this.controller.net?.isReady?.() === false || this.state?.phase !== 'play' || this.seat === null) return;
+        this.lost = !this.controller.net?.send('command', { command: { type: 'move', dir: this.dir } });
     }
 
     advance(emit) {
+        if (this.controller.net?.isReady?.() === false) this.lost = true;
         if (!this.state) return;
         const target = Math.min(this.clock().frame, this.view.snap.frame + MAX_AHEAD);
         advanceTo(this.state, target, emit);
@@ -51,6 +60,6 @@ export default class OnlinePredictor {
         if (command.type === 'move') this.dir = command.dir;
         if (!this.state || this.state.phase !== 'play') return;
         applyCommand(this.state, { ...command, seat: this.seat });
-        this.controller.net?.send('command', { command });
+        if (this.controller.net?.send('command', { command }) === false) this.lost = true;
     }
 }
