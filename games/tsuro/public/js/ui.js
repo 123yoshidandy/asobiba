@@ -703,7 +703,7 @@ export default class UI {
             const outEvent = v.events.find(e => e.type === 'play' && e.moves.some(m => m.seat === p.id && m.out));
             const how = outEvent ? `手目：${this.outReason(v, outEvent, p.id)}` : `手目に${p.out === 'edge' ? '盤の外へ' : '衝突'}`;
             const note = won ? (v.winners.length > 1 ? (v.winners.length === v.players.length ? '引き分け' : '同点で1位') : '勝ち') : `${p.outTurn}${how}`;
-            return `<li class="${won ? 'win' : ''}">${dotHtml(p.id)}<span class="name">${escapeHtml(p.name)}</span><span class="note">${note}</span></li>`;
+            return `<li class="${won ? 'win' : ''}">${dotHtml(p.id)}<span class="name">${escapeHtml(p.name)}</span><span class="note">${escapeHtml(note)}</span></li>`;
         }).join('');
         $('#result').showModal();
     }
