@@ -492,3 +492,9 @@ dialog h2:focus-visible { outline: none; }
     .topbar:has(> #home) > .icon-btn { flex: none; width: 32px; min-width: 32px; }
     .topbar:has(> #home) > .mode-info { flex: 1 1 0; min-width: 0; height: auto; margin: 0; padding-left: 2px; padding-right: 2px; overflow: hidden; font-size: 12px; display: flex; flex-wrap: wrap; align-items: center; align-content: center; justify-content: center; column-gap: 4px; row-gap: 0; line-height: 1.15; white-space: normal; text-overflow: clip; text-align: center; }
 }
+
+/* 高さ 340px 以下の横持ち（568x320）：値が「ー」の札は能力値の5列が右へ出るので、手札の能力値の字を詰める */
+@media (orientation: landscape) and (max-height: 340px) {
+    .hand .card .k-points i { letter-spacing: -1px; }
+    .hand .card .k-points b { font-size: 13px; letter-spacing: -1px; }
+}
