@@ -163,3 +163,11 @@ dialog .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 
     .topbar:has(> #home) > .icon-btn { flex: none; width: 32px; min-width: 32px; }
     .topbar:has(> #home) > .mode-info { flex: 1 1 0; min-width: 0; height: auto; margin: 0; padding-left: 2px; padding-right: 2px; overflow: hidden; font-size: 12px; display: flex; flex-wrap: wrap; align-items: center; align-content: center; justify-content: center; column-gap: 4px; row-gap: 0; line-height: 1.15; white-space: normal; text-overflow: clip; text-align: center; }
 }
+
+/* 低い画面（札が小さい）：点の付く札は、数字・マーク・点が札の上下にはみ出さないように詰める */
+@media (max-height: 700px) and (orientation: portrait), (orientation: landscape) and (max-height: 500px) {
+    .card:has(.pt) { gap: 0; padding: 0; }
+    .card .pt { line-height: 1; }
+    .trick .card:has(.pt) .big { font-size: 20px; }
+    .trick .card:has(.pt) .suit { font-size: 18px; }
+}
