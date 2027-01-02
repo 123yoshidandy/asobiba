@@ -629,3 +629,8 @@ ul.plain { margin: 0; padding-left: 4px; list-style: none; font-size: 13px; line
 @media (max-width: 360px) and (orientation: portrait), (orientation: landscape) and (min-height: 341px) and (max-height: 400px) {
     .conflict .crw { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; font-size: 11px; line-height: 12px; }
 }
+
+/* 小さい画面：置いた駒や支配の旗がある場所は下に余白を足して、効果の字に重ならないようにする */
+@media (max-width: 340px), (max-height: 340px) {
+    .sp:has(> .sp-occ:not(:empty)) { padding-bottom: 15px; }
+}
