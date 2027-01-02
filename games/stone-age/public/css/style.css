@@ -483,7 +483,7 @@ dialog h2:focus-visible { outline: none; }
 }
 
 /* 低い横持ち（667x375）：盤を左に、人の欄と操作を右に置いて、場所の名前が隠れないようにする */
-@media (orientation: landscape) and (min-height: 341px) and (max-height: 400px) and (max-width: 700px) {
+@media (orientation: landscape) and (max-height: 400px) and (max-width: 700px) {
     #app:has(> #screen-game:not([hidden])) { max-width: 700px; }
     #screen-game:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) 280px; grid-template-rows: auto auto auto minmax(0, 1fr); gap: 3px 8px; }
     #screen-game > .bar { grid-area: 1 / 1 / 2 / -1; }
@@ -551,3 +551,11 @@ dialog h2:focus-visible { outline: none; }
 /* 字を大きくしたとき：番の表示を次の段に回して切らない */
 .bar { height: auto; min-height: 36px; }
 .status { flex-wrap: wrap; align-content: center; column-gap: 4px; line-height: 1.15; }
+
+/* 568x320：列が狭く「粘土採り場」が切れるので、右の欄を少し細くして、採集の場所の間隔と字間を詰める */
+@media (orientation: landscape) and (max-height: 340px) and (max-width: 700px) {
+    #screen-game:not([hidden]) { grid-template-columns: minmax(0, 1fr) 268px; }
+    .r-gather { gap: 2px; }
+    .tile.gather { padding-left: 0; padding-right: 0; }
+    .tile.gather .tile-name { letter-spacing: -1px; }
+}
