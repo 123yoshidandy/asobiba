@@ -403,7 +403,8 @@ export default class UI {
             if (!pointers.has(e.pointerId)) return;
             const wasTap = start?.tap && pointers.size === 1;
             pointers.delete(e.pointerId);
-            if (wasTap) this.tapBoard(e.clientX, e.clientY);
+            // 指を取り上げられたときは、押したことにしない
+            if (wasTap && e.type !== 'pointercancel') this.tapBoard(e.clientX, e.clientY);
             if (pointers.size === 0) start = null;
             else if (pointers.size === 1) {
                 const [p] = [...pointers.values()];
