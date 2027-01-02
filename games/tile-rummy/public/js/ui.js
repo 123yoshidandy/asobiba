@@ -681,7 +681,7 @@ export default class UI {
                 text = `${this.picked.length}枚を選びました。組を押すと足せます`;
                 cls = '';
             } else if (v.lastMove && v.lastMove.seat !== v.you) {
-                text = `${this.moveText(v.lastMove)}。あなたの番です`;
+                text = `${escapeHtml(this.moveText(v.lastMove))}。あなたの番です`;
             } else text = 'タイルを選んで、場の組に足すか「新しい組」へ。出せなければ引きます';
             html = `${label(text, cls)}<div class="act-buttons">
                 <button class="btn secondary" data-act="draw" ${changed ? 'disabled' : ''}>${v.stockCount > 0 ? '山から引く' : 'パス'}</button>
