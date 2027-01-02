@@ -19,6 +19,7 @@ import { cpuLevelSetting, mountLevelNote } from './cpu-levels.js';
 
 mountLevelNote(globalThis.document?.querySelector?.('#cpu-level'));
 
+const TAP_GUARD_MS = 400;
 const SETTINGS_KEY = 'machi-koro.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
@@ -289,12 +290,15 @@ export default class UI {
             const button = event.target.closest('button[data-act]');
             if (!button || button.disabled) return;
             if (button.dataset.act === 'hint') return this.showHint();
+            // 振ったあとの「このまま」などの場所に次のボタンが出るので、2回目の押しは捨てる（キーボードは detail が 0）
+            if (event.detail > 0 && performance.now() - this.sentAt < TAP_GUARD_MS) return;
             this.act(button.dataset.act);
         });
     }
 
     send(command) {
         this.hint = null;
+        this.sentAt = performance.now();
         this.controller?.send(command);
     }
 
