@@ -214,12 +214,13 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
 
     if (!readOnly) {
         field.addEventListener('pointerdown', (event) => {
-            if (decoration.solved || event.button > 0) return;
+            if (decoration.solved || event.button > 0 || down) return; // 2本目の指は数えない
             event.preventDefault();
-            down = { cell: cellOf(event), x: event.clientX, y: event.clientY };
+            down = { id: event.pointerId, cell: cellOf(event), x: event.clientX, y: event.clientY };
             try { field.setPointerCapture(event.pointerId); } catch { /* 取れなくても、押した位置は分かる */ }
         });
         field.addEventListener('pointerup', (event) => {
+            if (down?.id !== event.pointerId) return;
             const start = down;
             down = null;
             if (decoration.solved || !start || start.cell < 0) return;
@@ -229,7 +230,9 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             else if (Math.hypot(dx, dy) < TAP_DISTANCE) press(start.cell);
             else swipe(start.cell, dx, dy);
         });
-        field.addEventListener('pointercancel', () => { down = null; });
+        for (const type of ['pointercancel', 'lostpointercapture']) {
+            field.addEventListener(type, (event) => { if (down?.id === event.pointerId) down = null; });
+        }
     }
 
     paint();
