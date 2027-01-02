@@ -12,6 +12,8 @@ import { LOCKED_TEXT, leagueRowHtml, leagueIntroHtml, leagueReadyHtml, leagueOve
 
 const GUARD_MS = 450; // ui.js と同じ。替わった直後のボタンは、押し直しを受けない
 const $ = (id) => document.getElementById(id);
+// 判定の文には相手の名前が入る
+const escapeText = (text) => text.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 
 export default class LeagueScreen {
     constructor(ui) {
@@ -175,7 +177,7 @@ export default class LeagueScreen {
         ui.openSheet({
             kind: 'result',
             title: run?.phase === 'clear' ? 'リーグ制覇！' : title,
-            html: `<p class="sheet-text">${END_REASONS[v.result.reason]}（${v.round}ターン）</p>${judgeText(v) ? `<p class="sheet-text">${judgeText(v).replace(/[&<>]/g, '')}</p>` : ''}${lines.map(line => `<p class="sheet-text">${line}</p>`).join('')}${lost ? turningBox : ''}${rows}`,
+            html: `<p class="sheet-text">${END_REASONS[v.result.reason]}（${v.round}ターン）</p>${judgeText(v) ? `<p class="sheet-text">${escapeText(judgeText(v))}</p>` : ''}${lines.map(line => `<p class="sheet-text">${line}</p>`).join('')}${lost ? turningBox : ''}${rows}`,
             items: [
                 ...(run?.phase === 'over' ? [
                     { label: 'もう一度挑む', primary: true, run: () => { this.show(); if (this.run?.phase === 'over') this.start(); } },
