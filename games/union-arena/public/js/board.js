@@ -207,7 +207,7 @@ function lineHtml(ctx, seat, zone, targets) {
         ].join(' ');
         return cardHtml(cards[card.id], { card, bp: cards[card.id].type === 'character' ? bpOf({ cards, players: view.players }, card) : undefined, cls, tag: 'button', attrs: `data-uid="${card.uid}"` });
     });
-    return `<div class="line ${zone}" aria-label="${seat === view.you ? 'あなた' : '相手'}の${ZONE_NAMES[zone]}ライン">${slots.join('')}</div>`;
+    return `<div class="line ${zone}" aria-label="${view.you === null ? escapeHtml(view.names[seat]) : seat === view.you ? 'あなた' : '相手'}の${ZONE_NAMES[zone]}ライン">${slots.join('')}</div>`;
 }
 
 function bandHtml({ view, cards }) {
