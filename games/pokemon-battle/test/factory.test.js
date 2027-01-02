@@ -142,3 +142,32 @@ describe('節目と、いちばん続いた挑戦', () => {
         expect(milestoneText(7)).toBe('節目 ◆4連勝　◆7連勝　◇14連勝');
     });
 });
+
+describe('借りる途中の選びの保存', () => {
+    const store = (value) => {
+        const data = new Map([[F.RUN_KEY, JSON.stringify(value)]]);
+        globalThis.localStorage = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, String(v)), removeItem: (k) => data.delete(k) };
+    };
+
+    it('選びのない古い保存は、そのまま読む', () => {
+        store(F.newRun(3));
+        expect(F.loadRun()).toEqual(F.newRun(3));
+    });
+
+    it('戻ると続きから選べて、借りたあとは残さない', () => {
+        store(F.newRun(3));
+        F.saveRun({ ...F.loadRun(), picks: [5, 0, 11] });
+        const run = F.loadRun();
+        expect(run.picks).toEqual([5, 0, 11]);
+        const done = F.draft(run, [...run.picks, 1, 2, 3]);
+        expect(done.phase).toBe('ready');
+        expect('picks' in done).toBe(false);
+    });
+
+    it('こわれた選びは捨てて、挑戦は残す', () => {
+        for (const picks of ['0', null, [0, 0], [12], [-1], [1.5], [0, 1, 2, 3, 4, 5, 6]]) {
+            store({ ...F.newRun(3), picks });
+            expect(F.loadRun()).toEqual(F.newRun(3));
+        }
+    });
+});

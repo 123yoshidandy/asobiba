@@ -1,7 +1,7 @@
 /**
  * バトルファクトリー：借りた6匹で連勝を目指す。勝つと、倒した相手の1匹と入れ替えられる
  * 候補・相手は、挑戦のシードと何戦目かだけで決まる（Math.random は使わない）。対戦は普通の版3の対戦
- * 挑戦の状態 { v, seed, phase, streak, team, battle }
+ * 挑戦の状態 { v, seed, phase, streak, team, battle, picks? }（picks は借りる途中の選び。候補の番号を押した順に持つ。ないものは選びなし）
  *   phase：draft（借りる）→ ready（次の相手）→ battle（対戦中。記録を battle に持つ）→ swap（入れ替え）→ ready … 負けたら over
  * 進める関数は新しい状態を返し、その段階でできないときは null（二度押しで2回進まない）
  */
@@ -95,7 +95,8 @@ export function draft(run, picks) {
     if (run?.phase !== 'draft') return null;
     const list = candidates(run.seed);
     if (picks.length !== TEAM_SIZE || new Set(picks).size !== TEAM_SIZE || !picks.every(i => list[i])) return null;
-    return { ...run, phase: 'ready', team: fitItems(picks.map(i => list[i])) };
+    const { picks: _, ...rest } = run;
+    return { ...rest, phase: 'ready', team: fitItems(picks.map(i => list[i])) };
 }
 
 // 次の対戦を始める形（コントローラーに渡す）
@@ -160,12 +161,19 @@ export function reorder(run, a, b) {
     return { ...run, team: swapOrder(run.team, a, b) };
 }
 
-// 保存した状態を確かめる。壊れていれば null
+const validPicks = (picks) => Array.isArray(picks) && picks.length <= TEAM_SIZE && new Set(picks).size === picks.length
+    && picks.every(i => Number.isInteger(i) && i >= 0 && i < CANDIDATES);
+
+// 保存した状態を確かめる。壊れていれば null（選びかけだけが壊れていれば、その選びを捨てる）
 export function checkRun(saved) {
     if (saved?.v !== 1 || !Number.isInteger(saved.seed) || !Number.isInteger(saved.streak) || saved.streak < 0) return null;
     if (!['draft', 'ready', 'battle', 'swap', 'over'].includes(saved.phase)) return null;
     if (saved.phase !== 'draft' && !normalizeTeam(saved.team?.map?.(m => ({ ...m, rules: rules() })), RULES_VERSION)) return null;
     if (saved.phase === 'battle' && !(Array.isArray(saved.battle?.commands) && saved.battle.options?.factory === saved.streak + 1)) return null;
+    if ('picks' in saved && !(saved.phase === 'draft' && validPicks(saved.picks))) {
+        const { picks: _, ...rest } = saved;
+        return rest;
+    }
     return saved;
 }
 

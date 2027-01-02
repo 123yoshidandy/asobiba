@@ -577,6 +577,7 @@ export default class UI {
                 const i = Number(pick);
                 if (this.picks.includes(i)) this.picks = this.picks.filter(x => x !== i);
                 else if (this.picks.length < TEAM_SIZE) this.picks = [...this.picks, i];
+                this.keepRun({ ...this.run, picks: this.picks }); // ほかのタブの分は、押した直後の staleRun で読み直してある
             } else if (own !== undefined) {
                 // 自分の側を変えると、選べない相手の選びは外す
                 this.trade = { own: this.trade.own === Number(own) ? null : Number(own), foe: null };
@@ -613,7 +614,7 @@ export default class UI {
         this.runSeen = JSON.stringify(this.run);
         // 対戦の途中なら、そのまま続きの盤に戻る（選び直しや、やり直しはできない）
         if (this.run?.phase === 'battle') return this.startFactoryBattle({ ...this.run.battle });
-        this.picks = [];
+        this.picks = this.run?.picks ?? []; // 借りる途中でホームに戻っても、続きから選ぶ
         this.trade = { own: null, foe: null };
         this.moving = null;
         this.showScreen('factory');
@@ -2189,6 +2190,7 @@ export default class UI {
     // ---- シート ----
 
     openSheet({ kind, title, html, items = [] }) {
+        const redraw = this.sheetKind === kind; // 同じ窓の描き直し（閉じると null になる）
         this.sheetKind = kind;
         this.autoTimer?.();
         $('sheet-title').textContent = title;
@@ -2199,6 +2201,7 @@ export default class UI {
         this.sheetHandlers = items.map(item => item.run);
         $('sheet-buttons').innerHTML = items.map((item, i) => `<button type="button" class="btn ${item.primary ? 'primary' : 'secondary'}" data-i="${i}"${item.id ? ` id="${item.id}"` : ''}>${item.label}</button>`).join('');
         $('overlay').hidden = false;
+        if (!redraw) $('sheet-body').scrollTop = 0; // 前の窓の位置を残さない（隠れている間は効かないので、出してから）
     }
 
     closeSheet() {
