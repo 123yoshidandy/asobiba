@@ -490,6 +490,14 @@ function dexName() {
     return name;
 }
 
+// 開いている途中で窓を閉じたら、あとから届いた返事は捨てる（始めた別の対局を、共有図鑑に切り替えない）
+let dexTicket = 0;
+
+function closeDexModal() {
+    dexTicket++;
+    $('dex-modal').classList.add('hidden');
+}
+
 function openDexModal() {
     $('dex-name').value = currentUser();
     dexStatus('');
@@ -504,11 +512,14 @@ async function openDex() {
     }
     music.play('select');
     dexStatus('開いています…');
+    const ticket = ++dexTicket;
     try {
         const view = await dexApi.get();
+        if (ticket !== dexTicket) return;
         $('dex-modal').classList.add('hidden');
         beginShared(view);
     } catch (error) {
+        if (ticket !== dexTicket) return;
         music.play('error');
         dexStatus(`開けませんでした：${error.message}`);
     }
@@ -640,10 +651,10 @@ function setupShared() {
     });
     $('close-dex').addEventListener('click', () => {
         music.play('cancel');
-        $('dex-modal').classList.add('hidden');
+        closeDexModal();
     });
     $('dex-modal').addEventListener('click', event => {
-        if (event.target === $('dex-modal')) $('dex-modal').classList.add('hidden');
+        if (event.target === $('dex-modal')) closeDexModal();
     });
     $('dex-open-form').addEventListener('submit', event => {
         event.preventDefault();
