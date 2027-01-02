@@ -298,7 +298,7 @@ function handleBodyTouchEnd(e) {
 function handleCellTouchStart(e) {
     const cell = e.currentTarget;
     const placed = gameState.board[parseInt(cell.dataset.row)][parseInt(cell.dataset.col)];
-    if (placed === null) return;
+    if (placed === null || gameState.solved) return;
 
     const touch = e.touches[0];
     touchState.boardPickIndex = placed.blockIndex;

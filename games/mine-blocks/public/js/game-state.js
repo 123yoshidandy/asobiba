@@ -15,6 +15,7 @@ const gameState = {
     notPlaceableCells: [], // 配置不可能なセル
     solution: null, // 想定解
     seed: null, // パズル生成に使ったシード
+    solved: false, // 解けた（次の問題を出すまで、置いたピースは外さない）
     startTime: null // 問題を出した時刻（エンドレスのクリア時間は、クリアした時刻との差で出す）
 };
 

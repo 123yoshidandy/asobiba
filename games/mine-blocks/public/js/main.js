@@ -12,6 +12,7 @@ function generateGame(seed) {
 
     // シードを設定（同じシードなら同じパズルになる）
     gameState.seed = seed;
+    gameState.solved = false;
     setSeed(seed);
 
     // ブロックと想定解（配置不可能なセルを含む）を生成

@@ -57,6 +57,8 @@ function exitChallenge() {
 
 // 1問解いたときの処理：持ち時間を加算して次の問題へ進む
 function onChallengePuzzleSolved() {
+    // 時間切れのあとに、なぞりかけのピースを離して解けた分は数えない
+    if (challengeState.intervalId === null) return;
     challengeState.solved++;
     challengeState.deadline += CHALLENGE_TIME_BONUS * 1000;
 

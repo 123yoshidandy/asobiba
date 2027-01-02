@@ -211,6 +211,8 @@ function placeBlock(startRow, startCol, block) {
 
 // 配置済みのブロックを盤面から外し、置き場に戻す
 function removeBlock(blockIndex, { quiet = false } = {}) {
+    // 解けた直後（クリアの演出の間）の押し直しは受け付けない（二度押しで外れて、解いた問題が続きからに残る）
+    if (gameState.solved) return;
     // 動かすピースやふさいでいるピースを外したときは、おすすめを出し直す（それ以外を外したら消す）
     const hint = assistHint;
     const keepHint = hint !== null && (hint.blockIndex === blockIndex || hint.blocking.includes(blockIndex));
@@ -387,6 +389,8 @@ function checkBoardCompletion() {
             onChallengePuzzleSolved();
             return;
         }
+
+        gameState.solved = true;
 
         // 解けた問題は続きからに残さない
         clearSavedProgress();
