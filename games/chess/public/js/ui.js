@@ -34,6 +34,7 @@ import { showRecordCopy } from './record-copy.js';
 mountLevelNote(globalThis.document?.querySelector?.('#cpu-level'));
 
 const GAME = 'chess';
+const TAP_GUARD_MS = 400;
 const SETTINGS_KEY = 'chess.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
 const RESULT_DELAY_MS = 900;
@@ -394,7 +395,9 @@ export default class UI {
             const button = event.target.closest('button[data-drop]');
             if (button) this.onPocket(Number(button.dataset.seat), button.dataset.drop);
         });
-        $('#handoff-ok').addEventListener('click', () => {
+        $('#handoff-ok').addEventListener('click', (event) => {
+            // 指した直後の2回目の押しで、相手の盤を見せない（キーボードは detail が 0）
+            if (event.detail > 0 && performance.now() - this.coveredAt < TAP_GUARD_MS) return;
             $('#handoff').close();
             this.handoffSeat = this.view?.you ?? null;
             this.render();
@@ -864,6 +867,7 @@ export default class UI {
             $('#draw-offer').close();
             $('#handoff-text').textContent = `${COLOR_NAME[view.you]}の番です。端末を渡してから、押してください。`;
             $('#handoff').showModal();
+            this.coveredAt = performance.now();
         } else if (!cover && $('#handoff').open) {
             $('#handoff').close();
         }
