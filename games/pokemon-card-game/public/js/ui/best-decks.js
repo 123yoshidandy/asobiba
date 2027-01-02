@@ -94,10 +94,11 @@ const $ = id => document.getElementById(id);
 
 export default class BestDecksScreen {
     // store：createDeckStore() / handlers：show(scene) / onBack() / onUse(deckId, name) / toast(message)
-    constructor(store, handlers, { fetchData = () => fetch(DATA_URL, { cache: 'no-cache' }).then(response => (response.ok ? response.json() : null)) } = {}) {
+    constructor(store, handlers, { fetchData = () => fetch(DATA_URL, { cache: 'no-cache' }).then(response => (response.ok ? response.json() : null)), timeoutMs = 15000 } = {}) {
         this.store = store;
         this.handlers = handlers;
         this.fetchData = fetchData;
+        this.timeoutMs = timeoutMs;
         this.data = null;
         this.decks = [];
         $('best-back').addEventListener('click', () => this.handlers.onBack());
@@ -118,11 +119,16 @@ export default class BestDecksScreen {
             $('best-date').textContent = '';
             $('best-list').innerHTML = '<li class="best-empty note">読み込んでいます…</li>';
         }
+        // 返事が来ないままにしない（打ち切ったら、開き直すと読み直す）
+        let timer;
+        const timeout = new Promise((resolve, reject) => { timer = setTimeout(reject, this.timeoutMs); });
         try {
-            const data = await this.fetchData();
+            const data = await Promise.race([this.fetchData(), timeout]);
             if (data) this.data = data;
         } catch {
             // つながらないときは、前に読んだ結果（なければ、読めなかった知らせ）
+        } finally {
+            clearTimeout(timer);
         }
         this.render();
     }
