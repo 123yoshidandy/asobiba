@@ -360,7 +360,7 @@ dialog h2:focus-visible { outline: none; }
 .score-note { margin: 4px 0 0; font-size: 11px; color: var(--muted); }
 
 /* 背の低い横持ち：左に相手、右に競りの場・自分・操作を並べる */
-@media (orientation: landscape) and (max-height: 340px) {
+@media (orientation: landscape) and (max-height: 340px), (orientation: landscape) and (max-height: 400px) and (max-width: 700px) {
     #app { max-width: 720px; }
     #screen-game:not([hidden]) {
         display: grid;
