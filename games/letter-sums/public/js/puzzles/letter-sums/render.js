@@ -24,7 +24,14 @@ const CSS = `
 .ls01-table button.on { color: var(--cell-bg); background: var(--accent); border-radius: 50%; border: 2px solid var(--ink); font-size: calc(var(--cell) * .6); }
 .ls01-table button.given { background: var(--ink-soft); border-radius: 50%; }
 .ls01-table button.recommended { border: 3px solid var(--hint); background: var(--hint-fill); color: var(--ink); }
+/* 低い横画面：筆算の右に表を置き、マスは押せる大きさにして、表だけを縦に送る（数字の見出しは残す） */
+.ls01.side { flex-direction: row; gap: 14px; }
+.ls01.side .ls01-table { max-height: 100%; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; align-content: start; }
+.ls01.side .ls01-table .h { position: sticky; top: 0; z-index: 1; background: var(--paper); }
+.ls01.side .ls01-table button { touch-action: pan-y; scroll-margin-top: 20px; }
 `;
+
+const SIDE_CELL = 30;   // 低い横画面の表のマス（px）
 
 export function render(container, puzzle, initial, { onInput = () => {}, readOnly = false } = {}) {
     injectStyle('letter-sums', CSS);
@@ -83,9 +90,18 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     const stopObserving = observeSize(container, ({ width: w, height: h }) => {
         const rows = words.length;
         const tableRows = readOnly ? 0 : glyphs.length;
-        const sumPx = Math.max(14, Math.floor(Math.min((w - 4) / (width + 1.4), readOnly ? (h - 8) / (rows + 0.3) : h * 0.3 / rows, 34)));
+        const side = !readOnly && h < 320 && w > h * 1.5;
+        root.classList.toggle('side', side);
+        const sideTable = 11 * SIDE_CELL + 10;
+        const sumPx = Math.max(14, Math.floor(side
+            ? Math.min((w - sideTable - 34) / (width + 1.4), (h - 8) / (rows + 0.3), 34)
+            : Math.min((w - 4) / (width + 1.4), readOnly ? (h - 8) / (rows + 0.3) : h * 0.3 / rows, 34)));
         root.style.setProperty('--sum', `${sumPx}px`);
         if (!tableRows) return;
+        if (side) {
+            root.style.setProperty('--cell', `${SIDE_CELL}px`);
+            return;
+        }
         // w は入れ物の余白を含むので、幅は中身の幅で測る。11列と、すき間の 10px が収まる大きさ
         const cell = Math.floor(Math.min(((root.clientWidth || w - 20) - 10) / 11, (h - sumPx * rows - 40) / (tableRows + 0.2), 36));
         root.style.setProperty('--cell', `${Math.max(18, cell)}px`);
@@ -111,9 +127,12 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             const given = chosen && givens[letter] >= 0;
             const out = !chosen && Boolean(state.elim[letter] & bit(digit));
             const used = !chosen && !out && (values[letter] >= 0 || values.includes(digit));
+            const was = button.classList.contains('recommended');
             button.className = `${chosen ? 'on' : ''}${given ? ' given' : ''}${out ? ' out' : ''}${lit.has(index) ? ' recommended' : ''}`.trim();
             const text = chosen ? String(digit) : out ? '✕' : used ? '・' : String(digit);
             if (button.textContent !== text) button.textContent = text;
+            // 表を送る横画面では、ヒントのマスが見える所まで送る
+            if (!was && lit.has(index) && root.classList.contains('side')) button.scrollIntoView({ block: 'nearest' });
             button.setAttribute('aria-label', `${glyphs[letter]}に${digit}：${given ? 'はじめから分かっている' : chosen ? '決めた' : out ? '消した' : used ? '使われている' : '空き'}`);
         });
         const solvedNow = Boolean(decoration.solved);
