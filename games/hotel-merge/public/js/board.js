@@ -146,6 +146,10 @@ export function message({ view, can, sel, who }) {
     if (view.phase === 'found') return '建てるホテルを選んでください';
     if (view.phase === 'survivor') return '残すホテルを選んでください';
     if (view.phase === 'settle') return `${HOTELS[view.pending.current].name}の株をどうしますか`;
+    const cart = cartCount(cartOf(sel));
+    if (view.sizes && !view.sizes.some((_, h) => canBuy({ view, sel }, h))) {
+        return cart ? `これ以上は足せません。「${cart}枚買う」で決めてください` : '買える株はありません。「買わずに終える」を押してください';
+    }
     // この番に土地を置いていなければ、置ける札がなかった
     if (view.last && view.last.seat !== view.turn) return '置ける土地がないので、株を買うだけです';
     return `株を3枚まで（札を押して足す）`;
