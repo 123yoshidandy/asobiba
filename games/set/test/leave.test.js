@@ -33,8 +33,8 @@ await import('../public/js/main.js');
 const app = globalThis.window.__app;
 
 describe('画面を離れたとき', () => {
-    it('窓が見えたまま操作がほかに移っても（blur）時計を止め、戻ると（focus）再開する', () => {
-        const controller = { isOnline: false, isReplay: false, paused: false, pause: vi.fn(), resume: vi.fn() };
+    it('CPU のいない対局は、窓が見えたまま操作がほかに移っても（blur）時計を止め、戻ると（focus）再開する', () => {
+        const controller = { isOnline: false, isReplay: false, paused: false, pause: vi.fn(), resume: vi.fn(), game: { isOver: false, players: [{ isCPU: false }] } };
         app.controller = controller;
         emit('blur');
         expect(controller.pause).toHaveBeenCalled();

@@ -509,6 +509,15 @@ function openDialog(dialog) {
     if (!dialog.open) dialog.showModal();
 }
 
+// ほかへ移ったら止める。CPU がいる対局は、戻っても「再開する」を押すまで動かさない
+function holdAway() {
+    const controller = app.controller;
+    if (!controller || controller.isOnline) return;
+    const wait = !controller.isReplay && !controller.game.isOver && controller.game.players.some(player => player.isCPU) && !document.querySelector('dialog[open]');
+    if (wait) openDialog($('#away-dialog'));
+    else controller.pause();
+}
+
 function onDialogClose() {
     if (!document.querySelector('dialog[open]') && !document.hidden) app.controller?.resume();
 }
@@ -700,17 +709,18 @@ function init() {
         dialog.addEventListener('close', onDialogClose);
         // 外側のタップと閉じるボタンで閉じる
         dialog.addEventListener('click', event => {
-            if (event.target === dialog || event.target.closest('[data-close]')) dialog.close();
+            // 一時停止の窓は、外を押しただけでは閉じない（戻るためのクリックで、すぐ再開しないように）
+            if ((event.target === dialog && dialog.id !== 'away-dialog') || event.target.closest('[data-close]')) dialog.close();
         });
     }
 
     // 別のタブを見ている間は時計を止める（ローカルだけ。オンラインは止まらない）
     document.addEventListener('visibilitychange', () => {
-        if (document.hidden) app.controller?.pause();
+        if (document.hidden) holdAway();
         else if (!document.querySelector('dialog[open]')) app.controller?.resume();
     });
     // 窓が見えたまま操作がほかに移ったときも止める
-    window.addEventListener('blur', () => app.controller?.pause());
+    window.addEventListener('blur', holdAway);
     window.addEventListener('focus', () => { if (!document.hidden && !document.querySelector('dialog[open]')) app.controller?.resume(); });
 
     // 長押しのメニューと、2本指の拡大を止める
