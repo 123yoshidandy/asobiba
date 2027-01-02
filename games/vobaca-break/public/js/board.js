@@ -293,7 +293,8 @@ export function message(ctx) {
     if (view.wait === 'mulligan') return '引き直す札を選びます（1度だけ。何枚でも）';
     if (view.wait === 'mode') return 'レシーブで受けるか、ブロックで返すか';
     if (view.wait === 'free') return `使う${view.playable?.some(isHandSkill) ? 'イベントやスキルの札' : 'イベント'}を選ぶか、次へ進みます`;
-    if (view.wait === 'look') return '灰羽か犬岡を1枚まで手札に加えます';
+    if (view.wait === 'look') return view.look?.some(isSearchTarget) === false ? '加えられる札がありません。「加えない」を押してください' : '灰羽か犬岡を1枚まで手札に加えます';
+    if (view.wait === 'enter' && view.hand && !view.hand.some(code => canEnterView(view, code))) return `${AREA_NAMES[view.phase]}に登場できるキャラがいません。「ロスト」を押してください`;
     if (view.phase === 'block') return `ブロックするキャラを${blockLimit(view)}人まで選びます（最初がセンター）`;
     return STEP_TEXT[view.phase] ?? '';
 }
