@@ -568,3 +568,9 @@ button.streak-game { border: 1px solid var(--line); background: rgba(255, 255, 2
 @media (orientation: landscape) and (min-height: 341px) and (max-height: 400px) {
     .log li { white-space: normal; }
 }
+
+/* 幅320の縦画面：手ほどきの課の名前は折り返して最後まで出し、下のボタンの字は1行にする */
+@media (orientation: portrait) and (max-width: 359px) {
+    #lesson-list .stage-card .info b { white-space: normal; }
+    .editor-bar > button { padding-left: 2px; padding-right: 2px; white-space: nowrap; }
+}
