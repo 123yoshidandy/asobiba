@@ -403,3 +403,11 @@ dialog h2:focus-visible { outline: none; }
     .bar:has(> #home) { flex-wrap: wrap; justify-content: flex-end; gap: 2px; height: auto; }
     .bar:has(> #home) > .icon-btn { flex: none; width: 32px; min-width: 32px; }
 }
+
+/* 幅320の縦画面：終局後の見返しは欄が狭いので、中を2段にして名前が切れないようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .players.reviewing .player { gap: 4px; padding: 0 4px; }
+    .players.reviewing .disc-art { width: 22px; height: 22px; }
+    .players.three.reviewing .player { flex-direction: column; gap: 0; }
+    .players.three.reviewing .name { max-width: 100%; line-height: 1.2; }
+}
