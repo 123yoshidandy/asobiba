@@ -338,3 +338,8 @@ dialog h2:focus-visible { outline: none; }
     .topbar .icon-btn { width: 30px; padding: 0; }
     .topbar .turn-info { font-size: 12px; }
 }
+
+/* 幅の狭い縦画面：見出しやボタンに重ならないように、タイトルの絵は出さない */
+@media (orientation: portrait) and (max-width: 340px) {
+    #screen-title .title-art { display: none; }
+}
