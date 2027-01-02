@@ -371,3 +371,10 @@ dialog h2:focus-visible { outline: none; }
     .topbar:has(> #home) > .icon-btn { flex: none; width: 32px; min-width: 32px; }
     .info .counts { display: flex; flex-wrap: wrap; justify-content: center; max-width: 100%; font-size: 12px; line-height: 1.25; white-space: normal; }
 }
+
+/* 667x375：山札の案内が場の札の下に隠れないように、2行を低くする */
+@media (orientation: landscape) and (min-height: 341px) and (max-height: 400px) and (max-width: 700px) {
+    .tip { gap: 0; }
+    .tip b { font-size: 13px; line-height: 1.2; }
+    .tip span { line-height: 1.2; white-space: nowrap; }
+}
