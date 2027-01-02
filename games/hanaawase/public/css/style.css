@@ -524,3 +524,12 @@ dialog h2:focus-visible { outline: none; }
     .opps .y-line { gap: 4px; font-size: 11px; }
     .opps .y-now:not(.on):has(+ .y-reach) { display: none; }
 }
+
+/* 高さが特に低い横画面：手札が下の案内に重ならないように、欄を詰める */
+@media (orientation: landscape) and (max-height: 340px) {
+    #screen-game:not([hidden]) { row-gap: 3px; }
+    .side { gap: 1px; padding: 2px 8px; }
+    .strip { height: 32px; }
+    .hand { --hw: min(36px, calc((100cqw - 6 * 3px) / 7)); padding-top: 4px; height: calc(var(--hw) * 1.6 + 6px); }
+    .actions { height: 34px; }
+}
