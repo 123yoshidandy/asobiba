@@ -627,6 +627,8 @@ export default class UI {
         const held = this.padPointers.get(event.pointerId);
         if (!held) return;
         this.padPointers.delete(event.pointerId);
+        // 同じボタンをほかの指が押している間は、押したままにする
+        if ([...this.padPointers.values()].some(p => p.act === held.act && p.player === held.player)) return;
         event.target.closest?.('.pad-btn')?.classList.remove('down');
         this.padUp(held.act, held.player);
     }
