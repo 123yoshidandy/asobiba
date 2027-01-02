@@ -47,7 +47,14 @@ export default class UI extends BaseUI {
         sheet.addEventListener('pointerdown', e => this.onPointerDown(e));
         sheet.addEventListener('pointermove', e => this.onPointerMove(e));
         sheet.addEventListener('pointerup', e => this.onPointerUp(e));
-        sheet.addEventListener('pointercancel', () => { this.drag = null; this.pull = null; this.draw(); });
+        for (const type of ['pointercancel', 'lostpointercapture']) {
+            sheet.addEventListener(type, e => {
+                if (!this.drag || e.pointerId !== this.dragId) return;
+                this.drag = null;
+                this.pull = null;
+                this.draw();
+            });
+        }
         $('position').addEventListener('input', e => {
             this.pos = round4(this.sliderSign * Number(e.target.value) / 100);
             this.hint = null;
@@ -237,10 +244,12 @@ export default class UI extends BaseUI {
     }
 
     onPointerDown(e) {
-        if (!this.myTurn || !this.layout) return;
+        // 引いている間の2本目の指は数えない
+        if (!this.myTurn || !this.layout || this.drag) return;
         e.preventDefault?.();
         this.canvas.setPointerCapture?.(e.pointerId);
         this.drag = this.pointOf(e);
+        this.dragId = e.pointerId;
     }
 
     // 引いた分の反対向き。後ろへは打てない
@@ -264,13 +273,13 @@ export default class UI extends BaseUI {
     }
 
     onPointerMove(e) {
-        if (!this.drag || !this.myTurn) return;
+        if (!this.drag || e.pointerId !== this.dragId || !this.myTurn) return;
         this.pull = this.pullOf(this.pointOf(e));
         this.draw();
     }
 
     onPointerUp(e) {
-        if (!this.drag) return;
+        if (!this.drag || e.pointerId !== this.dragId) return;
         const pull = this.myTurn ? this.pullOf(this.pointOf(e)) : null;
         this.drag = null;
         this.pull = null;
