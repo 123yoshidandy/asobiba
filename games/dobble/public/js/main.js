@@ -28,6 +28,8 @@ const CLOCK_MS = 100;
 const PING_MS = 1000;       // オンラインで CPU がいる間、サーバーに CPU の時刻を確かめさせる間隔
 const TOAST_MS = 1800;
 const FLY_MS = 420;
+const TAP_GUARD_MS = 400;   // 取ったあと、同じ場所をもう一度押しても数えない間
+const TAP_GUARD_PX = 30;    // 同じ場所とみなす距離
 const SWAP_GRACE_MS = 300;  // 真ん中がほかの人に取られた直後の、はずれの押下を数えない間
 const TOOK_MS = 1800;       // ほかの人が取ったマークを出しておく時間
 const MARK_MS = 600;        // 当たった・まちがえたマークの印を出しておく時間
@@ -61,6 +63,7 @@ const app = {
     settings: (() => { const s = { mode: 'cpu', cpus: 1, level: 'normal', ...storage.load('settings', {}) }; s.level = normalizeLevel(s.level); return s; })(),
     clockTimer: null,
     pingTimer: null,
+    lastTap: null,   // 最後に押して送った場所と、受け付けない時刻まで
     toastTimer: null
 };
 
@@ -458,10 +461,14 @@ function onTableTap(event) {
         return;
     }
     if (app.pendingClaim) return;
+    // 素早い二度押しの2回目は、新しい札への押下になるので受けない
+    const last = app.lastTap;
+    if (last && performance.now() < last.until && Math.hypot(event.clientX - last.x, event.clientY - last.y) < TAP_GUARD_PX) return;
     // 押す直前に真ん中が取り替わっていたら、はずれは数えない（当たっていれば、そのまま取る）
     const symbol = Number(mark.dataset.symbol);
     if (performance.now() - app.swappedAt < SWAP_GRACE_MS && symbol !== commonSymbol(view.players[view.viewer].top, view.center)) return;
     app.pendingClaim = true;
+    app.lastTap = { x: event.clientX, y: event.clientY, until: performance.now() + TAP_GUARD_MS };
     if (!app.controller.send({ type: 'claim', symbol, center: view.center })) app.pendingClaim = false;
 }
 
