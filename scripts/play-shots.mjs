@@ -306,6 +306,107 @@ function measureScreen({ width, height, pageScrolls = false }) {
     return { scrollWidth: document.documentElement.scrollWidth, buttons, rects, barTexts, boxes, seenTexts, buttonRects, icons, outer, inButtons };
 }
 
+// 文字の範囲の中の数点で、手前に何があるかを集める（読めないかは hiddenTexts で決める）。覆われた点がある文だけを返す
+function measureHidden({ width, height, pageScrolls = false }) {
+    const modal = [...document.querySelectorAll('dialog[open]')].filter((d) => d.matches(':modal')).at(-1);
+    const scope = modal ?? document.body;
+    // 押せない指定（pointer-events: none）の飾りや文も、測る間だけは当たるようにする
+    const probe = document.head.appendChild(document.createElement('style'));
+    probe.textContent = '*, *::before, *::after { pointer-events: auto !important; }';
+    const shown = (el) => {
+        let opacity = 1;
+        for (let n = el; n; n = n.parentElement) {
+            const style = getComputedStyle(n);
+            if (style.display === 'none') return false;
+            opacity *= Number(style.opacity);
+        }
+        return opacity >= 0.5 && getComputedStyle(el).visibility !== 'hidden';
+    };
+    // 下の文字を見えなくするもの（地の色・絵）。透明な入れ物や、画面全体に敷いた描画面は数えない
+    const paints = (el, x, y) => {
+        const r = el.getBoundingClientRect();
+        if (x < r.left || x > r.right || y < r.top || y > r.bottom || !shown(el)) return false;
+        if (el instanceof SVGElement) return el.ownerSVGElement !== null && getComputedStyle(el).fill !== 'none';
+        if (el.tagName === 'CANVAS') return r.width < width * 0.8 || r.height < height * 0.8;
+        if (/^(IMG|VIDEO|INPUT|SELECT)$/.test(el.tagName)) return true;
+        const style = getComputedStyle(el);
+        const color = style.backgroundColor.match(/[\d.]+/g)?.map(Number) ?? [];
+        return style.backgroundImage !== 'none' || (color.length >= 3 && (color[3] ?? 1) >= 0.5);
+    };
+    const WINDOWS = 'dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"], [popover], [id*="overlay"], [class*="overlay"], #result, [data-result-guard]';
+    const NOTICES = '[id*="toast"], [class*="toast"], [class*="callout"], [class*="banner"], [role="status"], [role="alert"], [aria-live]';
+    const facts = (cover, el) => {
+        const outer = (selector) => {
+            const found = cover.closest(selector);
+            return Boolean(found) && !found.contains(el);
+        };
+        const chain = [];
+        for (let n = cover; n && !n.contains(el); n = n.parentElement) chain.push(n);
+        const top = chain.at(-1);
+        // 共通の親の下で、文の側と覆う側が、同じ種類の兄弟（手札や山の札）
+        let mine = el;
+        while (mine.parentElement && mine.parentElement !== top.parentElement) mine = mine.parentElement;
+        const fanned = mine !== top && mine.parentElement === top.parentElement && mine.tagName === top.tagName
+            && (mine.classList[0] ? mine.classList[0] === top.classList[0] : /^(LI|BUTTON|IMG)$/.test(mine.tagName));
+        const area = (n) => {
+            const r = n.getBoundingClientRect();
+            return r.width >= width * 0.8 && r.height >= height * 0.6 && getComputedStyle(n).position !== 'static';
+        };
+        const stuck = chain.some((n) => /^(fixed|sticky)$/.test(getComputedStyle(n).position));
+        let scrolls = pageScrolls && document.documentElement.scrollHeight > height + 1;
+        for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+            scrolls ||= /^(auto|scroll)$/.test(getComputedStyle(n).overflowY) && n.scrollHeight > n.clientHeight + 1;
+        }
+        return {
+            window: outer(WINDOWS) || chain.some(area),
+            notice: outer(NOTICES),
+            moving: chain.some((n) => n.getAnimations().some((a) => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity)),
+            fanned,
+            scrollable: stuck && scrolls
+        };
+    };
+    const texts = new Map();
+    const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node && texts.size < 600; node = walker.nextNode()) {
+        const el = node.parentElement;
+        if (!/[\p{L}\p{N}]/u.test(node.textContent) || !el || el.closest('svg, [aria-hidden="true"], option') || !shown(el)) continue;
+        if (/, 0\)$/.test(getComputedStyle(el).color)) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        for (const rect of range.getClientRects()) {
+            let { left, top, right, bottom } = rect;
+            // 切り取る親の外（送る欄の外も）は、隠れているのではなく出ていない
+            for (let n = el; n && n !== document.body; n = n.parentElement) {
+                const style = getComputedStyle(n);
+                if (style.display === 'contents' || (style.overflowX === 'visible' && style.overflowY === 'visible')) continue;
+                const clip = n.getBoundingClientRect();
+                left = Math.max(left, clip.left);
+                top = Math.max(top, clip.top);
+                right = Math.min(right, clip.right);
+                bottom = Math.min(bottom, clip.bottom);
+            }
+            if (right - left < 4 || bottom - top < 4) continue;
+            for (const fx of [0.1, 0.3, 0.5, 0.7, 0.9]) {
+                for (const fy of [0.35, 0.65]) {
+                    const x = left + (right - left) * fx;
+                    const y = top + (bottom - top) * fy;
+                    if (x < 0 || y < 0 || x >= width || y >= height) continue;
+                    const stack = document.elementsFromPoint(x, y);
+                    const own = stack.findIndex((n) => el.contains(n));
+                    const cover = stack.slice(0, own < 0 ? stack.length : own).find((n) => !n.contains(el) && !el.contains(n) && paints(n, x, y));
+                    if (!texts.has(el)) {
+                        const label = el.id ? `#${el.id}` : el.classList.length ? `.${el.classList[0]}` : el.tagName.toLowerCase();
+                        texts.set(el, { label, text: el.textContent.trim().replace(/\s+/g, ' ').slice(0, 20), points: [] });
+                    }
+                    texts.get(el).points.push(cover ? facts(cover, el) : null);
+                }
+            }
+        }
+    }
+    probe.remove();
+    return [...texts.values()].filter((t) => t.points.some(Boolean));
+}
+
 // 重なりの候補（overlapPairs の返り値）のうち、両方の文字が見えているものだけを true にする
 // 重なりの中央に積まれた要素を上から調べ、下の文字より手前に不透明なもの（扇の上の札・窓・その背景）があれば隠れている
 function visiblePairs(pairs, { width, height }) {
@@ -741,6 +842,7 @@ async function shootGame(chrome, baseUrl, game, out, viewport = null) {
         measured.outside = barOutside(barTexts);
         measured.cut = cutTexts(boxes);
         measured.covered = barOverButtons(seenTexts, buttonRects);
+        measured.hidden = await evaluate(call(measureHidden, size));
         measured.squashed = squashedButtons(icons);
         const pairs = overlapPairs(rects);
         const shown = pairs.length > 0 ? await evaluate(call(visiblePairs, pairs, size)) : [];
@@ -1273,6 +1375,7 @@ async function shootScenes(chrome, baseUrl, game, out, scenes, lobbyServer, view
                     measured.outside = barOutside(barTexts);
                     measured.cut = cutTexts(boxes);
                     measured.covered = barOverButtons(seenTexts, buttonRects);
+                    measured.hidden = await page.evaluate(call(measureHidden, measure));
                     measured.squashed = squashedButtons(icons);
                     const pairs = overlapPairs(rects);
                     const seen = pairs.length > 0 ? await page.evaluate(call(visiblePairs, pairs, measure)) : [];
@@ -1378,6 +1481,7 @@ async function shootPortal(chrome, baseUrl, out) {
                 const pairs = overlapPairs(rects);
                 const seen = pairs.length > 0 ? await page.evaluate(call(visiblePairs, pairs, viewport)) : [];
                 measured.texts = overlapTexts(rects, pairs.filter((_, i) => seen[i]));
+                measured.hidden = await page.evaluate(call(measureHidden, viewport));
                 const problems = [...describeProblems(measured, viewport), ...cardProblems(await page.evaluate(call(measureCards)))];
                 const small = smallTextSummary(await page.evaluate(call(measureSmallText, SMALL_TEXT_PX)));
                 const image = `${PORTAL}-${name}.png`;

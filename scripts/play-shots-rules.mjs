@@ -873,8 +873,16 @@ function uniqueItems(items) {
     return [...new Map(items.map(({ label, text }) => [`${label}\n${text}`, { label, text }])).values()];
 }
 
+// 文（{ label, text, points }）から、隠れて読めないものを選ぶ。points は文字の範囲の中の点で、覆う要素がなければ null。
+// あれば { window, notice, moving, fanned, scrollable }：開いた窓・一時の知らせ・演出中の要素・重ねて見せる手札の隣の札・
+// 送れば出てくる固定の帯。このどれかの点は覆いに数えず、残りが点の半分以上なら、読めないとする
+export function hiddenTexts(items) {
+    const counts = (c) => c && !c.window && !c.notice && !c.moving && !c.fanned && !c.scrollable;
+    return uniqueItems(items.filter(({ points }) => points.length > 0 && points.filter(counts).length * 2 >= points.length));
+}
+
 // ページで測った値（play-shots.mjs の measureScreen）を、問題の文の並びにする
-export function describeProblems({ scrollWidth, buttons, texts, outside = [], cut = [], covered = [], squashed = [], inButtons = [] }, viewport) {
+export function describeProblems({ scrollWidth, buttons, texts, outside = [], cut = [], covered = [], squashed = [], inButtons = [], hidden = [] }, viewport) {
     const problems = [];
     if (scrollWidth > viewport.width + 1) problems.push(`横にはみ出す（幅 ${scrollWidth}px）`);
     const list = (items) => `${items.slice(0, 5).join('、')}${items.length > 5 ? ` ほか${items.length - 5}件` : ''}`;
@@ -890,6 +898,8 @@ export function describeProblems({ scrollWidth, buttons, texts, outside = [], cu
     if (covered.length > 0) problems.push(`帯の文字がボタンに重なる：${parts(covered)}`);
     const spilled = spilledTexts(inButtons);
     if (spilled.length > 0) problems.push(`ボタンの字が箱からはみ出す：${parts(spilled)}`);
+    const unread = hiddenTexts(hidden);
+    if (unread.length > 0) problems.push(`文が隠れて読めない：${parts(unread)}`);
     return problems;
 }
 

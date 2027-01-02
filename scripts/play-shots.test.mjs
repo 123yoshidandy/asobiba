@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, spilledTexts, clippedTexts, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, changedItems, newMarks, needsSecondPress, hintNote, simulationNote, sheetPages, cardProblems, screenSmallNote, parseSizes, revealKind, revealLabel, revealSummary, motionNote, motionProblems, vobacaSave, unionSave, TURNING_SAVES, tapProblems } from './play-shots-rules.mjs';
+import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, spilledTexts, hiddenTexts, clippedTexts, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, changedItems, newMarks, needsSecondPress, hintNote, simulationNote, sheetPages, cardProblems, screenSmallNote, parseSizes, revealKind, revealLabel, revealSummary, motionNote, motionProblems, vobacaSave, unionSave, TURNING_SAVES, tapProblems } from './play-shots-rules.mjs';
 import { buildSave } from './end-check-rules.mjs';
 import { shootScreens } from './play-shots.mjs';
 import { fakeClock, loseInput, pointIn, LOSE_INPUTS } from './play-shots-lose.mjs';
@@ -416,4 +416,16 @@ test('ボタンの字は、箱から 2px より出たものを、問題の文に
     assert.deepEqual(spilledTexts([word('ビンゴ！', { top: -5 }), word('ビンゴ！', { bottom: 49 })]), [{ label: '#bingo', text: 'ビンゴ！' }]);
     assert.deepEqual(describeProblems({ scrollWidth: 320, buttons: [], texts: [], inButtons: [word('ギア', { left: -3 })] }, { width: 320, height: 568 }),
         ['ボタンの字が箱からはみ出す：#bingo「ギア」']);
+});
+
+test('隠れて読めない文は、点の半分以上が覆われたものだけを拾う。窓・知らせ・演出・手札の隣・送れる帯は数えない', () => {
+    const cover = (extra) => ({ window: false, notice: false, moving: false, fanned: false, scrollable: false, ...extra });
+    const item = (text, points) => ({ label: '#guide', text, points });
+    assert.deepEqual(hiddenTexts([item('覆われた案内', [cover(), cover(), null, null])]), [{ label: '#guide', text: '覆われた案内' }]);
+    assert.deepEqual(hiddenTexts([item('少しだけ', [cover(), null, null, null]), item('覆いなし', [null, null])]), []);
+    for (const key of ['window', 'notice', 'moving', 'fanned', 'scrollable']) {
+        assert.deepEqual(hiddenTexts([item(key, [cover({ [key]: true }), cover({ [key]: true })])]), [], key);
+    }
+    assert.deepEqual(describeProblems({ scrollWidth: 320, buttons: [], texts: [], hidden: [item('金を選ぶ', [cover()])] }, { width: 320, height: 568 }),
+        ['文が隠れて読めない：#guide「金を選ぶ」']);
 });
