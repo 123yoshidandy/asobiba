@@ -49,6 +49,9 @@ function saveSettings(settings) {
     saveJson(SETTINGS_KEY, settings);
 }
 
+// 手を送ったマスの、二度押しの2回目を受け付けない時間
+const TAP_GUARD_MS = 400;
+
 class UI {
     constructor() {
         this.settings = loadSettings();
@@ -193,7 +196,7 @@ class UI {
         });
         $('board').addEventListener('click', e => {
             const hit = e.target.closest('.hit');
-            if (hit) this.onCell(Number(hit.dataset.cell));
+            if (hit) this.onCell(Number(hit.dataset.cell), e.detail);
         });
         // 名前を押すと神の力を見せる
         $('screen-game').addEventListener('click', e => {
@@ -693,12 +696,19 @@ class UI {
         }
     }
 
-    onCell(c) {
+    // detail は click の回数（読み上げ・キーボードの操作は 0）
+    onCell(c, detail = 0) {
         if (!this.myTurn) return;
+        // 建てた・動いたマスをすぐもう一度押すと、能力で2段目が建つ・建てた所へ動くので、その2回目は捨てる
+        if (detail > 0 && this.placed?.cell === c && performance.now() < this.placed.until) return;
+        const act = (command) => {
+            this.placed = { cell: c, until: performance.now() + TAP_GUARD_MS };
+            this.send(command);
+        };
         const v = this.view;
         const g = this.groups();
         if (v.phase === 'place') {
-            if (g.place.some(a => a.to === c)) this.send({ type: 'place', to: c });
+            if (g.place.some(a => a.to === c)) act({ type: 'place', to: c });
             return;
         }
         // 選べる職人を押したら、選び直す
@@ -721,13 +731,13 @@ class UI {
         }
         if (this.mode === 'move') {
             const step = g.move.find(a => a.from === this.selected && a.to === c);
-            if (step) this.send(step);
+            if (step) act(step);
             else this.explain({ type: 'move', from: this.selected, to: c });
             return;
         }
         const options = g.build.filter(a => a.by === this.selected && a.at === c);
         const step = options.find(a => !!a.dome === this.domeMode) ?? options[0];
-        if (step) this.send(step);
+        if (step) act(step);
         else this.explain({ type: 'build', by: this.selected, at: c });
     }
 
