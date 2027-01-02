@@ -840,3 +840,10 @@ button {
 @media (max-width: 360px) {
     .start-buttons .start-button { padding-left: 4px; padding-right: 4px; font-size: 15px; }
 }
+
+/* 低い横画面：盤の幅に並べると縦書きに折れて盤を覆うので、左の空きに縦に並べる（位置は layout.js の値より優先する） */
+@media (orientation: landscape) and (max-height: 420px) {
+    .play-menu { left: 8px !important; width: auto !important; flex-direction: column; justify-content: flex-start; align-items: stretch; gap: 8px; }
+    .play-menu-group { flex-direction: column; }
+    .play-menu-button { white-space: nowrap; }
+}
