@@ -64,6 +64,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     let stacks = stacksAfter(puzzle, state.moves) ?? startStacks(puzzle);
     let selected = Number.isInteger(initial.lift) ? initial.lift : -1; // 遊び方の図では、state.lift の杭の円盤を持ち上げて見せる
     let down = -1;
+    let finger = null; // 押している指
     let downWasSelected = false;
     let dragging = false;
     let startPoint = null;
@@ -214,10 +215,11 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
 
     if (!readOnly) {
         board.addEventListener('pointerdown', (event) => {
-            if (decoration.solved || event.button > 0) return;
+            if (decoration.solved || event.button > 0 || down >= 0) return; // 2本目の指は数えない
             event.preventDefault();
             const peg = pegAt(event);
             if (peg < 0) return;
+            finger = event.pointerId;
             down = peg;
             dragging = false;
             startPoint = { x: event.clientX, y: event.clientY };
@@ -227,7 +229,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             if (selected < 0 && stacks[peg].length) select(peg);
         });
         board.addEventListener('pointermove', (event) => {
-            if (down < 0 || selected < 0 || selected !== down) return;
+            if (event.pointerId !== finger || down < 0 || selected < 0 || selected !== down) return;
             if (!dragging) {
                 if (Math.hypot(event.clientX - startPoint.x, event.clientY - startPoint.y) < DRAG_PX) return;
                 dragging = true;
@@ -240,6 +242,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             zones.forEach((zone, peg) => zone.classList.toggle('target', peg === hover && canMove(stacks, selected, peg, puzzle)));
         });
         board.addEventListener('pointerup', (event) => {
+            if (event.pointerId !== finger) return;
             const start = down;
             const wasDragging = dragging;
             down = -1;
@@ -257,12 +260,15 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
                 else { layout(); paintZones(); }
             }
         });
-        board.addEventListener('pointercancel', () => {
-            down = -1;
-            dragging = false;
-            layout();
-            paintZones();
-        });
+        for (const type of ['pointercancel', 'lostpointercapture']) {
+            board.addEventListener(type, (event) => {
+                if (event.pointerId !== finger || down < 0) return;
+                down = -1;
+                dragging = false;
+                layout();
+                paintZones();
+            });
+        }
     }
 
     layout();
