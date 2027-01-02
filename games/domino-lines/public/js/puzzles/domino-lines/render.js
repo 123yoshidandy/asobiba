@@ -23,6 +23,9 @@ const CSS = `
 .dl01-pairs button.used { border: 2px solid var(--accent-strong); background: var(--accent-soft); color: var(--ink-soft); text-decoration: line-through; }
 .dl01-pairs button.bad { border: 2px dashed var(--error); color: var(--error); }
 .dl01-pairs button[aria-pressed="true"] { border: 3px solid var(--hint); }
+/* 縦長の画面：三角の空きを詰めて四角に並べ、行を高くする */
+.dl01.flat { gap: 4px; }
+.dl01.flat .dl01-pairs span { display: none; }
 /* 低い横画面：盤の右に組の表を置く。組が多くて入りきらなければ、表だけを縦に送る */
 .dl01.side { flex-direction: row; gap: 12px; }
 .dl01.side .dl01-pairs { max-height: 100%; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
@@ -171,14 +174,32 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const rows = puzzle.n + 1;
         // 低い横画面では、下に置くと組のボタンが押せない低さになるので、横に並べる（行は 32〜44px）
         const side = !readOnly && height < 320 && width > height * 1.5;
-        const row = readOnly ? 0 : side
-            ? Math.max(32, Math.min(44, Math.floor(height / rows) - 3))
-            : Math.max(17, Math.min(24, Math.floor(height * 0.24 / rows)));
-        const chip = Math.min(side ? 44 : 40, Math.floor((side ? width / 2 : width - 16) / rows));
-        const tray = readOnly || side ? 0 : rows * (row + 2) + 8;
+        // 縦長の画面では、10組は5列、21・28組は7列に詰める
+        const flat = !readOnly && !side && height >= width;
+        const cols = flat ? (puzzle.n <= 3 ? 5 : 7) : rows;
+        const lines = flat ? Math.ceil(geo.pairs / cols) : rows;
+        let row = 0;
+        let tray = 0;
+        if (side) {
+            row = Math.max(32, Math.min(44, Math.floor(height / rows) - 3));
+        } else if (!readOnly) {
+            row = Math.max(17, Math.min(24, Math.floor(height * 0.24 / rows)));
+            tray = rows * (row + 2) + 8;
+        }
+        if (flat) {
+            // 三角の表が使っていた高さと、盤の下に余る高さの大きいほうに収める
+            const room = Math.max(tray, height - 4 - Math.min((width - 4) / w, 64) * h);
+            row = Math.max(32, Math.min(44, Math.floor((room - 4) / lines) - 2));
+            tray = lines * (row + 2) + 4;
+        }
+        const chip = flat
+            ? Math.min(44, Math.floor((width - 16 - (cols - 1) * 2) / cols))
+            : Math.min(side ? 44 : 40, Math.floor((side ? width / 2 : width - 16) / rows));
         const taken = side ? rows * (chip + 2) + 12 : 0;
         const cell = Math.min((width - taken - 4) / w, (height - tray - 4) / h, 64);
         root.classList.toggle('side', side);
+        root.classList.toggle('flat', flat);
+        if (pairButtons.length > 0) root.querySelector('.dl01-pairs').style.gridTemplateColumns = `repeat(${cols}, var(--chip))`;
         board.setAttribute('width', String(Math.floor(cell * w)));
         board.setAttribute('height', String(Math.floor(cell * w * (h * S + 8) / (w * S + 8))));
         root.style.setProperty('--row', `${row}px`);
