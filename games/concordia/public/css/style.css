@@ -659,3 +659,8 @@ dialog [tabindex="-1"]:focus { outline: none; }
 #players .house-ico, #players .col-ico, #store .house-ico, #store .col-ico { fill: currentColor; }
 /* 黒の持ち主の家は、明るい縁を付けて地の色と分ける */
 #store .house-ico[style*="#3a3a40"] { stroke: var(--parchment); stroke-width: 1.5; }
+
+/* 低い横持ち（667x375）：手札の神の名前が切れないように、左右の余白を詰める */
+@media (orientation: landscape) and (min-height: 341px) and (max-height: 400px) {
+    .hcard { padding-left: 3px; padding-right: 2px; }
+}
