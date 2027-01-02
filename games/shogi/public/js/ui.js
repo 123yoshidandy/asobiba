@@ -765,10 +765,12 @@ export default class UI {
             this.coveredAt = performance.now();
         } else if (!cover && $('#handoff').open) $('#handoff').close();
         const review = this.review.status(view, !this.controller.isOnline);
-        this.renderStatus(view, shown, review);
+        // 受け渡しの間は、指し手の欄も伏せる
+        const moves = cover ? { ...view, logs: view.logs.map(() => '？') } : view;
+        this.renderStatus(moves, shown, review);
         this.renderHands(shown, review);
         this.renderBoard(shown);
-        this.renderKifu(view, review);
+        this.renderKifu(moves, review);
         this.updateTurning(view, review);
         $('#undo').disabled = !view.canUndo;
         $('#resign').disabled = view.over;
