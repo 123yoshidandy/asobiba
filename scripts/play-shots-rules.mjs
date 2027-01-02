@@ -575,7 +575,10 @@ export const SCREENS = {
         { scene: 'リーグ戦：次の相手', name: 'league-ready', click: '#league-buttons [data-do="new"]' },
         { scene: 'リーグ戦：対戦', name: 'league-battle', click: '#league-buttons [data-do="battle"]' },
         { scene: 'リーグ戦：終わった挑戦', name: 'league-over', click: ['#open-gym', '[data-league]'], restart: true, store: { 'pokemon-battle.league': { v: 1, seed: 3, phase: 'over', wins: 2, before: 4, team: OLD_RULES_TEAM, battle: null }, 'pokemon-battle.league-best': { v: 1, wins: 5, clears: 1, team: OLD_RULES_TEAM } } },
-        { scene: '記録：リーグ戦', name: 'record-league', click: ['#open-record', '.record-team summary'], restart: true, scroll: '.record-team' }
+        { scene: '記録：リーグ戦', name: 'record-league', click: ['#open-record', '.record-team summary'], restart: true, scroll: '.record-team' },
+        // 途中の挑戦があるタイトル（保存が残ると、ほかの場面が変わるので最後に置く）
+        { scene: 'タイトル：挑戦中（ファクトリーとリーグ戦）', name: 'title-running', click: [], restart: true, store: { 'pokemon-battle.factory': { v: 1, seed: 1, streak: 12, phase: 'draft' }, 'pokemon-battle.league': { v: 1, seed: 3, phase: 'ready', wins: 2, before: 4, team: OLD_RULES_TEAM, battle: null } } },
+        { scene: 'タイトル：挑戦中（3桁の連勝）', name: 'title-running-long', click: [], restart: true, store: { 'pokemon-battle.factory': { v: 1, seed: 1, streak: 123, phase: 'draft' } } }
     ],
     go: [
         { scene: 'タイトル：くわしい設定', name: 'more', click: '.more-settings summary', scroll: '.steppers' },
@@ -638,6 +641,10 @@ export const SCREENS = {
             }
         },
         { scene: '戦術：ヒントの直しを入れたあと', name: 'hint-applied', click: '#hint-apply' },
+        // 「試す」の成績は計算が終わるまで出ないので、負けた戦いのボタンが出るのを待つ
+        { scene: '試す：負けがある成績', name: 'trial-lost', click: ['#open-tactics', '#tactic-list [data-act="edit"]', '#trial'], expect: '#trial-result button', wait: 90000, restart: true, scroll: '#trial-result', store: { 'thirdforce.settings': { level: 'offense' }, 'thirdforce.rulesets': WEAK_TACTIC } },
+        { scene: '試す：直したあとの成績', name: 'trial-stale', click: ['#screen-editor [data-line="0"]', '#line-body [data-op="toggle"]', '#line-body [data-sheet="close"]'], expect: '#trial-result.stale', scroll: '#trial-result' },
+        { scene: '試す：負けた戦いの結果', name: 'trial-result', click: ['#trial-result button', '#skip'], expect: '#result-dialog[open] #again', wait: 15000 },
         { scene: '対 CPU で負けた結果', name: 'lost', click: ['#start', '#skip'], restart: true, store: { 'thirdforce.settings': { tactic: 'shot', level: 'offense' }, 'thirdforce.rulesets': WEAK_TACTIC } },
         { scene: '対戦の結果：ふり返る', name: 'result-review', click: '#review-from-result' },
         // 共有リンクで戦術を受け取ったところから
