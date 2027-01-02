@@ -403,3 +403,9 @@ dialog h2:focus-visible { outline: none; }
     .rank .animal { width: 19px; height: 19px; }
     .rank .animal:first-child { width: 24px; height: 24px; }
 }
+
+/* 高さ 340px 以下の横持ち：「最後の賭け」の2段の字がボタンから横へはみ出さないように、余白と字を詰める */
+@media (orientation: landscape) and (max-height: 340px) {
+    .btn[data-act="final"] { min-width: 0; padding: 0 2px; font-size: 14px; }
+    .btn[data-act="final"] .sub { font-size: 11px; letter-spacing: -.5px; }
+}
