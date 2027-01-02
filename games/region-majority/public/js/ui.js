@@ -312,6 +312,7 @@ export default class UI extends BaseUI {
         if (!d) return `${this.nameOf(v.seat)}の番：札を選ぶ`;
         const card = this.card;
         if (d.placing) return `郷を押して駒を送る（あと${this.sendMax - d.place.length}）`;
+        if ((card.effect === 'move' || card.effect === 'push') && d.from === null && d.moves.length >= card.times) return 'よければ「決定」';
         if (card.effect === 'move') return d.from === null ? `動かす自分の駒の郷（あと${card.times - d.moves.length}回）` : 'となりの移し先を押す';
         if (card.effect === 'push') return d.from === null ? `追い立てる郷（あと${card.times - d.moves.length}回）` : d.who === null ? 'どの相手の駒か選ぶ' : 'となりの移し先を押す';
         if (card.effect === 'recall') return d.region === null ? '自分と相手がいる郷を押す' : d.seat === null ? 'どの相手か選ぶ' : 'よければ「決定」';
