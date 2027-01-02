@@ -119,7 +119,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
 
     if (!readOnly) {
         board.addEventListener('pointerdown', (event) => {
-            if (event.button > 0 || decoration.solved) return;
+            if (event.button > 0 || decoration.solved || drag) return;   // 引いている間の2本目の指は数えない
             event.preventDefault();
             const point = pointOf(event);
             const col = Math.floor(point.x);
@@ -138,12 +138,12 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
                 if (to !== undefined) move(selected, to);
                 return;
             }
-            drag = { piece, start: point, from: now.positions[piece], targets: reachable(types, now.positions, piece), moved: false, dx: 0, dy: 0 };
+            drag = { id: event.pointerId, piece, start: point, from: now.positions[piece], targets: reachable(types, now.positions, piece), moved: false, dx: 0, dy: 0 };
             nodes[piece].classList.add('dragging');
             try { board.setPointerCapture(event.pointerId); } catch { /* 触れない環境では無視 */ }
         });
         board.addEventListener('pointermove', (event) => {
-            if (!drag) return;
+            if (drag?.id !== event.pointerId) return;
             const point = pointOf(event);
             const dx = point.x - drag.start.x;
             const dy = point.y - drag.start.y;
@@ -167,8 +167,10 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
                 paint();
             }
         };
-        board.addEventListener('pointerup', () => release(false));
-        board.addEventListener('pointercancel', () => release(true));
+        board.addEventListener('pointerup', (event) => { if (drag?.id === event.pointerId) release(false); });
+        for (const type of ['pointercancel', 'lostpointercapture']) {
+            board.addEventListener(type, (event) => { if (drag?.id === event.pointerId) release(true); });
+        }
     }
 
     const stopObserving = observeSize(container, ({ width, height }) => {
