@@ -606,3 +606,9 @@ dialog .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 
     .t-name { font-size: 11px; letter-spacing: -.09em; }
     .t-info small { white-space: normal; line-height: 12px; }
 }
+
+/* 幅の狭い縦画面（320）：結果の窓の品物とカードの数は下の段に回し、名前を全部出す */
+@media (max-width: 360px) and (orientation: portrait) {
+    .result-list li { flex-wrap: wrap; row-gap: 0; }
+    .r-sub { flex-basis: 100%; padding-left: 22px; }
+}
