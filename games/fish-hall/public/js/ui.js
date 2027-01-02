@@ -18,6 +18,7 @@ import { mountLevelNote } from './cpu-levels.js';
 mountLevelNote(globalThis.document?.querySelector?.('#setup-rows'));
 
 const GAME = 'fish-hall';
+const TAP_GUARD_MS = 400;
 const SETTINGS_KEY = 'fish-hall.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
 const DEFAULT_COUNT = Math.min(MAX_PLAYERS, 3);
@@ -209,6 +210,8 @@ export default class UI {
             if (!el || el.disabled) return;
             if (el.dataset.end === 'result') return $('#result').showModal();
             if (el.dataset.end === 'again') return $('#again').click();
+            // 操作した直後の2回目の押しは、同じ場所に出た次のボタンに当たるので捨てる（キーボードは detail が 0）
+            if (el.dataset.cmd && event.detail > 0 && performance.now() - this.sentAt < TAP_GUARD_MS) return undefined;
             if (el.dataset.cmd) return this.send(JSON.parse(el.dataset.cmd));
             const command = Board.onTap(el, this.context());
             if (command) return this.send(command);
@@ -246,6 +249,7 @@ export default class UI {
         if (!this.canAct()) return;
         this.hint = null;
         this.sel = {};
+        this.sentAt = performance.now();
         this.controller.send(command);
     }
 
