@@ -21,6 +21,7 @@ import { cpuLevelSetting, mountLevelNote } from './cpu-levels.js';
 mountLevelNote(globalThis.document?.querySelector?.('#cpu-level'));
 
 const GAME = 'citadels';
+const TAP_GUARD_MS = 400;
 const SETTINGS_KEY = 'citadels.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5', 'CPU6'];
@@ -251,6 +252,8 @@ export default class UI {
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button');
             if (!button || button.disabled) return;
+            // 押したボタンが消えると次が詰まるので、2回目の押しは捨てる（キーボードは detail が 0）
+            if (event.detail > 0 && performance.now() - this.sentAt < TAP_GUARD_MS) return;
             this.onAction(button.dataset);
         });
         $('#choose-body').addEventListener('click', (event) => this.onChooseBody(event));
@@ -262,6 +265,7 @@ export default class UI {
     }
 
     send(command) {
+        this.sentAt = performance.now();
         this.controller?.send(command);
     }
 
