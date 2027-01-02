@@ -14,6 +14,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 export function createCardScreen({ tactic, options, pick, act, sound }) {
     let result = null; // { sig, rows, previous, finished, total, done }
     let job = null;
+    let startedAt = -Infinity; // 調べ始めた時刻。同じ場所に「止める」が出るので、二度押しは受けない
     let opened = null; // 押して開いている相手の id
 
     const signature = () => JSON.stringify([contentOf(tactic()), tactic().name, cardFoes(loadProgress()).map((s) => s.id)]);
@@ -69,6 +70,7 @@ export function createCardScreen({ tactic, options, pick, act, sound }) {
             rows: foes.map((s) => ({ id: s.id, no: s.no, title: s.title, who: s.who, tally: emptyTally() }))
         };
         opened = null;
+        startedAt = performance.now();
         sound('select');
         job = runJobs([mine, ...foes.map((s) => s.tactic)], jobs, (games) => {
             addGames(current.rows[current.done % foes.length].tally, games);
@@ -98,7 +100,7 @@ export function createCardScreen({ tactic, options, pick, act, sound }) {
     $('card-note').textContent = `今開いている勝ち抜きの相手と、${CARD_SEEDS.length * 2} 戦ずつ戦います（左右を入れ替えながら）。本番の3戦とは別の戦いで、星・しばり・指揮の印には数えません。`;
     $('card-tactic').addEventListener('change', (e) => { pick(e.target.value); leave(); result = null; render(); sound('select'); });
     $('card-start').addEventListener('click', start);
-    $('card-stop').addEventListener('click', () => { job?.stop(); job = null; render(); sound('cancel'); });
+    $('card-stop').addEventListener('click', (event) => { if (event?.detail > 0 && performance.now() - startedAt < 450) return; job?.stop(); job = null; render(); sound('cancel'); });
     $('card-list').addEventListener('click', (event) => {
         const action = event.target.closest('[data-act]');
         if (action) { act(action.dataset.act, action.dataset.id); return; }
