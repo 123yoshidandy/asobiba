@@ -29,6 +29,7 @@ const MIN_CPUS = MIN_PLAYERS - 1;
 const MAX_CPUS = MAX_PLAYERS - 1;
 const ROUNDS_CHOICES = [5, 10, 15, 20];
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4'];
+const ROLL_GUARD_MS = 400;        // 振ったあと、次の「振る」「そのまま」を受け始めるまで
 const ROLL_MS = 1150;           // サイコロが転がる時間
 const RESULT_DELAY_MS = 1100;   // 最後の手から、結果を出すまでの間
 const MAX_ANIMATED_EVENTS = 8;  // 1回の更新で、動きを見せる出来事の数の上限
@@ -138,6 +139,7 @@ export default class UI {
         this.view = this.controller.getView();
         this.shownRound = this.view.round;
         this.roundChangedAt = -Infinity;
+        this.rollGuardUntil = -Infinity;
         this.lastSeq = this.view.events.at(-1)?.seq ?? 0; // 始めた時点までの出来事は動かさない
         $('#screen-title').hidden = true;
         $('#screen-game').hidden = false;
@@ -240,6 +242,9 @@ export default class UI {
             const act = button.dataset.act;
             if (act === 'skip') return this.controller?.advance?.();
             if (!this.myTurn()) return;
+            // 振った直後の2回目の押しは、同じ場所に出た「そのまま」「振り直す」に当てない（動きを減らす設定では、すぐ出る）
+            if ((act === 'stay' || act === 'roll') && event.detail > 0 && performance.now() < this.rollGuardUntil) return;
+            if (act === 'roll') this.rollGuardUntil = performance.now() + ROLL_GUARD_MS;
             if (act === 'bet') {
                 // キーボードの操作（detail が 0）は、そのまま受ける
                 if (event.detail > 0 && performance.now() - this.roundChangedAt < BET_GUARD_MS) return;
