@@ -406,3 +406,8 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
 @media (max-width: 360px) and (orientation: portrait), (orientation: landscape) and (min-height: 341px) and (max-height: 400px) {
     .tm-who { min-width: 38px; font-size: 11px; line-height: 12px; white-space: normal; overflow-wrap: anywhere; }
 }
+
+/* 小さい画面：「開」の印が駒の下に隠れないように左上へ置く */
+@media (max-width: 340px), (max-height: 340px) {
+    .badge.open { top: 2px; bottom: auto; }
+}
