@@ -102,7 +102,7 @@ function closeDialog() {
     return 'stuck';
 }
 
-// 横の幅、画面の外に出たボタン、重なる文字、上の帯と番の表示の文字の切れを測る。モーダルの窓が開いていれば、その中だけを見る
+// 横の幅、画面の外に出たボタン、重なる文字、上の帯と番の表示の文字の切れ、ボタンの字のはみ出しを測る。モーダルの窓が開いていれば、その中だけを見る
 function measureScreen({ width, height, pageScrolls = false }) {
     const modal = [...document.querySelectorAll('dialog[open]')].filter((d) => d.matches(':modal')).at(-1);
     const scope = modal ?? document.body;
@@ -271,7 +271,39 @@ function measureScreen({ width, height, pageScrolls = false }) {
             if (w > 0 && h > 0) outer.push({ text: long(el.textContent), left, right, top, bottom, clips });
         }
     }
-    return { scrollWidth: document.documentElement.scrollWidth, buttons, rects, barTexts, boxes, seenTexts, buttonRects, icons, outer };
+    // ボタンの字と、そのボタンの箱（はみ出しは spilledTexts で決める）。絶対配置の飾り（角の数の札など）は除く
+    const inButtons = [];
+    for (const button of scope.querySelectorAll('button, [role="button"]')) {
+        const box = button.getBoundingClientRect();
+        if (box.width < 2 || box.height < 2 || !visible(button)) continue;
+        const inside = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+        for (let node = inside.nextNode(); node; node = inside.nextNode()) {
+            const parent = node.parentElement;
+            if (!node.textContent.trim() || parent.closest('svg') || !visible(parent)) continue;
+            let floating = false;
+            for (let n = parent; n && n !== button; n = n.parentElement) floating ||= /^(absolute|fixed)$/.test(getComputedStyle(n).position);
+            if (floating) continue;
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            for (const rect of range.getClientRects()) {
+                let { left, top, right, bottom } = rect;
+                // overflow で切っている分（「…」など）は、見えないので数えない
+                for (let n = parent; n; n = n === button ? null : n.parentElement) {
+                    const style = getComputedStyle(n);
+                    if (style.display === 'contents' || (style.overflowX === 'visible' && style.overflowY === 'visible')) continue;
+                    const clip = n.getBoundingClientRect();
+                    left = Math.max(left, clip.left);
+                    top = Math.max(top, clip.top);
+                    right = Math.min(right, clip.right);
+                    bottom = Math.min(bottom, clip.bottom);
+                }
+                if (right - left < 1 || bottom - top < 1) continue;
+                const label = button.id ? `#${button.id}` : button.classList.length ? `.${button.classList[0]}` : 'button';
+                inButtons.push({ label, text: long(button.textContent), left, top, right, bottom, box: { left: box.left, top: box.top, right: box.right, bottom: box.bottom } });
+            }
+        }
+    }
+    return { scrollWidth: document.documentElement.scrollWidth, buttons, rects, barTexts, boxes, seenTexts, buttonRects, icons, outer, inButtons };
 }
 
 // 重なりの候補（overlapPairs の返り値）のうち、両方の文字が見えているものだけを true にする

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, clippedTexts, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, changedItems, newMarks, needsSecondPress, hintNote, simulationNote, sheetPages, cardProblems, screenSmallNote, parseSizes, revealKind, revealLabel, revealSummary, motionNote, motionProblems, vobacaSave, unionSave, TURNING_SAVES, tapProblems } from './play-shots-rules.mjs';
+import { parseShotArgs, chooseStop, overlapPairs, overlapTexts, barOutside, barOverButtons, spilledTexts, clippedTexts, cutTexts, squashedButtons, describeProblems, toastProblems, formatShots, startNote, smallTextNote, ringNote, boardNote, changedText, changedItems, newMarks, needsSecondPress, hintNote, simulationNote, sheetPages, cardProblems, screenSmallNote, parseSizes, revealKind, revealLabel, revealSummary, motionNote, motionProblems, vobacaSave, unionSave, TURNING_SAVES, tapProblems } from './play-shots-rules.mjs';
 import { buildSave } from './end-check-rules.mjs';
 import { shootScreens } from './play-shots.mjs';
 import { fakeClock, loseInput, pointIn, LOSE_INPUTS } from './play-shots-lose.mjs';
@@ -407,4 +407,13 @@ test('切れた字は、表の列を変えずに、下の節に10件まで出す
     assert.match(text, /\| bingo \| 50% \| a\.png \| - \| - \|/);
     assert.match(text, /## 参考：帯の外の切れた字\n\n- bingo　50%　盤の字が切れる：「名0」.*「名9」 ほか2件$/);
     assert.ok(!formatShots([rows[1]]).includes('参考'));
+});
+
+test('ボタンの字は、箱から 2px より出たものを、問題の文にする', () => {
+    const box = { left: 0, right: 40, top: 0, bottom: 44 };
+    const word = (text, more = {}) => ({ label: '#bingo', text, left: 4, right: 36, top: 12, bottom: 32, box, ...more });
+    assert.deepEqual(spilledTexts([word('収まる'), word('端', { right: 42, top: -2 })]), []);
+    assert.deepEqual(spilledTexts([word('ビンゴ！', { top: -5 }), word('ビンゴ！', { bottom: 49 })]), [{ label: '#bingo', text: 'ビンゴ！' }]);
+    assert.deepEqual(describeProblems({ scrollWidth: 320, buttons: [], texts: [], inButtons: [word('ギア', { left: -3 })] }, { width: 320, height: 568 }),
+        ['ボタンの字が箱からはみ出す：#bingo「ギア」']);
 });

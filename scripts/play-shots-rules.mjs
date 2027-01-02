@@ -853,6 +853,13 @@ export function clippedTexts(items) {
 
 const CLIP_LIMIT = 10;   // 1場面で書き出す件数
 
+const SPILL_SLACK = 2;   // ボタンの字は、箱からこれ（px）より出ればはみ出しとする
+
+// ボタンの字の見えている範囲（{ label, text, left, right, top, bottom, box: ボタンの範囲 }）から、箱の外へ出ているものを選ぶ
+export function spilledTexts(items) {
+    return uniqueItems(items.filter(({ left, right, top, bottom, box }) => Math.max(box.left - left, right - box.right, box.top - top, bottom - box.bottom) > SPILL_SLACK));
+}
+
 const SQUASHED = 0.8;  // 帯の絵だけのボタンの幅が、真ん中の値のこの割合より細ければ拾う
 
 // 上の帯の、絵だけのボタン（{ label, width }）から、ほかより細くつぶれているものの名前を選ぶ
@@ -867,7 +874,7 @@ function uniqueItems(items) {
 }
 
 // ページで測った値（play-shots.mjs の measureScreen）を、問題の文の並びにする
-export function describeProblems({ scrollWidth, buttons, texts, outside = [], cut = [], covered = [], squashed = [] }, viewport) {
+export function describeProblems({ scrollWidth, buttons, texts, outside = [], cut = [], covered = [], squashed = [], inButtons = [] }, viewport) {
     const problems = [];
     if (scrollWidth > viewport.width + 1) problems.push(`横にはみ出す（幅 ${scrollWidth}px）`);
     const list = (items) => `${items.slice(0, 5).join('、')}${items.length > 5 ? ` ほか${items.length - 5}件` : ''}`;
@@ -881,6 +888,8 @@ export function describeProblems({ scrollWidth, buttons, texts, outside = [], cu
     if (cut.length > 0) problems.push(`帯の文字が切れる：${parts(cut)}`);
     if (squashed.length > 0) problems.push(`帯のボタンがつぶれる：${list(squashed)}`);
     if (covered.length > 0) problems.push(`帯の文字がボタンに重なる：${parts(covered)}`);
+    const spilled = spilledTexts(inButtons);
+    if (spilled.length > 0) problems.push(`ボタンの字が箱からはみ出す：${parts(spilled)}`);
     return problems;
 }
 
