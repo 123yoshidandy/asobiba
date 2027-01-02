@@ -638,3 +638,14 @@ dialog h2 { margin: 0; font-size: 18px; color: var(--brass); outline: none; disp
     .hand .card-sub { line-height: 11px; }
     .hand .card-title { white-space: normal; font-size: 11px; letter-spacing: -.5px; line-height: 11px; }
 }
+
+/* 記録を出すときは、ボタンの段を残りの高さに収める（手札の下に隠れないように） */
+@media (orientation: portrait) and (max-height: 700px) {
+    .panel.news { height: auto; }
+    .panel.news .work { flex: none; }
+    .panel.news .action-grid { height: auto; }
+}
+/* 低い横画面では中身より縮めず、欄ごと縦に送る */
+@media (orientation: landscape) and (max-height: 340px) {
+    .work { flex: none; }
+}
