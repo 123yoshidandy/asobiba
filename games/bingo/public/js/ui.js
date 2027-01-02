@@ -252,19 +252,21 @@ export default class UI {
                 dialog.addEventListener('cancel', event => event.preventDefault());
                 return;
             }
-            dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
+            // 一時停止の窓は、外を押しただけでは閉じない（戻るためのクリックで、すぐ再開しないように）
+            if (dialog.id !== 'away') dialog.addEventListener('click', event => { if (event.target === dialog) dialog.close(); });
         });
         // 遊び方と「出た数字」を開いている間は、ローカルの対戦の時計を止める
         $('#help').addEventListener('close', () => this.resumeIfClear());
         $('#called').addEventListener('close', () => this.resumeIfClear());
+        $('#away').addEventListener('close', () => this.resumeIfClear());
         $('#open-help-game').addEventListener('click', () => this.controller?.pause?.());
         // 別のタブを見ている間も止める
         document.addEventListener('visibilitychange', () => {
-            if (document.hidden) this.controller?.pause?.();
+            if (document.hidden) this.holdAway();
             else this.resumeIfClear();
         });
         // 窓が見えたまま操作がほかに移ったときも止める
-        window.addEventListener('blur', () => this.controller?.pause?.());
+        window.addEventListener('blur', () => this.holdAway());
         window.addEventListener('focus', () => { if (!document.hidden) this.resumeIfClear(); });
 
         // カードのマスをタップして印をつける
@@ -318,7 +320,16 @@ export default class UI {
 
     // 時計を止める窓が開いていなければ、動かす（オンラインのコントローラーには pause・resume がない）
     resumeIfClear() {
-        if (!$('#help').open && !$('#called').open) this.controller?.resume?.();
+        if (!$('#help').open && !$('#called').open && !$('#away').open) this.controller?.resume?.();
+    }
+
+    // ほかへ移ったら止める。対局中は、戻っても「再開する」を押すまで動かさない（戻った瞬間に CPU に取られないように）
+    holdAway() {
+        const controller = this.controller;
+        if (!controller?.pause) return;
+        const wait = !controller.isReplay && !controller.game.isOver() && controller.game.players.some(p => p.isCPU) && !document.querySelector('dialog[open]');
+        controller.pause();
+        if (wait) $('#away').showModal();
     }
 
     // 始まりからのミリ秒（ローカルはコントローラーの時計、オンラインはサーバーの時計）
