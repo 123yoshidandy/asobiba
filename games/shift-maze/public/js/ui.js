@@ -39,6 +39,14 @@ function loadSettings(key = SETTINGS_KEY) {
     return { level: normalizeLevel(saved.level), treasures: normalizeCount(saved.treasures), count, humans };
 }
 
+// 結果の見出し
+export function resultTitle({ winners, players, you, hotseat }) {
+    if (winners.length === players.length && winners.length > 1) return '引き分け';
+    const mine = !hotseat && winners.includes(you);
+    if (mine) return winners.length === 1 ? 'あなたの勝ち' : '同点で1位';
+    return `${winners.map(id => players[id].name).join('・')}の勝ち`;
+}
+
 export default class UI {
     constructor() {
         this.settings = loadSettings();
@@ -436,8 +444,7 @@ export default class UI {
         const v = this.view;
         if (!v || v.phase !== 'end' || $('#result').open) return;
         this.resultShown = true;
-        const won = !v.hotseat && v.winners.includes(v.you) && v.winners.length === 1;
-        $('#result-title').textContent = v.winners.length > 1 ? '引き分け' : won ? 'あなたの勝ち' : `${v.players[v.winners[0]].name}の勝ち`;
+        $('#result-title').textContent = resultTitle(v);
         $('#result-last').textContent = `${v.ply}手で決着`;
         $('#result-list').innerHTML = [...v.players].sort((a, b) => Number(v.winners.includes(b.id)) - Number(v.winners.includes(a.id)) || b.found.length - a.found.length)
             .map(p => `<li class="${v.winners.includes(p.id) ? 'winner' : ''} ${p.id === v.you && !v.hotseat ? 'mine' : ''}">
