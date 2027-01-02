@@ -378,3 +378,10 @@ dialog h2:focus-visible { outline: none; }
 @media (orientation: landscape) and (max-height: 500px) {
     #screen-title .title-art { display: none; }
 }
+
+/* 小さい画面：選びの名前が途中で折れたり、枠の外に出たりしないように詰める */
+@media (orientation: portrait) and (max-width: 340px), (orientation: landscape) and (max-height: 340px) {
+    .setup .row { gap: 6px; }
+    .setup .row-label { white-space: nowrap; font-size: 12px; }
+    .setup .segment button { min-width: 44px; padding: 0 5px; font-size: 13px; white-space: nowrap; }
+}
