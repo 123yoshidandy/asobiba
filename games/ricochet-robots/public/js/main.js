@@ -1007,6 +1007,9 @@ function init() {
         if (app.view && app.scene === 'game') render();
     });
     document.addEventListener('visibilitychange', onVisibilityChange);
+    // 窓が見えたまま操作がほかに移ったときも止める
+    window.addEventListener('blur', () => { if (!app.controller?.isOnline) app.controller?.pause?.(); });
+    window.addEventListener('focus', () => { if (!app.controller?.isOnline) onDialogClose(); });
     // 閉じる前に時計を保存する（続きから、で同じ残り時間から始める）
     window.addEventListener('pagehide', () => {
         if (!app.controller?.isOnline && !app.controller?.isReplay) app.controller?.persist?.();
