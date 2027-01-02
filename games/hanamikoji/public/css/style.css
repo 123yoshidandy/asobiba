@@ -584,3 +584,10 @@ dialog h2:focus-visible { outline: none; }
     .score-table th, .score-table td { padding-top: 1px; padding-bottom: 1px; }
     .score-table .favor-note { line-height: 1.1; }
 }
+
+/* 札が小さい画面：好意の印を小さくし、自分の印がある札は名前を少し上げる */
+@media (max-width: 340px), (max-height: 340px) {
+    .geisha .marker { width: 9px; height: 9px; margin-left: -4.5px; }
+    .geisha.favor-me .marker { bottom: -6px; }
+    .geisha.favor-me .geisha-name { bottom: 16cqw; }
+}
