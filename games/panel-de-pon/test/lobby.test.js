@@ -250,3 +250,14 @@ describe('観戦の画面', () => {
         expect(onLeave).toHaveBeenCalled();
     });
 });
+
+describe('招待URLを送れないとき', () => {
+    it('共有もコピーも断られたら、知らせる', async () => {
+        const deny = () => Promise.reject(Object.assign(new Error('denied'), { name: 'NotAllowedError' }));
+        vi.stubGlobal('navigator', { share: deny, clipboard: { writeText: deny } });
+        room();
+        action('invite').click();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(textOf('.online-message')).toBe('コピーできませんでした。参加できる部屋の一覧から入ってもらってください');
+    });
+});

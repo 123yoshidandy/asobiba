@@ -246,12 +246,16 @@ async function shareInvite(roomCode) {
     try {
         if (navigator.share) {
             await navigator.share({ title: 'パネルでポン 対戦の招待', text: 'パネルでポンの部屋に招待します', url });
-        } else {
-            await navigator.clipboard.writeText(url);
-            setOnlineMessage('招待URLをコピーしました');
+            return;
         }
+    } catch (error) {
+        if (error?.name === 'AbortError') return; // 自分で共有をやめた
+    }
+    try {
+        await navigator.clipboard.writeText(url);
+        setOnlineMessage('招待URLをコピーしました');
     } catch {
-        // 共有をやめた場合など
+        setOnlineMessage('コピーできませんでした。参加できる部屋の一覧から入ってもらってください');
     }
 }
 
