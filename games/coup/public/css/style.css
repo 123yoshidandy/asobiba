@@ -591,3 +591,11 @@ dialog h2:focus-visible { outline: none; }
     /* 相手が5人のときは場が低いので、記録は最後の1行だけ */
     #screen-game:has(> .opponents[data-count="5"]) .st-log:not(:last-child) { display: none; }
 }
+
+/* 320x568 と 667x375：相手の欄の宣言の札（伯爵夫人）を切らない */
+@media (max-width: 360px) and (orientation: portrait), (orientation: landscape) and (min-height: 341px) and (max-height: 400px) and (max-width: 700px) {
+    .opponent .card.mini { --w: 19px; }
+    .opponent .card.mini .role-short { font-size: 11px; }
+    .say { right: 3px; max-width: calc(100% - 48px); }
+    .say .role-tag { padding: 0 2px; font-size: 11px; }
+}
