@@ -608,3 +608,20 @@ dialog h2:focus-visible { outline: none; }
     .chips { column-gap: 3px; }
     .chips .chip { width: 37px; }
 }
+
+/* 667x375：市場がつぶれないように、左に相手・記録・市場、右に自分の街と操作の2列にする */
+@media (orientation: landscape) and (min-height: 341px) and (max-height: 400px) and (max-width: 700px) {
+    #app { max-width: 720px; }
+    #screen-game:not([hidden]) {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 300px;
+        grid-template-rows: 50px 34px minmax(0, 1fr);
+        gap: 6px 8px;
+    }
+    #screen-game > .bar { grid-area: 1 / 1 / 2 / -1; }
+    #screen-game > .status { grid-area: 2 / 1; }
+    #screen-game > .market { grid-area: 3 / 1; }
+    #screen-game > .me { grid-area: 2 / 2 / 4 / 3; align-self: start; }
+    #screen-game > .actions { grid-area: 3 / 2; align-self: end; }
+    .chips { height: 136px; }
+}
