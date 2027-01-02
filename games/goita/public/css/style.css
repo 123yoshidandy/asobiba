@@ -353,3 +353,11 @@ dialog h2:focus-visible { outline: none; }
 @media (max-width: 340px), (max-height: 340px) {
     .seat .k-mark { right: -9px; top: -2px; padding: 0 1px; line-height: 13px; }
 }
+
+/* 低い横画面：相手の名前が読めるように、「親」の印は枠の右上に出して行を詰める */
+@media (orientation: landscape) and (max-height: 340px) {
+    .s-line { gap: 2px; }
+    .s-name { font-size: 12px; }
+    .s-team { padding: 0 1px; font-size: 11px; }
+    .s-team + .s-team { position: absolute; z-index: 2; right: -3px; top: -8px; background: #4a2d18; }
+}
