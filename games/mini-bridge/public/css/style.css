@@ -494,3 +494,9 @@ dialog h2:focus-visible { outline: none; }
 @media (min-width: 361px) and (max-width: 430px) and (orientation: portrait) and (min-height: 700px) {
     .actions { height: 84px; margin-top: 4px; }
 }
+
+/* 高さが特に低い横画面：手札が上の切り札の表示や自分の欄に重ならないように、手札を小さくする */
+@media (orientation: landscape) and (max-height: 340px) {
+    .hand { --hw: 36px; padding-top: 8px; }
+    #screen-game:not([hidden]) { grid-template-rows: 36px 28px 62px auto minmax(0, 1fr); }
+}
