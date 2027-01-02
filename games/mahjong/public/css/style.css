@@ -745,3 +745,10 @@ button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent
     .s17-pool { max-width: 348px; gap: 3px; }
     .s17-buttons .act { height: 44px; }
 }
+
+/* 320x568：相手の欄の「下家」「対面」「上家」が点に押されて切れないようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .game-screen .panel { padding-left: 4px; padding-right: 4px; }
+    .game-screen .panel .who { gap: 3px; }
+    .game-screen .panel .who .score { font-size: 12px; }
+}
