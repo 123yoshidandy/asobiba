@@ -298,6 +298,7 @@ export default class UI extends BaseUI {
         $('chooser').innerHTML = rivals.map(i => `<button type="button" class="btn ghost" data-seat="${i}"><i class="chip" style="background:${COLORS[i]}"></i>${escapeHtml(this.nameOf(i))}</button>`).join('');
 
         $('status').textContent = this.statusText(mine);
+        $('redo').style.visibility = $('ok').style.visibility = v.seat === null ? 'hidden' : ''; // 観戦者には出さない
         $('redo').disabled = !d || !mine;
         $('ok').disabled = !d || !mine;
         $('ok').textContent = d?.placing && card.effect ? '効果へ' : '決定';
