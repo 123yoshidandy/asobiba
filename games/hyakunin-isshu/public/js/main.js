@@ -443,7 +443,14 @@ $('#table-filter').addEventListener('click', (event) => {
 // 遊び方を開いている間は、ひとりの対局の時計を止める（オンラインは進む）
 const hold = () => { if (!app.controller?.isOnline) app.controller?.pause(); };
 const release = () => {
-    if (!app.controller?.isOnline && !document.hidden && !$('#help-dialog').open && !$('#log').open) app.controller?.resume();
+    if (!app.controller?.isOnline && !document.hidden && !$('#help-dialog').open && !$('#log').open && !$('#away-dialog').open) app.controller?.resume();
+};
+// ほかへ移ったら止める。CPU がいる対局は、戻っても「再開する」を押すまで動かさない
+const holdAway = () => {
+    const controller = app.controller;
+    hold();
+    if (!controller || controller.isOnline || controller.game.isOver || !controller.game.players.some((p) => p.isCPU)) return;
+    if (!document.querySelector('dialog[open]')) $('#away-dialog').showModal();
 };
 const openHelp = () => {
     hold();
@@ -453,13 +460,13 @@ const openHelp = () => {
 $('#open-help-title').addEventListener('click', openHelp);
 $('#open-help-game').addEventListener('click', openHelp);
 $('#log-button').addEventListener('click', hold);
-for (const id of ['#help-dialog', '#log']) $(id).addEventListener('close', release);
+for (const id of ['#help-dialog', '#log', '#away-dialog']) $(id).addEventListener('close', release);
 for (const dialog of document.querySelectorAll('dialog')) {
-    dialog.addEventListener('click', (event) => { if (event.target.closest('[data-close]') || event.target === dialog) dialog.close(); });
+    dialog.addEventListener('click', (event) => { if (event.target.closest('[data-close]') || (event.target === dialog && dialog.id !== 'away-dialog')) dialog.close(); });
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) hold(); else release(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) holdAway(); else release(); });
 // 窓が見えたまま操作がほかに移ったときも止める
-window.addEventListener('blur', hold);
+window.addEventListener('blur', holdAway);
 window.addEventListener('focus', release);
 window.addEventListener('pagehide', () => app.controller?.persist?.());
 window.addEventListener('resize', () => { if (app.view) render(app.view); });

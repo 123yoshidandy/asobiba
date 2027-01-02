@@ -149,6 +149,14 @@
         </div>
     </dialog>
 
+    <!-- ほかへ移ったとき（戻った瞬間に CPU に取られないように、押すまで止める） -->
+    <dialog id="away-dialog" class="dialog">
+        <div class="dialog-body">
+            <div class="dialog-head"><h2>一時停止中</h2></div>
+            <div class="buttons"><button type="button" class="primary" data-close autofocus>再開する</button></div>
+        </div>
+    </dialog>
+
     <dialog id="result-dialog" class="dialog">
         <div class="dialog-body" tabindex="-1" autofocus>
             <div class="dialog-head"><h2>結果</h2><button type="button" class="icon-button close" aria-label="盤面を見る" data-close>
