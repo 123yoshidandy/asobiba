@@ -701,6 +701,9 @@ function init() {
         if (document.hidden) pauseGame();
         else if (!document.querySelector('dialog[open]')) resumeGame();
     });
+    // 窓が見えたまま操作がほかに移ったときも止める
+    window.addEventListener('blur', () => pauseGame());
+    window.addEventListener('focus', () => { if (!document.hidden && !document.querySelector('dialog[open]')) resumeGame(); });
 
     preventZoom();
     // 長押しのメニューと、2本指の拡大を止める
