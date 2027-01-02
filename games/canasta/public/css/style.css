@@ -536,3 +536,6 @@ dialog h2:focus-visible { outline: none; }
     .topbar:has(> #home) > .icon-btn { flex: none; width: 32px; min-width: 32px; }
     .topbar:has(> #home) > .round-info { flex: 1 1 0; min-width: 0; height: auto; margin: 0; padding-left: 2px; padding-right: 2px; overflow: hidden; font-size: 12px; display: flex; flex-wrap: wrap; align-items: center; align-content: center; justify-content: center; column-gap: 4px; row-gap: 0; line-height: 1.15; white-space: normal; text-overflow: clip; text-align: center; }
 }
+
+/* 「凍結」「止め」の札は、捨て札の数字（左上）を隠さないように下に付ける */
+.pile-tag { top: auto; bottom: -7px; }
