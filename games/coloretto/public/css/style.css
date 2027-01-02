@@ -401,3 +401,13 @@ dialog h2:focus-visible { outline: none; }
     .deck { font-size: 12px; gap: 2px; }
     .last-badge { margin-left: 2px; padding: 0 3px; }
 }
+
+/* 320x568：名前が「…」にならないように、札の枚数の印と間隔を詰める */
+@media (max-width: 360px) and (orientation: portrait) {
+    .player, .me { gap: 4px; padding: 0 4px; }
+    .player .collection, .me .collection { gap: 1px; }
+    .player .col-chip, .me .col-chip { width: 20px; height: 20px; font-size: 12px; }
+    .player .col-chip.c-plus2, .me .col-chip.c-plus2 { width: 24px; }
+    .me .p-name { font-size: 12px; }
+    .me .p-score.big { font-size: 20px; }
+}
