@@ -2843,7 +2843,7 @@ button.primary.online {
 #end-turn-btn[hidden] { display: none; }
 
 /* 低い横画面：札が小さいので、「災い」などの印がある山は下に余白を足してそこへ置き、名前を隠さない */
-@media (orientation: landscape) and (max-height: 340px) {
+@media (orientation: landscape) and (max-height: 420px) {
     .supply-tile:has(> .bane-badge) { padding-bottom: 13px; }
     .bane-badge { top: auto; bottom: 0; line-height: 12px; font-size: 11px; }
 }
