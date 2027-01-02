@@ -30,6 +30,7 @@ const SETTINGS_KEY = 'skull.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3', 'CPU4', 'CPU5'];
 const RESULT_PAUSE_MS = 2200;
+const TAP_GUARD_MS = 400; // 相手の山の二度押しで、2枚めくらないように待つ
 const PRESS_GUARD_MS = 450; // 「挑戦する」の二度押しで、宣言まで進まないように待つ
 
 const $ = (selector) => document.querySelector(selector);
@@ -273,7 +274,7 @@ export default class UI {
         // めくる山を押す
         $('#opponents').addEventListener('click', (event) => {
             const mat = event.target.closest('.mat[data-seat]');
-            if (mat) this.flip(Number(mat.dataset.seat));
+            if (mat) this.flip(Number(mat.dataset.seat), event.detail);
         });
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button[data-act]');
@@ -359,14 +360,17 @@ export default class UI {
         list.forEach(s => document.querySelector(s)?.classList.add('recommended'));
     }
 
-    flip(target) {
+    // detail は click の回数（読み上げ・キーボードの操作は 0）
+    flip(target, detail = 0) {
         if (!this.myTurn('reveal')) return;
+        if (detail > 0 && this.flipGuard?.target === target && performance.now() < this.flipGuard.until) return;
         const me = this.view.players[this.view.seat];
         if (target !== this.view.seat && me.revealed.length < me.stackCount) {
             music.play('error');
             this.toast('先に自分の山を全部めくります');
             return;
         }
+        if (target !== this.view.seat) this.flipGuard = { target, until: performance.now() + TAP_GUARD_MS };
         this.send({ type: 'flip', target });
     }
 
