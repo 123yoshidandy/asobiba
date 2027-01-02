@@ -87,8 +87,9 @@ export function createFlowScreen({ sound }) {
         const box = plot.getBoundingClientRect();
         select(((event.clientX - box.left) / Math.max(1, box.width)) * shown.flow.end);
     }
-    $('flow-chart').addEventListener('pointerdown', pick);
-    $('flow-chart').addEventListener('pointermove', (event) => { if (event.buttons) pick(event); });
+    // 2本目の指では、時刻を動かさない
+    $('flow-chart').addEventListener('pointerdown', (event) => { if (event.isPrimary !== false) pick(event); });
+    $('flow-chart').addEventListener('pointermove', (event) => { if (event.isPrimary !== false && event.buttons) pick(event); });
     $('flow-time').addEventListener('input', (event) => { if (shown) select(Number(event.target.value) * TICKS_PER_SECOND); });
     $('flow-play').addEventListener('click', (event) => {
         if (!shown || (event.detail > 0 && performance.now() - shown.openedAt < DOUBLE_TAP_MS)) return;
