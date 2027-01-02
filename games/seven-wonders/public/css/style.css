@@ -349,3 +349,8 @@ button.link { border: none; background: none; color: var(--muted); text-decorati
     .hand .hc-effect { flex: 1 1 auto; flex-wrap: wrap; column-gap: 3px; overflow: visible; }
     .hand .hc-effect .tx { white-space: normal; }
 }
+
+/* 低い横持ち（667x375）：はじめの案内は左の列の幅に収める（右の操作のボタンに重ねない） */
+@media (orientation: landscape) and (min-height: 341px) and (max-height: 400px) and (max-width: 700px) {
+    #screen-game .fs-card.fs-float { width: calc((100% - 24px) * .46); }
+}
