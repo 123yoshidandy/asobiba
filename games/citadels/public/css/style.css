@@ -693,3 +693,17 @@ dialog h2:focus-visible { outline: none; }
     #screen-game:not(:has(> .opponents > :nth-child(5))) .pick-row { flex-wrap: wrap; gap: 4px; }
     #screen-game:not(:has(> .opponents > :nth-child(5))) .pick-row .card { --w: min(44px, calc((100cqh - 30px) * .375)); }
 }
+
+/* 320x568：相手の欄の役割の札を切らない */
+@media (max-width: 360px) and (orientation: portrait) {
+    .opponent { padding-left: 4px; padding-right: 4px; }
+    .op-head { gap: 2px; }
+    .op-chars .char-tag { gap: 2px; padding-left: 2px; padding-right: 3px; }
+    .op-hand { --ico: 12px; }
+}
+
+/* 667x375：相手を3列にして、場の役割の並びが上で切れない高さを取る */
+@media (orientation: landscape) and (min-height: 341px) and (max-height: 400px) and (max-width: 700px) {
+    .opponents:not([data-count="1"], [data-count="2"]) { --cols: 3; }
+    .stage { justify-content: safe center; }
+}
