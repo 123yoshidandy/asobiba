@@ -1,4 +1,4 @@
-// packages/clock 1.0.6 からコピーしたファイル。ここでは直さず、packages/clock で直してから同期する
+// packages/clock 1.0.7 からコピーしたファイル。ここでは直さず、packages/clock で直してから同期する
 /**
  * 持ち時間の画面（DOM を使う部分）。元は packages/clock。各ゲームの public/js/ へ写して使う（scripts/sync.mjs）
  * - paintClocks：時計の数字を描き直し、残り10秒の知らせと、オンラインの時間切れの確かめをする
@@ -11,6 +11,9 @@ import { loadJson, saveJson } from './safe-storage.js';
 
 const CLOCK_TICK_MS = 100;
 const FLAG_PING_MS = 1000;   // オンラインで時計が0になったあと、サーバーに時間切れを確かめてもらう間隔
+
+// blur でも止める対局：持ち時間の時計が進んでいて（clockSeat）、人が1人以上いる（players）
+const stopsOnBlur = (game) => Boolean(game) && (game.clockSeat?.() ?? null) !== null && game.players.some(p => !p.isCPU);
 
 // ロビーの設定の持ち時間
 export const clockSetting = (presets = FISCHER_PRESETS) => ({
@@ -108,18 +111,37 @@ export function withClockUI(Base, { game, presets = FISCHER_PRESETS, seats = '#p
             const help = document.querySelector('#help-body');
             if (help && !help.querySelector('[data-tab="持ち時間"]')) help.insertAdjacentHTML('beforeend', clockHelp(presets));
             setInterval(() => this.tickClocks(), CLOCK_TICK_MS);
+            // 隠れたときはどの対局も止める。窓が見えたまま操作がほかに移ったとき（blur）は、持ち時間を使う対局だけ
+            // （持ち時間なしや CPU どうしは、横に置いて眺められるように進める）。両方届いても、止めるのも再開も1回
             document.addEventListener('visibilitychange', () => {
-                if (document.hidden) this.controller?.pause?.();
+                if (document.hidden) this.leaveScreen();
                 else this.resumeWhenClosed();
             });
+            window.addEventListener('blur', () => { if (stopsOnBlur(this.controller?.game)) this.leaveScreen(); });
+            window.addEventListener('focus', () => this.resumeWhenClosed());
+        }
+
+        leaveScreen() {
+            if (this.away) return;
+            this.away = true;
+            this.controller?.pause?.();
         }
 
         // 遊び方などの窓が開いている間は再開せず、閉じたときに再開する
         resumeWhenClosed() {
-            if (document.hidden) return;
+            if (!this.away || document.hidden) return;
             const dialog = document.querySelector('dialog[open]');
-            if (dialog) dialog.addEventListener('close', () => this.resumeWhenClosed(), { once: true });
-            else this.controller?.resume?.();
+            if (dialog) {
+                if (this.waitingClose) return;
+                this.waitingClose = true;
+                dialog.addEventListener('close', () => {
+                    this.waitingClose = false;
+                    this.resumeWhenClosed();
+                }, { once: true });
+                return;
+            }
+            this.away = false;
+            this.controller?.resume?.();
         }
 
         // 遊び方を画面の側で入れるゲームは、入れ直すたびに足す
