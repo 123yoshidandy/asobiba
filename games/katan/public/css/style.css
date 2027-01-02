@@ -2004,3 +2004,17 @@ dialog::backdrop {
     .harbor use { transform: translateY(-2px); }
     .token text:is([font-size="17"], [font-size="18"]) { font-size: 20px; }
 }
+
+/* 特に狭い相手の札：名前（CPU1〜3）が読めるように、名前を1行にして点数を下の段の右に置く */
+@container (max-width: 80px) {
+    .player.tile .tile-head { flex-wrap: wrap; justify-content: flex-end; row-gap: 0; }
+    .player.tile .tile-head .name { flex: 0 0 100%; font-size: 12px; }
+}
+
+/* 低い横画面：自分の欄の「あなた」が読めるように、色の印と数の間を詰める */
+@media (orientation: landscape) and (max-height: 340px) {
+    .me-row .player { gap: 3px; padding: 3px 4px; }
+    .me-row .stats { gap: 1px; }
+    .me-row .stat { padding: 0; }
+    .me-row .points { padding: 0 2px; min-width: 18px; }
+}
