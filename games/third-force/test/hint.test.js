@@ -170,6 +170,9 @@ describe('ヒントの勧め', () => {
 
     it('「試す」は、席を交互にして戦った勝ち負け', () => {
         const r = trial(idle, BUILTIN.random, 4);
+        // 最初に負けた戦いは、そのシードと席を控える（画面で見られる）
+        expect(Boolean(r.lost)).toBe(r.losses > 0);
+        expect(trial(idle, BUILTIN.offense, 2).lost).toEqual({ seed: 1, side: 0 });
         expect(r.games).toBe(4);
         expect(r.wins + r.losses + r.draws).toBe(4);
     });

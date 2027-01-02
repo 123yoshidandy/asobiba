@@ -55,7 +55,10 @@ export function trial(tactic, opponent, seeds = 10) {
         const battle = runBattle({ seed, tactics });
         if (battle.winner === side) result.wins++;
         else if (battle.winner === null) result.draws++;
-        else result.losses++;
+        else {
+            result.losses++;
+            result.lost ??= { seed, side }; // 最初に負けた戦い。画面で見られる
+        }
         // 画面の体力と同じく、0 より下は 0 にして差を取る
         result.diff += Math.max(0, battle.sides[side].life) - Math.max(0, battle.sides[1 - side].life);
     });

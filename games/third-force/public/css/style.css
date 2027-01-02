@@ -167,6 +167,9 @@ a.link { display: inline-flex; align-items: center; min-height: 44px; color: var
 .stepper output { min-width: 3.4em; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 .trial-result { flex: none; margin: 0 12px 6px; padding: 8px 10px; border-radius: 10px; background: rgba(232, 176, 74, .15); font-size: 14px; }
+.trial-result button { margin-left: 8px; }
+.trial-result.stale { opacity: .65; }
+.trial-result.stale::before { content: '直す前の成績：'; }
 .editor-bar { flex: none; display: flex; gap: 8px; padding: 8px 12px 12px; }
 .editor-bar > button { flex: 1; }
 

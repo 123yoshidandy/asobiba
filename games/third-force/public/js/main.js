@@ -23,7 +23,7 @@ import { createDuelScreen } from './duel-screen.js';
 import { createStreakScreen } from './streak-screen.js';
 import { streakOpen, loadStreak } from './streak.js';
 import { runInWorker } from './worker-run.js';
-import { findRef, resumedRef, isUntouched, needsSaveToFight, pendingDraft, sameTactic, SHARED_REF } from './edit-state.js';
+import { findRef, resumedRef, isUntouched, needsSaveToFight, pendingDraft, sameTactic, SHARED_REF, copyName } from './edit-state.js';
 import { contentOf } from './card.js';
 import { loadMinLines } from './min-lines.js';
 import { createWorkScreen } from './work-screen.js';
@@ -59,8 +59,8 @@ let settings = { tactic: 'b:sample', level: 'random', ...store.load(KEYS.setting
 settings.level = normalizeLevel(settings.level);
 if (settings.tactic?.startsWith('b:')) settings.tactic = `b:${cpuId(settings.tactic.slice(2))}`;
 let savedSettings = { ...settings }; // この窓が変えた項目を見分ける控え
+let viewSpeed = [1, 2, 4].includes(settings.viewSpeed) ? settings.viewSpeed : 1; // 観る対戦の速さ（指揮の速さとは別）
 let editing = null;   // エディタで開いている { id（保存前は null） }
-let viewSpeed = 1;    // 観る対戦の速さ（指揮の速さとは別）
 let learning = null;   // 手ほどきでエディタ・対戦を開いているときの、課の id
 let challenging = null; // 勝ち抜きから戦術を直しに来たときの、ステージの id
 let binding = false; // しばり挑戦から直しに来た（ヒントは条件を守る直しだけを探す）
@@ -77,7 +77,7 @@ let onlineMatchShown = null; // 再生を始めたオンラインの対戦（mat
 const board = createBoard($('board'));
 const editor = createEditor({
     // 手ほどきの直しかけは、下書きに入れない
-    onChange: () => saveDraft(),
+    onChange: () => { saveDraft(); markTrial(); },
     onSound: (name) => music.play(name),
     foe: () => boostRival()
 });
@@ -379,11 +379,11 @@ function showResult(s) {
     $('work-from-result').hidden = Boolean(manual) || run.spectator || (origin !== 'cpu' && origin !== 'online'); // 自分の戦術の対戦だけ
     const tactic = run.record.tactics[mySide];
     $('result-counts').innerHTML = manual ? '' : tactic.rules.map((line, i) => `<li class="${line.on ? '' : 'off'}">${esc(lineText(line))}<span>${firedText(line, s.counts[mySide][i] ?? 0)}</span></li>`).join('') || '<li>行がありません</li>';
-    $('edit-from-result').hidden = run.spectator || origin === 'watch' || origin === 'replay' || origin === 'league' || origin === 'streak';
+    $('edit-from-result').hidden = run.spectator || origin === 'watch' || origin === 'replay' || origin === 'league' || origin === 'streak' || origin === 'trial';
     // 対 CPU で負けたときは、相手を引き継いでヒントを探せる
     $('hint-from-result').hidden = origin !== 'cpu' || Boolean(manual) || s.winner === null || s.winner === mySide;
     openReview(false); // 「ふり返る」は閉じた状態から
-    $('again').textContent = origin === 'league' ? '総当たりに戻る' : origin === 'streak' ? '連破に戻る' : mode === 'watch' ? '次の観戦' : 'もう一度';
+    $('again').textContent = origin === 'league' ? '総当たりに戻る' : origin === 'streak' ? '連破に戻る' : origin === 'trial' ? '戦術に戻る' : mode === 'watch' ? '次の観戦' : 'もう一度';
     const dialog = $('result-dialog');
     if (!dialog.open) dialog.showModal();
     dialog.scrollTop = 0; // 開くと下のボタンまで送られ、低い画面では見出しが隠れるため
@@ -553,7 +553,7 @@ function onTacticsClick(event) {
         editing.ref = `b:${builtin}`;
     }
     if (act === 'dup' && entry) {
-        const status = took(shelf.add({ ...structuredClone(entry.tactic), name: `${entry.tactic.name}の写し`.slice(0, 16) }));
+        const status = took(shelf.add({ ...structuredClone(entry.tactic), name: copyName(entry.tactic.name) }));
         renderTactics();
         if (status === 'full') fullToast();
         else music.play('place');
@@ -657,7 +657,7 @@ function useSource() {
 function openSource(tactic, stageId) {
     const ref = findRef(tactic, rulesets, builtinRefs(), settings.tactic);
     const own = rulesets.find((r) => r.id === ref);
-    openEditor(own ? own.tactic : { ...structuredClone(tactic), name: `${tactic.name}の写し`.slice(0, 16) }, own?.id ?? null, stageId);
+    openEditor(own ? own.tactic : { ...structuredClone(tactic), name: copyName(tactic.name) }, own?.id ?? null, stageId);
     editing.ref = ref;
 }
 
@@ -849,11 +849,38 @@ function computeTrial(payload) {
     });
 }
 
+let trialKey = null; // 出している「試す」の成績が、どの中身のものか
+
+// 成績を出したあとに戦術を直したら、前の成績だと分かるようにする
+function markTrial() {
+    const box = $('trial-result');
+    if (box.hidden) return;
+    let key = null;
+    try { key = contentOf(editor.draft); } catch { /* 直している途中で形が整わないときは、直したものとみなす */ }
+    box.classList.toggle('stale', key !== trialKey);
+}
+
+// 「試す」で負けた戦いを見る。戻り先はエディタ
+function watchTrial({ tactics, seed, side }) {
+    startBattle({ tactics, seed, mySide: side, names: tactics.map((t) => t.name), mode: 'replay', origin: 'trial' });
+    music.play('select');
+}
+
+function backToEditor() {
+    if ($('result-dialog').open) $('result-dialog').close();
+    stopBattle();
+    run = null;
+    showScene('editor');
+    music.play('cancel');
+}
+
 async function runTrial() {
     let tactic;
     try { tactic = editor.normalized(); } catch (error) { toast(error.message); music.play('error'); return; }
     const box = $('trial-result');
     box.hidden = false;
+    box.classList.remove('stale');
+    trialKey = contentOf(tactic);
     const { name, tactic: opponent } = rival();
     box.textContent = `${name}と 10 回戦っています…`;
     $('trial').disabled = true;
@@ -861,6 +888,18 @@ async function runTrial() {
     try {
         const r = await computeTrial({ tactic, opponent, seeds: 10 });
         box.textContent = `${name}に ${r.wins}勝 ${r.losses}敗 ${r.draws}分（体力の差 平均 ${Math.round(r.diff / r.games)}）`;
+        if (r.lost) {
+            const { seed, side } = r.lost;
+            const foe = { ...opponent, name };
+            const tactics = side === 0 ? [tactic, foe] : [foe, tactic];
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'tertiary small';
+            button.textContent = '負けた戦いを見る';
+            button.addEventListener('click', () => watchTrial({ tactics, seed, side }));
+            box.append(button);
+        }
+        markTrial();
         music.play(r.wins > r.losses ? 'gain' : 'notify');
     } catch (error) {
         box.textContent = error.message;
@@ -1350,6 +1389,8 @@ function setup() {
         const b = e.target.closest('[data-speed]');
         if (!b || !run) return;
         run.speed = viewSpeed = Number(b.dataset.speed);
+        settings.viewSpeed = viewSpeed;
+        saveSettings();
         renderSpeed();
         music.play('select');
     });
@@ -1365,6 +1406,7 @@ function setup() {
     });
     $('home').addEventListener('click', () => {
         if (run?.origin === 'online') return online.confirmLeave();
+        if (run?.origin === 'trial') return backToEditor();
         if (saves(run) && !run.battle.over) saveProgress();
         stopBattle();
         const back = run?.origin === 'streak' ? 'streak' : 'title'; // 連破の戦いを見ていたら、結果に戻る
@@ -1377,6 +1419,7 @@ function setup() {
     $('submit-tactic').addEventListener('change', (e) => { settings.tactic = e.target.value; saveSettings(); music.play('select'); });
 
     $('again').addEventListener('click', () => {
+        if (run?.origin === 'trial') return backToEditor();
         $('result-dialog').close();
         if (run?.origin === 'online') return online.rematch();
         if (run?.origin === 'league') { stopBattle(); run = null; return showScene('league'); }
@@ -1440,6 +1483,7 @@ function setup() {
     $('result-home').addEventListener('click', () => {
         $('result-dialog').close();
         if (run?.origin === 'online') return online.leave();
+        if (run?.origin === 'trial') editing = null; // 直しかけは下書きに残り、「続きから」で開ける
         stopBattle();
         run = null;
         showScene('title');

@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { sameTactic, findRef, resumedRef, isUntouched, needsSaveToFight, pendingDraft, SHARED_REF } from '../public/js/edit-state.js';
+import { copyName } from '../public/js/edit-state.js';
 import { emptyTactic } from '../public/js/rules.js';
 import { BUILTIN_LIST, builtinTactic } from '../public/js/cpu-tactics.js';
 
@@ -78,5 +79,13 @@ describe('閉じる前の下書きを、一覧に残すか', () => {
         expect(pendingDraft(null, [mine], builtins)).toBe(null);
         expect(pendingDraft({ kind: 'battle' }, [mine], builtins)).toBe(null);
         expect(pendingDraft(draft({ name: '壊れた', rules: 3 }), [mine], builtins)).toBe(null);
+    });
+});
+
+describe('写しの名前', () => {
+    it('16文字の長い名前でも、元の名前と同じにならない', () => {
+        const name = 'あ'.repeat(16);
+        expect(copyName(name)).toBe(`${'あ'.repeat(13)}の写し`);
+        expect(copyName('攻め')).toBe('攻めの写し');
     });
 });

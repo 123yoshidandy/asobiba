@@ -9,6 +9,9 @@ import { normalizeTactic, emptyTactic } from './rules.js';
 // 共有された戦術の「中を見る」で開いた、どの一覧にもない元
 export const SHARED_REF = 's:';
 
+// 写しの名前。長い名前は元のほうを詰め、元と同じ名前にならないようにする（名前は16文字まで）
+export const copyName = (name) => `${name.slice(0, 13)}の写し`;
+
 // 元が一覧にないので、戦う前には保存が要る（記録と、共有された戦術）
 export const needsSaveToFight = (ref) => /^[rs]:/.test(ref ?? '');
 
@@ -32,7 +35,7 @@ export function findRef(tactic, rulesets, builtins, prefer = null) {
 export function resumedRef(draft, id, rulesets, builtins) {
     const own = rulesets.find((r) => r.id === id);
     if (own) return sameTactic(own.tactic, draft) ? own.id : null;
-    return builtins.find((b) => sameTactic({ ...b.tactic, name: `${b.tactic.name}の写し`.slice(0, 16) }, draft))?.id ?? null;
+    return builtins.find((b) => sameTactic({ ...b.tactic, name: copyName(b.tactic.name) }, draft))?.id ?? null;
 }
 
 // 閉じる前の下書きのうち、別の戦術を開く前に一覧へ残すもの { id（書き換える自分の戦術。新しく足すなら null）, tactic }
