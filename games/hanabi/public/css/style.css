@@ -598,3 +598,11 @@ body.landscape #right { margin-top: 0; }
     #topbar > .icon-btn { flex: none; width: 32px; min-width: 32px; }
     #topbar > .tokens { gap: 4px; }
 }
+
+/* 高さ 340px 以下の横持ち（568x320）：捨て札のボタンは低いので、枚数と名前を横に並べて箱に収める。押せる範囲は上下に広げる */
+@media (orientation: landscape) and (max-height: 340px) {
+    .discard-button { position: relative; flex-direction: row; gap: 3px; height: 26px; padding: 0 6px; white-space: nowrap; }
+    .discard-button::after { content: ''; position: absolute; inset: -9px 0; }
+    .discard-count { font-size: 16px; }
+    .discard-label { font-size: 11px; }
+}
