@@ -835,3 +835,8 @@ button {
     #screen-title .title-text:has(+ [role=alert]) { display: none; }
     #screen-title [role=alert] { font-size: 12px; }
 }
+
+/* 幅 360px 以下：「オンライン対戦」の字がボタンの右へはみ出さないように詰める */
+@media (max-width: 360px) {
+    .start-buttons .start-button { padding-left: 4px; padding-right: 4px; font-size: 15px; }
+}
