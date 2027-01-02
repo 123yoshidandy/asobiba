@@ -92,6 +92,9 @@ export function message(ctx) {
         return `もう一度押すと、${TERRITORIES[sel.to].name}に${n}人置く`;
     }
     if (view.phase === 'occupy') return `${TERRITORIES[view.pending.to].name}へ進める兵を選ぶ`;
+    if (sel.from === null && !targets(view, sel).length) {
+        return view.phase === 'attack' ? '攻められる領地はありません。「攻撃終了」を押してください' : '移動できる兵はありません。「移動せず番を終える」を押してください';
+    }
     if (sel.from === null) return view.phase === 'attack' ? '攻める元の領地を押す' : '動かす元の領地を押す';
     if (sel.to === null) return view.phase === 'attack' ? '攻める先を押す' : '移動する先を押す';
     return `${TERRITORIES[sel.from].name} → ${TERRITORIES[sel.to].name}`;
