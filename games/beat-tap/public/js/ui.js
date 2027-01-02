@@ -148,7 +148,7 @@ export default class UI {
         if (this.clock.silent) this.toast('音が出せないので、音なしで遊びます');
         // 準備の間に画面を離れた・遊び方を開いたときは、押すまで始めない
         const reading = Boolean(document.querySelector('dialog[open]'));
-        if (document.hidden || reading) {
+        if (document.hidden || this.blurred || reading) {
             this.phase = 'paused';
             this.pausedAt = 0;
             this.stopLoop();
@@ -441,7 +441,8 @@ export default class UI {
             this.pause('画面を離れたので、一時停止しました');
         };
         document.addEventListener('visibilitychange', () => { if (document.hidden) away(); });
-        window.addEventListener('blur', away);
+        window.addEventListener('blur', () => { this.blurred = true; away(); });
+        window.addEventListener('focus', () => { this.blurred = false; });
         window.addEventListener('pagehide', away);
 
         document.querySelectorAll('.level-btn').forEach((b) => b.addEventListener('click', () => this.setSetting('level', b.dataset.level)));
