@@ -608,7 +608,7 @@ function endRound(state, out) {
     }
 }
 
-function collectIncome(state, out) {
+export function collectIncome(state, out) {
     state.players.forEach((player, seat) => {
         const income = incomeLevel(player.incomeSpace);
         player.money += income;
@@ -628,8 +628,9 @@ function collectIncome(state, out) {
         }
         if (short < 0) player.money = -short;
         if (short > 0) {
-            player.vp = Math.max(0, player.vp - short);
-            out?.logs.push({ seat, text: `収入が払えず、${short}点失った` });
+            const lost = Math.min(player.vp, short);
+            player.vp -= lost;
+            out?.logs.push({ seat, text: lost ? `収入が払えず、${lost}点失った` : '収入が払えなかった（失う点はない）' });
         }
     });
 }
