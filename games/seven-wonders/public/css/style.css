@@ -340,3 +340,12 @@ button.link { border: none; background: none; color: var(--muted); text-decorati
     .age-info .dir { flex-basis: 100%; font-size: 11px; }
     .age-info .dir-verb { display: inline; }
 }
+
+/* 低い横持ち（667x375）：手札の名前と効果は折り返して出す */
+@media (orientation: landscape) and (min-height: 341px) and (max-height: 400px) {
+    .hand .hand-card { height: auto; min-height: 44px; padding-top: 2px; padding-bottom: 2px; line-height: 1.2; }
+    .hand .hc-top, .hand .hc-bottom { flex-wrap: wrap; row-gap: 1px; }
+    .hand .hc-name { flex: 1 0 auto; max-width: 100%; }
+    .hand .hc-effect { flex: 1 1 auto; flex-wrap: wrap; column-gap: 3px; overflow: visible; }
+    .hand .hc-effect .tx { white-space: normal; }
+}
