@@ -456,9 +456,9 @@ dialog h2:focus-visible { outline: none; }
 /* 320x568：相手の欄の名前が「…」にならないように詰める */
 @media (max-width: 360px) and (orientation: portrait) {
     .player { gap: 2px; padding: 0 3px; }
-    .p-name { font-size: 12px; }
-    .p-score { gap: 1px; font-size: 12px; }
-    .p-score svg { width: 11px; height: 11px; }
+    .player .p-name { min-width: 2.7em; font-size: 12px; }
+    .p-score { gap: 1px; font-size: 12px; letter-spacing: -.04em; }
+    .p-score .bull { width: 11px; height: 11px; }
     .p-score .plus { margin-left: 0; }
     .player .status { width: 11px; font-size: 11px; }
 }
