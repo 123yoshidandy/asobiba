@@ -504,3 +504,16 @@ dialog h2:focus-visible { outline: none; }
     .controls .step-num { min-width: 52px; }
     .controls .calls .btn { min-height: 44px; }
 }
+
+/* 低い横画面：選びの名前が途中で折れたり、枠の外に出たりしないように詰める */
+@media (orientation: landscape) and (max-height: 340px) {
+    #screen-title .setup { column-gap: 10px; }
+    .setup .setup-row { gap: 6px; }
+    .setup .segmented button { min-width: 44px; padding: 0 5px; font-size: 13px; white-space: nowrap; }
+}
+
+/* 幅の狭い縦画面：「人数」が2行に折れないようにする */
+@media (orientation: portrait) and (max-width: 340px) {
+    .setup .setup-row { gap: 6px; white-space: nowrap; }
+    .setup .segmented button { min-width: 44px; padding: 0 6px; }
+}
