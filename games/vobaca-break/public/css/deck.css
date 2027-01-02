@@ -69,3 +69,12 @@ dialog.deck-pick[open] { display: flex; flex-direction: column; gap: 10px; }
     .dk-guide { display: none; }
     .dk-tile .card { height: 70px; }
 }
+
+/* 小さい画面：枚数の印が学校名や能力値の見出しに重ならないようにする。学校は札の色で分かる */
+@media (orientation: portrait) and (max-width: 340px) {
+    .dk-tile .card.event .k-school { display: none; }
+}
+@media (orientation: landscape) and (max-height: 340px) {
+    .dk-tile .card .k-school { display: none; }
+    .dk-num { top: 21px; line-height: 14px; font-size: 13px; }
+}
