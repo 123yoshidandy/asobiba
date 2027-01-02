@@ -201,7 +201,8 @@ export default class UI {
         table.addEventListener('pointerdown', e => this.onPointerDown(e));
         table.addEventListener('pointermove', e => this.onPointerMove(e));
         table.addEventListener('pointerup', e => this.onPointerUp(e));
-        table.addEventListener('pointercancel', () => this.endPointer());
+        table.addEventListener('pointercancel', e => this.onPointerUp(e));
+        table.addEventListener('lostpointercapture', e => this.onPointerUp(e));
         new ResizeObserver(() => {
             this.renderer.resize();
             this.dirty = true;
@@ -221,13 +222,15 @@ export default class UI {
             this.setPower(1 + 99 * Math.min(1, Math.max(0, (e.clientX - rect.left) / rect.width)));
         };
         gauge.addEventListener('pointerdown', e => {
-            if (!this.canAct) return;
+            if (!this.canAct || gauge.dataset.drag) return;
             gauge.setPointerCapture(e.pointerId);
-            gauge.dataset.drag = '1';
+            gauge.dataset.drag = String(e.pointerId);
             setFromPointer(e);
         });
-        gauge.addEventListener('pointermove', e => { if (gauge.dataset.drag) setFromPointer(e); });
-        const stop = () => { delete gauge.dataset.drag; };
+        const own = e => gauge.dataset.drag === String(e.pointerId);
+        gauge.addEventListener('pointermove', e => { if (own(e)) setFromPointer(e); });
+        const stop = e => { if (own(e)) delete gauge.dataset.drag; };
+        gauge.addEventListener('lostpointercapture', stop);
         gauge.addEventListener('pointerup', stop);
         gauge.addEventListener('pointercancel', stop);
         // 向きの微調整（押し続けると繰り返す）
@@ -238,6 +241,7 @@ export default class UI {
             button.addEventListener('pointerdown', e => {
                 if (!this.canAct) return;
                 e.preventDefault();
+                stopRepeat();   // 2本目の指で押しても、繰り返しは1つだけ
                 this.nudgeAim(sign);
                 timer = setTimeout(() => { timer = setInterval(() => this.nudgeAim(sign), 70); }, 380);
             });
@@ -334,6 +338,7 @@ export default class UI {
         this.sentShot = null;
         this.hint = null;
         this.cuePos = null;
+        this.pointer = null;
         this.turnKey = null;        // 前の対局と同じ「打数:手番」でも、狙いと手球の位置を引き直す
         this.log = [];
         this.shake = { amp: 0, t: 0 };
@@ -593,7 +598,8 @@ export default class UI {
     }
 
     onPointerDown(e) {
-        if (!this.canAct) return;
+        // 狙っている間の2本目の指は数えない
+        if (this.pointer || !this.canAct) return;
         e.preventDefault();
         const p = this.pointToTable(e);
         const cue = this.cueSpot();
