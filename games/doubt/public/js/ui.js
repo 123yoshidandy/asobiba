@@ -263,7 +263,17 @@ export default class UI {
             this.syncWindow();
         });
         ['#help', '#log-dialog'].forEach(id => $(id).addEventListener('close', () => this.syncWindow()));
-        document.addEventListener('visibilitychange', () => this.syncWindow());
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) this.away = false;
+            this.syncWindow();
+        });
+        // 窓が見えたまま操作がほかへ移ったときも止める（戻ったら数え直す）
+        const setAway = (away) => {
+            this.away = away;
+            this.syncWindow();
+        };
+        window.addEventListener('blur', () => setAway(true));
+        window.addEventListener('focus', () => setAway(false));
         $('#open-log').addEventListener('click', () => {
             $('#log').innerHTML = this.logLines.map(line => `<li>${escapeHtml(line)}</li>`).join('');
             $('#log-dialog').showModal();
@@ -581,7 +591,7 @@ export default class UI {
 
     // 画面が遊び方・履歴に隠れているか、別のアプリに移っている
     covered() {
-        return document.hidden || $('#help').open || $('#log-dialog').open;
+        return document.hidden || this.away || $('#help').open || $('#log-dialog').open;
     }
 
     // ダウトを選ぶ時間の棒と時計を、今の画面に合わせる
