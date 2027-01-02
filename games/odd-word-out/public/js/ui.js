@@ -111,6 +111,7 @@ export default class UI {
 
     stopGame() {
         clearInterval(this.timer);
+        this.talkRound = 0; // 「続きから」で戻ったら、話し合いの時計を動かし直す
         this.controller?.stop();
         this.controller = null;
         this.view = null;
