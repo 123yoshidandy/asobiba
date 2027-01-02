@@ -447,6 +447,17 @@ export default class UI {
         return !$('screen-game').hidden && this.game && !this.paused && !document.querySelector('dialog[open]');
     }
 
+    // 指を取り上げられたとき（通知・画面の端の操作）は、プランジャーを撃たずに戻す
+    onPointerCancel(event) {
+        const plunger = [...this.pointers.values()].filter(role => role === 'plunger').length;
+        if (this.pointers.get(event.pointerId) !== 'plunger' || plunger > 1) {
+            this.lift(event.pointerId);
+            return;
+        }
+        this.pointers.delete(event.pointerId);
+        if (this.game && this.game.phase !== 'over') applyCommand(this.game, { type: 'plunger', cancel: true });
+    }
+
     onPointerDown(event) {
         if (!this.gameActive() || event.button > 0) return;
         const rect = $('field').getBoundingClientRect();
@@ -560,7 +571,7 @@ export default class UI {
         const field = $('field');
         field.addEventListener('pointerdown', (e) => this.onPointerDown(e));
         field.addEventListener('pointerup', (e) => this.onPointerUp(e));
-        field.addEventListener('pointercancel', (e) => this.onPointerUp(e));
+        field.addEventListener('pointercancel', (e) => this.onPointerCancel(e));
         field.addEventListener('lostpointercapture', (e) => this.onPointerUp(e));
         field.addEventListener('contextmenu', (e) => e.preventDefault());
         window.addEventListener('resize', () => this.resize());
