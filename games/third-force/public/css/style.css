@@ -560,3 +560,8 @@ button.streak-game { border: 1px solid var(--line); background: rgba(255, 255, 2
     .tactic-card[data-id] .info b { grid-column: 1 / -1; grid-row: 1; }
     .tactic-card[data-id] .info span { grid-column: 1; grid-row: 2; align-self: center; }
 }
+
+/* 低い横持ち（667x375）：戦いの記録の行は折り返して出す */
+@media (orientation: landscape) and (min-height: 341px) and (max-height: 400px) {
+    .log li { white-space: normal; }
+}
