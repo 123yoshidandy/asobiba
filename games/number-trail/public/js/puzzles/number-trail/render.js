@@ -176,8 +176,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
     };
 
     board.addEventListener('pointerdown', (event) => {
-        if (readOnly || decoration.solved || event.button > 0) return;
-        drag = null;
+        if (readOnly || decoration.solved || event.button > 0 || drag) return; // なぞっている間の2本目の指は数えない
         const cell = cellOf(event);
         if (cell < 0) return;
         event.preventDefault();
@@ -186,7 +185,7 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         if (v) {
             const again = selected === cell && !givens[cell];
             pick(cell);
-            drag = { last: cell, moved: false, erase: again };
+            drag = { id: event.pointerId, last: cell, moved: false, erase: again };
             board.setPointerCapture?.(event.pointerId);
         } else if (memo) {
             selected = cell;
@@ -195,13 +194,13 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             if (current && !warn) onInput({ type: 'note', cell, value: current });
         } else {
             place(cell);
-            drag = { last: cell, moved: false, erase: false };
+            drag = { id: event.pointerId, last: cell, moved: false, erase: false };
             board.setPointerCapture?.(event.pointerId);
         }
         paint();
     });
     board.addEventListener('pointermove', (event) => {
-        if (!drag || memo || decoration.solved) return;
+        if (drag?.id !== event.pointerId || memo || decoration.solved) return;
         const cell = cellOf(event);
         if (cell < 0 || cell === drag.last || distance(size, cell, drag.last) !== 1) return;
         const v = state.values[cell];
@@ -212,17 +211,20 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
             if (!current || Math.abs(current - state.values[drag.last]) !== 1) return;
             place(cell);
         }
-        drag = { last: cell, moved: true, erase: false };
+        drag = { id: event.pointerId, last: cell, moved: true, erase: false };
         paint();
     });
-    board.addEventListener('pointerup', () => {
-        if (drag?.erase && !drag.moved) {
+    board.addEventListener('pointerup', (event) => {
+        if (drag?.id !== event.pointerId) return;
+        if (drag.erase && !drag.moved) {
             erase(drag.last);
             paint();
         }
         drag = null;
     });
-    board.addEventListener('pointercancel', () => { drag = null; });
+    for (const type of ['pointercancel', 'lostpointercapture']) {
+        board.addEventListener(type, (event) => { if (drag?.id === event.pointerId) drag = null; });
+    }
 
     const shift = (dir) => {
         for (let k = current + dir; k >= 1 && k <= n; k += dir) {
