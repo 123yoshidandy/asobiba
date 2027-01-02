@@ -320,7 +320,8 @@ function measureHidden({ width, height, pageScrolls = false }) {
             if (style.display === 'none') return false;
             opacity *= Number(style.opacity);
         }
-        return opacity >= 0.5 && getComputedStyle(el).visibility !== 'hidden';
+        // 閉じた details の中は、場所はあっても描かれていない（checkVisibility が false）
+        return opacity >= 0.5 && el.checkVisibility() && getComputedStyle(el).visibility !== 'hidden';
     };
     // 下の文字を見えなくするもの（地の色・絵）。透明な入れ物や、画面全体に敷いた描画面は数えない
     const paints = (el, x, y) => {
