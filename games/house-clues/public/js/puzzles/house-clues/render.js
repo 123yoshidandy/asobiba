@@ -32,6 +32,12 @@ const CSS = `
     .hc01-table { flex: 1 1 0; min-width: 0; align-self: flex-start; }
     .hc01-clues { flex: 1 1 0; min-width: 0; }
 }
+/* 高さ 340px 以下の横持ち：札が細いので、表の幅を広げて札を高くし、表を縦に送る（家の番号の見出しは残す） */
+@media (orientation: landscape) and (max-height: 340px) {
+    .hc01-table { flex: 1.7 1 0; align-self: stretch; align-content: start; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+    .hc01-table > .hc01-head, .hc01-table > span:first-child { position: sticky; top: 0; z-index: 1; background: var(--paper); }
+    .hc01-box button { touch-action: pan-y; scroll-margin-top: 20px; }
+}
 .hc01-mini { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 100%; font-size: 11px; }
 .hc01-mini table { border-collapse: collapse; }
 .hc01-mini td { min-width: 40px; height: 18px; padding: 0 2px; border: 1px solid var(--ink-faint); text-align: center; font-weight: 800; }
@@ -86,7 +92,9 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
         const rows = cats * (houses === 3 ? 1 : 2);
         // 横持ち（左右に並べる）のときは、表が高さをすべて使える
         const wide = window.matchMedia('(orientation: landscape) and (max-height: 500px)').matches;
-        const chip = Math.floor(Math.min(36, Math.max(wide ? 22 : 26, (height * (wide ? 1 : 0.62) - 20 - cats * 5) / rows)));
+        // 低い横持ちは表を縦に送るので、高さに合わせて縮めない
+        const short = window.matchMedia('(orientation: landscape) and (max-height: 340px)').matches;
+        const chip = short ? 30 : Math.floor(Math.min(36, Math.max(wide ? 22 : 26, (height * (wide ? 1 : 0.62) - 20 - cats * 5) / rows)));
         root.style.setProperty('--chip', `${chip}px`);
     });
 
@@ -100,7 +108,9 @@ export function render(container, puzzle, initial, { onInput = () => {}, readOnl
                     const mark = state.marks[i];
                     const taken = mark === 0 && Array.from({ length: houses }, (_, k) => k).some(k => state.marks[at(cat, v, k)] === 2 || state.marks[at(cat, k, h)] === 2);
                     const button = buttons[i];
+                    const was = button.classList.contains('recommended');
                     button.className = [mark === 1 ? 'out' : mark === 2 ? 'on' : taken ? 'used' : '', errors.has(i) ? 'bad' : '', lit.has(i) ? 'recommended' : ''].join(' ').trim();
+                    if (!was && lit.has(i)) button.scrollIntoView({ block: 'nearest' });
                     button.textContent = `${errors.has(i) ? '！' : ''}${CATEGORIES[cat].values[v]}`;
                     button.setAttribute('aria-label', `左から${h + 1}軒目、${CATEGORIES[cat].label}の${CATEGORIES[cat].values[v]}：${mark === 2 ? '○' : mark === 1 ? '×' : taken ? 'ほかで決まった' : '空き'}`);
                 }
