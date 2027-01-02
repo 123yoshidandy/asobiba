@@ -7,6 +7,7 @@ import Shell, { $, artContext } from './shell.js';
 import { DISH_ART, faceArt, drawTitle } from './render.js';
 import { music } from './music.js';
 
+const TAP_GUARD_MS = 400;
 const names = (order) => order.map(d => rules.DISH_NAMES[d]).join('、');
 
 export default class UI extends Shell {
@@ -48,6 +49,7 @@ export default class UI extends Shell {
         $('seats').replaceChildren(...this.cells);
         this.dishes.forEach((b, i) => { b.hidden = i >= rule.kinds; });
         this.drawn = [];
+        this.served = null;
         this.render();
     }
 
@@ -62,6 +64,12 @@ export default class UI extends Shell {
 
     command(command) {
         if (!this.playing()) return;
+        if (command.type === 'serve') {
+            // 出した直後の同じ席への押し直し（二度押し）は、聞き直しにしない
+            const now = performance.now();
+            if (this.state.tray.length) this.served = { seat: command.seat, at: now };
+            else if (this.served?.seat === command.seat && now - this.served.at < TAP_GUARD_MS) return;
+        }
         if (rules.applyCommand(this.state, command, (e) => this.onEvent(e))) this.render();
         else if (command.type === 'add') this.toast('お盆はいっぱいです');
         else if (command.type === 'serve' && !this.state.tray.length) {
