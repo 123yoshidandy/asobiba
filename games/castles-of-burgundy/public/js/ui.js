@@ -24,6 +24,7 @@ import { cpuLevelSetting, mountLevelNote } from './cpu-levels.js';
 mountLevelNote(globalThis.document?.querySelector?.('#cpu-level'));
 
 const GAME = 'castles-of-burgundy';
+const END_GUARD_MS = 400;
 const SETTINGS_KEY = 'burgundy.settings';
 const START_KEY = `${SETTINGS_KEY}.start`;
 const CPU_NAMES = ['CPU1', 'CPU2', 'CPU3'];
@@ -308,6 +309,10 @@ export default class UI {
         $('#actions').addEventListener('click', (event) => {
             const button = event.target.closest('button');
             if (!button || button.disabled) return;
+            // 「使わない」の場所に「終える」が出るので、2回目の押しは捨てる（キーボードは detail が 0）
+            const { act } = button.dataset;
+            if (act === 'end' && event.detail > 0 && performance.now() < this.endGuardUntil) return;
+            if (act === 'skip') this.endGuardUntil = performance.now() + END_GUARD_MS;
             this.onAction(button.dataset);
         });
         $('#choose-body').addEventListener('click', (event) => {
