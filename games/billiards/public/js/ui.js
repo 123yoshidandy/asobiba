@@ -858,7 +858,7 @@ export default class UI {
         const who = mine ? 'あなた' : this.nameOf(event.seat);
         if (event.variant === 'snooker') {
             if (event.foul) {
-                this.callout(`ファウル：${foulText(event.foul, 'snooker')}。${mine ? '相手' : 'あなた'}に${event.penalty}点`, 'foul');
+                this.callout(`ファウル：${foulText(event.foul, 'snooker')}。${mine ? '相手' : v.seat === null ? this.nameOf(1 - event.seat) : 'あなた'}に${event.penalty}点`, 'foul');
                 music.play(mine ? 'error' : 'notify');
             } else if (event.points) {
                 this.callout(`${who}：${event.points}点`, 'pot');
