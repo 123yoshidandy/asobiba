@@ -496,12 +496,12 @@ export default class Game {
             for (const [ok, rate, name] of [[t.ability === 'roughskin', 1 / 12, ABILITIES.roughskin.name], [t.item === 'helmet', 1 / 6, ITEMS.helmet.name]]) {
                 if (!ok) continue;
                 const back = this.hurt(seat, i, u.maxHp * rate);
-                if (back) more.push(`${name}で ${u.name} に ${back}`);
+                if (back) more.push(`${name}で ${u.name} に ${back}${u.fainted ? '（たおれた）' : ''}`);
             }
         }
         if (u.item === 'lifeorb') {
             const back = this.hurt(seat, i, u.maxHp / 10);
-            if (back) more.push(`${ITEMS.lifeorb.name}で ${u.name} に ${back}`);
+            if (back) more.push(`${ITEMS.lifeorb.name}で ${u.name} に ${back}${u.fainted ? '（たおれた）' : ''}`);
         }
         if (t.fainted && u.ability === 'moxie' && !u.fainted && this.changeStages(u, { atk: 1, spa: 1 })) {
             u.fresh = true;

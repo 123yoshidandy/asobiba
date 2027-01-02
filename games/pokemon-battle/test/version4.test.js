@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import Game from '../public/js/game.js';
-import { muteFaded, withoutSelfMarks } from './helpers.js';
+import { muteFaded, withoutSelfMarks, withoutAddedFaints } from './helpers.js';
 import { chooseCommand } from '../public/js/cpu-player.js';
 import { tieKey, key } from '../public/js/rules.js';
 import { strike } from '../public/js/traits.js';
@@ -51,7 +51,7 @@ function digest(rules, seed, level) {
         const seat = game.actors()[0];
         if (!game.applyCommand(seat, chooseCommand(game, seat))) throw new Error(game.lastError);
     }
-    const text = JSON.stringify([game.commands, withoutSelfMarks(game.logs), game.sides, game.result]);
+    const text = JSON.stringify([game.commands, withoutAddedFaints(withoutSelfMarks(game.logs)), game.sides, game.result]);
     let h = 2166136261;
     for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
     return h >>> 0;

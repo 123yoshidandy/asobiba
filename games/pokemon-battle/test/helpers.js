@@ -49,3 +49,7 @@ export const withoutSelfMarks = (logs) => logs.map((log) => {
     const { unit, ...rest } = log;
     return rest;
 });
+
+// 当てた側が持ち物や特性で倒れたときの「（たおれた）」は、あとから足した文。前の記録のハッシュと比べるときは外す（反動の行の分は残す）
+const ADDED_FAINT = /(?<=(?:いのちのたま|ゴツゴツメット|さめはだ)で [^。]+ に \d+)（たおれた）/g;
+export const withoutAddedFaints = (logs) => logs.map((log) => (log.text.includes('（たおれた）') ? { ...log, text: log.text.replace(ADDED_FAINT, '') } : log));
