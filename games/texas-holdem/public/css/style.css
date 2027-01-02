@@ -559,3 +559,9 @@ dialog h2:focus-visible { outline: none; }
     .s-foot { gap: 2px; font-size: 11px; }
     .s-foot .gain { padding: 0 2px; }
 }
+
+/* 幅 360px 以下の縦持ちと、高さ 340px 以下の横持ち：額の近道の「オールイン」が2行に折れないように詰める */
+@media (max-width: 360px) and (orientation: portrait), (orientation: landscape) and (max-height: 340px) {
+    .presets button { padding: 0; letter-spacing: -1px; white-space: nowrap; }
+    .presets button[data-preset="allin"] { flex-grow: 1.5; }
+}
