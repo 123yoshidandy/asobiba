@@ -824,3 +824,8 @@ dialog h2:focus-visible { outline: none; }
 @media (max-width: 360px) and (orientation: portrait) {
     .me-head .stats { gap: 3px; }
 }
+
+/* 低い横画面：見出しやボタンに重ならないように、タイトルの絵は出さない */
+@media (orientation: landscape) and (max-height: 340px) {
+    #screen-title .title-art { display: none; }
+}
