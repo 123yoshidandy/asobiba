@@ -64,6 +64,8 @@ let ui = freshUi();
 let resultShown = false;
 let lastSeq = 0;       // 音を鳴らし終えた出来事の番号
 let sending = null;    // 自分が送っている操作（その間の更新は、自分の操作の結果として鳴らす）
+const REROLL_GUARD_MS = 400;
+let rerollGuardUntil = 0;
 let buyGuardUntil = 0; // これより前に押した「終える」「流す」は受け付けない（performance.now の時刻）
 let memo = freshMemo(); // 出来事の控え（受けた攻撃と、退場した理由。オンラインは出来事が差分で届くので、ここに持つ）
 
@@ -790,6 +792,9 @@ function setup() {
         // キーボードからの操作（detail が 0）は、二度押しにならないので待たせない
         if ((act === 'endBuy' || act === 'sweep') && e.detail > 0 && performance.now() < buyGuardUntil) return;
         if (act === 'reroll') {
+            // 素早い二度押しで、振り直しを2回使わない
+            if (e.detail > 0 && performance.now() < rerollGuardUntil) return;
+            rerollGuardUntil = performance.now() + REROLL_GUARD_MS;
             const dice = view.dice.map((_, i) => i).filter(i => !ui.kept.has(i));
             send({ type: 'reroll', dice });
         } else if (act === 'resolve') send({ type: 'resolve' });
