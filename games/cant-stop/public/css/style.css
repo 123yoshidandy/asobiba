@@ -376,3 +376,11 @@ button.link {
 
 /* 要望・不具合のリンクも、隣のボタンと同じ色にする（指定がないと、リンクの既定の青になる） */
 .feedback-link { color: inherit; }
+
+/* 320x568 と 667x375：使えない組の理由（取得済み）を切らない */
+@media (max-width: 360px) and (orientation: portrait), (orientation: landscape) and (min-height: 341px) and (max-height: 400px) and (max-width: 700px) {
+    .pair-row.card { padding: 0 2px; }
+    .pair-row .half { gap: 3px; padding: 0; }
+    .pair-row .half-sum { min-width: 24px; }
+    .pair-row .plus { font-size: 13px; }
+}
