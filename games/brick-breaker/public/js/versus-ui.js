@@ -1,6 +1,7 @@
 /**
  * 2人で打ち合う画面（相手は同じ端末の人か、CPU）。ルールは versus.js
  * 画面の下半分に触れた指は下のパドル、上半分の指は上のパドル（CPU のときは、どこでも下）。盤の上下の帯からも動かせる
+ * 画面を離れると自動で止まり、「再開」を押したあと、数えてから動き出す
  * 記録（最高得点・成績）には数えない
  */
 
@@ -13,6 +14,7 @@ import { music } from './music.js';
 
 const DT = 1 / FPS;
 const TAP_DISTANCE = 12;
+const RESUME_SECONDS = 2;      // 再開のあと、動き出すまでの数え（ひとり用と同じ）
 const $ = (id) => document.getElementById(id);
 
 export function setupVersus(ui) {
@@ -25,6 +27,7 @@ export function setupVersus(ui) {
     let last = 0;
     let acc = 0;
     let lastCpu = null;
+    let resumeLeft = 0;
 
     const open = () => !$('screen-versus').hidden;
     const paused = () => document.hidden || Boolean(document.querySelector('dialog[open]'));
@@ -41,6 +44,7 @@ export function setupVersus(ui) {
             else if (event.type === 'over') finish();
         };
         pointers.clear();
+        resumeLeft = 0;
         $('screen-title').hidden = true;
         $('screen-versus').hidden = false;
         $('versus-mode').textContent = cpu ? `CPU ${CPU_VERSUS[cpu].label}` : 'ふたりで';
@@ -72,7 +76,11 @@ export function setupVersus(ui) {
         raf = requestAnimationFrame(frame);
         const dt = Math.min(0.1, Math.max(0, (now - last) / 1000));
         last = now;
-        if (!paused()) {
+        if (!paused() && resumeLeft > 0) {
+            const before = Math.ceil(resumeLeft);
+            resumeLeft = Math.max(0, resumeLeft - dt);
+            if (resumeLeft > 0 && Math.ceil(resumeLeft) !== before) music.play('select');
+        } else if (!paused()) {
             acc += dt;
             for (let n = 0; acc >= DT && n < 6; n++) {
                 stepVersus(game);
@@ -80,6 +88,16 @@ export function setupVersus(ui) {
             }
         }
         render();
+    }
+
+    // 画面を離れた：止めて、戻ったら「再開」を待つ。球が自分で動き出すときは、再開のあとに数える
+    function hold() {
+        if (!game || !open() || game.phase === 'over') return;
+        pointers.clear();
+        acc = 0;
+        if (game.phase === 'play' || (game.cpu && game.server === 1)) resumeLeft = RESUME_SECONDS;
+        // ほかの窓（戻るかの確かめ）が出ているときは、その窓が止めている
+        if (!document.querySelector('dialog[open]')) $('versus-paused').showModal();
     }
 
     function resize() {
@@ -117,6 +135,11 @@ export function setupVersus(ui) {
         if (game.phase === 'serve' && !(game.cpu && game.server === 1)) {
             label(ctx, game.cpu ? 'タップで発射' : `${game.server === 0 ? '下' : '上'}の人がタップで発射`, FW / 2, game.server === 0 ? 330 : 150, COLORS.text, 15);
         }
+        if (resumeLeft > 0) {
+            ctx.fillStyle = 'rgba(6, 10, 24, .55)';
+            ctx.fillRect(0, FH * 0.42, FW, FH * 0.18);
+            label(ctx, String(Math.ceil(resumeLeft)), FW / 2, FH * 0.51, COLORS.gold, 52);
+        }
     }
 
     function fieldX(event) {
@@ -146,6 +169,14 @@ export function setupVersus(ui) {
     area.addEventListener('pointercancel', (event) => pointers.delete(event.pointerId));
     area.addEventListener('contextmenu', (event) => event.preventDefault());
     window.addEventListener('resize', () => { if (open()) resize(); });
+
+    document.addEventListener('visibilitychange', () => { if (document.hidden) hold(); });
+    window.addEventListener('blur', hold);
+    window.addEventListener('pagehide', hold);
+    $('versus-resume').addEventListener('click', () => {
+        $('versus-paused').close();
+        music.play('select');
+    });
 
     $('versus-open').addEventListener('click', () => $('versus-dialog').showModal());
     document.querySelectorAll('.versus-choice').forEach(button => button.addEventListener('click', () => start(button.dataset.cpu || null)));
