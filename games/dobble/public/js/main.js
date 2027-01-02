@@ -5,6 +5,7 @@
  */
 
 import { normalizeLevel } from './game.js';
+import { resultTitle } from './result-title.js';
 import LocalGameController, { ReplayController } from './game-controller.js';
 import { renderHelpPictures } from './help-pictures.js';
 import { symbolDefs, cardSvg, cardLabel } from './symbol-art.js';
@@ -550,10 +551,7 @@ function showResult() {
     const solo = view.players.length === 1;
     let title;
     if (solo) title = `タイム ${formatTime(time)}`;
-    else if (winners.length > 1 && winners.includes(view.viewer)) title = '引き分け';
-    else if (winners.includes(view.viewer)) title = 'あなたの勝ち';
-    else if (winners.length > 1) title = `${winners.map(seat => view.players[seat].name).join('・')}の勝ち（同点）`;
-    else title = `${view.players[winners[0]].name}の勝ち`;
+    else title = resultTitle(winners, view.viewer, view.players);
     if (app.controller?.isReplay) title = `リプレイ：${title}`;
     $('#result-title').textContent = title;
 
