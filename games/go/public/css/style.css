@@ -374,3 +374,10 @@ dialog .link { align-self: center; padding: 2px 8px; }
     .bar:has(> #home) > .move-number { flex: 1 1 0; min-width: 80px; margin: 0; padding-left: 2px; padding-right: 2px; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
     .bar:has(> #home) > .move-number > * { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 }
+
+/* 幅320の縦画面：アゲハマとコミが切れないように詰める */
+@media (max-width: 360px) and (orientation: portrait) {
+    .player { gap: 4px; padding: 0 5px; }
+    .player .stone { width: 20px; height: 20px; }
+    .player .sub { font-size: 11px; white-space: normal; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.15; }
+}
