@@ -254,7 +254,11 @@ const CHOICE_TEXT = {
 // 選んでいる札の説明（あれば、履歴の行の代わりに出す）。効果で選ぶ場面は、どの札の何を選ぶかを出す
 export function detail(ctx) {
     const { view, can, sel } = ctx;
-    if (sel.giveUp) return 'このセットを落とし、セットカード1枚を手札に加えます。両者は6枚になるまで引き、次は相手のサーブです';
+    if (sel.giveUp) {
+        return view.players[view.turn].setCount
+            ? 'このセットを落とし、セットカード1枚を手札に加えます。両者は6枚になるまで引き、次は相手のサーブです'
+            : 'セットカードがないので、ロストするとこの試合は負けです';
+    }
     if (can && view.wait === 'choose') {
         const { kind, card } = view.choice;
         return `${thumb(card)}<b>${shortOf(card)}の効果</b>：${CHOICE_TEXT[kind]}`;

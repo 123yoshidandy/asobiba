@@ -58,4 +58,14 @@ describe('エリアの合計', () => {
         const code = POINT.block.findIndex((n) => n !== null);
         expect(baseOf({ court: { block: [code] }, wing: [code] }, 'block')).toBe(POINT.block[code] * 2);
     });
+
+    it('ロストの確認は、セットカードがなければ、試合に負けることを伝える', () => {
+        const view = createGameView(makeGame(1), 0);
+        const textWith = (setCount) => {
+            view.players[view.turn].setCount = setCount;
+            return detail({ view, can: true, sel: { giveUp: true }, who });
+        };
+        expect(textWith(1)).toContain('セットカード1枚を手札に加えます');
+        expect(textWith(0)).toContain('この試合は負けです');
+    });
 });
