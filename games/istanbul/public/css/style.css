@@ -599,3 +599,10 @@ dialog .buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 
     .prompt-text { display: block; flex: none; height: auto; overflow: visible; -webkit-line-clamp: none; }
     #prompt-text .since { white-space: normal; overflow: visible; }
 }
+
+/* 幅の狭い縦画面（320）：場所の名前と説明が切れないようにする */
+@media (max-width: 360px) and (orientation: portrait) {
+    .tile { padding-left: 1px; padding-right: 1px; }
+    .t-name { font-size: 11px; letter-spacing: -.09em; }
+    .t-info small { white-space: normal; line-height: 12px; }
+}
